@@ -1,0 +1,11 @@
+id: codes-canada-province
+domain: codes
+persona: core-developer
+q: 加拿大省份代码 province
+mode: search
+expect:
+  must_hit_docs:
+    - acme/base-i/clearing/data-codes
+    - acme/acme-net/authorization/vip-system-sms-atm*
+  max_p95_ms: 2000
+notes: wave V1 (roadmap knowledge-query-service-deployment); authority anchors from probe runs

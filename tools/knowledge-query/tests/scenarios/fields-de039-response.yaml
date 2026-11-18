@@ -1,0 +1,12 @@
+id: fields-de039-response
+domain: fields
+persona: core-developer
+q: DE 039 应答码字段定义
+mode: search
+expect:
+  must_hit_docs:
+    - acme/acme-net/direct/direct-public-release-notes*
+    - umbrella/jade/System-Specification-Online-Interface-Guide*
+    - initech/tech-spec/Part-VI*
+  max_p95_ms: 2000
+notes: wave V1 (roadmap knowledge-query-service-deployment); authority anchors from probe runs

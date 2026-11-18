@@ -1,0 +1,21 @@
+target: acme/arol/s3-mini
+source: synthetic-slice-for-tests
+outline-source: pdf-outline
+total-pages: 13
+entries:
+- title: Acme Resolve Online (AROL) - Reference Manual
+  depth: 1
+  page: 1
+  page-end: 5
+- title: Contents
+  depth: 2
+  page: 5
+  page-end: 11
+- title: Document Revisions
+  depth: 2
+  page: 11
+  page-end: 12
+- title: 'Chapter 1: AROL Reports Overview'
+  depth: 2
+  page: 12
+  page-end: 13

@@ -1,0 +1,12 @@
+id: crossorg-chargeback-terms-mapping
+domain: cross-org
+persona: risk-analyst
+q: Acme chargeback 在 Globex 中对应什么
+mode: search
+expect:
+  must_hit_docs:
+    - acme/*
+    - globex/*
+    - umbrella/*
+  max_p95_ms: 2000
+notes: seed wave S1 (roadmap knowledge-query-service-deployment)

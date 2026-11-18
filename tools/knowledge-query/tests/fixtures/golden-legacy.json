@@ -1,0 +1,304 @@
+{
+ "search-get": {
+  "status": 200,
+  "body": {
+   "usage": "Snippets only — for full context GET /chapter?doc=<hit.doc>&file=<hit.chapter_file>. Chapter map: GET /docs/<hit.doc>. total = fused candidates pre-MMR; results = returned top-k.",
+   "results": [
+    {
+     "doc": "mc/fee-doc",
+     "class": "B",
+     "chapter_file": "001-fee.md",
+     "kind": "text",
+     "title": "Interchange Fee Table",
+     "pages": [
+      4,
+      5
+     ],
+     "breadcrumb": [
+      "Interchange Fee Table"
+     ],
+     "score": 0.64,
+     "summary_snippet": "fee rates per program",
+     "text_snippet": "The interchange fee table lists rates per program tier for consumer credit.",
+     "source": {
+      "doc": "mc/fee-doc",
+      "chapter_file": "001-fee.md",
+      "pages": [
+       4,
+       5
+      ],
+      "text_hash": "9558b6a29ca5e860"
+     }
+    }
+   ],
+   "degraded": {
+    "text": false,
+    "vector": true
+   },
+   "rerankMode": "composite",
+   "total": 1,
+   "returned": 1
+  }
+ },
+ "search-post": {
+  "status": 200,
+  "body": {
+   "usage": "Snippets only — for full context GET /chapter?doc=<hit.doc>&file=<hit.chapter_file>. Chapter map: GET /docs/<hit.doc>. total = fused candidates pre-MMR; results = returned top-k.",
+   "results": [
+    {
+     "doc": "mc/fee-doc",
+     "class": "B",
+     "chapter_file": "001-fee.md",
+     "kind": "text",
+     "title": "Interchange Fee Table",
+     "pages": [
+      4,
+      5
+     ],
+     "breadcrumb": [
+      "Interchange Fee Table"
+     ],
+     "score": 0.64,
+     "summary_snippet": "fee rates per program",
+     "text_snippet": "The interchange fee table lists rates per program tier for consumer credit.",
+     "source": {
+      "doc": "mc/fee-doc",
+      "chapter_file": "001-fee.md",
+      "pages": [
+       4,
+       5
+      ],
+      "text_hash": "9558b6a29ca5e860"
+     }
+    }
+   ],
+   "degraded": {
+    "text": false,
+    "vector": true
+   },
+   "rerankMode": "composite",
+   "total": 1,
+   "returned": 1
+  }
+ },
+ "health": {
+  "status": 200,
+  "body": {
+   "ok": true,
+   "index": {
+    "present": true
+   },
+   "embedding": {
+    "adapter": "none",
+    "active": false,
+    "degraded": false,
+    "reason": "adapter=none",
+    "dim": null,
+    "probed_ms": null
+   },
+   "domain": {
+    "glossary": {
+     "enabled": true,
+     "loaded": true,
+     "terms": 1
+    },
+    "structure": {
+     "enabled": false
+    }
+   },
+   "deepsearch": {
+    "enabled": false,
+    "engine": "langgraph",
+    "model": null,
+    "key_present": false,
+    "remote_allowed": false,
+    "available": false,
+    "reason": "disabled"
+   },
+   "config": {
+    "corpus": "<tmp>",
+    "fts_tokenizer": "trigram",
+    "max_chunk_chars": 6000,
+    "embedding": {
+     "adapter": "none",
+     "model": "Qwen3-Embedding-0.6B"
+    },
+    "search": {
+     "rrf_k": 60,
+     "weights": {
+      "text": 0.5,
+      "vector": 0.5
+     },
+     "candidate_factor": 10,
+     "mmr_lambda": 0.7,
+     "rerank_adapter": "none"
+    }
+   }
+  }
+ },
+ "stats": {
+  "status": 200,
+  "body": {
+   "index": {
+    "docs": 1,
+    "chunk_count": 1
+   },
+   "chunks": {
+    "text": 1,
+    "image_text": 0,
+    "structure": 0,
+    "total": 1
+   },
+   "domain": {
+    "glossary_terms": 1
+   },
+   "coverage": {
+    "chunks": 1,
+    "vectors": 0,
+    "pending": 1,
+    "pct": 0
+   },
+   "vectors": {
+    "count": 0,
+    "dims": []
+   },
+   "embedding": {
+    "adapter": "none",
+    "active": false,
+    "degraded": false,
+    "reason": "adapter=none",
+    "dim": null,
+    "probed_ms": null
+   },
+   "deepsearch": {
+    "enabled": false
+   },
+   "distribution": {
+    "byOrg": [
+     {
+      "org": "mc",
+      "docs": 1,
+      "chunks": 1
+     }
+    ],
+    "byClass": [
+     {
+      "class": "B",
+      "docs": 1,
+      "chunks": 1
+     }
+    ],
+    "byKind": [
+     {
+      "kind": "text",
+      "chunks": 1
+     }
+    ]
+   },
+   "index_bytes": 61440,
+   "build": {
+    "fts_tokenizer": "trigram",
+    "embed_model": null,
+    "embed_dim": null
+   },
+   "freshness": {
+    "indexed": 1,
+    "walked": 1,
+    "stale": [],
+    "missing": []
+   }
+  }
+ },
+ "docs": {
+  "status": 200,
+  "body": {
+   "usage": "GET /docs — list docs; filter: org, system, class, q (path substring — for CONTENT use /search), limit(<=500), offset. Next: GET /docs/{target} for chapters.",
+   "total": 1,
+   "limit": 100,
+   "offset": 0,
+   "docs": [
+    {
+     "target": "mc/fee-doc",
+     "org": "mc",
+     "system": "fee-doc",
+     "class": "B",
+     "chunks": 1
+    }
+   ]
+  }
+ },
+ "doc-structure": {
+  "status": 200,
+  "body": {
+   "usage": "Doc chapter map — pick a chapter file, then GET /chapter?doc=&file= for full text. Search siblings via /search?q=...&doc=.",
+   "doc": "mc/fee-doc",
+   "class": "B",
+   "indexed": true,
+   "chapter_count": 1,
+   "chapters": [
+    {
+     "file": "001-fee.md",
+     "seq": 1,
+     "title": "Interchange Fee Table",
+     "summary": "fee rates per program",
+     "pages": [
+      4,
+      5
+     ],
+     "keywords": [
+      "interchange",
+      "fee"
+     ],
+     "converted_images": 0,
+     "truncated": false,
+     "chunks": 1,
+     "image_text_chunks": 0
+    }
+   ]
+  }
+ },
+ "chapter": {
+  "status": 200,
+  "body": {
+   "usage": "Full chapter text (markdown). If text is near-empty, the source chapter was heading-only — try a sibling or /search. Sibling chapters: GET /docs/{doc}. Related hits: /search with filter {doc}.",
+   "doc": "mc/fee-doc",
+   "chapter_file": "001-fee.md",
+   "title": "Interchange Fee Table",
+   "summary": "fee rates per program",
+   "pages": [
+    4,
+    5
+   ],
+   "chars": 75,
+   "text": "The interchange fee table lists rates per program tier for consumer credit."
+  }
+ },
+ "api": {
+  "status": 200,
+  "body": {
+   "name": "knowledge-query",
+   "version": "0.2.0",
+   "deprecation_policy": "Breaking changes ship only on /v1 with a major version bump; legacy (unversioned) routes are frozen byte-compatible. A route slated for removal is announced here (deprecations[]) and in docs/guides/api-changelog.md at least one minor version ahead, with its successor named — no silent removals.",
+   "deprecations": [],
+   "howto": "Explore: GET /docs?org=... to find a doc -> GET /docs/{target} for its chapter map (title+summary per chapter) -> GET /chapter?doc=&file= for full markdown text. Or GET /search?q=... first, then use hit.doc + hit.chapter_file in the two steps above. Cite as: doc target + chapter_file + PDF pages."
+  }
+ },
+ "search-bad-request": {
+  "status": 400,
+  "body": {
+   "error": "q is required"
+  }
+ },
+ "not-found": {
+  "status": 404,
+  "body": {
+   "error": "no route: GET /nope"
+  }
+ },
+ "search-missing-index-params": {
+  "status": 400,
+  "body": {
+   "error": "limit must be an integer 1-100"
+  }
+ }
+}

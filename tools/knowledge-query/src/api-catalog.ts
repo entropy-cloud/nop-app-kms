@@ -1,0 +1,205 @@
+// src/api-catalog.ts — compact self-describing API catalog for AI autonomous exploration.
+//
+// Design: one-line descriptions, params as "name: meaning (type, default)" strings,
+// no verbose schema trees. AI reads GET /api once, then navigates docs → chapters →
+// full text (or search first). Every data endpoint also embeds a one-line `usage`
+// so a single response is self-describing without prior catalog knowledge.
+
+export interface EndpointDoc {
+  m: string;
+  p: string;
+  d: string;
+  params?: Record<string, string>;
+  returns?: string;
+  ex?: string;
+}
+
+export interface ApiCatalog {
+  name: string;
+  version: string;
+  howto: string;
+  endpoints: EndpointDoc[];
+  deprecation_policy: string;
+  deprecations: { route: string; since: string; removal: string; successor: string }[];
+}
+
+export const API_VERSION = '0.2.0';
+
+export function apiCatalog(): ApiCatalog {
+  return {
+    name: 'knowledge-query',
+    version: API_VERSION,
+    deprecation_policy:
+      'Breaking changes ship only on /v1 with a major version bump; legacy (unversioned) ' +
+      'routes are frozen byte-compatible. A route slated for removal is announced here ' +
+      '(deprecations[]) and in docs/guides/api-changelog.md at least one minor version ' +
+      'ahead, with its successor named — no silent removals.',
+    deprecations: [],
+    howto:
+      'Explore: GET /docs?org=... to find a doc -> GET /docs/{target} for its chapter map ' +
+      '(title+summary per chapter) -> GET /chapter?doc=&file= for full markdown text. ' +
+      'Or GET /search?q=... first, then use hit.doc + hit.chapter_file in the two steps above. ' +
+      'Cite as: doc target + chapter_file + PDF pages.',
+    endpoints: [
+      {
+        m: 'GET',
+        p: '/api',
+        d: 'this catalog',
+        returns: '{name,version,howto,endpoints[]}',
+      },
+      {
+        m: 'GET',
+        p: '/v1/openapi.json',
+        d: 'machine-readable OpenAPI 3.0 contract for the versioned /v1 surface (guidance block, error taxonomy)',
+        returns: 'OpenAPI 3.0 document',
+        ex: '/v1/openapi.json',
+      },
+      {
+        m: 'GET,POST',
+        p: '/v1/search',
+        d: 'versioned search: same params as /search plus a deterministic guidance block (coverage/related_terms/follow_ups/dig_deeper/filters_seen) and unified {error:{code,message}} errors',
+        params: { q: 'query text (required)', limit: 'max hits 1-100 (int, default 8)' },
+        returns: '{results,total,degraded,timings,guidance}',
+        ex: '/v1/search?q=response%20code%2005',
+      },
+      {
+        m: 'POST',
+        p: '/v1/deepsearch',
+        d: 'versioned deepsearch: same contract as /deepsearch with unified error taxonomy (503 llm-unavailable instead of a bare 500)',
+        params: { q: 'question (required)', filter: 'object', options: '{max_rounds}' },
+        returns: '{answer,citations,unsupported,evidence,stats,flags,degraded}',
+      },
+      {
+        m: 'POST',
+        p: '/v1/deepsearch/stream',
+        d: 'versioned deepsearch as an SSE stream: same body/budget as /v1/deepsearch; events status→(kernel progress)→synthesis→done|error, heartbeat comments every 15s, disconnect cancels',
+        params: {
+          q: 'question (required)',
+          filter: 'object',
+          options: '{max_rounds}',
+          preset: 'quick|standard|deep',
+        },
+        returns: 'text/event-stream',
+      },
+      {
+        m: 'GET',
+        p: '/v1/graph/neighbors',
+        d: 'deterministic structure-graph BFS neighbors (glossary terms + extracted structures, typed edges: co-occurs/field-of/enumerates/relates-to/uses-message/parent-of/key-field-of)',
+        params: {
+          id: 'node id (required, str; e.g. term:0100 or acme/acme-net/structure/field/fspos-field-22)',
+          depth: '1-3 (int, default 1)',
+          kinds: 'comma-separated edge-kind filter (str, optional)',
+          limit: 'per-level cap 1-100 (int, default 20)',
+        },
+        returns: '{node,nodes,edges,truncated}',
+        ex: '/v1/graph/neighbors?id=term:0100&depth=1&kinds=field-of,uses-message',
+      },
+      {
+        m: 'GET',
+        p: '/v1/graph/path',
+        d: 'deterministic shortest path between two graph nodes (BFS, ties broken by node-id sequence)',
+        params: {
+          from: 'node id (required, str)',
+          to: 'node id (required, str)',
+          'max-hops': '1-4 (int, default 3)',
+          limit: 'equal-length paths returned 1-5 (int, default 1)',
+        },
+        returns: '{found,hops,paths:[{path,edges}]}',
+        ex: '/v1/graph/path?from=term:0100&to=term:pos-condition-code',
+      },
+      {
+        m: 'GET',
+        p: '/docs',
+        d: 'list indexed documents',
+        params: {
+          org: 'first path-segment filter, e.g. acme (str)',
+          system: 'second path-segment filter (str)',
+          class: 'doc class A|B|C|D|E (str)',
+          q: 'path-substring filter on target (str). For CONTENT search use /search, not this.',
+          limit: 'max rows 1-500 (int, default 100)',
+          offset: 'skip N rows (int, default 0)',
+        },
+        returns: '{total,docs:[{target,org,system,class,chunks,indexed_at}]}',
+        ex: '/docs?org=acme&class=D&limit=20',
+      },
+      {
+        m: 'GET',
+        p: '/docs/{target}',
+        d: 'chapter map of one document: every chapter with title, summary, pages, keywords, chunk count. Same data at /doc-structure?doc=.',
+        params: {
+          target:
+            'doc path in URL (e.g. /docs/acme/base-i/acquiring/acme-elektronisch) or ?doc= query param',
+        },
+        returns:
+          '{doc,class,chapter_count,chapters:[{file,seq,title,summary,pages,keywords,chunks}]}',
+        ex: '/docs/globex/mips/authorization/response-codes-1210  (see /docs?org=globex first)',
+      },
+      {
+        m: 'GET',
+        p: '/chapter',
+        d: 'full markdown text of one chapter',
+        params: {
+          doc: 'doc target path (required, str)',
+          file: 'chapter .md filename from /docs/{target} (required, str)',
+        },
+        returns: '{doc,chapter_file,title,summary,pages,text}',
+        ex: 'GET /docs?org=acme&limit=5 then /chapter?doc=<target>&file=<from chapter map>',
+      },
+      {
+        m: 'GET,POST',
+        p: '/search',
+        d: 'hybrid FTS5+vector search; ranked snippets with provenance (useful when you do not know which doc holds the answer)',
+        params: {
+          q: 'query text (required, str)',
+          limit: 'max hits 1-100 (int, default 8)',
+          'org,system,class,kind,doc,chapter': 'flat equality filters (str, GET only)',
+          filter:
+            'JSON filter tree: {field,operator,value} leaf, operators =,!=,in,not_in; or {operator:AND|OR,conditions:[...]}. Fields: org,system,doc,chapter,class,kind,keywords,pages',
+          deep: 'true = pseudo-relevance feedback expansion for better recall (bool|JSON)',
+          debug: 'true = per-channel ranks + stage timings (bool)',
+        },
+        returns:
+          '{results:[{doc,chapter_file,title,pages,score,summary_snippet,text_snippet,source}],total,degraded,timings}',
+        ex: '/search?q=response%20code%2005&limit=5',
+      },
+      {
+        m: 'GET',
+        p: '/stats',
+        d: 'index size, org/class distribution, vector coverage, freshness (stale/missing docs)',
+        returns: '{index,chunks,coverage,vectors,distribution,build,freshness}',
+      },
+      {
+        m: 'GET',
+        p: '/health',
+        d: 'liveness + effective config summary',
+        returns: '{ok,uptime_s,index,config}',
+      },
+      {
+        m: 'GET',
+        p: '/baseline',
+        d: 'frozen regression query table (tests only)',
+        returns: '{queries:[...]}',
+      },
+      {
+        m: 'POST,GET,DELETE',
+        p: '/admin/reindex',
+        d: 'trigger/poll/cancel a background reindex (POST needs {confirm:true})',
+        returns: 'job summary {status,mode,elapsed_ms,exit_code,lines[]}',
+      },
+    ],
+  };
+}
+
+// One-line usage strings embedded in data responses (self-describing without /api).
+export const USAGE = {
+  docs: 'GET /docs — list docs; filter: org, system, class, q (path substring — for CONTENT use /search), limit(<=500), offset. Next: GET /docs/{target} for chapters.',
+  docStructure:
+    'Doc chapter map — pick a chapter file, then GET /chapter?doc=&file= for full text. Search siblings via /search?q=...&doc=.',
+  chapter:
+    'Full chapter text (markdown). If text is near-empty, the source chapter was heading-only — try a sibling or /search. Sibling chapters: GET /docs/{doc}. Related hits: /search with filter {doc}.',
+  search:
+    'Snippets only — for full context GET /chapter?doc=<hit.doc>&file=<hit.chapter_file>. Chapter map: GET /docs/<hit.doc>. total = fused candidates pre-MMR; results = returned top-k.',
+  stats: 'Overview only — enumerate docs via GET /docs.',
+  graph:
+    'Deterministic structure graph over glossary terms and extracted structures. Node ids are graph node ids (term:<id> or <org>/<system>/structure/<type>/<fileId>); structure targets double as search docs. Next: /v1/search?q= for content, /v1/chapter for text.',
+} as const;

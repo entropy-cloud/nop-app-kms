@@ -1,0 +1,10 @@
+id: flows-aft-fund-disbursement
+domain: flows
+persona: core-developer
+q: AFT account funding transaction 入账交易
+mode: search
+expect:
+  must_hit_docs:
+    - acme/acme-net/direct/account-funding-transaction-aft-processing-guide*
+  max_p95_ms: 2000
+notes: wave V2 (roadmap knowledge-query-service-deployment); authority anchors from probe runs

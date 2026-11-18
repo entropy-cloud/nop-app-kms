@@ -1,0 +1,54 @@
+# knowledge-query deployment config example (WI-O1) — copy to config.yaml on the host and
+# fill in the env placeholders. Deep-merged over config.default.yaml (shipped in the
+# bundle); only the deltas live here. ${VAR} requires the env var; ${VAR:-x} defaults.
+
+corpus: analyzed
+
+index:
+  root: index-data # kb.sqlite + vectors live here (read-only for the service)
+
+embedding:
+  adapter: openai-compat
+  endpoint: ${OMLX_URL:-http://127.0.0.1:8091}
+  model: Qwen3-Embedding-0.6B
+
+search:
+  rerank:
+    adapter: none
+
+domain:
+  structure:
+    enabled: false
+  glossary:
+    enabled: true
+    path: extracted/domain/glossary.yaml
+  bilingual:
+    enabled: true
+    path: extracted/domain/terms-bilingual.yaml
+  conceptMap:
+    enabled: false
+    path: extracted/domain/concept-map.yaml
+
+deepsearch:
+  enabled: true
+  engine: langgraph
+  provider:
+    base-url: ${DS_LLM_BASE_URL:-http://127.0.0.1:8091}
+    model: ${DS_LLM_MODEL}
+    api-key: ${DS_LLM_API_KEY:-local}
+    allow-remote-endpoint: false
+    timeout-ms: 180000
+
+# WI-O2 will light these up (auth off by default; loopback bind is the safe default):
+# server:
+#   port: 8120
+#   bind: 0.0.0.0          # requires KQS_AUTH_TOKEN, otherwise startup is refused
+#   auth-token: ${KQS_AUTH_TOKEN}
+#   rate-limit:
+#     search-per-minute: 60
+#     deepsearch-per-minute: 10
+#   cors-origins: ["http://127.0.0.1:5173"]
+
+# WI-O1 rotating file log (or set KQS_LOG_DIR):
+# server:
+#   log-dir: logs

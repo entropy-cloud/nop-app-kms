@@ -1,0 +1,12 @@
+id: msg-0400-reversal
+domain: messages
+persona: core-developer
+q: 0400 冲正请求报文字段
+mode: search
+expect:
+  must_hit_docs:
+    - acme/acme-net/authorization/vip-system-base-i*
+    - acme/acme-net/direct/account-funding-transaction*
+    - umbrella/jade/System-Specification-Online-Interface-Guide*
+  max_p95_ms: 2000
+notes: wave V1 (roadmap knowledge-query-service-deployment); authority anchors from probe runs

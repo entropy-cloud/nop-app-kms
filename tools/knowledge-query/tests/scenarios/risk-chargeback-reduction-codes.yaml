@@ -1,0 +1,11 @@
+id: risk-chargeback-reduction-codes
+domain: risk
+persona: risk-analyst
+q: chargeback reduction code 的含义
+mode: search
+expect:
+  must_hit_docs:
+    - acme/acme-net/structure/code-table/fspos-field-63-6*
+    - acme/base-i/clearing/data-codes
+  max_p95_ms: 2000
+notes: seed wave S1 (roadmap knowledge-query-service-deployment)

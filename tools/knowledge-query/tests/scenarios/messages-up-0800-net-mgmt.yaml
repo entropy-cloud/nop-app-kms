@@ -1,0 +1,12 @@
+id: messages-up-0800-net-mgmt
+domain: messages
+persona: ops
+q: 0800 network management request Initech
+mode: search
+expect:
+  must_hit_docs:
+    - initech/tech-spec/Part-I-Transaction-Processing-25.1
+  guidance_dig_docs:
+    - initech/*/structure/field/up-p2-de39-response-code
+  max_p95_ms: 2000
+notes: 'G2 wave; Part-I doc hit + UP graph node (label grip on 0800) reaches de39 field in dig; verified live'

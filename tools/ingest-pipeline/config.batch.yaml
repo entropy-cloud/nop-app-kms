@@ -1,0 +1,17 @@
+# ingest-pipeline batch-run config template.
+# Deep-merged over config.default.yaml (lists replace wholesale).
+# Copy to a per-corpus config and fill in the overrides that encode durable
+# classification rulings for that corpus; keep this template generic.
+
+# models:
+#   classifier:
+#     overrides:
+#       - match: "<target-regex>"
+#         class: D
+#         reason: "one-line rationale for pinning the doc class"
+
+# pipeline:
+#   split:
+#     target-overrides:
+#       "<target-regex>":
+#         max-level: 3

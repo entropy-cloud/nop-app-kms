@@ -1,0 +1,12 @@
+id: codes-field22-pin
+domain: codes
+persona: core-developer
+q: PIN 输入能力码 field 22
+mode: search
+expect:
+  must_hit_docs:
+    - initech/tech-spec/Part-IV*
+    - acme/acme-net/authorization/vip-system-sms-atm*
+    - umbrella/jade/System-Specification-Online-Interface-Guide*
+  max_p95_ms: 2000
+notes: wave V1 (roadmap knowledge-query-service-deployment); authority anchors from probe runs

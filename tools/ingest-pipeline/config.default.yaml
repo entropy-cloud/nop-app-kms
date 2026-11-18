@@ -1,0 +1,111 @@
+# analyzed-pipeline default configuration — shipped with the tool, deep-merged over by --config.
+# Merge rules: dicts merge recursively, lists and scalars are replaced wholesale.
+# Values support ${ENV_VAR} interpolation and ${ENV_VAR:-fallback} defaults.
+
+run:
+  language: en                  # all AI products and logs are English
+  until: S6                     # default stop after the acceptance gate (S7 stays off)
+  stage_retry: 1                # retries per stage on provider failure
+
+models:                         # role -> concrete model; roles are the stable abstraction
+  classifier:                   # bounded-choice decisions (S1 class, S6 verdict)
+    adapter: startlux           # startlux | openai-compat | (future) opencode
+    endpoint: ${STARTLUX_URL:-http://127.0.0.1:8090}
+    model: StartLux-Decision-v1.1-27B-AutoThink
+    timeout-ms: 120000
+    confidence_floor: 0.6
+    overrides: []                 # encoded agent rulings (validated family rules), e.g.:
+                                  # - match: "example-v2/.*-DP-Manual"  # regex on target/input path
+                                  #   class: D
+                                  #   reason: "example family: StartLux is biased by the
+                                  #     'Program Narratives' header; field-layout listings dominate
+                                  #     (batch-ledger agent rulings 2026-10)"
+  arbiter:                      # low-confidence review (same prompt, different model)
+    adapter: openai-compat
+    endpoint: ${OMLX_URL:-http://127.0.0.1:8091}
+    model: Jundot--Qwen3.8-27B-oQ4e-mtp
+    params: { temperature: 0, max_tokens: 2048 }
+    chat_template_kwargs: { enable_thinking: false }   # omlx honors this vLLM-style kwarg;
+    timeout-ms: 600000                                # prompt-level /no_think does not work
+  summarizer:                   # chapter/doc summaries and image textification
+    adapter: openai-compat
+    endpoint: ${OMLX_URL:-http://127.0.0.1:8091}
+    model: Jundot--Qwen3.8-27B-oQ4e-mtp
+    params: { temperature: 0.2, max_tokens: 4096 }
+    chat_template_kwargs: { enable_thinking: false }
+    timeout-ms: 600000
+  vision:                       # image classification (multimodal); defaults to summarizer
+    adapter: inherit:summarizer
+  namer:                        # chapter English names (AI doc-level adjudication, S3)
+    adapter: inherit:summarizer  # same local stack; override model here to swap
+    params: { temperature: 0, max_tokens: 4096 }
+    timeout-ms: 600000
+
+engines:
+  converter:                    # S2 conversion engine
+    adapter: mineru
+    mode: cli                   # cli | http (http reserved, not implemented)
+    endpoint: ${MINERU_CLI:-vendor/mineru-venv/bin/mineru}   # CLI path (relative to project root) or http service URL
+    tier: standard
+    read-timeout-ms: 120000
+    parse-timeout-ms: 600000
+    poll-interval-ms: 5000
+    poll-max: 60
+    prime-pages: 100            # whole-doc priming batch size (0: disable priming, per-page fallback only)
+    prime-poll-max: 240         # settle polls after enqueueing all prime batches (--no-wait jobs)
+
+prompts:
+  dir: prompts                  # default prompt library shipped with the tool
+
+pipeline:
+  structure:                    # S0 — structure source for outline-less documents
+    source: auto                # outline | auto | toc-regex | ai-reconstruct
+                                # auto: empty PDF outline -> StartLux routes to TOC-regex /
+                                # AI reconstruction (front pages -> generative outline) / chunks
+    reconstruct-first-pages: 10 # pages of text fed to AI reconstruction
+    reconstruct-page-chars: 1500
+  split:                        # S3 — delegates to the repo split-chapters flow (outline-driven)
+    level: 3
+    max-level: 5
+    max-lines: 800
+    max-bytes: 60000
+  summaries:
+    first-pages: 5              # pages of raw text fed into the document summary
+    chapter-max-chars: 12000    # longer chapters are tail-truncated and flagged in the sidecar
+    trivial-max-chars: 400      # chapters at or under this get a mechanical extract
+                                # (ai-status: mechanical, no LLM call); glossary-style
+                                # outlines bookmark every term -> hundreds of one-term
+                                # chapters. 0 disables.
+    doc-per-chapter-chars: 220  # per-chapter line length fed into the document summary
+    doc-max-chars: 60000        # total chapter-block cap for the document summary; a
+                                # 486-chapter code table otherwise builds a ~75K-token
+                                # prompt whose generation exceeds the 10-min request cap
+  naming:                      # S3 chapter English names (docs/architecture/chapter-naming-design.md)
+    enabled: true               # false: no AI naming — chapters keep mechanical slugs
+    mode: nonascii              # nonascii (name only chapters whose title is not ASCII)
+                                #   | all (name every chapter; review quality, higher cost)
+    batch-size: 40              # chapters per naming call (carries glossary + assigned names)
+    max-retries: 1              # per batch: retry only the seqs the model did not name validly
+    glossary: true              # one doc-level glossary call first (cross-batch consistency)
+
+images:
+  remove_classes: [logo, decorative]
+  convert_classes: [table, form, flow]   # -> HTML / HTML / mermaid, source image kept as link
+
+orchestrator:
+  impl: langgraph               # langgraph | sequential (dependency-free fallback)
+  checkpoint: false             # state.yaml is the authority; graph checkpointing stays off
+
+# Retrieval handoff: after the workdir reaches S5 (summaries done — the walk contract the
+# retrieval service gates on), refresh that one document's chunk + embedding index so a
+# freshly analyzed PDF is searchable without a manual sweep. The index itself stays owned by
+# tools/knowledge-query/index.ts and lives in its disposable index-data/; the analyzed
+# workdir remains the single source of truth and gains no vector artifacts of its own.
+retrieval:
+  index: true                   # false: skip the handoff entirely (offline / no endpoint)
+  command: node {project-root}/tools/knowledge-query/index.ts
+  args: ["--target", "{target}", "--root", "{repo-root}"]
+  timeout-ms: 1800000           # a cold embedding endpoint makes the first call slow
+  on-failure: warn              # warn (default, never fails the pipeline) | fail
+
+strict_prefix: false            # true: a second prefix hash within a stage fails the run

@@ -1,0 +1,11 @@
+id: crossorg-vrol-operations
+domain: cross-org
+persona: core-developer
+q: VROL Acme Resolve Online 操作
+mode: search
+expect:
+  must_hit_docs:
+    - acme/vrol/*
+    - acme/base-i/clearing/services
+  max_p95_ms: 2000
+notes: wave V3 (roadmap knowledge-query-service-deployment); authority anchors from probe runs

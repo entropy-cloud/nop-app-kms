@@ -1,0 +1,10 @@
+id: codes-country-code
+domain: codes
+persona: core-developer
+q: 国家代码 country code 表
+mode: search
+expect:
+  must_hit_docs:
+    - acme-v2/CS-UM-Manual
+  max_p95_ms: 2000
+notes: wave V1 (roadmap knowledge-query-service-deployment); authority anchors from probe runs

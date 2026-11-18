@@ -1,0 +1,12 @@
+id: tokenization-token-status-states
+domain: tokenization
+persona: core-developer
+q: token 状态 active suspended deactivated
+mode: search
+expect:
+  must_hit_docs:
+    - acme/vts/Lifecycle-Management-User-Guide
+    - acme/vts/Issuer-API-Specifications
+    - umbrella/jade/Card-On-File-Tokenization*
+  max_p95_ms: 2000
+notes: seed wave S1 (roadmap knowledge-query-service-deployment)

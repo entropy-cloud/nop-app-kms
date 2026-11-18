@@ -1,0 +1,15 @@
+id: flows-reversal-0400-0410
+domain: flows
+persona: core-developer
+q: 0400 0410 冲正请求与响应流程
+mode: search
+expect:
+  must_hit_docs:
+    - acme/acme-net/structure/transaction-flow/fspos-flow-reversal*
+    - acme/acme-net/authorization/vip-system-base-i*
+    - acme/acme-net/authorization/vip-system-sms-atm*
+  max_p95_ms: 2000
+notes:
+  'seed wave S1 (roadmap knowledge-query-service-deployment); V1 expectation calibration: widened
+  to the corpus authority set (co-hit expansion lands sibling authorities, e.g. jade 023-authorization-response
+  / sms-atm 014-1-6-3-fraud-notification / an8405 DE-63); ledger rows #2/#4/#7/#8/#9/#10'

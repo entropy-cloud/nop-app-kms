@@ -1,0 +1,12 @@
+id: msg-0210-response
+domain: messages
+persona: core-developer
+q: 0210 金融交易应答报文
+mode: search
+expect:
+  must_hit_docs:
+    - umbrella/jade/System-Specification-Online-Interface-Guide*
+    - globex/ipm/money-send/*
+    - acme-v2/*
+  max_p95_ms: 2000
+notes: wave V1 (roadmap knowledge-query-service-deployment); authority anchors from probe runs

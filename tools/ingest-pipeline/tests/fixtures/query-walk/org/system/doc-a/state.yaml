@@ -1,0 +1,4 @@
+target: org/system/doc-a
+pipeline: analyzed-pipeline-v1
+stages:
+  S5-fidelity-review: {status: done}

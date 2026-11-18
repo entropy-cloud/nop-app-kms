@@ -1,0 +1,12 @@
+id: messages-fspos-0480-advice-fields-graph
+domain: messages
+persona: core-developer
+q: 0480 dispute financial status advice 报文有哪些字段
+mode: search
+expect:
+  guidance_related_must_include:
+    - Field 11 - System Trace Audit
+  guidance_dig_docs:
+    - acme/acme-net/structure/field/fspos-field-11
+  max_p95_ms: 2000
+notes: 'G2 wave; 0480 label-grip -> advice node -> field-of -> field-11; verified live'

@@ -1,0 +1,11 @@
+id: risk-fraud-scoring
+domain: risk
+persona: risk-analyst
+q: fraud scoring 欺诈评分
+mode: search
+expect:
+  must_hit_docs:
+    - acme-v2/AIFRD*
+    - acme-v2/APS-PM-Manual
+  max_p95_ms: 2000
+notes: wave V2 (roadmap knowledge-query-service-deployment); authority anchors from probe runs

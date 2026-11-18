@@ -1,0 +1,12 @@
+id: risk-fraud-filing
+domain: risk
+persona: risk-analyst
+q: fraud filing 欺诈档案上报
+mode: search
+expect:
+  must_hit_docs:
+    - acme/acme-net/direct/direct-for-account-and-wallet-rules
+    - acme/vrol/*
+    - acme-v2/AIFRD*
+  max_p95_ms: 2000
+notes: wave V2 (roadmap knowledge-query-service-deployment); authority anchors from probe runs

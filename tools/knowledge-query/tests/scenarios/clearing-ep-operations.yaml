@@ -1,0 +1,10 @@
+id: clearing-ep-operations
+domain: clearing
+persona: core-developer
+q: EP release 4 operations guide 运行
+mode: search
+expect:
+  must_hit_docs:
+    - acme/base-i/clearing/ep-release-4-operations-guide*
+  max_p95_ms: 2000
+notes: wave V2 (roadmap knowledge-query-service-deployment); authority anchors from probe runs

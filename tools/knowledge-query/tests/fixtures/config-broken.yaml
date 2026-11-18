@@ -1,0 +1,3 @@
+# deliberately invalid: fts-tokenizer outside its value domain (fail-fast check)
+index:
+  fts-tokenizer: bigram

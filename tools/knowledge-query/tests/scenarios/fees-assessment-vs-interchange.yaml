@@ -1,0 +1,12 @@
+id: fees-assessment-vs-interchange
+domain: fees
+persona: core-developer
+q: assessment fee 与 interchange fee 的区别
+mode: search
+expect:
+  must_hit_docs:
+    - globex/mips/interchange/*
+    - acme/base-i/clearing/*
+    - acme-v2/*
+  max_p95_ms: 2000
+notes: seed wave S1 (roadmap knowledge-query-service-deployment)

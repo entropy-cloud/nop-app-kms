@@ -1,0 +1,11 @@
+id: risk-dispute-rights
+domain: risk
+persona: risk-analyst
+q: dispute right 争议权利
+mode: search
+expect:
+  must_hit_docs:
+    - initech/tech-spec/Part-I*
+    - acme/base-i/clearing/data-codes
+  max_p95_ms: 2000
+notes: wave V2 (roadmap knowledge-query-service-deployment); authority anchors from probe runs

@@ -1,0 +1,10 @@
+id: compliance-online-pin-encryption
+domain: compliance
+persona: risk-analyst
+q: online PIN 加密与密钥管理要求
+mode: search
+expect:
+  must_hit_docs:
+    - hooli/mns/pci-online-pin-encryption-and-key-management-requirements-special-bulletin
+  max_p95_ms: 2000
+notes: seed wave S1 (roadmap knowledge-query-service-deployment)

@@ -1,0 +1,10 @@
+.env
+_tmp/
+tmp/
+node_modules/
+analyzed/
+index-data/
+tools/knowledge-query/index-data/
+tools/knowledge-query/_srv.log
+tools/ingest-pipeline/vendor/
+*.log

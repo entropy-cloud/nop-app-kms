@@ -1,0 +1,10 @@
+id: messages-up-de39-response-code
+domain: messages
+persona: core-developer
+q: Initech DE39 响应码在哪个部件定义
+mode: search
+expect:
+  must_hit_docs:
+    - initech/tech-spec/Part-VI-Annex-25.1
+  max_p95_ms: 2000
+notes: 'G2 wave; UP annex answered at doc level; UP structure chunks not in index snapshot (registered follow-up)'

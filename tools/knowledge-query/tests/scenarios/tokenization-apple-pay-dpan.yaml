@@ -1,0 +1,10 @@
+id: tokenization-apple-pay-dpan
+domain: tokenization
+persona: core-developer
+q: DPAN device PAN apple pay
+mode: search
+expect:
+  must_hit_docs:
+    - umbrella/apple-pay/paybranddetokenizationmodel*
+  max_p95_ms: 2000
+notes: wave V3 (roadmap knowledge-query-service-deployment); authority anchors from probe runs

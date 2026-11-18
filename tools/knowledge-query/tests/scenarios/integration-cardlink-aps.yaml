@@ -1,0 +1,11 @@
+id: integration-acme-aps
+domain: integration
+persona: integration-engineer
+q: APS 交易处理接口
+mode: search
+expect:
+  must_hit_docs:
+    - acme-v2/APS-DP-Manual*
+    - acme-v2/APS-PM-Manual
+  max_p95_ms: 2000
+notes: wave V3 (roadmap knowledge-query-service-deployment); authority anchors from probe runs

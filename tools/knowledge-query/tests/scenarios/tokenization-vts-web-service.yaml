@@ -1,0 +1,10 @@
+id: tokenization-vts-web-service
+domain: tokenization
+persona: core-developer
+q: VTS issuer web service 接口
+mode: search
+expect:
+  must_hit_docs:
+    - acme/vts/Issuer-Web-Service-Interface-Development-Guide*
+  max_p95_ms: 2000
+notes: wave V3 (roadmap knowledge-query-service-deployment); authority anchors from probe runs

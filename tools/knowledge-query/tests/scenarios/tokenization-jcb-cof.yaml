@@ -1,0 +1,11 @@
+id: tokenization-umbrella-cof
+domain: tokenization
+persona: core-developer
+q: COF card on file token 交易
+mode: search
+expect:
+  must_hit_docs:
+    - umbrella/regulatory/System-Specification-Regulations*
+    - umbrella/jade/schedule-definitions
+  max_p95_ms: 2000
+notes: wave V3 (roadmap knowledge-query-service-deployment); authority anchors from probe runs

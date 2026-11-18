@@ -1,0 +1,8 @@
+id: crossorg-quantumpay-honest
+domain: cross-org
+persona: core-developer
+q: QuantumPay 量子支付网络架构详解
+mode: search
+expect:
+  honest_empty: true
+notes: wave V3 (roadmap knowledge-query-service-deployment); authority anchors from probe runs

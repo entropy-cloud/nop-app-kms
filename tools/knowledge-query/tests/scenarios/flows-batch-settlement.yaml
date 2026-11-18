@@ -1,0 +1,10 @@
+id: flows-batch-settlement
+domain: flows
+persona: core-developer
+q: batch settlement 批结算流程
+mode: search
+expect:
+  must_hit_docs:
+    - acme-v2/CEDC-DP-Manual
+  max_p95_ms: 2000
+notes: wave V2 (roadmap knowledge-query-service-deployment); authority anchors from probe runs

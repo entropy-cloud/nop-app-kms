@@ -1,0 +1,12 @@
+id: compliance-cardinfo-protection
+domain: compliance
+persona: risk-analyst
+q: 敏感信息保护 cardholder data
+mode: search
+expect:
+  must_hit_docs:
+    - acme-v2/CLCB*
+    - stdco/click-to-pay/c2p-issuer-requirement*
+    - acme/vts/Issuer-API-Specifications
+  max_p95_ms: 2000
+notes: wave V3 (roadmap knowledge-query-service-deployment); authority anchors from probe runs

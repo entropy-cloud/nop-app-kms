@@ -1,0 +1,10 @@
+id: compliance-upi-info-security
+domain: compliance
+persona: risk-analyst
+q: 银联账户信息安全合规评估要求
+mode: search
+expect:
+  must_hit_docs:
+    - initech/tech-spec/ob03*
+  max_p95_ms: 2000
+notes: seed wave S1 (roadmap knowledge-query-service-deployment)

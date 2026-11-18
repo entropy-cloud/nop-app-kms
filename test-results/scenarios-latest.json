@@ -1,0 +1,83 @@
+{
+ "generated_at": "2026-11-18T08:22:58.971Z",
+ "base": "http://127.0.0.1:53852",
+ "index_snapshot": 1699999999,
+ "filters": {
+  "mode": "all",
+  "domain": null,
+  "id": null
+ },
+ "honest_ids": [
+  "t-search-honest"
+ ],
+ "summary": {
+  "total": 3,
+  "pass": 0,
+  "fail": 3,
+  "by_domain": {
+   "fields": {
+    "total": 1,
+    "fail": 1
+   },
+   "tokenization": {
+    "total": 1,
+    "fail": 1
+   },
+   "cross-org": {
+    "total": 1,
+    "fail": 1
+   }
+  }
+ },
+ "scenarios": [
+  {
+   "id": "t-ds-green",
+   "domain": "tokenization",
+   "mode": "deepsearch",
+   "pass": false,
+   "http_status": 200,
+   "ms": 1,
+   "quality": {
+    "unsupported": 0,
+    "claims": null,
+    "must_mention_ok": false
+   },
+   "failures": [
+    {
+     "check": "must_mention",
+     "detail": "answer misses: quantum"
+    }
+   ]
+  },
+  {
+   "id": "t-search-honest",
+   "domain": "cross-org",
+   "mode": "search",
+   "pass": false,
+   "http_status": 200,
+   "ms": 4,
+   "quality": null,
+   "failures": [
+    {
+     "check": "honest_empty",
+     "detail": "expected empty results, coverage=sparse, or corpus_external flag; got 1 result(s), coverage=undefined"
+    }
+   ]
+  },
+  {
+   "id": "t-search-latency",
+   "domain": "fields",
+   "mode": "search",
+   "pass": false,
+   "http_status": 200,
+   "ms": 32,
+   "quality": null,
+   "failures": [
+    {
+     "check": "max_p95_ms",
+     "detail": "32ms > 1ms envelope"
+    }
+   ]
+  }
+ ]
+}

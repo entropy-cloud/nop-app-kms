@@ -1,0 +1,186 @@
+# knowledge-query default configuration — shipped with the tool, deep-merged over by --config.
+# Merge rules: dicts merge recursively, lists and scalars are replaced wholesale.
+# Values support ${ENV_VAR} interpolation and ${ENV_VAR:-fallback} defaults.
+
+corpus: analyzed # analyzed/ layout root (relative to repo root or absolute)
+
+index:
+  root:
+    index-data # pre-index artifacts dir (gitignored); kb.sqlite lives here.
+    # Relative paths resolve against the package dir, i.e. the
+    # default lands at tools/knowledge-query/index-data/ (S2)
+  fts-tokenizer:
+    trigram # unicode61 | trigram  (open question #3: all-trigram; the
+    # corpus body is ~all English but only trigram can match
+    # CJK substrings at all; <3-char query terms are handled
+    # query-side, see src/search.ts)
+  max-chunk-chars: 6000 # chapters above this are recursively sub-chunked
+  chunk-overlap: 0.1 # sub-chunk overlap ratio (10%)
+  embed-batch: 32
+
+embedding:
+  adapter:
+    openai-compat # none | openai-compat
+    # openai-compat: any /v1/embeddings endpoint. The default
+    # binding is the repo-local oMLX stack serving
+    # Qwen3-Embedding-0.6B (open question #1, decided
+    # 2026-10-15; see docs/architecture/embedding-model-decision.md).
+    # dimension is auto-probed on first use and pinned in
+    # index_meta; changing model or dimension invalidates the
+    # stored vectors and backfill-embeddings.ts repairs them.
+    # none: vector channel degrades to unavailable (design S1.5);
+    # search runs FTS5-only. hash (deterministic pseudo-embeddings)
+    # exists for tests only, never for production indexes.
+  endpoint: ${OMLX_URL:-http://127.0.0.1:8091}
+  model: Qwen3-Embedding-0.6B # adapter model id; resolved against /v1/models when probed
+  probe:
+    true # one startup round trip decides whether the vector channel is usable. Without
+    # it a model-less machine pays MAX_RETRIES + backoff on EVERY query before
+    # search() falls back to FTS5 (~1.5 s of dead wait, per request). false: skip the
+    # probe and let the per-query path decide (slower to degrade, no startup cost)
+  probe-timeout-ms:
+    30000 # generous on purpose: a cold model can take many seconds to
+    # answer the first call, and degrading a healthy-but-cold
+    # deployment is worse than starting a little later
+  timeout-ms: 10000 # per-request embeddings call cap (audit P2-7); large batches scale
+  # it up to 500ms/text so cold multi-hundred-chunk batches are not cut off
+  degrade-on-probe-failure:
+    true # service only: unreachable endpoint -> vector channel OFF,
+    # FTS5 only, reported in /health + /stats. false: keep the
+    # channel configured and degrade per query instead
+  # The indexer does NOT auto-degrade: an index that quietly comes out without vectors looks
+  # complete but has none. It fails fast unless --allow-no-embeddings is passed.
+
+search:
+  rrf-k: 60
+  weights: { text: 0.5, vector: 0.5 }
+  candidate-factor: 10 # each channel fetches limit x this many candidates
+  rerank:
+    adapter:
+      none # none | openai-compat (cross-encoder /v1/rerank endpoint;
+      # unconfigured -> deterministic metadata composite score)
+    endpoint: ${OMLX_URL:-http://127.0.0.1:8091}
+    model: bge-reranker-v2-m3
+    class-boost: { D: 0.05, B: 0.02 } # class prior, applied in the composite score
+  mmr-lambda: 0.7
+  deep: # deepsearch — deterministic pseudo-relevance feedback
+    # (design S10). No LLM: the seed set from a first vector
+    # pass is expanded into follow-up queries, which are
+    # embedded and searched, then all passes are fused by RRF.
+    enabled: false # default off; per-request opt-in via `deep` on /search
+    seed-k: 8 # seed chunks taken from the first vector pass
+    seed-min-score: 0.35 # seeds below this cosine are dropped (weak anchors)
+    expansion:
+      titles # what the seed set contributes to the expansion query:
+      # titles (metadata vocabulary only) | snippets (also the
+      # leading body tokens of each seed)
+    max-terms: 12 # cap on expansion terms carried into a follow-up query
+    max-expansions: 3 # follow-up queries generated per round
+    weights: { seed: 0.35, expansion: 0.65 } # RRF channel weights for the fused passes
+    neighbors:
+      1 # sibling chunks (same chapter, ord +/- n) pulled in as
+      # extra candidates — recovers answers split across chunks
+  # ---- deterministic query-side enhancements (deepsearch design §2) ----
+  queryUnderstanding:
+    enabled: true # glossary-hit-only; a query that matches no term returns
+    # byte-identical results (WI-DM3/DM4 wire the behaviour; the switch ships first)
+    max-expansions: 3 # cap on added expansion terms per query
+  # NOTE (2026-10-19 audit P2-6): `kinds` and `contextBudget` were removed — both were
+  # validated here but consumed by nothing (the served default kinds come from
+  # domain.structure['kinds-default'] + request-level kinds; the context envelope is
+  # deepsearch.budget['max-input-chars']). Config that validates but does nothing is
+  # worse than no config.
+
+# ---- domain knowledge layer (offline artifacts; runs with zero LLM calls) ----
+# Configuration lives at top level (NOT under deepsearch:) so /search-side
+# deterministic enhancements can consume it while deepsearch stays default-off.
+domain:
+  structure: # structure entries (extracted/structures/**) as first-class index objects
+    enabled: false # default off: baseline regression requires it; a 2-system pilot
+    # decides promotion (roadmap WI-DM2)
+    kinds-default: [text, image-text, structure] # kinds default while enabled=true
+  glossary:
+    enabled: true
+    path: extracted/domain/glossary.yaml # artifact of roadmap WI-DM3; until it exists
+    # every glossary enhancement silently no-ops (degraded: domain.unavailable)
+    use-for: [query-expansion, aspect-hints, rerank-feature]
+    debug: false # true: /search responses carry debug.understanding (hit terms/variants)
+  bilingual:
+    enabled: true
+    path: extracted/domain/terms-bilingual.yaml # WI-DM4 artifact
+    expand-queries: true # a CJK query gains English expansion queries on the SAME FTS
+    # channel (FTS5 is one external-content table; this is query-side, not a new channel)
+  tables: # data/*.csv sheets as first-class table-row chunks (improvement design §7)
+    enabled: false # off by default: rows compete with prose only when opted in
+  conceptMap:
+    enabled: false # /v1/graph + guidance graph enrichment (improvement design §2/§3)
+    path: extracted/domain/concept-map.yaml
+    neighbors: 1 # hop count for neighbour expansion while enabled
+    search-expansion: false # opt-in WI-DM5 search-time query expansion; on by enabling
+    # this NOT merely enabled:true — expansion rewrites the FTS match and shifts rankings
+
+# ---- LLM deepsearch (query-time planning/reflection/synthesis; default OFF) ----
+# The startup probe decides availability: enabled but unreachable / no model -> the
+# deepsearch endpoints answer 404 with reason (llm-unavailable@boot). Runtime failures
+# degrade THIS request to deterministic `deep` instead of failing the service.
+deepsearch:
+  enabled: false
+  coverage-ledger: true # WI-D1: deterministic coverage_gaps in responses (aspects whose
+  # queries admitted no evidence; unsupported/unanswerable lists every aspect)
+  engine: langgraph # langgraph | sequential (sequential is the dependency-free fallback)
+  provider:
+    adapter: openai-compat
+    base-url: ${DS_LLM_BASE_URL:-http://127.0.0.1:8091}
+    # interpolation is single-pass (src/config.ts): never nest ${A:-${B:-x}} here
+    model: ${DS_LLM_MODEL:-} # empty default is legal only while enabled=false
+    api-key: ${DS_LLM_API_KEY:-}
+    allow-remote-endpoint: false # WI-DS6: base-url host must be an IP literal while false
+    params: { temperature: 0.2, max_tokens: 2048 }
+    timeout-ms: 60000 # per-call AbortSignal.timeout
+  graph:
+    recursion-limit: 40 # explicit (langgraph's own default 25 is per-superstep);
+    # sized as max-rounds x nodes-per-round + slack (design §0)
+    max-concurrency: 4 # only takes effect if multi-query is ever re-expressed with Send;
+    # the current retrieve fan-out is a single-node Promise.all capped by the global
+    # in-flight LLM semaphore instead (design §0/§6)
+  budget: # per-request; enforced in code, never delegated to the model's discipline
+    max-rounds: 3
+    max-llm-calls: 8
+    max-input-chars: 120000
+    max-output-chars: 24000
+    wall-clock-ms: 120000
+    max-evidence: 12
+  concurrency:
+    max-jobs: 2 # deepsearch slots; overflow -> reject(429)+Retry-After | bounded queue
+    max-llm-calls: 4 # global in-flight LLM calls across jobs (single-call granularity)
+    on-overflow: reject # reject | queue
+    queue-depth: 8
+  retrieval:
+    seed-k: 8 # first-round candidate budget (mirrors search.deep.seed-k semantics)
+    per-query-k: 6 # candidates kept per query in later rounds
+    max-queries-per-round: 4 # refine/assess never issue more per round (deterministic truncation)
+    neighbors: 1 # sibling chunks per kept hit (same chapter, ord +/- n)
+    min-evidence-score: 0.35 # hits below this score never become evidence (WI-S2
+    # corpus-external honesty): incidental matches must not read as productivity, or the
+    # unanswerable degradation can never fire. Same anchor as search.deep.seed-min-score
+    full-chapter-when-cut: true # evidence suspected of being split -> pull the whole chapter
+    inherit-filter: true # every query inherits the caller's filter verbatim
+  jobs:
+    db: ${KQS_JOB_DB:-index-data/deepsearch-jobs.sqlite} # separate job DB; the service
+    # NEVER writes kb.sqlite (design §8)
+  synthesis:
+    require-citations: true # every assertion carries [n]
+    verify: exact-then-fuzzy # exact -> normalized -> fuzzy >= 0.8 (design §5)
+    rework-on-unsupported: 1 # verify->synthesize repair loops before keeping unsupported[]
+
+server:
+  port: 8120
+  mcp: false # optional MCP exposure, default off (roadmap WI-4b)
+  bind: 127.0.0.1 # WI-O2: loopback is the safe default; a non-loopback bind REQUIRES
+  # auth-token, otherwise config validation refuses to start (fail fast)
+  # auth-token: ${KQS_AUTH_TOKEN}   # set to require `Authorization: Bearer <token>` on
+  #                                 every data/admin route (/health and static assets stay open)
+  # cors-origins: ["http://127.0.0.1:5173"]  # explicit cross-origin allowlist (default: same-origin only)
+  # rate-limit:            # per-identity token buckets (WI-O2)
+  #   search-per-minute: 60
+  #   deepsearch-per-minute: 10

@@ -1,0 +1,16 @@
+id: msg-0420-reversal-advice
+domain: messages
+persona: core-developer
+q: 0420 冲正通知报文的结构
+mode: search
+expect:
+  must_hit_docs:
+    - acme/acme-net/structure/message/fspos-0420*
+    - acme/acme-net/structure/transaction-flow/fspos-flow-reversal-advice*
+    - acme/acme-net/authorization/vip-system-sms-atm*
+    - initech/tech-spec/Part-I-Transaction-Processing*
+  max_p95_ms: 2000
+notes:
+  'seed wave S1 (roadmap knowledge-query-service-deployment); V1 expectation calibration: widened
+  to the corpus authority set (co-hit expansion lands sibling authorities, e.g. jade 023-authorization-response
+  / sms-atm 014-1-6-3-fraud-notification / an8405 DE-63); ledger rows #2/#4/#7/#8/#9/#10'

@@ -1,0 +1,12 @@
+id: fees-assessment-fee
+domain: fees
+persona: core-developer
+q: assessment fee 评估费
+mode: search
+expect:
+  must_hit_docs:
+    - acme/base-i/clearing/eu-settlement-funds-transfer-guide*
+    - hooli/mns/network-participant-updates*
+    - globex/ipm/clearing/Settlement-Manual*
+  max_p95_ms: 2000
+notes: wave V2 (roadmap knowledge-query-service-deployment); authority anchors from probe runs

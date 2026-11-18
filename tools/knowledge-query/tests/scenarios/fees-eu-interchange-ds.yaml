@@ -1,0 +1,15 @@
+id: fees-eu-interchange-ds
+domain: fees
+persona: risk-analyst
+q: Globex 欧洲经济区 interchange 费率结构是怎样的
+mode: deepsearch
+preset: deep
+expect:
+  must_mention:
+    - interchange
+  citation_gate: true
+  must_hit_docs:
+    - globex/mips/interchange/*
+notes:
+  'seed wave S1 (roadmap knowledge-query-service-deployment); preset deep (D1): cross-chapter synthesis
+  needs the 300s envelope on the local 27B model'

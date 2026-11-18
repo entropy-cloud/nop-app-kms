@@ -1,0 +1,11 @@
+id: fields-track2-data
+domain: fields
+persona: core-developer
+q: 二磁道数据 track 2 字段
+mode: search
+expect:
+  must_hit_docs:
+    - umbrella/jade/System-Specification-Online-Interface-Guide*
+    - acme/acme-net/authorization/vip-system-sms-atm*
+  max_p95_ms: 2000
+notes: wave V1 (roadmap knowledge-query-service-deployment); authority anchors from probe runs

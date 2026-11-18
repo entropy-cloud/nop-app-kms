@@ -1,0 +1,10 @@
+id: fees-eu-interchange-rates
+domain: fees
+persona: risk-analyst
+q: Globex 欧洲 interchange 费率
+mode: search
+expect:
+  must_hit_docs:
+    - globex/mips/interchange/*
+  max_p95_ms: 2000
+notes: seed wave S1 (roadmap knowledge-query-service-deployment)

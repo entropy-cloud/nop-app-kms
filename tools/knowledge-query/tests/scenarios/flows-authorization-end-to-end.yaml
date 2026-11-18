@@ -1,0 +1,11 @@
+id: flows-authorization-end-to-end
+domain: flows
+persona: core-developer
+q: 授权交易完整流程 请求到响应
+mode: search
+expect:
+  must_hit_docs:
+    - acme/acme-net/structure/transaction-flow/*
+    - '*/authorization*'
+  max_p95_ms: 2000
+notes: seed wave S1 (roadmap knowledge-query-service-deployment)

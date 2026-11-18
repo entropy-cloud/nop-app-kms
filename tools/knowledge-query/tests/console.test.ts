@@ -1,0 +1,633 @@
+// tests/console.test.ts — WI-6 regression: request-level overrides (whitelist + 400s),
+// default /search contract compatibility, /stats v2 aggregates, /chapter gating and
+// traversal protection, static hosting, /baseline truth parity.
+
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { existsSync, mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { main as indexMain } from '../index.ts';
+import { ServiceState, startHttpServer, parseSearchRequest } from '../src/http.ts';
+import { loadConfig } from '../src/config.ts';
+
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+const PKG = path.resolve(HERE, '..');
+
+async function startService(t: any) {
+  const root = mkdtempSync(path.join(tmpdir(), 'kqs-console-'));
+  t.after(() => {
+    rmSync(root, { recursive: true, force: true });
+  });
+  const doc = path.join(root, 'mc', 'fee-doc');
+  const ch = path.join(doc, 'split', 'chapters');
+  mkdirSync(ch, { recursive: true });
+  writeFileSync(
+    path.join(doc, 'state.yaml'),
+    'pipeline: analyzed-pipeline-v1\ntarget: mc/fee-doc\nstages:\n  S5-fidelity-review:\n    status: done\n',
+  );
+  writeFileSync(path.join(doc, 'classify.yaml'), 'doc-class: B\n');
+  writeFileSync(
+    path.join(ch, '001-fee.md'),
+    'The interchange fee table lists rates per program tier and region. Detailed tier two follows here.',
+  );
+  writeFileSync(
+    path.join(ch, '001-fee.yaml'),
+    'seq: 1\nfile: 001-fee.md\ntitle: Interchange Fee Table\nsummary: fee rates per program\nkeywords: [interchange, fee]\nsource: { pages: [4, 5] }\n',
+  );
+  const cfgPath = path.join(root, 'config.yaml');
+  writeFileSync(
+    cfgPath,
+    [
+      `corpus: ${root}`,
+      'index:',
+      `  root: ${path.join(root, 'index-data')}`,
+      'embedding:',
+      '  adapter: none',
+    ].join('\n'),
+  );
+  assert.equal(await indexMain(['--root', root, '--config', cfgPath, '--json']), 0);
+  const config = await loadConfig({ userConfig: cfgPath });
+  const state = await ServiceState.open({
+    config,
+    root,
+    indexRoot: path.join(root, 'index-data'),
+    log: () => {},
+  });
+  const server = await startHttpServer(state, {
+    port: 0,
+    baselinePath: path.join(PKG, 'tests', 'fixtures', 'queries.yaml'),
+  });
+  t.after(() => {
+    server.close();
+    state.close();
+  });
+  const addr = server.address() as { port: number } | null;
+  return { state, url: `http://127.0.0.1:${addr!.port}` };
+}
+
+const post = async (url: string, payload: any) => {
+  const r = await fetch(url, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+  return { status: r.status, body: await r.json() };
+};
+const get = async (url: string) => {
+  const r = await fetch(url);
+  let body = null;
+  const type = r.headers.get('content-type') || '';
+  body = type.includes('json') ? await r.json() : await r.text();
+  return { status: r.status, body, type };
+};
+
+void test('overrides: each whitelisted parameter changes the request, invalid values 400', async (t) => {
+  const { url } = await startService(t);
+  const base = { q: 'interchange fee table', limit: 3 };
+  // valid overrides accepted
+  for (const extra of [
+    { channels: { text: true, vector: false } },
+    { weights: { text: 1, vector: 0 } },
+    { 'rrf-k': 30 },
+    { 'candidate-factor': 5 },
+    { 'mmr-lambda': 0.4 },
+    { rerank: false },
+    { debug: true },
+  ]) {
+    const r = await post(url + '/search', { ...base, ...extra });
+    assert.equal(r.status, 200, `override accepted: ${JSON.stringify(extra)}`);
+  }
+  // invalid overrides rejected
+  for (const extra of [
+    { channels: { text: true, audio: true } },
+    { channels: { text: 'yes' } },
+    { weights: { text: -1 } },
+    { weights: { text: 1, side: 0 } },
+    { 'rrf-k': 0 },
+    { 'rrf-k': 1.5 },
+    { 'candidate-factor': -3 },
+    { 'mmr-lambda': 1.4 },
+    { rerank: 'off' },
+  ]) {
+    const r = await post(url + '/search', { ...base, ...extra });
+    assert.equal(
+      r.status,
+      400,
+      `override rejected: ${JSON.stringify(extra)} -> ${JSON.stringify(r.body)}`,
+    );
+  }
+  // GET query-string overrides work too
+  const g = await get(`${url}/search?q=interchange&channels=text&rrf-k=45`);
+  assert.equal(g.status, 200);
+  const bad = await get(`${url}/search?q=interchange&channels=audio`);
+  assert.equal(bad.status, 400);
+});
+
+void test('default /search response keeps the WI-3 contract (byte-compatible field set)', async (t) => {
+  const { url } = await startService(t);
+  const r = await post(url + '/search', { q: 'interchange fee table', limit: 3 });
+  assert.equal(r.status, 200);
+  const keys = Object.keys(r.body).sort();
+  // WI-DM3 amendment: a glossary HIT may add exactly one top-level field
+  // (`understanding`); a miss must keep the WI-3 field set byte-identical
+  const base = ['degraded', 'rerankMode', 'results', 'returned', 'timings', 'total', 'usage'];
+  assert.ok(
+    keys.every((k) => base.includes(k) || k === 'understanding') &&
+      base.every((k) => keys.includes(k)),
+    `contract + usage + returned (+ understanding on hit only), got ${keys.join(',')}`,
+  );
+  if (keys.includes('understanding')) {
+    assert.deepEqual(Object.keys(r.body.understanding).sort(), ['expansions', 'terms']);
+  }
+  assert.equal(
+    r.body.total,
+    r.body.returned || r.body.results.length,
+    'with embedding off, fused pool == returned',
+  );
+  for (const hit of r.body.results) {
+    assert.equal('debug' in hit, false, 'no debug payload without debug=true');
+    assert.deepEqual(Object.keys(hit).sort(), [
+      'breadcrumb',
+      'chapter_file',
+      'class',
+      'doc',
+      'kind',
+      'pages',
+      'score',
+      'source',
+      'summary_snippet',
+      'text_snippet',
+      'title',
+    ]);
+  }
+});
+
+void test('debug=true carries the full per-hit and top-level debug schema', async (t) => {
+  const { url } = await startService(t);
+  const r = await post(url + '/search', { q: 'interchange fee table', limit: 3, debug: true });
+  for (const key of ['degraded', 'rerankMode', 'timings'])
+    assert.ok(key in r.body, `top-level ${key}`);
+  for (const key of ['textMs', 'vectorMs', 'fusionMs', 'rerankMs', 'postMs', 'totalMs']) {
+    assert.ok(key in r.body.timings, `timings.${key}`);
+  }
+  for (const hit of r.body.results) {
+    const d = hit.debug;
+    assert.ok(d, 'hit debug present');
+    assert.ok(Number.isInteger(d.id));
+    assert.ok(d.channels && Object.keys(d.channels).length >= 1);
+    for (const ch of Object.values<any>(d.channels)) {
+      assert.ok(ch.rank >= 1 && typeof ch.raw === 'number');
+    }
+    assert.ok(d.fusion >= 0 && d.fusion <= 1);
+    assert.ok(d.rerank_score >= 0 && d.rerank_score <= 1);
+    assert.equal(typeof d.mmr_kept, 'boolean');
+  }
+});
+
+void test('/stats v2 aggregates: chunk kinds, vectors, bytes, build meta', async (t) => {
+  const { url, state } = await startService(t);
+  const r = await get(`${url}/stats`);
+  assert.equal(r.status, 200);
+  assert.equal(r.body.chunks.total, r.body.chunks.text + r.body.chunks.image_text);
+  const countRow = state.store!.db.prepare('SELECT COUNT(*) n FROM chunks').get() as unknown as {
+    n: number;
+  };
+  assert.equal(r.body.chunks.total, countRow.n);
+  assert.deepEqual(r.body.vectors, { count: 0, dims: [] }, 'adapter none -> no vectors');
+  assert.ok(r.body.index_bytes > 0);
+  assert.ok(r.body.build.last_index_at);
+  assert.ok(r.body.build.fts_tokenizer, 'trigram');
+  // freshness contract (v1 fields) untouched
+  assert.ok('indexed' in r.body.freshness && 'stale' in r.body.freshness);
+  // walked is a COUNT, not the walk list — the console renders it as indexed/walked
+  assert.equal(typeof r.body.freshness.walked, 'number', 'freshness.walked is a number');
+
+  // coverage + distribution + service aggregates (console core statistics)
+  assert.equal(r.body.coverage.chunks, r.body.chunks.total);
+  assert.ok(r.body.coverage.pct >= 0 && r.body.coverage.pct <= 100, 'coverage pct in [0,100]');
+  assert.ok(Array.isArray(r.body.distribution.byOrg), 'per-org distribution');
+  for (const org of r.body.distribution.byOrg) {
+    assert.ok(typeof org.org === 'string' && org.chunks > 0 && org.docs > 0);
+  }
+  assert.ok(Array.isArray(r.body.distribution.byClass) && r.body.distribution.byClass.length > 0);
+  assert.ok(Array.isArray(r.body.distribution.byKind));
+  assert.ok(typeof r.body.service.requests_served === 'number', 'service counters exposed');
+  assert.ok(r.body.service.latency && 'p50' in r.body.service.latency);
+});
+
+void test('/chapter: happy path, S5 gate 404, traversal 403, sidecar meta included', async (t) => {
+  const { url } = await startService(t);
+  const ok = await get(`${url}/chapter?doc=mc/fee-doc&file=001-fee.md`);
+  assert.equal(ok.status, 200);
+  assert.equal(ok.body.title, 'Interchange Fee Table');
+  assert.deepEqual(ok.body.pages, [4, 5]);
+  assert.ok(ok.body.text.includes('interchange fee table'));
+  const gated = await get(`${url}/chapter?doc=nonexistent/doc&file=001-x.md`);
+  assert.equal(gated.status, 404, 'S5-done gate');
+  const trav1 = await get(`${url}/chapter?doc=mc/fee-doc&file=../state.yaml`);
+  assert.equal(trav1.status, 403, 'traversal blocked (non-md)');
+  const trav2 = await get(`${url}/chapter?doc=mc/fee-doc&file=..%2F..%2Fsecrets.md`);
+  assert.ok([400, 403].includes(trav2.status), 'encoded traversal blocked');
+  // doc-level traversal (2026-10-19 audit P2-1): the file check alone did not stop
+  // doc=../.. — path.join normalizes it INTO an escape before the prefix check.
+  const trav3 = await get(`${url}/chapter?doc=../..&file=whatever.md`);
+  assert.equal(trav3.status, 400, 'doc traversal blocked');
+  const missing = await get(`${url}/chapter?doc=mc/fee-doc&file=999-nope.md`);
+  assert.equal(missing.status, 404);
+});
+
+void test('/search kinds whitelist is the CHUNK_KINDS single source (audit P2-8)', async (t) => {
+  const { url } = await startService(t);
+  // question-view chunks are indexed + embedded (WI-EX9); before the single source they
+  // were unreachable because the request whitelist was a hand-written 3-item list.
+  const qv = await get(`${url}/search?q=interchange&kinds=question-view`);
+  assert.equal(qv.status, 200, 'question-view is requestable');
+  const bogus = await get(`${url}/search?q=x&kinds=bogus`);
+  assert.equal(bogus.status, 400, 'unknown kind rejected');
+  assert.ok(String(bogus.body.error ?? '').includes('bogus'), 'error names the offender');
+});
+
+void test('static hosting: the built bundle is served and nothing outside it is', async (t) => {
+  const { url } = await startService(t);
+  const built = existsSync(path.join(PKG, 'public', '_assets', 'index.html'));
+  const page = await get(url + '/');
+  if (built) {
+    assert.equal(page.status, 200, 'bundle served when built');
+    assert.equal(page.type, 'text/html; charset=utf-8');
+    assert.ok(page.body.includes('root'), 'the React mount point is served');
+    const js = page.body.match(/assets\/[A-Za-z0-9._-]+\.js/);
+    assert.ok(js, 'the page references the bundle');
+    const asset = await get(url + '/' + js[0]);
+    assert.equal(asset.status, 200, 'the js bundle is served');
+    assert.match(asset.type, /javascript/);
+  } else {
+    // a service started on a package whose bundle was never built must say so plainly
+    assert.equal(page.status, 503, 'an unbuilt console reports a build instruction');
+    assert.match(page.body.error || '', /build/i);
+  }
+  // nothing outside the assets dir is reachable, however it is encoded
+  for (const p of [
+    'assets/../src/config.ts',
+    'assets/..%2fsrc%2fconfig.ts',
+    'package.json',
+    'src/config.ts',
+  ]) {
+    const r = await get(url + '/' + p);
+    assert.ok([400, 403, 404].includes(r.status), `traversal blocked: ${p} -> ${r.status}`);
+  }
+});
+
+void test('/baseline serves the parsed fixture; nested expectations survive', async (t) => {
+  const { url } = await startService(t);
+  const r = await get(url + '/baseline');
+  assert.equal(r.status, 200);
+  // parsed server-side: the nested expect blocks are the whole point, and a line-oriented
+  // client parser silently mis-read them
+  assert.ok(Array.isArray(r.body.queries), 'served as structured JSON');
+  const byId = new Map<number, any>(r.body.queries.map((q: any): [number, any] => [q.id, q]));
+  assert.equal(byId.get(1)!.q, 'interchange fee table');
+  const crossLingual = byId.get(9)!;
+  assert.equal(crossLingual.expect.top_doc, undefined, '#9 has no FTS-only expectation');
+  // WI-DM4 unfroze the zero-total contract: cross-lingual sentinels now carry min_total
+  assert.equal(crossLingual.expect.degraded.min_total, 1, 'degraded block parsed');
+  assert.ok(crossLingual.expect.live.top_doc, 'live block parsed');
+});
+
+void test('parseSearchRequest: override channels reach opts.channels', () => {
+  const opts = parseSearchRequest({}, { q: 'x', channels: { text: true, vector: false } });
+  assert.deepEqual(opts.channels, { text: true, vector: false });
+  assert.equal(opts.overrides.channels.text, true);
+});
+
+// ---------- /admin/reindex (console write surface) ----------
+
+// A real child-process run over a throwaway corpus: the endpoint's contract is that a
+// guarded async job starts, is single-flight, streams its log, and reloads the service's
+// store + in-process vectors on success.
+async function withReindex(t: any) {
+  const root = mkdtempSync(path.join(tmpdir(), 'kqs-reindex-'));
+  t.after(() => {
+    rmSync(root, { recursive: true, force: true });
+  });
+  const doc = path.join(root, 'org', 'fee-doc');
+  const ch = path.join(doc, 'split', 'chapters');
+  mkdirSync(ch, { recursive: true });
+  writeFileSync(
+    path.join(doc, 'state.yaml'),
+    'pipeline: analyzed-pipeline-v1\ntarget: org/fee-doc\nstages:\n  S5-fidelity-review:\n    status: done\n',
+  );
+  writeFileSync(
+    path.join(ch, '001-ch.md'),
+    'The interchange fee table lists rates per program tier and region. Detailed tier two follows here.',
+  );
+  writeFileSync(
+    path.join(ch, '001-ch.yaml'),
+    'seq: 1\nfile: 001-ch.md\ntitle: Interchange Fee Table\nsummary: fee rates per program\nkeywords: [interchange, fee]\nsource: { pages: [4, 5] }\n',
+  );
+  const cfgPath = path.join(root, 'config.yaml');
+  writeFileSync(
+    cfgPath,
+    [
+      `corpus: ${root}`,
+      'index:',
+      `  root: ${path.join(root, 'index-data')}`,
+      'embedding:',
+      '  adapter: none',
+    ].join('\n'),
+  );
+  const config = await loadConfig({ userConfig: cfgPath });
+  const state = await ServiceState.open({
+    config,
+    root,
+    indexRoot: path.join(root, 'index-data'),
+    log: () => {},
+  });
+  const { createReindexJob } = await import('../src/http.ts');
+  const runner = createReindexJob(state, {
+    indexScript: path.join(PKG, 'index.ts'),
+    cwd: root,
+    log: () => {},
+    // pin the child at the throwaway corpus: without this the child inherits the package
+    // defaults and rebuilds the REAL index
+    args: ['--root', root, '--config', cfgPath],
+  });
+  const server = await startHttpServer(state, {
+    port: 0,
+    baselinePath: null,
+    reindexRunner: runner,
+  });
+  t.after(() => {
+    server.close();
+    state.close();
+  });
+  const addr = server.address() as { port: number } | null;
+  return { state, url: `http://127.0.0.1:${addr!.port}` };
+}
+
+async function waitJobDone(url: string, timeoutMs = 120000) {
+  const deadline = Date.now() + timeoutMs;
+  for (;;) {
+    const g = await get(`${url}/admin/reindex?tail=50`);
+    if (g.body.status !== 'running') return g.body;
+    if (Date.now() > deadline) throw new Error(`reindex still running after ${timeoutMs}ms`);
+    await new Promise((r) => setTimeout(r, 200));
+  }
+}
+
+void test('/admin/reindex: unconfirmed POST is refused before any work happens', async (t) => {
+  const { url } = await withReindex(t);
+  const r = await post(`${url}/admin/reindex`, {});
+  assert.equal(r.status, 400, 'no confirm -> 400');
+  assert.match(r.body.error, /confirm/i);
+  const r2 = await post(`${url}/admin/reindex`, { confirm: 'yes' });
+  assert.equal(r2.status, 400, 'only boolean true counts');
+});
+
+void test('/admin/reindex: a run starts, streams its log, and completes', async (t) => {
+  const { state, url } = await withReindex(t);
+  const r = await post(`${url}/admin/reindex`, { confirm: true });
+  assert.equal(r.status, 202, 'accepted');
+  assert.equal(r.body.status, 'running');
+  assert.equal(r.body.mode, 'incremental');
+
+  const idle = await post(`${url}/admin/reindex`, { confirm: true });
+  assert.equal(idle.status, 409, 'single flight while one is running');
+
+  const untilDone = await waitJobDone(url);
+  assert.equal(untilDone.status, 'done');
+  assert.equal(untilDone.exit_code, 0);
+  assert.ok(
+    untilDone.lines.some((l: any) => l.includes('index:')),
+    'child output captured',
+  );
+  assert.equal(state.reindex.status, 'done', 'service state updated');
+
+  const cancelled = await fetch(`${url}/admin/reindex`, { method: 'DELETE' }).then((x) => x.json());
+  assert.ok('error' in cancelled, 'DELETE with nothing running is a no-op error, not a crash');
+});
+
+void test('/admin/reindex: force mode requests a full rebuild', async (t) => {
+  const { url } = await withReindex(t);
+  const r = await post(`${url}/admin/reindex`, { confirm: true, force: true });
+  assert.equal(r.status, 202);
+  assert.equal(r.body.mode, 'force');
+  const bad = await post(`${url}/admin/reindex`, { confirm: true, force: 'yes' });
+  assert.equal(bad.status, 400, 'force must be boolean');
+  // drain the child, or its stdio pipes keep the test process alive
+  const done = await waitJobDone(url);
+  assert.equal(done.status, 'done', 'the force run completes on this corpus');
+});
+
+void test('/admin/reindex: cancel moves a running job out of running', async (t) => {
+  const { url } = await withReindex(t);
+  await post(`${url}/admin/reindex`, { confirm: true, force: true });
+  const del = await fetch(`${url}/admin/reindex`, { method: 'DELETE' }).then((x) => x.json());
+  assert.ok(!del.error, 'DELETE on a running job succeeds');
+  const after = await waitJobDone(url).catch(() => ({ status: 'unknown' }));
+  assert.notEqual(after.status, 'running', 'the job is not left running after cancel');
+  const idle = await fetch(`${url}/admin/reindex`, { method: 'DELETE' }).then((x) => x.json());
+  assert.ok(idle.error, 'a second DELETE with nothing running is a clean no-op');
+});
+
+void test('/admin/reindex: 501 when the server has no runner attached', async (t) => {
+  const root = mkdtempSync(path.join(tmpdir(), 'kqs-norunner-'));
+  t.after(() => {
+    rmSync(root, { recursive: true, force: true });
+  });
+  const cfgPath = path.join(root, 'config.yaml');
+  writeFileSync(
+    cfgPath,
+    [
+      `corpus: ${root}`,
+      'index:',
+      `  root: ${path.join(root, 'index-data')}`,
+      'embedding:',
+      '  adapter: none',
+    ].join('\n'),
+  );
+  const config = await loadConfig({ userConfig: cfgPath });
+  const state = await ServiceState.open({
+    config,
+    root,
+    indexRoot: path.join(root, 'index-data'),
+    log: () => {},
+  });
+  const server = await startHttpServer(state, { port: 0 });
+  t.after(() => {
+    server.close();
+    state.close();
+  });
+  const addr = server.address() as { port: number } | null;
+  const u = `http://127.0.0.1:${addr!.port}`;
+  assert.equal((await post(`${u}/admin/reindex`, { confirm: true })).status, 501);
+  assert.equal((await get(`${u}/admin/reindex`)).status, 501);
+});
+
+void test('reloadIndex: the in-process vector map is refreshed after an index update', async (t) => {
+  const root = mkdtempSync(path.join(tmpdir(), 'kqs-reload-'));
+  t.after(() => {
+    rmSync(root, { recursive: true, force: true });
+  });
+  const doc = path.join(root, 'org', 'doc');
+  const ch = path.join(doc, 'split', 'chapters');
+  mkdirSync(ch, { recursive: true });
+  writeFileSync(
+    path.join(doc, 'state.yaml'),
+    'pipeline: analyzed-pipeline-v1\ntarget: org/doc\nstages:\n  S5-fidelity-review:\n    status: done\n',
+  );
+  const sidecar = (seq: any, file: any, title: any) =>
+    `seq: ${seq}\nfile: ${file}\ntitle: ${title}\nsummary: s\nkeywords: []\nsource: { pages: [${seq}] }\n`;
+  // one chapter first: the service opens and caches exactly one vector
+  writeFileSync(
+    path.join(ch, '001-ch.md'),
+    'The interchange fee table lists rates per program tier and region.',
+  );
+  writeFileSync(path.join(ch, '001-ch.yaml'), sidecar(1, '001-ch.md', 'Interchange Fee Table'));
+  const cfgPath = path.join(root, 'config.yaml');
+  writeFileSync(
+    cfgPath,
+    [
+      `corpus: ${root}`,
+      'index:',
+      `  root: ${path.join(root, 'index-data')}`,
+      'embedding:',
+      // hash, not none: with none the service builds no vector map at all and there is
+      // nothing to go stale
+      '  adapter: hash',
+    ].join('\n'),
+  );
+
+  assert.equal(
+    await indexMain(['--root', root, '--config', cfgPath, '--json']),
+    0,
+    'index built first',
+  );
+  const config = await loadConfig({ userConfig: cfgPath });
+  const state = await ServiceState.open({
+    config,
+    root,
+    indexRoot: path.join(root, 'index-data'),
+    log: () => {},
+  });
+  t.after(() => {
+    state.close();
+  });
+  assert.equal(state.store!.vectorCount(), 1, 'one vector in the built index');
+  assert.equal(state.vectors!.size, 1, 'the service cached it in process');
+
+  // now a second chapter lands, exactly as a reindex run would produce it
+  writeFileSync(
+    path.join(ch, '002-ch.md'),
+    'Response code 05 means Do Not Honor per the clearing rules.',
+  );
+  writeFileSync(path.join(ch, '002-ch.yaml'), sidecar(2, '002-ch.md', 'Response Codes'));
+  assert.equal(
+    await indexMain(['--root', root, '--config', cfgPath, '--json']),
+    0,
+    'incremental refresh',
+  );
+
+  assert.equal(state.store!.vectorCount(), 2, 'the store reads the committed vector');
+  assert.equal(state.vectors!.size, 1, 'but the in-process map is still stale — this is the bug');
+  // so a search that relies on the cached map cannot see chunk 2
+  // the stale map does not contain the new chunk. Search still returns it — the FTS channel
+  // reads the store directly — so the effect is confined to the vector channel: a lower
+  // score with no error, which is exactly why it goes unnoticed.
+  const idRow = state
+    .store!.db.prepare("SELECT id FROM chunks WHERE chapter_file = '002-ch.md'")
+    .get() as unknown as { id: number };
+  const newId = idRow.id;
+  assert.ok(!state.vectors!.has(newId), 'the new chunk has no cached vector');
+  assert.equal(state.store!.loadVectors().size, 2, 'the store itself sees both');
+
+  const r = state.reloadIndex({ tokenizer: 'trigram' });
+  assert.equal(r.vectors, 2, 'reloadIndex picks both vectors up');
+  assert.equal(state.vectors!.size, 2, 'the in-process map is refreshed');
+  assert.equal(state.walkCache, null, 'freshness cache invalidated so /stats re-walks');
+  // the previous handle is parked, not closed — closing it would abort a search that is
+  // mid-flight when reloadIndex runs from the job callback
+  assert.equal(state.supersededStores.length, 1, 'the displaced handle is parked for shutdown');
+  const parked = state.supersededStores[0];
+  assert.equal(parked.vectorCount(), 2, 'the parked handle still answers its snapshot');
+  state.close();
+  assert.throws(() => parked.vectorCount(), /not open/, 'shutdown closes parked handles too');
+});
+
+// ---------- page contrast contract ----------
+
+// The console was rebuilt as a light, business-facing theme after feedback that the dark
+// palette was unreadable. What matters mechanically is that BOTH palettes keep every text
+// token at >= 4.5:1 against the surface it is painted on (WCAG AA) — a text token that
+// regresses below that is what "cannot be read clearly" looks like.
+function contrast(fg: string, bg: string) {
+  const lum = (h: string) => {
+    const c = [1, 3, 5]
+      .map((i) => parseInt(h.slice(i, i + 2), 16) / 255)
+      .map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
+    return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+  };
+  const [a, b] = [lum(fg), lum(bg)].sort((x, y) => y - x);
+  return (a + 0.05) / (b + 0.05);
+}
+
+void test('page: both themes carry an AA-passing text palette', async () => {
+  const css = await (
+    await import('node:fs/promises')
+  ).readFile(path.join(PKG, 'web', 'src', 'styles.css'), 'utf8');
+  // light is :root, dark is the [data-theme="dark"] override block
+  const darkStart = css.search(/\[data-theme=["']dark["']\]/);
+  const bodyStart = css.search(/^\*\s*\{/m);
+  const light = css.slice(css.indexOf(':root {'), darkStart);
+  const dark = css.slice(darkStart, bodyStart);
+  // string-concatenated regex (no backslash escapes, which a template literal would eat)
+  const varOf = (block: string, name: string) => {
+    const re = new RegExp('--' + name + ':[ ]*(#[0-9a-fA-F]{6})');
+    const m = block.match(re);
+    assert.ok(m, '--' + name + ' is defined as a 6-digit hex in this block');
+    return m[1].toLowerCase();
+  };
+  for (const [label, block, surfaceVar, bgVar] of [
+    ['light', light, 'surface', 'bg'],
+    ['dark', dark, 'surface', 'bg'],
+  ]) {
+    const surface = varOf(block, surfaceVar);
+    const bg = varOf(block, bgVar);
+    const surface2 = varOf(block, 'surface-2');
+    // text tokens: each must clear AA on every surface it can land on
+    for (const token of ['text', 'text-2', 'muted', 'accent', 'ok', 'warn', 'bad']) {
+      const fg = varOf(block, token);
+      for (const [where, back] of [
+        ['surface', surface],
+        ['surface-2', surface2],
+        ['bg', bg],
+      ]) {
+        const ratio = contrast(fg, back);
+        assert.ok(
+          ratio >= 4.5,
+          `${label} --${token} (${fg}) on ${where} (${back}) is ${ratio.toFixed(2)}:1, below the 4.5:1 AA floor`,
+        );
+      }
+    }
+    // the sort order the panel relies on for legibility
+    assert.ok(
+      contrast(varOf(block, 'text'), surface) > contrast(varOf(block, 'muted'), surface),
+      `${label}: primary text must outrank muted`,
+    );
+  }
+});
+
+void test('page: light is the default theme and the toggle is wired', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const html = await readFile(path.join(PKG, 'web', 'index.html'), 'utf8');
+  const main = await readFile(path.join(PKG, 'web', 'src', 'main.jsx'), 'utf8');
+  const css = await readFile(path.join(PKG, 'web', 'src', 'styles.css'), 'utf8');
+  assert.ok(html.includes('data-theme="light"'), 'light is the markup default');
+  assert.ok(html.includes('/src/main.jsx'), 'the React entry is referenced');
+  assert.ok(/\[data-theme=["']dark["']\]/.test(css), 'dark is the override block');
+  assert.ok(/localStorage\.setItem\('kqs-theme'/.test(main), 'the theme is remembered locally');
+  assert.ok(/get\('theme'\)/.test(main), 'the palette is deep-linkable');
+  // the toggle is a component, not inline DOM
+  assert.ok(/setDark/.test(main), 'the toggle drives state');
+});

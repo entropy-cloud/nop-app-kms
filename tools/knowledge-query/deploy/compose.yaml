@@ -1,0 +1,22 @@
+# knowledge-query compose (WI-E2) — build from this directory, mount the Operations
+# index read-only, and fill the LLM/embedding env placeholders or drop them for a
+# search-only deployment (deepsearch then answers 503 llm-unavailable@boot).
+services:
+  kqs:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+    image: kqs:local
+    ports:
+      - '8120:8120'
+    volumes:
+      - ../index-data:/app/index-data:ro
+      - ./config.yaml:/etc/kqs/config.yaml:ro
+    environment:
+      OMLX_URL: http://host.docker.internal:8091
+      DS_LLM_BASE_URL: http://host.docker.internal:8091
+      DS_LLM_MODEL: ${DS_LLM_MODEL:-}
+      DS_LLM_API_KEY: ${DS_LLM_API_KEY:-local}
+    extra_hosts:
+      - host.docker.internal:host-gateway
+    restart: unless-stopped

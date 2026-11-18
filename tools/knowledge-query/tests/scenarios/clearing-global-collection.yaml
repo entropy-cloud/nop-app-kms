@@ -1,0 +1,11 @@
+id: clearing-global-collection
+domain: clearing
+persona: core-developer
+q: global collection 全局清算
+mode: search
+expect:
+  must_hit_docs:
+    - globex/ipm/clearing/Global-Collection-Only
+    - acme/base-i/clearing/system-overview
+  max_p95_ms: 2000
+notes: wave V2 (roadmap knowledge-query-service-deployment); authority anchors from probe runs

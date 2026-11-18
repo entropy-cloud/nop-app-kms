@@ -1,0 +1,403 @@
+// src/openapi.ts — machine-readable contract for the /v1 surface (deployment design
+// §2), served at GET /v1/openapi.json. Hand-built object rather than a schema-parsing
+// dependency: the surface is small and fixed, and the zero-heavy-deps red line (S0)
+// forbids pulling a swagger toolkit into the runtime. tests/v1.test.ts asserts the
+// structural invariants a Swagger UI render needs (3.x doc, per-operation responses,
+// local $refs resolve).
+
+const errorSchema = {
+  type: 'object',
+  required: ['error'],
+  properties: {
+    error: {
+      type: 'object',
+      required: ['code', 'message'],
+      properties: {
+        code: {
+          type: 'string',
+          enum: [
+            'invalid-parameter',
+            'auth-required',
+            'not-found',
+            'index-mismatch',
+            'rate-limited',
+            'capacity',
+            'index-not-ready',
+            'llm-unavailable',
+            'internal-error',
+          ],
+        },
+        message: { type: 'string' },
+        detail: {},
+      },
+    },
+  },
+};
+
+const guidanceSchema = {
+  type: 'object',
+  description:
+    'Deterministic navigation hints (zero LLM). coverage: sparse = empty results or top score < 0.5, direct = top score >= 0.6, related = between. honest_empty=true means the corpus gave no usable evidence and results were suppressed instead of guessed (WI-S2).',
+  required: ['coverage', 'filters_seen'],
+  properties: {
+    coverage: { type: 'string', enum: ['direct', 'related', 'sparse'] },
+    honest_empty: {
+      type: 'boolean',
+      description: 'corpus-external question: honest empty/degraded',
+    },
+    corpus_external: {
+      type: 'boolean',
+      description:
+        'no corpus metadata shows lexical grip on the question; treat the hits as weak incidental matches',
+    },
+    note: { type: 'string' },
+    related_terms: { type: 'array', items: { type: 'string' }, maxItems: 5 },
+    follow_ups: { type: 'array', items: { type: 'string' }, maxItems: 3 },
+    dig_deeper: {
+      type: 'array',
+      maxItems: 3,
+      items: {
+        type: 'object',
+        required: ['doc', 'chapter'],
+        properties: {
+          doc: { type: 'string' },
+          chapter: { type: 'string' },
+          pages: { type: 'array', items: { type: 'integer' } },
+        },
+      },
+    },
+    filters_seen: { type: 'object', additionalProperties: { type: 'string' } },
+  },
+};
+
+const searchResponse = {
+  type: 'object',
+  required: ['results', 'guidance'],
+  properties: {
+    results: {
+      type: 'array',
+      items: {
+        type: 'object',
+        required: ['doc', 'chapter_file', 'score'],
+        properties: {
+          doc: { type: 'string' },
+          class: { type: 'string', nullable: true },
+          chapter_file: { type: 'string' },
+          kind: { type: 'string' },
+          title: { type: 'string', nullable: true },
+          pages: { type: 'array', items: { type: 'integer' }, nullable: true },
+          breadcrumb: { type: 'string', nullable: true },
+          score: { type: 'number' },
+          summary_snippet: { type: 'string' },
+          text_snippet: { type: 'string' },
+          source: { type: 'object' },
+        },
+      },
+    },
+    total: { type: 'integer' },
+    returned: { type: 'integer' },
+    degraded: { type: 'object' },
+    timings: { type: 'object' },
+    guidance: { $ref: '#/components/schemas/Guidance' },
+  },
+};
+
+const deepsearchResponse = {
+  type: 'object',
+  description:
+    'Deep retrieval projection (WI-D1 standardized): answer = synthesized text, null when the evidence could not back any answer (honest empty; stats.stopReason=unanswerable|budget). citations[] = per-claim {n, claim, quote?, verdict?} verified against evidence. unsupported[] = claims WITHOUT evidence backing — never cite them as settled. aspects[] = program-side coverage ({id,text,covered}); degraded[] = deterministic fallbacks that fired (llm-unavailable, budget, plan-failed...); stats.stopReason enum: complete|enough|converged|max-rounds|budget|unanswerable|error|cancelled. evidence[] carries doc/chapter/pages for citation.',
+  required: ['answer', 'citations', 'unsupported', 'stats'],
+  properties: {
+    question: { type: 'string' },
+    answer: { type: 'string', nullable: true },
+    citations: { type: 'array', items: { type: 'object' } },
+    unsupported: { type: 'array', items: { type: 'object' } },
+    evidence: { type: 'array', items: { type: 'object' } },
+    aspects: { type: 'array', items: { type: 'object' } },
+    round: { type: 'integer' },
+    queries: { type: 'array', items: { type: 'object' } },
+    stats: { type: 'object' },
+    flags: { type: 'array', items: { type: 'object' } },
+    degraded: { type: 'array', items: { type: 'string' } },
+    reason: { type: 'string', nullable: true },
+    deepsearch: { type: 'object' },
+  },
+};
+
+const err = (description: string) => ({
+  description,
+  content: { 'application/json': { schema: { $ref: '#/components/schemas/Error' } } },
+});
+const ok = (schema: unknown, description = 'OK') => ({
+  description,
+  content: { 'application/json': { schema } },
+});
+
+const SEARCH_PARAMS = [
+  { name: 'q', in: 'query', required: true, schema: { type: 'string' }, description: 'query text' },
+  {
+    name: 'limit',
+    in: 'query',
+    schema: { type: 'integer', minimum: 1, maximum: 100 },
+    description: 'max hits, default 8',
+  },
+  { name: 'org', in: 'query', schema: { type: 'string' }, description: 'flat equality filter' },
+  { name: 'system', in: 'query', schema: { type: 'string' } },
+  { name: 'class', in: 'query', schema: { type: 'string' } },
+  { name: 'kind', in: 'query', schema: { type: 'string' } },
+  { name: 'doc', in: 'query', schema: { type: 'string' } },
+  { name: 'chapter', in: 'query', schema: { type: 'string' } },
+  { name: 'filter', in: 'query', schema: { type: 'string' }, description: 'JSON filter tree' },
+  { name: 'debug', in: 'query', schema: { type: 'boolean' } },
+];
+
+export function buildOpenApiDocument(): Record<string, unknown> {
+  return {
+    openapi: '3.0.3',
+    info: {
+      title: 'knowledge-query /v1',
+      version: '1.2.0',
+      description:
+        'Knowledge retrieval for AI clients. Agentic clients: search -> read guidance -> dig_deeper via /chapter. Non-agentic clients: POST /v1/deepsearch. Old (unversioned) routes remain frozen byte-compatible; all new fields live only under /v1.',
+    },
+    servers: [{ url: '/', description: 'same origin as the service' }],
+    security: [{ bearer: [] }, { queryToken: [] }],
+    paths: {
+      '/v1/search': {
+        get: {
+          operationId: 'search',
+          summary: 'hybrid FTS5+vector search with deterministic guidance',
+          parameters: SEARCH_PARAMS,
+          responses: {
+            200: ok({ $ref: '#/components/schemas/SearchResponse' }),
+            400: err('invalid parameter'),
+            503: err('index not ready'),
+          },
+        },
+        post: {
+          operationId: 'searchPost',
+          summary: 'same contract with a JSON body',
+          requestBody: {
+            content: {
+              'application/json': {
+                schema: {
+                  type: 'object',
+                  required: ['q'],
+                  properties: {
+                    q: { type: 'string' },
+                    limit: { type: 'integer' },
+                    filter: { type: 'object' },
+                    debug: { type: 'boolean' },
+                    kinds: { type: 'array', items: { type: 'string' } },
+                  },
+                },
+              },
+            },
+          },
+          responses: {
+            200: ok({ $ref: '#/components/schemas/SearchResponse' }),
+            400: err('invalid parameter'),
+            503: err('index not ready'),
+          },
+        },
+      },
+      '/v1/deepsearch': {
+        post: {
+          operationId: 'deepsearch',
+          summary: 'one-shot multi-round retrieval with citation verification',
+          description:
+            'Non-agentic one-hop contract. preset dial (deployment design section 2.4): quick=1 round/4 llm calls/30s wall clock, standard (default)=2/8/120s, deep=3/12/300s; explicit options override the preset field by field. A soft budget stop still synthesizes from the evidence at hand (degraded[] names it, stats.stopReason=budget); unsupported[] lists assertions the evidence could not back — never cite them as settled.',
+          requestBody: {
+            content: {
+              'application/json': {
+                schema: {
+                  type: 'object',
+                  required: ['q'],
+                  properties: {
+                    q: { type: 'string', maxLength: 2000 },
+                    preset: { type: 'string', enum: ['quick', 'standard', 'deep'] },
+                    filter: { type: 'object' },
+                    options: {
+                      type: 'object',
+                      properties: {
+                        max_rounds: { type: 'integer', minimum: 1, maximum: 10 },
+                        max_llm_calls: { type: 'integer', minimum: 1, maximum: 64 },
+                        wall_clock_ms: { type: 'integer', minimum: 1000, maximum: 3600000 },
+                      },
+                      description: 'overrides the preset field by field',
+                    },
+                  },
+                },
+              },
+            },
+          },
+          responses: {
+            200: ok({ $ref: '#/components/schemas/DeepsearchResponse' }),
+            400: err('invalid parameter'),
+            429: err('deepsearch slot overflow (Retry-After header)'),
+            503: err('index not ready or llm unavailable'),
+          },
+        },
+      },
+      '/v1/deepsearch/stream': {
+        post: {
+          operationId: 'deepsearchStream',
+          summary: 'one-shot multi-round retrieval as a text/event-stream (SSE)',
+          description:
+            'Same request body and budget semantics as POST /v1/deepsearch. Event order: status → kernel progress events (queries/evidence/answer/flags) → synthesis → done (full projection) | error. Heartbeat comments every 15s; client disconnect cancels the job (soft budget stop).',
+          requestBody: { content: { 'application/json': { schema: { type: 'object' } } } },
+          responses: {
+            200: {
+              description: 'text/event-stream',
+              content: { 'text/event-stream': { schema: { type: 'string' } } },
+            },
+            400: err('invalid body / clarify requires job mode'),
+            429: err('deepsearch slot overflow'),
+            503: err('deepsearch not available'),
+          },
+        },
+      },
+      '/v1/chapter': {
+        get: {
+          operationId: 'chapter',
+          summary: 'full markdown text of one chapter',
+          parameters: [
+            { name: 'doc', in: 'query', required: true, schema: { type: 'string' } },
+            { name: 'file', in: 'query', required: true, schema: { type: 'string' } },
+          ],
+          responses: {
+            200: ok({ type: 'object' }),
+            400: err('missing parameter'),
+            404: err('chapter not found'),
+          },
+        },
+      },
+      '/v1/domain/glossary': {
+        get: {
+          operationId: 'domainGlossary',
+          summary: 'domain glossary terms (category/q filters, paging)',
+          parameters: [
+            { name: 'category', in: 'query', schema: { type: 'string' } },
+            { name: 'q', in: 'query', schema: { type: 'string' } },
+            { name: 'limit', in: 'query', schema: { type: 'integer' } },
+            { name: 'offset', in: 'query', schema: { type: 'integer' } },
+          ],
+          responses: { 200: ok({ type: 'object' }) },
+        },
+      },
+      '/v1/domain/terms': {
+        get: {
+          operationId: 'domainTerms',
+          summary: 'bilingual EN/zh term pairs (region/kind/q filters, paging)',
+          parameters: [
+            { name: 'region', in: 'query', schema: { type: 'string' } },
+            { name: 'kind', in: 'query', schema: { type: 'string' } },
+            { name: 'q', in: 'query', schema: { type: 'string' } },
+            { name: 'limit', in: 'query', schema: { type: 'integer' } },
+            { name: 'offset', in: 'query', schema: { type: 'integer' } },
+          ],
+          responses: { 200: ok({ type: 'object' }) },
+        },
+      },
+      '/v1/domain/concepts': {
+        get: {
+          operationId: 'domainConcepts',
+          summary: 'concept map 1-hop adjacency lookup',
+          parameters: [
+            {
+              name: 'term',
+              in: 'query',
+              schema: { type: 'string' },
+              description: 'glossary term id',
+            },
+            { name: 'limit', in: 'query', schema: { type: 'integer' } },
+          ],
+          responses: { 200: ok({ type: 'object' }) },
+        },
+      },
+      '/v1/graph/neighbors': {
+        get: {
+          operationId: 'graphNeighbors',
+          summary: 'deterministic BFS neighbors in the structure graph (zero-LLM)',
+          description:
+            'Traverses the domain concept map (glossary term nodes + extracted-structure nodes, typed edges). ' +
+            'Per level, edges are ordered by weight desc then target id; `limit` caps each level and `truncated` reports a hit cap.',
+          parameters: [
+            {
+              name: 'id',
+              in: 'query',
+              required: true,
+              schema: { type: 'string' },
+              description:
+                'node id: term:<glossary-id> or <org>/<system>/structure/<type>/<fileId>',
+            },
+            { name: 'depth', in: 'query', schema: { type: 'integer', minimum: 1, maximum: 3 } },
+            {
+              name: 'kinds',
+              in: 'query',
+              schema: { type: 'string' },
+              description:
+                'comma-separated edge kinds (co-occurs/field-of/enumerates/relates-to/uses-message/parent-of/key-field-of)',
+            },
+            { name: 'limit', in: 'query', schema: { type: 'integer', minimum: 1, maximum: 100 } },
+          ],
+          responses: {
+            200: ok({ type: 'object' }),
+            400: err('invalid depth/kinds/limit'),
+            404: err('node not found'),
+            503: err('concept map not available'),
+          },
+        },
+      },
+      '/v1/graph/path': {
+        get: {
+          operationId: 'graphPath',
+          summary: 'deterministic shortest path between two graph nodes',
+          description:
+            'BFS shortest path; equal-length ties are ordered by node-id sequence. `limit` returns up to 5 equal-length paths.',
+          parameters: [
+            { name: 'from', in: 'query', required: true, schema: { type: 'string' } },
+            { name: 'to', in: 'query', required: true, schema: { type: 'string' } },
+            { name: 'max-hops', in: 'query', schema: { type: 'integer', minimum: 1, maximum: 4 } },
+            { name: 'limit', in: 'query', schema: { type: 'integer', minimum: 1, maximum: 5 } },
+          ],
+          responses: {
+            200: ok({ type: 'object' }),
+            400: err('invalid max-hops/limit'),
+            404: err('node not found'),
+            503: err('concept map not available'),
+          },
+        },
+      },
+      '/v1/stats': {
+        get: {
+          operationId: 'stats',
+          summary: 'index size, coverage, freshness, service counters',
+          responses: { 200: ok({ type: 'object' }), 503: err('index not ready') },
+        },
+      },
+    },
+    components: {
+      securitySchemes: {
+        bearer: {
+          type: 'http',
+          scheme: 'bearer',
+          description: 'Authorization: Bearer <server.auth-token> — the program path.',
+        },
+        queryToken: {
+          type: 'apiKey',
+          in: 'query',
+          name: 'token',
+          description:
+            'token=<server.auth-token> query parameter — the browser path (a page navigation cannot attach a header). The header wins when both are present.',
+        },
+      },
+      schemas: {
+        Error: errorSchema,
+        Guidance: guidanceSchema,
+        SearchResponse: searchResponse,
+        DeepsearchResponse: deepsearchResponse,
+      },
+    },
+  };
+}

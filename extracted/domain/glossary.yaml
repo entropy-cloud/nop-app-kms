@@ -1,0 +1,8 @@
+# Domain glossary seed (schema: glossary.yaml v1). Surface -> canonical term mapping
+# for query understanding. Extend per ingested corpus; missing surfaces no-op.
+terms:
+  - id: "0100"
+    en: "MTI 0100"
+    zh-Hans: "0100 报文"
+    variants: ["0100"]
+    category: message

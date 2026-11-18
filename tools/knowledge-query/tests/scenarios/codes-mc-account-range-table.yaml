@@ -1,0 +1,10 @@
+id: codes-mc-account-range-table
+domain: codes
+persona: integration-engineer
+q: globex account range 表 IPN 范围
+mode: search
+expect:
+  must_hit_docs:
+    - globex/ipm/table/Account-Range/account-range
+  max_p95_ms: 2000
+notes: 'T1 wave; 1281-chunk account-range sheet searchable at row level, verified live'

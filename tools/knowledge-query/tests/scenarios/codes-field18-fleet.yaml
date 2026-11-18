@@ -1,0 +1,12 @@
+id: codes-field18-fleet
+domain: codes
+persona: core-developer
+q: fleet MCC 车队商户类别码
+mode: search
+expect:
+  must_hit_docs:
+    - umbrella/regulatory/Regulatory-Publications-Code-List*
+    - umbrella/jade/schedule-definitions
+    - umbrella/jct/*
+  max_p95_ms: 2000
+notes: wave V1 (roadmap knowledge-query-service-deployment); authority anchors from probe runs

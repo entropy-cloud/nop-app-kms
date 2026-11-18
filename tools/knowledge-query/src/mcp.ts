@@ -1,0 +1,468 @@
+// src/mcp.ts — MCP stdio exposure of the full agentic surface (roadmap WI-A2, decision
+// ledger #7). Transport: newline-delimited JSON-RPC 2.0, hand-rolled handshake — no SDK
+// dependency (S0 red line). Tool descriptions are written FOR an agent deciding what to
+// call next, and every answer carries its provenance (doc/chapter/pages) so the agent can
+// cite without a second lookup.
+//
+// Tools: search (with guidance), deepsearch (sync; the agent opted into the wait),
+// domain (glossary|terms|concepts), chapter (full text), stats (compact).
+
+import { createInterface } from 'node:readline';
+import { existsSync } from 'node:fs';
+import { readFile as readFsFile } from 'node:fs/promises';
+import { createRequire } from 'node:module';
+import path from 'node:path';
+import { search, FilterError } from './search.ts';
+import { parseSearchRequest, parseDeepsearchRequest } from './http.ts';
+import { runDeepsearch } from './http.ts';
+import { buildGuidance } from './v1.ts';
+import {
+  loadGlossary,
+  loadBilingual,
+  loadConceptMap,
+  resolveGlossaryPath,
+  normalizeKey,
+} from './glossary.ts';
+import { readState, isS5Done } from './walk.ts';
+
+const require = createRequire(import.meta.url);
+const yaml = require('js-yaml');
+
+const PROTOCOL_VERSION = '2024-11-05';
+const SERVER_INFO = { name: 'knowledge-query', version: '0.2.0' };
+
+const TOOL_DEFINITIONS = [
+  {
+    name: 'search',
+    description:
+      'Hybrid FTS5+vector search over the nop-app-kms corpus (' +
+      'Initech/Hooli specs). Returns ranked hits with full provenance (doc, chapter file, ' +
+      'PDF pages, text hash) plus a deterministic guidance block: coverage, related_terms, ' +
+      'follow_ups, and dig_deeper — follow dig_deeper with the `chapter` tool for full text. ' +
+      'If guidance.corpus_external is true, the corpus likely cannot answer: reformulate.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        q: { type: 'string', description: 'query text (Chinese or English)' },
+        limit: { type: 'integer', minimum: 1, maximum: 100, description: 'max hits (default 8)' },
+        filter: {
+          type: 'object',
+          description:
+            'haystack-style filter: {field, operator, value} leaf or {operator: AND|OR, conditions: []}; fields: org/system/doc/class/kind/keywords/pages',
+        },
+        debug: { type: 'boolean', description: 'include per-channel ranks and stage timings' },
+        deep: {
+          type: ['boolean', 'object'],
+          description:
+            'pseudo-relevance feedback expansion over the vector channel (no LLM). true = defaults',
+        },
+        kinds: {
+          type: 'array',
+          items: { type: 'string', enum: ['text', 'image-text', 'structure'] },
+          description: 'chunk kinds to search (default config-driven)',
+        },
+      },
+      required: ['q'],
+    },
+  },
+  {
+    name: 'deepsearch',
+    description:
+      'One-shot multi-round retrieval with per-claim citation verification. Slower than ' +
+      'search (up to a few minutes; budget-capped): the engine plans aspects, retrieves ' +
+      'rounds, and verifies every citation against the evidence. Returns answer, citations, ' +
+      'unsupported[] (claims the evidence could not back), and evidence with provenance. ' +
+      'Use for cross-chapter synthesis questions; use `search` for point lookups.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        q: { type: 'string', description: 'the question to answer', maxLength: 2000 },
+        filter: { type: 'object', description: 'haystack filter, inherited by every round' },
+        preset: {
+          type: 'string',
+          enum: ['quick', 'standard', 'deep'],
+          description: 'budget dial: quick=30s/4 calls, standard=120s/8 (default), deep=300s/12',
+        },
+        options: {
+          type: 'object',
+          properties: {
+            max_rounds: { type: 'integer', minimum: 1, maximum: 10 },
+            max_llm_calls: { type: 'integer', minimum: 1, maximum: 64 },
+            wall_clock_ms: { type: 'integer', minimum: 1000 },
+          },
+          description: 'overrides the preset field by field',
+        },
+      },
+      required: ['q'],
+    },
+  },
+  {
+    name: 'domain',
+    description:
+      'Domain knowledge tables (zero LLM, read-only): glossary (EN/zh term definitions), ' +
+      'terms (bilingual EN<->zh pairs with region/kind), concepts (1-hop concept-map ' +
+      'neighbours of a term). Use to canonicalize terminology before searching.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        table: { type: 'string', enum: ['glossary', 'terms', 'concepts'] },
+        q: { type: 'string', description: 'substring filter on surfaces' },
+        category: { type: 'string', description: 'glossary category filter' },
+        region: { type: 'string', description: 'terms region filter' },
+        kind: { type: 'string', description: 'terms kind filter' },
+        term: { type: 'string', description: 'concepts: glossary term id for 1-hop adjacency' },
+        limit: { type: 'integer', minimum: 1, maximum: 200 },
+        offset: { type: 'integer', minimum: 0 },
+      },
+      required: ['table'],
+    },
+  },
+  {
+    name: 'chapter',
+    description:
+      'Full markdown text of one chapter: doc = document target (e.g. acme/vts/Issuer-API-Specifications), ' +
+      'file = chapter .md filename from search hits or the doc chapter map. Every citation ' +
+      'you emit should carry doc + chapter file + pages from here.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        doc: { type: 'string', description: 'document target path' },
+        file: { type: 'string', description: 'chapter .md filename' },
+      },
+      required: ['doc', 'file'],
+    },
+  },
+  {
+    name: 'stats',
+    description:
+      'Compact service snapshot: index size, chunk/vector coverage, embedding channel state, ' +
+      'deepsearch availability, freshness (stale/missing docs). Call once to understand what ' +
+      'the corpus can and cannot answer.',
+    inputSchema: { type: 'object', properties: {} },
+  },
+];
+
+function fail(id: any, code: number, message: string) {
+  return { jsonrpc: '2.0', id, error: { code, message } };
+}
+
+function toolError(id: any, message: string) {
+  // tool-execution errors surface as result.isError so the agent can read and react,
+  // mirroring MCP conventions; protocol-level failures use JSON-RPC error
+  return {
+    jsonrpc: '2.0',
+    id,
+    result: { content: [{ type: 'text', text: message }], isError: true },
+  };
+}
+
+function textResult(id: any, payload: unknown) {
+  return {
+    jsonrpc: '2.0',
+    id,
+    result: { content: [{ type: 'text', text: JSON.stringify(payload, null, 1) }] },
+  };
+}
+
+// ---- tool bodies ----
+
+async function callSearch(state: any, args: any, log: (...m: string[]) => void) {
+  if (!state.store) throw new Error('index not built; run index.ts first');
+  const parsed = parseSearchRequest(
+    { q: String(args.q || '') },
+    {
+      limit: args.limit !== undefined ? Number(args.limit) : 8,
+      filter: args.filter || undefined,
+      debug: Boolean(args.debug),
+      deep: args.deep,
+      ...(args.kinds ? { kinds: args.kinds } : {}),
+    },
+  );
+  const result = await search(state.store, state.embedder, state.config, parsed, {
+    vectors: state.vectors || undefined,
+    log,
+  });
+  const guidance = buildGuidance(parsed.q, result.results, {}, state.config);
+  return { ...result, guidance };
+}
+
+async function callDeepsearch(state: any, args: any, signal: AbortSignal) {
+  if (!state.deepsearch.available) {
+    throw new Error(`deepsearch not available: ${state.deepsearch.reason ?? 'disabled'}`);
+  }
+  if (!state.store) throw new Error('index not built; run index.ts first');
+  const options = args.options ?? {};
+  if (
+    options.max_rounds !== undefined &&
+    (!Number.isInteger(Number(options.max_rounds)) ||
+      Number(options.max_rounds) < 1 ||
+      Number(options.max_rounds) > 10)
+  ) {
+    throw new FilterError('options.max_rounds must be an integer 1-10');
+  }
+  // runDeepsearch returns the full projection (answer/citations/unsupported/evidence/stats)
+  // with the engine that actually ran named inside; preset uses the same parser as REST
+  const parsed = parseDeepsearchRequest({
+    q: String(args.q || '').trim(),
+    filter: args.filter ?? null,
+    options,
+    ...(args.preset !== undefined ? { preset: args.preset } : {}),
+  });
+  return runDeepsearch(
+    state,
+    {
+      question: parsed.question,
+      filter: parsed.filter,
+      options: parsed.options,
+      preset: parsed.preset,
+    },
+    signal,
+  );
+}
+
+function callDomain(state: any, args: any) {
+  const table = String(args.table || '');
+  const limitRaw = args.limit !== undefined ? Number(args.limit) : 50;
+  if (!Number.isInteger(limitRaw) || limitRaw < 1 || limitRaw > 200) {
+    throw new FilterError('limit must be an integer 1-200');
+  }
+  const offset = args.offset !== undefined ? Number(args.offset) : 0;
+  if (!Number.isInteger(offset) || offset < 0) throw new FilterError('offset must be >= 0');
+  if (table === 'glossary') {
+    const cfg = state.config?.domain?.glossary;
+    const g = cfg?.enabled ? loadGlossary(resolveGlossaryPath(String(cfg.path || ''))) : null;
+    let terms = g?.terms ?? [];
+    const total = terms.length;
+    if (args.category) terms = terms.filter((t: any) => t.category === args.category);
+    if (args.q) {
+      const needle = normalizeKey(args.q);
+      terms = terms.filter((t: any) =>
+        [t.en, t['zh-Hans'], ...t.variants].some((s: string) => normalizeKey(s).includes(needle)),
+      );
+    }
+    return {
+      table,
+      enabled: Boolean(g),
+      total,
+      filtered: terms.length,
+      offset,
+      returned: Math.min(limitRaw, terms.length - offset),
+      terms: terms.slice(offset, offset + limitRaw),
+    };
+  }
+  if (table === 'terms') {
+    const cfg = state.config?.domain?.bilingual;
+    const bl = cfg?.enabled ? loadBilingual(resolveGlossaryPath(String(cfg.path || ''))) : null;
+    let pairs = bl?.pairs ?? [];
+    const total = pairs.length;
+    if (args.region) pairs = pairs.filter((p: any) => p.region === args.region);
+    if (args.kind) pairs = pairs.filter((p: any) => p.kind === args.kind);
+    if (args.q) {
+      const needle = normalizeKey(args.q);
+      pairs = pairs.filter(
+        (p: any) =>
+          normalizeKey(p.en).includes(needle) || normalizeKey(p['zh-Hans']).includes(needle),
+      );
+    }
+    return {
+      table,
+      enabled: Boolean(bl),
+      total,
+      filtered: pairs.length,
+      offset,
+      returned: Math.min(limitRaw, pairs.length - offset),
+      pairs: pairs.slice(offset, offset + limitRaw),
+    };
+  }
+  if (table === 'concepts') {
+    const cfg = state.config?.domain?.conceptMap;
+    const cm = cfg?.enabled ? loadConceptMap(resolveGlossaryPath(String(cfg.path || ''))) : null;
+    const ids = cm ? [...cm.neighbors.keys()].sort() : [];
+    if (!args.term) {
+      return { table, enabled: Boolean(cm), terms: ids.length, sample: ids.slice(0, limitRaw) };
+    }
+    const key = String(args.term).replace(/^term:/, '');
+    const neighbors = cm?.neighbors.get(key) ?? [];
+    return { table, enabled: Boolean(cm), term: key, degree: neighbors.length, neighbors };
+  }
+  throw new FilterError(`table '${table}' is not glossary|terms|concepts`);
+}
+
+async function callChapter(state: any, args: any) {
+  const doc = String(args.doc || '');
+  const file = String(args.file || '');
+  if (!doc || !file) throw new FilterError('doc and file are required');
+  if (doc.includes('..')) throw new FilterError('doc must not contain ..'); // 同 serveChapter/serveDocStructure 契约（审计 P2-1）
+  if (file.includes('/') || file.includes('..') || !file.endsWith('.md')) {
+    throw new FilterError('file must be a chapter file name');
+  }
+  const corpus = path.isAbsolute(String(state.config.corpus))
+    ? String(state.config.corpus)
+    : path.resolve(state.root, String(state.config.corpus));
+  const docDir = path.join(corpus, ...doc.split('/'));
+  const stateYaml = await readState(docDir);
+  if (!stateYaml || !isS5Done(stateYaml)) throw new Error(`doc not found or not ready: ${doc}`);
+  const filePath = path.join(docDir, 'split', 'chapters', file);
+  if (
+    !filePath.startsWith(path.join(docDir, 'split', 'chapters') + path.sep) ||
+    !existsSync(filePath)
+  ) {
+    throw new Error(`chapter not found: ${file}`);
+  }
+  const text = await readFsFile(filePath, 'utf8');
+  let title = null;
+  let summary = null;
+  let pages = null;
+  try {
+    const side = yaml.load(await readFsFile(filePath.replace(/\.md$/, '.yaml'), 'utf8'));
+    title = side?.title ?? null;
+    summary = side?.summary ?? null;
+    pages = side?.source?.pages ?? null;
+  } catch {
+    /* sidecar optional */
+  }
+  return { doc, chapter_file: file, title, summary, pages, chars: text.length, text };
+}
+
+function callStats(state: any) {
+  if (!state.store) throw new Error('index not built; run index.ts first');
+  const chunkTotal = state.store.db.prepare('SELECT COUNT(*) AS n FROM chunks').get().n;
+  const vectorTotal = state.store.vectorCount();
+  return {
+    index: { path: state.dbPath, docs: state.store.docCount?.() ?? null, chunks: chunkTotal },
+    coverage: {
+      chunks: chunkTotal,
+      vectors: vectorTotal,
+      pct: chunkTotal ? Math.round((vectorTotal / chunkTotal) * 1000) / 10 : 0,
+    },
+    embedding: state.embedding,
+    deepsearch: {
+      enabled: state.deepsearch.enabled,
+      available: state.deepsearch.available,
+      engine: state.deepsearch.engine,
+      reason: state.deepsearch.reason,
+    },
+    started_at: state.startedAt,
+    requests_served: state.requestsServed,
+  };
+}
+
+export function createMcpHandler({
+  getState,
+  log = () => {},
+}: {
+  getState: () => any;
+  log?: (...m: string[]) => void;
+}) {
+  return async function handle(message: any) {
+    const { id, method, params } = message || {};
+    const reply = (result: any) => ({ jsonrpc: '2.0', id, result });
+
+    switch (method) {
+      case 'initialize':
+        return reply({
+          protocolVersion: params?.protocolVersion || PROTOCOL_VERSION,
+          capabilities: { tools: {} },
+          serverInfo: SERVER_INFO,
+        });
+      case 'notifications/initialized':
+        return null; // notification: no reply
+      case 'tools/list':
+        return reply({ tools: TOOL_DEFINITIONS });
+      case 'tools/call': {
+        const name = params?.name;
+        const tool = TOOL_DEFINITIONS.find((t) => t.name === name);
+        if (!tool) return fail(id, -32602, `unknown tool: ${name}`);
+        const args = params?.arguments || {};
+        // schema gate before any state access: required fields and enum members are the
+        // protocol's job here, value ranges belong to the validators below
+        for (const key of tool.inputSchema.required ?? []) {
+          if (args[key] === undefined) return fail(id, -32602, `missing required argument: ${key}`);
+        }
+        if (
+          name === 'domain' &&
+          args.table !== undefined &&
+          !['glossary', 'terms', 'concepts'].includes(args.table)
+        ) {
+          return fail(id, -32602, `table '${args.table}' is not glossary|terms|concepts`);
+        }
+        if (name === 'search' && args.limit !== undefined) {
+          const n = Number(args.limit);
+          if (!Number.isInteger(n) || n < 1 || n > 100)
+            return fail(id, -32602, 'limit must be an integer 1-100');
+        }
+        const state = getState();
+        // index-backed tools keep the protocol-level "no index" error (pre-A2 contract);
+        // chapter/domain read corpus/artifact files and work without an index
+        if (!state.store && ['search', 'deepsearch', 'stats'].includes(name)) {
+          return fail(id, -32002, 'index not built; run index.ts first');
+        }
+        const controller = new AbortController(); // deepsearch honors client cancellation
+        try {
+          switch (name) {
+            case 'search':
+              return textResult(id, await callSearch(state, args, log));
+            case 'deepsearch':
+              return textResult(id, await callDeepsearch(state, args, controller.signal));
+            case 'domain':
+              return textResult(id, callDomain(state, args));
+            case 'chapter':
+              return textResult(id, await callChapter(state, args));
+            case 'stats':
+              return textResult(id, callStats(state));
+            default:
+              return fail(id, -32602, `unknown tool: ${name}`);
+          }
+        } catch (e) {
+          if (e instanceof FilterError) return fail(id, -32602, e.message);
+          log(`mcp: ${name} failed: ${(e as Error).stack || String(e)}`);
+          return toolError(id, String((e as Error).message || e));
+        }
+      }
+      case 'ping':
+        return reply({});
+      default:
+        if (method?.startsWith('notifications/')) return null;
+        return fail(id, -32601, `method not found: ${method}`);
+    }
+  };
+}
+
+// stdin/stdout loop: one JSON-RPC message per line, replies flushed per line.
+export function runMcpStdio(
+  {
+    getState,
+    log = () => {},
+    input = process.stdin,
+    output = process.stdout,
+  }: { getState: () => any; log?: (...m: string[]) => void; input?: any; output?: any } = {} as any,
+) {
+  const handle = createMcpHandler({ getState, log });
+  const rl = createInterface({ input });
+  rl.on('line', (line) => {
+    const text = line.trim();
+    if (!text) return;
+    let message;
+    try {
+      message = JSON.parse(text);
+    } catch {
+      const reply = { jsonrpc: '2.0', id: null, error: { code: -32700, message: 'parse error' } };
+      output.write(`${JSON.stringify(reply)}\n`);
+      return;
+    }
+    handle(message)
+      .then((reply) => {
+        if (reply) output.write(`${JSON.stringify(reply)}\n`);
+      })
+      .catch((e: unknown) => {
+        log(`mcp: handler threw: ${(e as Error).stack || String(e)}`);
+        const reply = {
+          jsonrpc: '2.0',
+          id: message?.id ?? null,
+          error: { code: -32603, message: 'internal error' },
+        };
+        output.write(`${JSON.stringify(reply)}\n`);
+      });
+  });
+  return rl;
+}

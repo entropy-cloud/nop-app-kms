@@ -1,0 +1,11 @@
+id: crossorg-tokenization-comparison
+domain: cross-org
+persona: core-developer
+q: 各卡组织 tokenization 方案对比
+mode: search
+expect:
+  must_hit_docs:
+    - umbrella/apple-pay/Regulations
+    - umbrella/regulatory/System-Specification-Regulations*
+  max_p95_ms: 2000
+notes: wave V3 (roadmap knowledge-query-service-deployment); authority anchors from probe runs

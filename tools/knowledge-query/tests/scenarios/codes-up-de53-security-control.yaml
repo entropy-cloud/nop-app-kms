@@ -1,0 +1,12 @@
+id: codes-up-de53-security-control
+domain: codes
+persona: integration-engineer
+q: Initech DE53 security related control information
+mode: search
+expect:
+  must_hit_docs:
+    - initech/tech-spec/Part-VI-Annex-25.1
+  guidance_related_must_include:
+    - Field 53
+  max_p95_ms: 2000
+notes: 'G2 wave; DE53 label-grip pulls the Field 53 PIN-block label into related_terms; verified live'

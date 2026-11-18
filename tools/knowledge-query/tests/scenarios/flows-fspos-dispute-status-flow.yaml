@@ -1,0 +1,10 @@
+id: flows-fspos-dispute-status-flow
+domain: flows
+persona: risk-analyst
+q: FSPOS 争议财务状态流程 0480 0490
+mode: search
+expect:
+  guidance_related_must_include:
+    - Full Service POS Dispute Financial Status Advice
+  max_p95_ms: 2000
+notes: 'G2 wave; zh flow question gets the advice label cluster from graph; verified live'

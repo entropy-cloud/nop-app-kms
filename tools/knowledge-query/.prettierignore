@@ -1,0 +1,8 @@
+node_modules/
+index-data/
+public/
+_tmp/
+web/dist/
+pnpm-lock.yaml
+*.min.js
+*.log

@@ -1,0 +1,291 @@
+// src/core/stages/s4-images.mjs — S4: image pipeline (registry -> crops -> vision classify
+// -> textify/remove), closing MinerU's dangling locator references.
+//
+// Flow per design §7: MinerU locator refs from S2 are exported as real crops
+// (`mineru read <locator> --format image`), classified by the vision role into one of
+// six classes, then dispositioned: table/form/flow are textified (HTML / mermaid) with
+// the source image kept as a link beside the conversion body; photo stays as an image
+// link; logo/decorative refs are removed from markdown (asset retained for traceability).
+// All references are rewritten to workdir-root-relative asset paths, eliminating
+// dangling `doc:` image refs. Low-confidence/failed entries land in a workitem.
+// Markdown image references use the doc-workdir-root-relative form
+// (`images/assets/img-NNN.png`) — the same path recorded in the sidecar contract.
+
+import { mkdir, writeFile, readFile, access, readdir, appendFile, rm } from 'node:fs/promises';
+import { execFile } from 'node:child_process';
+import path from 'node:path';
+import { promisify } from 'node:util';
+import { createRequire } from 'node:module';
+import { loadPrompt, renderSegments } from '../prompts.mjs';
+import { readNames } from '../naming.mjs';
+import { writeYamlFile, readYamlFile } from '../../config.mjs';
+import { atomicWriteText } from './s2-convert.mjs';
+
+const require = createRequire(import.meta.url);
+const pexecFile = promisify(execFile);
+const yaml = require('js-yaml');
+
+const IMG_REF_RE = /!\[([^\]]*)\]\((doc:[^)]+)\)/g;
+const CLASSES = ['diagram', 'table', 'form', 'flow', 'photo', 'logo', 'decorative'];
+const FENCE_YAML_RE = /```yaml\s*\n([\s\S]*?)```/;
+
+async function exportCrop(cli, locator, outFile, timeoutMs) {
+  await mkdir(path.dirname(outFile), { recursive: true });
+  try {
+    await pexecFile(cli, ['read', locator.replace(/^mineru-locator::/, ''), '--format', 'image', '--output', outFile],
+      { timeout: timeoutMs, maxBuffer: 16 * 1024 * 1024 });
+    await access(outFile);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function surroundingContext(md, idx, span = 300) {
+  const start = Math.max(0, idx - span);
+  const end = Math.min(md.length, idx + span);
+  return md.slice(start, end).replace(/\s+/g, ' ').trim();
+}
+
+function parseYamlLoose(text) {
+  const t = String(text).trim();
+  const fenced = t.match(FENCE_YAML_RE);
+  const raw = fenced ? fenced[1] : t.replace(/^```ya?ml\s*\n?/, '').replace(/```\s*$/, '');
+  return yaml.load(raw);
+}
+
+// Replace every `![alt](locator)` occurrence. Empty replacement drops lines that only
+// held the ref (other lines keep their content); non-empty replacement is inlined.
+function replaceRef(md, locator, replacement) {
+  const esc = locator.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const refRe = new RegExp(`!\\[[^\\]]*\\]\\(${esc}\\)`, 'g');
+  return md.split('\n').map((line) => {
+    refRe.lastIndex = 0;
+    if (!refRe.test(line)) return line;
+    refRe.lastIndex = 0;
+    const replaced = line.replace(refRe, replacement);
+    if (replacement === '' && replaced.trim() === '') return null;
+    return replaced;
+  }).filter((l) => l !== null).join('\n');
+}
+
+export async function run(ctx) {
+  const regPath = path.join(ctx.outDir, 'images', 'image-registry.yaml');
+  const reg = await readYamlFile(regPath);
+  const fullMdPath = path.join(ctx.outDir, 'conversion', 'full.md');
+  let md = await readFile(fullMdPath, 'utf8');
+
+  const imgCfg = ctx.config.images || {};
+  const removeClasses = new Set(imgCfg.remove_classes || ['logo', 'decorative']);
+  const convertClasses = new Set(imgCfg.convert_classes || ['table', 'form', 'flow']);
+  const confFloor = Number(imgCfg.confidence_floor ?? 0.5);
+  const assetsDir = path.join(ctx.outDir, 'images', 'assets');
+
+  const conv = ctx.config.engines?.converter || {};
+  const cli = /^https?:/.test(conv.endpoint || '') ? conv.endpoint
+    : (path.isAbsolute(conv.endpoint || '') ? conv.endpoint
+      : path.resolve(ctx.packageRoot, '..', '..', conv.endpoint || 'mineru'));
+  const cropTimeout = Number(conv['read-timeout-ms'] || 120000);
+
+  const classifyPrompt = await loadPrompt(ctx.promptsDir, 's4-image-classify');
+  const convertPrompt = await loadPrompt(ctx.promptsDir, 's4-image-convert');
+
+  const entriesByLocator = new Map((reg.images || []).map((im) => [im.file, im]));
+  const reviewItems = [];
+
+  // Per-image disposition journal (images/.s4-journal.jsonl): one JSON line per
+  // finished image so a killed run replays completed classifications instead of
+  // re-burning vision calls. Only final dispositions are journaled (classify
+  // failures retry); a trailing partial line from a kill mid-append is dropped.
+  // Removed once S4 completes. replaceRef is idempotent, so replaying onto an
+  // already-rewritten full.md (crash after the md write, before pass 3) is a no-op.
+  const journalPath = path.join(ctx.outDir, 'images', '.s4-journal.jsonl');
+  const journaled = new Map();
+  try {
+    for (const line of (await readFile(journalPath, 'utf8')).split('\n')) {
+      if (!line) continue;
+      let rec;
+      try { rec = JSON.parse(line); } catch { break; }
+      if (rec && typeof rec.seq === 'number') journaled.set(rec.seq, rec);
+    }
+  } catch { /* fresh run: no journal */ }
+  if (journaled.size) ctx.log(`s4: ${journaled.size} disposition(s) available in journal`);
+
+  // pass 1: export a crop for every locator referenced in the markdown
+  const refs = [...md.matchAll(IMG_REF_RE)].map((m) => ({ locator: m[2], index: m.index }));
+  ctx.log(`s4: ${refs.length} image reference(s) in conversion/full.md`);
+  const assets = []; // { entry, locator, refPath, absPath }
+  for (const r of refs) {
+    const entry = entriesByLocator.get(`mineru-locator::${r.locator}`);
+    if (!entry) continue;
+    const name = `img-${String(entry.seq).padStart(3, '0')}.png`;
+    const absPath = path.join(assetsDir, name);
+    let ok = true;
+    try {
+      await access(absPath);
+    } catch {
+      ok = await exportCrop(cli, r.locator, absPath, cropTimeout);
+    }
+    if (!ok) {
+      ctx.log(`crop export failed for seq ${entry.seq}: ${r.locator}`);
+      reviewItems.push({ seq: entry.seq, reason: 'crop export failed; locator kept as-is' });
+      continue;
+    }
+    assets.push({ entry, locator: r.locator, refPath: `images/assets/${name}`, absPath });
+  }
+
+  // pass 2: vision classification + disposition
+  for (const a of assets) {
+    const { entry, locator, refPath, absPath } = a;
+    const j = journaled.get(entry.seq);
+    if (j && j.refPath === refPath) {
+      entry['asset-ref'] = refPath;
+      entry.classification = j.classification;
+      entry['classification-confidence'] = j.confidence;
+      entry['classification-rationale'] = j.rationale;
+      entry.action = j.action;
+      if (j.converted) entry.converted = j.converted;
+      md = replaceRef(md, locator, j.replacement);
+      if (j.confidence < confFloor && entry.action !== 'removed') {
+        reviewItems.push({ seq: entry.seq, reason: `low classification confidence ${j.confidence.toFixed(2)} (${j.classification})` });
+      }
+      ctx.log(`img-${String(entry.seq).padStart(3, '0')}: ${j.classification} (conf ${j.confidence.toFixed(2)}) -> ${entry.action} (replayed)`);
+      continue;
+    }
+    const idx = md.indexOf(`](${locator})`);
+    const context = idx >= 0 ? surroundingContext(md, idx) : '(reference position not found)';
+    const image = { dataBase64: (await readFile(absPath)).toString('base64'), mimeType: 'image/png' };
+    entry['asset-ref'] = refPath;
+
+    const rendered = renderSegments(classifyPrompt, { page_number: entry.page, image_context: context });
+    let cls = null;
+    let conf = 0;
+    let rationale = '';
+    try {
+      const completion = await ctx.complete('vision', rendered, { images: [image] });
+      const parsed = parseYamlLoose(completion.text) || {};
+      if (CLASSES.includes(parsed.classification)) {
+        cls = parsed.classification;
+        conf = Number(parsed.confidence) || 0;
+        rationale = String(parsed.rationale || '').slice(0, 300);
+      }
+    } catch (e) {
+      ctx.log(`vision classify failed for img seq ${entry.seq}: ${e.message}`);
+    }
+    if (!cls) {
+      reviewItems.push({ seq: entry.seq, reason: 'vision classification unavailable or malformed' });
+      entry.classification = null;
+      entry.action = 'kept';
+      continue;
+    }
+    entry.classification = cls;
+    entry['classification-confidence'] = conf;
+    entry['classification-rationale'] = rationale;
+
+    let replacement;
+    if (removeClasses.has(cls)) {
+      entry.action = 'removed';
+      replacement = '';
+    } else if (convertClasses.has(cls)) {
+      const convRendered = renderSegments(convertPrompt, {
+        image_kind: cls,
+        image_ref: `![](${refPath})`,
+        image_context: context,
+      });
+      try {
+        const completion = await ctx.complete('vision', convRendered, { images: [image] });
+        const body = String(completion.text).trim();
+        entry.action = 'converted';
+        entry.converted = { kind: cls === 'flow' ? 'mermaid' : 'html-table', target: refPath };
+        replacement = `${body}\n\n<details><summary>source image</summary>\n\n![](${refPath})\n\n</details>`;
+      } catch (e) {
+        ctx.log(`textify failed for img seq ${entry.seq}: ${e.message}`);
+        entry.action = 'kept';
+        replacement = `![](${refPath})`;
+        reviewItems.push({ seq: entry.seq, reason: `textify failed: ${String(e.message).slice(0, 120)}` });
+      }
+    } else {
+      entry.action = 'kept';
+      replacement = `![](${refPath})`;
+    }
+    md = replaceRef(md, locator, replacement);
+    if (conf < confFloor && entry.action !== 'removed') {
+      reviewItems.push({ seq: entry.seq, reason: `low classification confidence ${conf.toFixed(2)} (${cls})` });
+    }
+    await appendFile(journalPath, `${JSON.stringify({
+      seq: entry.seq,
+      classification: cls,
+      confidence: conf,
+      rationale,
+      action: entry.action,
+      replacement,
+      refPath,
+      ...(entry.converted ? { converted: entry.converted } : {}),
+    })}\n`);
+    ctx.log(`img-${String(entry.seq).padStart(3, '0')}: ${cls} (conf ${conf.toFixed(2)}) -> ${entry.action}`);
+  }
+  if (reviewItems.length) {
+    await ctx.workitem('S4-image-review', { stage: 'S4-images', kind: 'image-review', detail: reviewItems });
+  }
+
+  await atomicWriteText(fullMdPath, md);
+
+  const all = reg.images || [];
+  reg.stats = {
+    'total-extracted': all.length,
+    kept: all.filter((x) => x.action === 'kept').length,
+    converted: all.filter((x) => x.action === 'converted').length,
+    removed: all.filter((x) => x.action === 'removed').length,
+    unclassified: all.filter((x) => !x.classification).length,
+    discarded: 0,
+  };
+  await writeYamlFile(regPath, reg);
+
+  // pass 3: re-split so the chapters reflect the rewritten markdown (deterministic:
+  // same outline + anchors -> same boundaries), then attach image entries to sidecars.
+  const { stripMineruHeadings, stripOptionsFor, execSplit, writeChapterSidecars } = await import('./s3-split.mjs');
+  const { text: strippedMd } = stripMineruHeadings(md, stripOptionsFor(ctx));
+  await writeFile(path.join(ctx.outDir, 'split', 'full-stripped.md'), strippedMd, 'utf8');
+  await execSplit(ctx);
+  // Split rebuilds chapters/ with source-title slugs; re-apply the naming table (same
+  // second-pass contract as s3-split run) or the English filenames from S3's naming
+  // pass are silently wiped on every doc with images.
+  const names = await readNames(ctx.outDir);
+  if (names?.entries?.length) await execSplit(ctx, { names: true });
+  await writeChapterSidecars(ctx);
+
+  const chaptersDir = path.join(ctx.outDir, 'split', 'chapters');
+  let chapterFiles = [];
+  try {
+    chapterFiles = (await readdir(chaptersDir)).filter((f) => f.endsWith('.md'));
+  } catch { /* split not run yet (e.g. --until S2) */ }
+  let attached = 0;
+  for (const f of chapterFiles) {
+    const text = await readFile(path.join(chaptersDir, f), 'utf8');
+    const sidecarPath = path.join(chaptersDir, f.replace(/\.md$/, '.yaml'));
+    let sidecar;
+    try {
+      sidecar = await readYamlFile(sidecarPath);
+    } catch { continue; }
+    const imgs = [];
+    for (const e of all) {
+      // every registry entry that carries an asset (persisted asset-ref, this run or earlier)
+      if (!e['asset-ref'] || !text.includes(path.basename(e['asset-ref']))) continue;
+      imgs.push({
+        ref: e['asset-ref'],
+        classification: e.classification ?? null,
+        action: e.action ?? 'kept',
+        ...(e.converted ? { converted: e.converted } : {}),
+      });
+    }
+    if (imgs.length) {
+      sidecar.images = imgs;
+      attached += imgs.length;
+      await writeYamlFile(sidecarPath, sidecar);
+    }
+  }
+
+  await rm(journalPath, { force: true });
+  ctx.log(`s4 done: ${reg.stats.kept} kept, ${reg.stats.converted} converted, ${reg.stats.removed} removed, ${reg.stats.unclassified} unclassified, ${attached} image ref(s) attached to sidecars`);
+  return {};
+}

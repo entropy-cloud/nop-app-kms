@@ -1,0 +1,11 @@
+id: fees-ird-eu
+domain: fees
+persona: core-developer
+q: IRD EU inter-regional differential
+mode: search
+expect:
+  must_hit_docs:
+    - umbrella/jade/schedule-definitions
+    - globex/mips/interchange/IRD*
+  max_p95_ms: 2000
+notes: wave V2 (roadmap knowledge-query-service-deployment); authority anchors from probe runs

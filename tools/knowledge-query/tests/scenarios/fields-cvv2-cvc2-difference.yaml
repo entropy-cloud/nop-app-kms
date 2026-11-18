@@ -1,0 +1,13 @@
+id: fields-cvv2-cvc2-difference
+domain: fields
+persona: core-developer
+q: CVV2 和 CVC2 的区别
+mode: search
+expect:
+  must_hit_docs:
+    - acme-v2/*
+    - umbrella/jade/*
+    - globex/mips/*
+    - acme/acme-net/*
+  max_p95_ms: 2000
+notes: seed wave S1 (roadmap knowledge-query-service-deployment)

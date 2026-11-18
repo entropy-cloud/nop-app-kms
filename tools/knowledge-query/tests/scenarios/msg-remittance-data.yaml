@@ -1,0 +1,11 @@
+id: msg-remittance-data
+domain: messages
+persona: core-developer
+q: 汇款附加信息 remittance 数据
+mode: search
+expect:
+  must_hit_docs:
+    - initech/tech-spec/*
+    - acme/acme-net/direct/direct-public-release-notes*
+  max_p95_ms: 2000
+notes: wave V1 (roadmap knowledge-query-service-deployment); authority anchors from probe runs

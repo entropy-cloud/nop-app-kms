@@ -1,0 +1,12 @@
+id: msg-0110-response
+domain: messages
+persona: core-developer
+q: 0110 授权应答报文
+mode: search
+expect:
+  must_hit_docs:
+    - umbrella/jade/System-Specification-Online-Interface-Guide*
+    - globex/mips/authorization/m-an-13198*
+    - initech/tech-spec/Part-I*
+  max_p95_ms: 2000
+notes: wave V1 (roadmap knowledge-query-service-deployment); authority anchors from probe runs

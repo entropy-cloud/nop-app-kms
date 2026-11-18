@@ -1,0 +1,13 @@
+id: integration-tlv-data-parsing
+domain: integration
+persona: integration-engineer
+q: TLV 格式如何解析 EMV 数据元
+mode: search
+expect:
+  must_hit_docs:
+    - acme/acme-net/structure/field/*
+    - stdco/*
+    - acme-v2/*
+    - umbrella/*
+  max_p95_ms: 2000
+notes: seed wave S1 (roadmap knowledge-query-service-deployment)

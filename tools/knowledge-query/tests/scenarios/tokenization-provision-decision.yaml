@@ -1,0 +1,11 @@
+id: tokenization-provision-decision
+domain: tokenization
+persona: core-developer
+q: token provisioning decisioning 风控
+mode: search
+expect:
+  must_hit_docs:
+    - acme/vts/Issuer-API-Specifications
+    - acme/vts/Lifecycle-Management-User-Guide
+  max_p95_ms: 2000
+notes: wave V3 (roadmap knowledge-query-service-deployment); authority anchors from probe runs

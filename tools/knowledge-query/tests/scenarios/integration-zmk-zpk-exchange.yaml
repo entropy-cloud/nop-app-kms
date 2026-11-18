@@ -1,0 +1,12 @@
+id: integration-zmk-zpk-exchange
+domain: integration
+persona: integration-engineer
+q: ZMK ZPK 密钥交换流程
+mode: search
+expect:
+  must_hit_docs:
+    - acme-v2/CHSMI-UM-DP-Manual
+    - umbrella/jade/schedule-key-management-rules*
+    - hooli/mns/*
+  max_p95_ms: 2000
+notes: seed wave S1 (roadmap knowledge-query-service-deployment)

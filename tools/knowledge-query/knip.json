@@ -1,0 +1,8 @@
+{
+  "$schema": "https://unpkg.com/knip@latest/schema.json",
+  "entry": ["backfill-embeddings.ts", "vecpack.ts", "tests/**/*.test.ts", "scripts/**/*.mjs"],
+  "project": ["src/**/*.ts", "*.ts", "tests/**/*.ts", "scripts/**/*.mjs"],
+  "ignore": [],
+  "ignoreDependencies": ["@types/js-yaml", "lint-staged"],
+  "ignoreExportsUsedInFile": true
+}

@@ -1,0 +1,11 @@
+id: compliance-emv-data-protection
+domain: compliance
+persona: risk-analyst
+q: EMV 数据保护要求
+mode: search
+expect:
+  must_hit_docs:
+    - umbrella/jade/schedule-definitions
+    - globex/mips/authorization/an7705*
+  max_p95_ms: 2000
+notes: wave V3 (roadmap knowledge-query-service-deployment); authority anchors from probe runs

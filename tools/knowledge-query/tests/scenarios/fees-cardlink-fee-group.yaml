@@ -1,0 +1,10 @@
+id: fees-acme-fee-group
+domain: fees
+persona: core-developer
+q: card fee group 卡费用组
+mode: search
+expect:
+  must_hit_docs:
+    - acme-v2/CIA-DP-Manual*
+  max_p95_ms: 2000
+notes: wave V2 (roadmap knowledge-query-service-deployment); authority anchors from probe runs

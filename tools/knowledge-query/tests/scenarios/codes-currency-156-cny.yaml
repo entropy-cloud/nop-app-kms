@@ -1,0 +1,12 @@
+id: codes-currency-156-cny
+domain: codes
+persona: core-developer
+q: 币种代码 156 是哪种货币
+mode: search
+expect:
+  must_hit_docs:
+    - acme/base-i/clearing/data-codes
+    - acme-v2/*
+    - umbrella/jade/*
+  max_p95_ms: 2000
+notes: seed wave S1 (roadmap knowledge-query-service-deployment)

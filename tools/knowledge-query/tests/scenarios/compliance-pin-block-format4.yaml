@@ -1,0 +1,10 @@
+id: compliance-pin-block-format4
+domain: compliance
+persona: integration-engineer
+q: ISO 9564 format 4 PIN block 实现要求
+mode: search
+expect:
+  must_hit_docs:
+    - hooli/mns/implementing-iso-format-4-pin-blocks-information-supplement
+  max_p95_ms: 2000
+notes: seed wave S1 (roadmap knowledge-query-service-deployment)

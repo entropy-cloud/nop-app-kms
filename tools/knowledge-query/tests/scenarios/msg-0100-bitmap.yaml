@@ -1,0 +1,11 @@
+id: msg-0100-bitmap
+domain: messages
+persona: core-developer
+q: 0100 报文位图 bitmap 结构
+mode: search
+expect:
+  must_hit_docs:
+    - acme/acme-net/authorization/vip-system-sms-atm*
+    - acme/acme-net/authorization/vip-system-base-i*
+  max_p95_ms: 2000
+notes: wave V1 (roadmap knowledge-query-service-deployment); authority anchors from probe runs

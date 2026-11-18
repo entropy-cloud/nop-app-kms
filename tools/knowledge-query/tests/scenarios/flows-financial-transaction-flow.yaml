@@ -1,0 +1,11 @@
+id: flows-financial-transaction-flow
+domain: flows
+persona: core-developer
+q: 0200 0210 金融交易流程 financial transaction flow
+mode: search
+expect:
+  must_hit_docs:
+    - initech/tech-spec/Part-I*
+    - acme/acme-net/direct/direct-oct-global-implementation-guide
+  max_p95_ms: 2000
+notes: wave V2 (roadmap knowledge-query-service-deployment); authority anchors from probe runs

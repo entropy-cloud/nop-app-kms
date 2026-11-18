@@ -1,0 +1,26 @@
+{
+  "name": "knowledge-query-web",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "console frontend for the knowledge-query retrieval service: React 19 + Vite, rendered markdown chapter viewer via marked, syntax highlighting via lowlight",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "clean": "node -e \"fs.rmSync('../public/_assets',{recursive:true,force:true})\""
+  },
+  "dependencies": {
+    "lucide-react": "^1.17.0",
+    "marked": "^15.0.0",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-react": "^6.0.1",
+    "vite": "^8.0.3"
+  },
+  "engines": {
+    "node": ">=25"
+  }
+}

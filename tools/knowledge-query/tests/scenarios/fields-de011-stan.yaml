@@ -1,0 +1,12 @@
+id: fields-de011-stan
+domain: fields
+persona: core-developer
+q: 系统跟踪号 STAN 字段 011
+mode: search
+expect:
+  must_hit_docs:
+    - acme/acme-net/direct/*
+    - umbrella/jade/System-Specification-Online-Interface-Guide*
+    - initech/tech-spec/Part-VI*
+  max_p95_ms: 2000
+notes: wave V1 (roadmap knowledge-query-service-deployment); authority anchors from probe runs

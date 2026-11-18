@@ -1,0 +1,11 @@
+id: fields-de004-amount
+domain: fields
+persona: core-developer
+q: 交易金额字段 004 的定义与格式
+mode: search
+expect:
+  must_hit_docs:
+    - umbrella/jade/System-Specification-Online-Interface-Guide*
+    - acme/acme-net/authorization/vip-system-sms-atm*
+  max_p95_ms: 2000
+notes: wave V1 (roadmap knowledge-query-service-deployment); authority anchors from probe runs

@@ -1,0 +1,12 @@
+id: compliance-pin-key-mgmt
+domain: compliance
+persona: risk-analyst
+q: PIN 密钥管理合规要求
+mode: search
+expect:
+  must_hit_docs:
+    - hooli/mns/pci-online-pin*
+    - hooli/mns/olp-implementation*
+    - hooli/mns/network-participant-updates*
+  max_p95_ms: 2000
+notes: wave V3 (roadmap knowledge-query-service-deployment); authority anchors from probe runs

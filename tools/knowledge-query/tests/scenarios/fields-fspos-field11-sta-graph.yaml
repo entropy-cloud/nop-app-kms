@@ -1,0 +1,10 @@
+id: fields-fspos-field11-sta-graph
+domain: fields
+persona: integration-engineer
+q: FSPOS Field 11 system trace audit number 用途
+mode: search
+expect:
+  guidance_dig_docs:
+    - acme/acme-net/structure/message/fspos-0120-authorization-advice
+  max_p95_ms: 2000
+notes: 'G2 wave; field-11 grip -> field-of -> 0120 advice message in dig; verified live'

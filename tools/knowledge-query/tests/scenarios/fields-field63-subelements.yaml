@@ -1,0 +1,15 @@
+id: fields-field63-subelements
+domain: fields
+persona: integration-engineer
+q: Field 63 子元素结构定义
+mode: search
+expect:
+  must_hit_docs:
+    - acme/acme-net/structure/code-table/fspos-field-63*
+    - acme-v2/*
+    - globex/mips/authorization/an8405*
+  max_p95_ms: 2000
+notes:
+  'seed wave S1 (roadmap knowledge-query-service-deployment); V1 expectation calibration: widened
+  to the corpus authority set (co-hit expansion lands sibling authorities, e.g. jade 023-authorization-response
+  / sms-atm 014-1-6-3-fraud-notification / an8405 DE-63); ledger rows #2/#4/#7/#8/#9/#10'

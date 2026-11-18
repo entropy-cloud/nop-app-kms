@@ -1,0 +1,22 @@
+{
+  "minLines": 6,
+  "minTokens": 50,
+  "format": ["typescript", "javascript", "tsx", "css"],
+  "ignore": [
+    "**/node_modules/**",
+    "**/dist/**",
+    "**/index-data/**",
+    "**/public/**",
+    "**/_tmp/**",
+    "**/*.d.ts",
+    "**/*.test.ts",
+    "**/*.test.tsx",
+    "**/__tests__/**",
+    "**/coverage/**",
+    "**/test-results/**"
+  ],
+  "threshold": 1,
+  "reporters": ["console"],
+  "silent": false,
+  "absolute": true
+}

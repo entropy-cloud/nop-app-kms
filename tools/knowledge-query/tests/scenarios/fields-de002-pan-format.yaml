@@ -1,0 +1,13 @@
+id: fields-de002-pan-format
+domain: fields
+persona: core-developer
+q: DE 002 主账户 PAN 的格式与长度定义
+mode: search
+expect:
+  must_hit_docs:
+    - acme-v2/*
+    - umbrella/jade/System-Specification-Online-Interface-Guide*
+    - acme/acme-net/structure/*
+    - globex/mips/*
+  max_p95_ms: 2000
+notes: seed wave S1 (roadmap knowledge-query-service-deployment)

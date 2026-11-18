@@ -1,0 +1,16 @@
+{
+  "rule": "pinned: roots=src+entries+tests, asAny=/\\bas\\s+any\\b/g, anyAnnotation=/:\\s*any\\b/g, anyGeneric=/<\\s*any\\s*>/g, comments count (conservative)",
+  "registeredAt": "2026-10-18",
+  "reason": "search.ts split into query-expansion.ts + filter-compile.ts: any-typed code moved verbatim, counts re-attributed to new files (behavior-preserving extraction, covered by search/golden/e2e tests)",
+  "counts": {
+    "asAny": 65,
+    "anyAnnotation": 399,
+    "anyGeneric": 4
+  },
+  "testCounts": {
+    "asAny": 37,
+    "anyAnnotation": 149,
+    "anyGeneric": 3
+  },
+  "scannedFiles": 94
+}

@@ -1,0 +1,21 @@
+id: msg-build-auth-8583-ds
+domain: messages
+persona: integration-engineer
+q: 构建一笔 ISO 8583 授权请求报文需要哪些核心字段
+mode: deepsearch
+preset: deep
+expect:
+  citation_gate: true
+  must_hit_docs:
+    - acme-v2/*
+    - acme/*
+    - umbrella/*
+    - globex/*
+    - initech/*
+notes:
+  'seed wave S1 (roadmap knowledge-query-service-deployment); preset deep (D1): cross-chapter synthesis
+  needs the 300s envelope on the local 27B model; options max_rounds=2 (D1 explicit override): the two
+  heaviest open-ended syntheses need the loop capped so the payoff call fits the deep envelope on the
+  local 27B'
+options:
+  max_rounds: 2

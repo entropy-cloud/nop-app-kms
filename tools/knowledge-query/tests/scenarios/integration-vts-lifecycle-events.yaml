@@ -1,0 +1,12 @@
+id: integration-vts-lifecycle-events
+domain: integration
+persona: integration-engineer
+q: VTS token 生命周期事件有哪些
+mode: search
+expect:
+  must_hit_docs:
+    - acme/vts/Lifecycle-Management-User-Guide
+    - acme/vts/structure/transaction-flow/vts-token-lifecycle
+    - acme/vts/Issuer-API-Specifications
+  max_p95_ms: 2000
+notes: seed wave S1 (roadmap knowledge-query-service-deployment)

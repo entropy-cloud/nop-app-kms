@@ -1,0 +1,11 @@
+id: msg-0800-network
+domain: messages
+persona: core-developer
+q: 0800 网络管理报文
+mode: search
+expect:
+  must_hit_docs:
+    - umbrella/jade/System-Specification-Online-Interface-Guide*
+    - globex/mips/file-transfer/*
+  max_p95_ms: 2000
+notes: wave V1 (roadmap knowledge-query-service-deployment); authority anchors from probe runs

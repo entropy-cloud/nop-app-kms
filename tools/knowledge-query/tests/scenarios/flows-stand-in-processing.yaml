@@ -1,0 +1,13 @@
+id: flows-stand-in-processing
+domain: flows
+persona: ops
+q: stand-in processing 的触发条件
+mode: search
+expect:
+  must_hit_docs:
+    - acme/acme-net/structure/message/vip-stand-in-processing
+    - acme/acme-net/authorization/full-service-pos-online-messages-processing-specs*
+  max_p95_ms: 2000
+notes:
+  'seed wave S1; expectation widened same-day (ledger #6): the full-service-pos spec documents stand-in
+  triggers alongside the dedicated message doc'
