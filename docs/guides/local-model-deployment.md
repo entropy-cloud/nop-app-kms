@@ -285,8 +285,9 @@ curl -s -o /dev/null -w '%{http_code}\n' http://<lan-ip>:8090/v1/systemone      
 # 200 + typed answers：请求体与响应结构见 §2.1（把 127.0.0.1 换成局域网 IP）
 ```
 
-> knowledge-query 服务（:8120）有独立的 `auth-token`（运行时
-  运行时生成的临时 config（`_tmp` 目录下的 `kqs/config.yaml`，不入 git），由 knowledge-query 包内 `tools/knowledge-query/scripts/kqs-ctl.mjs` 写入），与本 token 无关。
+> knowledge-query 服务（:8120）有独立的 `auth-token`，写在运行时生成的临时 config
+  （`_tmp` 目录下，不入 git；由 knowledge-query 包内 `tools/knowledge-query/scripts/kqs-ctl.mjs`
+  写入），与本 token 无关。
 
 ## 6. 故障排查
 
