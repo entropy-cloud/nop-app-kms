@@ -211,7 +211,7 @@ export async function structureDoc(root: string, file: string): Promise<Structur
           ],
           pages: [],
           breadcrumb: [obj['system-id'] || system, obj.name || obj.id],
-          text: [title, `MTI ${obj.mti ?? ''}`, obj.purpose, obj.trigger, summary]
+          text: [title, `Type ${obj.mti ?? ''}`, obj.purpose, obj.trigger, summary]
             .filter(Boolean)
             .join('\n'),
         },

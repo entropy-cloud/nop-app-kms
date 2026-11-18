@@ -29,9 +29,9 @@ function domainFiles(t: any) {
       generated_at: 'x',
       terms: [
         {
-          id: 'interchange-fee',
-          en: 'interchange fee',
-          'zh-Hans': '交换费',
+          id: 'sync-fee',
+          en: 'sync window',
+          'zh-Hans': '同步窗口',
           variants: [],
           category: 'fee',
           confidence: 'EXTRACTED',
@@ -47,8 +47,8 @@ function domainFiles(t: any) {
           source: { chapters: [] },
         },
         {
-          id: 'chargeback',
-          en: 'chargeback',
+          id: 'escalation',
+          en: 'escalation',
           'zh-Hans': '拒付',
           variants: [],
           category: 'risk',
@@ -64,14 +64,14 @@ function domainFiles(t: any) {
     JSON.stringify({
       generated_at: 'x',
       nodes: [
-        { id: 'term:interchange-fee', label: 'interchange fee', kind: 'term' },
+        { id: 'term:sync-fee', label: 'sync window', kind: 'term' },
         { id: 'term:settlement', label: 'settlement', kind: 'term' },
-        { id: 'term:chargeback', label: 'chargeback', kind: 'term' },
+        { id: 'term:escalation', label: 'escalation', kind: 'term' },
         { id: 'term:tokenization', label: 'tokenization', kind: 'term' },
       ],
       edges: [
         {
-          from: 'term:chargeback',
+          from: 'term:escalation',
           to: 'term:tokenization',
           kind: 'relates-to',
           confidence: 'AMBIGUOUS',
@@ -102,7 +102,7 @@ void test('understand: deterministic glossary normalization populates the state 
   const store = fixtureStore(t);
   const config = withDomain(await fixtureConfig(), glossary, null);
   const state = await runSequential(
-    { question: 'how is the interchange fee assessed?' },
+    { question: 'how is the sync window assessed?' },
     {
       store,
       embedder: null,
@@ -113,10 +113,10 @@ void test('understand: deterministic glossary normalization populates the state 
       }),
     },
   );
-  assert.equal(state.normalizedQuestion, 'how is the interchange fee assessed?');
+  assert.equal(state.normalizedQuestion, 'how is the sync window assessed?');
   assert.ok(
     state.understoodTerms.some(
-      (x) => x.surface === 'interchange fee' && x.canonical === 'interchange-fee',
+      (x) => x.surface === 'sync window' && x.canonical === 'sync-fee',
     ),
   );
   assert.ok(
@@ -130,7 +130,7 @@ void test('understand: glossary unavailable is a zero-cost passthrough', async (
   const config = withDomain(await fixtureConfig(), glossary, null);
   config.domain.glossary.enabled = false;
   const state = await runSequential(
-    { question: 'how is the interchange fee assessed?' },
+    { question: 'how is the sync window assessed?' },
     {
       store,
       embedder: null,
@@ -155,12 +155,12 @@ void test('plan: the prompt carries the glossary hits as vocabulary hints', asyn
     { calls },
   );
   await runSequential(
-    { question: 'how is the interchange fee assessed?' },
+    { question: 'how is the sync window assessed?' },
     { store, embedder: null, config, llm },
   );
   const planCall = calls.find((c) => c.node === 'plan');
   assert.ok(planCall, 'plan was called');
-  assert.ok(planCall.prompt.includes('interchange fee=interchange-fee'), 'vocab hint present');
+  assert.ok(planCall.prompt.includes('sync window=sync-fee'), 'vocab hint present');
 });
 
 void test('verify: concept-consistency flag fires for unsupported answer vocabulary', async (t) => {
@@ -171,27 +171,27 @@ void test('verify: concept-consistency flag fires for unsupported answer vocabul
   // answer's "settlement" is genuinely unsupported vocabulary
   const NO_SETTLE_PLAN = {
     aspects: [
-      { id: 'a1', text: 'interchange fee assessment' },
+      { id: 'a1', text: 'sync window assessment' },
       { id: 'a2', text: 'regional rate tiers' },
     ],
     queries: [
-      { aspect: 'a1', q: 'interchange fee acquirer transaction' },
+      { aspect: 'a1', q: 'sync window provider transaction' },
       { aspect: 'a2', q: 'regional rate tier program' },
     ],
   };
   const DRIFT_SYNTHESIS = {
     answer:
-      'The interchange fee is assessed per transaction [1]. The chargeback window opens after it [1].',
+      'The sync window is assessed per transaction [1]. The escalation window opens after it [1].',
     citations: [
       {
         n: 1,
-        claim: 'The interchange fee is assessed per transaction',
-        quote: 'The interchange fee is assessed per transaction on the acquirer side.',
+        claim: 'The sync window is assessed per transaction',
+        quote: 'The sync window is assessed per transaction on the provider side.',
       },
     ],
   };
   const state = await runSequential(
-    { question: 'interchange fee assessment' },
+    { question: 'sync window assessment' },
     {
       store,
       embedder: null,
@@ -204,17 +204,17 @@ void test('verify: concept-consistency flag fires for unsupported answer vocabul
   );
   const flag = state.flags.find((f: any) => f.kind === 'concept-consistency');
   assert.ok(flag, 'drift flag present');
-  assert.ok(flag.detail.includes('chargeback'));
+  assert.ok(flag.detail.includes('escalation'));
 });
 
 void test('verify: graph-supported vocabulary does NOT raise the flag', async (t) => {
   const { glossary, cmap } = domainFiles(t);
   const store = fixtureStore(t);
   const config = withDomain(await fixtureConfig(), glossary, cmap);
-  // evidence is about interchange; settlement IS in the glossary but its only neighbour
-  // (chargeback) is absent too — so use interchange in the answer only: no drift
+  // evidence is about sync; settlement IS in the glossary but its only neighbour
+  // (escalation) is absent too — so use sync in the answer only: no drift
   const state = await runSequential(
-    { question: 'interchange fee assessment' },
+    { question: 'sync window assessment' },
     {
       store,
       embedder: null,

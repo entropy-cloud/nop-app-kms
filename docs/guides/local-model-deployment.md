@@ -81,8 +81,8 @@ curl -s http://127.0.0.1:8090/v1/systemone \
     "state": {"ticket": "the status page shows an error after the latest update."},
     "questions": {
       "team":   {"type": "choice", "instructions": "Which team should handle this ticket?",
-                 "criteria": {"billing": "payments, refunds, invoices",
-                              "shipping": "delivery and logistics",
+                 "criteria": {"accounts": "invoices, orders, subscriptions",
+                              "logistics": "delivery and fulfillment",
                               "technical": "app, login, account issues"}},
       "urgent": {"type": "noul", "instructions": "Must this be answered today?"}
     }
@@ -286,7 +286,7 @@ curl -s -o /dev/null -w '%{http_code}\n' http://<lan-ip>:8090/v1/systemone      
 ```
 
 > knowledge-query 服务（:8120）有独立的 `auth-token`（运行时
-  `_tmp/kqs/config.yaml`，由 `scripts/kqs-ctl.mjs` 写入），与本 token 无关。
+  运行时生成的临时 config（`_tmp` 目录下的 `kqs/config.yaml`，不入 git），由 knowledge-query 包内 `tools/knowledge-query/scripts/kqs-ctl.mjs` 写入），与本 token 无关。
 
 ## 6. 故障排查
 

@@ -1,0 +1,10 @@
+id: glossary-term-lookup
+domain: glossary
+persona: core-developer
+q: definition of the term idempotency
+mode: search
+expect:
+  must_hit_docs:
+    - org-b/specs/glossary
+  max_p95_ms: 2000
+notes: neutral seed set — glossary term lookup

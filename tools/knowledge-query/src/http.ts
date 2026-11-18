@@ -1720,7 +1720,7 @@ async function serveV1(
       if (state.recentLatencies.length > 50) state.recentLatencies.shift();
       // corpus-external honesty (deployment design §3, WI-S2) rides inside guidance via
       // buildGuidance: a corpus_external flag + honest note, never result suppression —
-      // weak-scored hits are often the right document on this corpus (MCC 5411 case).
+      // weak-scored hits are often the right document on this corpus (category-code lookup case).
       const guidance = buildGuidance(opts.q, result.results, query, state.config);
       send(res, 200, { usage: USAGE.search, ...result, guidance });
       return;

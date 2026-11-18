@@ -17,21 +17,21 @@ async function buildFixture(t: any, extraServer: string[]) {
   t.after(() => {
     rmSync(root, { recursive: true, force: true });
   });
-  const doc = path.join(root, 'acme', 'core-doc');
+  const doc = path.join(root, 'org-a', 'core-doc');
   const ch = path.join(doc, 'split', 'chapters');
   mkdirSync(ch, { recursive: true });
   writeFileSync(
     path.join(doc, 'state.yaml'),
-    'pipeline: analyzed-pipeline-v1\ntarget: acme/core-doc\nstages:\n  S5-fidelity-review:\n    status: done\n',
+    'pipeline: analyzed-pipeline-v1\ntarget: org-a/core-doc\nstages:\n  S5-fidelity-review:\n    status: done\n',
   );
   writeFileSync(path.join(doc, 'classify.yaml'), 'doc-class: B\n');
   writeFileSync(
-    path.join(ch, '001-interchange.md'),
-    'The interchange fee table lists chargeback rates per program tier and region.',
+    path.join(ch, '001-sync.md'),
+    'The sync window table lists escalation rates per program tier and region.',
   );
   writeFileSync(
-    path.join(ch, '001-interchange.yaml'),
-    'seq: 1\nfile: 001-interchange.md\ntitle: Interchange Fee Table\nsummary: fee rates per program\nkeywords: [interchange, fee]\nsource: { pages: [4] }\n',
+    path.join(ch, '001-sync.yaml'),
+    'seq: 1\nfile: 001-sync.md\ntitle: Sync Window Table\nsummary: fee rates per program\nkeywords: [sync, fee]\nsource: { pages: [4] }\n',
   );
   const cfgPath = path.join(root, 'config.yaml');
   writeFileSync(
@@ -85,7 +85,7 @@ void test('scoped token: allowed scope passes, missing scope 403s with the taxon
   const url = await startService(t, root, cfgPath);
   const auth = (tok: string) => ({ authorization: `Bearer ${tok}` });
 
-  const ok = await fetch(`${url}/v1/search?q=interchange&limit=2`, {
+  const ok = await fetch(`${url}/v1/search?q=sync&limit=2`, {
     headers: auth('search-only-tok'),
   });
   assert.equal(ok.status, 200);

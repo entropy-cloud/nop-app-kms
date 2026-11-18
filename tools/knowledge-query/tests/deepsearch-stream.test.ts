@@ -64,7 +64,7 @@ async function sseBody(url: string, body: unknown): Promise<{ status: number; te
 
 void test('SSE stream: ordered events ending in done with the full projection', async (t) => {
   const { url } = await startStreamService(t);
-  const { status, text } = await sseBody(url, { q: 'interchange fee' });
+  const { status, text } = await sseBody(url, { q: 'sync window' });
   assert.equal(status, 200);
   assert.match(text, /^event: status\ndata: /);
   const events = text
@@ -92,7 +92,7 @@ void test('SSE stream: rejected before stream start answers the unified error en
   const res = await fetch(`${url}/v1/deepsearch/stream`, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ q: 'interchange fee' }),
+    body: JSON.stringify({ q: 'sync window' }),
   });
   assert.equal(res.status, 503);
   const body = await res.json();
@@ -124,7 +124,7 @@ void test('SSE stream: disconnect cancels the underlying job', async (t) => {
   const res = await fetch(`${url}/v1/deepsearch/stream`, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ q: 'interchange fee' }),
+    body: JSON.stringify({ q: 'sync window' }),
     signal: controller.signal,
   });
   assert.equal(res.status, 200);

@@ -127,12 +127,12 @@ test('S1: encoded agent override settles with provenance, no halt', async () => 
   });
   const ctx = await makeCtx({
     providers,
-    input: '/raw/example-v2/CAXS-UM-DP-Manual.pdf',
+    input: '/raw/example-v2/CAXS-UM-User-Guide.pdf',
     config: {
       models: {
         classifier: {
           confidence_floor: 0.6,
-          overrides: [{ match: 'CAXS-UM-DP-Manual', class: 'D', reason: 'example family: header-bias correction' }],
+          overrides: [{ match: 'CAXS-UM-User-Guide', class: 'D', reason: 'example family: header-bias correction' }],
         },
         arbiter: {},
       },
@@ -140,7 +140,7 @@ test('S1: encoded agent override settles with provenance, no halt', async () => 
       pipeline: {},
     },
   });
-  ctx.target = 'example-v2/CAXS-UM-DP-Manual';
+  ctx.target = 'example-v2/CAXS-UM-User-Guide';
   const { writeYamlFile } = await import('../src/config.mjs');
   await writeYamlFile(path.join(ctx.outDir, 'outline.yaml'), OUTLINE);
   const res = await s1(ctx);
@@ -159,10 +159,10 @@ test('matchOverride: first matching rule wins; invalid regex skipped', async () 
   const { matchOverride } = await import('../src/core/stages/s1-classify.mjs');
   const config = { models: { classifier: { overrides: [
     { match: '(', class: 'A' },                    // invalid regex -> skipped
-    { match: 'DP-Manual$', class: 'D', reason: 'r1' },
-    { match: 'DP-Manual', class: 'B', reason: 'r2' },
+    { match: '-User-Guide$', class: 'D', reason: 'r1' },
+    { match: '-User-Guide', class: 'B', reason: 'r2' },
   ] } } };
-  const hit = matchOverride(config, 'example-v2/CAXS-UM-DP-Manual', '/x.pdf', () => {});
+  const hit = matchOverride(config, 'example-v2/CAXS-UM-User-Guide', '/x.pdf', () => {});
   assert.equal(hit.class, 'D');
   assert.equal(matchOverride({ models: { classifier: { overrides: [] } } }, 'anything', 'x'), null);
 });

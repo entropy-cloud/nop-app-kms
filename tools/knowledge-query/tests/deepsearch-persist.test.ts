@@ -14,7 +14,6 @@ import { startLanggraphRun, preloadLanggraph } from '../src/deepsearch/graph.ts'
 import { runDeepsearch } from '../src/deepsearch/engine.ts';
 import { LlmError } from '../src/deepsearch/llm.ts';
 import { JobDb, deriveIndexBuildId } from '../src/deepsearch/jobdb.ts';
-import type { LlmError } from '../src/deepsearch/llm.ts';
 import { fixtureStore, fixtureConfig, PLAN_JSON, GOOD_SYNTHESIS } from './deepsearch-helpers.ts';
 
 function tmpDbPath(t: { after: (fn: () => void) => void }): string {
@@ -31,9 +30,9 @@ const SCRIPT = {
     action: 'more',
     covered: ['a1'],
     missing: ['a2'],
-    next_queries: [{ aspect: 'a2', q: 'settlement clearing cycle' }],
+    next_queries: [{ aspect: 'a2', q: 'settlement session-b cycle' }],
   }),
-  refine: JSON.stringify({ queries: [{ aspect: 'a2', q: 'settlement clearing cycle' }] }),
+  refine: JSON.stringify({ queries: [{ aspect: 'a2', q: 'settlement session-b cycle' }] }),
   synthesize: JSON.stringify(GOOD_SYNTHESIS),
 };
 
@@ -124,7 +123,7 @@ void test('kill -> restart -> resume: the replay adds ZERO new LLM calls', async
     () => {},
     db1,
   );
-  const admitted = await manager1.admit({ q: 'interchange fee' });
+  const admitted = await manager1.admit({ q: 'sync window' });
   if (!('job' in admitted)) throw new Error('expected admission, got 429');
   const { job } = admitted;
   assert.equal(await waitDone(manager1, job.id), 'done');
@@ -193,7 +192,7 @@ void test('resume against a changed index snapshot is refused with an error stat
     () => {},
     db1,
   );
-  const admitted = await manager1.admit({ q: 'interchange fee' });
+  const admitted = await manager1.admit({ q: 'sync window' });
   if (!('job' in admitted)) throw new Error('expected admission, got 429');
   const { job } = admitted;
   await waitDone(manager1, job.id);
@@ -255,11 +254,11 @@ void test('clarify: interrupt parks the job, resume continues the thread to done
   const CLARIFY_SCRIPT = {
     plan: JSON.stringify({
       aspects: [
-        { id: 'a1', text: 'interchange fee assessment' },
+        { id: 'a1', text: 'sync window assessment' },
         { id: 'a2', text: 'wallet lifecycle' },
       ],
       queries: [
-        { aspect: 'a1', q: 'interchange fee assessment' },
+        { aspect: 'a1', q: 'sync window assessment' },
         { aspect: 'a2', q: 'zzqqxx yywvvv' },
       ],
     }),
@@ -277,10 +276,10 @@ void test('clarify: interrupt parks the job, resume continues the thread to done
               action: 'more',
               covered: ['a1'],
               missing: ['a2'],
-              next_queries: [{ aspect: 'a2', q: 'settlement clearing cycle' }],
+              next_queries: [{ aspect: 'a2', q: 'settlement session-b cycle' }],
             },
       ),
-    refine: JSON.stringify({ queries: [{ aspect: 'a2', q: 'settlement clearing cycle' }] }),
+    refine: JSON.stringify({ queries: [{ aspect: 'a2', q: 'settlement session-b cycle' }] }),
     synthesize: JSON.stringify(GOOD_SYNTHESIS),
   };
   const manager = new JobManager(
@@ -298,13 +297,13 @@ void test('clarify: interrupt parks the job, resume continues the thread to done
     () => {},
     db,
   );
-  const admitted = await manager.admit({ q: 'interchange fee', options: { clarify: true } });
+  const admitted = await manager.admit({ q: 'sync window', options: { clarify: true } });
   if (!('job' in admitted)) throw new Error('expected admission, got 429');
   const { job } = admitted;
   const status = await waitDone(manager, job.id);
   assert.equal(status, 'clarify', 'the graph suspended inside clarify()');
   assert.ok(manager.get(job.id)!.events.some((e) => e.event === 'started'));
-  const out = manager.resumeClarify(job.id, 'Globex interchange');
+  const out = manager.resumeClarify(job.id, 'Org-B sync');
   assert.equal(out.ok, true);
   assert.equal(await waitDone(manager, job.id), 'done');
   const done = manager.get(job.id)!;
@@ -346,7 +345,7 @@ void test('in-flight-unknown: a remote timeout is journaled and never resent on 
     () => {},
     db1,
   );
-  const admitted = await manager1.admit({ q: 'interchange fee' });
+  const admitted = await manager1.admit({ q: 'sync window' });
   if (!('job' in admitted)) throw new Error('expected admission, got 429');
   const { job } = admitted;
   assert.equal(await waitDone(manager1, job.id), 'error', 'the run fails on the timeout');

@@ -67,21 +67,21 @@ async function startServer(t: any, withIndex: boolean) {
   });
   const cfgPath = path.join(root, 'config.yaml');
   if (withIndex) {
-    const doc = path.join(root, 'mc', 'fee-doc');
+    const doc = path.join(root, 'org-b', 'fee-doc');
     const ch = path.join(doc, 'split', 'chapters');
     mkdirSync(ch, { recursive: true });
     writeFileSync(
       path.join(doc, 'state.yaml'),
-      'pipeline: analyzed-pipeline-v1\ntarget: mc/fee-doc\nstages:\n  S5-fidelity-review:\n    status: done\n',
+      'pipeline: analyzed-pipeline-v1\ntarget: org-b/fee-doc\nstages:\n  S5-fidelity-review:\n    status: done\n',
     );
     writeFileSync(path.join(doc, 'classify.yaml'), 'doc-class: B\n');
     writeFileSync(
       path.join(ch, '001-fee.md'),
-      'The interchange fee table lists rates per program tier.',
+      'The sync window table lists rates per program tier.',
     );
     writeFileSync(
       path.join(ch, '001-fee.yaml'),
-      'seq: 1\nfile: 001-fee.md\ntitle: Interchange Fee Table\nsummary: fee rates\nkeywords: [fee]\nsource: { pages: [4] }\n',
+      'seq: 1\nfile: 001-fee.md\ntitle: Sync Window Table\nsummary: fee rates\nkeywords: [fee]\nsource: { pages: [4] }\n',
     );
     await indexMain(['--root', root, '--config', writeCfg(root, cfgPath), '--json']);
   } else {
@@ -132,15 +132,15 @@ void test('MCP handshake: initialize -> tools/list -> tools/call runs a real sea
 
   const call = await client.request(3, 'tools/call', {
     name: 'search',
-    arguments: { q: 'interchange fee table', limit: 3 },
+    arguments: { q: 'sync window table', limit: 3 },
   });
   assert.equal(call.result.content[0].type, 'text');
   const payload = JSON.parse(call.result.content[0].text);
   assert.ok(payload.results.length >= 1);
-  assert.equal(payload.results[0].doc, 'mc/fee-doc');
+  assert.equal(payload.results[0].doc, 'org-b/fee-doc');
   assert.ok(payload.results[0].source.text_hash, 'provenance travels through MCP');
   assert.ok(payload.guidance, 'agentic search carries the guidance block');
-  assert.equal(payload.guidance.dig_deeper[0].doc, 'mc/fee-doc');
+  assert.equal(payload.guidance.dig_deeper[0].doc, 'org-b/fee-doc');
 
   const stats = await client.request(4, 'tools/call', { name: 'stats', arguments: {} });
   const statsPayload = JSON.parse(stats.result.content[0].text);
@@ -148,10 +148,10 @@ void test('MCP handshake: initialize -> tools/list -> tools/call runs a real sea
 
   const chapter = await client.request(5, 'tools/call', {
     name: 'chapter',
-    arguments: { doc: 'mc/fee-doc', file: '001-fee.md' },
+    arguments: { doc: 'org-b/fee-doc', file: '001-fee.md' },
   });
   const chapterPayload = JSON.parse(chapter.result.content[0].text);
-  assert.match(chapterPayload.text, /interchange fee table/i);
+  assert.match(chapterPayload.text, /sync window table/i);
   assert.deepEqual(chapterPayload.pages, [4]);
 
   const domain = await client.request(6, 'tools/call', {
@@ -194,44 +194,44 @@ async function buildRichFixture(t: any) {
   t.after(() => {
     rmSync(root, { recursive: true, force: true });
   });
-  const doc = path.join(root, 'mc', 'ops-manual');
+  const doc = path.join(root, 'org-b', 'ops-manual');
   const ch = path.join(doc, 'split', 'chapters');
   mkdirSync(ch, { recursive: true });
   writeFileSync(
     path.join(doc, 'state.yaml'),
-    'pipeline: analyzed-pipeline-v1\ntarget: mc/ops-manual\nstages:\n  S5-fidelity-review:\n    status: done\n',
+    'pipeline: analyzed-pipeline-v1\ntarget: org-b/ops-manual\nstages:\n  S5-fidelity-review:\n    status: done\n',
   );
   writeFileSync(path.join(doc, 'classify.yaml'), 'doc-class: B\n');
   const chapters: [string, string, string, string][] = [
     [
       '001-fees.md',
-      'Interchange Fee Rates',
-      'The interchange fee applies to consumer credit in europe.',
-      'The interchange fee section lists rates per program tier and region for europe.',
+      'Sync Window Rates',
+      'The sync window applies to consumer accounts in europe.',
+      'The sync window section lists rates per program tier and region for europe.',
     ],
     [
       '002-msg-0200.md',
       '0200 Financial Transaction Request',
       'The 0200 message carries the financial transaction request fields.',
-      '0200 financial transaction request fields include PAN, amount, and processing code.',
+      '0200 financial transaction request fields include REF, amount, and processing code.',
     ],
     [
       '003-code-05.md',
       'Response Code 05',
-      'Response code 05 means do not honor by the issuer.',
-      'Authorization response code 05 tells the acquirer the issuer declined: do not honor.',
+      'Response code 05 means do not honor by the consumer.',
+      'Authorization response code 05 tells the provider the consumer declined: do not honor.',
     ],
     [
-      '004-clearing-tcr.md',
-      'TCR Clearing Records',
-      'TCR records carry clearing data in the settlement file.',
-      'The transaction clearing record TCR groups fee and interchange data for settlement.',
+      '004-session-b-tcr.md',
+      'TCR Session-B Records',
+      'TCR records carry session-b data in the settlement file.',
+      'The transaction session-b record TCR groups fee and sync data for settlement.',
     ],
     [
       '005-token-par.md',
       'PAR and Token Provisioning',
-      'The payment account reference PAR links token provisioned credentials.',
-      'Token provisioning returns a PAR payment account reference and a token unique reference.',
+      'The payload account reference PAR links token provisioned credentials.',
+      'Token provisioning returns a PAR payload account reference and a token unique reference.',
     ],
   ];
   for (const [file, title, summary, body] of chapters) {
@@ -275,11 +275,11 @@ async function buildRichFixture(t: any) {
 void test('scripted agent loop completes one seed scenario per domain over MCP', async (t) => {
   const mcp = await buildRichFixture(t);
   const domains: [string, string, string][] = [
-    ['fees', 'interchange fee rates europe', '001-fees.md'],
+    ['fees', 'sync window rates europe', '001-fees.md'],
     ['messages', '0200 financial transaction request fields', '002-msg-0200.md'],
     ['codes', 'response code 05 do not honor', '003-code-05.md'],
-    ['clearing', 'TCR clearing record settlement', '004-clearing-tcr.md'],
-    ['tokenization', 'PAR payment account reference token provisioning', '005-token-par.md'],
+    ['session-b', 'TCR session-b record settlement', '004-session-b-tcr.md'],
+    ['tokenization', 'PAR payload account reference token provisioning', '005-token-par.md'],
   ];
   for (const [domain, q, expectedChapter] of domains) {
     const search = await mcp.call('search', { q, limit: 5 });

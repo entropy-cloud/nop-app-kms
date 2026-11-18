@@ -48,7 +48,7 @@ function chapterize(md, tocTitles = null) {
   linesWithPage.forEach(({ line, page }, i) => {
     const h = line.match(headingRe);
     if (!h) return;
-    // 清洗标题文本内残留的 `#` 前缀（emvco ctp-bulk-enrolment 实例：frontmatter title
+    // 清洗标题文本内残留的 `#` 前缀（某在线注册表单实例：frontmatter title
     // 带字面 "## " 前缀，源于标题行文本本身以 # 开头——audit 2026-09-18 P1-6）
     const title = h[2].trim().replace(/^#+\s+/, '');
     if (tocKeys && tocKeys.size > 0) {
@@ -361,7 +361,7 @@ async function main(args = {}) {
   const index = [
     `# Chapter Index — ${srcName}`,
     '',
-    // 相对路径（可移植）：绝对路径会把本机目录结构泄漏进产物（emvco index 实例）
+    // 相对路径（可移植）：绝对路径会把本机目录结构泄漏进产物（某在线文档 index 实例）
     `- source: ${path.relative(root, inMd).replace(/\\/g, '/')}`,
     `- chapters: ${finalChunks.length}`,
     // outline 模式（analyzed 路径）stats 字段是 outlineEntries；toc 模式是 tocEntries

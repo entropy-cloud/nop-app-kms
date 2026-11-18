@@ -31,7 +31,7 @@ const GENRE_CRITERIA = {
   rulebook: 'Binding rules/regulations/policy: obligations, eligibility, time limits, penalties, compliance procedures',
   'ops-manual': 'Operations/user manual: how-to procedures, screen/tool operation, processing instructions for practitioners',
   'release-notes': 'Periodic change bulletin: dated announcement of changes/additions/effective dates, not a full rulebook',
-  'interface-spec': 'Message/interface/format specification: field layouts, ISO 8583 mappings, file structures, API schemas',
+  'interface-spec': 'Message/interface/format specification: field layouts, wire-format mappings, file structures, API schemas',
   'data-dictionary': 'Code tables/value lists/quick reference: exhaustive code meanings, reason-code tables, report catalogs',
   'test-guide': 'Test scenarios/cases/certification: mandatory test procedures, test cases, implementation testing',
   'overview-other': 'Overview/brochure/presentation/mixed or anything outside the six genres',

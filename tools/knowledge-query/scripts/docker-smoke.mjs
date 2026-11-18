@@ -26,21 +26,21 @@ const docker = (args, opts = {}) =>
 
 // 1. tiny fixture corpus + host-built index (embedder none; smoke needs no models)
 const tmp = mkdtempSync(path.join(tmpdir(), 'kqs-docker-smoke-'));
-const doc = path.join(tmp, 'corpus', 'visa', 'core-doc');
+const doc = path.join(tmp, 'corpus', 'org-a', 'core-doc');
 const ch = path.join(doc, 'split', 'chapters');
 mkdirSync(ch, { recursive: true });
 writeFileSync(
   path.join(doc, 'state.yaml'),
-  'pipeline: analyzed-pipeline-v1\ntarget: visa/core-doc\nstages:\n  S5-fidelity-review:\n    status: done\n',
+  'pipeline: analyzed-pipeline-v1\ntarget: org-a/core-doc\nstages:\n  S5-fidelity-review:\n    status: done\n',
 );
 writeFileSync(path.join(doc, 'classify.yaml'), 'doc-class: B\n');
 writeFileSync(
-  path.join(ch, '001-interchange.md'),
-  'The interchange fee table lists chargeback rates per program tier and region for issuers and acquirers.',
+  path.join(ch, '001-sync-window.md'),
+  'The sync window table lists escalation rates per program tier and region for providers and consumers.',
 );
 writeFileSync(
-  path.join(ch, '001-interchange.yaml'),
-  'seq: 1\nfile: 001-interchange.md\ntitle: Interchange Fee Table\nsummary: fee rates per program\nkeywords: [interchange, fee]\nsource: { pages: [4] }\n',
+  path.join(ch, '001-sync-window.yaml'),
+  'seq: 1\nfile: 001-sync-window.md\ntitle: Sync Window Table\nsummary: rates per program\nkeywords: [sync, window]\nsource: { pages: [4] }\n',
 );
 const cfgPath = path.join(tmp, 'config.yaml');
 writeFileSync(
@@ -157,9 +157,9 @@ if (!step('container /health ok + index mounted', healthy)) finish();
 
 // 4. search inside the container
 try {
-  const r = await fetch(`http://127.0.0.1:${smokePort}/v1/search?q=interchange%20fee&limit=3`);
+  const r = await fetch(`http://127.0.0.1:${smokePort}/v1/search?q=sync%20window&limit=3`);
   const body = await r.json();
-  const hit = r.status === 200 && (body.results || []).some((x) => x.doc === 'visa/core-doc');
+  const hit = r.status === 200 && (body.results || []).some((x) => x.doc === 'org-a/core-doc');
   step('container /v1/search returns the fixture hit', hit, JSON.stringify(body.results?.[0]?.doc));
 } catch (e) {
   step('container /v1/search returns the fixture hit', false, String(e));

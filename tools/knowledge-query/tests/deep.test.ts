@@ -31,16 +31,16 @@ const SEEDS = [
   {
     id: 1,
     score: 0.9,
-    title: 'Interchange Fee Assessment',
-    breadcrumb: ['Clearing', 'Fee Schedule'],
-    keywords: ['interchange', 'assessment'],
-    text: 'the fee is assessed per transaction and settled to the issuer',
+    title: 'Sync Window Assessment',
+    breadcrumb: ['Session-B', 'Fee Schedule'],
+    keywords: ['sync', 'assessment'],
+    text: 'the fee is assessed per transaction and settled to the consumer',
   },
   {
     id: 2,
     score: 0.7,
     title: 'Fee Schedule Regional Rates',
-    breadcrumb: ['Clearing'],
+    breadcrumb: ['Session-B'],
     keywords: ['rates'],
     text: 'regional rates differ by tier',
   },
@@ -48,7 +48,7 @@ const SEEDS = [
 
 void test('buildExpansions: derives vocabulary from seeds, drops stopwords, caps terms', () => {
   const { terms, queries } = buildExpansions(SEEDS, deepConfig({}, {}));
-  assert.ok(terms.includes('interchange'), 'a repeated domain term survives');
+  assert.ok(terms.includes('sync'), 'a repeated domain term survives');
   assert.ok(terms.includes('fee'), 'title vocabulary survives');
   assert.ok(!terms.includes('the') && !terms.includes('and'), 'stopwords never enter an expansion');
   assert.ok(terms.length <= 12, 'max-terms respected');
@@ -70,8 +70,14 @@ void test('buildExpansions: no usable vocabulary yields no query (no wasted embe
 });
 
 void test('buildExpansions: snippets mode reaches into the body, titles mode does not', () => {
-  const titles = buildExpansions(SEEDS, deepConfig({}, { expansion: 'titles' }));
-  const snippets = buildExpansions(SEEDS, deepConfig({}, { expansion: 'snippets' }));
+  const titles = buildExpansions(
+    SEEDS,
+    deepConfig({}, { expansion: 'titles', 'max-terms': 16 }),
+  );
+  const snippets = buildExpansions(
+    SEEDS,
+    deepConfig({}, { expansion: 'snippets', 'max-terms': 16 }),
+  );
   assert.ok(!titles.terms.includes('transaction'), 'body terms excluded in titles mode');
   assert.ok(snippets.terms.includes('transaction'), 'body terms included in snippets mode');
 });
@@ -113,7 +119,7 @@ async function fixtureStore(t: any, { withVectors = true }: { withVectors?: bool
     embedding: { adapter: withVectors ? 'hash' : 'none' },
   };
   store.upsertDoc({
-    target: 'mc/fee-doc',
+    target: 'org-b/fee-doc',
     docClass: 'B',
     s5At: 's5',
     contentVersion: 'v1',
@@ -122,23 +128,23 @@ async function fixtureStore(t: any, { withVectors = true }: { withVectors?: bool
         chapterFile: '001-fee.md',
         kind: 'text',
         ord: 0,
-        title: 'Interchange Fee Assessment',
+        title: 'Sync Window Assessment',
         summary: 'per transaction',
-        keywords: ['interchange'],
+        keywords: ['sync'],
         pages: [4],
-        breadcrumb: ['Interchange Fee Assessment'],
-        text: 'The interchange fee is assessed per transaction on the acquirer side.',
+        breadcrumb: ['Sync Window Assessment'],
+        text: 'The sync window is assessed per transaction on the provider side.',
       },
       {
         chapterFile: '001-fee.md',
         kind: 'text',
         ord: 1,
-        title: 'Interchange Fee Assessment (cont)',
+        title: 'Sync Window Assessment (cont)',
         summary: 'settlement',
         keywords: ['settlement'],
         pages: [5],
-        breadcrumb: ['Interchange Fee Assessment'],
-        text: 'Settlement of the assessed fee occurs at the next clearing cycle.',
+        breadcrumb: ['Sync Window Assessment'],
+        text: 'Settlement of the assessed fee occurs at the next session-b cycle.',
       },
       {
         chapterFile: '002-rates.md',
@@ -154,7 +160,7 @@ async function fixtureStore(t: any, { withVectors = true }: { withVectors?: bool
     ],
   });
   store.upsertDoc({
-    target: 'acme/other',
+    target: 'org-a/other',
     docClass: 'D',
     s5At: 's5',
     contentVersion: 'v1',
@@ -197,12 +203,12 @@ async function fixtureStore(t: any, { withVectors = true }: { withVectors?: bool
 void test('neighborIds: pulls siblings inside one chapter and never crosses documents', async (t) => {
   const { store } = await fixtureStore(t, { withVectors: false });
   const first = store.db
-    .prepare("SELECT id FROM chunks WHERE doc='mc/fee-doc' AND ord=0 AND kind='text'")
+    .prepare("SELECT id FROM chunks WHERE doc='org-b/fee-doc' AND ord=0 AND kind='text'")
     .get() as unknown as { id: number };
   const ids = neighborIds(store, [first.id], 1);
   assert.equal(ids.length, 1, 'exactly one sibling at distance 1');
   const other = store.db
-    .prepare("SELECT id FROM chunks WHERE doc='acme/other'")
+    .prepare("SELECT id FROM chunks WHERE doc='org-a/other'")
     .get() as unknown as { id: number };
   assert.ok(!ids.includes(other.id), 'a different document is never pulled in as a neighbour');
   assert.deepEqual(neighborIds(store, [first.id], 0), [], 'neighbors=0 disables the repair');
@@ -219,7 +225,7 @@ const HASH_SEED_FLOOR = { 'seed-min-score': 0.01 };
 void test('deep search: expansion runs, fusion keeps provenance, plain search stays compatible', async (t) => {
   const { store, cfg, embedder } = await fixtureStore(t);
 
-  const plain = await search(store, embedder, cfg, { q: 'interchange fee', limit: 5, debug: true });
+  const plain = await search(store, embedder, cfg, { q: 'sync window', limit: 5, debug: true });
   assert.ok(plain.total >= 1, 'plain hybrid still returns hits');
   assert.ok(
     !('deep' in plain),
@@ -227,7 +233,7 @@ void test('deep search: expansion runs, fusion keeps provenance, plain search st
   );
 
   const deep = await search(store, embedder, cfg, {
-    q: 'interchange fee',
+    q: 'sync window',
     limit: 5,
     deep: HASH_SEED_FLOOR,
     debug: true,
@@ -250,7 +256,7 @@ void test('deep search: expansion runs, fusion keeps provenance, plain search st
 
 void test('deep search: degrades to plain hybrid when the vector channel is unavailable', async (t) => {
   const { store, cfg } = await fixtureStore(t, { withVectors: false });
-  const r = await search(store, null, cfg, { q: 'interchange fee', limit: 5, deep: true });
+  const r = await search(store, null, cfg, { q: 'sync window', limit: 5, deep: true });
   assert.equal(r.deep!.enabled, true);
   assert.equal(r.deep!.applied, false, 'no vector channel -> no expansion, not an error');
   assert.ok(r.total >= 1, 'the text channel still answers');
@@ -260,7 +266,7 @@ void test('deep search: degrades to plain hybrid when the vector channel is unav
 void test('deep search: the seed floor rejects a weak seed set instead of expanding on noise', async (t) => {
   const { store, cfg, embedder } = await fixtureStore(t);
   const r = await search(store, embedder, cfg, {
-    q: 'interchange fee',
+    q: 'sync window',
     limit: 5,
     deep: { 'seed-min-score': 0.99 },
   });
@@ -272,7 +278,7 @@ void test('deep search: the seed floor rejects a weak seed set instead of expand
 void test('deep search: neighbours can surface a chunk the ranking did not reach', async (t) => {
   const { store, cfg, embedder } = await fixtureStore(t);
   const r = await search(store, embedder, cfg, {
-    q: 'interchange fee assessment',
+    q: 'sync window assessment',
     limit: 1,
     deep: { ...HASH_SEED_FLOOR, neighbors: 1 },
   });

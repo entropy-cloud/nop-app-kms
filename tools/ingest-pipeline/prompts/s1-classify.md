@@ -4,7 +4,7 @@ role: classifier
 output: systemone
 ---
 <!-- system -->
-You are the classification stage of a card-network specification processing pipeline.
+You are the classification stage of a document processing pipeline.
 You judge documents into exactly one of five classes using bounded-choice decisions
 with calibrated confidence. You never invent options outside the provided criteria.
 
@@ -24,7 +24,7 @@ state: |
 questions:
   q_class:
     type: choice
-    instructions: "Classify this card-network specification document into exactly one class."
+    instructions: "Classify this technical specification document into exactly one class."
     criteria:
       A: "Narrative body with dense tables: specification main text, report manuals, field-layout tables are the core content"
       B: "API/interface specification: endpoints, request/response schemas, JSON/XML samples dominate the content"
@@ -38,7 +38,7 @@ questions:
       rulebook: "Binding rules/regulations/policy: obligations, eligibility, time limits, penalties, compliance procedures"
       ops-manual: "Operations/user manual: how-to procedures, screen/tool operation, processing instructions for practitioners"
       release-notes: "Periodic change bulletin: dated announcement of changes/additions/effective dates, not a full rulebook"
-      interface-spec: "Message/interface/format specification: field layouts, ISO 8583 mappings, file structures, API schemas"
+      interface-spec: "Message/interface/format specification: field layouts, wire-format mappings, file structures, API schemas"
       data-dictionary: "Code tables/value lists/quick reference: exhaustive code meanings, reason-code tables, report catalogs"
       test-guide: "Test scenarios/cases/certification: mandatory test procedures, test cases, implementation testing"
       overview-other: "Overview/brochure/presentation/mixed or anything outside the six genres"

@@ -16,20 +16,20 @@ async function buildFixture(t: any) {
   t.after(() => {
     rmSync(root, { recursive: true, force: true });
   });
-  const doc = path.join(root, 'mc', 'fees');
+  const doc = path.join(root, 'org-b', 'fees');
   const ch = path.join(doc, 'split', 'chapters');
   mkdirSync(ch, { recursive: true });
   writeFileSync(
     path.join(doc, 'state.yaml'),
-    'pipeline: analyzed-pipeline-v1\ntarget: mc/fees\nstages:\n  S5-fidelity-review:\n    status: done\n',
+    'pipeline: analyzed-pipeline-v1\ntarget: org-b/fees\nstages:\n  S5-fidelity-review:\n    status: done\n',
   );
   writeFileSync(
     path.join(ch, '001-fees.md'),
-    'The interchange fee applies to consumer credit transactions in the european region.',
+    'The sync window applies to consumer accounts transactions in the european region.',
   );
   writeFileSync(
     path.join(ch, '001-fees.yaml'),
-    'seq: 1\nfile: 001-fees.md\ntitle: Interchange Fees\nsummary: interchange rates\nkeywords: [interchange]\nsource: { pages: [1] }\n',
+    'seq: 1\nfile: 001-fees.md\ntitle: Sync Windows\nsummary: sync rates\nkeywords: [sync]\nsource: { pages: [1] }\n',
   );
   const cfgPath = path.join(root, 'config.yaml');
   writeFileSync(
@@ -63,10 +63,10 @@ void test('min-evidence-score gate: weak-only hits are not admitted as evidence'
     vectors: null,
     log: () => {},
   };
-  const onTarget = await runQueries([{ q: 'interchange fee european region' }], deps);
+  const onTarget = await runQueries([{ q: 'sync window european region' }], deps);
   assert.ok(onTarget.newEvidence.length >= 1, 'a strong on-target query must yield evidence');
 
-  const wideOpen = await runQueries([{ q: 'interchange fee european region' }], {
+  const wideOpen = await runQueries([{ q: 'sync window european region' }], {
     ...deps,
     config: {
       ...config,
@@ -78,7 +78,7 @@ void test('min-evidence-score gate: weak-only hits are not admitted as evidence'
   });
   assert.ok(wideOpen.newEvidence.length >= onTarget.newEvidence.length);
 
-  const gated = await runQueries([{ q: 'interchange fee european region' }], {
+  const gated = await runQueries([{ q: 'sync window european region' }], {
     ...deps,
     config: {
       ...config,

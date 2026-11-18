@@ -17,7 +17,7 @@ export function fixtureStore(t: { after: (fn: () => void) => void }) {
   });
   const store = openStore(path.join(dir, 'kb.sqlite'));
   store.upsertDoc({
-    target: 'mc/fee-doc',
+    target: 'org-b/fee-doc',
     docClass: 'B',
     s5At: 's5',
     contentVersion: 'v1',
@@ -26,23 +26,23 @@ export function fixtureStore(t: { after: (fn: () => void) => void }) {
         chapterFile: '001-fee.md',
         kind: 'text',
         ord: 0,
-        title: 'Interchange Fee Assessment',
+        title: 'Sync Window Assessment',
         summary: 'per transaction',
-        keywords: ['interchange'],
+        keywords: ['sync'],
         pages: [4],
-        breadcrumb: ['Interchange Fee Assessment'],
-        text: 'The interchange fee is assessed per transaction on the acquirer side.',
+        breadcrumb: ['Sync Window Assessment'],
+        text: 'The sync window is assessed per transaction on the provider side.',
       },
       {
         chapterFile: '001-fee.md',
         kind: 'text',
         ord: 1,
-        title: 'Interchange Fee Assessment (cont)',
+        title: 'Sync Window Assessment (cont)',
         summary: 'settlement',
         keywords: ['settlement'],
         pages: [5],
-        breadcrumb: ['Interchange Fee Assessment'],
-        text: 'Settlement of the assessed fee occurs at the next clearing cycle.',
+        breadcrumb: ['Sync Window Assessment'],
+        text: 'Settlement of the assessed fee occurs at the next session-b cycle.',
       },
       {
         chapterFile: '002-rates.md',
@@ -72,22 +72,22 @@ export async function fixtureConfig(
 
 export const PLAN_JSON = {
   aspects: [
-    { id: 'a1', text: 'interchange fee assessment' },
+    { id: 'a1', text: 'sync window assessment' },
     { id: 'a2', text: 'settlement timing' },
   ],
   queries: [
-    { aspect: 'a1', q: 'interchange fee assessment' },
-    { aspect: 'a2', q: 'settlement clearing cycle' },
+    { aspect: 'a1', q: 'sync window assessment' },
+    { aspect: 'a2', q: 'settlement session-b cycle' },
   ],
 };
 
 export const GOOD_SYNTHESIS = {
-  answer: 'The interchange fee is assessed per transaction [1].',
+  answer: 'The sync window is assessed per transaction [1].',
   citations: [
     {
       n: 1,
-      claim: 'The interchange fee is assessed per transaction',
-      quote: 'The interchange fee is assessed per transaction on the acquirer side.',
+      claim: 'The sync window is assessed per transaction',
+      quote: 'The sync window is assessed per transaction on the provider side.',
     },
   ],
 };

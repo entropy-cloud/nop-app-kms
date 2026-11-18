@@ -42,21 +42,21 @@ type TestCtx = { after: (fn: () => void) => void };
 
 async function fixture(t: TestCtx) {
   const root = mkdtempSync(path.join(tmpdir(), 'kqs-ctl-'));
-  const doc = path.join(root, 'mc', 'fee-doc');
+  const doc = path.join(root, 'org-b', 'fee-doc');
   const chapters = path.join(doc, 'split', 'chapters');
   mkdirSync(chapters, { recursive: true });
   writeFileSync(
     path.join(doc, 'state.yaml'),
-    'pipeline: analyzed-pipeline-v1\ntarget: mc/fee-doc\nstages:\n  S5-fidelity-review:\n    status: done\n',
+    'pipeline: analyzed-pipeline-v1\ntarget: org-b/fee-doc\nstages:\n  S5-fidelity-review:\n    status: done\n',
   );
   writeFileSync(path.join(doc, 'classify.yaml'), 'doc-class: B\n');
   writeFileSync(
     path.join(chapters, '001-fee.md'),
-    'The interchange fee table lists rates per program tier.',
+    'The sync window table lists rates per program tier.',
   );
   writeFileSync(
     path.join(chapters, '001-fee.yaml'),
-    'seq: 1\nfile: 001-fee.md\ntitle: Interchange Fee Table\nsummary: fee rates\nkeywords: [fee]\nsource: { pages: [4] }\n',
+    'seq: 1\nfile: 001-fee.md\ntitle: Sync Window Table\nsummary: fee rates\nkeywords: [fee]\nsource: { pages: [4] }\n',
   );
   const cfgPath = path.join(root, 'config.yaml');
   writeFileSync(
@@ -121,10 +121,10 @@ void test('start -> status -> ?token query -> logs -> stop', async (t) => {
   const bare = await fetch(`${url}/v1/search?q=fee`);
   assert.equal(bare.status, 401, 'the LAN profile token is enforced without a credential');
 
-  const viaQuery = await fetch(`${url}/v1/search?q=interchange%20fee&token=nop123`);
+  const viaQuery = await fetch(`${url}/v1/search?q=sync%20window&token=nop123`);
   assert.equal(viaQuery.status, 200, '?token= authenticates');
 
-  const viaHeader = await fetch(`${url}/v1/search?q=interchange%20fee`, {
+  const viaHeader = await fetch(`${url}/v1/search?q=sync%20window`, {
     headers: { authorization: 'Bearer nop123' },
   });
   assert.equal(viaHeader.status, 200, 'the header still authenticates');

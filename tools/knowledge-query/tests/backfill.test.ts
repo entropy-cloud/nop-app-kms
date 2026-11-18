@@ -25,7 +25,7 @@ function storeWithChunks(t: any) {
   const dbPath = path.join(tmp, 'index-data', 'kb.sqlite');
   const store = openStore(dbPath);
   store.upsertDoc({
-    target: 'mc/fee-doc',
+    target: 'org-b/fee-doc',
     docClass: 'B',
     s5At: 's5',
     contentVersion: 'v1',
@@ -39,7 +39,7 @@ function storeWithChunks(t: any) {
         keywords: ['fee'],
         pages: [1],
         breadcrumb: ['Fee'],
-        text: 'interchange fee assessed per transaction',
+        text: 'sync window assessed per transaction',
       },
       {
         chapterFile: '002.md',
@@ -112,7 +112,7 @@ void test('embeddingCoverage: per-doc chunk/embedded/vector counts', (t) => {
   assert.equal(cov.length, 1);
   assert.deepEqual(
     { doc: cov[0].doc, chunks: cov[0].chunks, embedded: cov[0].embedded, vectors: cov[0].vectors },
-    { doc: 'mc/fee-doc', chunks: 2, embedded: 1, vectors: 1 },
+    { doc: 'org-b/fee-doc', chunks: 2, embedded: 1, vectors: 1 },
   );
   store.close();
 });

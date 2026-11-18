@@ -4,7 +4,7 @@ role: classifier
 output: systemone
 ---
 <!-- system -->
-You are the structure-source stage of a card-network specification processing pipeline.
+You are the structure-source stage of a document processing pipeline.
 You route documents without a PDF outline to the best available structure-discovery
 method. You never invent options outside the provided criteria.
 
@@ -30,5 +30,5 @@ questions:
     criteria:
       toc-regex: "Candidate TOC lines look like a genuine table of contents (several entries, plausible titles and page numbers) — use the TOC-regex splitter"
       ai-reconstruct: "Candidates are absent or unusable, but the document likely has visible section structure in its front pages — reconstruct the outline with the generative model"
-      chunk: "No meaningful section structure exists (short notice, form, card list) — split by line chunks"
+      chunk: "No meaningful section structure exists (short notice, form, checklist) — split by line chunks"
 ```

@@ -20,21 +20,21 @@ async function startService(t: any) {
   t.after(() => {
     rmSync(root, { recursive: true, force: true });
   });
-  const doc = path.join(root, 'mc', 'fee-doc');
+  const doc = path.join(root, 'org-b', 'fee-doc');
   const ch = path.join(doc, 'split', 'chapters');
   mkdirSync(ch, { recursive: true });
   writeFileSync(
     path.join(doc, 'state.yaml'),
-    'pipeline: analyzed-pipeline-v1\ntarget: mc/fee-doc\nstages:\n  S5-fidelity-review:\n    status: done\n',
+    'pipeline: analyzed-pipeline-v1\ntarget: org-b/fee-doc\nstages:\n  S5-fidelity-review:\n    status: done\n',
   );
   writeFileSync(path.join(doc, 'classify.yaml'), 'doc-class: B\n');
   writeFileSync(
     path.join(ch, '001-fee.md'),
-    'The interchange fee table lists rates per program tier and region. Detailed tier two follows here.',
+    'The sync window table lists rates per program tier and region. Detailed tier two follows here.',
   );
   writeFileSync(
     path.join(ch, '001-fee.yaml'),
-    'seq: 1\nfile: 001-fee.md\ntitle: Interchange Fee Table\nsummary: fee rates per program\nkeywords: [interchange, fee]\nsource: { pages: [4, 5] }\n',
+    'seq: 1\nfile: 001-fee.md\ntitle: Sync Window Table\nsummary: fee rates per program\nkeywords: [sync, fee]\nsource: { pages: [4, 5] }\n',
   );
   const cfgPath = path.join(root, 'config.yaml');
   writeFileSync(
@@ -85,7 +85,7 @@ const get = async (url: string) => {
 
 void test('overrides: each whitelisted parameter changes the request, invalid values 400', async (t) => {
   const { url } = await startService(t);
-  const base = { q: 'interchange fee table', limit: 3 };
+  const base = { q: 'sync window table', limit: 3 };
   // valid overrides accepted
   for (const extra of [
     { channels: { text: true, vector: false } },
@@ -119,15 +119,15 @@ void test('overrides: each whitelisted parameter changes the request, invalid va
     );
   }
   // GET query-string overrides work too
-  const g = await get(`${url}/search?q=interchange&channels=text&rrf-k=45`);
+  const g = await get(`${url}/search?q=sync&channels=text&rrf-k=45`);
   assert.equal(g.status, 200);
-  const bad = await get(`${url}/search?q=interchange&channels=audio`);
+  const bad = await get(`${url}/search?q=sync&channels=audio`);
   assert.equal(bad.status, 400);
 });
 
 void test('default /search response keeps the WI-3 contract (byte-compatible field set)', async (t) => {
   const { url } = await startService(t);
-  const r = await post(url + '/search', { q: 'interchange fee table', limit: 3 });
+  const r = await post(url + '/search', { q: 'sync window table', limit: 3 });
   assert.equal(r.status, 200);
   const keys = Object.keys(r.body).sort();
   // WI-DM3 amendment: a glossary HIT may add exactly one top-level field
@@ -166,7 +166,7 @@ void test('default /search response keeps the WI-3 contract (byte-compatible fie
 
 void test('debug=true carries the full per-hit and top-level debug schema', async (t) => {
   const { url } = await startService(t);
-  const r = await post(url + '/search', { q: 'interchange fee table', limit: 3, debug: true });
+  const r = await post(url + '/search', { q: 'sync window table', limit: 3, debug: true });
   for (const key of ['degraded', 'rerankMode', 'timings'])
     assert.ok(key in r.body, `top-level ${key}`);
   for (const key of ['textMs', 'vectorMs', 'fusionMs', 'rerankMs', 'postMs', 'totalMs']) {
@@ -219,22 +219,22 @@ void test('/stats v2 aggregates: chunk kinds, vectors, bytes, build meta', async
 
 void test('/chapter: happy path, S5 gate 404, traversal 403, sidecar meta included', async (t) => {
   const { url } = await startService(t);
-  const ok = await get(`${url}/chapter?doc=mc/fee-doc&file=001-fee.md`);
+  const ok = await get(`${url}/chapter?doc=org-b/fee-doc&file=001-fee.md`);
   assert.equal(ok.status, 200);
-  assert.equal(ok.body.title, 'Interchange Fee Table');
+  assert.equal(ok.body.title, 'Sync Window Table');
   assert.deepEqual(ok.body.pages, [4, 5]);
-  assert.ok(ok.body.text.includes('interchange fee table'));
+  assert.ok(ok.body.text.includes('sync window table'));
   const gated = await get(`${url}/chapter?doc=nonexistent/doc&file=001-x.md`);
   assert.equal(gated.status, 404, 'S5-done gate');
-  const trav1 = await get(`${url}/chapter?doc=mc/fee-doc&file=../state.yaml`);
+  const trav1 = await get(`${url}/chapter?doc=org-b/fee-doc&file=../state.yaml`);
   assert.equal(trav1.status, 403, 'traversal blocked (non-md)');
-  const trav2 = await get(`${url}/chapter?doc=mc/fee-doc&file=..%2F..%2Fsecrets.md`);
+  const trav2 = await get(`${url}/chapter?doc=org-b/fee-doc&file=..%2F..%2Fsecrets.md`);
   assert.ok([400, 403].includes(trav2.status), 'encoded traversal blocked');
   // doc-level traversal (2026-10-19 audit P2-1): the file check alone did not stop
   // doc=../.. — path.join normalizes it INTO an escape before the prefix check.
   const trav3 = await get(`${url}/chapter?doc=../..&file=whatever.md`);
   assert.equal(trav3.status, 400, 'doc traversal blocked');
-  const missing = await get(`${url}/chapter?doc=mc/fee-doc&file=999-nope.md`);
+  const missing = await get(`${url}/chapter?doc=org-b/fee-doc&file=999-nope.md`);
   assert.equal(missing.status, 404);
 });
 
@@ -242,7 +242,7 @@ void test('/search kinds whitelist is the CHUNK_KINDS single source (audit P2-8)
   const { url } = await startService(t);
   // question-view chunks are indexed + embedded (WI-EX9); before the single source they
   // were unreachable because the request whitelist was a hand-written 3-item list.
-  const qv = await get(`${url}/search?q=interchange&kinds=question-view`);
+  const qv = await get(`${url}/search?q=sync&kinds=question-view`);
   assert.equal(qv.status, 200, 'question-view is requestable');
   const bogus = await get(`${url}/search?q=x&kinds=bogus`);
   assert.equal(bogus.status, 400, 'unknown kind rejected');
@@ -287,7 +287,7 @@ void test('/baseline serves the parsed fixture; nested expectations survive', as
   // client parser silently mis-read them
   assert.ok(Array.isArray(r.body.queries), 'served as structured JSON');
   const byId = new Map<number, any>(r.body.queries.map((q: any): [number, any] => [q.id, q]));
-  assert.equal(byId.get(1)!.q, 'interchange fee table');
+  assert.equal(byId.get(1)!.q, 'sync window table');
   const crossLingual = byId.get(9)!;
   assert.equal(crossLingual.expect.top_doc, undefined, '#9 has no FTS-only expectation');
   // WI-DM4 unfroze the zero-total contract: cross-lingual sentinels now carry min_total
@@ -320,11 +320,11 @@ async function withReindex(t: any) {
   );
   writeFileSync(
     path.join(ch, '001-ch.md'),
-    'The interchange fee table lists rates per program tier and region. Detailed tier two follows here.',
+    'The sync window table lists rates per program tier and region. Detailed tier two follows here.',
   );
   writeFileSync(
     path.join(ch, '001-ch.yaml'),
-    'seq: 1\nfile: 001-ch.md\ntitle: Interchange Fee Table\nsummary: fee rates per program\nkeywords: [interchange, fee]\nsource: { pages: [4, 5] }\n',
+    'seq: 1\nfile: 001-ch.md\ntitle: Sync Window Table\nsummary: fee rates per program\nkeywords: [sync, fee]\nsource: { pages: [4, 5] }\n',
   );
   const cfgPath = path.join(root, 'config.yaml');
   writeFileSync(
@@ -482,9 +482,9 @@ void test('reloadIndex: the in-process vector map is refreshed after an index up
   // one chapter first: the service opens and caches exactly one vector
   writeFileSync(
     path.join(ch, '001-ch.md'),
-    'The interchange fee table lists rates per program tier and region.',
+    'The sync window table lists rates per program tier and region.',
   );
-  writeFileSync(path.join(ch, '001-ch.yaml'), sidecar(1, '001-ch.md', 'Interchange Fee Table'));
+  writeFileSync(path.join(ch, '001-ch.yaml'), sidecar(1, '001-ch.md', 'Sync Window Table'));
   const cfgPath = path.join(root, 'config.yaml');
   writeFileSync(
     cfgPath,
@@ -520,7 +520,7 @@ void test('reloadIndex: the in-process vector map is refreshed after an index up
   // now a second chapter lands, exactly as a reindex run would produce it
   writeFileSync(
     path.join(ch, '002-ch.md'),
-    'Response code 05 means Do Not Honor per the clearing rules.',
+    'Response code 05 means Do Not Honor per the session-b rules.',
   );
   writeFileSync(path.join(ch, '002-ch.yaml'), sidecar(2, '002-ch.md', 'Response Codes'));
   assert.equal(

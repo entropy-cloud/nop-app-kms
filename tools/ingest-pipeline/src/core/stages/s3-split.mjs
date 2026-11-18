@@ -34,7 +34,7 @@ const ANCHOR_RE = /<a id="pdf-page-(\d+)">/;
 
 // B-11: MinerU heading lines used to be dropped wholesale; headingize re-inserts only
 // outline-matched titles, so unmatched in-page headings lost their text entirely
-// (jcb FAQ questions, mips NOTE sentences, ep message titles). Contract now:
+// (FAQ questions, NOTE sentences, message titles). Contract now:
 // - outline-matched heading -> demote (B-21, was: drop). headingize re-inserts it from
 //   the outline, and in-place anchoring needs the surviving text line; drop-only made
 //   every anchor a page-top stack (Part-V-Communication-Interface round-1 M1/M2).

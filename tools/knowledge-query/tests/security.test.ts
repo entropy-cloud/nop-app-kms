@@ -19,20 +19,20 @@ async function buildFixture(t: any, serverConfig: Record<string, string> = {}) {
   t.after(() => {
     rmSync(root, { recursive: true, force: true });
   });
-  const doc = path.join(root, 'mc', 'fee-doc');
+  const doc = path.join(root, 'org-b', 'fee-doc');
   const ch = path.join(doc, 'split', 'chapters');
   mkdirSync(ch, { recursive: true });
   writeFileSync(
     path.join(doc, 'state.yaml'),
-    'pipeline: analyzed-pipeline-v1\ntarget: mc/fee-doc\nstages:\n  S5-fidelity-review:\n    status: done\n',
+    'pipeline: analyzed-pipeline-v1\ntarget: org-b/fee-doc\nstages:\n  S5-fidelity-review:\n    status: done\n',
   );
   writeFileSync(
     path.join(ch, '001-fee.md'),
-    'The interchange fee table lists rates per program tier.',
+    'The sync window table lists rates per program tier.',
   );
   writeFileSync(
     path.join(ch, '001-fee.yaml'),
-    'seq: 1\nfile: 001-fee.md\ntitle: Interchange Fee Table\nsummary: fee rates\nkeywords: [fee]\nsource: { pages: [4] }\n',
+    'seq: 1\nfile: 001-fee.md\ntitle: Sync Window Table\nsummary: fee rates\nkeywords: [fee]\nsource: { pages: [4] }\n',
   );
   const cfgPath = path.join(root, 'config.yaml');
   const lines = [
@@ -108,7 +108,7 @@ void test('bearer auth: no/missing/wrong token -> 401 in the right shape; /healt
   const wrong = await get(`${url}/v1/search?q=fee`, { authorization: 'Bearer wrong-token-xxx' });
   assert.equal(wrong.status, 401);
   assert.equal(wrong.body.error.code, 'auth-required');
-  const ok = await get(`${url}/v1/search?q=interchange fee`, {
+  const ok = await get(`${url}/v1/search?q=sync window`, {
     authorization: 'Bearer test-token-123',
   });
   assert.equal(ok.status, 200);
@@ -205,13 +205,13 @@ void test('corsHeadersFor unit: no origin / empty allowlist -> no headers', () =
 
 void test('?token= query parameter authenticates on every route (browser page access)', async (t) => {
   const { url } = await buildFixture(t, { 'auth-token': '"test-token-123"' });
-  const viaQuery = await get(`${url}/v1/search?q=interchange fee&token=test-token-123`);
+  const viaQuery = await get(`${url}/v1/search?q=sync window&token=test-token-123`);
   assert.equal(viaQuery.status, 200, '/v1 accepts ?token=');
-  const legacy = await get(`${url}/search?q=interchange fee&token=test-token-123`);
+  const legacy = await get(`${url}/search?q=sync window&token=test-token-123`);
   assert.equal(legacy.status, 200, 'legacy route accepts ?token= too');
   const wrong = await get(`${url}/v1/search?q=fee&token=nope`);
   assert.equal(wrong.status, 401, 'a wrong query token is rejected');
-  const both = await get(`${url}/v1/search?q=interchange fee&token=nope`, {
+  const both = await get(`${url}/v1/search?q=sync window&token=nope`, {
     authorization: 'Bearer test-token-123',
   });
   assert.equal(both.status, 200, 'the header wins when both credentials are present');

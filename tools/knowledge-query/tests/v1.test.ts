@@ -20,21 +20,21 @@ async function buildFixture(t: any) {
   t.after(() => {
     rmSync(root, { recursive: true, force: true });
   });
-  const doc = path.join(root, 'acme', 'core-doc');
+  const doc = path.join(root, 'org-a', 'core-doc');
   const ch = path.join(doc, 'split', 'chapters');
   mkdirSync(ch, { recursive: true });
   writeFileSync(
     path.join(doc, 'state.yaml'),
-    'pipeline: analyzed-pipeline-v1\ntarget: acme/core-doc\nstages:\n  S5-fidelity-review:\n    status: done\n',
+    'pipeline: analyzed-pipeline-v1\ntarget: org-a/core-doc\nstages:\n  S5-fidelity-review:\n    status: done\n',
   );
   writeFileSync(path.join(doc, 'classify.yaml'), 'doc-class: B\n');
   writeFileSync(
-    path.join(ch, '001-interchange.md'),
-    'The interchange fee table lists chargeback rates per program tier and region for the issuer and acquirer.',
+    path.join(ch, '001-sync.md'),
+    'The sync window table lists escalation rates per program tier and region for the consumer and provider.',
   );
   writeFileSync(
-    path.join(ch, '001-interchange.yaml'),
-    'seq: 1\nfile: 001-interchange.md\ntitle: Interchange Fee Table\nsummary: fee rates per program\nkeywords: [interchange, fee, chargeback]\nsource: { pages: [4, 5] }\n',
+    path.join(ch, '001-sync.yaml'),
+    'seq: 1\nfile: 001-sync.md\ntitle: Sync Window Table\nsummary: fee rates per program\nkeywords: [sync, fee, escalation]\nsource: { pages: [4, 5] }\n',
   );
   writeFileSync(
     path.join(ch, '002-token.md'),
@@ -87,7 +87,7 @@ void test('GET /v1/search returns guidance with the deterministic contract', asy
   const { root, cfgPath } = await buildFixture(t);
   const { url } = await startService(t, root, cfgPath);
   const { status, body } = await getJson(
-    `${url}/v1/search?q=${encodeURIComponent('interchange fee table')}&limit=3`,
+    `${url}/v1/search?q=${encodeURIComponent('sync window table')}&limit=3`,
   );
   assert.equal(status, 200);
   assert.ok(Array.isArray(body.results) && body.results.length >= 1);
@@ -96,11 +96,11 @@ void test('GET /v1/search returns guidance with the deterministic contract', asy
   assert.ok(['direct', 'related', 'sparse'].includes(g.coverage));
   assert.deepEqual(g.filters_seen, {});
   assert.ok(Array.isArray(g.dig_deeper) && g.dig_deeper.length >= 1);
-  assert.equal(g.dig_deeper[0].doc, 'acme/core-doc');
-  assert.equal(g.dig_deeper[0].chapter, '001-interchange.md');
+  assert.equal(g.dig_deeper[0].doc, 'org-a/core-doc');
+  assert.equal(g.dig_deeper[0].chapter, '001-sync.md');
   assert.deepEqual(g.dig_deeper[0].pages, [4, 5]);
   assert.ok(Array.isArray(g.follow_ups) && g.follow_ups.length >= 1);
-  assert.ok(g.follow_ups[0].includes('Interchange Fee Table'));
+  assert.ok(g.follow_ups[0].includes('Sync Window Table'));
   // usage + legacy fields still present on the versioned route
   assert.equal(typeof body.usage, 'string');
   assert.ok('total' in body);
@@ -110,10 +110,10 @@ void test('guidance.filters_seen echoes the flat filters that were applied', asy
   const { root, cfgPath } = await buildFixture(t);
   const { url } = await startService(t, root, cfgPath);
   const { status, body } = await getJson(
-    `${url}/v1/search?q=${encodeURIComponent('interchange fee')}&org=acme&system=core-doc`,
+    `${url}/v1/search?q=${encodeURIComponent('sync window')}&org=org-a&system=core-doc`,
   );
   assert.equal(status, 200);
-  assert.equal(body.guidance.filters_seen.org, 'acme');
+  assert.equal(body.guidance.filters_seen.org, 'org-a');
   assert.equal(body.guidance.filters_seen.system, 'core-doc');
 });
 
@@ -165,11 +165,11 @@ void test('/v1/chapter and /v1/domain/glossary answer through the v1 envelope', 
   const { root, cfgPath } = await buildFixture(t);
   const { url } = await startService(t, root, cfgPath);
   const ch = await getJson(
-    `${url}/v1/chapter?doc=acme/core-doc&file=${encodeURIComponent('001-interchange.md')}`,
+    `${url}/v1/chapter?doc=org-a/core-doc&file=${encodeURIComponent('001-sync.md')}`,
   );
   assert.equal(ch.status, 200);
-  assert.match(ch.body.text as string, /interchange fee table/i);
-  const missing = await getJson(`${url}/v1/chapter?doc=acme/core-doc&file=nope.md`);
+  assert.match(ch.body.text as string, /sync window table/i);
+  const missing = await getJson(`${url}/v1/chapter?doc=org-a/core-doc&file=nope.md`);
   assert.equal(missing.status, 404);
   assert.equal(missing.body.error.code, 'not-found');
   const gl = await getJson(`${url}/v1/domain/glossary?limit=5`);
@@ -250,7 +250,7 @@ void test('thrown errors classify onto the /v1 taxonomy (llm timeout = 503 llm-u
 void test('legacy /search never leaks guidance or the v1 error envelope', async (t) => {
   const { root, cfgPath } = await buildFixture(t);
   const { url } = await startService(t, root, cfgPath);
-  const okLegacy = await getJson(`${url}/search?q=${encodeURIComponent('interchange fee table')}`);
+  const okLegacy = await getJson(`${url}/search?q=${encodeURIComponent('sync window table')}`);
   assert.equal(okLegacy.status, 200);
   assert.equal('guidance' in okLegacy.body, false);
   const badLegacy = await getJson(`${url}/search?q=`);
@@ -289,43 +289,43 @@ void test('detectCorpusExternal: no lexical grip fires; expansions and code-bear
     { score: 0.4, title: 'SMSR enhancements', summary_snippet: 'additional data smr' },
   ];
   // no alphabetic token of the query appears in any metadata -> corpus-external
-  assert.equal(detectCorpusExternal('Acme 2030 roadmap', noise), true);
+  assert.equal(detectCorpusExternal('Org-A 2030 roadmap', noise), true);
   // metadata grip protects strong hits (score no longer vetoes: composite saturates on
   // the vector channel — a fabricated brand scored 0.77)
   assert.equal(
-    detectCorpusExternal('interchange fee table', [
-      { score: 0.75, title: 'Interchange Fee Table', summary_snippet: 'rates per program' },
+    detectCorpusExternal('sync window table', [
+      { score: 0.75, title: 'Sync Window Table', summary_snippet: 'rates per program' },
     ]),
     false,
   );
   // a strong SCORE with zero metadata grip is still flagged honestly
   assert.equal(
-    detectCorpusExternal('Zynqara payments network', [
-      { score: 0.77, title: 'card fee group file', summary_snippet: 'fee processing' },
+    detectCorpusExternal('Zynqara banking network', [
+      { score: 0.77, title: 'ledger fee group file', summary_snippet: 'fee processing' },
     ]),
     true,
   );
   // pure-digit/CJK queries are never judged (no deterministic lexical test)
-  assert.equal(detectCorpusExternal('银联与维萨的差异 0420 0100', noise), false);
-  // acronym expansions give metadata grip: MCC alone is absent, "merchant category code" is not
+  assert.equal(detectCorpusExternal('A组织与B组织的差异 0420 0100', noise), false);
+  // acronym expansions give metadata grip: category code alone is absent, "category code" is not
   assert.equal(
-    detectCorpusExternal('MCC 5411 category', [
-      { score: 0.44, title: 'merchant category code manual', summary_snippet: 'mcc listing' },
+    detectCorpusExternal('category code 5411 category', [
+      { score: 0.44, title: 'category code manual', summary_snippet: 'category code listing' },
     ]),
     false,
   );
   assert.equal(
     detectCorpusExternal(
-      'MCC 5411 category',
-      [{ score: 0.44, title: 'merchant category code manual', summary_snippet: 'mcc listing' }],
-      ['merchant category code'],
+      'category code 5411 category',
+      [{ score: 0.44, title: 'category code manual', summary_snippet: 'category code listing' }],
+      ['category code'],
     ),
     false,
   );
   // text_snippet is deliberately not consulted: it is FTS-selected to contain query terms
   assert.equal(
     detectCorpusExternal('quantum blockchain 9999', [
-      { score: 0.5, title: 'settlement', summary_snippet: 'clearing windows' },
+      { score: 0.5, title: 'settlement', summary_snippet: 'session-b windows' },
     ]),
     true,
   );

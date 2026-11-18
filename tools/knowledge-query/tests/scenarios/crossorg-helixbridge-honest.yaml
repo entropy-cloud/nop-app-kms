@@ -1,8 +1,0 @@
-id: crossorg-helixbridge-honest
-domain: cross-org
-persona: ops
-q: HelixBridge 监管科技平台白皮书
-mode: search
-expect:
-  honest_empty: true
-notes: wave V3 honest probe; fabricated product, zero lexical grip (brand tokens absent from corpus metadata)

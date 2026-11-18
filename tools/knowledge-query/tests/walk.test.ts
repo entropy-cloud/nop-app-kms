@@ -15,12 +15,12 @@ stages:
   S5-fidelity-review:
     status: ${s5}
 `;
-  // 4-segment target (acme style org/system/sub/doc), S5 done
-  const four = path.join(root, 'acme', 'vts', 'Issuer-Web-Service', 'doc-a');
+  // 4-segment target (org-a style org/system/sub/doc), S5 done
+  const four = path.join(root, 'org-a', 'specs', 'Consumer-Web-Service', 'doc-a');
   mkdirSync(four, { recursive: true });
   writeFileSync(path.join(four, 'state.yaml'), state('analyzed-pipeline-v1', 'done'));
   // 2-segment target (org/doc), S5 done
-  const two = path.join(root, 'acme-v2', 'doc-b');
+  const two = path.join(root, 'org-a-v2', 'doc-b');
   mkdirSync(two, { recursive: true });
   writeFileSync(path.join(two, 'state.yaml'), state('analyzed-pipeline-v1', 'done'));
   // S5 pending -> excluded
@@ -55,8 +55,8 @@ void test('walkDocs: gates on pipeline id + S5 done, any target depth, no descen
       found.push([path.relative(root, dir), state.pipeline]);
     }
     assert.deepEqual(found.map((f) => f[0]).sort(), [
-      path.join('acme-v2', 'doc-b'),
-      path.join('acme', 'vts', 'Issuer-Web-Service', 'doc-a'),
+      path.join('org-a-v2', 'doc-b'),
+      path.join('org-a', 'specs', 'Consumer-Web-Service', 'doc-a'),
       path.join('orgy', 'doc-e'),
     ]);
   } finally {
@@ -73,7 +73,7 @@ void test('walkDocs: nonexistent root yields nothing', async () => {
 void test('walkDocs: root itself carrying state.yaml is yielded directly', async () => {
   const root = makeCorpus();
   try {
-    const docRoot = path.join(root, 'acme-v2', 'doc-b');
+    const docRoot = path.join(root, 'org-a-v2', 'doc-b');
     const found = [];
     for await (const { dir } of walkDocs(docRoot)) found.push(dir);
     assert.deepEqual(found, [docRoot]);

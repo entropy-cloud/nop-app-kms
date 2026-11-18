@@ -1,5 +1,5 @@
 // tests/e2e.test.ts — end-to-end on a synthetic corpus fixture (5a): build a tiny
-// analyzed/ tree spanning several orgs and shapes (4-segment acme target, Chinese-content
+// analyzed/ tree spanning several orgs and shapes (4-segment org-a target, Chinese-content
 // chapter, oversized chapter, image-text chapter, class-D dictionary), index it, and
 // assert retrieval behavior across the whole stack (walk -> chunk -> store -> search).
 
@@ -68,15 +68,15 @@ async function buildFixture(t: any) {
   });
   const bigBody = Array.from(
     { length: 140 },
-    (_, i) => `Paragraph ${i}: interchange schedule tier ${i} rates apply to cross-border volume.`,
+    (_, i) => `Paragraph ${i}: sync schedule tier ${i} rates apply to cross-border volume.`,
   ).join('\n\n');
-  doc(root, 'acme/vts/sub/Token-Guide', 'B', [
+  doc(root, 'org-a/specs/sub/Token-Guide', 'B', [
     {
       name: 'intro',
-      title: 'VTS Introduction',
-      summary: 'acme token service overview',
-      keywords: ['vts', 'token'],
-      body: 'Acme Token Service provisions payment tokens.',
+      title: 'Specs Introduction',
+      summary: 'org-a token service overview',
+      keywords: ['specs', 'token'],
+      body: 'Org-A Token Service provisions access tokens.',
     },
     {
       name: 'big',
@@ -93,10 +93,10 @@ async function buildFixture(t: any) {
       title: '中国费率说明',
       summary: 'initech fee rates in Chinese',
       keywords: ['费率'],
-      body: '银联卡跨行交换费费率表：借记卡 0.35%，贷记卡 0.45%。',
+      body: 'A卡跨行同步窗口费率表：A类卡 0.35%，B类卡 0.45%。',
     },
   ]);
-  doc(root, 'mc/dict/codes', 'D', [
+  doc(root, 'org-b/dict/codes', 'D', [
     {
       name: 'codes',
       title: 'Response Codes',
@@ -106,11 +106,11 @@ async function buildFixture(t: any) {
     },
     {
       name: 'img',
-      title: 'Chargeback Image',
-      summary: 'chargeback table as image',
-      keywords: ['chargeback'],
+      title: 'Escalation Image',
+      summary: 'escalation table as image',
+      keywords: ['escalation'],
       pages: [7],
-      body: '<table><tr><td>chargeback reason 13</td></tr></table>\n\n<details><summary>source image</summary>\n\n![](images/assets/img-003.png)\n\n</details>\n',
+      body: '<table><tr><td>escalation reason 13</td></tr></table>\n\n<details><summary>source image</summary>\n\n![](images/assets/img-003.png)\n\n</details>\n',
       images: [{ ref: 'images/assets/img-003.png', action: 'converted' }],
     },
   ]);
@@ -139,12 +139,12 @@ void test('e2e: Chinese query retrieves Chinese-content chapter via trigram', as
   const config = await loadConfig({ userConfig: cfgPath });
   const store = openStore(path.join(root, 'index-data', 'kb.sqlite'), { tokenizer: 'trigram' });
   const r = await search(store, null, config, {
-    q: '交换费费率表',
+    q: '同步窗口费率表',
     filter: { field: 'org', operator: '=', value: 'initech' },
   });
   assert.ok(r.results.length >= 1, 'CJK substring match finds the chapter');
   assert.equal(r.results[0].doc, 'initech/tech-spec/cn-spec');
-  assert.ok(r.results[0].text_snippet.includes('交换费'), 'hit sentence is the Chinese one');
+  assert.ok(r.results[0].text_snippet.includes('同步窗口'), 'hit sentence is the Chinese one');
   store.close();
 });
 
@@ -153,13 +153,13 @@ void test('e2e: oversized chapter produced sub-chunks; provenance stays complete
   const config = await loadConfig({ userConfig: cfgPath });
   const store = openStore(path.join(root, 'index-data', 'kb.sqlite'), { tokenizer: 'trigram' });
   const r = await search(store, null, config, {
-    q: 'interchange schedule',
-    filter: { field: 'system', operator: '=', value: 'vts' },
+    q: 'sync schedule',
+    filter: { field: 'system', operator: '=', value: 'specs' },
     debug: true,
   });
   assert.ok(r.results.length >= 2, 'multiple sub-chunks of the big chapter hit');
   for (const hit of r.results) {
-    assert.equal(hit.doc, 'acme/vts/sub/Token-Guide');
+    assert.equal(hit.doc, 'org-a/specs/sub/Token-Guide');
     assert.ok(hit.source.text_hash && hit.source.pages.length && hit.source.chapter_file);
   }
   store.close();
@@ -170,12 +170,12 @@ void test('e2e: image-text sub-chunk is retrievable and filterable by kind', asy
   const config = await loadConfig({ userConfig: cfgPath });
   const store = openStore(path.join(root, 'index-data', 'kb.sqlite'), { tokenizer: 'trigram' });
   const r = await search(store, null, config, {
-    q: 'chargeback reason',
+    q: 'escalation reason',
     filter: { field: 'kind', operator: '=', value: 'image-text' },
   });
   assert.ok(r.results.length >= 1);
   assert.equal(r.results[0].kind, 'image-text');
-  assert.ok(r.results[0].text_snippet.includes('chargeback'), 'textified body is searchable');
+  assert.ok(r.results[0].text_snippet.includes('escalation'), 'textified body is searchable');
   store.close();
 });
 
@@ -188,7 +188,7 @@ void test('e2e: class-D filter isolates the dictionary doc; half-built corpus do
     filter: { field: 'class', operator: '=', value: 'D' },
   });
   assert.ok(r.results.length >= 1);
-  assert.equal(r.results[0].doc, 'mc/dict/codes');
+  assert.equal(r.results[0].doc, 'org-b/dict/codes');
   assert.equal(store.getDoc('orgx/half'), null, 'half-built doc gated out');
   store.close();
 });

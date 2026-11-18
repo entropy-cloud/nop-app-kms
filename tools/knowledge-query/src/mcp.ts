@@ -120,7 +120,7 @@ const TOOL_DEFINITIONS = [
   {
     name: 'chapter',
     description:
-      'Full markdown text of one chapter: doc = document target (e.g. acme/vts/Issuer-API-Specifications), ' +
+      'Full markdown text of one chapter: doc = document target (e.g. org-a/specs/data-dictionary), ' +
       'file = chapter .md filename from search hits or the doc chapter map. Every citation ' +
       'you emit should carry doc + chapter file + pages from here.',
     inputSchema: {

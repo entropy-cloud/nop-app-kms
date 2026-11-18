@@ -73,12 +73,12 @@ test('S3 helpers: mineru heading strip and frontmatter parse', () => {
   // promote-structural (B-16): demoted lines matching Chapter/Appendix patterns
   // re-enter as level-1 headings so --levels can cut on them (docs whose bookmark
   // tree ends before the real chapters — MIIG-2023 outline ends p415, headings to p470)
-  const promo = stripMineruHeadings('## Chapter 6 Payment Account Reference (PAR)\nbody\n## Appendix C Data Elements\nmore', { promoteStructural: true });
-  assert.equal(promo.text, '# Chapter 6 Payment Account Reference (PAR)\nbody\n# Appendix C Data Elements\nmore');
+  const promo = stripMineruHeadings('## Chapter 6 Payload Account Reference (PAR)\nbody\n## Appendix C Data Elements\nmore', { promoteStructural: true });
+  assert.equal(promo.text, '# Chapter 6 Payload Account Reference (PAR)\nbody\n# Appendix C Data Elements\nmore');
   assert.equal(promo.promoted, 2);
   assert.equal(promo.demoted, 0);
-  const noPromo = stripMineruHeadings('## Chapter 6 Payment Account Reference (PAR)\nbody', {});
-  assert.equal(noPromo.text, 'Chapter 6 Payment Account Reference (PAR)\nbody');
+  const noPromo = stripMineruHeadings('## Chapter 6 Payload Account Reference (PAR)\nbody', {});
+  assert.equal(noPromo.text, 'Chapter 6 Payload Account Reference (PAR)\nbody');
   assert.equal(noPromo.promoted, 0);
   // promote-patterns (B-14/CVSMSI variant): per-target regex list promotes non-outline
   // section titles the chrome path would otherwise demote (On-line Transactions /
@@ -260,8 +260,8 @@ test('S5: trivial chapters take the mechanical path with zero LLM calls', async 
   });
   const chDir = path.join(ctx.outDir, 'split', 'chapters');
   await mkdir(chDir, { recursive: true });
-  await writeFile(path.join(chDir, '001-term.md'), '---\ntitle: "Acquirer"\npages: 13\nsha256: x\n---\n<a id="pdf-page-13"></a>\n**"Acquirer"** means an entity that accepts transactions.\n');
-  await writeYamlFile(path.join(chDir, '001-term.yaml'), { seq: 1, file: '001-term.md', title: 'Acquirer', 'ai-status': 'split' });
+  await writeFile(path.join(chDir, '001-term.md'), '---\ntitle: "Receiver"\npages: 13\nsha256: x\n---\n<a id="pdf-page-13"></a>\n**"Receiver"** means an entity that accepts transactions.\n');
+  await writeYamlFile(path.join(chDir, '001-term.yaml'), { seq: 1, file: '001-term.md', title: 'Receiver', 'ai-status': 'split' });
   const { buildPdf } = await import('./helpers/build-pdf.mjs');
   const pdfPath = path.join(ctx.outDir, 'in.pdf');
   await writeFile(pdfPath, buildPdf({ pages: [{ text: 'x' }], outline: [] }));
@@ -271,7 +271,7 @@ test('S5: trivial chapters take the mechanical path with zero LLM calls', async 
   assert.equal(sidecar['ai-status'], 'mechanical');
   assert.equal(sidecar.truncated, false);
   assert.equal(chapterCalls, 0);
-  assert.match(sidecar.summary, /Acquirer.*means an entity that accepts transactions\./);
+  assert.match(sidecar.summary, /Receiver.*means an entity that accepts transactions./);
 });
 
 test('S5: document-summary chapter block is capped for many chapters', async () => {
@@ -486,7 +486,7 @@ test('headingize outline: raw-text equality wins over keyify equality (B-22, jad
   assert.equal(stats.replaced, 1);
 });
 
-test('headingize TOC regex: merged multi-entry TOC line splits into per-entry in-place headings (S6 round-2, jcb apple-pay Batch-Interface-Guide)', async () => {
+test('headingize TOC regex: merged multi-entry TOC line splits into per-entry in-place headings (S6 round-2, batch interface guide)', async () => {
   const { headingize } = await import('../lib/headingize.mjs');
   // pdftotext folded three TOC entries into one physical line; TOC_ENTRY_RE matched
   // it as ONE entry whose title embeds "....16" page refs -> body reverse-lookup
@@ -523,13 +523,13 @@ test('headingize TOC regex: merged multi-entry TOC line splits into per-entry in
   assert.ok(out.includes('name body'), 'body text after last sub-heading lost');
 });
 
-test('headingize TOC regex: over-140 folded TOC line (TOC_ENTRY_RE misses entirely) still splits (S6 round-2, jcb 2.2/3.1 lines)', async () => {
+test('headingize TOC regex: over-140 folded TOC line (TOC_ENTRY_RE misses entirely) still splits (S6 round-2, folded 2.2/3.1 lines)', async () => {
   const { headingize } = await import('../lib/headingize.mjs');
   // ~190-char folded line: the 140-char title cap makes TOC_ENTRY_RE fail on the
   // whole line, so the 2.2 family produced NO entries at all. The line-tail
   // dot-leader anchor must recover the segments.
-  const longLine = '- 2.2 INTERCHANGE FILE (VARIABLE LENGTH FORMAT)....5 2.2.1 Presentment....5 '
-    + '2.2.2 Retrieval Request / First Chargeback / Second Chargeback....6 '
+  const longLine = '- 2.2 TRANSFER FILE (VARIABLE LENGTH FORMAT)....5 2.2.1 Presentment....5 '
+    + '2.2.2 Retrieval Request / First Escalation / Second Escalation....6 '
     + '2.2.3 Representment....7 2.2.4 Reconciliation Data....7';
   const md = [
     '<a id="pdf-page-1"></a>', 'cover', '',
@@ -539,9 +539,9 @@ test('headingize TOC regex: over-140 folded TOC line (TOC_ENTRY_RE misses entire
     '- 4 Fourth Section Title....9',
     longLine, '',
     '<a id="pdf-page-3"></a>', '1 Alpha Section Title Here', 'a body', '',
-    '<a id="pdf-page-5"></a>', '2.2 Interchange File (Variable Length Format)', 'intro',
+    '<a id="pdf-page-5"></a>', '2.2 Transfer File (Variable Length Format)', 'intro',
     '2.2.1 Presentment', 'p body', '',
-    '<a id="pdf-page-6"></a>', '2.2.2 Retrieval Request / First Chargeback / Second Chargeback', 'rr body', '',
+    '<a id="pdf-page-6"></a>', '2.2.2 Retrieval Request / First Escalation / Second Escalation', 'rr body', '',
     '<a id="pdf-page-7"></a>', '2.2.3 Representment', 'rep body',
     '2.2.4 Reconciliation Data', 'rec body', '',
     '<a id="pdf-page-8"></a>', '3 Another Section Title Here', 'three body', '',
@@ -552,9 +552,9 @@ test('headingize TOC regex: over-140 folded TOC line (TOC_ENTRY_RE misses entire
   assert.equal(stats.byPageTop, 0);
   assert.ok(stats.tocEntries >= 6, `segments expected, got ${stats.tocEntries}`);
   for (const h of [
-    '## 2.2 Interchange File (Variable Length Format)',
+    '## 2.2 Transfer File (Variable Length Format)',
     '## 2.2.1 Presentment',
-    '## 2.2.2 Retrieval Request / First Chargeback / Second Chargeback',
+    '## 2.2.2 Retrieval Request / First Escalation / Second Escalation',
     '## 2.2.3 Representment',
     '## 2.2.4 Reconciliation Data',
   ]) assert.ok(out.includes(h), `missing heading: ${h}`);
@@ -620,7 +620,7 @@ test('headingize outline anchor: table rows are never anchors and fused title+bo
   const md = [
     '<a id="pdf-page-4"></a>',
     'intro',
-    '| Topic | (Authorization) | (Clearing) | System |',
+    '| Topic | (Session A) | (Session B) | System |',
     '| --- | --- | --- | --- |',
     '| Message layouts | √ | √ | √ |',
     '| Message flows | √ |  |  |',
@@ -635,7 +635,7 @@ test('headingize outline anchor: table rows are never anchors and fused title+bo
   ];
   const { md: out, stats } = headingize(md, { outline });
   assert.ok(out.includes('| Message layouts | √ | √ | √ |'), `table data row swallowed:\n${out}`);
-  assert.ok(out.includes('| Topic | (Authorization) | (Clearing) | System |'), 'table header lost');
+  assert.ok(out.includes('| Topic | (Session A) | (Session B) | System |'), 'table header lost');
   assert.ok(out.includes('## Message layouts\n'), 'section heading not placed on the prose line');
   assert.ok(out.includes('contains the phone number of the acceptor customer service desk.'), 'fused line body text lost');
   assert.equal(stats.unmatched, 0);

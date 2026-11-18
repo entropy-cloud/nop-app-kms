@@ -86,7 +86,7 @@ export function apiCatalog(): ApiCatalog {
         p: '/v1/graph/neighbors',
         d: 'deterministic structure-graph BFS neighbors (glossary terms + extracted structures, typed edges: co-occurs/field-of/enumerates/relates-to/uses-message/parent-of/key-field-of)',
         params: {
-          id: 'node id (required, str; e.g. term:0100 or acme/acme-net/structure/field/fspos-field-22)',
+          id: 'node id (required, str; e.g. term:0100 or org-a/specs/structure/field/sample-field-22)',
           depth: '1-3 (int, default 1)',
           kinds: 'comma-separated edge-kind filter (str, optional)',
           limit: 'per-level cap 1-100 (int, default 20)',
@@ -128,11 +128,11 @@ export function apiCatalog(): ApiCatalog {
         d: 'chapter map of one document: every chapter with title, summary, pages, keywords, chunk count. Same data at /doc-structure?doc=.',
         params: {
           target:
-            'doc path in URL (e.g. /docs/acme/base-i/acquiring/acme-elektronisch) or ?doc= query param',
+            'doc path in URL (e.g. /docs/org-a/handbook/user-guide) or ?doc= query param',
         },
         returns:
           '{doc,class,chapter_count,chapters:[{file,seq,title,summary,pages,keywords,chunks}]}',
-        ex: '/docs/globex/mips/authorization/response-codes-1210  (see /docs?org=globex first)',
+        ex: '/docs/org-b/specs/data-dictionary/response-codes  (see /docs?org=org-b first)',
       },
       {
         m: 'GET',

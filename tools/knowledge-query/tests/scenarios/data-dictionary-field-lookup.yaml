@@ -1,0 +1,10 @@
+id: data-dictionary-field-lookup
+domain: data-dictionary
+persona: core-developer
+q: data dictionary field definition status_code
+mode: search
+expect:
+  must_hit_docs:
+    - org-b/specs/data-dictionary
+  max_p95_ms: 2000
+notes: neutral seed set — field lookup in the data dictionary

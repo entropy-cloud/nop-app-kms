@@ -26,13 +26,13 @@ void test('tableDoc builds compact table-row chunks under the table/ synthetic p
   t.after(() => {
     rmSync(root, { recursive: true, force: true });
   });
-  const dataDir = path.join(root, 'acme', 'base-i', 'clearing', 'data-codes', 'data');
+  const dataDir = path.join(root, 'org-a', 'base-i', 'session-b', 'data-codes', 'data');
   mkdirSync(dataDir, { recursive: true });
   const csv = path.join(dataDir, 'tc50.csv');
   writeFileSync(csv, 'TC,Meaning\n50,Rejected\n51,Accepted\n');
   const doc = tableDoc(root, csv);
   assert.ok(doc);
-  assert.equal(doc.target, 'acme/base-i/table/data-codes/tc50');
+  assert.equal(doc.target, 'org-a/base-i/table/data-codes/tc50');
   assert.equal(doc.chunks.length, 1);
   assert.equal(doc.chunks[0].kind, 'table-row');
   assert.equal(doc.chunks[0].chapterFile, 'tc50.csv');
@@ -46,7 +46,7 @@ void test('tableDoc slices at 50 rows and skips all-empty rows', (t) => {
   t.after(() => {
     rmSync(root, { recursive: true, force: true });
   });
-  const dataDir = path.join(root, 'mc', 'fees', 'data');
+  const dataDir = path.join(root, 'org-b', 'fees', 'data');
   mkdirSync(dataDir, { recursive: true });
   const csv = path.join(dataDir, 'big.csv');
   const lines = ['k,v'];
@@ -87,18 +87,18 @@ void test('indexed tables are searchable under kind=table-row only when enabled'
     rmSync(root, { recursive: true, force: true });
   });
   // the indexer reads tables from <root>/normalized (processing rule §0 layer)
-  const docDir = path.join(root, 'normalized', 'acme', 'core-doc');
+  const docDir = path.join(root, 'normalized', 'org-a', 'core-doc');
   const dataDir = path.join(docDir, 'data');
   mkdirSync(path.join(docDir, 'split', 'chapters'), { recursive: true });
   mkdirSync(dataDir, { recursive: true });
   writeFileSync(
     path.join(docDir, 'state.yaml'),
-    'pipeline: analyzed-pipeline-v1\ntarget: acme/core-doc\nstages:\n  S5-fidelity-review:\n    status: done\n',
+    'pipeline: analyzed-pipeline-v1\ntarget: org-a/core-doc\nstages:\n  S5-fidelity-review:\n    status: done\n',
   );
   writeFileSync(path.join(docDir, 'classify.yaml'), 'doc-class: B\n');
   writeFileSync(
     path.join(path.join(docDir, 'split', 'chapters'), '001-fees.md'),
-    'The interchange fee schedule lists fallback rates per region for issuers and acquirers.',
+    'The sync window schedule lists fallback rates per region for consumers and providers.',
   );
   writeFileSync(
     path.join(path.join(docDir, 'split', 'chapters'), '001-fees.yaml'),
@@ -153,5 +153,5 @@ void test('indexed tables are searchable under kind=table-row only when enabled'
   })) as any;
   assert.ok(rK.results.length >= 1);
   assert.ok(rK.results.every((r: any) => r.kind === 'table-row'));
-  assert.match(String(rK.results[0].doc), /^acme\/core-doc\/table\/core-doc\/tc50$/); // normalized/ stripped from the target
+  assert.match(String(rK.results[0].doc), /^org-a\/core-doc\/table\/core-doc\/tc50$/); // normalized/ stripped from the target
 });

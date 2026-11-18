@@ -16,11 +16,11 @@ import http from 'node:http';
 import path from 'node:path';
 
 const SEARCH_QUERIES = [
-  'interchange fee rate',
+  'sync window rate',
   'response code 05',
   '0420 reversal advice structure',
-  'VTS token lifecycle events',
-  'MCC 5411 merchant category',
+  'org-a token lifecycle events',
+  'category code 5411 lookup',
   'TCR clearing record settlement',
   'ZMK ZPK key exchange',
   'PAR payment account reference',
@@ -113,7 +113,7 @@ async function deepsearchBench(base, concurrent, tag) {
             method: 'POST',
             headers: { 'x-kqs-scenario': `${tag}-ds${i}` },
             body: JSON.stringify({
-              q: 'VTS token 生命周期事件有哪些',
+              q: 'org-a token 生命周期事件有哪些',
               preset: 'standard',
             }),
           });

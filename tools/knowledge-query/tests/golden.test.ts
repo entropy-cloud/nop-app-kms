@@ -23,21 +23,21 @@ async function startService(t: any) {
   t.after(() => {
     rmSync(root, { recursive: true, force: true });
   });
-  const doc = path.join(root, 'mc', 'fee-doc');
+  const doc = path.join(root, 'org-b', 'fee-doc');
   const ch = path.join(doc, 'split', 'chapters');
   mkdirSync(ch, { recursive: true });
   writeFileSync(
     path.join(doc, 'state.yaml'),
-    'pipeline: analyzed-pipeline-v1\ntarget: mc/fee-doc\nstages:\n  S5-fidelity-review:\n    status: done\n',
+    'pipeline: analyzed-pipeline-v1\ntarget: org-b/fee-doc\nstages:\n  S5-fidelity-review:\n    status: done\n',
   );
   writeFileSync(path.join(doc, 'classify.yaml'), 'doc-class: B\n');
   writeFileSync(
     path.join(ch, '001-fee.md'),
-    'The interchange fee table lists rates per program tier for consumer credit.',
+    'The sync window table lists rates per program tier for consumer accounts.',
   );
   writeFileSync(
     path.join(ch, '001-fee.yaml'),
-    'seq: 1\nfile: 001-fee.md\ntitle: Interchange Fee Table\nsummary: fee rates per program\nkeywords: [interchange, fee]\nsource: { pages: [4, 5] }\n',
+    'seq: 1\nfile: 001-fee.md\ntitle: Sync Window Table\nsummary: fee rates per program\nkeywords: [sync, fee]\nsource: { pages: [4, 5] }\n',
   );
   const cfgPath = path.join(root, 'config.yaml');
   writeFileSync(
@@ -118,21 +118,21 @@ async function capture(base: string, tmpRoot: string) {
     }
     shots[name] = { status: res.status, body: normalize(body) };
   };
-  await record('search-get', '/search?q=interchange%20fee&limit=3');
+  await record('search-get', '/search?q=sync%20window&limit=3');
   await record('search-post', '/search', {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ q: 'interchange fee', limit: 3 }),
+    body: JSON.stringify({ q: 'sync window', limit: 3 }),
   });
   await record('health', '/health');
   await record('stats', '/stats');
   await record('docs', '/docs');
-  await record('doc-structure', '/doc-structure?doc=mc/fee-doc');
-  await record('chapter', '/chapter?doc=mc/fee-doc&file=001-fee.md');
+  await record('doc-structure', '/doc-structure?doc=org-b/fee-doc');
+  await record('chapter', '/chapter?doc=org-b/fee-doc&file=001-fee.md');
   await record('api', '/api');
   await record('search-bad-request', '/search?q=');
   await record('not-found', '/nope');
-  await record('search-missing-index-params', '/search?q=interchange&limit=0');
+  await record('search-missing-index-params', '/search?q=sync&limit=0');
   return shots;
 }
 
@@ -160,7 +160,7 @@ void test('legacy routes match the frozen golden contract', async (t) => {
 
 void test('legacy responses never gain /v1-only fields (guidance, error envelope)', async (t) => {
   const { base } = await startService(t);
-  const search = await (await fetch(`${base}/search?q=interchange&limit=1`)).json();
+  const search = await (await fetch(`${base}/search?q=sync&limit=1`)).json();
   assert.equal('guidance' in search, false);
   const bad = await (await fetch(`${base}/search?q=`)).json();
   assert.equal(typeof bad.error, 'string', 'legacy 400 keeps the bare-string error');

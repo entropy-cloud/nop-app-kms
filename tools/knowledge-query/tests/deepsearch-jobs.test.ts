@@ -113,7 +113,7 @@ void test('5 concurrent jobs on max-jobs:2 (reject) -> 2 accepted + 3x429 with R
     llm: slowLlm(120, telemetry),
   });
   const results = await Promise.all(
-    Array.from({ length: 5 }, () => post(`${url}/deepsearch/jobs`, { q: 'interchange fee' })),
+    Array.from({ length: 5 }, () => post(`${url}/deepsearch/jobs`, { q: 'sync window' })),
   );
   const accepted = results.filter((r) => r.status === 202);
   const rejected = results.filter((r) => r.status === 429);
@@ -143,7 +143,7 @@ void test('queue mode parks overflow up to queue-depth, then 429s', async (t) =>
     llm: slowLlm(60, telemetry),
   });
   const results = await Promise.all(
-    Array.from({ length: 4 }, () => post(`${url}/deepsearch/jobs`, { q: 'interchange fee' })),
+    Array.from({ length: 4 }, () => post(`${url}/deepsearch/jobs`, { q: 'sync window' })),
   );
   const accepted = results.filter((r) => r.status === 202);
   const rejected = results.filter((r) => r.status === 429);
@@ -167,7 +167,7 @@ void test('DELETE cancels a running job and the LLM call count stops growing', a
     concurrency: { 'max-jobs': 2, 'max-llm-calls': 4 },
     llm: slowLlm(500, telemetry),
   });
-  const created = await post(`${url}/deepsearch/jobs`, { q: 'interchange fee' });
+  const created = await post(`${url}/deepsearch/jobs`, { q: 'sync window' });
   assert.equal(created.status, 202);
   const id = created.body.id as string;
   // wait until the first LLM call is in flight, then cancel
@@ -196,7 +196,7 @@ void test('global LLM semaphore keeps peak in-flight <= max-llm-calls across job
     llm: slowLlm(80, telemetry),
   });
   const created = await Promise.all(
-    Array.from({ length: 4 }, () => post(`${url}/deepsearch/jobs`, { q: 'interchange fee' })),
+    Array.from({ length: 4 }, () => post(`${url}/deepsearch/jobs`, { q: 'sync window' })),
   );
   assert.ok(created.every((r) => r.status === 202));
   for (let i = 0; i < 200; i++) {
@@ -214,7 +214,7 @@ void test('job lifecycle: queued -> running -> done with the design event vocabu
     concurrency: { 'max-jobs': 2, 'max-llm-calls': 4 },
     llm: slowLlm(20, telemetry),
   });
-  const created = await post(`${url}/deepsearch/jobs`, { q: 'interchange fee' });
+  const created = await post(`${url}/deepsearch/jobs`, { q: 'sync window' });
   const id = created.body.id as string;
   assert.equal(created.body.status, 'queued');
   let final: any = null;
@@ -252,7 +252,7 @@ void test('resume: unknown job 404, non-clarify job 409 (WI-DS5 owns the real re
   assert.equal(resume.status, 404);
   const missing = await fetch(`${url}/deepsearch/jobs/nope`);
   assert.equal(missing.status, 404);
-  const created = await post(`${url}/deepsearch/jobs`, { q: 'interchange fee' });
+  const created = await post(`${url}/deepsearch/jobs`, { q: 'sync window' });
   const id = created.body.id as string;
   // let the job reach a terminal status first: a non-clarify resume is a 409
   for (let i = 0; i < 200; i++) {
@@ -274,10 +274,10 @@ void test('sync POST /deepsearch also passes the slot gate (429 when full)', asy
     concurrency: { 'max-jobs': 1, 'on-overflow': 'reject', 'max-llm-calls': 4 },
     llm: slowLlm(300, telemetry),
   });
-  const job = await post(`${url}/deepsearch/jobs`, { q: 'interchange fee' });
+  const job = await post(`${url}/deepsearch/jobs`, { q: 'sync window' });
   assert.equal(job.status, 202, 'the job occupies the single slot');
   await new Promise((resolve) => setTimeout(resolve, 60));
-  const sync = await post(`${url}/deepsearch`, { q: 'interchange fee' });
+  const sync = await post(`${url}/deepsearch`, { q: 'sync window' });
   assert.equal(sync.status, 429);
   assert.equal(sync.headers.get('retry-after'), '5');
 });

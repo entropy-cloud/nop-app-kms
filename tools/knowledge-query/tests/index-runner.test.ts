@@ -23,7 +23,7 @@ function makeCorpus(root: string, docCount: number) {
     );
     writeFileSync(
       path.join(ch, `001-ch.md`),
-      `document ${i} interchange fee content ${'x'.repeat(50 * i)}`,
+      `document ${i} sync window content ${'x'.repeat(50 * i)}`,
     );
     writeFileSync(
       path.join(ch, `001-ch.yaml`),
@@ -148,7 +148,7 @@ void test('index --force rebuild is atomic: concurrent reader sees a consistent 
     const readerRow = reader.db.prepare('SELECT text FROM chunks LIMIT 1').get() as unknown as {
       text: string;
     };
-    assert.equal(readerRow.text.includes('interchange fee'), true);
+    assert.equal(readerRow.text.includes('sync window'), true);
     reader.close();
 
     // a fresh reader sees the rebuilt data only
@@ -158,7 +158,7 @@ void test('index --force rebuild is atomic: concurrent reader sees a consistent 
     };
     const text: string = freshRow.text;
     assert.ok(text.includes('brand new body'));
-    assert.equal(text.includes('interchange fee'), false);
+    assert.equal(text.includes('sync window'), false);
     fresh.close();
   } finally {
     rmSync(root, { recursive: true, force: true });

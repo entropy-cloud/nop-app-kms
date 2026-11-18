@@ -49,7 +49,7 @@ void test('index.ts --json indexes a corpus fixture end to end', async () => {
     writeFileSync(path.join(doc, 'classify.yaml'), 'doc-class: C\n');
     writeFileSync(
       path.join(ch, '001-intro.md'),
-      'interchange fee table follows\n\nsecond paragraph with response codes\n',
+      'sync window table follows\n\nsecond paragraph with response codes\n',
     );
     writeFileSync(
       path.join(ch, '001-intro.yaml'),

@@ -17,12 +17,12 @@ const ASSESS_MORE = {
   action: 'more',
   covered: ['a1'],
   missing: ['a2'],
-  next_queries: [{ aspect: 'a2', q: 'fee settlement clearing timing' }],
+  next_queries: [{ aspect: 'a2', q: 'fee settlement session-b timing' }],
 };
 
 async function run(store: any, config: any, llm: any, options: { max_rounds?: number } = {}) {
   return runSequential(
-    { question: 'interchange fee assessment and settlement', options },
+    { question: 'sync window assessment and settlement', options },
     {
       store,
       embedder: null,
@@ -35,11 +35,11 @@ async function run(store: any, config: any, llm: any, options: { max_rounds?: nu
 // a1 hits the fixture, a2 keeps missing: the loop has something to refine
 const PLAN_WITH_MISSING = {
   aspects: [
-    { id: 'a1', text: 'interchange fee assessment' },
+    { id: 'a1', text: 'sync window assessment' },
     { id: 'a2', text: 'wallet lifecycle' },
   ],
   queries: [
-    { aspect: 'a1', q: 'interchange fee assessment' },
+    { aspect: 'a1', q: 'sync window assessment' },
     { aspect: 'a2', q: 'zzqqxx yywvvv' },
   ],
 };
@@ -184,7 +184,7 @@ void test('cancelled: a pre-aborted signal halts before synthesis', async (t) =>
     synthesize: JSON.stringify(GOOD_SYNTHESIS),
   });
   const state = await runSequential(
-    { question: 'interchange fee' },
+    { question: 'sync window' },
     {
       store,
       embedder: null,
@@ -308,7 +308,7 @@ void test('events: the kernel emits the design event vocabulary in order', async
     synthesize: JSON.stringify(GOOD_SYNTHESIS),
   });
   await runSequential(
-    { question: 'interchange fee' },
+    { question: 'sync window' },
     {
       store,
       embedder: null,

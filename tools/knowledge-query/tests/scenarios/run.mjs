@@ -37,17 +37,12 @@ const REPO_ROOT = path.resolve(PACKAGE_ROOT, '..', '..');
 const TEST_RESULTS_DIR = path.join(REPO_ROOT, 'test-results');
 
 export const DOMAINS = [
-  'fields',
-  'messages',
-  'codes',
-  'fees',
-  'clearing',
-  'flows',
-  'risk',
-  'integration',
-  'tokenization',
-  'compliance',
-  'cross-org',
+  'user-guide',
+  'data-dictionary',
+  'config',
+  'troubleshooting',
+  'glossary',
+  'cross-doc',
 ];
 const PERSONAS = ['core-developer', 'integration-engineer', 'risk-analyst', 'ops'];
 export const MODES = ['search', 'deepsearch'];
@@ -136,7 +131,7 @@ export function loadScenario(doc, file) {
   const guidanceRelated = strList('guidance_related_must_include');
   const guidanceDig = strList('guidance_dig_docs');
   // must_mention entries accept a string OR an array of alternative surfaces (any-of
-  // within the entry): LLM answers paraphrase bilingual concepts (主账户/主账号/PAN), and
+  // within the entry): LLM answers paraphrase alternate surface forms of a concept, and
   // pinning ONE surface makes the check a coin flip
   let mustMention;
   if (expect.must_mention !== undefined) {

@@ -17,7 +17,7 @@ test('score: term frequency + phrase bonus', () => {
 });
 
 test('score: case-insensitive', () => {
-  assert.ok(score('INTERCHANGE FEE', ['interchange']) > 0);
+  assert.ok(score('EXPORT CONTROL', ['export']) > 0);
 });
 
 test('walkDocs yields a doc dir that is itself the corpus root', async () => {

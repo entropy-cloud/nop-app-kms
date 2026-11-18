@@ -1,0 +1,11 @@
+id: cross-doc-comparison
+domain: cross-doc
+persona: integration-engineer
+q: compare the retry policy described in the user guide with the one in the data dictionary
+mode: search
+expect:
+  must_hit_docs:
+    - org-a/handbook/*
+    - org-b/specs/*
+  max_p95_ms: 2000
+notes: neutral seed set — cross-doc comparison across both synthetic orgs

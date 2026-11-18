@@ -1,0 +1,13 @@
+id: troubleshooting-config
+domain: troubleshooting
+persona: ops
+q: the service fails to start because a required config value is missing
+mode: deepsearch
+preset: standard
+expect:
+  must_mention:
+    - config
+  citation_gate: true
+  must_hit_docs:
+    - org-a/handbook/*
+notes: neutral seed set — config/troubleshooting question answered with citations

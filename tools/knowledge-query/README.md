@@ -349,7 +349,7 @@ curl -X POST http://127.0.0.1:8120/search -H 'content-type: application/json' \
   -d '{"q":"posted transaction reversal","limit":8,"deep":true,"debug":true}'
 
 curl -X POST http://127.0.0.1:8120/search -H 'content-type: application/json' \
-  -d '{"q":"交换费","limit":5,"deep":{"seed-k":6,"expansion":"snippets","neighbors":2}}'
+  -d '{"q":"同步窗口","limit":5,"deep":{"seed-k":6,"expansion":"snippets","neighbors":2}}'
 ```
 
 Filter syntax (haystack three-key + AND/OR nesting):

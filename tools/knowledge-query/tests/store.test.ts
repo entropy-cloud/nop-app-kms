@@ -25,7 +25,7 @@ const chunk = (over = {}) => ({
   keywords: ['intro'],
   pages: [1, 2],
   breadcrumb: ['Introduction'],
-  text: 'interchange fee table follows',
+  text: 'sync window table follows',
   ...over,
 });
 
@@ -37,12 +37,12 @@ void test('FTS5 trigram binding works: CJK substring + english phrase match', (t
     s5At: '2026-10-15',
     chunks: [
       chunk({ text: 'Response code 05 means Do Not Honor' }),
-      chunk({ chapterFile: '002-fee.md', text: '交换费费率表 interchange fee schedule' }),
+      chunk({ chapterFile: '002-fee.md', text: '同步窗口费率表 sync window schedule' }),
     ],
   });
   const hits = store.db
     .prepare('SELECT rowid FROM chunks_fts WHERE chunks_fts MATCH ?')
-    .all('"交换费"');
+    .all('"同步窗口"');
   assert.equal(hits.length, 1, 'CJK substring via trigram');
   const en = store.db
     .prepare('SELECT rowid FROM chunks_fts WHERE chunks_fts MATCH ?')
@@ -104,13 +104,13 @@ void test('upsertDoc: vanished chunks are deleted and FTS stays in sync', (t) =>
 void test('FTS mirrors text updates (external-content trigger sync)', (t) => {
   const store = tmpStore(t);
   const doc = { target: 'org/doc-a', docClass: 'D', s5At: 's5' };
-  store.upsertDoc({ ...doc, chunks: [chunk({ text: 'original merchant pricing' })] });
+  store.upsertDoc({ ...doc, chunks: [chunk({ text: 'original operator pricing' })] });
   store.upsertDoc({ ...doc, chunks: [chunk({ text: 'replaced dispute workflow' })] });
   assert.equal(
     (
       store.db
         .prepare('SELECT COUNT(*) n FROM chunks_fts WHERE chunks_fts MATCH ?')
-        .get('"merchant pricing"') as unknown as { n: number }
+        .get('"operator pricing"') as unknown as { n: number }
     ).n,
     0,
   );

@@ -17,21 +17,21 @@ async function buildFixture(t: any) {
   t.after(() => {
     rmSync(root, { recursive: true, force: true });
   });
-  const doc = path.join(root, 'mc', 'fee-doc');
+  const doc = path.join(root, 'org-b', 'fee-doc');
   const ch = path.join(doc, 'split', 'chapters');
   mkdirSync(ch, { recursive: true });
   writeFileSync(
     path.join(doc, 'state.yaml'),
-    'pipeline: analyzed-pipeline-v1\ntarget: mc/fee-doc\nstages:\n  S5-fidelity-review:\n    status: done\n',
+    'pipeline: analyzed-pipeline-v1\ntarget: org-b/fee-doc\nstages:\n  S5-fidelity-review:\n    status: done\n',
   );
   writeFileSync(path.join(doc, 'classify.yaml'), 'doc-class: B\n');
   writeFileSync(
     path.join(ch, '001-fee.md'),
-    'The interchange fee table lists rates per program tier and region.',
+    'The sync window table lists rates per program tier and region.',
   );
   writeFileSync(
     path.join(ch, '001-fee.yaml'),
-    'seq: 1\nfile: 001-fee.md\ntitle: Interchange Fee Table\nsummary: fee rates per program\nkeywords: [interchange, fee]\nsource: { pages: [4, 5] }\n',
+    'seq: 1\nfile: 001-fee.md\ntitle: Sync Window Table\nsummary: fee rates per program\nkeywords: [sync, fee]\nsource: { pages: [4, 5] }\n',
   );
   const cfgPath = path.join(root, 'config.yaml');
   writeFileSync(
@@ -115,10 +115,10 @@ void test('/search without an index returns 503 with guidance', async (t) => {
 void test('GET and POST /search agree (roundtrip consistency)', async (t) => {
   const { root, cfgPath } = await buildFixture(t);
   const { url } = await startService(t, root, cfgPath);
-  const got = await get(`${url}/search?q=${encodeURIComponent('interchange fee table')}&limit=3`);
+  const got = await get(`${url}/search?q=${encodeURIComponent('sync window table')}&limit=3`);
   assert.equal(got.status, 200);
   assert.ok(got.body.results.length >= 1);
-  const posted = await post(`${url}/search`, { q: 'interchange fee table', limit: 3 });
+  const posted = await post(`${url}/search`, { q: 'sync window table', limit: 3 });
   assert.equal(posted.status, 200);
   // timings are naturally non-deterministic; the payload contract must roundtrip exactly
   assert.deepEqual(posted.body.results, got.body.results, 'results identical');
@@ -151,11 +151,11 @@ void test('GET and POST /search agree (roundtrip consistency)', async (t) => {
 void test('GET convenience filters (class/org/kind) compose into the filter', async (t) => {
   const { root, cfgPath } = await buildFixture(t);
   const { url } = await startService(t, root, cfgPath);
-  const hit = await get(`${url}/search?q=interchange%20fee&org=mc`);
+  const hit = await get(`${url}/search?q=sync%20window&org=org-b`);
   assert.equal(hit.status, 200);
   assert.ok(hit.body.results.length >= 1);
-  assert.equal(hit.body.results[0].doc, 'mc/fee-doc');
-  const miss = await get(`${url}/search?q=interchange%20fee&org=acme`);
+  assert.equal(hit.body.results[0].doc, 'org-b/fee-doc');
+  const miss = await get(`${url}/search?q=sync%20window&org=org-a`);
   assert.equal(miss.body.total, 0, 'org filter excludes the doc');
 });
 
@@ -185,7 +185,7 @@ void test('/stats freshness matches what the index CLI produced', async (t) => {
   assert.equal(body.index.docs, 1);
   assert.equal(body.freshness.walked, 1);
   assert.equal(body.freshness.stale.length, 0);
-  assert.equal(body.index.chunk_count, state.store!.docChunkCount('mc/fee-doc'));
+  assert.equal(body.index.chunk_count, state.store!.docChunkCount('org-b/fee-doc'));
   assert.ok(body.index.chunk_count >= 1);
   assert.ok(body.freshness.last_index_at, 'last index timestamp present');
 });
@@ -195,7 +195,7 @@ void test('parseSearchRequest: merges flat params with a filter json param', () 
     {
       q: 'fee',
       class: 'D',
-      org: 'acme',
+      org: 'org-a',
       filter: JSON.stringify({ field: 'kind', operator: '=', value: 'image-text' }),
     },
     {},
@@ -229,7 +229,7 @@ void test('openReadOnly: a read handle keeps working while a writer commits', ()
     const dbPath = path.join(dir, 'kb.sqlite');
     const seed = openStore(dbPath);
     seed.upsertDoc({
-      target: 'acme/vts/doc',
+      target: 'org-a/specs/doc',
       docClass: 'D',
       s5At: 's5',
       contentVersion: 'v1',
@@ -243,7 +243,7 @@ void test('openReadOnly: a read handle keeps working while a writer commits', ()
           keywords: [],
           pages: [1],
           breadcrumb: [],
-          text: 'VSS token service provisions payment tokens.',
+          text: 'VSS token service provisions access tokens.',
         },
       ],
     });

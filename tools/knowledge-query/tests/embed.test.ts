@@ -10,8 +10,8 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 
 void test('hashVector: deterministic, normalized, non-degenerate', () => {
-  const a = hashVector('interchange fee table', 256);
-  const b = hashVector('interchange fee table', 256);
+  const a = hashVector('sync window table', 256);
+  const b = hashVector('sync window table', 256);
   assert.deepEqual([...a], [...b]);
   const norm = Math.sqrt(a.reduce((s, v) => s + v * v, 0));
   assert.ok(Math.abs(norm - 1) < 1e-6, 'unit norm');

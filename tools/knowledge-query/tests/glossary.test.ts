@@ -24,30 +24,30 @@ const FIXTURE_GLOSSARY = {
   generated_at: '2026-10-17T00:00:00.000Z',
   terms: [
     {
-      id: 'acme-direct',
-      en: 'Acme Direct',
-      'zh-Hans': 'Acme Direct',
-      variants: ['acme direct'],
+      id: 'orga-direct',
+      en: 'Orga Direct',
+      'zh-Hans': 'Orga Direct',
+      variants: ['orga direct'],
       category: 'product',
       confidence: 'EXTRACTED',
-      'definition-en': 'A push-payment platform.',
+      'definition-en': 'A push-messaging platform.',
       source: { chapters: ['x'] },
     },
     {
-      id: 'interchange-fee',
-      en: 'interchange fee',
-      'zh-Hans': '交换费',
-      variants: ['interchange'],
+      id: 'sync-fee',
+      en: 'sync window',
+      'zh-Hans': '同步窗口',
+      variants: ['sync'],
       category: 'fee',
       confidence: 'EXTRACTED',
-      'definition-en': 'Fee paid between acquirer and issuer.',
-      'definition-zh-Hans': '收单方与发卡方之间的费用。',
+      'definition-en': 'Fee paid between provider and consumer.',
+      'definition-zh-Hans': '提供方与消费方之间的费用。',
       source: { chapters: ['x'] },
     },
     {
-      id: 'interchange',
-      en: 'interchange',
-      'zh-Hans': '交换',
+      id: 'sync',
+      en: 'sync',
+      'zh-Hans': '同步',
       variants: [],
       category: 'fee',
       confidence: 'EXTRACTED',
@@ -56,7 +56,7 @@ const FIXTURE_GLOSSARY = {
     {
       id: 'settlement',
       en: 'settlement',
-      'zh-Hans': '清算结算',
+      'zh-Hans': '结算流程',
       variants: [],
       category: 'flow',
       confidence: 'EXTRACTED',
@@ -73,20 +73,20 @@ function fixtureGlossaryParse() {
 
 void test('understandQuery: longest surface wins and masks overlaps', () => {
   const g = fixtureGlossaryParse();
-  const u = understandQuery(g, 'acme direct interchange', 5);
+  const u = understandQuery(g, 'orga direct sync', 5);
   assert.deepEqual(
     u.terms.map((t) => t.surface),
-    ['acme direct', 'interchange'],
-    '"acme direct" must win over "acme"-prefix overlap; no double-fire',
+    ['orga direct', 'sync'],
+    '"orga direct" must win over "orga"-prefix overlap; no double-fire',
   );
 });
 
 void test('understandQuery: CJK surfaces match inside the query, ASCII need boundaries', () => {
   const g = fixtureGlossaryParse();
-  const u = understandQuery(g, '交换费是什么', 5);
+  const u = understandQuery(g, '同步窗口是什么', 5);
   assert.deepEqual(
     u.terms.map((t) => t.surface),
-    ['交换费'],
+    ['同步窗口'],
     'CJK term matches without word boundaries',
   );
   const mid = understandQuery(g, 'xinterchangey', 5);
@@ -95,15 +95,15 @@ void test('understandQuery: CJK surfaces match inside the query, ASCII need boun
 
 void test('understandQuery: expansions are the hit term other surfaces, capped', () => {
   const g = fixtureGlossaryParse();
-  const u = understandQuery(g, '交换费 费率', 1);
-  assert.deepEqual(u.expansions, ['interchange fee'], 'zh query gains the English name, capped');
-  const all = understandQuery(g, 'interchange fee', 10);
-  assert.ok(all.terms.some((t) => t.surface === 'interchange fee'));
+  const u = understandQuery(g, '同步窗口 费率', 1);
+  assert.deepEqual(u.expansions, ['sync window'], 'zh query gains the English name, capped');
+  const all = understandQuery(g, 'sync window', 10);
+  assert.ok(all.terms.some((t) => t.surface === 'sync window'));
   assert.ok(
-    all.expansions.includes('交换费'),
+    all.expansions.includes('同步窗口'),
     'en query gains the zh name; surfaces already in the query are skipped',
   );
-  assert.ok(!all.expansions.includes('interchange'), 'the query already contains it');
+  assert.ok(!all.expansions.includes('sync'), 'the query already contains it');
 });
 
 void test('understandQuery: code-like surfaces get kind=code', () => {
@@ -112,9 +112,9 @@ void test('understandQuery: code-like surfaces get kind=code', () => {
       generated_at: 'x',
       terms: [
         {
-          id: 'mti-0100',
+          id: 'code-0100',
           en: '0100',
-          'zh-Hans': '0100 授权请求',
+          'zh-Hans': '0100 状态请求',
           variants: [],
           category: 'message',
           confidence: 'EXTRACTED',
@@ -150,21 +150,21 @@ async function buildSearchFixture(
   t.after(() => {
     rmSync(root, { recursive: true, force: true });
   });
-  const doc = path.join(root, 'mc', 'fee-doc');
+  const doc = path.join(root, 'org-b', 'fee-doc');
   const ch = path.join(doc, 'split', 'chapters');
   mkdirSync(ch, { recursive: true });
   writeFileSync(
     path.join(doc, 'state.yaml'),
-    'pipeline: analyzed-pipeline-v1\ntarget: mc/fee-doc\nstages:\n  S5-fidelity-review:\n    status: done\n',
+    'pipeline: analyzed-pipeline-v1\ntarget: org-b/fee-doc\nstages:\n  S5-fidelity-review:\n    status: done\n',
   );
   writeFileSync(path.join(doc, 'classify.yaml'), 'doc-class: B\n');
   writeFileSync(
     path.join(ch, '001-fee.md'),
-    'The interchange fee table lists rates per program tier and region.',
+    'The sync window table lists rates per program tier and region.',
   );
   writeFileSync(
     path.join(ch, '001-fee.yaml'),
-    'seq: 1\nfile: 001-fee.md\ntitle: Interchange Fee Table\nsummary: fee rates per program\nkeywords: [interchange, fee]\nsource: { pages: [4, 5] }\n',
+    'seq: 1\nfile: 001-fee.md\ntitle: Sync Window Table\nsummary: fee rates per program\nkeywords: [sync, fee]\nsource: { pages: [4, 5] }\n',
   );
   for (const extra of extraChapters) {
     writeFileSync(path.join(ch, extra.file), extra.body);
@@ -225,7 +225,7 @@ void test('search: glossary miss is a strict no-op (byte-identical response)', a
   assert.deepEqual(strip(a), strip(b), 'miss => identical (modulo wall-clock timings)');
   // a hit query with the switch OFF must also stay identical to a no-glossary run
   const c = await search(store, null, off, {
-    q: 'interchange fee',
+    q: 'sync window',
     channels: { text: true, vector: false },
   });
   assert.equal((c as any).understanding, undefined, 'disabled => never an understanding block');
@@ -239,21 +239,21 @@ void test('search: glossary hit expands the FTS query and reports understanding'
   };
   // the corpus text has no CJK: the zh query only answers after expansion
   const r = (await search(store, null, on, {
-    q: '交换费',
+    q: '同步窗口',
     channels: { text: true, vector: false },
   })) as any;
   assert.ok(r.understanding, 'hit => understanding block present');
   assert.deepEqual(
     r.understanding.terms.map((x: any) => x.surface),
-    ['交换费'],
+    ['同步窗口'],
   );
-  assert.ok(r.understanding.expansions.includes('interchange fee'), 'gains the English name');
+  assert.ok(r.understanding.expansions.includes('sync window'), 'gains the English name');
   assert.ok(r.results.length >= 1, 'expansion branch made the zh query answerable');
-  assert.equal(r.results[0].doc, 'mc/fee-doc');
+  assert.equal(r.results[0].doc, 'org-b/fee-doc');
   // same query, understanding off: plain FTS cannot match CJK against this corpus
   const off = { ...config, search: { ...config.search, queryUnderstanding: { enabled: false } } };
   const r2 = (await search(store, null, off, {
-    q: '交换费',
+    q: '同步窗口',
     channels: { text: true, vector: false },
   })) as any;
   assert.equal(r2.results.length, 0, 'no expansion -> no hit on an English-only corpus');
@@ -271,7 +271,7 @@ void test('search: use-for gates separately control expansion and rerank feature
     },
   };
   const r = (await search(store, null, gated, {
-    q: '交换费',
+    q: '同步窗口',
     channels: { text: true, vector: false },
   })) as any;
   // aspect-hints only (deepsearch-side): neither FTS expansion nor rerank feature runs,
@@ -287,18 +287,18 @@ void test('GET /domain/glossary: whitelisted params, disabled artifact answers e
   t.after(() => {
     rmSync(root, { recursive: true, force: true });
   });
-  const doc = path.join(root, 'mc', 'fee-doc');
+  const doc = path.join(root, 'org-b', 'fee-doc');
   const ch = path.join(doc, 'split', 'chapters');
   mkdirSync(ch, { recursive: true });
   writeFileSync(
     path.join(doc, 'state.yaml'),
-    'pipeline: analyzed-pipeline-v1\ntarget: mc/fee-doc\nstages:\n  S5-fidelity-review:\n    status: done\n',
+    'pipeline: analyzed-pipeline-v1\ntarget: org-b/fee-doc\nstages:\n  S5-fidelity-review:\n    status: done\n',
   );
   writeFileSync(path.join(doc, 'classify.yaml'), 'doc-class: B\n');
-  writeFileSync(path.join(ch, '001-fee.md'), 'The interchange fee table.');
+  writeFileSync(path.join(ch, '001-fee.md'), 'The sync window table.');
   writeFileSync(
     path.join(ch, '001-fee.yaml'),
-    'seq: 1\nfile: 001-fee.md\ntitle: Interchange Fee Table\nkeywords: [interchange]\nsource: { pages: [4] }\n',
+    'seq: 1\nfile: 001-fee.md\ntitle: Sync Window Table\nkeywords: [sync]\nsource: { pages: [4] }\n',
   );
   const glossaryPath = path.join(root, 'glossary.yaml');
   writeFileSync(glossaryPath, JSON.stringify(FIXTURE_GLOSSARY));
@@ -337,12 +337,12 @@ void test('GET /domain/glossary: whitelisted params, disabled artifact answers e
   assert.equal(full.returned, 4);
   const filtered = await (await fetch(`${url}/domain/glossary?category=fee&limit=1`)).json();
   assert.equal(filtered.returned, 1);
-  assert.equal(filtered.terms[0].id, 'interchange-fee');
+  assert.equal(filtered.terms[0].id, 'sync-fee');
   const lookup = await (
-    await fetch(`${url}/domain/glossary?q=${encodeURIComponent('交换费')}`)
+    await fetch(`${url}/domain/glossary?q=${encodeURIComponent('同步窗口')}`)
   ).json();
   assert.equal(lookup.returned, 1);
-  assert.equal(lookup.terms[0].id, 'interchange-fee');
+  assert.equal(lookup.terms[0].id, 'sync-fee');
   // disabled artifact: 200 + empty, never an error (design §9)
   config.domain.glossary.enabled = false;
   const off = await (await fetch(`${url}/domain/glossary`)).json();
@@ -359,15 +359,15 @@ const FIXTURE_BILINGUAL = {
   generated_at: '2026-10-17T00:00:00.000Z',
   pairs: [
     {
-      en: 'interchange fee',
-      'zh-Hans': '交换费',
+      en: 'sync window',
+      'zh-Hans': '同步窗口',
       region: 'cn',
       kind: 'term',
       confidence: 'EXTRACTED',
       source: 'test',
     },
     {
-      en: 'chargeback',
+      en: 'escalation',
       'zh-Hans': '拒付',
       'zh-Hant': '拒付',
       region: 'cn',
@@ -393,20 +393,20 @@ void test('bilingual: CJK query gains English counterparts on the FTS channel wi
   };
   // the corpus text has no CJK: only the bilingual expansion can answer this query
   const r = (await search(store, null, cfg, {
-    q: '交换费 费率',
+    q: '同步窗口 费率',
     channels: { text: true, vector: false },
   })) as any;
   assert.ok(r.bilingual, 'bilingual trace present on hit');
-  assert.ok(r.bilingual.expansions.includes('interchange fee'));
+  assert.ok(r.bilingual.expansions.includes('sync window'));
   assert.ok(
     r.results.length >= 1,
     'zh query answered via expansion while the vector channel is OFF',
   );
-  assert.equal(r.results[0].doc, 'mc/fee-doc');
+  assert.equal(r.results[0].doc, 'org-b/fee-doc');
   assert.equal(r.understanding, undefined, 'glossary understanding untouched by bilingual path');
   // English queries never trigger the bilingual path (noise guard)
   const en = (await search(store, null, cfg, {
-    q: 'interchange fee',
+    q: 'sync window',
     channels: { text: true, vector: false },
   })) as any;
   assert.equal(en.bilingual, undefined);
@@ -416,7 +416,7 @@ void test('bilingual: CJK query gains English counterparts on the FTS channel wi
     domain: { ...cfg.domain, bilingual: { ...cfg.domain.bilingual, enabled: false } },
   };
   const r2 = (await search(store, null, off, {
-    q: '交换费 费率',
+    q: '同步窗口 费率',
     channels: { text: true, vector: false },
   })) as any;
   assert.equal(r2.results.length, 0);
@@ -430,8 +430,8 @@ void test('bilingual: zh-Hant surface expands too (traditional-script queries)',
     generated_at: 'x',
     pairs: [
       {
-        en: 'interchange fee',
-        'zh-Hans': '交换费',
+        en: 'sync window',
+        'zh-Hans': '同步窗口',
         'zh-Hant': '交換費',
         region: 'tw',
         kind: 'term',
@@ -463,17 +463,17 @@ void test('bilingual: zh-Hant surface expands too (traditional-script queries)',
 const FIXTURE_CONCEPT_MAP = {
   generated_at: '2026-10-17T00:00:00.000Z',
   nodes: [
-    { id: 'term:interchange-fee', label: 'interchange fee', kind: 'term' },
+    { id: 'term:sync-fee', label: 'sync window', kind: 'term' },
     { id: 'term:settlement', label: 'settlement', kind: 'term' },
-    { id: 'mc/x/structure/field/1', label: 'DE 002', kind: 'structure-type' },
+    { id: 'org-b/x/structure/field/1', label: 'DE 002', kind: 'structure-type' },
   ],
   edges: [
     {
-      from: 'term:interchange-fee',
+      from: 'term:sync-fee',
       to: 'term:settlement',
       kind: 'relates-to',
       confidence: 'AMBIGUOUS',
-      evidence: 'fixture: clearing settles interchange',
+      evidence: 'fixture: session-b settles sync',
     },
   ],
 };
@@ -486,7 +486,7 @@ void test('conceptMap: default OFF keeps /search byte-identical even with glossa
     search: { ...config.search, queryUnderstanding: { enabled: true, 'max-expansions': 3 } },
   };
   const a = await search(store, null, withHit, {
-    q: 'interchange fee',
+    q: 'sync window',
     channels: { text: true, vector: false },
   });
   const noCm = {
@@ -497,7 +497,7 @@ void test('conceptMap: default OFF keeps /search byte-identical even with glossa
     },
   };
   const b = await search(store, null, noCm, {
-    q: 'interchange fee',
+    q: 'sync window',
     channels: { text: true, vector: false },
   });
   const strip = (r: any) => {
@@ -521,7 +521,7 @@ void test('conceptMap: enabled + glossary hit expands 1-hop neighbours', async (
   const { config, store, root } = await buildSearchFixture(t, [
     {
       file: '002-settle.md',
-      body: 'Net settlement of interchange obligations occurs at the clearing cycle.',
+      body: 'Net settlement of sync obligations occurs at the session-b cycle.',
       sidecar:
         'seq: 2\nfile: 002-settle.md\ntitle: Settlement\nkeywords: [settlement]\nsource: { pages: [9] }\n',
     },
@@ -543,7 +543,7 @@ void test('conceptMap: enabled + glossary hit expands 1-hop neighbours', async (
     },
   };
   const r = (await search(store, null, cfg, {
-    q: 'interchange fee',
+    q: 'sync window',
     channels: { text: true, vector: false },
   })) as any;
   assert.ok(r.conceptMap, 'neighbour trace present');
@@ -559,18 +559,18 @@ void test('GET /domain/terms and /domain/concepts: read-only surfaces with white
   t.after(() => {
     rmSync(root, { recursive: true, force: true });
   });
-  const doc = path.join(root, 'mc', 'fee-doc');
+  const doc = path.join(root, 'org-b', 'fee-doc');
   const ch = path.join(doc, 'split', 'chapters');
   mkdirSync(ch, { recursive: true });
   writeFileSync(
     path.join(doc, 'state.yaml'),
-    'pipeline: analyzed-pipeline-v1\ntarget: mc/fee-doc\nstages:\n  S5-fidelity-review:\n    status: done\n',
+    'pipeline: analyzed-pipeline-v1\ntarget: org-b/fee-doc\nstages:\n  S5-fidelity-review:\n    status: done\n',
   );
   writeFileSync(path.join(doc, 'classify.yaml'), 'doc-class: B\n');
-  writeFileSync(path.join(ch, '001-fee.md'), 'The interchange fee table.');
+  writeFileSync(path.join(ch, '001-fee.md'), 'The sync window table.');
   writeFileSync(
     path.join(ch, '001-fee.yaml'),
-    'seq: 1\nfile: 001-fee.md\ntitle: Interchange Fee Table\nkeywords: [interchange]\nsource: { pages: [4] }\n',
+    'seq: 1\nfile: 001-fee.md\ntitle: Sync Window Table\nkeywords: [sync]\nsource: { pages: [4] }\n',
   );
   const blPath = path.join(root, 'bilingual.yaml');
   writeFileSync(blPath, JSON.stringify(FIXTURE_BILINGUAL));
@@ -619,7 +619,7 @@ void test('GET /domain/terms and /domain/concepts: read-only surfaces with white
   assert.equal(concepts.terms, 2);
   const one = await (await fetch(`${url}/domain/concepts?term=settlement`)).json();
   assert.equal(one.degree, 1);
-  assert.deepEqual(one.neighbors, ['interchange-fee']);
+  assert.deepEqual(one.neighbors, ['sync-fee']);
   // disabled artifact: 200 + empty, never an error
   const cmOff = { ...config };
   cmOff.domain = { ...config.domain, conceptMap: { ...config.domain.conceptMap, enabled: false } };

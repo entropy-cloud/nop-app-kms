@@ -1,9 +1,0 @@
-id: crossorg-gcms-architecture-honest-ds
-domain: cross-org
-persona: ops
-q: GCMS 全球清算系统架构详解
-mode: deepsearch
-preset: standard
-expect:
-  honest_empty: true
-notes: seed wave S1 (roadmap knowledge-query-service-deployment)

@@ -66,25 +66,25 @@ void test('adapter llm end to end: rerankMode surfaces llm / llm-fallback, defau
   t.after(() => {
     rmSync(root, { recursive: true, force: true });
   });
-  const doc = path.join(root, 'acme', 'core-doc');
+  const doc = path.join(root, 'org-a', 'core-doc');
   const ch = path.join(doc, 'split', 'chapters');
   mkdirSync(ch, { recursive: true });
   writeFileSync(
     path.join(doc, 'state.yaml'),
-    'pipeline: analyzed-pipeline-v1\ntarget: acme/core-doc\nstages:\n  S5-fidelity-review:\n    status: done\n',
+    'pipeline: analyzed-pipeline-v1\ntarget: org-a/core-doc\nstages:\n  S5-fidelity-review:\n    status: done\n',
   );
   writeFileSync(path.join(doc, 'classify.yaml'), 'doc-class: B\n');
   writeFileSync(
-    path.join(ch, '001-interchange.md'),
-    'The interchange fee table lists chargeback rates per program tier and region for the issuer and the acquirer side.',
+    path.join(ch, '001-sync.md'),
+    'The sync window table lists escalation rates per program tier and region for the consumer and the provider side.',
   );
   writeFileSync(
-    path.join(ch, '001-interchange.yaml'),
-    'seq: 1\nfile: 001-interchange.md\ntitle: Interchange Fee Table\nsummary: fee rates per program\nkeywords: [interchange, fee]\nsource: { pages: [4] }\n',
+    path.join(ch, '001-sync.yaml'),
+    'seq: 1\nfile: 001-sync.md\ntitle: Sync Window Table\nsummary: fee rates per program\nkeywords: [sync, fee]\nsource: { pages: [4] }\n',
   );
   writeFileSync(
     path.join(ch, '002-fallback.md'),
-    'Interchange fallback processing applies when the primary interchange authorization route is unavailable for the issuer response.',
+    'Sync fallback processing applies when the primary sync session-a route is unavailable for the consumer response.',
   );
   writeFileSync(
     path.join(ch, '002-fallback.yaml'),
@@ -118,7 +118,7 @@ void test('adapter llm end to end: rerankMode surfaces llm / llm-fallback, defau
     store.close();
   });
 
-  const q = 'interchange fee table';
+  const q = 'sync window table';
   const rOff = (await search(store, null, base, { q })) as any;
   assert.equal(rOff.rerankMode, 'composite');
 

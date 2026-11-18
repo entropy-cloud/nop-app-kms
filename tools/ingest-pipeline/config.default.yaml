@@ -15,11 +15,10 @@ models:                         # role -> concrete model; roles are the stable a
     timeout-ms: 120000
     confidence_floor: 0.6
     overrides: []                 # encoded agent rulings (validated family rules), e.g.:
-                                  # - match: "example-v2/.*-DP-Manual"  # regex on target/input path
+                                  # - match: "example-v2/.*-Deployment-Guide"  # regex on target/input path
                                   #   class: D
-                                  #   reason: "example family: StartLux is biased by the
-                                  #     'Program Narratives' header; field-layout listings dominate
-                                  #     (batch-ledger agent rulings 2026-10)"
+                                  #   reason: "example family: header-bias correction
+                                  #     (agent ruling with batch provenance)"
   arbiter:                      # low-confidence review (same prompt, different model)
     adapter: openai-compat
     endpoint: ${OMLX_URL:-http://127.0.0.1:8091}

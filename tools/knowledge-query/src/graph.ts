@@ -269,7 +269,7 @@ export function loadConfigGraph(config: any): LoadedGraph | null {
 
 // shared query-side context: match the query against structure-node LABELS (label grip:
 // a node qualifies when its normalized label contains >=2 query words, or one query word
-// plus a 3-4 digit number that also appears in the query — MTI/advice numbers). Glossary
+// plus a 3-4 digit number that also appears in the query — message-type/advice numbers). Glossary
 // term nodes with typed edges join as a secondary source. Deterministic: rank by match
 // count desc then id asc, cap 3.
 const QUERY_NODE_CAP = 3;

@@ -1,8 +1,0 @@
-id: crossorg-novapay-roadmap-honest
-domain: cross-org
-persona: ops
-q: 'NovaPay 2030 产品路线图规划'
-mode: search
-expect:
-  honest_empty: true
-notes: 'seed wave S1; probe sharpened in S2 (ledger #3): the Acme-2030 wording shares its brand token with corpus metadata (acme docs mention acme), making lexical grip undecidable; NovaPay is deterministically absent'

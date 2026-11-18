@@ -34,7 +34,7 @@ function corpus(root: string, docs = 1) {
       path.join(doc, 'state.yaml'),
       `pipeline: analyzed-pipeline-v1\ntarget: org/doc-${i}\nstages:\n  S5-fidelity-review:\n    status: done\n`,
     );
-    writeFileSync(path.join(ch, '001-ch.md'), `interchange fee schedule for document ${i}`);
+    writeFileSync(path.join(ch, '001-ch.md'), `sync window schedule for document ${i}`);
     writeFileSync(
       path.join(ch, '001-ch.yaml'),
       `seq: 1\nfile: 001-ch.md\ntitle: Chapter ${i}\nsummary: fees\nkeywords: []\nsource: { pages: [${i}] }\n`,
@@ -169,7 +169,7 @@ void test('service: probe failure degrades to FTS5 and says so in /health + /sta
       state.store,
       state.embedder,
       config,
-      { q: 'interchange fee schedule', limit: 3 },
+      { q: 'sync window schedule', limit: 3 },
       {},
     );
     const hits = r.results ?? [];

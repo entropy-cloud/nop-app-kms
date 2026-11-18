@@ -1,18 +1,18 @@
 queries:
   - id: 1
     theme: fee
-    q: interchange fee table
+    q: sync window table
     filter:
       field: org
       operator: '='
-      value: globex
+      value: org-b
     expect:
-      top_doc: globex/mips/interchange/EUR-INC-Customer-en-us-2026-01-06
+      top_doc: org-b/mips/sync/EUR-INC-Customer-en-us-2026-01-06
       note:
-        're-baselined 2026-10-18: corpus grew the EUR interchange customer guide (parallel ingest);
+        're-baselined 2026-10-18: corpus grew the EUR sync customer guide (parallel ingest);
         it now tops the fee-table query and is the more authoritative hit'
       live:
-        top_doc: globex/mips/authorization/real-time-clearing-external-presentationglobaljun26
+        top_doc: org-b/mips/authorization/real-time-session-b-external-presentationglobaljun26
         note: unchanged with the vector channel on
   - id: 2
     theme: response codes
@@ -22,14 +22,14 @@ queries:
       operator: '='
       value: D
     expect:
-      top_doc: acme/base-i/clearing/data-codes
-      note: AVS response code chapter of the class-D data-codes dictionary
+      top_doc: org-a/base-i/session-b/data-codes
+      note: response code chapter of the class-D data-codes dictionary
       live:
-        top_doc: acme/base-i/clearing/data-codes
+        top_doc: org-a/base-i/session-b/data-codes
         note: unchanged with the vector channel on
   - id: 3
-    theme: MCC
-    q: merchant category code list
+    theme: category code
+    q: category code list
     filter:
       field: class
       operator: '='
@@ -41,33 +41,33 @@ queries:
         top_doc: umbrella/regulatory/Regulatory-Publications-Code-List-2026-06-Effective-2026-09-01
         note: unchanged with the vector channel on
   - id: 4
-    theme: 3DS IP
-    q: 3DS directory server IP address
+    theme: 2FA IP
+    q: 2FA directory server IP address
     filter:
       field: org
       operator: '='
       value: umbrella
     expect:
-      top_doc: umbrella/regulatory/n21-013-appendix-3ds-operator-ip-address-new-ds2.0
-      note: the dedicated 3DS operator IP address appendix
+      top_doc: umbrella/regulatory/n21-013-appendix-2fa-operator-ip-address-new-ds2.0
+      note: the dedicated 2FA operator IP address appendix
       live:
-        top_doc: umbrella/regulatory/n21-013-appendix-3ds-operator-ip-address-new-ds2.0
+        top_doc: umbrella/regulatory/n21-013-appendix-2fa-operator-ip-address-new-ds2.0
         note: unchanged with the vector channel on
   - id: 5
     theme: glossary
     q: glossary settlement
     filter: null
     expect:
-      top_doc: acme-v2/CC-UM-Manual
+      top_doc: org-a-v2/CC-UM-Manual
       note:
         re-calibrated 2026-10-16. The corpus grew past this calibration (398 docs / 17308 chunks, up
         from 393 / 16670) as a batch ingest ran, and a class-D document now takes the top slot. The rule
         — 084-using-the-re-run-chart-part-4 (pages 218-231) mentions glossary 8x and settlement 3x. It reaches
         only rank 9 on BM25 but the class prior (search.rerank.class-boost D -> +0.1 composite) carries
-        it past the rank-2 008-glossary hit of the class-A acme camt guide (fusion 0.442 vs 0.492). The
+        it past the rank-2 008-glossary hit of the class-A org-a camt guide (fusion 0.442 vs 0.492). The
         prior is designed behaviour for data dictionaries, so this drift is legitimate.
       live:
-        top_doc: acme-v2/CC-UM-Manual
+        top_doc: org-a-v2/CC-UM-Manual
         note: both channels agree on the same winner at this calibration
   - id: 6
     theme: VSS
@@ -75,30 +75,30 @@ queries:
     filter:
       field: org
       operator: '='
-      value: acme
+      value: org-a
     expect:
-      top_doc: acme/base-i/clearing/vss-user-guide-volume-1-October2025
+      top_doc: org-a/base-i/session-b/vss-user-guide-volume-1-October2025
       note: the VSS user guide itself
       live:
-        top_doc: acme/base-i/clearing/vss-user-guide-volume-1-October2025
+        top_doc: org-a/base-i/session-b/vss-user-guide-volume-1-October2025
         note: unchanged with the vector channel on
   - id: 7
     theme: MT940 / statement
     q: account statement format
     filter: null
     expect:
-      top_doc: acme-v2/LM-DP-Manual
+      top_doc: org-a-v2/LM-DP-Manual
       note:
         're-baselined 2026-10-18: LM-DP manual (statement formatting programs) landed via parallel ingest
         and carries the MT940/statement format chapters'
       live:
-        top_doc: acme/acme-net/direct/direct-account-and-wallet-camt-user-guide
+        top_doc: org-a/org-a-net/direct/direct-account-and-wallet-camt-user-guide
         note:
           camt (cash management) file-structure chapter is the closer semantic match for an account-statement
-          FORMAT question; the FTS-only run prefers the acme wording hit
+          FORMAT question; the FTS-only run prefers the org-a wording hit
   - id: 8
     theme: image-text
-    q: chargeback table
+    q: escalation table
     filter:
       field: kind
       operator: '='
@@ -107,17 +107,17 @@ queries:
       top_doc: umbrella/regulatory/Regulatory-Publications-Regulations-2026-06
       top_kind: image-text
       note:
-        're-baselined 2026-10-18: Umbrella regulations image-textified chargeback tables landed via parallel
+        're-baselined 2026-10-18: Umbrella regulations image-textified escalation tables landed via parallel
         ingest; top_kind stays image-text'
       live:
-        top_doc: acme-v2/CDM-UM-Manual
+        top_doc: org-a-v2/CDM-UM-Manual
         note:
-          a sibling acme manual with richer chargeback sub-chunks (ACME outgoing representment/chargeback,
-          Globex chargebacks/representments)
+          a sibling org-a manual with richer escalation sub-chunks (ORG-A outgoing escalation/escalation,
+          Org-B escalations/escalations)
         top_kind: image-text
   - id: 9
     theme: cross-lingual (Chinese query, English corpus)
-    q: 交换费 费率表
+    q: 同步窗口 费率表
     filter:
       field: org
       operator: '='

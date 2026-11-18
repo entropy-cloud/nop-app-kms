@@ -123,10 +123,10 @@ const HONEST_EMPTY_NOTE =
 // (title + chapter summary of the top hits) show ANY lexical grip on the query's
 // alphabetic content? Digit codes ("2030", "5411") never decide: real metadata rarely
 // lists them, and a number match is meaningless without the words around it. Glossary /
-// bilingual expansions join the token set so acronym queries (MCC -> merchant category
+// bilingual expansions join the token set so acronym queries (category-code -> category manual
 // code) get their metadata grip. Verdict surfaces as guidance.corpus_external — a FLAG,
 // never result suppression: on this corpus a weak-scored hit is often the right document
-// (the MCC 5411 case scores 0.44 onto the Initech MCC manual), so suppressing would
+// (the category-code 5411 case scores 0.44 onto the category manual), so suppressing would
 // destroy correct answer paths; the flag lets an honest client disbelieve weak evidence.
 export function detectCorpusExternal(
   q: string,
@@ -144,7 +144,7 @@ export function detectCorpusExternal(
   if (!tokens.length) return false;
   // expansions only count as grip when they are MULTI-WORD: single dictionary words
   // ("payment", "regulatory") grip nearly any metadata in the domain and would defeat
-  // the probe for genuinely absent topics; multi-word surfaces ("merchant category
+  // the probe for genuinely absent topics; multi-word surfaces ("category code
   // code", "reversal advice") are specific enough to certify topical grip
   const specific = (e: string) => {
     const k = normalizeKey(e);

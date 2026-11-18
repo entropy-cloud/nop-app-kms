@@ -36,18 +36,18 @@ void test('buildFtsQuery: whole-query phrase kept, short standalone terms droppe
 void test('compileFilter: org/system/doc/class/kind/keywords/pages compile with params', () => {
   const p1: any[] = [];
   assert.equal(
-    compileFilter({ field: 'org', operator: '=', value: 'acme' }, p1),
+    compileFilter({ field: 'org', operator: '=', value: 'org-a' }, p1),
     "doc LIKE ? ESCAPE '\\'",
   );
-  assert.deepEqual(p1, ['acme/%']);
+  assert.deepEqual(p1, ['org-a/%']);
   const p2: any[] = [];
   assert.equal(
-    compileFilter({ field: 'system', operator: '=', value: 'vts' }, p2),
+    compileFilter({ field: 'system', operator: '=', value: 'specs' }, p2),
     "doc LIKE ? ESCAPE '\\'",
   );
-  assert.deepEqual(p2, ['%/vts/%']);
+  assert.deepEqual(p2, ['%/specs/%']);
   const p3: any[] = [];
-  assert.equal(compileFilter({ field: 'doc', operator: '=', value: 'acme/vts/x' }, p3), 'doc = ?');
+  assert.equal(compileFilter({ field: 'doc', operator: '=', value: 'org-a/specs/x' }, p3), 'doc = ?');
   const p4: any[] = [];
   const sql = compileFilter(
     {
@@ -55,7 +55,7 @@ void test('compileFilter: org/system/doc/class/kind/keywords/pages compile with 
       conditions: [
         { field: 'class', operator: '=', value: 'D' },
         { field: 'kind', operator: '=', value: 'image-text' },
-        { field: 'keywords', operator: 'in', value: ['fee', 'mcc'] },
+        { field: 'keywords', operator: 'in', value: ['fee', 'category code'] },
         { field: 'pages', operator: '=', value: 12 },
       ],
     },
@@ -130,7 +130,7 @@ void test('weightedRRF: normalization covers every configured channel, not just 
 void test('deep search: fusion stays finite and non-zero (regression)', async (t) => {
   const { store, cfg, embedder } = await fixtureStore(t);
   const r = await search(store, embedder, cfg, {
-    q: 'interchange fee',
+    q: 'sync window',
     limit: 3,
     deep: { 'seed-min-score': 0.01 },
     debug: true,
@@ -225,7 +225,7 @@ async function fixtureStore(t: any, { withVectors = true }: { withVectors?: bool
     embedding: { adapter: withVectors ? 'hash' : 'none' },
   };
   store.upsertDoc({
-    target: 'mc/fee-doc',
+    target: 'org-b/fee-doc',
     docClass: 'B',
     s5At: 's5',
     contentVersion: 'v1',
@@ -234,22 +234,22 @@ async function fixtureStore(t: any, { withVectors = true }: { withVectors?: bool
         chapterFile: '001-fee.md',
         kind: 'text',
         ord: 0,
-        title: 'Interchange Fee Table',
+        title: 'Sync Window Table',
         summary: 'fee rates per program',
-        keywords: ['interchange', 'fee'],
+        keywords: ['sync', 'fee'],
         pages: [4, 5],
-        breadcrumb: ['Interchange Fee Table'],
-        text: 'The interchange fee table lists rates per program tier and region.',
+        breadcrumb: ['Sync Window Table'],
+        text: 'The sync window table lists rates per program tier and region.',
       },
       {
         chapterFile: '001-fee.md',
         kind: 'image-text',
         ord: 1,
-        title: 'Interchange Fee Table',
+        title: 'Sync Window Table',
         summary: 'fee rates per program',
-        keywords: ['interchange', 'fee'],
+        keywords: ['sync', 'fee'],
         pages: [5],
-        breadcrumb: ['Interchange Fee Table', 'image 1 (html-table)'],
+        breadcrumb: ['Sync Window Table', 'image 1 (html-table)'],
         imageRef: 'images/assets/img-001.png',
         text: '<table><tr><td>Consumer Credit</td><td>1.50%</td></tr></table>',
       },
@@ -262,12 +262,12 @@ async function fixtureStore(t: any, { withVectors = true }: { withVectors?: bool
         keywords: ['response', 'codes'],
         pages: [9],
         breadcrumb: ['Response Codes'],
-        text: 'Response code 05 means Do Not Honor. Code 91 means issuer timed out.',
+        text: 'Response code 05 means Do Not Honor. Code 91 means consumer timed out.',
       },
     ],
   });
   store.upsertDoc({
-    target: 'acme/vts/doc',
+    target: 'org-a/specs/doc',
     docClass: 'D',
     s5At: 's5',
     contentVersion: 'v1',
@@ -276,23 +276,23 @@ async function fixtureStore(t: any, { withVectors = true }: { withVectors?: bool
         chapterFile: '001-intro.md',
         kind: 'text',
         ord: 0,
-        title: 'VTS Introduction',
+        title: 'Specs Introduction',
         summary: 'token service intro',
-        keywords: ['vts'],
+        keywords: ['specs'],
         pages: [1],
-        breadcrumb: ['VTS Introduction'],
-        text: 'Acme Token Service provisions payment tokens for digital wallets.',
+        breadcrumb: ['Specs Introduction'],
+        text: 'Org-A Token Service provisions access tokens for digital wallets.',
       },
       {
         chapterFile: '002-ips.md',
         kind: 'text',
         ord: 0,
-        title: '3DS IP Ranges',
+        title: '2FA IP Ranges',
         summary: 'directory server ips',
-        keywords: ['3ds', 'ip'],
+        keywords: ['2fa', 'ip'],
         pages: [2],
-        breadcrumb: ['3DS IP Ranges'],
-        text: 'The 3DS directory server IP address list for the Umbrella directory follows.',
+        breadcrumb: ['2FA IP Ranges'],
+        text: 'The 2FA directory server IP address list for the Umbrella directory follows.',
       },
     ],
   });
@@ -326,13 +326,13 @@ async function fixtureStore(t: any, { withVectors = true }: { withVectors?: bool
 void test('search end-to-end: dual channel + provenance payload on the fixture', async (t) => {
   const { store, cfg, embedder } = await fixtureStore(t);
   const r = await search(store, embedder, cfg, {
-    q: 'interchange fee table',
+    q: 'sync window table',
     limit: 8,
     debug: true,
   });
   assert.ok(r.results.length >= 1);
   const top = r.results[0];
-  assert.equal(top.doc, 'mc/fee-doc');
+  assert.equal(top.doc, 'org-b/fee-doc');
   for (const hit of r.results) {
     for (const key of [
       'doc',
@@ -362,12 +362,12 @@ void test('search end-to-end: dual channel + provenance payload on the fixture',
 void test('search: kind=image-text filter reaches only image-text chunks', async (t) => {
   const { store, cfg, embedder } = await fixtureStore(t);
   const r = await search(store, embedder, cfg, {
-    q: 'interchange fee',
+    q: 'sync window',
     limit: 8,
     filter: {
       operator: 'AND',
       conditions: [
-        { field: 'org', operator: '=', value: 'mc' },
+        { field: 'org', operator: '=', value: 'org-b' },
         { field: 'kind', operator: '=', value: 'image-text' },
       ],
     },
@@ -375,28 +375,28 @@ void test('search: kind=image-text filter reaches only image-text chunks', async
   assert.ok(r.results.length >= 1);
   for (const hit of r.results) {
     assert.equal(hit.kind, 'image-text');
-    assert.equal(hit.doc, 'mc/fee-doc');
+    assert.equal(hit.doc, 'org-b/fee-doc');
     assert.ok(hit.source.chapter_file);
   }
 });
 
 void test('search: degraded to pure FTS5 when the embedder is absent', async (t) => {
   const { store, cfg } = await fixtureStore(t, { withVectors: false });
-  const r = await search(store, null, cfg, { q: 'interchange fee table', limit: 8 });
+  const r = await search(store, null, cfg, { q: 'sync window table', limit: 8 });
   assert.equal(r.degraded.vector, true);
   assert.equal(r.degraded.text, false);
-  assert.equal(r.results[0].doc, 'mc/fee-doc');
+  assert.equal(r.results[0].doc, 'org-b/fee-doc');
 });
 
 void test('search: degraded to pure vector when the query has no FTS-usable terms', async (t) => {
   const { store, cfg, embedder } = await fixtureStore(t);
-  // '3DS' is 3 chars so it IS usable; use a 2-char-only query to force text degradation
+  // '2FA' is 3 chars so it IS usable; use a 2-char-only query to force text degradation
   const r = await search(store, embedder, cfg, { q: 'ip', limit: 8 });
   assert.equal(r.degraded.text, true);
   assert.equal(r.degraded.vector, false);
   assert.ok(r.results.length >= 1);
   assert.ok(
-    r.results.some((h) => h.doc === 'acme/vts/doc'),
+    r.results.some((h) => h.doc === 'org-a/specs/doc'),
     'vector channel finds the ip doc',
   );
 });
@@ -404,9 +404,9 @@ void test('search: degraded to pure vector when the query has no FTS-usable term
 void test('search: reading-order restore for a single-document hit set', async (t) => {
   const { store, cfg, embedder } = await fixtureStore(t);
   const r = await search(store, embedder, cfg, {
-    q: 'interchange fee table',
+    q: 'sync window table',
     limit: 8,
-    filter: { field: 'doc', operator: '=', value: 'mc/fee-doc' },
+    filter: { field: 'doc', operator: '=', value: 'org-b/fee-doc' },
   });
   assert.ok(r.results.length >= 2);
   const order = r.results.map((h) => `${h.chapter_file}:${h.kind}`);
@@ -433,7 +433,7 @@ void test('search: rerank graceful when the configured endpoint fails', async (t
     store,
     embedder,
     cfgWithRerank,
-    { q: 'interchange fee table', limit: 8 },
+    { q: 'sync window table', limit: 8 },
     { fetchImpl, log: (m: string) => logs.push(m) },
   );
   assert.equal((r as any).rerankMode, 'composite');
@@ -443,9 +443,9 @@ void test('search: rerank graceful when the configured endpoint fails', async (t
 
 void test('search: overrides apply per request only (weights/rrf-k/channels)', async (t) => {
   const { store, cfg, embedder } = await fixtureStore(t);
-  const base = await search(store, embedder, cfg, { q: 'interchange fee table', limit: 4 });
+  const base = await search(store, embedder, cfg, { q: 'sync window table', limit: 4 });
   const textOnly = await search(store, embedder, cfg, {
-    q: 'interchange fee table',
+    q: 'sync window table',
     limit: 4,
     channels: { text: true, vector: false },
   });
@@ -454,10 +454,10 @@ void test('search: overrides apply per request only (weights/rrf-k/channels)', a
   assert.ok(base.results.length >= 1 && textOnly.results.length >= 1);
   // both orders agree when one doc dominates; the vector-off run must not crash
   const vecOffTop = textOnly.results[0];
-  assert.equal(vecOffTop.doc, 'mc/fee-doc');
+  assert.equal(vecOffTop.doc, 'org-b/fee-doc');
 });
 
 void test('hashVector probes give the fixture store a working cosine channel', () => {
-  const v = hashVector('interchange fee table', 64);
+  const v = hashVector('sync window table', 64);
   assert.equal(v.length, 64);
 });

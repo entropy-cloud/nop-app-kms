@@ -22,21 +22,21 @@ import {
 } from '../src/graph.ts';
 
 // small deterministic graph: code-table --enumerates--> field --field-of--> message,
-// term:0100 --uses-message--> message, term:0100 --co-occurs--> term:authorization
+// term:0100 --uses-message--> message, term:0100 --co-occurs--> term:session-a
 const GRAPH_YAML = [
   'nodes:',
   "  - {id: 'term:0100', label: '0100', kind: term}",
-  "  - {id: 'term:authorization', label: authorization, kind: term}",
-  '  - {id: acme/x/structure/message/m-0100, label: "MTI 0100", kind: structure-type}',
-  '  - {id: acme/x/structure/field/f-pan, label: PAN, kind: structure-type}',
-  '  - {id: acme/x/structure/code-table/ct-pos, label: POS codes, kind: structure-type}',
-  '  - {id: acme/x/structure/overview/island, label: island, kind: structure-type}',
-  '  - {id: acme/x/structure/overview/island2, label: island2, kind: structure-type}',
+  "  - {id: 'term:session-a', label: session-a, kind: term}",
+  '  - {id: org-a/x/structure/message/m-0100, label: "Signal 0100", kind: structure-type}',
+  '  - {id: org-a/x/structure/field/f-token, label: Token, kind: structure-type}',
+  '  - {id: org-a/x/structure/code-table/ct-pos, label: Status codes, kind: structure-type}',
+  '  - {id: org-a/x/structure/overview/island, label: island, kind: structure-type}',
+  '  - {id: org-a/x/structure/overview/island2, label: island2, kind: structure-type}',
   'edges:',
-  '  - {from: acme/x/structure/code-table/ct-pos, to: acme/x/structure/field/f-pan, kind: enumerates, weight: 1, evidence: "field:f-pan"}',
-  "  - {from: 'term:0100', to: acme/x/structure/message/m-0100, kind: uses-message, weight: 2}",
-  "  - {from: 'term:0100', to: 'term:authorization', kind: co-occurs, weight: 150}",
-  '  - {from: acme/x/structure/field/f-pan, to: acme/x/structure/message/m-0100, kind: field-of, weight: 1}',
+  '  - {from: org-a/x/structure/code-table/ct-pos, to: org-a/x/structure/field/f-token, kind: enumerates, weight: 1, evidence: "field:f-token"}',
+  "  - {from: 'term:0100', to: org-a/x/structure/message/m-0100, kind: uses-message, weight: 2}",
+  "  - {from: 'term:0100', to: 'term:session-a', kind: co-occurs, weight: 150}",
+  '  - {from: org-a/x/structure/field/f-token, to: org-a/x/structure/message/m-0100, kind: field-of, weight: 1}',
 ].join('\n');
 
 async function buildFixture(t: any, withGraph = true) {
@@ -44,21 +44,21 @@ async function buildFixture(t: any, withGraph = true) {
   t.after(() => {
     rmSync(root, { recursive: true, force: true });
   });
-  const doc = path.join(root, 'acme', 'core-doc');
+  const doc = path.join(root, 'org-a', 'core-doc');
   const ch = path.join(doc, 'split', 'chapters');
   mkdirSync(ch, { recursive: true });
   writeFileSync(
     path.join(doc, 'state.yaml'),
-    'pipeline: analyzed-pipeline-v1\ntarget: acme/core-doc\nstages:\n  S5-fidelity-review:\n    status: done\n',
+    'pipeline: analyzed-pipeline-v1\ntarget: org-a/core-doc\nstages:\n  S5-fidelity-review:\n    status: done\n',
   );
   writeFileSync(path.join(doc, 'classify.yaml'), 'doc-class: B\n');
   writeFileSync(
-    path.join(ch, '001-interchange.md'),
-    'The interchange fee table lists chargeback rates per program tier and region.',
+    path.join(ch, '001-sync.md'),
+    'The sync window table lists escalation rates per program tier and region.',
   );
   writeFileSync(
-    path.join(ch, '001-interchange.yaml'),
-    'seq: 1\nfile: 001-interchange.md\ntitle: Interchange Fee Table\nsummary: fee rates per program\nkeywords: [interchange, fee]\nsource: { pages: [4] }\n',
+    path.join(ch, '001-sync.yaml'),
+    'seq: 1\nfile: 001-sync.md\ntitle: Sync Window Table\nsummary: fee rates per program\nkeywords: [sync, fee]\nsource: { pages: [4] }\n',
   );
   const graphFile = path.join(root, 'concept-map.yaml');
   writeFileSync(graphFile, GRAPH_YAML);
@@ -114,11 +114,11 @@ void test('loadFullGraph keeps structure nodes and typed edges in both direction
   assert.ok(g);
   assert.equal(g.nodes.size, 7);
   // undirected adjacency: the code-table sees the enumerates edge from its own side
-  const fromTable = g.adj.get('acme/x/structure/code-table/ct-pos') ?? [];
+  const fromTable = g.adj.get('org-a/x/structure/code-table/ct-pos') ?? [];
   assert.equal(fromTable.length, 1);
-  assert.equal(fromTable[0].to, 'acme/x/structure/field/f-pan');
+  assert.equal(fromTable[0].to, 'org-a/x/structure/field/f-token');
   assert.equal(fromTable[0].kind, 'enumerates');
-  const fromField = g.adj.get('acme/x/structure/field/f-pan') ?? [];
+  const fromField = g.adj.get('org-a/x/structure/field/f-token') ?? [];
   assert.equal(fromField.length, 2); // enumerates (reversed) + field-of
 });
 
@@ -131,7 +131,7 @@ void test('graphNeighbors orders by weight desc and filters by edge kind', async
   // co-occurs (weight 150) before uses-message (weight 2)
   assert.deepEqual(
     all.nodes.map((n) => n.id),
-    ['term:authorization', 'acme/x/structure/message/m-0100'],
+    ['term:session-a', 'org-a/x/structure/message/m-0100'],
   );
   const msgs = graphNeighbors(g, 'term:0100', {
     depth: 1,
@@ -141,7 +141,7 @@ void test('graphNeighbors orders by weight desc and filters by edge kind', async
   assert.ok(msgs);
   assert.deepEqual(
     msgs.nodes.map((n) => n.id),
-    ['acme/x/structure/message/m-0100'],
+    ['org-a/x/structure/message/m-0100'],
   );
   assert.equal(msgs.truncated, false);
 });
@@ -150,23 +150,23 @@ void test('graphNeighbors respects depth and the per-level limit cap', async (t)
   const { graphFile } = await buildFixture(t);
   resetGraphCache();
   const g = loadFullGraph(graphFile)!;
-  const deep = graphNeighbors(g, 'acme/x/structure/code-table/ct-pos', {
+  const deep = graphNeighbors(g, 'org-a/x/structure/code-table/ct-pos', {
     depth: 2,
     kinds: null,
     limit: 20,
   });
   assert.ok(deep);
-  // level 1: f-pan (enumerates); level 2: m-0100 (field-of)
+  // level 1: f-token (enumerates); level 2: m-0100 (field-of)
   assert.deepEqual(
     deep.nodes.map((n) => n.id),
-    ['acme/x/structure/field/f-pan', 'acme/x/structure/message/m-0100'],
+    ['org-a/x/structure/field/f-token', 'org-a/x/structure/message/m-0100'],
   );
   const capped = graphNeighbors(g, 'term:0100', { depth: 1, kinds: null, limit: 1 });
   assert.ok(capped);
   assert.equal(capped.nodes.length, 1);
   assert.equal(capped.truncated, true);
   assert.equal(
-    graphNeighbors(g, 'acme/x/structure/overview/island', { depth: 2, kinds: null, limit: 5 })
+    graphNeighbors(g, 'org-a/x/structure/overview/island', { depth: 2, kinds: null, limit: 5 })
       ?.nodes.length,
     0,
   );
@@ -178,17 +178,17 @@ void test('graphPath finds the shortest typed path deterministically', async (t)
   const g = loadFullGraph(graphFile)!;
   const r = graphPath(
     g,
-    'acme/x/structure/code-table/ct-pos',
-    'acme/x/structure/message/m-0100',
+    'org-a/x/structure/code-table/ct-pos',
+    'org-a/x/structure/message/m-0100',
     4,
     1,
   );
   assert.equal(r.found, true);
   assert.equal(r.hops, 2);
   assert.deepEqual(r.paths[0].path, [
-    'acme/x/structure/code-table/ct-pos',
-    'acme/x/structure/field/f-pan',
-    'acme/x/structure/message/m-0100',
+    'org-a/x/structure/code-table/ct-pos',
+    'org-a/x/structure/field/f-token',
+    'org-a/x/structure/message/m-0100',
   ]);
   assert.deepEqual(
     r.paths[0].edges.map((e) => e.kind),
@@ -196,7 +196,7 @@ void test('graphPath finds the shortest typed path deterministically', async (t)
   );
   const self = graphPath(g, 'term:0100', 'term:0100', 3, 1);
   assert.deepEqual(self, { found: true, hops: 0, paths: [{ path: ['term:0100'], edges: [] }] });
-  const missing = graphPath(g, 'acme/x/structure/overview/island', 'term:0100', 4, 1);
+  const missing = graphPath(g, 'org-a/x/structure/overview/island', 'term:0100', 4, 1);
   assert.deepEqual(missing, { found: false, hops: -1, paths: [] });
 });
 
@@ -205,13 +205,13 @@ void test('graphPath breaks equal-length ties by node-id sequence', async (t) =>
   resetGraphCache();
   // graft a diamond: island -> p1/p2 -> term:0100 (no direct island edge exists)
   const g = loadFullGraph(graphFile)!;
-  g.nodes.set('acme/x/structure/overview/p2', {
-    id: 'acme/x/structure/overview/p2',
+  g.nodes.set('org-a/x/structure/overview/p2', {
+    id: 'org-a/x/structure/overview/p2',
     label: 'p2',
     kind: 'structure-type',
   });
-  g.nodes.set('acme/x/structure/overview/p1', {
-    id: 'acme/x/structure/overview/p1',
+  g.nodes.set('org-a/x/structure/overview/p1', {
+    id: 'org-a/x/structure/overview/p1',
     label: 'p1',
     kind: 'structure-type',
   });
@@ -229,15 +229,15 @@ void test('graphPath breaks equal-length ties by node-id sequence', async (t) =>
       weight: w,
     });
   };
-  link('acme/x/structure/overview/island', 'acme/x/structure/overview/p2', 9);
-  link('acme/x/structure/overview/p2', 'term:0100', 9);
-  link('acme/x/structure/overview/island', 'acme/x/structure/overview/p1', 1);
-  link('acme/x/structure/overview/p1', 'term:0100', 1);
-  const r = graphPath(g, 'acme/x/structure/overview/island', 'term:0100', 4, 1);
+  link('org-a/x/structure/overview/island', 'org-a/x/structure/overview/p2', 9);
+  link('org-a/x/structure/overview/p2', 'term:0100', 9);
+  link('org-a/x/structure/overview/island', 'org-a/x/structure/overview/p1', 1);
+  link('org-a/x/structure/overview/p1', 'term:0100', 1);
+  const r = graphPath(g, 'org-a/x/structure/overview/island', 'term:0100', 4, 1);
   assert.equal(r.hops, 2);
   // the heavier p2 route must NOT win: ties break by id sequence, not weight
-  assert.equal(r.paths[0].path[1], 'acme/x/structure/overview/p1');
-  const both = graphPath(g, 'acme/x/structure/overview/island', 'term:0100', 4, 5);
+  assert.equal(r.paths[0].path[1], 'org-a/x/structure/overview/p1');
+  const both = graphPath(g, 'org-a/x/structure/overview/island', 'term:0100', 4, 5);
   assert.equal(both.paths.length, 2);
 });
 
@@ -260,7 +260,7 @@ void test('GET /v1/graph/neighbors happy path with kinds filter and usage hint',
   assert.equal(body.node.id, 'term:0100');
   assert.deepEqual(
     body.nodes.map((n: any) => n.id),
-    ['acme/x/structure/message/m-0100'],
+    ['org-a/x/structure/message/m-0100'],
   );
   assert.equal(body.edges[0].kind, 'uses-message');
   assert.match(body.usage, /\/v1\/search/);
@@ -277,7 +277,7 @@ void test('GET /v1/graph validates parameters and reports missing nodes', async 
   assert.equal(missing.body.error.code, 'not-found');
   assert.equal((await getJson(`${url}/v1/graph/path?from=term%3A0100`)).status, 400);
   const unreachable = await getJson(
-    `${url}/v1/graph/path?from=acme%2Fx%2Fstructure%2Foverview%2Fisland2&to=term%3A0100`,
+    `${url}/v1/graph/path?from=org-a%2Fx%2Fstructure%2Foverview%2Fisland2&to=term%3A0100`,
   );
   assert.equal(unreachable.status, 200);
   assert.equal(unreachable.body.found, false);
@@ -315,12 +315,12 @@ void test('graphRelatedForQuery widens related_terms from query term nodes', asy
   // '0100' is a glossary surface in the real domain glossary -> term:0100 -> typed edges
   const out = graphRelatedForQuery(config, '0100 message fields', [], 5);
   assert.ok(
-    out.includes('MTI 0100'),
+    out.includes('Signal 0100'),
     `expected the uses-message neighbour label, got ${JSON.stringify(out)}`,
   );
   // existing surfaces pass through exactly once; query-text matches are not re-added
-  const deduped = graphRelatedForQuery(config, 'MTI 0100', ['MTI 0100'], 5);
-  assert.equal(deduped.filter((x: string) => x === 'MTI 0100').length, 1);
+  const deduped = graphRelatedForQuery(config, 'Signal 0100', ['Signal 0100'], 5);
+  assert.equal(deduped.filter((x: string) => x === 'Signal 0100').length, 1);
   // graph disabled -> no-op passthrough
   const { cfgPath: cfgOff } = await buildFixture(t, false);
   assert.deepEqual(
@@ -348,12 +348,12 @@ void test('graphDigForQuery proposes typed structure neighbours with chapter:nul
     ].join('\n'),
   );
   const config = await loadConfig({ userConfig: cfg2 });
-  const out = graphDigForQuery(config, '0100 authorization', 3);
+  const out = graphDigForQuery(config, '0100 session-a', 3);
   // label-grip matches m-0100 itself + the term:0100 secondary path; both agree on the
   // message doc, and the field neighbour arrives via its field-of edge
   const docs = out.map((x) => x.doc);
-  assert.ok(docs.includes('acme/x/structure/message/m-0100'), JSON.stringify(docs));
-  assert.ok(docs.includes('acme/x/structure/field/f-pan'), JSON.stringify(docs));
+  assert.ok(docs.includes('org-a/x/structure/message/m-0100'), JSON.stringify(docs));
+  assert.ok(docs.includes('org-a/x/structure/field/f-token'), JSON.stringify(docs));
   for (const x of out) {
     assert.equal(x.chapter, null);
     assert.equal(x.pages, null);
@@ -367,7 +367,7 @@ void test('graphSeedDocs maps query terms to typed structure neighbours', async 
   const { root, cfgPath, graphFile } = await buildFixture(t);
   const config = await loadConfig({ userConfig: cfgPath });
   // defaults ship structure+conceptMap disabled: the seed helper must no-op...
-  assert.deepEqual(graphSeedDocs(config, '0100 authorization'), []);
+  assert.deepEqual(graphSeedDocs(config, '0100 session-a'), []);
   // ...and produce the uses-message neighbour when the domain layer is fully on
   const cfg2 = path.join(root, 'config-graph.yaml');
   writeFileSync(
@@ -388,9 +388,9 @@ void test('graphSeedDocs maps query terms to typed structure neighbours', async 
     ].join('\n'),
   );
   const config2 = await loadConfig({ userConfig: cfg2 });
-  const seeds = graphSeedDocs(config2, '0100 authorization');
+  const seeds = graphSeedDocs(config2, '0100 session-a');
   // term:0100 secondary path yields the message; label-grip path adds the field neighbour
-  assert.ok(seeds.includes('acme/x/structure/message/m-0100'), JSON.stringify(seeds));
+  assert.ok(seeds.includes('org-a/x/structure/message/m-0100'), JSON.stringify(seeds));
   assert.ok(!seeds.includes('term:0100'), 'term nodes are never seed targets');
   // explicit kill switch
   writeFileSync(
@@ -398,7 +398,7 @@ void test('graphSeedDocs maps query terms to typed structure neighbours', async 
     [...readCfgLines(root, graphFile), 'deepsearch:', '  graph-seeds: false'].join('\n'),
   );
   const config3 = await loadConfig({ userConfig: cfg2 });
-  assert.deepEqual(graphSeedDocs(config3, '0100 authorization'), []);
+  assert.deepEqual(graphSeedDocs(config3, '0100 session-a'), []);
 });
 
 function readCfgLines(root: string, graphFile: string): string[] {
@@ -428,7 +428,7 @@ void test('conceptMap.enabled alone must NOT change search results (search-expan
   };
   const off = await mk(false);
   const on = await mk(true);
-  const q = encodeURIComponent('interchange fee table chargeback');
+  const q = encodeURIComponent('sync window table escalation');
   const rOff = await (await fetch(`${off}/v1/search?q=${q}&limit=5`)).json();
   const rOn = await (await fetch(`${on}/v1/search?q=${q}&limit=5`)).json();
   const strip = (d: any) =>
@@ -440,10 +440,10 @@ void test('conceptMap.enabled alone must NOT change search results (search-expan
   assert.equal(rOn.conceptMap, undefined, 'conceptMap.expansion block leaked into response');
   // guidance graph enrichment still fires on the enabled instance (0100 not in this
   // query — use a query that grips a term node: fixture graph links term:0100)
-  const q2 = encodeURIComponent('0100 authorization');
+  const q2 = encodeURIComponent('0100 session-a');
   const g2 = await (await fetch(`${on}/v1/search?q=${q2}&limit=5`)).json();
   assert.ok(
-    (g2.guidance?.dig_deeper ?? []).some((d: any) => d.doc === 'acme/x/structure/message/m-0100'),
+    (g2.guidance?.dig_deeper ?? []).some((d: any) => d.doc === 'org-a/x/structure/message/m-0100'),
     `expected graph dig candidate, got ${JSON.stringify(g2.guidance?.dig_deeper)}`,
   );
 });

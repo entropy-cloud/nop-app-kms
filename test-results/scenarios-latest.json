@@ -1,6 +1,6 @@
 {
- "generated_at": "2026-11-18T08:22:58.971Z",
- "base": "http://127.0.0.1:53852",
+ "generated_at": "2026-11-18T10:50:26.274Z",
+ "base": "http://127.0.0.1:60139",
  "index_snapshot": 1699999999,
  "filters": {
   "mode": "all",
@@ -15,15 +15,15 @@
   "pass": 0,
   "fail": 3,
   "by_domain": {
-   "fields": {
+   "config": {
     "total": 1,
     "fail": 1
    },
-   "tokenization": {
+   "troubleshooting": {
     "total": 1,
     "fail": 1
    },
-   "cross-org": {
+   "cross-doc": {
     "total": 1,
     "fail": 1
    }
@@ -32,7 +32,7 @@
  "scenarios": [
   {
    "id": "t-ds-green",
-   "domain": "tokenization",
+   "domain": "troubleshooting",
    "mode": "deepsearch",
    "pass": false,
    "http_status": 200,
@@ -51,11 +51,11 @@
   },
   {
    "id": "t-search-honest",
-   "domain": "cross-org",
+   "domain": "cross-doc",
    "mode": "search",
    "pass": false,
    "http_status": 200,
-   "ms": 4,
+   "ms": 6,
    "quality": null,
    "failures": [
     {
@@ -66,16 +66,16 @@
   },
   {
    "id": "t-search-latency",
-   "domain": "fields",
+   "domain": "config",
    "mode": "search",
    "pass": false,
    "http_status": 200,
-   "ms": 32,
+   "ms": 31,
    "quality": null,
    "failures": [
     {
      "check": "max_p95_ms",
-     "detail": "32ms > 1ms envelope"
+     "detail": "31ms > 1ms envelope"
     }
    ]
   }

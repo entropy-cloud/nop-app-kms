@@ -22,7 +22,7 @@ test('slug 政策：ASCII/长度/形状，英文名派生确定性', () => {
   assert.equal(kebabAscii('0800 Network Management'), '0800-network-management');
   assert.equal(kebabAscii('namer’s fee list'), 'namers-fee-list');
   assert.ok(isValidSlug(kebabAscii('A'.repeat(80))));
-  assert.ok(truncateSlug(kebabAscii('Fee Schedule For Domestic Merchant Acquiring Transactions 2026')).length <= 48);
+  assert.ok(truncateSlug(kebabAscii('Deployment Guide For Regional Data Center Operations 2026')).length <= 48);
   assert.equal(truncateSlug('a'.repeat(60)).length, 48);
   assert.equal(truncateSlug('short'), 'short');
 });
@@ -34,7 +34,7 @@ test('slug 政策拒绝非 ASCII；英文名必须有 ASCII 字母且无 CJK', (
   assert.equal(isValidSlug('a'.repeat(49)), false);
   assert.equal(isValidNameEn('授權轉接系統'), false);
   assert.equal(isValidNameEn('0800'), false, 'digits only is not a name');
-  assert.equal(isValidNameEn('Token C5 signature batch exchange (part 5)'), true);
+  assert.equal(isValidNameEn('OAuth 2.0 signature batch exchange (part 5)'), true);
   assert.equal(isValidNameEn('a'.repeat(65)), false);
 });
 
@@ -139,8 +139,8 @@ test('sidecar 字段顺序：file → name-en → slug → source', () => {
 });
 
 test('chapterTitleOf / chapterSeqOf', () => {
-  const md = '---\ntitle: "紅利扣抵交易之Token C5 (part 5)"\n---\nbody';
-  assert.equal(chapterTitleOf(md, '112-x.md'), '紅利扣抵交易之Token C5 (part 5)');
+  const md = '---\ntitle: "紅利扣抵之OAuth 2.0 (part 5)"\n---\nbody';
+  assert.equal(chapterTitleOf(md, '112-x.md'), '紅利扣抵之OAuth 2.0 (part 5)');
   assert.equal(chapterTitleOf('# Heading here\nbody', '002-y.md'), 'Heading here');
   assert.equal(chapterTitleOf('body only', '003-中文.md'), '中文');
   assert.equal(chapterSeqOf('112-x.md'), 112);

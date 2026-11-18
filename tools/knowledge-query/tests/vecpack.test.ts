@@ -182,7 +182,7 @@ function makeCorpus(root: string, docCount: number) {
     );
     writeFileSync(
       path.join(ch, '001-ch.md'),
-      `document ${i} interchange fee content ${'x'.repeat(60 * i)}`,
+      `document ${i} sync window content ${'x'.repeat(60 * i)}`,
     );
     writeFileSync(
       path.join(ch, '001-ch.yaml'),

@@ -20,11 +20,11 @@ import {
 // the PLAN_WITH_MISSING shape in deepsearch-sequential.test.ts)
 const PLAN_WITH_MISSING = {
   aspects: [
-    { id: 'a1', text: 'interchange fee assessment' },
+    { id: 'a1', text: 'sync window assessment' },
     { id: 'a2', text: 'wallet lifecycle' },
   ],
   queries: [
-    { aspect: 'a1', q: 'interchange fee assessment' },
+    { aspect: 'a1', q: 'sync window assessment' },
     { aspect: 'a2', q: 'zzqqxx yywvvv' },
   ],
 };
@@ -107,7 +107,7 @@ void test('quick preset bounds the engine: at most 1 round and 4 llm calls', asy
   );
   const budgeted = withDeepsearchPreset(config, 'quick', null);
   const state = await runSequential(
-    { question: 'interchange fee assessment and settlement' },
+    { question: 'sync window assessment and settlement' },
     { store, embedder: null, config: budgeted, llm },
   );
   // a2's queries never hit, so program coverage cannot say "enough": the round cap ends it
@@ -133,7 +133,7 @@ void test('wall-clock envelope: a slow llm stops on budget, not on the client', 
   const budgeted = withDeepsearchPreset(config, null, { wall_clock_ms: 100, max_llm_calls: 64 });
   const t0 = Date.now();
   const state = await runSequential(
-    { question: 'interchange fee assessment and settlement' },
+    { question: 'sync window assessment and settlement' },
     { store, embedder: null, config: budgeted, llm },
   );
   const elapsed = Date.now() - t0;
@@ -170,7 +170,7 @@ void test('the /v1 deepsearch projection is standardized: fields, enums, nullabi
   const result = await runDeepsearch(
     state,
     {
-      question: 'interchange fee assessment and settlement',
+      question: 'sync window assessment and settlement',
       filter: null,
       options: {},
       preset: 'quick',

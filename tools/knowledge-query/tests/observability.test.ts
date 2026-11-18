@@ -16,20 +16,20 @@ async function startService(t: any) {
   t.after(() => {
     rmSync(root, { recursive: true, force: true });
   });
-  const doc = path.join(root, 'mc', 'fee-doc');
+  const doc = path.join(root, 'org-b', 'fee-doc');
   const ch = path.join(doc, 'split', 'chapters');
   mkdirSync(ch, { recursive: true });
   writeFileSync(
     path.join(doc, 'state.yaml'),
-    'pipeline: analyzed-pipeline-v1\ntarget: mc/fee-doc\nstages:\n  S5-fidelity-review:\n    status: done\n',
+    'pipeline: analyzed-pipeline-v1\ntarget: org-b/fee-doc\nstages:\n  S5-fidelity-review:\n    status: done\n',
   );
   writeFileSync(
     path.join(ch, '001-fee.md'),
-    'The interchange fee table lists rates per program tier.',
+    'The sync window table lists rates per program tier.',
   );
   writeFileSync(
     path.join(ch, '001-fee.yaml'),
-    'seq: 1\nfile: 001-fee.md\ntitle: Interchange Fee Table\nsummary: fee rates\nkeywords: [fee]\nsource: { pages: [4] }\n',
+    'seq: 1\nfile: 001-fee.md\ntitle: Sync Window Table\nsummary: fee rates\nkeywords: [fee]\nsource: { pages: [4] }\n',
   );
   const cfgPath = path.join(root, 'config.yaml');
   writeFileSync(
@@ -62,10 +62,10 @@ async function startService(t: any) {
 
 void test('/stats carries per-endpoint p50/p95, scenarios summary, and rss_mb', async (t) => {
   const { url } = await startService(t);
-  await fetch(`${url}/v1/search?q=interchange&limit=1`, {
+  await fetch(`${url}/v1/search?q=sync&limit=1`, {
     headers: { 'x-kqs-scenario': 'obs-demo-1' },
   });
-  await fetch(`${url}/v1/search?q=interchange&limit=1`, {
+  await fetch(`${url}/v1/search?q=sync&limit=1`, {
     headers: { 'x-kqs-scenario': 'obs-demo-2' },
   });
   await fetch(`${url}/health`);
@@ -85,7 +85,7 @@ void test('/stats carries per-endpoint p50/p95, scenarios summary, and rss_mb', 
 
 void test('every request logs one structured line carrying the scenario id', async (t) => {
   const { url, logLines } = await startService(t);
-  await fetch(`${url}/v1/search?q=interchange&limit=1`, {
+  await fetch(`${url}/v1/search?q=sync&limit=1`, {
     headers: { 'x-kqs-scenario': 'obs-log-1' },
   });
   await fetch(`${url}/health`);

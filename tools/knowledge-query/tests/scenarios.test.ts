@@ -18,7 +18,7 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const RUNNER = path.join(HERE, 'scenarios', 'run.mjs');
 
 const SEARCH_GOOD = `id: t-search-green
-domain: codes
+domain: user-guide
 persona: core-developer
 q: good query
 mode: search
@@ -28,7 +28,7 @@ expect:
 `;
 
 const SEARCH_HONEST = `id: t-search-honest
-domain: cross-org
+domain: cross-doc
 persona: ops
 q: honest query
 mode: search
@@ -37,7 +37,7 @@ expect:
 `;
 
 const SEARCH_LATENCY = `id: t-search-latency
-domain: fields
+domain: config
 persona: ops
 q: slow query
 mode: search
@@ -47,7 +47,7 @@ expect:
 `;
 
 const DS_GREEN = `id: t-ds-green
-domain: tokenization
+domain: troubleshooting
 persona: integration-engineer
 q: answerable question
 mode: deepsearch
@@ -58,7 +58,7 @@ expect:
 `;
 
 const DS_HONEST = `id: t-ds-honest
-domain: cross-org
+domain: cross-doc
 persona: ops
 q: corpus-external question
 mode: deepsearch
@@ -99,7 +99,7 @@ async function startMock(t: any, seen: { scenario?: string[] }) {
         if (parsed.q.includes('answerable'))
           reply({
             answer: 'The token lifecycle includes provisioning and suspension.',
-            evidence: [{ doc: 'acme/vts/Lifecycle-Management-User-Guide' }],
+            evidence: [{ doc: 'org-a/handbook/user-guide' }],
             unsupported: [],
             stats: { stopReason: 'complete' },
           });

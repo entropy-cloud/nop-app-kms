@@ -1,0 +1,10 @@
+id: user-guide-getting-started
+domain: user-guide
+persona: ops
+q: how do I get started with the service
+mode: search
+expect:
+  must_hit_docs:
+    - org-a/handbook/user-guide
+  max_p95_ms: 2000
+notes: neutral seed set — user-guide lookup against the synthetic corpus

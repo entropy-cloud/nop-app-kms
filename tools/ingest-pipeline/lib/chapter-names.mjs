@@ -65,7 +65,7 @@ export function isValidSlug(slug) {
     && SLUG_SHAPE_RE.test(slug) && !slug.includes('--');
 }
 
-// 英文名合法性：非 ASCII 字母一律拒（政策：英文名）；允许数字/连字符/括号/点（0800、Token C5、ISO 8583）
+// 英文名合法性：非 ASCII 字母一律拒（政策：英文名）；允许数字/连字符/括号/点（OAuth 2.0、HTTP 401、v2.1）
 export function isValidNameEn(name) {
   if (typeof name !== 'string') return false;
   const s = name.trim();

@@ -5,29 +5,29 @@
    "usage": "Snippets only — for full context GET /chapter?doc=<hit.doc>&file=<hit.chapter_file>. Chapter map: GET /docs/<hit.doc>. total = fused candidates pre-MMR; results = returned top-k.",
    "results": [
     {
-     "doc": "mc/fee-doc",
+     "doc": "org-b/fee-doc",
      "class": "B",
      "chapter_file": "001-fee.md",
      "kind": "text",
-     "title": "Interchange Fee Table",
+     "title": "Sync Window Table",
      "pages": [
       4,
       5
      ],
      "breadcrumb": [
-      "Interchange Fee Table"
+      "Sync Window Table"
      ],
      "score": 0.64,
      "summary_snippet": "fee rates per program",
-     "text_snippet": "The interchange fee table lists rates per program tier for consumer credit.",
+     "text_snippet": "The sync window table lists rates per program tier for consumer accounts.",
      "source": {
-      "doc": "mc/fee-doc",
+      "doc": "org-b/fee-doc",
       "chapter_file": "001-fee.md",
       "pages": [
        4,
        5
       ],
-      "text_hash": "9558b6a29ca5e860"
+      "text_hash": "fc6be90cbf38d34f"
      }
     }
    ],
@@ -46,29 +46,29 @@
    "usage": "Snippets only — for full context GET /chapter?doc=<hit.doc>&file=<hit.chapter_file>. Chapter map: GET /docs/<hit.doc>. total = fused candidates pre-MMR; results = returned top-k.",
    "results": [
     {
-     "doc": "mc/fee-doc",
+     "doc": "org-b/fee-doc",
      "class": "B",
      "chapter_file": "001-fee.md",
      "kind": "text",
-     "title": "Interchange Fee Table",
+     "title": "Sync Window Table",
      "pages": [
       4,
       5
      ],
      "breadcrumb": [
-      "Interchange Fee Table"
+      "Sync Window Table"
      ],
      "score": 0.64,
      "summary_snippet": "fee rates per program",
-     "text_snippet": "The interchange fee table lists rates per program tier for consumer credit.",
+     "text_snippet": "The sync window table lists rates per program tier for consumer accounts.",
      "source": {
-      "doc": "mc/fee-doc",
+      "doc": "org-b/fee-doc",
       "chapter_file": "001-fee.md",
       "pages": [
        4,
        5
       ],
-      "text_hash": "9558b6a29ca5e860"
+      "text_hash": "fc6be90cbf38d34f"
      }
     }
    ],
@@ -176,7 +176,7 @@
    "distribution": {
     "byOrg": [
      {
-      "org": "mc",
+      "org": "org-b",
       "docs": 1,
       "chunks": 1
      }
@@ -218,8 +218,8 @@
    "offset": 0,
    "docs": [
     {
-     "target": "mc/fee-doc",
-     "org": "mc",
+     "target": "org-b/fee-doc",
+     "org": "org-b",
      "system": "fee-doc",
      "class": "B",
      "chunks": 1
@@ -231,7 +231,7 @@
   "status": 200,
   "body": {
    "usage": "Doc chapter map — pick a chapter file, then GET /chapter?doc=&file= for full text. Search siblings via /search?q=...&doc=.",
-   "doc": "mc/fee-doc",
+   "doc": "org-b/fee-doc",
    "class": "B",
    "indexed": true,
    "chapter_count": 1,
@@ -239,14 +239,14 @@
     {
      "file": "001-fee.md",
      "seq": 1,
-     "title": "Interchange Fee Table",
+     "title": "Sync Window Table",
      "summary": "fee rates per program",
      "pages": [
       4,
       5
      ],
      "keywords": [
-      "interchange",
+      "sync",
       "fee"
      ],
      "converted_images": 0,
@@ -261,16 +261,16 @@
   "status": 200,
   "body": {
    "usage": "Full chapter text (markdown). If text is near-empty, the source chapter was heading-only — try a sibling or /search. Sibling chapters: GET /docs/{doc}. Related hits: /search with filter {doc}.",
-   "doc": "mc/fee-doc",
+   "doc": "org-b/fee-doc",
    "chapter_file": "001-fee.md",
-   "title": "Interchange Fee Table",
+   "title": "Sync Window Table",
    "summary": "fee rates per program",
    "pages": [
     4,
     5
    ],
-   "chars": 75,
-   "text": "The interchange fee table lists rates per program tier for consumer credit."
+   "chars": 73,
+   "text": "The sync window table lists rates per program tier for consumer accounts."
   }
  },
  "api": {

@@ -23,32 +23,32 @@ async function buildCorpus(t: any) {
   });
   const docs: [string, [string, string, string][]][] = [
     [
-      'acme/acquiring/pos-manual',
+      'org-a/manuals/terminal-guide',
       [
         [
           '001-fees.md',
-          'Interchange Fee Rates',
-          'The interchange fee applies per program tier and region for consumer credit.',
+          'Sync Window Rates',
+          'The sync window applies per program tier and region for consumer accounts.',
         ],
         [
           '002-reversal-0420.md',
           '0420 Reversal Advice',
-          'The 0420 reversal advice message structure and required fields for the acquirer.',
+          'The 0420 reversal advice message structure and required fields for the provider.',
         ],
         [
           '003-response-codes.md',
           'Response Code 05 Declined',
-          'Response code 05 means the issuer declined: do not honor the authorization request.',
+          'Response code 05 means the consumer declined: do not honor the session-a request.',
         ],
         [
-          '004-clearing-tcr.md',
-          'TCR Clearing Records',
-          'TCR transaction clearing records group financial data in the settlement file.',
+          '004-session-b-tcr.md',
+          'TCR Session-B Records',
+          'TCR transaction session-b records group financial data in the settlement file.',
         ],
         [
           '005-stand-in.md',
           'Stand-In Processing Triggers',
-          'Stand-in processing triggers when the issuer is unreachable and the risk floor is met.',
+          'Stand-in processing triggers when the consumer is unreachable and the risk floor is met.',
         ],
         [
           '006-pin-block.md',
@@ -58,12 +58,12 @@ async function buildCorpus(t: any) {
       ],
     ],
     [
-      'globex/switch/rules',
+      'org-b/specs/rules',
       [
         [
-          '101-mcc-list.md',
-          'Merchant Category Code List',
-          'The merchant category code MCC list assigns 5411 to grocery stores and food retail.',
+          '101-category-codes.md',
+          'Category Code List',
+          'The category code category code list assigns 5411 to grocery stores and food retail.',
         ],
         [
           '102-currency-codes.md',
@@ -73,17 +73,17 @@ async function buildCorpus(t: any) {
         [
           '103-token-par.md',
           'PAR and Token Provisioning',
-          'The payment account reference PAR is returned by token provisioning for the credential.',
+          'The payload account reference PAR is returned by token provisioning for the credential.',
         ],
         [
           '104-settlement-flow.md',
-          'Settlement and Clearing Flow',
-          'The settlement flow moves clearing files through interchange to the global settlement.',
+          'Settlement and Session-B Flow',
+          'The settlement flow moves session-b files through sync to the global settlement.',
         ],
         [
-          '105-chargeback-reasons.md',
-          'Chargeback Reason Codes',
-          'Chargeback reason codes describe the dispute right the cardholder exercises.',
+          '105-escalation-reasons.md',
+          'Escalation Reason Codes',
+          'Escalation reason codes describe the dispute right the participant exercises.',
         ],
         [
           '106-key-exchange.md',
@@ -141,63 +141,63 @@ interface Task {
 
 const TASKS: Task[] = [
   {
-    q: 'interchange fee rates program tier',
-    expectDoc: 'acme/acquiring/pos-manual',
+    q: 'sync window rates program tier',
+    expectDoc: 'org-a/manuals/terminal-guide',
     expectChapter: '001-fees.md',
   },
   {
     q: '0420 reversal advice message structure',
-    expectDoc: 'acme/acquiring/pos-manual',
+    expectDoc: 'org-a/manuals/terminal-guide',
     expectChapter: '002-reversal-0420.md',
   },
   {
     q: 'response code 05 do not honor',
-    expectDoc: 'acme/acquiring/pos-manual',
+    expectDoc: 'org-a/manuals/terminal-guide',
     expectChapter: '003-response-codes.md',
   },
   {
-    q: 'TCR transaction clearing record',
-    expectDoc: 'acme/acquiring/pos-manual',
-    expectChapter: '004-clearing-tcr.md',
+    q: 'TCR transaction session-b record',
+    expectDoc: 'org-a/manuals/terminal-guide',
+    expectChapter: '004-session-b-tcr.md',
   },
   {
-    q: 'stand-in processing triggers issuer unreachable',
-    expectDoc: 'acme/acquiring/pos-manual',
+    q: 'stand-in processing triggers consumer unreachable',
+    expectDoc: 'org-a/manuals/terminal-guide',
     expectChapter: '005-stand-in.md',
   },
   {
     q: 'PIN block encryption ZPK terminal',
-    expectDoc: 'acme/acquiring/pos-manual',
+    expectDoc: 'org-a/manuals/terminal-guide',
     expectChapter: '006-pin-block.md',
   },
   {
-    q: 'MCC 5411 grocery merchant category',
-    expectDoc: 'globex/switch/rules',
-    expectChapter: '101-mcc-list.md',
+    q: 'category code 5411 grocery category code',
+    expectDoc: 'org-b/specs/rules',
+    expectChapter: '101-category-codes.md',
   },
   {
     q: 'currency code 156 yuan renminbi',
-    expectDoc: 'globex/switch/rules',
+    expectDoc: 'org-b/specs/rules',
     expectChapter: '102-currency-codes.md',
   },
   {
-    q: 'PAR payment account reference token provisioning',
-    expectDoc: 'globex/switch/rules',
+    q: 'PAR payload account reference token provisioning',
+    expectDoc: 'org-b/specs/rules',
     expectChapter: '103-token-par.md',
   },
   {
-    q: 'settlement clearing flow interchange file',
-    expectDoc: 'globex/switch/rules',
+    q: 'settlement session-b flow sync file',
+    expectDoc: 'org-b/specs/rules',
     expectChapter: '104-settlement-flow.md',
   },
   {
-    q: 'chargeback reason codes dispute right',
-    expectDoc: 'globex/switch/rules',
-    expectChapter: '105-chargeback-reasons.md',
+    q: 'escalation reason codes dispute right',
+    expectDoc: 'org-b/specs/rules',
+    expectChapter: '105-escalation-reasons.md',
   },
   {
     q: 'ZMK ZPK key exchange HSM working keys',
-    expectDoc: 'globex/switch/rules',
+    expectDoc: 'org-b/specs/rules',
     expectChapter: '106-key-exchange.md',
   },
 ];

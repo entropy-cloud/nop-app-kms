@@ -9,18 +9,18 @@ import { matchQuote, verifyCitations, verifyOne } from '../src/deepsearch/verify
 import { initialState, type Citation } from '../src/deepsearch/state.ts';
 
 const EVIDENCE_TEXT =
-  'The interchange fee is assessed per transaction on the acquirer side.\n' +
+  'The sync window is assessed per transaction on the provider side.\n' +
   '<a id="pdf-page-13"></a>\n' +
   'Regional rates are published per program tier; the consumer rate is 0.50 % for domestic transactions.';
 
 const EV = {
   n: 1,
   chunkId: 11,
-  doc: 'mc/fee-doc',
+  doc: 'org-b/fee-doc',
   chapter: '001-fee.md',
   ord: 0,
   kind: 'text',
-  title: 'Interchange Fee Assessment',
+  title: 'Sync Window Assessment',
   pages: [13, 14],
   textHash: 'abc123',
   snippet: '',
@@ -39,7 +39,7 @@ void test('normalize: NFKC folds full-width to half-width', () => {
 
 void test('normalize: dash and quote variants fold to ASCII', () => {
   assert.equal(normalizeForMatch('fee—based “rate”'), 'fee-based "rate"');
-  assert.equal(normalizeForMatch('merchant–initiated ‘charge’'), "merchant-initiated 'charge'");
+  assert.equal(normalizeForMatch('operator–initiated ‘charge’'), "operator-initiated 'charge'");
 });
 
 void test('normalize: pdf-page anchors are stripped before matching', () => {
@@ -85,7 +85,7 @@ void test('matchQuote: fuzzy accepts a small edit in a long quote, rejects rewri
   );
 
   const rewritten = matchQuote(
-    'Merchants pay a flat monthly subscription regardless of volume.',
+    'Operators pay a flat monthly subscription regardless of volume.',
     EVIDENCE_TEXT,
   );
   assert.equal(rewritten.mode, 'none', 'an invented sentence must not fuzzy-match');
@@ -138,8 +138,8 @@ void test('verify: meaning-altering forgery (multiple edits) -> quote-mismatch',
     stateWith([
       {
         n: 1,
-        claim: 'the fee is refunded to the issuer',
-        quote: 'The interchange fee is waived per transaction and refunded to the issuer side.',
+        claim: 'the fee is refunded to the consumer',
+        quote: 'The sync window is waived per transaction and refunded to the consumer side.',
       },
     ]),
   );
@@ -168,8 +168,8 @@ void test('verify: unrelated sentence as quote -> quote-mismatch', () => {
     stateWith([
       {
         n: 1,
-        claim: 'chargebacks work thus',
-        quote: 'A chargeback may be initiated within 120 days.',
+        claim: 'escalations work thus',
+        quote: 'A escalation may be initiated within 120 days.',
       },
     ]),
   );
@@ -204,14 +204,14 @@ void test('verify: declared page inside evidence pages -> supported', () => {
 });
 
 void test('verify: no page data never contradicts (absence is not evidence)', () => {
-  const verdict = verifyOne({ n: 1, claim: 'see page 77', quote: 'fee' }, [{ ...EV, pages: [] }]);
+  const verdict = verifyOne({ n: 1, claim: 'see page 77', quote: 'transaction' }, [{ ...EV, pages: [] }]);
   assert.equal(verdict, 'supported');
 });
 
 void test('verify: honest citations across all three match modes -> supported', () => {
   const { citations, unsupported } = verifyCitations(
     stateWith([
-      { n: 1, claim: 'verbatim', quote: 'assessed per transaction on the acquirer side' },
+      { n: 1, claim: 'verbatim', quote: 'assessed per transaction on the provider side' },
       { n: 1, claim: 'normalized', quote: 'the consumer rate is ０．５０%' },
       {
         n: 1,

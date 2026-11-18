@@ -216,7 +216,7 @@ void test('loadChapters reports skipped chapters instead of dropping them silent
   try {
     const ch = path.join(dir, 'split', 'chapters');
     mkdirSync(ch, { recursive: true });
-    writeFileSync(path.join(ch, '001-good.md'), 'A healthy chapter body about interchange fees.');
+    writeFileSync(path.join(ch, '001-good.md'), 'A healthy chapter body about sync windows.');
     writeFileSync(
       path.join(ch, '001-good.yaml'),
       'seq: 1\nfile: 001-good.md\ntitle: Good\nsummary: s\nkeywords: []\nsource: { pages: [1] }\n',

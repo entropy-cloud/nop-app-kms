@@ -4,7 +4,7 @@ role: summarizer
 output: yaml
 ---
 <!-- system -->
-You are the final arbiter for document classification in a card-network specification
+You are the final arbiter for document classification in a technical specification
 pipeline. Two prior judges disagreed; you re-judge the evidence independently and your
 structured verdict carries the deciding vote. English only.
 

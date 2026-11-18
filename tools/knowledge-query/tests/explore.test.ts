@@ -15,18 +15,18 @@ async function startService(t: any) {
   t.after(() => {
     rmSync(root, { recursive: true, force: true });
   });
-  const doc = path.join(root, 'acme', 'acq', 'acme-elektronisch');
+  const doc = path.join(root, 'org-a', 'acq', 'org-a-elektronisch');
   const ch = path.join(doc, 'split', 'chapters');
   mkdirSync(ch, { recursive: true });
   writeFileSync(
     path.join(doc, 'state.yaml'),
-    'pipeline: analyzed-pipeline-v1\ntarget: acme/acq/acme-elektronisch\nstages:\n  S5-fidelity-review:\n    status: done\n',
+    'pipeline: analyzed-pipeline-v1\ntarget: org-a/acq/org-a-elektronisch\nstages:\n  S5-fidelity-review:\n    status: done\n',
   );
   writeFileSync(path.join(doc, 'classify.yaml'), 'doc-class: B\n');
   writeFileSync(path.join(ch, '001-intro.md'), 'The electronic acceptance overview.');
   writeFileSync(
     path.join(ch, '001-intro.yaml'),
-    'seq: 1\nfile: 001-intro.md\ntitle: Introduction\nsummary: e-acceptance intro\nkeywords: [acquiring]\nsource: { pages: [1, 2] }\n',
+    'seq: 1\nfile: 001-intro.md\ntitle: Introduction\nsummary: e-acceptance intro\nkeywords: [provider]\nsource: { pages: [1, 2] }\n',
   );
   writeFileSync(path.join(ch, '002-codes.md'), 'Decline code 05 means Do Not Honor.');
   writeFileSync(
@@ -87,13 +87,13 @@ void test('/docs: filterable document list with usage', async (t) => {
   assert.ok(r.body.usage.includes('/docs/{target}'), 'usage points at the next hop');
   assert.equal(r.body.total, 1);
   const d = r.body.docs[0];
-  assert.equal(d.target, 'acme/acq/acme-elektronisch');
-  assert.equal(d.org, 'acme');
+  assert.equal(d.target, 'org-a/acq/org-a-elektronisch');
+  assert.equal(d.org, 'org-a');
   assert.equal(d.class, 'B');
   assert.ok(d.chunks >= 2);
   // filters
-  assert.equal((await get(`${url}/docs?org=acme`)).body.total, 1);
-  assert.equal((await get(`${url}/docs?org=globex`)).body.total, 0);
+  assert.equal((await get(`${url}/docs?org=org-a`)).body.total, 1);
+  assert.equal((await get(`${url}/docs?org=org-b`)).body.total, 0);
   assert.equal((await get(`${url}/docs?class=B`)).body.total, 1);
   assert.equal((await get(`${url}/docs?class=D`)).body.total, 0);
   assert.equal((await get(`${url}/docs?q=elektron`)).body.total, 1);
@@ -106,10 +106,10 @@ void test('/docs: filterable document list with usage', async (t) => {
 
 void test('/docs/{target}: chapter map with titles and summaries, path form', async (t) => {
   const { url } = await startService(t);
-  const r = await get(`${url}/docs/acme/acq/acme-elektronisch`);
+  const r = await get(`${url}/docs/org-a/acq/org-a-elektronisch`);
   assert.equal(r.status, 200);
   assert.ok(r.body.usage.includes('/chapter'), 'usage points at full-text fetch');
-  assert.equal(r.body.doc, 'acme/acq/acme-elektronisch');
+  assert.equal(r.body.doc, 'org-a/acq/org-a-elektronisch');
   assert.equal(r.body.chapter_count, 2);
   const intro = r.body.chapters.find((c: any) => c.file === '001-intro.md');
   assert.equal(intro.title, 'Introduction');
@@ -120,7 +120,7 @@ void test('/docs/{target}: chapter map with titles and summaries, path form', as
   assert.equal(codes.title, 'Response Codes');
   // the full exploration loop: map -> chapter text
   const ch = await get(
-    `${url}/chapter?doc=${encodeURIComponent('acme/acq/acme-elektronisch')}&file=002-codes.md`,
+    `${url}/chapter?doc=${encodeURIComponent('org-a/acq/org-a-elektronisch')}&file=002-codes.md`,
   );
   assert.equal(ch.status, 200);
   assert.ok(ch.body.usage.includes('/docs/'), 'chapter usage points back at the map');
@@ -129,6 +129,6 @@ void test('/docs/{target}: chapter map with titles and summaries, path form', as
 
 void test('/docs: 404 for unknown doc, /docs list works without index-only docs', async (t) => {
   const { url } = await startService(t);
-  const r = await get(`${url}/docs/acme/nope`);
+  const r = await get(`${url}/docs/org-a/nope`);
   assert.equal(r.status, 404);
 });

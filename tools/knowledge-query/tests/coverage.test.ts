@@ -123,7 +123,7 @@ void test('engine run: gaps appear only for aspects whose queries retrieved noth
     },
   };
   const { state } = await runDeepsearch(
-    { question: 'interchange fee' },
+    { question: 'sync window' },
     {
       store,
       embedder: null,

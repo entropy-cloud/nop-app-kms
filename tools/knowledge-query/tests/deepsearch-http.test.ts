@@ -18,21 +18,21 @@ function buildFixture(t: any) {
   t.after(() => {
     rmSync(root, { recursive: true, force: true });
   });
-  const doc = path.join(root, 'mc', 'fee-doc');
+  const doc = path.join(root, 'org-b', 'fee-doc');
   const ch = path.join(doc, 'split', 'chapters');
   mkdirSync(ch, { recursive: true });
   writeFileSync(
     path.join(doc, 'state.yaml'),
-    'pipeline: analyzed-pipeline-v1\ntarget: mc/fee-doc\nstages:\n  S5-fidelity-review:\n    status: done\n',
+    'pipeline: analyzed-pipeline-v1\ntarget: org-b/fee-doc\nstages:\n  S5-fidelity-review:\n    status: done\n',
   );
   writeFileSync(path.join(doc, 'classify.yaml'), 'doc-class: B\n');
   writeFileSync(
     path.join(ch, '001-fee.md'),
-    'The interchange fee is assessed per transaction on the acquirer side.',
+    'The sync window is assessed per transaction on the provider side.',
   );
   writeFileSync(
     path.join(ch, '001-fee.yaml'),
-    'seq: 1\nfile: 001-fee.md\ntitle: Interchange Fee Assessment\nsummary: per transaction\nkeywords: [interchange]\nsource: { pages: [4] }\n',
+    'seq: 1\nfile: 001-fee.md\ntitle: Sync Window Assessment\nsummary: per transaction\nkeywords: [sync]\nsource: { pages: [4] }\n',
   );
   const cfgPath = path.join(root, 'config.yaml');
   writeFileSync(
@@ -87,12 +87,12 @@ const call = async (url: string, method: string) => {
 
 // A mock LLM whose synthesis always cites the first evidence entry with a verbatim quote.
 const MOCK_LLM_ANSWER = {
-  answer: 'The interchange fee is assessed per transaction [1].',
+  answer: 'The sync window is assessed per transaction [1].',
   citations: [
     {
       n: 1,
       claim: 'assessed per transaction',
-      quote: 'assessed per transaction on the acquirer side',
+      quote: 'assessed per transaction on the provider side',
     },
   ],
 };
@@ -103,7 +103,7 @@ void test('deepsearch disabled (default): every deepsearch route is a 404 with r
   const { root, cfgPath } = buildFixture(t);
   const { url, state } = await startService(t, root, cfgPath);
   assert.equal(state.deepsearch.enabled, false);
-  const synced = await postJson(`${url}/deepsearch`, { q: 'interchange fee' });
+  const synced = await postJson(`${url}/deepsearch`, { q: 'sync window' });
   assert.equal(synced.status, 404);
   assert.equal(synced.body.reason, 'disabled');
   for (const [method, p] of [
@@ -151,7 +151,7 @@ void test('enabled but boot probe fails -> 404 with llm-unavailable@boot reason'
   assert.equal(state.deepsearch.enabled, true);
   assert.equal(state.deepsearch.available, false);
   assert.match(state.deepsearch.reason!, /llm-unavailable@boot/);
-  const r = await postJson(`${url}/deepsearch`, { q: 'interchange fee' });
+  const r = await postJson(`${url}/deepsearch`, { q: 'sync window' });
   assert.equal(r.status, 404);
   assert.match(r.body.reason, /llm-unavailable@boot/);
 });
@@ -167,12 +167,12 @@ void test('enabled + available: POST /deepsearch runs the configured engine end 
       action: 'more',
       covered: ['a1'],
       missing: ['a2'],
-      next_queries: [{ aspect: 'a2', q: 'interchange fee transaction' }],
+      next_queries: [{ aspect: 'a2', q: 'sync window transaction' }],
     }),
-    refine: JSON.stringify({ queries: [{ aspect: 'a2', q: 'interchange fee transaction' }] }),
+    refine: JSON.stringify({ queries: [{ aspect: 'a2', q: 'sync window transaction' }] }),
     synthesize: JSON.stringify(GOOD_SYNTHESIS),
   });
-  const r = await postJson(`${url}/deepsearch`, { q: 'interchange fee' });
+  const r = await postJson(`${url}/deepsearch`, { q: 'sync window' });
   assert.equal(r.status, 200);
   assert.equal(
     r.body.deepsearch.engine,
@@ -183,7 +183,7 @@ void test('enabled + available: POST /deepsearch runs the configured engine end 
   assert.equal(r.body.stats.stopReason, 'enough');
   assert.equal(r.body.unsupported.length, 0);
   assert.ok(Array.isArray(r.body.evidence) && r.body.evidence.length >= 1);
-  assert.equal(r.body.evidence[0].doc, 'mc/fee-doc');
+  assert.equal(r.body.evidence[0].doc, 'org-b/fee-doc');
 });
 
 void test('request validation: empty q / bad filter / clarify on sync / unknown option', async (t) => {
@@ -203,7 +203,7 @@ void test('request validation: empty q / bad filter / clarify on sync / unknown 
       }),
   };
   assert.equal((await postJson(`${url}/deepsearch`, {})).status, 400);
-  assert.equal((await postJson(`${url}/deepsearch`, { q: 'x', filter: 'org=mc' })).status, 400);
+  assert.equal((await postJson(`${url}/deepsearch`, { q: 'x', filter: 'org=org-b' })).status, 400);
   const clarify = await postJson(`${url}/deepsearch`, { q: 'x', options: { clarify: true } });
   assert.equal(clarify.status, 400);
   assert.match(clarify.body.error, /job mode/);
@@ -221,12 +221,12 @@ void test('job mode admits through the gate (202 queued); done-job resume is a 4
       action: 'more',
       covered: ['a1'],
       missing: ['a2'],
-      next_queries: [{ aspect: 'a2', q: 'interchange fee transaction' }],
+      next_queries: [{ aspect: 'a2', q: 'sync window transaction' }],
     }),
-    refine: JSON.stringify({ queries: [{ aspect: 'a2', q: 'interchange fee transaction' }] }),
+    refine: JSON.stringify({ queries: [{ aspect: 'a2', q: 'sync window transaction' }] }),
     synthesize: JSON.stringify(GOOD_SYNTHESIS),
   });
-  const r = await postJson(`${url}/deepsearch/jobs`, { q: 'interchange fee' });
+  const r = await postJson(`${url}/deepsearch/jobs`, { q: 'sync window' });
   assert.equal(r.status, 202);
   assert.equal(r.body.status, 'queued');
   // a done job's resume is a 409 (only clarify-parked or interrupted jobs accept it)

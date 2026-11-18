@@ -68,7 +68,7 @@ async function runBoth(t: any, { maxRounds }: { maxRounds?: number } = {}) {
   assert.equal(await preloadLanggraph(), true, 'langgraph optional dep expected in dev env');
   const config = await fixtureConfig(maxRounds ? { budget: { 'max-rounds': maxRounds } } : {});
   const sequentialState = await runSequential(
-    { question: 'interchange fee assessment and settlement' },
+    { question: 'sync window assessment and settlement' },
     {
       store: fixtureStore(t),
       embedder: null,
@@ -77,7 +77,7 @@ async function runBoth(t: any, { maxRounds }: { maxRounds?: number } = {}) {
     },
   );
   const langgraphState = await runLanggraph(
-    { question: 'interchange fee assessment and settlement' },
+    { question: 'sync window assessment and settlement' },
     {
       store: fixtureStore(t),
       embedder: null,
@@ -103,20 +103,20 @@ void test('engines agree state-for-state on a refine round', async (t) => {
   const spec = {
     plan: JSON.stringify({
       aspects: [
-        { id: 'a1', text: 'interchange fee assessment' },
+        { id: 'a1', text: 'sync window assessment' },
         { id: 'a2', text: 'wallet lifecycle' },
       ],
       queries: [
-        { aspect: 'a1', q: 'interchange fee assessment' },
+        { aspect: 'a1', q: 'sync window assessment' },
         { aspect: 'a2', q: 'zzqqxx yywvvv' },
       ],
     }),
     assess: JSON.stringify(ASSESS_MORE),
-    refine: JSON.stringify({ queries: [{ aspect: 'a2', q: 'settlement clearing cycle' }] }),
+    refine: JSON.stringify({ queries: [{ aspect: 'a2', q: 'settlement session-b cycle' }] }),
     synthesize: JSON.stringify(GOOD_SYNTHESIS),
   };
   const sequentialState = await runSequential(
-    { question: 'interchange fee' },
+    { question: 'sync window' },
     {
       store: fixtureStore(t),
       embedder: null,
@@ -125,7 +125,7 @@ void test('engines agree state-for-state on a refine round', async (t) => {
     },
   );
   const langgraphState = await runLanggraph(
-    { question: 'interchange fee' },
+    { question: 'sync window' },
     {
       store: fixtureStore(t),
       embedder: null,
@@ -199,7 +199,7 @@ void test('engine dispatch: langgraph runs the real StateGraph and names itself'
   const config = await fixtureConfig();
   config.deepsearch.engine = 'langgraph';
   const { state, engine } = await runDeepsearch(
-    { question: 'interchange fee' },
+    { question: 'sync window' },
     {
       store: fixtureStore(t),
       embedder: null,
@@ -217,7 +217,7 @@ void test('engine dispatch: unknown engines fall back to sequential naming', asy
   const config = await fixtureConfig();
   (config.deepsearch as unknown as Record<string, unknown>).engine = 'mystery';
   const { engine } = await runDeepsearch(
-    { question: 'interchange fee' },
+    { question: 'sync window' },
     {
       store: fixtureStore(t),
       embedder: null,
@@ -234,11 +234,11 @@ void test('understand contract parses normalized question + bounded terms', asyn
   const { parseUnderstand, ContractError } = await import('../src/deepsearch/contracts.ts');
   const ok = parseUnderstand(
     JSON.stringify({
-      normalized: 'interchange fee schedule',
+      normalized: 'sync window schedule',
       terms: [{ surface: 'IRF', canonical: 'IRF', kind: 'acronym' }],
     }),
   );
-  assert.equal(ok.normalized, 'interchange fee schedule');
+  assert.equal(ok.normalized, 'sync window schedule');
   assert.equal(ok.terms[0].kind, 'acronym');
   assert.throws(() => parseUnderstand(JSON.stringify({ normalized: '' })), ContractError);
   assert.throws(

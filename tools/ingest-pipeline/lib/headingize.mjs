@@ -9,7 +9,7 @@
 
 const ANCHOR_RE = /<a id="pdf-page-(\d+)"><\/a>/;
 // 目录条目：标题 + dot-leader（. . . .）或 ≥2 空格 + 尾部页码。
-// 页码三种形态：物理页 `123`，逻辑页 `3-1`（章-页，Amex AEGNS 等规范常用；物理页号未知），
+// 页码三种形态：物理页 `123`，逻辑页 `3-1`（章-页，部分规范常用；物理页号未知），
 // 中文汇编卷逻辑页 `附件一-1`（FISC 概要设计规格书：附件以自身页码编排）。
 // 行尾容忍 `\r`：pdftotext 在部分手册(generic manuals)中把 CRLF 的 `\r` 留在行内，
 // 若 `$` 前不吸收它，全部目录条目都会失配 → headingize 退化为 100% 页顶兜底，
@@ -24,7 +24,7 @@ const SOURCE_HEADING_LIKE_RE = /^#{1,6}\s+\S/;
 
 function cleanTitle(raw) {
   // 目录尾部点线页码（"Title....16"）是页码引用不是标题成分：TOC_ENTRY_RE 已剥行尾
-  // 页码，但折叠行/兜底路径仍可能带着它进来（jcb apple-pay Batch-Interface-Guide
+  // 页码，但折叠行/兜底路径仍可能带着它进来（某批量接口指南实例
   // 空壳章实例）。先剥 "....NN" 再走既有尾部清理。
   return String(raw).replace(/\.{3,}[ \t]*\d{1,4}[ \t]*$/, '').replace(/[\s.·…]+$/, '').replace(/\s+/g, ' ').trim();
 }
@@ -35,7 +35,7 @@ const INNER_TOC_REF_RE = /[.]{2,}[ \t]*([A-Za-z]?\d{1,4}(?:-[A-Za-z]?\d{1,4}[A-Z
 // 用行尾点线页码定位尾部条目，头部交给 splitMergedTocLine。
 const LINE_TOC_TAIL_RE = /[.]{2,}[ \t]*([A-Za-z]?\d{1,4}(?:-[A-Za-z]?\d{1,4}[A-Za-z]?)?)[ \t]*\r?$/;
 
-// pdftotext 把折行/多列目录条目并成一条物理行（jcb apple-pay Batch-Interface-Guide
+// pdftotext 把折行/多列目录条目并成一条物理行（某批量接口指南实例
 // 目录 p16："4.2 FILE DIRECTORY....16 4.2.1 File Directory....16 4.2.2 File Name....16"），
 // TOC_ENTRY_RE 整行只匹配出一条目，title 内嵌点线页码 → 正文反查必然失配 → 页顶兜底
 // 用原始 TOC 行当标题，切出空壳章。此处在匹配成功后按内嵌点线页码二次切分，恢复成
@@ -253,7 +253,7 @@ export function headingize(md, opts = {}) {
       // 折叠行二次切分先行：一条物理行携带多个点线页码条目时，逐条目展开后再走
       // 单条目管线。入口有二：(a) TOC_ENTRY_RE 整行命中但 title 内嵌条目；
       // (b) 折叠行超长（>140 标题上限）导致 TOC_ENTRY_RE 整行失配——此时按
-      // "行尾点线页码" 锚切分（jcb apple-pay 2.2/3.1 折叠行实例，整行 ~190 字符）。
+      // "行尾点线页码" 锚切分（某指南 2.2/3.1 折叠行实例，整行 ~190 字符）。
       const raw = lines[i];
       const m = raw.match(TOC_ENTRY_RE);
       const tail = m ? null : raw.match(LINE_TOC_TAIL_RE);

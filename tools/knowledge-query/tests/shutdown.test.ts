@@ -23,21 +23,21 @@ async function startServe(t: any, env: Record<string, string> = {}) {
   t.after(() => {
     rmSync(root, { recursive: true, force: true });
   });
-  const doc = path.join(root, 'mc', 'fee-doc');
+  const doc = path.join(root, 'org-b', 'fee-doc');
   const ch = path.join(doc, 'split', 'chapters');
   mkdirSync(ch, { recursive: true });
   writeFileSync(
     path.join(doc, 'state.yaml'),
-    'pipeline: analyzed-pipeline-v1\ntarget: mc/fee-doc\nstages:\n  S5-fidelity-review:\n    status: done\n',
+    'pipeline: analyzed-pipeline-v1\ntarget: org-b/fee-doc\nstages:\n  S5-fidelity-review:\n    status: done\n',
   );
   writeFileSync(path.join(doc, 'classify.yaml'), 'doc-class: B\n');
   writeFileSync(
     path.join(ch, '001-fee.md'),
-    'The interchange fee table lists rates per program tier.',
+    'The sync window table lists rates per program tier.',
   );
   writeFileSync(
     path.join(ch, '001-fee.yaml'),
-    'seq: 1\nfile: 001-fee.md\ntitle: Interchange Fee Table\nsummary: fee rates\nkeywords: [fee]\nsource: { pages: [4] }\n',
+    'seq: 1\nfile: 001-fee.md\ntitle: Sync Window Table\nsummary: fee rates\nkeywords: [fee]\nsource: { pages: [4] }\n',
   );
   const cfgPath = path.join(root, 'config.yaml');
   writeFileSync(
@@ -104,7 +104,7 @@ void test('SIGTERM drains and exits 0; KQS_LOG_DIR gets the daily rotating file'
 void test('drain: an in-flight request finishes before the process exits', async (t) => {
   const { proc, url } = await startServe(t);
   // fire a search and IMMEDIATELY signal: the drain cap must let the response land
-  const response = fetch(`${url}/search?q=${encodeURIComponent('interchange fee')}&limit=1`);
+  const response = fetch(`${url}/search?q=${encodeURIComponent('sync window')}&limit=1`);
   await new Promise((r) => setTimeout(r, 50));
   const done = new Promise<number>((resolve) =>
     proc.on('exit', (code) => {
