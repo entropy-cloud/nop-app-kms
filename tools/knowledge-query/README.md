@@ -52,7 +52,10 @@ again.
 ## Console
 
 `http://127.0.0.1:<port>/` serves the console — a thin client over the REST surface
-(no framework, no build step).
+(no framework, no build step). The console is strictly read-only: it exposes no cache
+refresh, rebuild, or any other mutation action. Index maintenance is a CLI concern
+(`index.ts` / `scripts/kqs-ctl.mjs`); the `POST/DELETE /admin/reindex` endpoints exist
+for that path, not for the page.
 
 **Statistics** — Index health (documents / chunks / vectors / index size), vector
 coverage with a meter, freshness (stale + orphan docs, last indexed), corpus distribution

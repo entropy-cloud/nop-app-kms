@@ -1,6 +1,7 @@
-// src/components/status-bar.jsx — header: service/vector pills, theme toggle, rebuild.
+// src/components/status-bar.jsx — header: service/vector pills, theme toggle.
+// The console is read-only: no mutation actions are exposed here.
 
-import { Moon, Sun, RefreshCw } from 'lucide-react';
+import { Moon, Sun } from 'lucide-react';
 
 export default function StatusBar({
   healthOk,
@@ -9,14 +10,12 @@ export default function StatusBar({
   vectorsMissing,
   dark,
   onToggleTheme,
-  onRebuild,
-  rebuilding,
 }) {
   return (
     <header>
       <div className="brand">
         <h1>knowledge-query</h1>
-        <span className="sub">Retrieval console</span>
+        <span className="sub">Retrieval console (read-only)</span>
       </div>
       <div className="spacer" />
       <span className={`pill ${healthOk ? 'ok' : 'bad'}`}>
@@ -39,15 +38,6 @@ export default function StatusBar({
           <Moon size={14} strokeWidth={2.2} aria-hidden />
         )}
         {dark ? 'Light' : 'Dark'}
-      </button>
-      <button
-        className="btn primary"
-        type="button"
-        onClick={onRebuild}
-        disabled={rebuilding}
-        title="Rebuild the index (incremental)"
-      >
-        <RefreshCw size={14} strokeWidth={2.2} aria-hidden /> Rebuild index
       </button>
     </header>
   );

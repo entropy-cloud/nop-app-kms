@@ -13,7 +13,6 @@ import Playground, { buildRequest, EXAMPLES } from './components/playground.jsx'
 import HitCard from './components/hit-card.jsx';
 import DocPanel from './components/doc-panel.jsx';
 import BaselinePanel from './components/baseline-panel.jsx';
-import IndexMaintenance from './components/index-maintenance.jsx';
 
 const DEFAULT_PARAMS = {
   q: '',
@@ -196,10 +195,6 @@ function App() {
         vectorsMissing={cov.pct != null && cov.pct < 100 ? cov.pending : 0}
         dark={dark}
         onToggleTheme={() => setDark((v) => !v)}
-        onRebuild={() =>
-          document.getElementById('maintenance-card')?.scrollIntoView({ behavior: 'smooth' })
-        }
-        rebuilding={false}
       />
       <div className="app-grid">
         <aside className="side">
@@ -396,10 +391,6 @@ function App() {
           ) : null}
 
           <BaselinePanel searchRunner={runWith} />
-
-          <div id="maintenance-card">
-            <IndexMaintenance onDone={refresh} />
-          </div>
         </main>
       </div>
     </>

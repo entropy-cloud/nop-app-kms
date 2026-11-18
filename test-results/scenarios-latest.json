@@ -1,6 +1,6 @@
 {
- "generated_at": "2026-11-18T10:50:26.274Z",
- "base": "http://127.0.0.1:60139",
+ "generated_at": "2026-11-18T11:26:51.872Z",
+ "base": "http://127.0.0.1:61766",
  "index_snapshot": 1699999999,
  "filters": {
   "mode": "all",
@@ -36,7 +36,7 @@
    "mode": "deepsearch",
    "pass": false,
    "http_status": 200,
-   "ms": 1,
+   "ms": 2,
    "quality": {
     "unsupported": 0,
     "claims": null,
@@ -70,12 +70,12 @@
    "mode": "search",
    "pass": false,
    "http_status": 200,
-   "ms": 31,
+   "ms": 36,
    "quality": null,
    "failures": [
     {
      "check": "max_p95_ms",
-     "detail": "31ms > 1ms envelope"
+     "detail": "36ms > 1ms envelope"
     }
    ]
   }
