@@ -37,6 +37,7 @@ This `docs/` tree is the durable memory and routing surface for `nop-app-kms`.
 | Pre-flight a non-trivial change hand-off | `docs/guides/change-handoff-checklist.md` |
 | Clarify a fuzzy requirement | `.agents/skills/nop-grillme/SKILL.md` |
 | Read raw external inputs (on demand) | create `docs/input/` per `docs/guides/doc-organization.md` |
+| Read reference-project research reports | `docs/references/README.md` |
 | Review tradeoffs or open investigations | `docs/analysis/README.md` |
 | Review recent implementation history | `docs/logs/index.md` |
 | Look up a past subtle regression | `docs/bugs/` (guide: `docs/guides/bug-fix-note.md`) |
@@ -71,7 +72,7 @@ Default skeleton:
 - `docs/logs/` - dated implementation memory
 - `docs/skills/common/` (+ your shelf) - reusable prompts and playbooks
 
-On-demand (see `docs/guides/doc-organization.md`): `docs/discussions/`, `docs/input/`, `docs/testing/`, `docs/references/`, `docs/retrospectives/`, `docs/examples/`, `docs/archive/`.
+On-demand (see `docs/guides/doc-organization.md`): `docs/discussions/`, `docs/input/`, `docs/testing/`, `docs/references/` (reference-project research reports; created for the knowledge-query platform design), `docs/retrospectives/`, `docs/examples/`, `docs/archive/`.
 
 ## Core Principle
 

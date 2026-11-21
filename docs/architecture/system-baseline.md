@@ -6,9 +6,9 @@ Record the current supported implementation baseline for `nop-app-kms`.
 
 ## Current Baseline
 
-- Runtime shape: two standalone Node.js ESM packages under `tools/`, no server framework; the query service embeds its own HTTP listener
-- Backend stack: Node.js >= 25; ingest pipeline orchestrates stages via LangGraph (with a dependency-free sequential fallback); query service is TypeScript run natively (type stripping)
-- Frontend stack: none yet; the query service ships a minimal operator console under `tools/knowledge-query/web/`
+- Runtime shape: two standalone Node.js ESM packages under `tools/`, installed and orchestrated with pnpm; no server framework; the query service embeds its own HTTP listener
+- Backend stack: first version is TypeScript on Node.js >= 25; ingest pipeline orchestrates stages via LangGraph (with a dependency-free sequential fallback); query service is TypeScript run natively (type stripping). A later version will move the server to Java; REST/MCP wire contracts and provider seams must remain language-neutral.
+- Frontend stack: React 19 + Vite + TypeScript console under `tools/knowledge-query/web/`, aligned with the `nop-chaos-flux` baseline (`~/app/nop-chaos-flux`): pnpm workspace, React 19 as the only supported React version, and clear separation between framework-independent query logic and the React rendering host.
 - State management approach: file-first — each document's `analyzed/<target>/state.yaml` is the sole state authority; stages are resumable from it. No central database
 - Data access approach: local filesystem + SQLite (FTS5 + vector tables) inside the query service's disposable `index-data/`
 - Testing stack: `node --test` in both packages; fixtures generated programmatically (no binary fixtures)
@@ -35,6 +35,7 @@ The product design targets five layers. L1-L2 are implemented today; L3-L5 are t
 - The retrieval service gates on S5 completion of a workdir; it never mutates corpus files
 - Human-authored layers (planned wiki entries) must be deltas over machine artifacts, never in-place edits of generated files
 - Every stage must be resumable: a crashed run continues from `state.yaml`, never restarts the document
+- The consumption layer's owned design is `docs/architecture/knowledge-query.md`; the current single-corpus service is its first provider implementation, and introducing seams must not change the golden wire contract
 
 ## Forbidden Shortcuts
 

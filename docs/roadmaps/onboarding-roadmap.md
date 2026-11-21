@@ -37,10 +37,23 @@
 - [ ] WI17 MCP tool surface hardening + RAG endpoint against nop-style platform consumers
 - [ ] WI18 operator dashboard: ingest task board, halt arbitration queue
 
+### M6 — Knowledge Query Platform
+
+- [ ] WI19 library registry + storage seams (Owner: `docs/architecture/knowledge-query.md`; Deliverable: `StorageProvider` / `CorpusLayout` interfaces + first registry; deps: M1)
+- [ ] WI20 virtual filesystem storage provider (Owner: `docs/architecture/knowledge-query.md`; Deliverable: DB-backed blob provider + library registration path; deps: WI19)
+- [ ] WI21 pluggable query pipeline + option bundles (Owner: `docs/architecture/knowledge-query.md`; Deliverable: stage/channel/rerank seams + per-library/per-query precedence; deps: WI19)
+- [ ] WI22 pluggable AI analysis providers + decision-model channel (Owner: `docs/architecture/knowledge-query.md`; Deliverable: analysis provider seam + Jev-compatible evidence judge; deps: WI21)
+- [ ] WI23 explanation trace + console library/profile pickers (Owner: `docs/design/app-overview.md`; Deliverable: reader-visible trace and faceted library filters; deps: WI21)
+- [ ] WI24 migration gates: golden contract, baseline suite, schema version (Owner: `docs/architecture/knowledge-query.md`; Deliverable: phase-by-phase non-regression proof; deps: WI19, WI21)
+
+### M7 — Java Server (later version)
+
+- [ ] WI25 Java server migration design (Owner: `docs/architecture/knowledge-query.md`; Deliverable: language-neutral contract inventory + Java migration plan; deps: M6)
+
 ## Current Baseline
 
 - `tools/ingest-pipeline` green (106 tests); `tools/knowledge-query` green (typecheck + lint + tests, baseline suite skips until M2 WI10)
-- `docs/` owner docs current as of 2026-11-18
+- `docs/` owner docs current as of 2026-11-21; knowledge-query platform design owned in `docs/architecture/knowledge-query.md`, requirement in `docs/requirements/knowledge-query-platform.md`, reference evidence in `docs/references/`
 
 ## Framework / Platform Reuse
 

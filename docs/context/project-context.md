@@ -34,8 +34,8 @@ When facts conflict or it is unclear which doc is authoritative, read `docs/guid
 
 ## Current Technical Baseline
 
-- Frontend stack: none yet (web console assets ship inside `tools/knowledge-query/web/`)
-- Backend stack: Node.js ESM >= 25; `tools/ingest-pipeline` (LangGraph orchestrator, js-yaml, pdfjs-dist, MinerU CLI for S2 conversion, Python venv provisioned per machine) and `tools/knowledge-query` (TypeScript, SQLite FTS5 + vector dual-channel retrieval)
+- Frontend stack: React 19 + Vite + TypeScript console (`tools/knowledge-query/web/`), pnpm workspace tooling aligned with the `nop-chaos-flux` baseline (`~/app/nop-chaos-flux`); React 19 is the only supported React baseline
+- Backend stack: first version is TypeScript on Node.js ESM >= 25, installed and orchestrated with pnpm; `tools/ingest-pipeline` (LangGraph orchestrator, js-yaml, pdfjs-dist, MinerU CLI for S2 conversion, Python venv provisioned per machine) and `tools/knowledge-query` (TypeScript, SQLite FTS5 + vector dual-channel retrieval). A Java server implementation is the planned later version; contracts and provider seams stay language-neutral.
 - Database/model source: file-first — `analyzed/` workdirs are the sole state authority (`state.yaml` per document); the query index (`tools/knowledge-query/index-data/`) is disposable and rebuildable
 - AI models: OpenAI-compatible endpoints configured in each package's `config.*.yaml` (classifier / arbiter / vision / summarizer / namer roles)
 - Verification commands: see `## Verification` below
@@ -54,7 +54,7 @@ Replace every placeholder before implementation work starts.
 | Lint / static check       | `pnpm -C tools/knowledge-query run lint`       |
 | Unit tests                | `pnpm -C tools/ingest-pipeline test` + `pnpm -C tools/knowledge-query test` |
 | E2E / integration tests   | `tools/knowledge-query/tests/e2e.test.ts` in knowledge-query (same `pnpm test` run) |
-| Doc hygiene               | `node tools/check-doc-references.mjs && node tools/check-docs-garbled.mjs --scope docs` |
+| Doc hygiene               | `node tools/check-doc-references.mjs && node tools/check-doc-timeliness.mjs && node tools/check-docs-garbled.mjs` |
 
 ## Optional Layers Currently In Use
 

@@ -20,6 +20,12 @@ Track the stable feature map for the application.
 | Wiki collaboration layer (entries, review flow, versioning) | planned | roadmap M3 | human-authored deltas over machine artifacts |
 | Knowledge graph authoring (machine proposal -> human review) | planned | roadmap M4 | extends query-side graph |
 | RAG endpoint + MCP tool hardening | planned | roadmap M5 | |
+| Library registry + per-library options | owned | `docs/architecture/knowledge-query.md`, roadmap M6 | named libraries with storage provider, layout, profile, access |
+| StorageProvider + CorpusLayout seams | owned | `docs/architecture/knowledge-query.md`, roadmap M6 | filesystem first, virtual FS/DB later |
+| Pluggable query stages and channels | owned | `docs/architecture/knowledge-query.md`, roadmap M6 | FTS, vector, graph, decision-model channels; pluggable fusion/rerank |
+| Pluggable AI analysis providers | owned | `docs/architecture/knowledge-query.md`, roadmap M6 | deterministic, langgraph, sequential, decision-model, external |
+| Per-library / per-query option bundles | owned | `docs/architecture/knowledge-query.md`, roadmap M6 | request > library > bundle > global precedence |
+| Explanation trace and provenance viewer | owned | `docs/architecture/knowledge-query.md`, roadmap M6 | channel contributions, evidence trace, citations |
 
 ## Rule
 
