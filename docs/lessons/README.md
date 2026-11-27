@@ -11,3 +11,6 @@ Recommended filenames:
 - `03-plan-closure-claimed-too-early.md`
 
 When a bug, retrospective, or audit reveals a repeatable pattern, consider promoting it into `docs/lessons/`.
+
+- `01-shared-surface-writes-serialize-across-parallel-executors.md`
+- `02-cross-plan-counts-and-not-yet-implemented-operations.md`

@@ -6,3 +6,84 @@ terms:
     zh-Hans: "0100 信号"
     variants: ["0100"]
     category: message
+  # CL (IBM i 7.5 CL Programming and Reference, rm31 WI1/WI2 转换入库) — CL 关键词双语条目
+  - id: "cl-pgm"
+    en: "Program (PGM)"
+    zh-Hans: "CL 程序开始（PGM）"
+    variants: ["PGM"]
+    category: cl-command
+  - id: "cl-dcl"
+    en: "Declare CL Variable (DCL)"
+    zh-Hans: "声明 CL 变量（DCL）"
+    variants: ["DCL"]
+    category: cl-command
+  - id: "cl-chgvar"
+    en: "Change Variable (CHGVAR)"
+    zh-Hans: "修改变量（CHGVAR）"
+    variants: ["CHGVAR"]
+    category: cl-command
+  - id: "cl-rtvjoba"
+    en: "Retrieve Job Attributes (RTVJOBA)"
+    zh-Hans: "检索作业属性（RTVJOBA）"
+    variants: ["RTVJOBA"]
+    category: cl-command
+  - id: "cl-sbmjob"
+    en: "Submit Job (SBMJOB)"
+    zh-Hans: "提交作业（SBMJOB）"
+    variants: ["SBMJOB"]
+    category: cl-command
+  - id: "cl-monmsg"
+    en: "Monitor Message (MONMSG)"
+    zh-Hans: "监视消息（MONMSG）"
+    variants: ["MONMSG"]
+    category: cl-command
+  - id: "cl-sndpgmmsg"
+    en: "Send Program Message (SNDPGMMSG)"
+    zh-Hans: "发送程序消息（SNDPGMMSG）"
+    variants: ["SNDPGMMSG"]
+    category: cl-command
+  - id: "cl-rcvmsg"
+    en: "Receive Message (RCVMSG)"
+    zh-Hans: "接收消息（RCVMSG）"
+    variants: ["RCVMSG"]
+    category: cl-command
+  - id: "cl-if"
+    en: "If (IF)"
+    zh-Hans: "条件处理（IF）"
+    variants: ["IF"]
+    category: cl-command
+  - id: "cl-goto"
+    en: "Go To (GOTO)"
+    zh-Hans: "跳转（GOTO）"
+    variants: ["GOTO"]
+    category: cl-command
+  - id: "cl-do"
+    en: "Do (DO / DOWHILE / DOUNTIL / DOFOR)"
+    zh-Hans: "循环处理（DO/DOWHILE/DOUNTIL/DOFOR）"
+    variants: ["DO", "DOWHILE", "DOUNTIL", "DOFOR", "ENDDO"]
+    category: cl-command
+  - id: "cl-select"
+    en: "Select (SELECT / WHEN / OTHERWISE / ENDSELECT)"
+    zh-Hans: "多分支选择（SELECT/WHEN/OTHERWISE/ENDSELECT）"
+    variants: ["SELECT", "WHEN", "OTHERWISE", "ENDSELECT"]
+    category: cl-command
+  - id: "cl-endpgm"
+    en: "End Program (ENDPGM)"
+    zh-Hans: "CL 程序结束（ENDPGM）"
+    variants: ["ENDPGM"]
+    category: cl-command
+  - id: "cl-crtbndcl"
+    en: "Create Bound CL Program (CRTBNDCL)"
+    zh-Hans: "创建 ILE 绑定 CL 程序（CRTBNDCL）"
+    variants: ["CRTBNDCL"]
+    category: cl-command
+  - id: "cl-crtclpgm"
+    en: "Create CL Program (CRTCLPGM)"
+    zh-Hans: "创建 OPM CL 程序（CRTCLPGM）"
+    variants: ["CRTCLPGM"]
+    category: cl-command
+  - id: "cl-crtclmod"
+    en: "Create CL Module (CRTCLMOD)"
+    zh-Hans: "创建 CL 模块（CRTCLMOD）"
+    variants: ["CRTCLMOD"]
+    category: cl-command

@@ -13,5 +13,6 @@ A roadmap is a milestone index and a work-item status surface — the planning l
 | Roadmap | Scope |
 | --- | --- |
 | `onboarding-roadmap.md` | first-session orientation work items |
+| `kms-improvement-roadmap.md` | multi-subdomain registry and scoped indexes, front-door routing and visibility, evidence/claims, telemetry/cost per subdomain, cross-references |
 
 When adding a roadmap, create `docs/plans/<slug>/` in the same change and add the row here.

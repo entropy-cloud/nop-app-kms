@@ -9,6 +9,7 @@
 
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { createRequire } from 'node:module';
+import path from 'node:path';
 import { loadGlossary, normalizeKey, resolveGlossaryPath, understandQuery } from './glossary.ts';
 
 const require = createRequire(import.meta.url);
@@ -27,6 +28,8 @@ export interface GraphEdge {
   weight?: number;
   evidence?: string;
   confidence?: string;
+  /** optional library scope (WI15): untagged curated edges stay visible to all libraries */
+  library?: string;
 }
 
 export interface LoadedGraph {
@@ -67,18 +70,10 @@ export interface PathResult {
 
 const cache = new Map<string, { key: string; graph: LoadedGraph | null }>();
 
-export function loadFullGraph(file: string): LoadedGraph | null {
-  if (!file || !existsSync(file)) return null;
-  let st: { mtimeMs: number; size: number };
-  try {
-    st = statSync(file);
-  } catch {
-    return null;
-  }
-  const key = `${st.mtimeMs}:${st.size}`;
-  const hit = cache.get(file);
-  if (hit && hit.key === key) return hit.graph;
-  let graph: LoadedGraph | null = null;
+/** Shared YAML -> LoadedGraph parser. The curated loader keeps its strict behavior
+ *  (an edge whose endpoints are undeclared is dropped); the published loader synthesizes
+ *  section nodes so newly published cross-references are navigable immediately. */
+function readGraphFile(file: string, implicitNodes: boolean): LoadedGraph | null {
   try {
     const doc = yaml.load(readFileSync(file, 'utf8')) as { nodes?: unknown[]; edges?: unknown[] };
     const nodes = new Map<string, GraphNode>();
@@ -105,9 +100,16 @@ export function loadFullGraph(file: string): LoadedGraph | null {
         weight?: unknown;
         evidence?: unknown;
         confidence?: unknown;
+        library?: unknown;
       } | null;
       if (!e || typeof e.from !== 'string' || typeof e.to !== 'string') continue;
-      if (!nodes.has(e.from) || !nodes.has(e.to) || e.from === e.to) continue;
+      if (e.from === e.to) continue;
+      if (!nodes.has(e.from) || !nodes.has(e.to)) {
+        if (!implicitNodes) continue;
+        for (const id of [e.from, e.to]) {
+          if (!nodes.has(id)) nodes.set(id, { id, label: id, kind: 'section' });
+        }
+      }
       const edge: GraphEdge = {
         from: e.from,
         to: e.to,
@@ -115,16 +117,91 @@ export function loadFullGraph(file: string): LoadedGraph | null {
         ...(typeof e.weight === 'number' ? { weight: e.weight } : {}),
         ...(typeof e.evidence === 'string' ? { evidence: e.evidence } : {}),
         ...(typeof e.confidence === 'string' ? { confidence: e.confidence } : {}),
+        ...(typeof e.library === 'string' ? { library: e.library } : {}),
       };
       add(e.from, edge);
       add(e.to, { ...edge, from: e.to, to: e.from });
     }
-    graph = { file, nodes, adj };
+    return { file, nodes, adj };
   } catch {
-    graph = null;
+    return null;
   }
+}
+
+export function loadFullGraph(file: string): LoadedGraph | null {
+  if (!file || !existsSync(file)) return null;
+  let st: { mtimeMs: number; size: number };
+  try {
+    st = statSync(file);
+  } catch {
+    return null;
+  }
+  const key = `${st.mtimeMs}:${st.size}`;
+  const hit = cache.get(file);
+  if (hit && hit.key === key) return hit.graph;
+  const graph = readGraphFile(file, false);
   cache.set(file, { key, graph });
   return graph;
+}
+
+/** WI15: additional per-library publication source (never replaces the curated map). */
+export function loadPublishedGraph(libraryCorpusRoot: string): LoadedGraph | null {
+  if (!libraryCorpusRoot) return null;
+  const file = path.join(libraryCorpusRoot, 'graph-published.yaml');
+  if (!existsSync(file)) return null;
+  return readGraphFile(file, true);
+}
+
+/** Merge graphs without mutating the inputs. Edge identity includes the library tag so
+ *  the same curated edge is never duplicated by a publication. */
+export function mergeGraphs(...graphs: (LoadedGraph | null | undefined)[]): LoadedGraph | null {
+  const present = graphs.filter((g): g is LoadedGraph => !!g);
+  if (!present.length) return null;
+  const nodes = new Map<string, GraphNode>();
+  const adj = new Map<string, GraphEdge[]>();
+  const seen = new Map<string, GraphEdge>();
+  const add = (a: string, e: GraphEdge) => {
+    const list = adj.get(a) ?? [];
+    list.push(e);
+    adj.set(a, list);
+  };
+  for (const g of present) {
+    for (const [id, node] of g.nodes) if (!nodes.has(id)) nodes.set(id, node);
+  }
+  for (const g of present) {
+    for (const [id, edges] of g.adj) {
+      for (const e of edges) {
+        const key = [e.from, e.to, e.kind, e.library ?? '', e.evidence ?? ''].join('\u0000');
+        if (seen.has(key)) continue;
+        seen.set(key, e);
+        add(id, e);
+      }
+    }
+  }
+  return { file: present[0].file, nodes, adj };
+}
+
+/** Keep only edges visible to `library`: tagged with that library or untagged. */
+export function filterEdgesForLibrary(graph: LoadedGraph, library: string): LoadedGraph {
+  const adj = new Map<string, GraphEdge[]>();
+  for (const [id, edges] of graph.adj) {
+    const kept = edges.filter((e) => e.library === undefined || e.library === library);
+    if (kept.length) adj.set(id, kept);
+  }
+  return { file: graph.file, nodes: graph.nodes, adj };
+}
+
+/** Curated map + optional per-library publication, scoped to one library. When
+ *  `libraryCorpusRoot` is omitted this is a pure library filter over the curated map. */
+export function loadLibraryGraph(
+  graph: LoadedGraph | null,
+  library: string,
+  libraryCorpusRoot?: string | null,
+): LoadedGraph | null {
+  if (!graph) return null;
+  const published = libraryCorpusRoot ? loadPublishedGraph(libraryCorpusRoot) : null;
+  const merged = mergeGraphs(graph, published);
+  return merged ? filterEdgesForLibrary(merged, library) : null;
 }
 
 // test hook: reset the mtime-keyed cache
@@ -277,12 +354,13 @@ const QUERY_NODE_CAP = 3;
 function queryGraphContext(
   config: any,
   q: string,
+  graphOverride?: LoadedGraph | null,
 ): {
   graph: LoadedGraph;
   nodeIds: string[];
   norm: string;
 } | null {
-  const graph = loadConfigGraph(config);
+  const graph = graphOverride ?? loadConfigGraph(config);
   if (!graph) return null;
   const norm = normalizeKey(q);
   if (!norm) return null;
@@ -380,10 +458,15 @@ export function graphDigForQuery(
 // deepsearch graph seeds: the query's term nodes -> 1-hop structure neighbours (typed
 // edges) -> synthetic doc targets. The caller doc-filters the SAME query text against
 // each target; the min-evidence-score gate still applies.
-export function graphSeedDocs(config: any, q: string, cap = 2): string[] {
+export function graphSeedDocs(
+  config: any,
+  q: string,
+  cap = 2,
+  graphOverride?: LoadedGraph | null,
+): string[] {
   if (config?.deepsearch?.['graph-seeds'] === false) return [];
   if (!config?.domain?.structure?.enabled) return [];
-  const ctx = queryGraphContext(config, q);
+  const ctx = queryGraphContext(config, q, graphOverride);
   if (!ctx) return [];
   const out: string[] = [];
   for (const nodeId of ctx.nodeIds) {

@@ -30,10 +30,13 @@ Library Registry ────────→ Storage Providers (filesystem / vir
 
 - Runtime: Node.js ESM TypeScript, installed and orchestrated with pnpm; no server framework; the service embeds its HTTP listener.
 - Frontend: React 19 + Vite + TypeScript console, aligned with the `nop-chaos-flux` baseline (`~/app/nop-chaos-flux`): pnpm workspace, React 19 as the only supported React version, and framework-independent query logic with React as the rendering host. The alignment contract is recorded in `docs/references/chaos-flux-alignment.md`.
-- Index: SQLite (`index-data/kb.sqlite`) with FTS5, vector mapping tables, and index metadata; disposable and rebuildable.
+- Index: one SQLite index per registered subdomain (`index-data/<library>/kb.sqlite`, with the default library keeping `index-data/kb.sqlite`) with FTS5, vector mapping tables, and index metadata; disposable and rebuildable.
 - State authority: the registered storage provider (today the `analyzed/` workdir layout).
 - Deterministic judgment stays in the retrieval service; LLM and decision-model calls are explicit, budgeted, and degradable.
 - Versioning: the first server version is TypeScript; a later version uses Java. REST/MCP wire contracts, configuration schemas, and provider seams are language-neutral so the server can be replaced without changing clients.
+- Chunking: oversized chapters split preferentially on markdown headings, then blank lines, then sentences (zero-width boundary regexes preserve source bytes), then words/spaces, with a 10% overlap hard-split only as the last resort. Sub-section heading paths are carried in `breadcrumb` for reranking and embeddings.
+- Evaluation and observability: `tools/knowledge-query/src/metrics.ts` is a dependency-free metric registry (`hit_rate`/`mrr`/`precision`/`recall`/`ap`/`ndcg` + `answer_anchor_coverage`) exposed through `KnowledgeQueryApi__evaluate`. Canonical RPC emits W3C-compatible `traceId`/`spanId`/`traceparent` in the optional `debug` DTO and in structured logs, so a future Java implementation can emit the same trace context.
+- Extensions (owned by `docs/design/kms-improvement-design.md`): the opt-in `claim` chunk kind and the library-scoped `__claims` operation are delivered; `__lineage` remains planned. Graph proposals are published into the existing curated concept map with `graph.ts`-compatible DTOs; runtime telemetry outside the disposable index root is delivered. The thin `StorePort` seam described in Index Projection is in place.
 
 ## Library Registry
 
@@ -47,9 +50,14 @@ A **library** is a named, registered document collection. Each library record ca
 | `layout` | corpus layout plugin id |
 | `profile` | default query/analysis option profile |
 | `access` | reader scopes and library-visibility policy |
-| `index` | index state, last build, failures |
+| `index` | index file path plus optional build id (state and failures reported at query time) |
+| `features` | optional capability opt-ins: `claims` (boolean, default off) enables claim chunks and claim indexing for that library; `entryCondition` records the operator policy note (two manual versions or fact-level stale detection) justifying the opt-in |
 
-The registry is the routing authority for queries: a request names a library (or a set of libraries) and can never widen into another library's scope. Registry definitions start as versioned YAML; the database-backed registry is the migration target.
+`features.claims` is strictly opt-in: libraries that omit it keep text/image-text/structure/question-view chunks byte-identically. Enabling it without an `entryCondition` note logs a warning; the registry validates that only the two keys above are present.
+
+The registry is the routing authority for queries: a request names exactly one library and can never widen into another library's scope. This is a deliberate narrowing of the earlier 'set of libraries' wording; federation is deferred. Registry definitions start as versioned YAML; the database-backed registry is the migration target.
+
+`ServiceState.registry` is loaded from `config.libraries` (a versioned YAML path resolved against the package directory) or synthesized as the built-in single-library `default` registry. `ServiceState.storeFor(id)` returns the already-open `state.store` for the default library and lazily opens a read-only `Store` from the library's `index.path` for a named library, caching it and closing it at shutdown. Named libraries bind `index-data/<library>/kb.sqlite`; the default library deliberately keeps `config.index.root/kb.sqlite` (today `index-data/kb.sqlite`) to preserve the frozen index contract — the `index-data/<library>/kb.sqlite` rule applies to named libraries only. Store-touching canonical operations resolve `library` (absent means the registry default), search and hydrate from that store, and read chapter text from that library's corpus path. A registered library whose index file is absent reports `indexReady: false` from `__libraries` and yields `503 index-not-ready`; a request never falls back to the default store.
 
 ## Storage Abstraction
 
@@ -89,7 +97,7 @@ The query service never assumes a physical path layout. It reads through the pro
 
 ## Index Projection
 
-The SQLite index is a projection of one or more libraries. Core tables:
+Each subdomain owns one SQLite index, a projection of that library's documents. Core tables:
 
 | Table | Role |
 | --- | --- |
@@ -103,7 +111,13 @@ The SQLite index is a projection of one or more libraries. Core tables:
 
 Indexing walks each library through its provider and layout, applies the library's indexing options, and writes chunks in transactions. Incremental semantics stay hash-based: unchanged chunks cost zero; changed chunks are rewritten with embedding pending; vanished chunks are deleted. Full rebuilds build a temporary database and rename it into place.
 
-The schema gains a `library_id` discriminator and a `source_uri` on documents and chunks. A single-library deployment behaves exactly like today's service.
+The schema keeps a `library_id` discriminator and a `source_uri` on documents and chunks for forward compatibility. The first deployment binds one library per index file; cross-library federation is deferred.
+
+### Store Seam And Direct-SQL Gate
+
+`StorePort` (`tools/knowledge-query/src/store.ts`, re-exported from `tools/knowledge-query/src/types.ts`) is the language-neutral contract over one subdomain's index. It mirrors the full consumed surface of the concrete `Store`: document/meta CRUD, upsert and prefix drop, embedding pin/cache and coverage bookkeeping, vector attach/link/load, counts, and `transaction` / `exec` / `close`, plus the deprecated `db` escape hatch. `Store implements StorePort` with no behavior change. `ServiceState.store` and `ServiceState.storeFor()` stay typed to `Store` (callers use the concrete surface), and a typecheck-only assertion in `tools/knowledge-query/tests/store.test.ts` keeps the mirror honest. `db` is deliberately not `readonly`: that protects only the reference, not writes through the handle.
+
+A second storage backend is configured when any registry library declares `storage.provider` other than `filesystem`. `node scripts/check-store-seam.mjs` (opt-in `check:store-seam`, deliberately outside `check`) inventories every `.db.prepare` / `.db.exec` call site outside `tools/knowledge-query/src/store.ts`, grouped by file, against `tools/knowledge-query/scripts/baselines/store-seam-baseline.json`. While only the filesystem backend is configured it reports the inventory without failing. Once a second backend is configured it fails if call sites exceed the registered baseline, giving the migration a measurable target; `check:store-seam:update -- --reason "<decision>"` re-registers only through an explicit decision.
 
 ## Query Pipeline
 
@@ -171,11 +185,15 @@ Analysis jobs use a separate job database, journaling, replay safety, streaming,
 
 ## Surfaces
 
-- **REST `/v1`**: search, deep search, graph, chapter, document map, libraries, option bundles, explanation, and citation resolution. Old unversioned routes stay frozen byte-compatible; new fields live only under `/v1`.
-- **MCP**: `search`, `deepsearch`, `domain`, `chapter`, `stats`, plus library and explanation tools.
-- **Console**: faceted search, library and profile pickers, document reader, citation navigation, and explanation trace. Index mutation stays a CLI/admin concern.
+- **Canonical RPC**: `/r/{BizObj}__{method}` with an `ApiResponse` envelope and `@selection` field projection, defined in `docs/architecture/api-response-conventions.md`. This is the contract a future Java implementation must satisfy; no Java server exists in this repository. `__graphNeighbors`/`__graphPath` accept an optional `library`; when present the curated map is merged with `<libraryCorpusRoot>/graph-published.yaml` and filtered to `edge.library === library || edge.library == null`, so no cross-library edges leak.
+- **REST `/v1`**: search, deep search, graph, chapter, document map, libraries, option bundles, explanation, and citation resolution. Old unversioned routes stay frozen byte-compatible; new fields live only under `/v1`. Both are adapters over the canonical operations.
+- **MCP**: `search`, `deepsearch`, `domain`, `chapter`, `stats`, plus library and explanation tools. Each tool maps to a fixed `@selection` over a canonical operation.
+- **Answer synthesis**: `KnowledgeQueryApi__synthesize` turns retrieved evidence into one answer with `compact` / `refine` / `tree` modes, validates `[n]` citations against the evidence actually used, and exposes the evidence ledger through `@selection`. It is an opt-in LLM operation; deterministic search stays the default.
+- **Console**: faceted search, library and profile pickers, document reader, citation navigation, and explanation trace. Index mutation stays a CLI/admin concern. All console AJAX goes through the single `tools/knowledge-query/web/src/api.js` adapter (`jfetch` / `rpc`), which unwraps `ApiResponse`, attaches `@selection` and auth, and throws nop-style `KqsError`; no component calls `fetch` directly, so the Java cutover changes one adapter switch (`RPC_MODE=canonical`), not each component.
 
-The golden wire contract is pinned by `tools/knowledge-query/tests/golden.test.ts` and `tools/knowledge-query/tests/fixtures/golden-legacy.json`; regenerate only deliberately with `KQS_GOLDEN_UPDATE=1`.
+`SearchHitBean` carries optional structural attributes selected by `@selection`: identity/location, `textSnippet`, full `text`, full `chapterText`, AI metadata (`summary`, `keywords`), `neighbors`, image refs, typed graph, deepsearch evidence, and explanation fields. Downstream analysis requests `text` or `chapterText` explicitly; snippet-only clients keep the legacy payload. `@selection` never changes the search space, only the returned DTO graph.
+
+The golden wire contract is pinned by `tools/knowledge-query/tests/golden.test.ts` and `tools/knowledge-query/tests/fixtures/golden-legacy.json`; regenerate only deliberately with `KQS_GOLDEN_UPDATE=1`. Conformance for the Java migration compares `ApiResponse.data` of each canonical operation after applying `@selection`.
 
 ## Configuration
 

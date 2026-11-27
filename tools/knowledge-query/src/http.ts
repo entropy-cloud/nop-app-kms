@@ -6,13 +6,21 @@
 // is reloaded into this one on success (freshness walk caches 60s in-process).
 
 import { DatabaseSync } from 'node:sqlite';
-import { timingSafeEqual } from 'node:crypto';
+import { randomBytes, timingSafeEqual } from 'node:crypto';
 import { createServer } from 'node:http';
 import { spawn } from 'node:child_process';
-import { existsSync, statSync } from 'node:fs';
+import { existsSync, readFileSync, statSync } from 'node:fs';
 import { readFile as readFsFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import path from 'node:path';
+import { stderrLine } from './log.ts';
+import {
+  TelemetryStore,
+  tokensFromChars,
+  type TelemetryCost,
+  type TelemetryEvent,
+  type TelemetryOutcome,
+} from './telemetry.ts';
 import { fileURLToPath } from 'node:url';
 import { Store } from './store.ts';
 import { search, FilterError } from './search.ts';
@@ -27,6 +35,7 @@ import {
   graphNeighbors,
   graphPath,
   loadConfigGraph,
+  loadLibraryGraph,
   resolveNodeId,
   EDGE_KINDS,
   type LoadedGraph,
@@ -34,6 +43,13 @@ import {
 import { createEmbedder, probeEmbedder } from './embed.ts';
 import { CHUNK_KINDS } from './kinds.ts';
 import { walkDocs, readState, isS5Done } from './walk.ts';
+import {
+  chapterHashDiff,
+  compileStatus,
+  computeCompileInputs,
+  INPUT_NAMES,
+  type CompileInputs,
+} from './fingerprint.ts';
 import { apiCatalog, USAGE } from './api-catalog.ts';
 import { createLlmClient, probeLlm, type LlmClient } from './deepsearch/llm.ts';
 import { runDeepsearch as runDeepsearchEngine } from './deepsearch/engine.ts';
@@ -49,9 +65,27 @@ import {
   type DeepsearchRequestOptions,
 } from './deepsearch/presets.ts';
 import { buildGuidance, sendV1Error, classifyThrown, codeForStatus } from './v1.ts';
+import { synthesizeMessages } from './deepsearch/prompts.ts';
+import { evaluateRanking, answerAnchorCoverage, type RankedItem } from './metrics.ts';
 import { buildOpenApiDocument } from './openapi.ts';
 import { bearerFrom, corsHeadersFor, RateLimiter } from './auth.ts';
 import { createMcpHandler } from './mcp.ts';
+import { PACKAGE_ROOT } from './config.ts';
+import {
+  LibraryError,
+  checkVisibility,
+  corpusPathFor,
+  findLibrary,
+  indexPathFor,
+  loadRegistry,
+  recordApprovalWorkitem,
+  resolveLibraryArg,
+  visibleLibraries,
+  type LibraryRecord,
+} from './library.ts';
+import { decide, type DecisionProvider } from './router.ts';
+import { loadClaims, type ClaimRecord } from './claims.ts';
+import { resolveEvidenceUri } from './evidence.ts';
 
 const MAX_BODY_BYTES = 1024 * 1024;
 const WALK_CACHE_MS = 60_000;
@@ -72,6 +106,10 @@ export class ServiceState {
   declare root: string;
   declare log: (...m: string[]) => void;
   declare store: Store | null;
+  /** versioned library registry; the default library binds state.store */
+  declare registry: ReturnType<typeof loadRegistry>;
+  /** read-only handles for named libraries, opened lazily by storeFor() */
+  declare libraryStores: Map<string, Store>;
   declare embedder: any;
   declare embedding: {
     adapter: string;
@@ -112,6 +150,14 @@ export class ServiceState {
   // are counted here; /stats exposure lands with WI-O3. Capped so an unbounded header
   // value space cannot grow the map forever.
   declare scenarioHits: Map<string, number>;
+  /** append-only per-library event/cost ledgers (improvement design §6) */
+  declare telemetry: TelemetryStore;
+  /** identity/scopes resolved by the auth gate for the CURRENT request (WI8) */
+  declare authedIdentity: string | null;
+  declare authedScopes: string[];
+  declare authedDepartments: string[];
+  /** injectable WI7 decision provider; absent -> deterministic fallback */
+  declare routeDecider?: DecisionProvider | null;
 
   constructor({
     config,
@@ -134,6 +180,8 @@ export class ServiceState {
     this.root = root; // repo root (corpus resolution)
     this.log = log;
     this.store = store;
+    this.registry = loadRegistry(config, root, PACKAGE_ROOT);
+    this.libraryStores = new Map();
     this.embedder = embedder;
     this.embedding = {
       adapter: config?.embedding?.adapter || 'none',
@@ -174,6 +222,30 @@ export class ServiceState {
     this.jobDb = null; // opened by open() alongside the manager
     this.suspiciousEvidence = 0;
     this.scenarioHits = new Map();
+    this.telemetry = new TelemetryStore({ root: config?.telemetry?.root ?? null });
+    this.authedIdentity = null;
+    this.authedScopes = [];
+    this.authedDepartments = [];
+    this.routeDecider = null;
+  }
+
+  /** Read-only store bound to a library. The default library keeps this.store (the
+   *  frozen index path); a named library opens its own index once and caches the handle.
+   *  A missing index returns null — never the default store as a fallback. */
+  storeFor(id: string): Store | null {
+    const lib = findLibrary(this.registry, id);
+    if (!lib) return null;
+    if (lib.id === this.registry.defaultLibrary) return this.store;
+    const cached = this.libraryStores.get(lib.id);
+    if (cached) return cached;
+    const indexFile = indexPathFor(lib, PACKAGE_ROOT);
+    if (!existsSync(indexFile)) return null;
+    const store = openReadOnly(
+      indexFile,
+      String(this.config?.index?.['fts-tokenizer'] || 'trigram'),
+    );
+    this.libraryStores.set(lib.id, store);
+    return store;
   }
 
   noteScenario(id: string) {
@@ -297,7 +369,7 @@ export class ServiceState {
     if (this.jobManager) {
       this.jobManager.cancelAll();
     }
-    for (const db of [this.store, ...this.supersededStores]) {
+    for (const db of [this.store, ...this.supersededStores, ...this.libraryStores.values()]) {
       try {
         db?.close();
       } catch {
@@ -305,6 +377,7 @@ export class ServiceState {
       }
     }
     this.supersededStores = [];
+    this.libraryStores.clear();
     if (this.jobDb) {
       this.jobDb.close();
       this.jobDb = null; // idempotent close (tests close twice)
@@ -615,6 +688,1011 @@ function send(res: any, status: number, payload: any, headers: Record<string, st
     ...headers,
   });
   res.end(body);
+}
+
+// ---- canonical /r/{operationName} RPC (the Java-compatible wire contract) ----
+//
+// Legacy /search, /v1/*, MCP and the console adapter all project onto these operations.
+// One envelope (ApiResponse), one error taxonomy (nop ErrorCode names), one @selection
+// projector. Keeping it here avoids a circular import with parseSearchRequest / runDeepsearch.
+
+const RPC_ERRORS = Object.freeze({
+  invalidParameter: 'nop.err.kq.search.invalid-parameter',
+  invalidSelection: 'nop.err.kq.search.invalid-selection',
+  indexNotReady: 'nop.err.kq.index.not-ready',
+  authRequired: 'nop.err.kq.auth.required',
+  permissionDenied: 'nop.err.kq.auth.permission-denied',
+  notFound: 'nop.err.kq.doc.not-found',
+  llmUnavailable: 'nop.err.kq.analysis.llm-unavailable',
+  internal: 'nop.err.kq.internal',
+  routeMultiLibrary: 'nop.err.kq.route.multi-library',
+  policyDenied: 'nop.err.kq.policy.denied',
+  policyApprovalRequired: 'nop.err.kq.policy.approval-required',
+});
+
+function rpcHttpStatus(code: string): number {
+  if (
+    code === RPC_ERRORS.invalidParameter ||
+    code === RPC_ERRORS.invalidSelection ||
+    code === RPC_ERRORS.routeMultiLibrary
+  )
+    return 400;
+  if (code === RPC_ERRORS.authRequired) return 401;
+  if (
+    code === RPC_ERRORS.permissionDenied ||
+    code === RPC_ERRORS.policyDenied ||
+    code === RPC_ERRORS.policyApprovalRequired
+  )
+    return 403;
+  if (code === RPC_ERRORS.notFound) return 404;
+  if (code === RPC_ERRORS.indexNotReady || code === RPC_ERRORS.llmUnavailable) return 503;
+  return 500;
+}
+
+class RpcError extends Error {
+  code: string;
+  detail?: unknown;
+  constructor(code: string, message: string, detail?: unknown) {
+    super(message);
+    this.code = code;
+    this.detail = detail;
+  }
+}
+
+function rpcError(res: any, code: string, msg: string, detail?: unknown): void {
+  send(res, rpcHttpStatus(code), {
+    status: -1,
+    code,
+    msg,
+    ...(detail === undefined ? {} : { errors: detail }),
+  });
+}
+
+function rpcOk(res: any, data: unknown): void {
+  send(res, 200, { status: 0, data });
+}
+
+// Telemetry is strictly observational: a full disk or a bad root must never alter a
+// response envelope or fail a request. Every emit is guarded and reports to stderr only.
+type EventEmitInput = Omit<TelemetryEvent, 'id' | 'ts' | 'library'>;
+
+function emitTelemetryEvent(state: any, library: string, input: EventEmitInput): void {
+  try {
+    state.telemetry?.writer(library).appendEvent(input);
+  } catch (e) {
+    stderrLine(`telemetry: event write failed: ${String((e as Error)?.message ?? e).slice(0, 200)}`);
+  }
+}
+
+function emitTelemetryCost(state: any, row: TelemetryCost): void {
+  try {
+    state.telemetry?.writer(row.library).appendCost(row);
+  } catch (e) {
+    stderrLine(`telemetry: cost write failed: ${String((e as Error)?.message ?? e).slice(0, 200)}`);
+  }
+}
+
+function readTelemetrySafely(
+  state: any,
+  library: string,
+  kind: 'events' | 'cost',
+  query: { limit: number; since?: string; outcome?: TelemetryOutcome },
+): { records: unknown[]; total: number } {
+  try {
+    return state.telemetry?.read(library, kind, query) ?? { records: [], total: 0 };
+  } catch (e) {
+    stderrLine(`telemetry: read failed: ${String((e as Error)?.message ?? e).slice(0, 200)}`);
+    return { records: [], total: 0 };
+  }
+}
+
+/** LlmCompletion exposes chars only; tokens = ceil(chars / 4) for both directions. */
+function llmCost(
+  traceId: string,
+  library: string,
+  stage: string,
+  model: string,
+  completion: { promptChars: number; outputChars: number; ms: number },
+): TelemetryCost {
+  return {
+    traceId,
+    library,
+    stage,
+    model,
+    inputTokens: tokensFromChars(completion.promptChars),
+    outputTokens: tokensFromChars(completion.outputChars),
+    ms: Math.max(0, Math.round(completion.ms) || 0),
+    outcome: 'ok',
+  };
+}
+
+/** Parse a nop-style @selection: `field,other{inner,deep{leaf}}`. */
+function parseSelection(raw: unknown): Record<string, any> | null {
+  if (raw == null || raw === '' || raw === '*') return null;
+  if (typeof raw !== 'string')
+    throw new RpcError(RPC_ERRORS.invalidSelection, '@selection must be a string');
+  const parts: string[] = [];
+  let depth = 0;
+  let buf = '';
+  for (const ch of raw) {
+    if (ch === '{') depth += 1;
+    if (ch === '}') depth -= 1;
+    if (ch === ',' && depth === 0) {
+      if (buf.trim()) parts.push(buf.trim());
+      buf = '';
+    } else buf += ch;
+  }
+  if (buf.trim()) parts.push(buf.trim());
+  const tree: Record<string, any> = {};
+  for (const part of parts) {
+    const m = /^([A-Za-z_][A-Za-z0-9_]*)(?:\{(.*)\})?$/.exec(part);
+    if (!m) throw new RpcError(RPC_ERRORS.invalidSelection, `Invalid @selection part: ${part}`);
+    tree[m[1]] = m[2] ? parseSelection(m[2]) : null;
+  }
+  return tree;
+}
+
+/** Project the DTO graph. Unknown fields fail closed instead of being silently dropped. */
+function applySelection(value: any, tree: Record<string, any> | null): any {
+  if (!tree) return value;
+  if (Array.isArray(value)) return value.map((v) => applySelection(v, tree));
+  if (value == null || typeof value !== 'object') return value;
+  const out: Record<string, any> = {};
+  for (const [key, child] of Object.entries(tree)) {
+    if (!(key in value))
+      throw new RpcError(RPC_ERRORS.invalidSelection, `Unknown selection field: ${key}`);
+    out[key] = applySelection(value[key], child);
+  }
+  return out;
+}
+
+const rpcDocDirCache = new Map<string, string | null>();
+
+/** Resolve a document target to its authoritative workdir.
+ *  The directory name may differ from state.target (e.g. --target overrides the stem), so
+ *  the direct path is only a fast path; the walk over state.yaml is the authority. */
+async function rpcDocDir(state: any, doc: string, lib: LibraryRecord): Promise<string | null> {
+  if (!doc || doc.includes('..') || doc.startsWith('/')) return null;
+  const corpus = corpusPathFor(lib, state.root);
+  // The library id is part of the key: identical doc targets in two libraries must
+  // never share a cached workdir.
+  const key = `${lib.id}|${corpus}|${doc}`;
+  if (rpcDocDirCache.has(key)) return rpcDocDirCache.get(key) ?? null;
+  const direct = path.join(corpus, ...doc.split('/'));
+  if (existsSync(path.join(direct, 'state.yaml'))) {
+    rpcDocDirCache.set(key, direct);
+    return direct;
+  }
+  for await (const { dir, state: st } of walkDocs(corpus)) {
+    if (String(st.target || '') === doc) {
+      rpcDocDirCache.set(key, dir);
+      return dir;
+    }
+  }
+  rpcDocDirCache.set(key, null);
+  return null;
+}
+
+async function rpcChapterText(
+  state: any,
+  doc: string,
+  chapterFile: string,
+  lib: LibraryRecord,
+): Promise<string | null> {
+  const docDir = await rpcDocDir(state, doc, lib);
+  if (!docDir || chapterFile.includes('/') || chapterFile.includes('..') || !chapterFile.endsWith('.md'))
+    return null;
+  const file = path.join(docDir, 'split', 'chapters', chapterFile);
+  if (!file.startsWith(path.join(docDir, 'split', 'chapters') + path.sep) || !existsSync(file))
+    return null;
+  try {
+    return readFileSync(file, 'utf8');
+  } catch {
+    return null;
+  }
+}
+
+/** Hydrate one /search hit with the optional structural attributes from the design doc.
+ *  Both the chunk row and the chapter workdir come from the SELECTED library. */
+async function rpcHydrateHit(state: any, hit: any, store: Store, libraryId: string): Promise<any> {
+  const lib = findLibrary(state.registry, libraryId);
+  if (!lib) throw new LibraryError(`unknown library: ${libraryId}`);
+  const src = hit.source || {};
+  const row = store.db
+    .prepare(
+      'SELECT id, chapter_file, ord, kind, text, title, summary, keywords, pages, breadcrumb, class, text_hash FROM chunks WHERE text_hash = ?',
+    )
+    .get(src.text_hash) as any;
+  const text = String(row?.text ?? '');
+  const pageNumbers = [...text.matchAll(/<a id="pdf-page-(\d+)"><\/a>/g)].map((m) => Number(m[1]));
+  const chapterText = await rpcChapterText(
+    state,
+    String(hit.doc || ''),
+    String(hit.chapter_file || ''),
+    lib,
+  );
+  const neighbors = row
+    ? store.db
+        .prepare(
+          'SELECT chapter_file, ord, kind, text FROM chunks WHERE doc = ? AND chapter_file = ? AND kind = ? AND ord BETWEEN ? AND ? AND id <> ? ORDER BY ord',
+        )
+        .all(src.doc ?? hit.doc, row.chapter_file, row.kind, row.ord - 1, row.ord + 1, row.id)
+        .map((n: any) => ({
+          chapterFile: n.chapter_file,
+          ord: n.ord,
+          kind: n.kind,
+          text: String(n.text ?? ''),
+        }))
+    : [];
+  // Every declared field is present (possibly null) so @selection can validate against it.
+  return {
+    ...hit,
+    doc: hit.doc,
+    library: libraryId,
+    chapterFile: hit.chapter_file,
+    kind: hit.kind,
+    title: hit.title,
+    score: hit.score,
+    pages: hit.pages ?? [],
+    pageNumbers,
+    breadcrumb: hit.breadcrumb ?? [],
+    class: hit.class ?? null,
+    source: src,
+    textSnippet: hit.text_snippet ?? '',
+    summarySnippet: hit.summary_snippet ?? '',
+    text,
+    chapterText,
+    summary: String(row?.summary ?? hit.summary_snippet ?? ''),
+    keywords: row ? JSON.parse(row.keywords || '[]') : [],
+    aiStatus: null,
+    truncated: false,
+    neighbors,
+    images: [],
+    graph: null,
+    evidence: null,
+    debug: hit.debug ?? null,
+  };
+}
+
+/** Resolve the `library` argument of a store-touching canonical operation.
+ *  Absent argument selects the registry default; an unknown id is a 400 parameter error;
+ *  a registered library whose index file is missing is 503 index-not-ready. */
+function rpcLibrary(state: any, query: any, body: any): LibraryRecord {
+  const lib = resolveLibraryArg(state.registry, query.library ?? body.library);
+  if (!state.storeFor(lib.id))
+    throw new RpcError(RPC_ERRORS.indexNotReady, `index not ready for library: ${lib.id}`);
+  return lib;
+}
+
+/** Optional diagnostic override of the CURRENT inputs. It never writes the store; it lets a
+ *  caller (and the drift-matrix tests) ask "what would the verdict be if input X changed?".
+ *  Accepted shapes: `{inputs:{...}}`, `{currentInputs:{...}}`, a JSON string, or flat keys. */
+function injectedInputs(body: any, query: any): Partial<CompileInputs> {
+  const out: Record<string, string> = {};
+  const take = (src: any) => {
+    if (!src || typeof src !== 'object' || Array.isArray(src)) return;
+    for (const name of INPUT_NAMES) {
+      if (src[name] !== undefined && src[name] !== null) out[name] = String(src[name]);
+    }
+  };
+  const raw = body.inputs ?? body.currentInputs ?? query.inputs ?? query.currentInputs;
+  if (raw != null && raw !== '') {
+    let parsed: any = raw;
+    if (typeof raw === 'string') {
+      try {
+        parsed = JSON.parse(raw);
+      } catch (e) {
+        throw new RpcError(
+          RPC_ERRORS.invalidParameter,
+          `inputs must be valid JSON: ${(e as Error).message}`,
+        );
+      }
+    }
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed))
+      throw new RpcError(RPC_ERRORS.invalidParameter, 'inputs must be a mapping');
+    take(parsed);
+  }
+  take(body);
+  take(query);
+  return out as Partial<CompileInputs>;
+}
+
+/** Curated concept map merged with the selected library's published graph (WI15).
+ *  Omitting `library` keeps the library-exempt global behavior; a named library is
+ *  resolved through the registry so a forged id fails with the nop invalid-parameter
+ *  code rather than widening into another library's edges. */
+function rpcGraph(state: any, query: any, body: any): LoadedGraph | null {
+  const curated = loadConfigGraph(state.config);
+  if (!curated) return null;
+  const arg = query.library ?? body.library;
+  if (arg === undefined || arg === null || arg === '') return curated;
+  const lib = resolveLibraryArg(state.registry, String(arg));
+  return loadLibraryGraph(curated, lib.id, corpusPathFor(lib, state.root));
+}
+
+/** Claim bean shared by `__claims` and the `chain.claim` of `__lineage`. */
+function lineageClaimBean(claim: ClaimRecord) {
+  return {
+    id: claim.id,
+    claimKey: claim.claimKey,
+    statement: claim.statement,
+    evidence: claim.evidence,
+    status: claim.status,
+    label: claim.label,
+    source: claim.source,
+    compileKey: claim.compileKey,
+  };
+}
+
+/**
+ * WI13: resolve claim -> evidence URI -> page span strictly inside ONE library corpus.
+ * The caller supplies a claimKey or a uri from a prior __claims/__synthesize response;
+ * there is no answerId lookup and no standalone answer store. The resolver never guesses
+ * a neighboring page or another library. Missing and stale are explicit object rows.
+ */
+function resolveLineage(
+  claims: ClaimRecord[],
+  corpusRoot: string,
+  claimKey: string,
+  uri: string,
+): { chains: any[]; missing: any[]; stale: any[] } {
+  const chains: any[] = [];
+  const missing: any[] = [];
+  const stale: any[] = [];
+  const selected = claims.filter(
+    (c) => (!claimKey || c.claimKey === claimKey) && (!uri || c.evidence.some((e) => e.uri === uri)),
+  );
+  if (!selected.length) {
+    missing.push({ claimKey, uri, reason: 'claim-not-found' });
+    return { chains, missing, stale };
+  }
+  for (const claim of selected) {
+    const items = uri ? claim.evidence.filter((e) => e.uri === uri) : claim.evidence;
+    for (const item of items) {
+      const resolved = resolveEvidenceUri(item.uri, corpusRoot, { textHash: item.textHash });
+      const hashDrift =
+        resolved.status === 'unresolved' && /textHash mismatch/.test(resolved.reason);
+      if (claim.status === 'stale' || hashDrift) {
+        stale.push({ claimKey: claim.claimKey, uri: item.uri, status: 'stale' });
+        continue;
+      }
+      if (resolved.status === 'unresolved') {
+        missing.push({ claimKey: claim.claimKey, uri: item.uri, reason: resolved.reason });
+        continue;
+      }
+      chains.push({
+        claim: lineageClaimBean(claim),
+        uri: item.uri,
+        page: resolved.page,
+        span: { start: resolved.start, end: resolved.end },
+        text: resolved.text,
+        status: 'resolved',
+      });
+    }
+  }
+  return { chains, missing, stale };
+}
+
+async function serveRpc(state: any, req: any, res: any, url: URL): Promise<void> {
+  const operation = url.pathname.slice('/r/'.length).replace(/\/+$/, '');
+  // W3C-compatible trace context. No OTel SDK dependency: the ids are generated here,
+  // returned in the optional `debug` DTO, and written to every structured log line so a
+  // Java implementation can emit the same traceparent for the same request.
+  const traceId = randomBytes(16).toString('hex');
+  const spanId = randomBytes(8).toString('hex');
+  const traceparent = `00-${traceId}-${spanId}-01`;
+  const rpcStarted = Date.now();
+  // One completion event per /r/ request, emitted exactly once at the dispatch boundary.
+  // Library-exempt operations keep the registry default; store-touching ones set it via
+  // libFor() before they answer.
+  let selectedLibrary = String(state.registry?.defaultLibrary ?? 'default');
+  let telemetryEmitted = false;
+  const emitCompletion = (outcome: TelemetryOutcome, code?: string): void => {
+    if (telemetryEmitted) return;
+    telemetryEmitted = true;
+    emitTelemetryEvent(state, selectedLibrary, {
+      traceId,
+      spanId,
+      operation,
+      stage: 'dispatch',
+      event: 'completion',
+      outcome,
+      detail: code ? { code } : {},
+    });
+  };
+  const ok = (data: unknown): void => {
+    rpcOk(res, data);
+    emitCompletion('ok');
+  };
+  const fail = (code: string, msg: string, detail?: unknown): void => {
+    rpcError(res, code, msg, detail);
+    emitCompletion('error', code);
+  };
+  // WI8: the pre-dispatch gate cannot see the `library` argument, so the resource
+  // check runs here, after body/query parsing and resolveLibraryArg (inside rpcLibrary).
+  const policyIdentity = () => ({
+    user: state.authedIdentity ? String(state.authedIdentity) : null,
+    departments: Array.isArray(state.authedDepartments) ? state.authedDepartments : [],
+  });
+  const policyScopes = () => (Array.isArray(state.authedScopes) ? state.authedScopes : []);
+  const isVisible = (lib: LibraryRecord): boolean =>
+    checkVisibility(state.registry, lib.id, operation, policyIdentity(), policyScopes()) === 'allow';
+  const enforceVisibility = (lib: LibraryRecord): void => {
+    const verdict = checkVisibility(
+      state.registry,
+      lib.id,
+      operation,
+      policyIdentity(),
+      policyScopes(),
+    );
+    if (verdict === 'allow') return;
+    if (verdict === 'deny')
+      throw new RpcError(
+        RPC_ERRORS.policyDenied,
+        `library '${lib.id}' denied for ${operation}`,
+      );
+    let workitemKey: string | null = null;
+    try {
+      workitemKey = recordApprovalWorkitem(
+        state.registry,
+        lib.id,
+        operation,
+        policyIdentity(),
+        state.root,
+      );
+    } catch (e) {
+      stderrLine(
+        `policy: approval workitem write failed: ${String((e as Error)?.message ?? e).slice(0, 200)}`,
+      );
+    }
+    throw new RpcError(
+      RPC_ERRORS.policyApprovalRequired,
+      `library '${lib.id}' requires approval`,
+      workitemKey ? { workitemKey } : undefined,
+    );
+  };
+  const libFor = (q: any, b: any): LibraryRecord => {
+    const lib = rpcLibrary(state, q, b);
+    enforceVisibility(lib);
+    selectedLibrary = lib.id;
+    return lib;
+  };
+  try {
+    const body: any = req.method === 'POST' ? await readJsonBody(req) : {};
+    const query: any = Object.fromEntries(url.searchParams.entries());
+    const rawSelection = body['@selection'] ?? query['@selection'] ?? null;
+    delete body['@selection'];
+    delete query['@selection'];
+    const selection = parseSelection(rawSelection);
+    const wantDebug =
+      body.debug === true || String(query.debug) === 'true' || !!(selection && 'debug' in selection);
+    const project = (data: unknown) => {
+      state.log(`rpc: ${operation} trace=${traceId} span=${spanId} done in ${Date.now() - rpcStarted}ms`);
+      return applySelection(
+        wantDebug
+          ? {
+              ...(data as Record<string, unknown>),
+              debug: {
+                traceId,
+                spanId,
+                traceparent,
+                operation,
+                durationMs: Date.now() - rpcStarted,
+              },
+            }
+          : data,
+        selection,
+      );
+    };
+    state.log(`rpc: ${operation} trace=${traceId} span=${spanId} start`);
+    if (operation === 'KnowledgeQueryApi__libraries') {
+      const reg = state.registry;
+      const data = {
+        default: reg.defaultLibrary,
+        libraries: visibleLibraries(reg).filter(isVisible).map((lib: LibraryRecord) => ({
+          id: lib.id,
+          name: lib.name,
+          description: lib.description ?? null,
+          profile: lib.profile,
+          access: lib.access,
+          indexReady: !!state.storeFor(lib.id),
+        })),
+      };
+      ok(project(data));
+      return;
+    }
+    if (operation === 'KnowledgeQueryApi__route') {
+      // Library-exempt by contract: `library` is never read, accepted or required here.
+      // Multi-subdomain refusal comes only from the question text via the router verdict.
+      const question = String(body.q ?? body.question ?? query.q ?? query.question ?? '').trim();
+      if (!question) throw new RpcError(RPC_ERRORS.invalidParameter, 'q is required');
+      const candidates = visibleLibraries(state.registry).filter(isVisible);
+      const decision = decide(question, candidates, state.routeDecider ?? null);
+      const unsupported = decision.scope === 'unsupported';
+      const dto = {
+        library: decision.library,
+        scope: decision.scope,
+        reason: decision.reason,
+        method: decision.method,
+        latencyMs: decision.latencyMs,
+        indexCallsSaved: decision.indexCallsSaved,
+      };
+      // Compute the projection before marking telemetry emitted: a bad @selection still
+      // gets the ordinary dispatch failure event.
+      const projected = unsupported ? null : project(dto);
+      const eventLibrary =
+        decision.library && candidates.some((lib) => lib.id === decision.library)
+          ? decision.library
+          : String(state.registry?.defaultLibrary ?? 'default');
+      // Exactly ONE event for this operation, at stage `route` (WI5 writer). The generic
+      // dispatch completion is suppressed below; no query/document text is recorded.
+      emitTelemetryEvent(state, eventLibrary, {
+        traceId,
+        spanId,
+        operation,
+        stage: 'route',
+        event: 'decision',
+        outcome: unsupported ? 'error' : 'ok',
+        detail: {
+          scope: decision.scope,
+          latencyMs: decision.latencyMs,
+          indexCallsSaved: decision.indexCallsSaved,
+          ...(unsupported ? { code: RPC_ERRORS.routeMultiLibrary } : {}),
+        },
+      });
+      telemetryEmitted = true;
+      if (unsupported) {
+        fail(RPC_ERRORS.routeMultiLibrary, 'question spans more than one subdomain');
+        return;
+      }
+      ok(projected);
+      return;
+    }
+    if (operation === 'KnowledgeQueryApi__search') {
+      const lib = libFor(query, body);
+      const store = state.storeFor(lib.id)!;
+      const opts = parseSearchRequest(query, body, state.config);
+      const result = await search(store, state.embedder, state.config, opts, {
+        vectors: state.vectors || undefined,
+        log: state.log,
+        llm: state.deepsearch?.llm || null,
+      });
+      const r: any = result;
+      const data = {
+        results: await Promise.all(
+          (r.results || []).map((h: any) => rpcHydrateHit(state, h, store, lib.id)),
+        ),
+        total: r.total,
+        returned: r.returned ?? (r.results || []).length,
+        degraded: r.degraded,
+        rerankMode: r.rerankMode ?? null,
+        timings: r.timings ?? null,
+        guidance: r.guidance ?? null,
+        understanding: r.understanding ?? null,
+        bilingual: r.bilingual ?? null,
+        conceptMap: r.conceptMap ?? null,
+        deep: r.deep ?? null,
+      };
+      ok(project(data));
+      return;
+    }
+    if (operation === 'KnowledgeQueryApi__readChapter') {
+      const lib = libFor(query, body);
+      const doc = String(query.doc ?? body.doc ?? '');
+      const file = String(query.file ?? body.file ?? '');
+      if (!doc || !file) throw new RpcError(RPC_ERRORS.invalidParameter, 'doc and file are required');
+      const text = await rpcChapterText(state, doc, file, lib);
+      if (text == null) throw new RpcError(RPC_ERRORS.notFound, `chapter not found: ${file}`);
+      ok(project({ doc, chapterFile: file, title: null, summary: null, pages: null, text }));
+      return;
+    }
+    if (operation === 'KnowledgeQueryApi__stats') {
+      const lib = libFor(query, body);
+      const store = state.storeFor(lib.id)!;
+      const chunks = Number(store.db.prepare('SELECT count(*) AS n FROM chunks').get().n);
+      const docs = Number(store.db.prepare('SELECT count(*) AS n FROM docs').get().n);
+      ok(project({ chunks, docs, indexReady: true, health: { ok: true } }));
+      return;
+    }
+    if (operation === 'KnowledgeQueryApi__compileStatus') {
+      const lib = libFor(query, body);
+      const store = state.storeFor(lib.id)!;
+      const corpus = corpusPathFor(lib, state.root);
+      const current = { ...(await computeCompileInputs(state.config, corpus, PACKAGE_ROOT)) };
+      Object.assign(current, injectedInputs(body, query));
+      const status = compileStatus(store, current, corpus);
+      const include = String(body.include ?? query.include ?? '');
+      const wantsChapterDiff =
+        include.split(',').map((s) => s.trim()).includes('chapterDiff') ||
+        !!(selection && 'chapterDiff' in selection);
+      const data: any = {
+        library: lib.id,
+        ...status,
+        ...(wantsChapterDiff ? { chapterDiff: await chapterHashDiff(store, corpus) } : {}),
+      };
+      ok(project(data));
+      return;
+    }
+    if (operation === 'KnowledgeQueryApi__claims') {
+      // Library-scoped like every other data operation: claims.yaml lives at the library
+      // corpus root, never at the repo root or another library's workdir. A missing file
+      // is an empty list, not an error (same rule as telemetry ledgers).
+      const lib = resolveLibraryArg(state.registry, query.library ?? body.library);
+      enforceVisibility(lib);
+      selectedLibrary = lib.id;
+      const claims = loadClaims(corpusPathFor(lib, state.root));
+      ok(project({
+        library: lib.id,
+        claims: claims.map((c) => ({
+          id: c.id,
+          claimKey: c.claimKey,
+          statement: c.statement,
+          evidence: c.evidence,
+          status: c.status,
+          label: c.label,
+          source: c.source,
+          compileKey: c.compileKey,
+        })),
+        total: claims.length,
+      }));
+      return;
+    }
+    if (operation === 'KnowledgeQueryApi__lineage') {
+      // Library-scoped like __claims: spans come from that library's analyzed corpus
+      // root, so an index is not required. A required claimKey OR uri selects the chain;
+      // answerId is deliberately absent (no standalone answer store in v1).
+      const lib = resolveLibraryArg(state.registry, query.library ?? body.library);
+      enforceVisibility(lib);
+      selectedLibrary = lib.id;
+      const claimKey = String(body.claimKey ?? query.claimKey ?? '').trim();
+      const uri = String(body.uri ?? query.uri ?? '').trim();
+      if (!claimKey && !uri)
+        throw new RpcError(RPC_ERRORS.invalidParameter, 'claimKey or uri is required');
+      const corpus = corpusPathFor(lib, state.root);
+      const resolved = resolveLineage(loadClaims(corpus), corpus, claimKey, uri);
+      ok(project({ library: lib.id, ...resolved }));
+      return;
+    }
+    if (operation === 'KnowledgeQueryApi__graphNeighbors') {
+      const g = rpcGraph(state, query, body);
+      const id = String(query.id ?? body.id ?? '');
+      if (!g) throw new RpcError(RPC_ERRORS.notFound, 'concept map not available');
+      const found = graphNeighbors(g, id, {
+        depth: Number(query.depth ?? 1),
+        limit: Number(query.limit ?? 20),
+        kinds: query.kinds ? String(query.kinds).split(',') : undefined,
+      } as any);
+      ok(project(found ?? { nodes: [], edges: [], truncated: false }));
+      return;
+    }
+    if (operation === 'KnowledgeQueryApi__graphPath') {
+      const g = rpcGraph(state, query, body);
+      if (!g) throw new RpcError(RPC_ERRORS.notFound, 'concept map not available');
+      ok(project(graphPath(g, String(query.from ?? body.from ?? ''), String(query.to ?? body.to ?? ''), Number(query.maxHops ?? 4), Number(query.limit ?? 5))));
+      return;
+    }
+    if (operation === 'KnowledgeQueryApi__domain') {
+      const kind = String(query.kind ?? body.kind ?? 'glossary');
+      const domain = state.config.domain ?? {};
+      let data: any = null;
+      if (kind === 'glossary' && domain.glossary?.enabled) {
+        data = { terms: loadGlossary(resolveGlossaryPath(String(domain.glossary.path || '')))?.terms ?? [] };
+      } else if (kind === 'terms' && domain.bilingual?.enabled) {
+        data = { terms: loadBilingual(resolveGlossaryPath(String(domain.bilingual.path || '')))?.pairs ?? [] };
+      } else if (kind === 'concepts' && domain.conceptMap?.enabled) {
+        const cm = loadConceptMap(resolveGlossaryPath(String(domain.conceptMap.path || '')));
+        data = { concepts: cm ? [...cm.neighbors.keys()] : [] };
+      }
+      if (!data) throw new RpcError(RPC_ERRORS.notFound, `domain artifact unavailable: ${kind}`);
+      ok(project(data));
+      return;
+    }
+    if (operation === 'KnowledgeQueryApi__synthesize') {
+      const lib = libFor(query, body);
+      const store = state.storeFor(lib.id)!;
+      const question = String(query.q ?? body.q ?? '');
+      if (!question) throw new RpcError(RPC_ERRORS.invalidParameter, 'q is required');
+      const mode = String(body.mode ?? query.mode ?? 'compact');
+      if (!['compact', 'refine', 'tree'].includes(mode))
+        throw new RpcError(RPC_ERRORS.invalidParameter, `unknown synthesis mode: ${mode}`);
+      const llm = state.deepsearch?.llm;
+      if (!llm) throw new RpcError(RPC_ERRORS.llmUnavailable, 'analysis LLM unavailable');
+      const limit = Math.min(100, Math.max(1, Number(body.limit ?? query.limit ?? 5)));
+      const sourceMode = String(body.source ?? query.source ?? 'text');
+      if (!['text', 'chapterText'].includes(sourceMode))
+        throw new RpcError(RPC_ERRORS.invalidParameter, `unknown source: ${sourceMode}`);
+      const opts = parseSearchRequest(query, body, state.config);
+      opts.limit = limit;
+      const result: any = await search(store, state.embedder, state.config, opts, {
+        vectors: state.vectors || undefined, log: state.log, llm: llm,
+      });
+      const hits = await Promise.all(
+        (result.results || []).map((h: any) => rpcHydrateHit(state, h, store, lib.id)),
+      );
+      const evidence = hits.map((h: any, i: number) => ({
+        n: i + 1,
+        doc: String(h.doc || ''),
+        chapter: String(h.chapterFile || ''),
+        pages: Array.isArray(h.pageNumbers) ? h.pageNumbers : [],
+        title: String(h.title || ''),
+        fullText: String(h[sourceMode] || h.text || ''),
+      })).filter((e: any) => e.fullText.trim());
+      const maxInputChars = Number(state.config.deepsearch?.budget?.['max-input-chars'] || 120000);
+      const maxTokens = Math.min(2048, Number(state.config.deepsearch?.budget?.['max-output-chars'] || 2048));
+      const startedAt = Date.now();
+      let answer = '';
+      let calls = 0;
+      const controller = new AbortController();
+      res.on('close', () => controller.abort());
+      // Every actual LLM call gets one cost row, derived from LlmCompletion char counts.
+      const countedComplete = async (messages: any[], opts: any) => {
+        const out = await llm.complete(messages, opts);
+        emitTelemetryCost(state, llmCost(traceId, lib.id, 'synthesize', llm.model, out));
+        return out;
+      };
+      const complete = async (messages: any[]) => {
+        calls += 1;
+        const out = await countedComplete(messages, {
+          maxTokens, temperature: 0.2, signal: controller.signal,
+        });
+        let text = String(out.text || '').trim();
+        // synthesizeMessages asks for a JSON {answer,citations} envelope; surface the
+        // answer text as a plain string so Java clients get the same DTO without a
+        // model-specific unwrapping step.
+        const extract = (raw: string): string | null => {
+          const json = /\{[\s\S]*\}/.exec(raw);
+          if (json) {
+            try {
+              const parsed = JSON.parse(json[0]);
+              if (typeof parsed.answer === 'string' && parsed.answer.trim())
+                return parsed.answer.trim();
+            } catch {
+              /* fall through to markers */
+            }
+          }
+          const marker = /(?:^|\n)(?:final answer|answer)\s*:\s*([\s\S]+)$/i.exec(raw);
+          if (marker && marker[1].trim()) return marker[1].trim();
+          return null;
+        };
+        const parsed = extract(text);
+        if (parsed) return parsed;
+        // One corrective retry: some local models leak reasoning/chatter instead of the
+        // requested JSON. A strict follow-up recovers the answer without a new component.
+        calls += 1;
+        const strict = messages.map((m: any) =>
+          m.role === 'system'
+            ? {
+                role: 'system',
+                content: 'Answer in at most two sentences using only the evidence. Output the answer text only — no analysis, no JSON, no preamble.',
+              }
+            : m,
+        );
+        const retry = await countedComplete(strict, {
+          maxTokens: Math.min(512, maxTokens),
+          temperature: 0,
+          signal: controller.signal,
+        });
+        const recovered = extract(String(retry.text || '').trim());
+        return recovered || String(retry.text || '').trim();
+      };
+      if (mode === 'compact') {
+        if (evidence.length) {
+          const { messages } = synthesizeMessages(
+            { question, evidence },
+            { maxInputChars },
+          );
+          answer = await complete(messages);
+        }
+      } else if (mode === 'refine') {
+        for (const e of evidence.slice(0, 6)) {
+          const block = `[${e.n}] doc=${e.doc} chapter=${e.chapter} pages=${e.pages.join(',')}\n${e.fullText.slice(0, 6000)}`;
+          const messages = answer
+            ? [
+                { role: 'system', content: 'Refine the answer using the new evidence. Keep only supported claims. Cite as [n]. Return the full refined answer.' },
+                { role: 'user', content: `Question: ${question}\n\nCurrent answer:\n${answer}\n\nNew evidence:\n${block}` },
+              ]
+            : [
+                { role: 'system', content: 'Answer the question using ONLY the evidence. Cite claims as [n]. If absent say NOT IN CONTEXT.' },
+                { role: 'user', content: `Question: ${question}\n\nEvidence:\n${block}` },
+              ];
+          answer = await complete(messages);
+        }
+      } else {
+        // tree: summarize each evidence item, then synthesize from the summaries
+        const summaries = [];
+        for (const e of evidence.slice(0, 8)) {
+          const text = await complete([
+            { role: 'system', content: 'Summarize the evidence for the question in <=300 chars. Keep numbers and identifiers verbatim.' },
+            { role: 'user', content: `Question: ${question}\nEvidence [${e.n}] ${e.doc}/${e.chapter}:\n${e.fullText.slice(0, 6000)}` },
+          ]);
+          summaries.push({ ...e, fullText: text });
+        }
+        if (summaries.length) {
+          const { messages } = synthesizeMessages({ question, evidence: summaries }, { maxInputChars });
+          answer = await complete(messages);
+        }
+      }
+      // citation validation: a cited [n] must exist in the evidence actually used
+      const used = new Set((answer.match(/\[(\d+)\]/g) || []).map((m) => Number(m.slice(1, -1))));
+      const valid = new Set(evidence.map((e) => e.n));
+      const unsupported = [...used].filter((n) => !valid.has(n)).map((n) => `[${n}]`);
+      if (calls === 0) {
+        // No evidence / no LLM needed: still emit an explicit zero-cost row.
+        emitTelemetryCost(state, {
+          traceId,
+          library: lib.id,
+          stage: 'synthesize',
+          model: 'deterministic',
+          inputTokens: 0,
+          outputTokens: 0,
+          ms: Date.now() - startedAt,
+          outcome: 'ok',
+        });
+      }
+      ok(project({
+        question,
+        answer,
+        mode,
+        model: llm.model,
+        calls,
+        citations: evidence.filter((e) => used.has(e.n)).map((e) => ({
+          n: e.n, doc: e.doc, chapterFile: e.chapter, pages: e.pages,
+        })),
+        unsupported,
+        evidence: evidence.map((e) => ({ n: e.n, doc: e.doc, chapterFile: e.chapter, pages: e.pages, text: e.fullText })),
+        degraded: { noEvidence: evidence.length === 0, uncited: used.size === 0, unsupported: unsupported.length > 0 },
+        timings: { totalMs: Date.now() - startedAt },
+      }));
+      return;
+    }
+    if (operation === 'KnowledgeQueryApi__evaluate') {
+      const lib = libFor(query, body);
+      const store = state.storeFor(lib.id)!;
+      const casesIn = Array.isArray(body.cases) ? body.cases : null;
+      if (!casesIn || !casesIn.length)
+        throw new RpcError(RPC_ERRORS.invalidParameter, 'cases must be a non-empty array');
+      const limit = Math.min(50, Math.max(1, Number(body.limit ?? 10)));
+      const k = Math.min(limit, Math.max(1, Number(body.k ?? limit)));
+      const casesOut = [];
+      for (const c of casesIn) {
+        const q = String(c.q || '');
+        if (!q) continue;
+        const raw: any = await search(store, state.embedder, state.config,
+          parseSearchRequest({ q, limit: String(limit) }, {}, state.config),
+          { vectors: state.vectors || undefined, log: state.log, llm: state.deepsearch?.llm || null });
+        const hits = await Promise.all(
+          (raw.results || []).map((h: any) => rpcHydrateHit(state, h, store, lib.id)),
+        );
+        const goldPages: number[] = Array.isArray(c.gold) ? c.gold.map(Number) : [];
+        const anchors: string[] = Array.isArray(c.anchors) ? c.anchors.map(String) : [];
+        const ranked: RankedItem[] = hits.map((h: any, i: number) => ({
+          id: String(h.source?.text_hash || i),
+          score: h.score,
+        }));
+        const relevant = (item: RankedItem) => {
+          const hit = hits.find((h: any) => String(h.source?.text_hash) === item.id);
+          if (!hit) return false;
+          if (goldPages.length) {
+            const pages: number[] = Array.isArray(hit.pageNumbers) && hit.pageNumbers.length
+              ? hit.pageNumbers
+              : Array.isArray(hit.pages) ? hit.pages : [];
+            return goldPages.some((p) => pages.includes(p) ||
+              (pages.length === 2 && p >= pages[0] && p <= pages[1]));
+          }
+          if (anchors.length) {
+            const blob = String(hit.text || '').replace(/\s+/g, ' ');
+            return anchors.some((a) => blob.includes(a.replace(/\s+/g, ' ')));
+          }
+          return false;
+        };
+        // Several chunks may carry the same gold page; count distinct relevant hits so
+        // recall/AP stay in [0,1] instead of exceeding 1 on duplicate matches.
+        const relevantCount = ranked.filter((r) => relevant(r)).length;
+        const totalRelevant = Math.max(goldPages.length || anchors.length || 1, relevantCount);
+        const metrics = evaluateRanking(ranked, relevant, totalRelevant, k);
+        casesOut.push({
+          q,
+          metrics,
+          answer_anchor_coverage: answerAnchorCoverage(
+            hits.slice(0, k).map((h: any) => String(h.text || '')), anchors),
+          hits: hits.slice(0, k).map((h: any) => ({
+            id: String(h.source?.text_hash || ''), chapterFile: h.chapterFile,
+            pageNumbers: h.pageNumbers, score: h.score,
+          })),
+        });
+      }
+      const keys = ['hit_rate', 'mrr', 'precision', 'recall', 'ap', 'ndcg'];
+      const aggregate: Record<string, number> = {};
+      for (const key of keys)
+        aggregate[key] = casesOut.reduce((s, c) => s + c.metrics[key], 0) / casesOut.length;
+      aggregate.answer_anchor_coverage = casesOut.reduce(
+        (s, c) => s + c.answer_anchor_coverage, 0) / casesOut.length;
+      ok(project({ cases: casesOut, aggregate, k }));
+      return;
+    }
+    if (operation === 'KnowledgeQueryApi__deepsearch') {
+      const lib = libFor(query, body);
+      const store = state.storeFor(lib.id)!;
+      const parsed = parseDeepsearchRequest(body);
+      const baseLlm = state.deepsearch?.llm ?? null;
+      let llmCalls = 0;
+      const countedLlm: LlmClient | null = baseLlm
+        ? {
+            model: baseLlm.model,
+            timeoutMs: baseLlm.timeoutMs,
+            complete: async (messages, opts) => {
+              const out = await baseLlm.complete(messages, opts);
+              llmCalls += 1;
+              emitTelemetryCost(state, llmCost(traceId, lib.id, 'deepsearch', baseLlm.model, out));
+              return out;
+            },
+          }
+        : null;
+      const result = await runDeepsearch(
+        state, parsed, new AbortController().signal, true, store, countedLlm,
+      );
+      if (llmCalls === 0) {
+        // Deterministic completion must be visible as an explicit zero-cost row.
+        emitTelemetryCost(state, {
+          traceId,
+          library: lib.id,
+          stage: 'deepsearch',
+          model: 'deterministic',
+          inputTokens: 0,
+          outputTokens: 0,
+          ms: 0,
+          outcome: 'ok',
+        });
+      }
+      ok(project(result));
+      return;
+    }
+    if (operation === 'KnowledgeQueryApi__events' || operation === 'KnowledgeQueryApi__cost') {
+      const lib = resolveLibraryArg(state.registry, query.library ?? body.library);
+      enforceVisibility(lib);
+      selectedLibrary = lib.id;
+      const kind = operation.endsWith('__events') ? 'events' : 'cost';
+      const limit = Math.min(1000, Math.max(1, Number(body.limit ?? query.limit ?? 100) || 100));
+      const sinceRaw = body.since ?? query.since;
+      const outcomeRaw = body.outcome ?? query.outcome;
+      let outcome: TelemetryOutcome | undefined;
+      if (outcomeRaw !== undefined && outcomeRaw !== '') {
+        if (outcomeRaw !== 'ok' && outcomeRaw !== 'error')
+          throw new RpcError(RPC_ERRORS.invalidParameter, 'outcome must be ok|error');
+        outcome = outcomeRaw as TelemetryOutcome;
+      }
+      const ledger = readTelemetrySafely(state, lib.id, kind, {
+        limit,
+        since: sinceRaw === undefined ? undefined : String(sinceRaw),
+        outcome,
+      });
+      ok(project({ library: lib.id, records: ledger.records, total: ledger.total }));
+      return;
+    }
+    if (operation === 'KnowledgeQueryApi__reindex') {
+      throw new RpcError(RPC_ERRORS.notFound, 'use POST /admin/reindex for index mutation');
+    }
+    throw new RpcError(RPC_ERRORS.invalidParameter, `unknown operation: ${operation}`);
+  } catch (e) {
+    if (e instanceof RpcError) {
+      fail(e.code, e.message, e.detail);
+      return;
+    }
+    if (e instanceof LibraryError) {
+      fail(e.code, e.message, { param: e.param });
+      return;
+    }
+    if (e instanceof FilterError) {
+      fail(RPC_ERRORS.invalidParameter, e.message);
+      return;
+    }
+    state.log(`rpc: 500 on ${operation} trace=${traceId} span=${spanId}: ${(e as Error).stack || String(e)}`);
+    fail(RPC_ERRORS.internal, 'internal error');
+  } finally {
+    // Covers a throw before any ok/fail (e.g. an invalid JSON body). ok()/fail() set the
+    // flag first, so a normal completion is never double-counted.
+    emitCompletion('error', RPC_ERRORS.internal);
+  }
 }
 
 function flatFilterFromQuery(params: any): any {
@@ -1066,16 +2144,18 @@ export async function runDeepsearch(
   parsed: any,
   signal: AbortSignal,
   includeCoverage = false,
+  store: Store | null = null,
+  llmOverride: LlmClient | null = null,
 ) {
   const { state: result, engine } = await runDeepsearchEngine(
     { question: parsed.question, filter: parsed.filter, options: parsed.options },
     {
-      store: state.store,
+      store: store ?? state.store,
       embedder: state.embedder,
       // preset dial (deployment design §2.4): materialized per request into a config
       // clone — explicit options already won inside withDeepsearchPreset
       config: withDeepsearchPreset(state.config, parsed.preset ?? null, parsed.options ?? null),
-      llm: state.deepsearch.llm,
+      llm: llmOverride ?? state.deepsearch.llm,
       vectors: state.vectors || undefined,
       signal,
       log: state.log,
@@ -1095,6 +2175,21 @@ export async function runDeepsearch(
 
 // WI-E1: /v1 path prefix -> required token scope. Unlisted /v1 paths (openapi.json)
 // need only a valid token; the legacy tree keeps token-only semantics (compat).
+function requiredRpcScope(operation: string): string | null {
+  if (operation.endsWith('__search') || operation.endsWith('__readChapter') ||
+      operation.endsWith('__stats') || operation.endsWith('__evaluate') ||
+      operation.endsWith('__libraries') || operation.endsWith('__compileStatus') ||
+      operation.endsWith('__events') || operation.endsWith('__cost') ||
+      operation.endsWith('__claims') || operation.endsWith('__lineage') ||
+      operation.endsWith('__route'))
+    return 'search';
+  if (operation.endsWith('__deepsearch') || operation.endsWith('__synthesize')) return 'deepsearch';
+  if (operation.includes('__graph')) return 'graph';
+  if (operation.endsWith('__domain')) return 'domain';
+  if (operation.endsWith('__reindex')) return 'admin';
+  return null;
+}
+
 function requiredScope(pathname: string): string | null {
   if (pathname.startsWith('/v1/search')) return 'search';
   if (pathname.startsWith('/v1/deepsearch')) return 'deepsearch';
@@ -1506,6 +2601,25 @@ export function createRequestHandler(
       return;
     }
     let identity = String(req.socket?.remoteAddress || 'unknown');
+    // WI8: policy inputs are per-request; reset so a previous bearer cannot leak into a
+    // later unauthenticated request (the /r/ gate uses these inside serveRpc).
+    state.authedIdentity = null;
+    state.authedScopes = [];
+    state.authedDepartments = [];
+    // Pre-dispatch 401/403 bypass serveRpc, so they emit their own single completion
+    // event with the stable auth error code (never the message or the token).
+    const emitAuthCompletion = (code: string): void => {
+      if (!url.pathname.startsWith('/r/')) return;
+      emitTelemetryEvent(state, String(state.registry?.defaultLibrary ?? 'default'), {
+        traceId: randomBytes(16).toString('hex'),
+        spanId: randomBytes(8).toString('hex'),
+        operation: url.pathname.slice('/r/'.length).replace(/\/+$/, ''),
+        stage: 'auth',
+        event: 'completion',
+        outcome: 'error',
+        detail: { code },
+      });
+    };
     const configuredToken = state.config.server['auth-token'];
     const authToken = typeof configuredToken === 'string' ? configuredToken.trim() : '';
     const tokenEntries = Array.isArray(state.config.server['auth-tokens'])
@@ -1528,6 +2642,7 @@ export function createRequestHandler(
       };
       const entry = tokenEntries.find((e: any) => constEq(String(e.token ?? ''), bearer));
       if (!entry && !(authToken && constEq(authToken, bearer))) {
+        emitAuthCompletion(RPC_ERRORS.authRequired);
         if (url.pathname.startsWith('/v1/')) {
           sendV1Error(res, 401, 'auth-required', 'missing or invalid bearer token');
         } else {
@@ -1535,17 +2650,28 @@ export function createRequestHandler(
         }
         return;
       }
-      if (entry && url.pathname.startsWith('/v1/')) {
-        const required = requiredScope(url.pathname);
+      if (entry && (url.pathname.startsWith('/v1/') || url.pathname.startsWith('/r/'))) {
+        const required = url.pathname.startsWith('/r/')
+          ? requiredRpcScope(url.pathname.slice('/r/'.length))
+          : requiredScope(url.pathname);
         if (required && !(entry.scopes as string[]).includes(required)) {
-          sendV1Error(res, 403, 'permission-denied', `token lacks the '${required}' scope`, {
-            scope: required,
-          });
+          emitAuthCompletion(RPC_ERRORS.permissionDenied);
+          if (url.pathname.startsWith('/r/')) {
+            rpcError(res, RPC_ERRORS.permissionDenied, `token lacks the '${required}' scope`, { scope: required });
+          } else {
+            sendV1Error(res, 403, 'permission-denied', `token lacks the '${required}' scope`, {
+              scope: required,
+            });
+          }
           return;
         }
       }
       identity = bearer || identity;
       state.authedIdentity = bearer || identity;
+      state.authedScopes = entry ? (entry.scopes as string[]).map(String) : [];
+      state.authedDepartments = entry
+        ? [...(Array.isArray(entry.departments) ? entry.departments : [])].map(String)
+        : [];
     }
     if (
       url.pathname === '/search' ||
@@ -1622,6 +2748,12 @@ export function createRequestHandler(
           error: { code: -32603, message: 'internal error' },
         });
       }
+      return;
+    }
+    // Canonical operation surface (Java-compatible). /r/ routes share the auth gate above
+    // and return the ApiResponse envelope; legacy and /v1 remain byte-frozen adapters.
+    if (url.pathname.startsWith('/r/')) {
+      await serveRpc(state, req, res, url);
       return;
     }
     // /v1 is the additive deployment contract (design §2): new fields, error taxonomy,

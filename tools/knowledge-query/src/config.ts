@@ -91,6 +91,18 @@ export function validateConfig(config: unknown): AppConfig {
   }
   if (typeof config.corpus !== 'string' || !config.corpus)
     fail('config.corpus must be a non-empty string');
+  // Optional library registry path; absent means the built-in single-library registry.
+  if (config.libraries !== undefined && (typeof config.libraries !== 'string' || !config.libraries))
+    fail('config.libraries must be a non-empty string when present');
+  // Optional telemetry root: ledgers default to <packageRoot>/telemetry/<library>/.
+  if (config.telemetry !== undefined) {
+    if (!isPlainObject(config.telemetry)) fail('config.telemetry must be a mapping when present');
+    if (
+      config.telemetry.root !== undefined &&
+      (typeof config.telemetry.root !== 'string' || !config.telemetry.root)
+    )
+      fail('config.telemetry.root must be a non-empty string when present');
+  }
 
   const idx = config.index;
   if (!isPlainObject(idx)) fail('config.index must be a mapping');

@@ -11,8 +11,9 @@ Evolve `tools/knowledge-query` from a single-corpus retrieval service into an AI
 - **Query pipeline abstraction**: recall channels, query understanding, fusion, reranking, diversification, and provenance as separately replaceable stages.
 - **AI analysis abstraction**: deterministic deep search, LLM deep search, and decision-model evidence scoring as pluggable providers with per-library profiles and per-query overrides.
 - **Configuration model**: global defaults, library overrides, and request overrides, with explicit option bundles and fail-fast validation.
-- **Surfaces**: versioned REST `/v1`, MCP tools, and a human search console with faceted filtering, document reading, citations, and explanation traces.
-- **Migration and compatibility**: the golden wire contract, the disposable index contract, and the `analyzed/` source-of-truth contract remain intact.
+- **Surfaces**: canonical `/r/{BizObj}__{method}` RPC with `ApiResponse` and `@selection`, versioned REST `/v1`, MCP tools, and a human search console with faceted filtering, document reading, citations, and explanation traces. `KnowledgeQueryApi__synthesize` provides opt-in answer synthesis (`compact`/`refine`/`tree`) with citation validation over retrieved evidence.
+- **Analysis-grade payload**: a search hit can return, on request and via `@selection`, the full matched text, the full chapter Markdown, AI-enriched metadata, neighbour chunks, image refs, typed graph, and evidence ledger — not only a snippet. A snippet-only client remains byte-compatible.
+- **Migration and compatibility**: the golden wire contract, the disposable index contract, and the `analyzed/` source-of-truth contract remain intact. The Java implementation consumes the same operation names, DTO fields, error codes, and index/workdir formats.
 
 ## Out Of Scope
 

@@ -8,6 +8,7 @@ export const CHUNK_KINDS = [
   'structure',
   'table-row',
   'question-view',
+  'claim',
 ] as const;
 
 export type ChunkKind = (typeof CHUNK_KINDS)[number];

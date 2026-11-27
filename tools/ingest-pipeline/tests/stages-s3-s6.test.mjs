@@ -2,6 +2,7 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { mkdir, writeFile, readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { makeCtx, fakeProviders } from './helpers/ctx.mjs';
@@ -306,6 +307,101 @@ test('S5: document-summary chapter block is capped for many chapters', async () 
   assert.ok(docCallLen < 3000, `doc summary input bounded, got ${docCallLen}`);
   const doc = await readYamlFile(path.join(ctx.outDir, 'document.yaml'));
   assert.equal(doc['chapter-count'], 12, 'all chapters still recorded in document.yaml');
+});
+
+// WI12 fixtures: full 64-hex sha256 of the untrimmed anchor-delimited body, never the
+// 12-char sidecar hash; chars=a-b are 0-indexed offsets into that same body.
+function pageHash(body) {
+  return createHash('sha256').update(body, 'utf8').digest('hex');
+}
+function claimEvidence(page, textHash) {
+  return {
+    claimKey: `claim-p${page}`,
+    id: `id-p${page}`,
+    statement: `fact on page ${page}`,
+    status: 'confirmed',
+    label: 'EXTRACTED',
+    source: 'doc/split/chapters/001.md',
+    compileKey: 'cp-1',
+    evidence: [{ uri: `analyzed://doc/pdf-page-${page}#chars=1-5`, quote: 'Alpha', textHash }],
+  };
+}
+async function staleFixture(ctx, { withRuling = false } = {}) {
+  const body3 = '\nAlpha page three.\n';
+  const body4 = '\nBeta page four.\n';
+  const full = `<a id="pdf-page-3"></a>${body3}<a id="pdf-page-4"></a>${body4}`;
+  // claims.yaml authored against the ORIGINAL body 3; then the source changes.
+  await mkdir(path.join(ctx.outDir, 'conversion'), { recursive: true });
+  await writeFile(path.join(ctx.outDir, 'claims.yaml'), JSON.stringify({
+    claims: [
+      claimEvidence(4, pageHash(body4)),
+      claimEvidence(3, pageHash(body3)),
+    ],
+  }), 'utf8');
+  await writeFile(path.join(ctx.outDir, 'conversion', 'full.md'),
+    `<a id="pdf-page-3"></a>${body3}CHANGED<a id="pdf-page-4"></a>${body4}CHANGED`, 'utf8');
+  await writeYamlFile(path.join(ctx.outDir, 'acceptance.yaml'), {
+    status: 'accepted', rounds: [{ round: 2, verdict: 'accept', major: 0, minor: 0 }],
+  });
+  if (withRuling) {
+    await mkdir(path.join(ctx.outDir, 'decisions'), { recursive: true });
+    for (const key of ['claim-p3', 'claim-p4'])
+      await writeYamlFile(path.join(ctx.outDir, 'decisions', `claim-ruling-${key}.yaml`), {
+        status: 'accepted',
+      });
+  }
+}
+
+test('S6: stale claim hashes block acceptance with an ordered per-page rework queue', async () => {
+  const ctx = await makeCtx({
+    providers: fakeProviders({ decisions: [{ answers: { q_verdict: { choice: 'accept', confidence: 0.9 } } }] }),
+  });
+  await staleFixture(ctx);
+  const res = await s6(ctx);
+  assert.match(res.halt, /stale claims block S6 acceptance/);
+  assert.match(res.halt, /claim-rework\.yaml/);
+  // No acceptance work happened: the halt precedes acceptance.yaml (and its verdict).
+  const decisions = await import('../src/core/artifacts.mjs').then((m) => m.readWorkitems(ctx.outDir));
+  assert.ok(decisions.includes('claim-stale.yaml'));
+  assert.equal(await readYamlFile(path.join(ctx.outDir, 'decisions', 'S6-model-verdict.yaml')).catch(() => null), null);
+  const queue = await readYamlFile(path.join(ctx.outDir, 'workitems', 'claim-rework.yaml'));
+  // Sorted by page then stable claim key, not by claims.yaml order (page 4 came first).
+  assert.deepEqual(queue.queue.map((row) => [row.page, row.claimKey]), [[3, 'claim-p3'], [4, 'claim-p4']]);
+  assert.match(queue.queue[0].uri, /^analyzed:\/\/doc\/pdf-page-3#chars=1-5$/);
+  assert.match(queue.queue[0].reason, /textHash mismatch/);
+});
+
+test('S6: a recorded claim ruling allows acceptance to proceed', async () => {
+  const ctx = await makeCtx({
+    providers: fakeProviders({ decisions: [{ answers: { q_verdict: { choice: 'accept', confidence: 0.9 } } }] }),
+  });
+  await staleFixture(ctx, { withRuling: true });
+  const res = await s6(ctx);
+  assert.deepEqual(res, {});
+  const decision = await readYamlFile(path.join(ctx.outDir, 'decisions', 'S6-model-verdict.yaml'));
+  assert.equal(decision['model-verdict'], 'accept');
+});
+
+test('S6: no claims (or an empty claims file) leaves the acceptance path unchanged', async () => {
+  let ctx = await makeCtx({
+    providers: fakeProviders({ decisions: [{ answers: { q_verdict: { choice: 'accept', confidence: 0.9 } } }] }),
+  });
+  await writeYamlFile(path.join(ctx.outDir, 'acceptance.yaml'), {
+    status: 'accepted', rounds: [{ round: 2, verdict: 'accept', major: 0, minor: 0 }],
+  });
+  assert.deepEqual(await s6(ctx), {});
+  assert.equal(await readYamlFile(path.join(ctx.outDir, 'workitems', 'claim-rework.yaml')).catch(() => null), null);
+  assert.equal(await readYamlFile(path.join(ctx.outDir, 'workitems', 'claim-stale.yaml')).catch(() => null), null);
+
+  ctx = await makeCtx({
+    providers: fakeProviders({ decisions: [{ answers: { q_verdict: { choice: 'accept', confidence: 0.9 } } }] }),
+  });
+  await writeYamlFile(path.join(ctx.outDir, 'claims.yaml'), { claims: [] });
+  await writeYamlFile(path.join(ctx.outDir, 'acceptance.yaml'), {
+    status: 'accepted', rounds: [{ round: 2, verdict: 'accept', major: 0, minor: 0 }],
+  });
+  assert.deepEqual(await s6(ctx), {});
+  assert.equal(await readYamlFile(path.join(ctx.outDir, 'workitems', 'claim-rework.yaml')).catch(() => null), null);
 });
 
 test('S6: missing acceptance.yaml halts with guidance', async () => {

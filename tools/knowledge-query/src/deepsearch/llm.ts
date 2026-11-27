@@ -99,6 +99,9 @@ export function createLlmClient(
           messages,
           temperature: temperature ?? defaultTemperature,
           max_tokens: maxTokens ?? defaultMaxTokens,
+          // local oMLX honours this vLLM-style kwarg; without it reasoning leaks into the
+          // answer text (same contract as the ingest pipeline's generative roles)
+          chat_template_kwargs: { enable_thinking: false },
         }),
         signal: merged,
       });

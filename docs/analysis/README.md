@@ -11,6 +11,8 @@ Use this directory for research, design tradeoffs, comparisons, and conclusions 
 
 ## Reviews
 
+- [KMS 与 Bisheng / Wiki 知识库 / Graph RAG 生态深度对比](2026-11-27-1300-kms-vs-bisheng-wiki-graph-ecosystem.md) — `~/ai` 下 11 个更新后的同类项目与 KMS 的逐项功能对比，含可吸收思想与差距优先级。
+- [llamaIndex 0.14.26 与 nop-app-kms 深度对比（含 IBM COBOL 6.5 LR 实测）](2026-11-27-1200-llamaindex-vs-nop-app-kms-deep-comparison.md) — PDF 分析管线、查询索引体系逐项对比；本地 MinerU/oMLX/StartLux 真实服务下的 18 问基准；含内容级评估（答案锚点覆盖 + 真实 LLM 下游问答）、`/search` 返回载荷问题与切分实现核实（§5.6–5.8）。
 - [Goal、Roadmap 动态更新与交付资格的能力边界](2026-11-17-0230-goal-roadmap-capability-boundaries.md) — 区分宿主续轮、旧引擎调度、独立验收及消费者交付守卫。
 - [AGE v2 重构成效与跨项目实践评估](2026-11-17-0100-age-v2-refactor-effectiveness-review.md) — 四仓实践、独立安装/守卫探针与优化优先级。
 

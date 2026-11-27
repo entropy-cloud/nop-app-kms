@@ -1,23 +1,197 @@
-# API Response Conventions
+# API Response Conventions（Java 兼容的线协议）
 
-> Optional starter skeleton. Use when the project exposes HTTP/REST or RPC APIs and needs a shared response convention. Delete this file if it does not apply.
+> Normative owner doc for every HTTP/RPC surface of `tools/knowledge-query`.
+> The TypeScript server is the current implementation; a Java server replaces it in a later version.
+> The wire contract defined here is language-neutral and must not change when the implementation language changes.
 
-## Principle
+## 1. Principle
 
-- Prefer the project's standard response envelope; do not invent a new ad-hoc map protocol for each endpoint.
-- Use typed response/DTO shapes instead of untyped maps for both parameters and return values.
+- There is **one canonical operation surface**: `/r/{BizObj}__{method}` (GET for queries, POST for mutations/queries with a body), using the same `operationName` as GraphQL.
+- `/search`, `/v1/*`, and MCP tools are **compatibility adapters** over the same query engine. They are not parallel contracts and must not drift from the canonical operations.
+- Request and response DTOs are typed beans, not ad-hoc maps. Define them once in a language-neutral form; implement in TypeScript now and Java later.
+- A response carries as many **optional structural attributes** as the caller asks for; content completeness is a selection decision, not a separate endpoint.
 
-## Status Code Discipline
+## 2. Response envelope (`ApiResponse`)
 
-- Business-expected failures (validation, state-not-allowed, no-result, external business rejection, user-facing prompts) MUST NOT surface as HTTP 500. Return HTTP 200 with a business failure status code and message in the body.
-- HTTP 500 is reserved for genuinely unexpected system errors (program defects, null pointers, infrastructure failure, unknown runtime errors). A normal business branch is never a 500.
+Alien to ad-hoc wrappers; match the nop-entropy `io.nop.api.core.beans.ApiResponse` shape exactly:
 
-## Success Responses
+```json
+// success — status=0, only data is populated; code/msg are absent
+{ "status": 0, "data": { ... } }
 
-- Success responses default to the success status and `data` only.
-- Do not attach `msg`/`message`/`description` fields to success responses unless the requirement explicitly requires a success toast. This prevents frontends from auto-popping unintended notifications.
-- "No data found" and similar states belong in business fields inside `data`, rendered by the page, not in a success message field.
+// failure — status=-1, code and msg are populated; data is absent
+{ "status": -1, "code": "nop.err.kq.search.invalid-selection", "msg": "Unknown selection field: bogus" }
+```
 
-## Rule
+- `status = 0` (`ApiConstants.API_STATUS_OK`) means success; `status = -1` (`API_STATUS_FAIL`) means a business failure. `code` / `msg` are omitted on success; no success toast fields (`msg`, `message`, `description`) in the business bean.
+- A business-expected failure is expressed by `status=-1` plus `code` / `msg`, never by embedding `success` / `errorCode` / `errorMsg` inside `data`, and never by an accidental HTTP 500. The framework maps `status` to the HTTP status; `httpStatus` is transport metadata and is not serialized to clients.
+- Request bodies are **flat**: parameters are top-level keys. Do not wrap them in `data` (a legacy mistake that nop-entropy explicitly rejects).
+- Fail-fast / let-it-crash: internal functions throw; only the HTTP/RPC boundary catches and converts an exception into `ApiResponse`. Do not turn exceptions into `null` / boolean / failure beans, and do not catch-and-log without rethrow or a logged throwable. Error messages are English.
 
-When changing or adding an endpoint, check what the frontend consumes. If the frontend calls the API directly (form/service/ajax), keep the response shape the frontend expects and avoid success-scenario notification fields.
+## 3. Operation names
+
+| Operation (`/r/{operationName}`) | Legacy routes | Purpose |
+| --- | --- | --- |
+| `KnowledgeQueryApi__search` | `GET/POST /search`, `/v1/search` | ranked hits + optional structural attributes |
+| `KnowledgeQueryApi__deepsearch` | `POST /deepsearch`, `/v1/deepsearch` | cited analysis answer + evidence ledger |
+| `KnowledgeQueryApi__synthesize` | — (new) | answer synthesis over retrieved evidence: `mode=compact|refine|tree`, `source=text|chapterText`, `limit` |
+| `KnowledgeQueryApi__readChapter` | `GET /chapter`, `/v1/chapter` | full chapter Markdown from the authoritative workdir |
+| `KnowledgeQueryApi__graphNeighbors` | `GET /v1/graph/neighbors` | typed-graph BFS neighbours |
+| `KnowledgeQueryApi__graphPath` | `GET /v1/graph/path` | typed-graph shortest path |
+| `KnowledgeQueryApi__stats` | `GET /stats`, `/v1/stats` | index/health statistics |
+| `KnowledgeQueryApi__libraries` | — (new, delivered) | registered libraries visible to the caller: `default` plus `libraries[{id,name,description,profile,access,indexReady}]`; does not take a `library` argument |
+| `KnowledgeQueryApi__evaluate` | — (new) | batch retrieval evaluation: `cases[{q,gold,anchors}]`, `limit`, `k`; returns `cases` + `aggregate` metrics |
+| `KnowledgeQueryApi__claims` | — (new, delivered) | library-scoped atomic claims with located evidence; `id,claimKey,statement,evidence,status,label,source,compileKey` |
+| `KnowledgeQueryApi__lineage` | — (new, delivered) | library-scoped claim→evidence URI→page span resolution; explicit missing/stale report |
+| `KnowledgeQueryApi__compileStatus` | — (new, delivered) | compile fingerprint verdict with named drift inputs and opt-in chapter hash diff |
+| `KnowledgeQueryApi__events` | — (new, delivered) | append-only event records from `telemetry/<library>/events.jsonl` |
+| `KnowledgeQueryApi__cost` | — (new, delivered) | cost ledger from `telemetry/<library>/cost.jsonl`, incl. zero-cost deterministic rows |
+| `KnowledgeQueryApi__route` | — (new, delivered) | front-door scope decision with deterministic fallback; library-exempt, `q` only |
+| `KnowledgeQueryApi__domain` | `GET /domain/*`, `/v1/domain/*` | glossary / bilingual terms / concept map |
+| `KnowledgeQueryApi__reindex` | `POST /admin/reindex` | rebuild the disposable index |
+
+`__libraries` is delivered: it returns the registry's `default` id and the visible library beans
+with read-only `indexReady` derived from the bound index file, requires the `search` scope, and
+supports `@selection` like any other operation.
+
+`KnowledgeQueryApi__compileStatus` is delivered: it is library-scoped, requires the `search` scope,
+and returns `{library, buildId, fingerprint, verdict, inputs{stored,current}, drift}`. `verdict` is
+`unchanged` (no named input differs), `changed` (exactly one input differs), `drift` (two or more
+differ, or the stored fingerprint disagrees with the stored inputs), or `incomplete` (metadata
+absent — reported as a verdict, not an exception). `drift` names the differing compile inputs in
+fixed order: `sourceHash`, `pipelineVersion`, `splitConfigHash`, `promptHashes`, `configSubsetHash`.
+A missing index maps to `nop.err.kq.index.not-ready` through the shared library resolution. The
+optional `chapterDiff{changed{doc,chapter,old,new},added{doc,chapter,new},removed{doc,chapter,old}}`
+attribute is projected only when requested via `include=chapterDiff` or `@selection=chapterDiff`;
+it compares recorded `chapter_hashes` with live sidecar `sha256` values and writes no artifact.
+Unknown fields in `@selection` still fail with `nop.err.kq.search.invalid-selection`.
+
+`KnowledgeQueryApi__events` and `KnowledgeQueryApi__cost` are delivered: both are library-scoped,
+require the `search` scope, and return `{library, records:[...], total}`. Optional flat arguments
+are `limit` (default 100, max 1000), `since` (ISO timestamp) and `outcome` (`ok|error`); `total`
+counts all matches before the limit. A library with no telemetry directory returns an empty list,
+not an error. Event rows are `{id,ts,traceId,spanId,operation,library,stage,event,outcome,detail}`;
+cost rows are `{traceId,library,stage,model,inputTokens,outputTokens,ms,outcome}` with tokens
+derived as `ceil(chars/4)` from `LlmCompletion` and explicit zero-cost rows for deterministic
+completion. `detail` is a closed map of numeric/boolean values and fixed-enum strings; query text,
+document quotes and secret-like keys are dropped before a row reaches disk or a reply.
+`@selection=records{...}` projects both operations and unknown fields still fail with
+`nop.err.kq.search.invalid-selection`.
+
+`KnowledgeQueryApi__route` is delivered: it is library-exempt, takes a flat `q` (or `question`)
+argument, and never reads or accepts `library`. It requires the `search` scope and returns
+`{library, scope, reason, method, latencyMs, indexCallsSaved}`; `scope` is one of `in-scope`,
+`needs-retrieval`, `out-of-scope`, `unsupported` and `method` is `decision` or `fallback`. A question
+that matches two subdomains at comparable scores returns `unsupported` with
+`nop.err.kq.route.multi-library` (HTTP 400) and makes no index call. Exactly one event is written at
+stage `route` to `telemetry/<library>/events.jsonl` with `detail.scope`, `detail.latencyMs` and
+`detail.indexCallsSaved`; the generic dispatch completion is suppressed, and no query or document
+text is recorded. `@selection` projects the DTO as on any other operation.
+
+`KnowledgeQueryApi__claims` is delivered: it is library-scoped, requires the `search` scope, and
+reads `claims.yaml` from that library's analyzed corpus root (a missing file returns an empty
+list). It returns `{library, claims:[{id,claimKey,statement,evidence,status,label,source,compileKey}], total}`;
+each evidence item is `{uri,quote,textHash?}` with an `analyzed://` URI. Only claims that pass the
+locate-before-write gate at `exact` or `normalized` mode are stored; fuzzy-only matches and
+summary-sourced claims are workitems. `@selection` projects both the claim rows and the top-level
+bean, and unknown fields fail with `nop.err.kq.search.invalid-selection`.
+
+`KnowledgeQueryApi__lineage` is delivered: it is library-scoped, requires the `search` scope,
+and reads `claims.yaml` plus `analyzed/<target>/conversion/full.md` from the selected library's analyzed corpus
+root (no index is needed). A request carries a required selector: `claimKey` **or** `uri`,
+supplied by the caller from a prior `__claims`/`__synthesize` response; there is no `answerId`
+and no standalone answer store in v1. It returns
+`{library, chains:[{claim, uri, page, span:{start,end}, text, status}], missing:[{claimKey,uri,reason}], stale:[{claimKey,uri,status}]}`.
+A chain's `status` is the resolution verdict `resolved`; each `claim` is the `__claims` bean,
+so the claim's own status (including `stale`) lives in `claim.status`. `missing` rows are
+objects with a stable `reason` (for example `claim-not-found` or a resolver reason), `stale`
+rows carry the claim's stale `status`, and a URI is never resolved by guessing a neighboring
+page or another library. `@selection` projects the top-level bean and every nested row, and
+unknown fields fail with `nop.err.kq.search.invalid-selection`.
+
+Every operation in this registry is now delivered; the planned-operation count is **zero**.
+No standalone `__trace` operation: trace context stays in the `debug` DTO. `__libraries` and
+`__route` are library-selection operations and are exempt from the `library` argument; every
+other operation must be library-scoped.
+
+
+Adapters translate legacy parameter names into `SearchRequestBean` / etc. and project the result back to the legacy shape. A legacy client that sends no `@selection` keeps receiving the historical snippet-only payload; an opt-in client can request richer attributes without a version bump.
+
+## 4. `@selection` semantics
+
+- The caller narrows the returned bean graph with `@selection` in the query string or as a body key:
+  `GET /r/KnowledgeQueryApi__search?q=JSON-CODE&@selection=results{doc,chapterFile,pages,text,chapterText,keywords,summary},total,returned`
+- Syntax: comma-separated field paths; `field{subField,...}` for nested beans; absent or `*` means the **default selection**.
+- Precedence: explicit request argument > URL path selection > `?@selection=` query parameter (align with `nopRpcResolver.ts`).
+- Unknown fields are a hard failure `nop.err.kq.search.invalid-selection`; silently ignoring a misspelled field would hide broken clients.
+- `@selection` is not a filter on the search space; it only projects the returned DTO graph. Query filters remain in `filter`.
+
+**Default selection** is agent-safe and small: `results{doc,chapterFile,kind,title,pages,score,textSnippet,summarySnippet,source},total,returned,degraded`. Analysis-grade fields are opt-in.
+
+## 5. Optional structural attributes
+
+`SearchHitBean` exposes the following optional groups. All of them are selected explicitly; nothing is computed unless requested or required by the engine.
+
+| Group | Fields | Meaning / when to request |
+| --- | --- | --- |
+| identity | `doc`, `library`, `chapterFile`, `kind`, `title`, `score` | provenance and ranking |
+| location | `pages`, `pageNumbers`, `breadcrumb`, `source{doc,chapterFile,pages,textHash}` | `pages` keeps the legacy chapter range; `pageNumbers` is the precise page list derived from anchors |
+| legacy content | `textSnippet`, `summarySnippet` | ~320 / 240 character windows; default only |
+| **full content** | `text` | complete matched sub-chunk (up to `max-chunk-chars`); **required for analysis use cases** |
+| **chapter content** | `chapterText` | complete chapter Markdown from the source-of-truth workdir, via `/r/KnowledgeQueryApi__readChapter` semantics; analysis-grade context |
+| metadata | `summary`, `keywords`, `class`, `aiStatus`, `truncated` | AI-enriched sidecar metadata; explains coverage and truncation |
+| neighbours | `neighbors{chapterFile,ord,text}` | sibling sub-chunks that repair a cut definition; opt-in |
+| images | `images{ref,page,kind,classification}` | image refs attached to the chapter |
+| graph | `graph{nodes,edges}` | typed-graph neighbourhood / path, opt-in |
+| evidence | `evidence{quote,page,doc,chapterFile}` | deepsearch evidence ledger with citations |
+| explanation | `debug{id,channels,fusion,rerankScore,mmrKept,traceId,spanId,traceparent,operation,durationMs}`, `timings`, `rerankMode` | diagnostics; trace context is W3C-compatible and shared with Java; never on by default |
+
+`SearchResultBean` adds `total`, `returned`, `guidance`, `understanding`, `bilingual`, `conceptMap`, `deep`, `degraded`, `timings`.
+
+`SynthesisResultBean` (from `KnowledgeQueryApi__synthesize`) exposes `question`, `answer`, `mode`, `model`, `calls`, `citations{n,doc,chapterFile,pages}`, `unsupported`, `evidence{n,doc,chapterFile,pages,text}`, `degraded{noEvidence,uncited,unsupported}`, `timings`. `compact` makes one LLM call over all evidence, `refine` iteratively revises (up to 6 items), `tree` summarizes each item then synthesizes the summaries (up to 8). A cited `[n]` absent from the evidence used is reported in `unsupported`; the answer string is unwrapped from a model JSON envelope when one is returned. Requires an available analysis LLM; otherwise `nop.err.kq.analysis.llm-unavailable`.
+
+A downstream agent that must **analyze** rather than merely locate asks for `text` or `chapterText` together with `summary`, `keywords`, `pageNumbers`, and `source`; a downstream agent that only needs citations asks for identity + location + `textSnippet`. The API must be able to serve both from one operation.
+
+## 6. Error codes
+
+Codes follow nop's `nop.err.[module].[subdomain].[error]` convention with dot separators; messages are English. Parameter names get constants (e.g. `ARG_DOC`, `ARG_FIELD`) and are attached with `.param(...)` when the message alone cannot locate the problem.
+
+| Code | Condition |
+| --- | --- |
+| `nop.err.kq.search.invalid-parameter` | bad `q` / `limit` / filter / override key / unknown `library` id (carries `errors.param=library`) |
+| `nop.err.kq.search.invalid-selection` | unknown field in `@selection` |
+| `nop.err.kq.index.not-ready` | index missing or inconsistent with the corpus |
+| `nop.err.kq.auth.required` / `nop.err.kq.auth.permission-denied` | bearer token missing / scope check failed |
+| `nop.err.kq.doc.not-found` | chapter / document absent |
+| `nop.err.kq.analysis.llm-unavailable` | analysis provider unreachable and no deterministic fallback |
+| `nop.err.kq.internal` | unexpected defect (only case eligible for HTTP 500) |
+| `nop.err.kq.policy.denied` | policy filter denied the operation |
+| `nop.err.kq.policy.approval-required` | operation requires a recorded agent ruling before execution |
+| `nop.err.kq.route.multi-library` | question spans more than one subdomain; federated answering is deferred |
+
+The three policy/route codes are part of the visibility and routing extension owned by
+`docs/design/kms-improvement-design.md`; both policy codes map to HTTP 403 and the route code to
+HTTP 400. The default policy allows every operation, so the policy codes are inert until an operator
+configures `deny` or `require-approval` in a library's `access` block. A require-approval ruling
+also writes a stable-key YAML workitem under the library workdir; no third JSONL telemetry schema is
+introduced.
+
+The TypeScript server defines the same strings in `tools/knowledge-query/web/src/api.js` (`KQ_ERRORS`) and throws `KqsError` carrying `status`, `code`, `msg`. A future Java server must define them as `ErrorCode` constants (e.g. `KqSearchErrors.ERR_INVALID_SELECTION`) and throw `NopException` with `.param(...)`; no Java source exists in this repository.
+
+`KnowledgeQueryApi__evaluate` exposes the dependency-free metric registry from `tools/knowledge-query/src/metrics.ts`: `hit_rate`, `mrr`, `precision`, `recall`, `ap`, `ndcg`, plus KMS's `answer_anchor_coverage` (defining sentences present in returned contexts). It is the in-service equivalent of llamaIndex's `RetrieverEvaluator` + `metrics.py`, and keeps KMS's answer-grade metric as a first-class citizen.
+
+## 7. AJAX adapter (single wrapper, no per-component edits)
+
+The console never calls `fetch` directly. `tools/knowledge-query/web/src/api.js` is the only adapter:
+
+- `jfetch(url, init)` is the backwards-compatible entry that every component already uses. It resolves the canonical operation from a path table, adds the bearer token, attaches `@selection` when supplied in `init.selection`, calls either the legacy route or `/r/{operationName}` according to `RPC_MODE`, and unwraps the response.
+- `rpc(operationName, params, { selection })` is the canonical entry for new code; it builds the flat body with `@selection` and uses the same unwrap path.
+- `unwrap()` accepts both the nop `ApiResponse` envelope and the legacy body. On `status=-1` it throws `KqsError`; a legacy `{error:{code,message}}` body is normalized to the same error type. Components keep consuming plain `data`, so switching to a future Java server will require only `RPC_MODE=canonical` — no component changes.
+- `RPC_MODE` comes from `window.KQ_RPC_MODE` or `VITE_KQ_RPC_MODE`, default `legacy`.
+
+## 8. Java reimplementation compatibility
+
+- A future Java server must implement the operations and beans above without redefining field names or envelope shape; no Java source exists in this repository.
+- The index file (`kb.sqlite`), the `analyzed/` workdir layout, and `tools/knowledge-query/tests/fixtures/queries.yaml` golden cases are shared contracts, not implementation details.
+- MCP tools map to fixed selections over the same operations; a Java MCP adapter must emit identical tool names and field sets.
+- The language-neutral wire-contract conformance suite in `tools/knowledge-query/tests/conformance.test.ts` (declarative cases in `tools/knowledge-query/tests/fixtures/conformance-cases.yaml`) drives every implemented `/r/{operationName}` branch against the TypeScript reference server — checking the `ApiResponse` envelope, nop error codes, `@selection` projection, unknown-field hard failure and debug-only trace fields — and accepts `KQS_CONFORMANCE_BASE` to run the same cases against any server exposing the contract; a Java run starts when Java source actually exists in this repository, and no Java implementation has been verified here. The snippet-only legacy adapter is tested separately for backwards compatibility.

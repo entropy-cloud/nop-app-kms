@@ -1,0 +1,24 @@
+# Example library registry (design §1). Not active by default: set
+#   libraries: libraries.yaml
+# in a user config to load it. The path is resolved against the package directory
+# (tools/knowledge-query/), as are all relative index paths in this file; corpus
+# locations are resolved against the repo root.
+#
+# The `default` library below keeps the frozen index contract
+# (index-data/kb.sqlite). Every *named* library uses index-data/<library>/kb.sqlite:
+#   index: { path: index-data/product-specs/kb.sqlite }
+version: 1
+defaultLibrary: default
+libraries:
+  - id: default
+    name: Default library
+    description: The single analyzed/ corpus shipped with the service
+    storage:
+      provider: filesystem
+      location: analyzed
+    layout: analyzed-pipeline-v1
+    profile: default
+    access:
+      default: true
+    index:
+      path: index-data/kb.sqlite

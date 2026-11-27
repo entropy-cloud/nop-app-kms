@@ -20,6 +20,8 @@
     "check:oversized": "node scripts/check-oversized-code-files.mjs",
     "check:any-baseline": "node scripts/check-any-baseline.mjs",
     "check:any-baseline:update": "node scripts/check-any-baseline.mjs --update-baselines",
+    "check:store-seam": "node scripts/check-store-seam.mjs",
+    "check:store-seam:update": "node scripts/check-store-seam.mjs --update-baselines",
     "check:knip": "knip --config knip.json",
     "check:duplicates": "jscpd --config .jscpd.json .",
     "prepare": "husky || true"

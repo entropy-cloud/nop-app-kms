@@ -6,7 +6,18 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { openStore, rebuildAtomically, sha256Short } from '../src/store.ts';
+import {
+  openStore,
+  rebuildAtomically,
+  sha256Short,
+  type Store,
+  type StorePort,
+} from '../src/store.ts';
+
+// Typecheck-only proof: the concrete SQLite adapter satisfies the language-neutral seam.
+// The arrow is never called; it exists so any drift in StorePort becomes a compile error.
+const _storeSatisfiesStorePort = (store: Store): StorePort => store;
+void _storeSatisfiesStorePort;
 
 function tmpStore(t: any) {
   const dir = mkdtempSync(path.join(tmpdir(), 'kqs-store-'));

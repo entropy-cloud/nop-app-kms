@@ -10,11 +10,60 @@ import path from 'node:path';
 import { createRequire } from 'node:module';
 import { readYamlFile } from './config.ts';
 import { mapPool } from './pool.ts';
+import { lintClaims, loadClaims } from './claims.ts';
+import { parseEvidenceUri } from './evidence.ts';
 
 const require = createRequire(import.meta.url);
 const yaml = require('js-yaml');
 
-const SEPARATORS = ['\n## ', '\n\n', '\n'];
+// Separator preference for oversized chapters. Zero-width lookbehind regexes split
+// AFTER sentence terminators without consuming any character, so rejoining pieces with
+// '' reproduces the source byte-for-byte. English relies on whitespace after the stop;
+// CJK stops can be followed directly by the next sentence.
+const SENTENCE_BOUNDARY = /(?<=[.!?。！？；;])(?=\s|$)|(?<=[。！？；;])(?=[^\s])/g;
+const SEPARATORS: (string | RegExp)[] = [
+  '\n## ',
+  '\n\n',
+  '\n',
+  SENTENCE_BOUNDARY,
+  ', ',
+  ' ',
+];
+
+export interface MarkdownSection {
+  text: string;
+  path: string[]; // ancestor headings, excluding the chapter title when it is the root
+}
+
+/** Split a chapter body on markdown headings, keeping the full heading path per section. */
+export function markdownSections(body: string, chapterTitle?: string): MarkdownSection[] {
+  const lines = body.split('\n');
+  const stack: { level: number; title: string }[] = [];
+  const sections: MarkdownSection[] = [];
+  let current: string[] = [];
+  let path: string[] = [];
+  const flush = () => {
+    if (current.join('\n').trim() !== '') sections.push({ text: current.join('\n'), path: [...path] });
+    current = [];
+  };
+  for (const line of lines) {
+    const m = /^(#{1,6})\s+(.+)$/.exec(line);
+    if (!m) {
+      current.push(line);
+      continue;
+    }
+    flush();
+    const level = m[1].length;
+    const title = m[2].trim();
+    while (stack.length && stack[stack.length - 1].level >= level) stack.pop();
+    // a level-1 heading equal to the chapter title is the chapter root, not a sub-section
+    if (!(level === 1 && chapterTitle && title === chapterTitle)) stack.push({ level, title });
+    path = stack.map((s) => s.title);
+    current.push(line);
+  }
+  flush();
+  return sections;
+}
 
 // inserted by analyzed-pipeline s4 (replaceRef): converted body, blank line, details anchor
 const DETAILS_MARKER = '<details><summary>source image</summary>';
@@ -121,8 +170,10 @@ export function splitLongText(text: string, maxChars: number, overlapRatio: numb
   if (text.length <= maxChars) return [text];
   for (let s = 0; s < SEPARATORS.length; s++) {
     const sep = SEPARATORS[s];
-    if (!text.includes(sep)) continue;
-    const pieces = text.split(sep).filter((p: string) => p.trim() !== '');
+    const glue = typeof sep === 'string' ? sep : '';
+    const present = typeof sep === 'string' ? text.includes(sep) : new RegExp(sep.source).test(text);
+    if (!present) continue;
+    const pieces = typeof sep === 'string' ? text.split(sep) : text.split(sep);
     if (pieces.length < 2) continue;
     const out = [];
     let buf = '';
@@ -131,7 +182,7 @@ export function splitLongText(text: string, maxChars: number, overlapRatio: numb
       buf = '';
     };
     for (const piece of pieces) {
-      const candidate = buf ? buf + sep + piece : piece;
+      const candidate = buf ? buf + glue + piece : piece;
       if (candidate.length > maxChars) {
         flush();
         if (piece.length > maxChars) out.push(...splitLongText(piece, maxChars, overlapRatio));
@@ -166,12 +217,18 @@ export async function chunkDoc(
     maxChunkChars = 6000,
     overlapRatio = 0.1,
     onChapterSkip,
+    claims = false,
+    corpusRoot,
   }: {
     target: string;
     docClass: string | null;
     maxChunkChars?: number;
     overlapRatio?: number;
     onChapterSkip?: (skip: { file: string; reason: string }) => void;
+    /** WI11 opt-in: only a library with `features.claims: true` passes this as true. */
+    claims?: boolean;
+    /** Library corpus root used by the WI9 evidence resolver. */
+    corpusRoot?: string;
   },
 ) {
   const chapters = await loadChapters(docDir, onChapterSkip);
@@ -180,22 +237,28 @@ export async function chunkDoc(
 
   for (const ch of chapters) {
     const pages = Array.isArray(ch.pages) ? ch.pages.map(Number) : [];
-    // text sub-chunks
-    const pieces = splitLongText(ch.body, maxChunkChars, overlapRatio);
-    pieces.forEach((text: string, ord: number) => {
-      chunks.push({
-        chapterFile: ch.file,
-        kind: 'text',
-        ord,
-        title: ch.title,
-        summary: ch.summary,
-        keywords: ch.keywords,
-        pages,
-        breadcrumb: [ch.title],
-        imageRef: null,
-        text,
-      });
-    });
+    // Markdown-aware splitting: headings become section boundaries and their full
+    // ancestor path is carried into breadcrumb (the reranker and embeddings consume it).
+    // A chapter without headings degrades to a single section, i.e. the previous behaviour.
+    const sections = markdownSections(ch.body, ch.title);
+    let ord = 0;
+    for (const sec of sections) {
+      const pieces = splitLongText(sec.text, maxChunkChars, overlapRatio);
+      for (const text of pieces) {
+        chunks.push({
+          chapterFile: ch.file,
+          kind: 'text',
+          ord: ord++,
+          title: ch.title,
+          summary: ch.summary,
+          keywords: ch.keywords,
+          pages,
+          breadcrumb: [ch.title, ...sec.path],
+          imageRef: null,
+          text,
+        });
+      }
+    }
     // image-text sub-chunks (one per converted image attached to this chapter)
     for (const img of ch.images) {
       if (img.action !== 'converted' || !img.ref) continue;
@@ -215,6 +278,46 @@ export async function chunkDoc(
         imageRef: img.ref,
         text,
       });
+    }
+  }
+  if (claims) {
+    // Claims may live in the doc workdir or at the library corpus root. In both cases
+    // the gate runs against the SAME corpus root the WI9 resolver is confined to.
+    const root = corpusRoot ?? path.resolve(docDir, ...target.split('/').map(() => '..'));
+    const localClaimsFile = path.join(docDir, 'claims.yaml');
+    const claimDir = existsSync(localClaimsFile) ? docDir : root;
+    const accepted = lintClaims(loadClaims(claimDir), root).accepted;
+    let claimOrd = 6000;
+    for (const claim of accepted) {
+      const evidence = claim.evidence[0];
+      let parsed;
+      try {
+        parsed = parseEvidenceUri(evidence.uri);
+      } catch {
+        continue; // malformed URIs are workitems in lintClaims, never chunks here
+      }
+      if (parsed.target !== target) continue; // one library must not cross into another doc
+      const chapter = chapters.find((ch) =>
+        (Array.isArray(ch.pages) ? ch.pages.map(Number) : []).includes(parsed.page),
+      );
+      if (!chapter) continue; // no chapter spans that page: no byte-accurate chapterFile
+      chunks.push({
+        chapterFile: chapter.file,
+        kind: 'claim',
+        ord: claimOrd++,
+        title: `Claim: ${claim.claimKey}`,
+        summary: claim.statement,
+        keywords: [claim.label, claim.status],
+        pages: [parsed.page],
+        breadcrumb: [chapter.title, `claim ${claim.claimKey}`],
+        imageRef: null,
+        text: [claim.statement, ...claim.evidence.map((e) => e.quote)].join('\n'),
+        claimKey: claim.claimKey,
+        status: claim.status,
+        label: claim.label,
+        source: claim.source,
+        compileKey: claim.compileKey,
+      } as any);
     }
   }
   return { target, docClass, chunks };

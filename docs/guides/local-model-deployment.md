@@ -9,7 +9,10 @@ Hugging Face 直连被阻断后如何走镜像下载、每个模型装在哪、�
 > **选型与性能口径**（哪个模型干什么活、各档实测数字、任务-模型匹配边界）见
 > `docs/architecture/llm-config-decision.md`。一句话分工：**StartLux = 判别**
 > （预填充主导、output≈0 的分类/门禁，勿跑长生成）；**oMLX Qwen3.8-27B = 生成主力**
-> （agent 循环/摘要/理解等生成密集任务一律走 :8091）。
+> （agent 循环/摘要/理解等生成密集任务一律走 :8091）；**Flash-Next :11234 = 临时高能力
+> 通道**（125B MoE，6B 激活，262K 原生上下文，75GB 常驻，适合偶发的长文档/复杂 agent
+> 任务）。**Flash-Next 缺省不启动**，仅需要时手动拉起；运行前须先停 oMLX 与 StartLux
+> 以释放内存（详见 §4.1）。
 
 ## 1. Hugging Face 直连阻断，必须走镜像
 
@@ -40,7 +43,10 @@ ModelScope（`modelscope download StartLuxAI/<repo>`）是备选通道，本机�
 | **StartLux 决策层**（v1.1 引擎 `startlux-decide`） | `StartLux-Decision-v1.1-27B-AutoThink`（Q8_0 28.6 GB + mmproj 0.93 GB） | `/Volumes/data/models/StartLux-Decision-v1.1-27B-AutoThink-GGUF/`（权重）+ `/Volumes/data/models/StartLux-Decision-v1.1-27B-AutoThink/`（tokenizer/config 副仓） | **:8090** | `POST /v1/systemone`（TypeSafe typed decisions） | `tools/ingest-pipeline`（`models.classifier`：S1 分类 / S6 门禁） |
 | **StartLux llama-server**（权重推理，决策层的后端） | 同上 GGUF | 同上 | **:8081** | llama.cpp 原生（`/v1/models`、`/health`、`/props`） | 仅决策层直连，项目不直接调用 |
 | **oMLX**（生成主力） | `Jundot--Qwen3.8-27B-oQ4e-mtp`（oQ4e 4-bit，16.6 GB，Apache-2.0） | `/Volumes/data/omlx-models/Jundot--Qwen3.8-27B-oQ4e-mtp/` | **:8091** | OpenAI 兼容 `/v1`（+ Anthropic `/v1/messages`） | `models.arbiter / summarizer / vision / namer`、`tools/knowledge-query`（embedding + deepsearch LLM） |
-| MinerU 转换器 | — | venv：`tools/ingest-pipeline/vendor/mineru-venv/`（项目相对路径） | —（CLI） | `mineru` CLI | `engines.converter`（S2） |
+| **Flash-Next**（临时高能力通道，**缺省不启动**） | `Qwen3.8-Flash-Next-MLX-Serve-iQ-MLX-4.7bpw`（125B MoE / 6B 激活，iQ-MLX 4.7bpw，100 GB 权重 + 30 GB n-gram 表） | `/Volumes/data/models/Qwen3.8-Flash-Next-MLX-Serve-iQ-MLX-4.7bpw/` | **:11234** | OpenAI 兼容 `/v1`（+ Anthropic `/v1/messages`） | 偶发长文档/复杂 agent 任务（手动临时启动，非默认链路） |
+| MinerU 转换器 | MinerU 4.0.12 / Python 3.14.3 | CLI：`/Volumes/data/workspace/card-knowledge-base/_tmp/mineru-venv/bin/mineru`（用 `MINERU_CLI` 传给管线）；公共 home：`/Volumes/data/kms-shared/mineru-home`（`MINERU_HOME`）；解析输出：`/Volumes/data/kms-shared/mineru-output/` | —（CLI） | `mineru` CLI | `engines.converter`（S2） |
+
+> MinerU 的 doclib/缓存/输出统一放在外置盘公共位置 `/Volumes/data/kms-shared/`；`~/.mineru` 只保留原始模型缓存（由 `kms-shared/mineru-home/models` 软链引用）。完整路径清单与启动方式见 `docs/context/public-tool-locations.md`。
 
 ### 2.1 直接调用（curl）
 
@@ -112,7 +118,8 @@ curl -s http://127.0.0.1:8090/v1/systemone \
 非模型但同机常驻（Docker，供其他子系统用，本项目不直接依赖）：Milvus `:19530`、Postgres `:5432`、
 Redis `:6379`、Neo4j `:7474`、MinIO `:9000`、sandbox provisioner `:8002`。
 
-可选未常驻：Ollama `:11434`、LM Studio `:1234`（作为兜底通道）。
+可选未常驻：Ollama `:11434`。本地 LLM 通道为 oMLX `:8091`（生成/嵌入主力）与
+Flash-Next `:11234`（临时高能力，缺省不启动）。
 
 ### 版本与许可证
 
@@ -244,6 +251,49 @@ node cli.mjs --input <some.pdf> --output /tmp/out --until S1   # live（需 :809
   embedding（`OMLX_URL`）都指向它（各包 `config.default.yaml` 里 `${OMLX_URL:-http://127.0.0.1:8091}`），
   客户端会按 §5.1 的顺序自动取 token；
 - 启停：`omlx start|stop|restart|status|logs`（同目录脚本）。
+
+## 4.1 Flash-Next（:11234，临时高能力通道，缺省不启动）
+
+**默认不运行**；oMLX（:8091）始终是生成/嵌入主力。仅在偶发的长文档、复杂 agent
+任务需要更强能力时手动临时启动，用完即停。由 `/Volumes/data/ai/flash-next-start.sh`
+管理（独立于 `llmctl`，因 75 GB 常驻无法与前两者共驻）。
+
+- 引擎：mlx-serve 26.11.3（原生 arm64 二进制 `/Volumes/data/tools/mlx-serve/mlx-serve`），
+  OpenAI 兼容 `/v1` + Anthropic `/v1/messages`，浏览器 `:11234` 有 Web 控制台。
+- 权重：`/Volumes/data/models/Qwen3.8-Flash-Next-MLX-Serve-iQ-MLX-4.7bpw/`（100 GB；
+  其中 `ngram_table.bin` 30 GB 走 mmap 不占常驻内存）。模型 ID 用 `/v1/models` 列出的完整名。
+- 临时启停完整流程（**先停主力腾内存 → 用 → 停 → 恢复主力**）：
+
+```bash
+omlx.sh stop && startlux stop                            # 1. 先停 oMLX + StartLux 释放内存
+nohup /Volumes/data/ai/flash-next-start.sh \
+  > /Volumes/data/ai/flash-next-server.log 2>&1 < /dev/null &   # 2. 后台启动 Flash-Next
+# ... 按需使用 :11234 ...
+kill $(pgrep -f "mlx-serve --model /Volumes/data/models/Qwen3.8-Flash")   # 3. 用完停止
+startlux start && omlx.sh start                          # 4. 恢复主力服务
+```
+
+- 加载约 40–50 秒（首次编译内核更久）；启动脚本已带 `--ctx-size 262144` 和
+  `--prefix-cache-disk 20GB`（SSD 前缀缓存，重启后复用，缓存落在 `~/.mlx-serve/kv-cache`）。
+- 验证（**回环无鉴权**，与 :8091/:8090 不同）：
+
+```bash
+curl -s http://127.0.0.1:11234/v1/chat/completions -H 'Content-Type: application/json' \
+  -d '{"model":"Qwen3.8-Flash-Next-MLX-Serve-iQ-MLX-4.7bpw",
+       "messages":[{"role":"user","content":"用一句话介绍你自己"}],
+       "max_tokens":64,"temperature":0.7}'
+```
+
+- 实测（M4 Max 128 GB）：解码 ~25–54 tok/s（随 prompt 长度/样本波动）；
+  8.4K token 长 prompt 冷预填充 ~30 s（约 280 tok/s），命中前缀缓存后 ~0.14 s（约 200×）。
+- **100K 上下文实测对比（同 prompt 同机，2026-11-23）**：98,729 tokens 冷预填充，
+  Flash-Next **175.5 s（562 tok/s）** vs oMLX 27B **478 s（189 tok/s）**——
+  **Flash-Next 快 2.7×**，因 QSA 稀疏注意力在长上下文下开销近恒定；
+  解码则相反（oMLX ~32 tok/s 略快于 Flash-Next ~25 tok/s）。
+  结论：**prompt 超过 ~30K tokens 时，Flash-Next 的预填充优势可抵消切换开销**，值得临时切换。
+- 前缀缓存收益要求前缀逐字不变（改开头即失效）。
+- 显存口径：常驻 ~75 GB + KV cache；**无法与 oMLX（~17 GB）+ StartLux（~29 GB）共驻**，
+  必须按上面的流程先停主力再启动，用完恢复。
 
 ## 5. 局域网访问与 token 鉴权
 

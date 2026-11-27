@@ -13,7 +13,7 @@
 | **判别主模型**（S1 分类、S6 裁定复核） | StartLux-Decision-v1.1-**27B** Q8_0 / llama.cpp build 11429 Metal | **`STARTLUX_PARALLEL=1`、`STARTLUX_CTX=65536`**，经 `startlux.sh start` | 概率校准可阈值化（27B 置信跨度 0.05–0.97 vs 0.8B 挤在 0.5）；延迟=输入长度线性（240 tok/s 等效预填充），典型请求 ~300 tok → ~1.3s/判断 |
 | **仲裁 + 编码/理解**（S1 低置信复核、内容理解/摘要） | Qwen3.8-27B **oQ4e-mtp** / oMLX 0.7.1（**非 LM Studio**） | `omlx.sh start`，MTP k=3 + ANE prefill + SSD KV 缓存 | 短上下文 74.4 tok/s（LM Studio 同模型 3.6×）；仲裁调用短（<1K tok），与 StartLux 共驻可接受 |
 | **否决**：0.8B 判别 | — | — | 性能文档 20 例实测：准确率同 27B 但概率全部挤在 0.29–0.63，无法做阈值路由；冒烟亦复现（0.8B 以 0.48 置信选错） |
-| **否决**：LM Studio 常驻 | — | — | MLX 引擎无法启用 MTP，且第三套栈常驻正是资源争抢源；仅作兜底 |
+| **否决**：LM Studio 常驻 | — | — | MLX 引擎无法启用 MTP，且第三套栈常驻正是资源争抢源；临时高能力任务由 Flash-Next :11234 承担（缺省不启动，需先停主力） |
 
 ## 关键配置依据
 

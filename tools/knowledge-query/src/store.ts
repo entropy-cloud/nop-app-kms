@@ -169,7 +169,83 @@ interface ExistingChunkRow {
   embedded_at: number | null;
 }
 
-export class Store {
+// Language-neutral seam over the index projection (design §7). Every member of the
+// concrete `Store` is mirrored here so a second backend can implement the same surface
+// without changing callers. `Store` is the only implementation today; `StorePort` is a
+// structural contract, not a runtime abstraction layer — there is no dispatch, no wrapper,
+// and no behavior change. Kept in sync by the typecheck-only assertion in
+// tests/store.test.ts and inventoried by scripts/check-store-seam.mjs.
+export interface StorePort {
+  /**
+   * Escape hatch to the underlying SQLite handle. Deprecated: a future backend may not
+   * have a `DatabaseSync`. Deliberately not `readonly` — that would protect only the
+   * reference, not writes through the handle, so it would be a false claim of safety.
+   * @deprecated prefer the typed methods; direct SQL is counted by check-store-seam
+   */
+  db: DatabaseSync;
+
+  close(): void;
+  exec(sql: string): void;
+  transaction<T>(fn: () => T): T;
+
+  // index_meta (checkpoint / attempt state)
+  getMeta(key: string): string | null;
+  setMeta(key: string, value: string | number): void;
+
+  // doc freshness
+  getDoc(target: string): DocRow | null;
+  listDocs(): DocRow[];
+  docCount(): number;
+
+  // incremental upsert
+  upsertDoc(args: {
+    target: string;
+    docClass: string | null;
+    s5At?: string | null;
+    chunks: ChunkInput[];
+    contentVersion?: string | null;
+    now?: number;
+  }): {
+    inserted: number;
+    updated: number;
+    unchanged: number;
+    deleted: number;
+    insertedIds: number[];
+  };
+  dropDoc(target: string): void;
+  dropDocsByPrefix(prefix: string): number;
+  docChunkCount(target: string): number;
+
+  // embedding bookkeeping
+  pendingEmbedChunks(limit: number): Array<{ id: number; text: string; text_hash: string }>;
+  pendingEmbedCount(): number;
+  markEmbedded(ids: number[], now?: number): void;
+  getEmbedCache(
+    textHash: string,
+    model?: string,
+  ): { dim: number; vec: Float32Array; model: string | null } | null;
+  putEmbedCache(textHash: string, vec: Float32Array, model: string | null, now?: number): void;
+
+  // embedding state pinning / coverage
+  embeddingPins(): { model: string | null; dim: number | null };
+  setEmbeddingPins(model: string | null | undefined, dim: number | null): void;
+  resetEmbeddings(): void;
+  mismatchedVectorCount(dim: number): number;
+  embeddingCoverage(): Array<{ doc: string; chunks: number; embedded: number; vectors: number }>;
+
+  // vectors (mapping table; payload in embed_cache)
+  attachVector(chunkId: number, vec: Float32Array, model?: string | null, now?: number): void;
+  embedKeyForChunk(chunkId: number): { key: string; dim: number } | null;
+  setVector(chunkId: number, vec: Float32Array, model?: string | null): void;
+  linkVector(chunkId: number, textHash: string, dim: number, now?: number): void;
+  vectorCount(): number;
+  loadVectors(): Map<number, Float32Array>;
+  distinctDims(): number[];
+  danglingVectorCount(): number;
+  unlinkedButCachedCount(): number;
+}
+
+export class Store implements StorePort {
   db: DatabaseSync;
 
   constructor(db: DatabaseSync) {

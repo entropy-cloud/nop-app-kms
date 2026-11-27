@@ -179,6 +179,11 @@ export interface ServerConfig {
   'mcp-http'?: boolean;
 }
 
+export interface TelemetryConfig {
+  /** Overrides `<packageRoot>/telemetry`; absolute or relative to the package dir. */
+  root?: string;
+}
+
 export interface AppConfig {
   corpus: string;
   index: IndexConfig;
@@ -187,6 +192,10 @@ export interface AppConfig {
   server: ServerConfig;
   domain: DomainConfig;
   deepsearch: DeepsearchConfig;
+  /** optional path to a versioned YAML library registry (relative to the package dir) */
+  libraries?: string;
+  /** optional root for per-library telemetry ledgers (improvement design §6) */
+  telemetry?: TelemetryConfig;
   [key: string]: unknown;
 }
 
@@ -222,3 +231,7 @@ export interface ChunkInput {
   region?: string | null;
   effective?: string | null;
 }
+
+// Language-neutral index seam (declared in store.ts alongside its first implementation).
+// Type-only re-export: no runtime cycle with store.ts's `import type` of ChunkInput/DocRow.
+export type { StorePort } from './store.ts';

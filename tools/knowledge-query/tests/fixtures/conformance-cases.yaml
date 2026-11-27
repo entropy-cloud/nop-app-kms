@@ -1,0 +1,281 @@
+# Language-neutral wire-contract cases for /r/{BizObj}__{method}.
+#
+# This file is the SINGLE source of conformance cases. It drives the TypeScript
+# reference server today (tools/knowledge-query/tests/conformance.test.ts) and is
+# the contract a future Java server must satisfy; no Java source exists here.
+#
+# Fields:
+#   operation        full /r/ operation name
+#   status           implemented (a branch exists in src/http.ts serveRpc) | planned
+#   params           flat request body (no wrapper, no @selection)
+#   selection        @selection string; nested braces project nested beans
+#   expectStatus     ApiResponse envelope status (0 success, -1 business failure)
+#   expectCode       expected nop code; null means the key MUST be absent
+#   expectHttpStatus transport status (default 200)
+#   expectKeys       exact keys of data (success) or of the envelope (failure)
+#   expectShape      exact keys at a dot path relative to the envelope body;
+#                    numeric segments index arrays, e.g. data.results.0
+#   note             documentation for pending/planned cases
+#
+# No case depends on content beyond the shared org-b/fee-doc fixture, the tiny
+# in-test concept-map fixture, and the keys of the registry artifacts.
+
+cases:
+  # ---- search: success envelope, @selection projection, hard failure, debug ----
+  - name: search.success-envelope
+    operation: KnowledgeQueryApi__search
+    status: implemented
+    params:
+      q: JSON-CODE
+      limit: 2
+    selection: 'results{doc,chapterFile,pages,textSnippet,text,summary,keywords,source},total,returned'
+    expectStatus: 0
+    expectCode: null
+    expectHttpStatus: 200
+    expectKeys: [results, total, returned]
+    expectShape:
+      - path: data.results.0
+        keys: [doc, chapterFile, pages, textSnippet, text, summary, keywords, source]
+
+  - name: search.unknown-selection-field
+    operation: KnowledgeQueryApi__search
+    status: implemented
+    params:
+      q: JSON-CODE
+    selection: 'results{bogus}'
+    expectStatus: -1
+    expectCode: nop.err.kq.search.invalid-selection
+    expectHttpStatus: 400
+    expectKeys: [status, code, msg]
+
+  - name: search.debug-trace-only-when-selected
+    operation: KnowledgeQueryApi__search
+    status: implemented
+    params:
+      q: JSON-CODE
+      limit: 2
+    selection: 'results{doc},total,debug{traceId,spanId,traceparent,operation,durationMs}'
+    expectStatus: 0
+    expectCode: null
+    expectHttpStatus: 200
+    expectKeys: [results, total, debug]
+    expectShape:
+      - path: data.debug
+        keys: [traceId, spanId, traceparent, operation, durationMs]
+
+  # ---- readChapter: full Markdown projection + not-found failure envelope ----
+  - name: readChapter.success
+    operation: KnowledgeQueryApi__readChapter
+    status: implemented
+    params:
+      doc: org-b/fee-doc
+      file: 001-fee.md
+    selection: 'doc,chapterFile,text'
+    expectStatus: 0
+    expectCode: null
+    expectHttpStatus: 200
+    expectKeys: [doc, chapterFile, text]
+
+  - name: readChapter.not-found
+    operation: KnowledgeQueryApi__readChapter
+    status: implemented
+    params:
+      doc: org-b/fee-doc
+      file: nope.md
+    selection: 'doc,chapterFile,text'
+    expectStatus: -1
+    expectCode: nop.err.kq.doc.not-found
+    expectHttpStatus: 404
+    expectKeys: [status, code, msg]
+
+  # ---- stats / libraries: registry-derived envelopes ----
+  - name: stats.success
+    operation: KnowledgeQueryApi__stats
+    status: implemented
+    params: {}
+    selection: 'chunks,docs,indexReady,health{ok}'
+    expectStatus: 0
+    expectCode: null
+    expectHttpStatus: 200
+    expectKeys: [chunks, docs, indexReady, health]
+    expectShape:
+      - path: data.health
+        keys: [ok]
+
+  - name: libraries.success
+    operation: KnowledgeQueryApi__libraries
+    status: implemented
+    params: {}
+    selection: 'default,libraries{id,name,indexReady}'
+    expectStatus: 0
+    expectCode: null
+    expectHttpStatus: 200
+    expectKeys: [default, libraries]
+    expectShape:
+      - path: data.libraries.0
+        keys: [id, name, indexReady]
+
+  # ---- typed graph: nested bean projections over the in-test concept map ----
+  - name: graphNeighbors.success
+    operation: KnowledgeQueryApi__graphNeighbors
+    status: implemented
+    params:
+      id: A
+      depth: 1
+      limit: 10
+    selection: 'nodes{id,label,kind},edges{from,to,kind},truncated'
+    expectStatus: 0
+    expectCode: null
+    expectHttpStatus: 200
+    expectKeys: [nodes, edges, truncated]
+    expectShape:
+      - path: data.nodes.0
+        keys: [id, label, kind]
+      - path: data.edges.0
+        keys: [from, to, kind]
+
+  - name: graphPath.success
+    operation: KnowledgeQueryApi__graphPath
+    status: implemented
+    params:
+      from: A
+      to: B
+    selection: 'found,hops,paths{path,edges{from,to,kind}}'
+    expectStatus: 0
+    expectCode: null
+    expectHttpStatus: 200
+    expectKeys: [found, hops, paths]
+    expectShape:
+      - path: data.paths.0
+        keys: [path, edges]
+      - path: data.paths.0.edges.0
+        keys: [from, to, kind]
+
+  # ---- domain: glossary artifact projection ----
+  - name: domain.success
+    operation: KnowledgeQueryApi__domain
+    status: implemented
+    params:
+      kind: glossary
+    selection: 'terms'
+    expectStatus: 0
+    expectCode: null
+    expectHttpStatus: 200
+    expectKeys: [terms]
+
+  # ---- synthesize: parameter validation + LLM-unavailable business failure ----
+  - name: synthesize.invalid-mode
+    operation: KnowledgeQueryApi__synthesize
+    status: implemented
+    params:
+      q: JSON-CODE
+      mode: bogus
+    selection: 'question,answer,mode,unsupported,degraded'
+    expectStatus: -1
+    expectCode: nop.err.kq.search.invalid-parameter
+    expectHttpStatus: 400
+    expectKeys: [status, code, msg]
+
+  - name: synthesize.llm-unavailable
+    operation: KnowledgeQueryApi__synthesize
+    status: implemented
+    params:
+      q: JSON-CODE
+      mode: compact
+    selection: 'question,answer,mode,unsupported,degraded'
+    expectStatus: -1
+    expectCode: nop.err.kq.analysis.llm-unavailable
+    expectHttpStatus: 503
+    expectKeys: [status, code, msg]
+
+  # ---- evaluate: metrics registry + nested case projection ----
+  - name: evaluate.success
+    operation: KnowledgeQueryApi__evaluate
+    status: implemented
+    params:
+      cases:
+        - q: JSON-CODE
+          gold: [47]
+          anchors: ['01 JSON-CODE PICTURE S9(9) USAGE BINARY VALUE 0']
+      limit: 5
+      k: 5
+    selection: 'cases{q,metrics,answer_anchor_coverage},aggregate'
+    expectStatus: 0
+    expectCode: null
+    expectHttpStatus: 200
+    expectKeys: [cases, aggregate]
+    expectShape:
+      - path: data.cases.0
+        keys: [q, metrics, answer_anchor_coverage]
+
+  # ---- deepsearch: flat-request validation through the canonical operation ----
+  - name: deepsearch.invalid-request
+    operation: KnowledgeQueryApi__deepsearch
+    status: implemented
+    params: {}
+    selection: 'answer,evidence,deepsearch'
+    expectStatus: -1
+    expectCode: nop.err.kq.search.invalid-parameter
+    expectHttpStatus: 400
+    expectKeys: [status, code, msg]
+
+  # ---- reindex: the /r branch refuses mutation (admin route owns it) ----
+  - name: reindex.not-supported-over-rpc
+    operation: KnowledgeQueryApi__reindex
+    status: implemented
+    params: {}
+    selection: 'status'
+    expectStatus: -1
+    expectCode: nop.err.kq.doc.not-found
+    expectHttpStatus: 404
+    expectKeys: [status, code, msg]
+
+  # ---- compileStatus: fingerprint verdict with nested inputs ----
+  - name: compileStatus.success
+    operation: KnowledgeQueryApi__compileStatus
+    status: implemented
+    params: {}
+    selection: 'library,buildId,fingerprint,verdict,inputs{stored,current},drift'
+    expectStatus: 0
+    expectCode: null
+    expectHttpStatus: 200
+    expectKeys: [library, buildId, fingerprint, verdict, inputs, drift]
+    expectShape:
+      - path: data.inputs
+        keys: [stored, current]
+
+  # ---- planned operations: reported as pending, never run or failed ----
+  - name: claims.pending
+    operation: KnowledgeQueryApi__claims
+    status: planned
+    params: {}
+    selection: 'id,claimKey,statement,evidence,status,label,source,compileKey'
+    note: 'Planned in api-response-conventions.md §3; no serveRpc branch yet.'
+
+  - name: lineage.pending
+    operation: KnowledgeQueryApi__lineage
+    status: planned
+    params: {}
+    selection: 'answer,claims,evidence,missing,stale'
+    note: 'Planned in api-response-conventions.md §3; no serveRpc branch yet.'
+
+  - name: events.pending
+    operation: KnowledgeQueryApi__events
+    status: planned
+    params: {}
+    selection: 'events{id,ts,type,payload}'
+    note: 'Planned in api-response-conventions.md §3; no serveRpc branch yet.'
+
+  - name: cost.pending
+    operation: KnowledgeQueryApi__cost
+    status: planned
+    params: {}
+    selection: 'rows{ts,operation,tokens,cost}'
+    note: 'Planned in api-response-conventions.md §3; no serveRpc branch yet.'
+
+  - name: route.pending
+    operation: KnowledgeQueryApi__route
+    status: planned
+    params: {}
+    selection: 'library,reason,fallback'
+    note: 'Planned (opt-in) in api-response-conventions.md §3; no serveRpc branch yet.'

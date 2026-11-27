@@ -8,3 +8,6 @@ tools/knowledge-query/index-data/
 tools/knowledge-query/_srv.log
 tools/ingest-pipeline/vendor/
 *.log
+
+# Generated runtime telemetry output (per-library JSONL ledgers)
+tools/knowledge-query/telemetry/

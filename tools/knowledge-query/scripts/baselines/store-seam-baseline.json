@@ -1,0 +1,103 @@
+{
+  "rule": "pinned: roots=src+entries+tests minus src/store.ts, directDb=/\\.db\\s*\\.\\s*(prepare|exec)\\s*\\(/g, grouped by file (sorted)",
+  "registeredAt": "2026-11-27",
+  "reason": "WI16 initial inventory: single filesystem backend; direct SQL sites are pre-existing adapter escape hatches, no behavior change",
+  "counts": {
+    "prepare": 68,
+    "exec": 1,
+    "total": 69
+  },
+  "byFile": {
+    "backfill-embeddings.ts": {
+      "prepare": 7,
+      "exec": 1,
+      "total": 8
+    },
+    "index.ts": {
+      "prepare": 7,
+      "exec": 0,
+      "total": 7
+    },
+    "src/deep.ts": {
+      "prepare": 2,
+      "exec": 0,
+      "total": 2
+    },
+    "src/deepsearch/jobdb.ts": {
+      "prepare": 7,
+      "exec": 0,
+      "total": 7
+    },
+    "src/deepsearch/nodes-deterministic.ts": {
+      "prepare": 1,
+      "exec": 0,
+      "total": 1
+    },
+    "src/deepsearch/retrieve.ts": {
+      "prepare": 1,
+      "exec": 0,
+      "total": 1
+    },
+    "src/http.ts": {
+      "prepare": 10,
+      "exec": 0,
+      "total": 10
+    },
+    "src/mcp.ts": {
+      "prepare": 1,
+      "exec": 0,
+      "total": 1
+    },
+    "src/search.ts": {
+      "prepare": 4,
+      "exec": 0,
+      "total": 4
+    },
+    "tests/backfill.test.ts": {
+      "prepare": 3,
+      "exec": 0,
+      "total": 3
+    },
+    "tests/console.test.ts": {
+      "prepare": 2,
+      "exec": 0,
+      "total": 2
+    },
+    "tests/deep.test.ts": {
+      "prepare": 4,
+      "exec": 0,
+      "total": 4
+    },
+    "tests/http.test.ts": {
+      "prepare": 2,
+      "exec": 0,
+      "total": 2
+    },
+    "tests/index-runner.test.ts": {
+      "prepare": 2,
+      "exec": 0,
+      "total": 2
+    },
+    "tests/search.test.ts": {
+      "prepare": 2,
+      "exec": 0,
+      "total": 2
+    },
+    "tests/store.test.ts": {
+      "prepare": 8,
+      "exec": 0,
+      "total": 8
+    },
+    "tests/vecpack.test.ts": {
+      "prepare": 2,
+      "exec": 0,
+      "total": 2
+    },
+    "vecpack.ts": {
+      "prepare": 3,
+      "exec": 0,
+      "total": 3
+    }
+  },
+  "scannedFiles": 105
+}

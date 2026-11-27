@@ -30,6 +30,146 @@ export function redact(text: string, secrets: string[] = []): string {
   return out;
 }
 
+// ---- JSON-aware redaction for durable telemetry (improvement design §6) ----
+//
+// stderr's text redactor masks VALUES; telemetry needs a stricter rule. Only allowlisted
+// fields are serialized at all, and `detail` is a closed map: free-form strings (document
+// quotes, query text, messages) are dropped, never merely pattern-redacted. This is the
+// single gate every event/cost row passes through before it reaches disk or an API reply.
+
+const SECRET_KEY_SET = new Set(
+  [
+    'token',
+    'api-key',
+    'authorization',
+    'secret',
+    'password',
+    'q',
+    'query',
+    'text',
+    'fullText',
+  ].map((k) => k.toLowerCase().replace(/[-_\s]/g, '')),
+);
+
+function isSecretKey(key: string): boolean {
+  return SECRET_KEY_SET.has(key.toLowerCase().replace(/[-_\s]/g, ''));
+}
+
+// Only the fields of the two durable schemas can survive anywhere in a telemetry row.
+const ALLOWED_JSON_KEYS = new Set([
+  'id',
+  'ts',
+  'traceId',
+  'spanId',
+  'operation',
+  'library',
+  'stage',
+  'event',
+  'outcome',
+  'detail',
+  'model',
+  'inputTokens',
+  'outputTokens',
+  'ms',
+]);
+
+const DETAIL_KEYS = new Set([
+  'code',
+  'count',
+  'model',
+  'stage',
+  'mode',
+  'verdict',
+  'scope',
+  'latencyMs',
+  'indexCallsSaved',
+]);
+
+// Fixed string domains for the only string-valued detail fields. Everything not in these
+// sets is dropped: a document sentence in `detail.quote` cannot survive via a code path.
+const DETAIL_ENUMS: Record<string, ReadonlySet<string>> = {
+  code: new Set([
+    'ok',
+    'error',
+    'nop.err.kq.search.invalid-parameter',
+    'nop.err.kq.search.invalid-selection',
+    'nop.err.kq.index.not-ready',
+    'nop.err.kq.auth.required',
+    'nop.err.kq.auth.permission-denied',
+    'nop.err.kq.doc.not-found',
+    'nop.err.kq.analysis.llm-unavailable',
+    'nop.err.kq.internal',
+    'nop.err.kq.policy.denied',
+    'nop.err.kq.policy.approval-required',
+    'nop.err.kq.route.multi-library',
+  ]),
+  stage: new Set([
+    'dispatch',
+    'auth',
+    'search',
+    'synthesize',
+    'deepsearch',
+    'compileStatus',
+    'claims',
+    'lineage',
+    'route',
+    'events',
+    'cost',
+  ]),
+  mode: new Set(['compact', 'refine', 'tree']),
+  verdict: new Set(['unchanged', 'changed', 'drift', 'incomplete']),
+  // resource scopes (auth) and route scopes (WI7) share the one closed string field.
+  scope: new Set([
+    'search',
+    'deepsearch',
+    'graph',
+    'domain',
+    'admin',
+    'in-scope',
+    'needs-retrieval',
+    'out-of-scope',
+    'unsupported',
+  ]),
+};
+
+type DetailValue = number | boolean | string;
+
+function redactDetail(value: unknown): Record<string, DetailValue> | null {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
+  const out: Record<string, DetailValue> = {};
+  for (const [key, raw] of Object.entries(value as Record<string, unknown>)) {
+    if (!DETAIL_KEYS.has(key)) continue;
+    if (typeof raw === 'number' && Number.isFinite(raw)) out[key] = raw;
+    else if (typeof raw === 'boolean') out[key] = raw;
+    else if (typeof raw === 'string' && DETAIL_ENUMS[key]?.has(raw)) out[key] = redact(raw);
+    // nested objects/arrays and every other string are dropped
+  }
+  return out;
+}
+
+export function redactJson(value: unknown): unknown {
+  if (value === null || value === undefined) return value;
+  if (typeof value === 'number' || typeof value === 'boolean') return value;
+  if (typeof value === 'string') return redact(value);
+  if (Array.isArray(value))
+    return value.map((v) => redactJson(v)).filter((v) => v !== undefined);
+  if (typeof value === 'object') {
+    const out: Record<string, unknown> = {};
+    for (const [key, raw] of Object.entries(value as Record<string, unknown>)) {
+      if (!ALLOWED_JSON_KEYS.has(key) || isSecretKey(key)) continue;
+      if (key === 'detail') {
+        const detail = redactDetail(raw);
+        if (detail) out[key] = detail;
+        continue;
+      }
+      const clean = redactJson(raw);
+      if (clean !== undefined) out[key] = clean;
+    }
+    return out;
+  }
+  return undefined;
+}
+
 // Replacement for direct process.stderr.write calls. Never throws: a logging failure
 // must not take down the request path it is trying to report about.
 export function stderrLine(text: string, secrets: string[] = []): void {

@@ -4,13 +4,14 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, mkdirSync, readdirSync, readFileSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { main as indexMain } from '../index.ts';
 import { ServiceState, startHttpServer } from '../src/http.ts';
 import { loadConfig } from '../src/config.ts';
 import { codeForStatus } from '../src/v1.ts';
+import { checkVisibility, type LibraryRegistry } from '../src/library.ts';
 
 async function buildFixture(t: any, extraServer: string[]) {
   const root = mkdtempSync(path.join(tmpdir(), 'kqs-scopes-'));
@@ -219,4 +220,147 @@ void test('HTTP /mcp stays dark unless server.mcp-http is set', async (t) => {
   });
   // no route -> the legacy 404 envelope (mcp-http defaults off)
   assert.equal(res.status, 404);
+});
+
+// ---- WI8: resource-level visibility (operation + subdomain + identity -> verdict) ----
+
+const policyRegistry = (): LibraryRegistry =>
+  ({
+    version: 1,
+    defaultLibrary: 'open',
+    libraries: [
+      { id: 'open', name: 'Open', access: { default: true } },
+      { id: 'closed', name: 'Closed', access: { default: 'deny' } },
+      {
+        id: 'gated',
+        name: 'Gated',
+        access: { default: 'require-approval', readers: ['alice'], departments: ['finance'] },
+      },
+    ],
+  }) as unknown as LibraryRegistry;
+
+void test('checkVisibility honours default allow, deny, approval, readers, departments and admin', () => {
+  const reg = policyRegistry();
+  assert.equal(checkVisibility(reg, 'open', 'KnowledgeQueryApi__search'), 'allow');
+  assert.equal(checkVisibility(reg, 'closed', 'KnowledgeQueryApi__search'), 'deny');
+  // legacy boolean "not the default library" is not a deny policy
+  const legacy = policyRegistry();
+  legacy.libraries[0]!.access.default = false;
+  assert.equal(checkVisibility(legacy, 'open', 'KnowledgeQueryApi__search'), 'allow');
+
+  assert.equal(checkVisibility(reg, 'gated', 'KnowledgeQueryApi__search'), 'require-approval');
+  assert.equal(
+    checkVisibility(reg, 'gated', 'KnowledgeQueryApi__search', { user: 'alice' }),
+    'allow',
+  );
+  assert.equal(
+    checkVisibility(reg, 'gated', 'KnowledgeQueryApi__search', { department: 'finance' }),
+    'allow',
+  );
+  assert.equal(
+    checkVisibility(reg, 'gated', 'KnowledgeQueryApi__search', null, ['admin']),
+    'allow',
+  );
+  assert.equal(checkVisibility(reg, 'unknown', 'KnowledgeQueryApi__search'), 'deny');
+});
+
+async function visibilityFixture(t: any) {
+  const { root, cfgPath } = await buildFixture(t, []);
+  const corpus = path.join(root, 'org-a', 'core-doc');
+  const indexFile = path.join(root, 'index-data', 'kb.sqlite');
+  const registryPath = path.join(root, 'libraries.yaml');
+  writeFileSync(
+    registryPath,
+    [
+      'version: 1',
+      'defaultLibrary: open',
+      'libraries:',
+      ...['open', 'closed', 'gated'].map(
+        (id) =>
+          `  - id: ${id}\n    name: Library ${id}\n    storage: { provider: filesystem, location: ${root} }\n    profile: default\n    access: { default: ${id === 'open' ? 'true' : id === 'closed' ? 'deny' : 'require-approval'} }\n    index: { path: ${indexFile} }`,
+      ),
+      '',
+    ].join('\n'),
+  );
+  const serviceCfg = path.join(root, 'service-visibility.yaml');
+  writeFileSync(
+    serviceCfg,
+    [
+      `corpus: ${root}`,
+      `libraries: ${registryPath}`,
+      'index:',
+      `  root: ${path.join(root, 'index-data')}`,
+      'embedding:',
+      '  adapter: none',
+      'telemetry:',
+      `  root: ${path.join(root, 'telemetry')}`,
+    ].join('\n'),
+  );
+  // Reuse the already-built index: all three libraries bind the same file.
+  const config = await loadConfig({ userConfig: serviceCfg });
+  config.server.port = 0;
+  const state = await ServiceState.open({
+    config,
+    root,
+    indexRoot: path.join(root, 'index-data'),
+    log: () => {},
+  });
+  const server = await startHttpServer(state, { port: 0 });
+  t.after(() => {
+    server.close();
+    state.close();
+  });
+  const addr = server.address() as { port: number } | null;
+  return { base: `http://127.0.0.1:${addr!.port}`, corpusRoot: root };
+}
+
+void test('library-scoped canonical ops map deny and require-approval to stable 403 codes', async (t) => {
+  const { base, corpusRoot } = await visibilityFixture(t);
+  const rpc = async (op: string, payload: any) => {
+    const r = await fetch(`${base}/r/${op}`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    return { status: r.status, body: (await r.json()) as any };
+  };
+
+  const ok = await rpc('KnowledgeQueryApi__search', {
+    q: 'sync',
+    library: 'open',
+    '@selection': 'total',
+  });
+  assert.equal(ok.status, 200, 'default policy still allows the open library');
+
+  const denied = await rpc('KnowledgeQueryApi__search', { q: 'sync', library: 'closed' });
+  assert.equal(denied.status, 403);
+  assert.equal(denied.body.code, 'nop.err.kq.policy.denied');
+
+  const approval = await rpc('KnowledgeQueryApi__search', { q: 'sync', library: 'gated' });
+  assert.equal(approval.status, 403);
+  assert.equal(approval.body.code, 'nop.err.kq.policy.approval-required');
+  const key = approval.body.errors?.workitemKey;
+  assert.match(String(key), /^approval-gated-[0-9a-f]{16}$/);
+  const workdir = path.join(corpusRoot, 'workitems');
+  assert.ok(existsSync(workdir), 'workitem written under the library workdir');
+  const files = readdirSync(workdir).filter((f) => f.endsWith('.yaml'));
+  assert.ok(files.includes(`${key}.yaml`));
+  const yamlText = readFileSync(path.join(workdir, `${key}.yaml`), 'utf8');
+  assert.match(yamlText, /kind: policy-approval/);
+  assert.match(yamlText, /library: "gated"/);
+
+  // A repeated request reuses the same stable key — no duplicate workitem.
+  const again = await rpc('KnowledgeQueryApi__search', { q: 'sync', library: 'gated' });
+  assert.equal(again.body.errors?.workitemKey, key);
+  assert.equal(readdirSync(workdir).filter((f) => f.endsWith('.yaml')).length, 1);
+
+  // Selection operations filter by the same verdict.
+  const libs = await rpc('KnowledgeQueryApi__libraries', {
+    '@selection': 'default,libraries{id}',
+  });
+  assert.equal(libs.status, 200);
+  assert.deepEqual(
+    libs.body.data.libraries.map((l: any) => l.id),
+    ['open'],
+  );
 });

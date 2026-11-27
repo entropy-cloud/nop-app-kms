@@ -1,11 +1,73 @@
-// src/api.js — REST client plus the formatting helpers the console shares.
+// src/api.js — single AJAX adapter for the console.
+//
+// Every component calls `jfetch(...)`; no call site knows about the response envelope,
+// the token header, error codes, or the /r/{BizObj}__{method} operation surface. When the
+// server moves from the TypeScript adapters to the Java implementation, switch RPC_MODE to
+// 'canonical' (window.KQ_RPC_MODE or VITE_KQ_RPC_MODE) — no component changes are needed.
 
 export const $ = (id) => document.getElementById(id);
 
+// RPC_MODE=legacy keeps today's TypeScript routes; RPC_MODE=canonical calls the same
+// operations through /r/{operationName}. Both are unwrapped identically below.
+const RPC_MODE =
+  (typeof window !== 'undefined' && window.KQ_RPC_MODE) ||
+  (typeof import.meta !== 'undefined' && import.meta.env?.VITE_KQ_RPC_MODE) ||
+  'legacy';
+
+// nop-style error codes: nop.err.[module].[subdomain].[error], English messages.
+export const KQ_ERRORS = Object.freeze({
+  INVALID_PARAMETER: 'nop.err.kq.search.invalid-parameter',
+  INVALID_SELECTION: 'nop.err.kq.search.invalid-selection',
+  INDEX_NOT_READY: 'nop.err.kq.index.not-ready',
+  AUTH_REQUIRED: 'nop.err.kq.auth.required',
+  PERMISSION_DENIED: 'nop.err.kq.auth.permission-denied',
+  NOT_FOUND: 'nop.err.kq.doc.not-found',
+  LLM_UNAVAILABLE: 'nop.err.kq.analysis.llm-unavailable',
+  INTERNAL: 'nop.err.kq.internal',
+  ROUTE_MULTI_LIBRARY: 'nop.err.kq.route.multi-library',
+  POLICY_DENIED: 'nop.err.kq.policy.denied',
+  POLICY_APPROVAL_REQUIRED: 'nop.err.kq.policy.approval-required',
+});
+
+export class KqsError extends Error {
+  constructor(status, code, msg, detail) {
+    super(msg || code);
+    this.name = 'KqsError';
+    this.status = status;
+    this.code = code;
+    this.msg = msg || '';
+    this.detail = detail;
+  }
+}
+
+// Legacy path -> canonical operation. One table, not per-component edits.
+const OPERATION_BY_PATH = [
+  [/^\/search$/, 'KnowledgeQueryApi__search'],
+  [/^\/v1\/search$/, 'KnowledgeQueryApi__search'],
+  [/^\/deepsearch(?:\/jobs.*)?$/, 'KnowledgeQueryApi__deepsearch'],
+  [/^\/v1\/deepsearch(?:\/.*)?$/, 'KnowledgeQueryApi__deepsearch'],
+  [/^\/chapter$/, 'KnowledgeQueryApi__readChapter'],
+  [/^\/v1\/chapter$/, 'KnowledgeQueryApi__readChapter'],
+  [/^\/doc-structure$/, 'KnowledgeQueryApi__readChapter'],
+  [/^\/v1\/graph\/neighbors$/, 'KnowledgeQueryApi__graphNeighbors'],
+  [/^\/v1\/graph\/path$/, 'KnowledgeQueryApi__graphPath'],
+  [/^\/stats$/, 'KnowledgeQueryApi__stats'],
+  [/^\/v1\/stats$/, 'KnowledgeQueryApi__stats'],
+  [/^\/health$/, 'KnowledgeQueryApi__stats'],
+  [/^\/baseline$/, 'KnowledgeQueryApi__stats'],
+  [/^\/domain\//, 'KnowledgeQueryApi__domain'],
+  [/^\/v1\/domain\//, 'KnowledgeQueryApi__domain'],
+  [/^\/admin\/reindex$/, 'KnowledgeQueryApi__reindex'],
+];
+
+function operationFor(path) {
+  for (const [re, op] of OPERATION_BY_PATH) if (re.test(path)) return op;
+  return null;
+}
+
 // Page-level auth (WI-O2 deployments bind non-loopback and therefore require a token):
 // the console is opened as `/?token=<token>`, the token is remembered for the tab session,
-// taken out of the address bar, and re-forwarded as an Authorization header on every call —
-// so only the first navigation carries it in the URL.
+// taken out of the address bar, and re-forwarded as an Authorization header on every call.
 const TOKEN_KEY = 'kqs-token';
 
 function authToken() {
@@ -20,8 +82,65 @@ function authToken() {
   return sessionStorage.getItem(TOKEN_KEY) || '';
 }
 
-export async function jfetch(url, init) {
+// ApiResponse envelope (nop platform): success = {status:0,data}; failure =
+// {status:-1,code,msg}. A legacy body without `status` passes through unchanged so the
+// console keeps working against the TypeScript adapters during the migration.
+function unwrap(body, response) {
+  if (!body || typeof body !== 'object') return body;
+  if ('status' in body && ('data' in body || 'code' in body || 'msg' in body)) {
+    if (body.status === 0) return body.data;
+    throw new KqsError(body.status, body.code || KQ_ERRORS.INTERNAL, body.msg, body.errors);
+  }
+  if (body.error) {
+    const e = body.error;
+    throw new KqsError(response?.status ?? -1, e.code || KQ_ERRORS.INTERNAL, e.message || e.msg);
+  }
+  return body;
+}
+
+/**
+ * Canonical entry point. `operationName` is e.g. KnowledgeQueryApi__search.
+ * `selection` is a nop-style @selection string; it is sent in the body (POST) or as a
+ * query parameter (GET) and is interpreted by the server, never by call sites.
+ */
+export async function rpc(operationName, params = {}, { selection, method = 'POST' } = {}) {
+  const url = `/r/${operationName}`;
+  const payload = { ...params };
+  if (selection) payload['@selection'] = selection;
+  return request(url, { method, headers: { 'content-type': 'application/json' },
+                        body: method === 'GET' ? undefined : JSON.stringify(payload) },
+                 { selection, method, params });
+}
+
+/**
+ * Backwards-compatible adapter: components keep calling jfetch('/search', {...}).
+ * It resolves the canonical operation, builds the @selection when one is supplied in
+ * init.selection, and unwraps either response shape.
+ */
+export async function jfetch(url, init = {}) {
+  const { selection, ...rest } = init;
+  const op = operationFor(url.split('?')[0]);
+  const target = RPC_MODE === 'canonical' && op ? `/r/${op}` : url;
+  if (selection && typeof rest.body === 'string') {
+    try {
+      const payload = JSON.parse(rest.body);
+      payload['@selection'] = selection;
+      rest.body = JSON.stringify(payload);
+    } catch {
+      // non-JSON body: leave it to the caller; selection is still sent for GET
+    }
+  }
+  return request(target, rest, { selection });
+}
+
+async function request(target, init, { selection } = {}) {
   const token = authToken();
+  let url = target;
+  if (selection && init.method === 'GET') {
+    const u = new URL(target, window.location.origin);
+    u.searchParams.set('@selection', selection);
+    url = u.pathname + u.search;
+  }
   const r = await fetch(
     url,
     token
@@ -29,8 +148,10 @@ export async function jfetch(url, init) {
       : init,
   );
   const body = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(body.error || `${r.status}`);
-  return body;
+  if (!r.ok && !('status' in (body || {}))) {
+    throw new KqsError(r.status, KQ_ERRORS.INTERNAL, body.error || `${r.status}`);
+  }
+  return unwrap(body, r);
 }
 
 export const fmtInt = (n) => (n == null ? '—' : Number(n).toLocaleString('en-US'));

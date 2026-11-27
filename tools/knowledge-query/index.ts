@@ -14,10 +14,12 @@ import { parseArgs, isEntrypoint, runMain } from './src/cli.ts';
 import { walkDocs } from './src/walk.ts';
 import { openStore, rebuildAtomically } from './src/store.ts';
 import { chunkDoc } from './src/chunk.ts';
+import { corpusPathFor, loadRegistry } from './src/library.ts';
 import { createEmbedder, probeEmbedder, embedTextFor, persistVectors } from './src/embed.ts';
 import { parseSystemSpec, structureDoc, walkStructures } from './src/structures.ts';
 import { tableDoc, walkTables } from './src/tables.ts';
 import { mapPool } from './src/pool.ts';
+import { recordCompileFingerprint } from './src/fingerprint.ts';
 
 const USAGE = `index.ts — build/refresh the knowledge-query pre-index
 
@@ -86,6 +88,15 @@ export async function main(argv: string[] = process.argv.slice(2)) {
   const root = path.resolve(String(args.root || REPO_ROOT));
   const config = await loadConfig(args.config ? { userConfig: path.resolve(args.config) } : {});
   const corpus = resolvePath(String(args.corpus || config.corpus), root);
+  // WI11: claim chunks are opt-in per library. This build covers one corpus root, so the
+  // flag is taken from the registered library bound to that corpus; without a matching
+  // opt-in the chunkDoc path is byte-identical to the pre-WI10/11 build.
+  const registry = loadRegistry(config, root, PACKAGE_ROOT);
+  const claimsEnabled = registry.libraries.some(
+    (lib) =>
+      lib.features?.claims === true &&
+      path.resolve(corpusPathFor(lib, root)) === path.resolve(corpus),
+  );
   // index.root is package-relative by default (design S2: tools/knowledge-query/index-data/)
   const indexRoot = resolvePath(config.index.root, PACKAGE_ROOT);
   const dbPath = path.join(indexRoot, 'kb.sqlite');
@@ -285,6 +296,8 @@ export async function main(argv: string[] = process.argv.slice(2)) {
           docClass,
           maxChunkChars: config.index['max-chunk-chars'],
           overlapRatio: config.index['chunk-overlap'],
+          claims: claimsEnabled,
+          corpusRoot: corpus,
           // audit B-04: a dropped chapter silently shrank the Q&A face — count and say it
           onChapterSkip: (sk) => chapterSkips.push(sk),
         });
@@ -441,6 +454,9 @@ export async function main(argv: string[] = process.argv.slice(2)) {
     store.setMeta('last_index_at', new Date().toISOString());
     store.setMeta('last_build_ms', Date.now() - started);
     store.setMeta('fts_tokenizer', config.index['fts-tokenizer']);
+    // Compile governance (design §4): this runs inside build(), so the incremental path and
+    // the atomic --force rebuild both record the same four keys in the swapped-in index.
+    await recordCompileFingerprint(store, config, corpus, PACKAGE_ROOT);
     return summary;
   };
 

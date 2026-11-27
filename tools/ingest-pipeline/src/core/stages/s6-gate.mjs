@@ -5,11 +5,12 @@
 // the StartLux decision model re-judges the round (agent verdict prevails on divergence,
 // which is recorded as a workitem); S5+S6 are then closed together.
 
-import { access } from 'node:fs/promises';
+import { access, mkdir } from 'node:fs/promises';
 import path from 'node:path';
 import { createRequire } from 'node:module';
 import { loadPrompt, renderSegments } from '../prompts.mjs';
-import { readYamlFile } from '../../config.mjs';
+import { readYamlFile, writeYamlFile } from '../../config.mjs';
+import { verifyClaims } from '../claims.mjs';
 
 const require = createRequire(import.meta.url);
 const yaml = require('js-yaml');
@@ -17,6 +18,68 @@ const yaml = require('js-yaml');
 const FENCE_RE = /```systemone\s*\n([\s\S]*?)```/;
 
 export async function run(ctx) {
+  // WI12: claim verification precedes the acceptance gate. A changed evidence hash marks the
+  // claim stale; without a recorded ruling (decisions/claim-ruling-<claimKey>.yaml,
+  // status: accepted|rejected) acceptance is blocked before acceptance.yaml is read.
+  let claims;
+  try {
+    claims = await verifyClaims(ctx.outDir);
+  } catch (e) {
+    return {
+      halt: `claims.yaml unreadable (${String(e?.message).split('\n')[0]}) — fix the YAML, then re-invoke with --resume`,
+    };
+  }
+  if (claims.present && claims.stale.length) {
+    const unruled = [];
+    for (const item of claims.stale) {
+      // A claim key is a file-name segment in the ruling path; refuse unsafe keys rather
+      // than letting a crafted YAML key escape decisions/.
+      if (!/^[A-Za-z0-9._-]+$/.test(item.claimKey)) {
+        unruled.push({ ...item, reason: `unsafe claimKey: ${item.claimKey}` });
+        continue;
+      }
+      const rulingPath = path.join(ctx.outDir, 'decisions', `claim-ruling-${item.claimKey}.yaml`);
+      let ruling = null;
+      try {
+        ruling = await readYamlFile(rulingPath);
+      } catch (e) {
+        if (!/ENOENT/.test(String(e?.message))) {
+          return {
+            halt: `claim ruling ${rulingPath} unreadable (${String(e?.message).split('\n')[0]}) — fix the YAML, then re-invoke with --resume`,
+          };
+        }
+      }
+      if (!ruling || !['accepted', 'rejected'].includes(String(ruling.status)))
+        unruled.push(item);
+    }
+    if (unruled.length) {
+      const queue = unruled.map((item) => ({
+        page: item.page,
+        claimKey: item.claimKey,
+        uri: item.uri,
+        reason: item.reason,
+      }));
+      await ctx.workitem('claim-stale', {
+        stage: 'S6-acceptance',
+        kind: 'claim-stale',
+        detail: `${unruled.length} stale claim(s) block acceptance; rework queue: workitems/claim-rework.yaml`,
+        claimKeys: unruled.map((item) => item.claimKey),
+      });
+      const queueDir = path.join(ctx.outDir, 'workitems');
+      await mkdir(queueDir, { recursive: true });
+      await writeYamlFile(path.join(queueDir, 'claim-rework.yaml'), { queue });
+      ctx.log(`S6 blocked: ${unruled.length} stale claim(s), rework queue written`);
+      return {
+        halt:
+          `stale claims block S6 acceptance (${unruled.map((item) => item.claimKey).join(', ')}) — ` +
+          'refresh the evidence quote/span and full 64-hex textHash of the current ' +
+          'conversion/full.md body in claims.yaml (ordered per-page queue: ' +
+          'workitems/claim-rework.yaml), or record decisions/claim-ruling-<claimKey>.yaml ' +
+          'with status: accepted|rejected, then re-invoke with --resume',
+      };
+    }
+  }
+
   const accPath = path.join(ctx.outDir, 'acceptance.yaml');
   let acc = null;
   try {

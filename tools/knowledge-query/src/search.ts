@@ -104,7 +104,9 @@ export function weightedRRF(
 
 function keywordCoverage(item: any, terms: string[]): number {
   if (!terms.length) return 0;
-  const hay = `${item.title || ''} ${(item.keywords || []).join(' ')}`.toLowerCase();
+  // breadcrumb carries [chapter title, sub-section heading] (see chunk.ts). Including it
+  // lets composite rerank match section-title queries such as "Level-numbers (01 and 77)".
+  const hay = `${item.title || ''} ${(item.breadcrumb || []).join(' ')} ${(item.keywords || []).join(' ')}`.toLowerCase();
   let hits = 0;
   for (const t of terms) if (hay.includes(t.toLowerCase())) hits += 1;
   return hits / terms.length;
@@ -554,15 +556,22 @@ export async function search(
   for (const it of final) it.mmr_kept = true;
   const uniqueDocs = new Set(final.map((s) => s.doc));
   if (uniqueDocs.size === 1 && final.length > 1) {
-    // explicit kind order (discussion §3D): a chapter's text precedes structure entries,
-    // which precede image-text blocks
+    // Reading-order restore is only valid WITHIN one chapter: text before structure
+    // entries before image-text, then sub-chunk ord. Sorting by chapter_file across
+    // different chapters destroyed the rerank order (a technical manual's chapters are
+    // distinct sections, not parts of one continued chapter), pushing the definition
+    // chunk to rank 5 even when it had the highest score. Cross-chapter order stays
+    // relevance-driven; only same-chapter siblings are restored to reading order.
     const kindRank = (k: string) => (k === 'text' ? 0 : k === 'structure' ? 1 : 2);
-    final = [...final].sort(
-      (a, b) =>
-        a.chapter_file.localeCompare(b.chapter_file) ||
-        kindRank(a.kind) - kindRank(b.kind) ||
-        a.ord - b.ord,
-    );
+    final = [...final].sort((a, b) => {
+      if (a.chapter_file === b.chapter_file)
+        // kind order only (text -> structure -> image); within a kind keep relevance —
+        // ord order would push a later definition behind earlier incidental mentions.
+        return (
+          kindRank(a.kind) - kindRank(b.kind) || b.rerank - a.rerank || b.fusion - a.fusion
+        );
+      return b.rerank - a.rerank || b.fusion - a.fusion;
+    });
   }
   timings.postMs = Date.now() - tPost0;
   timings.totalMs = Date.now() - t0;

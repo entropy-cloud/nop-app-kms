@@ -239,3 +239,43 @@ void test('loadChapters reports skipped chapters instead of dropping them silent
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+void test('chunkDoc attaches sub-section heading to breadcrumb for rerank metadata', async () => {
+  const dir = mkdtempSync(path.join(tmpdir(), 'kqs-chunk-heading-'));
+  try {
+    const chDir = path.join(dir, 'split', 'chapters');
+    mkdirSync(chDir, { recursive: true });
+    writeFileSync(path.join(dir, 'state.yaml'), 'pipeline: analyzed-pipeline-v1\n');
+    writeFileSync(
+      path.join(chDir, '001-doc.md'),
+      '# Chapter 6. Reference format\n\nintro\n\n## Level indicators or level-numbers (01 and 77)\n\ndefinition body\n',
+    );
+    writeFileSync(
+      path.join(chDir, '001-doc.yaml'),
+      'title: "Chapter 6. Reference format"\nfile: 001-doc.md\nsource: { pages: [81, 84] }\nkeywords: []\nimages: []\n',
+    );
+    const { chunks } = await chunkDoc(dir, { target: 'org/doc', docClass: 'D' });
+    const section = chunks.find((c) => c.kind === 'text' && c.text.includes('definition body'));
+    assert.ok(section);
+    assert.deepEqual(section.breadcrumb, [
+      'Chapter 6. Reference format',
+      'Level indicators or level-numbers (01 and 77)',
+    ]);
+    assert.equal(section.ord, 1, 'ord continues across markdown sections');
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+void test('splitLongText prefers sentence boundaries over character cuts', () => {
+  const sentences = Array.from(
+    { length: 24 },
+    (_, i) => `Sentence ${i} explains the COBOL rule number ${i}.`,
+  ).join(' ');
+  const pieces = splitLongText(sentences, 320, 0.1);
+  assert.ok(pieces.length > 1);
+  for (const p of pieces.slice(0, -1)) {
+    assert.match(p, /\.\s*$/, `piece must end on a sentence: ...${p.slice(-40)}`);
+  }
+  assert.equal(pieces.join(''), sentences, 'no character is lost or duplicated');
+});
