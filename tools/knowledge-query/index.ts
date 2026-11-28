@@ -97,6 +97,14 @@ export async function main(argv: string[] = process.argv.slice(2)) {
       lib.features?.claims === true &&
       path.resolve(corpusPathFor(lib, root)) === path.resolve(corpus),
   );
+  // WI5: published wiki pages become chunks only for a library that opts in.
+  // The flag is bound to the SAME corpus root this build indexes, so an opt-in
+  // on another library never leaks wiki chunks into this index.
+  const wikiEnabled = registry.libraries.some(
+    (lib) =>
+      lib.features?.wiki === true &&
+      path.resolve(corpusPathFor(lib, root)) === path.resolve(corpus),
+  );
   // index.root is package-relative by default (design S2: tools/knowledge-query/index-data/)
   const indexRoot = resolvePath(config.index.root, PACKAGE_ROOT);
   const dbPath = path.join(indexRoot, 'kb.sqlite');
@@ -297,6 +305,7 @@ export async function main(argv: string[] = process.argv.slice(2)) {
           maxChunkChars: config.index['max-chunk-chars'],
           overlapRatio: config.index['chunk-overlap'],
           claims: claimsEnabled,
+          wiki: wikiEnabled,
           corpusRoot: corpus,
           // audit B-04: a dropped chapter silently shrank the Q&A face — count and say it
           onChapterSkip: (sk) => chapterSkips.push(sk),

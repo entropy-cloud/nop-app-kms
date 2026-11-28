@@ -49,6 +49,9 @@ Alien to ad-hoc wrappers; match the nop-entropy `io.nop.api.core.beans.ApiRespon
 | `KnowledgeQueryApi__route` | — (new, delivered) | front-door scope decision with deterministic fallback; library-exempt, `q` only |
 | `KnowledgeQueryApi__domain` | `GET /domain/*`, `/v1/domain/*` | glossary / bilingual terms / concept map |
 | `KnowledgeQueryApi__reindex` | `POST /admin/reindex` | rebuild the disposable index |
+| `KnowledgeWikiApi__pages` | — (new, delivered) | library-scoped published wiki pages only: `library`, optional `target`; `{library,pages[],total}` |
+| `KnowledgeWikiApi__page` | — (new, delivered) | one published wiki page by `key` or `target`+`page`; explicit `not-found` / `unpublished` reasons |
+| `KnowledgeWikiApi__wikiStatus` | — (new, delivered) | published wiki status: `pageCount`, `trustDistribution`, `compileKey`, `sourceKernel`, per-target detail |
 
 `__libraries` is delivered: it returns the registry's `default` id and the visible library beans
 with read-only `indexReady` derived from the bound index file, requires the `search` scope, and
@@ -109,10 +112,24 @@ rows carry the claim's stale `status`, and a URI is never resolved by guessing a
 page or another library. `@selection` projects the top-level bean and every nested row, and
 unknown fields fail with `nop.err.kq.search.invalid-selection`.
 
-Every operation in this registry is now delivered; the planned-operation count is **zero**.
+The three `KnowledgeWikiApi__*` operations are delivered and read-only: they resolve one
+registered library through the same registry/visibility gate as `__claims`, read only that
+library's corpus-root wiki artifacts, and require the `search` scope. `__pages` returns
+`{library,pages:[{key,target,page,title,text,trust,sourceKernel,compileKey,publishRunId,sourceUri}],total}`
+with drafts, traversal and foreign libraries refused. `__page` takes a stable `key` or a
+`target` + locked `page` path; a hidden page returns `nop.err.kq.doc.not-found` with
+`errors.reason=unpublished`, an absent one with `errors.reason=not-found`, and a missing
+selector or unknown library returns `nop.err.kq.search.invalid-parameter`. `__wikiStatus`
+returns `{library,pageCount,trustDistribution,compileKey,sourceKernel,targets,indexedChunks}`.
+`@selection` projects all three operations and unknown fields fail with
+`nop.err.kq.search.invalid-selection`. Generation, check and publication are operator CLI
+verbs; no canonical operation exposes them.
+
+Every operation in this registry is delivered, including the three read-only wiki operations;
+the planned-operation count is **zero**.
 No standalone `__trace` operation: trace context stays in the `debug` DTO. `__libraries` and
 `__route` are library-selection operations and are exempt from the `library` argument; every
-other operation must be library-scoped.
+other operation — including all three wiki operations — must be library-scoped.
 
 
 Adapters translate legacy parameter names into `SearchRequestBean` / etc. and project the result back to the legacy shape. A legacy client that sends no `@selection` keeps receiving the historical snippet-only payload; an opt-in client can request richer attributes without a version bump.

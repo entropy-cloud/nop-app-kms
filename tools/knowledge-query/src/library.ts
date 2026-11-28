@@ -38,10 +38,12 @@ export interface LibraryAccess {
 }
 
 /** Optional capability opt-ins (design §4). `claims` enables claim chunks only for the
- *  library that declares it; `entryCondition` records the operator policy gate (two manual
- *  versions or fact-level stale detection) that justified the opt-in. */
+ *  library that declares it; `wiki` does the same for published wiki-page chunks;
+ *  `entryCondition` records the operator policy gate (two manual versions or fact-level
+ *  stale detection) that justified an opt-in. */
 export interface LibraryFeatures {
   claims?: boolean;
+  wiki?: boolean;
   entryCondition?: string;
   /** WI7 router outline summary, kept here so registry records stay assignable to RouterLibrary. */
   outline?: string;
@@ -163,7 +165,7 @@ function normalizeRecord(
       throw new Error(`library ${id}: features must be a mapping`);
     const features: LibraryFeatures = {};
     for (const key of Object.keys(src.features)) {
-      if (key !== 'claims' && key !== 'entryCondition' && key !== 'outline')
+      if (key !== 'claims' && key !== 'wiki' && key !== 'entryCondition' && key !== 'outline')
         throw new Error(`library ${id}: unknown features key: ${key}`);
     }
     if (src.features.claims !== undefined) {
@@ -176,6 +178,11 @@ function normalizeRecord(
         throw new Error(`library ${id}: features.entryCondition must be a string`);
       features.entryCondition = src.features.entryCondition;
     }
+    if (src.features.wiki !== undefined) {
+      if (typeof src.features.wiki !== 'boolean')
+        throw new Error(`library ${id}: features.wiki must be a boolean`);
+      features.wiki = src.features.wiki;
+    }
     if (src.features.outline !== undefined) {
       if (typeof src.features.outline !== 'string')
         throw new Error(`library ${id}: features.outline must be a string`);
@@ -185,6 +192,11 @@ function normalizeRecord(
       stderrLine(
         `library ${id}: features.claims enabled without an entry-condition note; ` +
           'record two manual versions or fact-level stale detection in features.entryCondition',
+      );
+    if (features.wiki === true && !(features.entryCondition ?? '').trim())
+      stderrLine(
+        `library ${id}: features.wiki enabled without an entry-condition note; ` +
+          'record the human publication ruling in features.entryCondition',
       );
     if (Object.keys(features).length) record.features = features;
   }

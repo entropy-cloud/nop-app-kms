@@ -24,6 +24,9 @@ import {
   normalizeKey,
 } from './glossary.ts';
 import { readState, isS5Done } from './walk.ts';
+import { loadClaims } from './claims.ts';
+import { checkVisibility, corpusPathFor, resolveLibraryArg } from './library.ts';
+import { lookupWikiKey, lookupWikiPage, wikiStatus } from './wiki.ts';
 
 const require = createRequire(import.meta.url);
 const yaml = require('js-yaml');
@@ -139,6 +142,51 @@ const TOOL_DEFINITIONS = [
       'deepsearch availability, freshness (stale/missing docs). Call once to understand what ' +
       'the corpus can and cannot answer.',
     inputSchema: { type: 'object', properties: {} },
+  },
+  {
+    name: 'wiki_page',
+    description:
+      'READ-ONLY published wiki page from one library corpus. Supply either `key` (stable ' +
+      'wiki identity from a prior wiki_page/__pages response) or `target` + `page` (locked ' +
+      'relative path). Drafts and other libraries are never readable; not-found and ' +
+      'unpublished are reported explicitly. Generation and publication are operator CLI ' +
+      'verbs and are not available as tools.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        library: { type: 'string', description: 'registered library id (default: registry default)' },
+        key: { type: 'string', description: 'stable wiki page key' },
+        target: { type: 'string', description: 'wiki target, e.g. org-a/handbook' },
+        page: { type: 'string', description: 'locked page path, e.g. pages/overview.md' },
+      },
+    },
+  },
+  {
+    name: 'wiki_claims',
+    description:
+      'READ-ONLY atomic claims from the selected library corpus (the same claims.yaml reader ' +
+      'as the __claims canonical operation). Optional claimKey narrows to one stable claim; ' +
+      'no generation, ruling or publication is performed.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        library: { type: 'string', description: 'registered library id (default: registry default)' },
+        claimKey: { type: 'string', description: 'optional stable claim key' },
+      },
+    },
+  },
+  {
+    name: 'wiki_status',
+    description:
+      'READ-ONLY published wiki status for one library: page count, trust distribution, ' +
+      'compileKey, sourceKernel and optional index chunk count. No write or generation verb ' +
+      'is exposed to agents.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        library: { type: 'string', description: 'registered library id (default: registry default)' },
+      },
+    },
   },
 ];
 
@@ -347,6 +395,56 @@ function callStats(state: any) {
   };
 }
 
+// ---- read-only wiki tools (no generate/publish verb) ----
+
+function wikiLibrary(state: any, args: any) {
+  const lib = resolveLibraryArg(state.registry, args.library);
+  if (checkVisibility(state.registry, lib.id, 'wiki', null, []) !== 'allow')
+    throw new Error(`library '${lib.id}' is not visible to wiki tools`);
+  return lib;
+}
+
+function callWikiPage(state: any, args: any) {
+  const lib = wikiLibrary(state, args);
+  const corpus = corpusPathFor(lib, state.root);
+  const key = String(args.key ?? '');
+  const pagePath = String(args.page ?? '');
+  const target = String(args.target ?? '');
+  if (!key && (!target || !pagePath))
+    throw new FilterError('key or target+page is required');
+  const found = key ? lookupWikiKey(corpus, key) : lookupWikiPage(corpus, target, pagePath);
+  if (found.status !== 'ok')
+    throw new Error(`wiki page ${found.status}: ${found.reason}`);
+  return { library: lib.id, page: found.page };
+}
+
+function callWikiClaims(state: any, args: any) {
+  const lib = wikiLibrary(state, args);
+  const claimKey = String(args.claimKey ?? '');
+  const claims = loadClaims(corpusPathFor(lib, state.root));
+  const selected = claimKey ? claims.filter((c) => c.claimKey === claimKey) : claims;
+  return {
+    library: lib.id,
+    claims: selected.map((c) => ({
+      id: c.id,
+      claimKey: c.claimKey,
+      statement: c.statement,
+      evidence: c.evidence,
+      status: c.status,
+      label: c.label,
+      source: c.source,
+      compileKey: c.compileKey,
+    })),
+    total: selected.length,
+  };
+}
+
+function callWikiStatus(state: any, args: any) {
+  const lib = wikiLibrary(state, args);
+  const store = typeof state.storeFor === 'function' ? state.storeFor(lib.id) : null;
+  return { library: lib.id, ...wikiStatus(corpusPathFor(lib, state.root), store) };
+}
+
 export function createMcpHandler({
   getState,
   log = () => {},
@@ -410,6 +508,12 @@ export function createMcpHandler({
               return textResult(id, await callChapter(state, args));
             case 'stats':
               return textResult(id, callStats(state));
+            case 'wiki_page':
+              return textResult(id, callWikiPage(state, args));
+            case 'wiki_claims':
+              return textResult(id, callWikiClaims(state, args));
+            case 'wiki_status':
+              return textResult(id, callWikiStatus(state, args));
             default:
               return fail(id, -32602, `unknown tool: ${name}`);
           }

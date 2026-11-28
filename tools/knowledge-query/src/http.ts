@@ -86,6 +86,7 @@ import {
 import { decide, type DecisionProvider } from './router.ts';
 import { loadClaims, type ClaimRecord } from './claims.ts';
 import { resolveEvidenceUri } from './evidence.ts';
+import { loadWikiPages, lookupWikiKey, lookupWikiPage, wikiStatus } from './wiki.ts';
 
 const MAX_BODY_BYTES = 1024 * 1024;
 const WALK_CACHE_MS = 60_000;
@@ -1353,6 +1354,47 @@ async function serveRpc(state: any, req: any, res: any, url: URL): Promise<void>
       ok(project({ library: lib.id, ...resolved }));
       return;
     }
+    if (
+      operation === 'KnowledgeWikiApi__pages' ||
+      operation === 'KnowledgeWikiApi__page' ||
+      operation === 'KnowledgeWikiApi__wikiStatus'
+    ) {
+      // Wiki artifacts are corpus files, not index rows. Like __claims they need no
+      // ready index, but they are library-scoped and visibility-enforced like every
+      // other data operation: a forged library id cannot widen the corpus root.
+      const lib = resolveLibraryArg(state.registry, query.library ?? body.library);
+      enforceVisibility(lib);
+      selectedLibrary = lib.id;
+      const corpus = corpusPathFor(lib, state.root);
+      if (operation === 'KnowledgeWikiApi__pages') {
+        const target = String(body.target ?? query.target ?? '') || undefined;
+        const pages = loadWikiPages(corpus, { target });
+        ok(project({ library: lib.id, pages, total: pages.length }));
+        return;
+      }
+      if (operation === 'KnowledgeWikiApi__wikiStatus') {
+        ok(project({ library: lib.id, ...wikiStatus(corpus, state.storeFor(lib.id)) }));
+        return;
+      }
+      const key = String(body.key ?? query.key ?? '');
+      const pagePath = String(body.page ?? query.page ?? '');
+      const target = String(body.target ?? query.target ?? '');
+      if (!key && (!pagePath || !target))
+        throw new RpcError(RPC_ERRORS.invalidParameter, 'key or target+page is required');
+      const found = key ? lookupWikiKey(corpus, key) : lookupWikiPage(corpus, target, pagePath);
+      if (found.status !== 'ok') {
+        const where = `${found.target}/${found.page}`;
+        throw new RpcError(
+          RPC_ERRORS.notFound,
+          found.status === 'unpublished'
+            ? `wiki page is not published: ${where} (${found.reason})`
+            : `wiki page not found: ${where}`,
+          { reason: found.reason, status: found.status },
+        );
+      }
+      ok(project({ library: lib.id, page: found.page }));
+      return;
+    }
     if (operation === 'KnowledgeQueryApi__graphNeighbors') {
       const g = rpcGraph(state, query, body);
       const id = String(query.id ?? body.id ?? '');
@@ -2181,7 +2223,8 @@ function requiredRpcScope(operation: string): string | null {
       operation.endsWith('__libraries') || operation.endsWith('__compileStatus') ||
       operation.endsWith('__events') || operation.endsWith('__cost') ||
       operation.endsWith('__claims') || operation.endsWith('__lineage') ||
-      operation.endsWith('__route'))
+      operation.endsWith('__route') || operation.endsWith('__pages') ||
+      operation.endsWith('__page') || operation.endsWith('__wikiStatus'))
     return 'search';
   if (operation.endsWith('__deepsearch') || operation.endsWith('__synthesize')) return 'deepsearch';
   if (operation.includes('__graph')) return 'graph';

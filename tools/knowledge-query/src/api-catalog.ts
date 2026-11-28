@@ -186,6 +186,35 @@ export function apiCatalog(): ApiCatalog {
         d: 'trigger/poll/cancel a background reindex (POST needs {confirm:true})',
         returns: 'job summary {status,mode,elapsed_ms,exit_code,lines[]}',
       },
+      {
+        m: 'GET,POST',
+        p: '/r/KnowledgeWikiApi__pages',
+        d: 'library-scoped published wiki pages only (drafts and other libraries are refused); requires the search scope; supports @selection',
+        params: {
+          library: 'registered library id (default: registry default)',
+          target: 'optional wiki target (e.g. org-a/handbook) within this library',
+        },
+        returns: '{library,pages:[{key,target,page,title,text,trust,sourceKernel,compileKey,publishRunId,sourceUri}],total}',
+      },
+      {
+        m: 'GET,POST',
+        p: '/r/KnowledgeWikiApi__page',
+        d: 'one published wiki page by stable key or by target+page; not-found and unpublished have explicit reasons; requires the search scope; supports @selection',
+        params: {
+          library: 'registered library id (default: registry default)',
+          key: 'stable wiki key (sha256 of target + locked page path)',
+          target: 'wiki target — required when key is absent',
+          page: 'locked page path — required when key is absent',
+        },
+        returns: '{library,page:{key,target,page,title,text,trust,sourceKernel,compileKey,publishRunId,sourceUri}}',
+      },
+      {
+        m: 'GET,POST',
+        p: '/r/KnowledgeWikiApi__wikiStatus',
+        d: 'published wiki status: page count, trust distribution, compileKey, sourceKernel and optional index chunk count; requires the search scope; supports @selection',
+        params: { library: 'registered library id (default: registry default)' },
+        returns: '{library,pageCount,trustDistribution,compileKey,sourceKernel,targets,indexedChunks}',
+      },
     ],
   };
 }

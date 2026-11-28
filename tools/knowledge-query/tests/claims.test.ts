@@ -238,6 +238,74 @@ void test('chunkDoc: claim chunks appear only with the opt-in; non-claim chunks 
   assert.match(claimChunks[0].text, /assessed per transaction on the provider side/);
 });
 
+void test('chunkDoc: wiki chunks appear only with the opt-in; published pages carry provenance', async (t) => {
+  const body = 'The sync window is assessed per transaction on the provider side.';
+  const { root, docDir } = corpus(t, body);
+  const chDir = path.join(docDir, 'split', 'chapters');
+  mkdirSync(chDir, { recursive: true });
+  writeFileSync(path.join(chDir, '001-fee.md'), 'chapter body');
+  writeFileSync(
+    path.join(chDir, '001-fee.yaml'),
+    'seq: 1\nfile: 001-fee.md\ntitle: Sync Window Table\nsource: { pages: [13] }\nkeywords: []\nimages: []\n',
+  );
+
+  const wikiDir = path.join(root, 'wiki', ...TARGET.split('/'));
+  const pagesDir = path.join(wikiDir, 'pages');
+  mkdirSync(pagesDir, { recursive: true });
+  const uri = `analyzed://${TARGET}/pdf-page-${PAGE}#chars=0-${body.length}`;
+  const anchored = `# Synced Window\n\nPublished narrative.\n\n## Sources\n\n- \`${uri}\`\n`;
+  writeFileSync(path.join(pagesDir, 'published.md'), anchored);
+  writeFileSync(path.join(pagesDir, 'no-anchor.md'), '# No anchor\n\nprose without evidence.\n');
+  writeFileSync(path.join(pagesDir, 'reviewed.md'), anchored);
+  writeFileSync(path.join(pagesDir, 'draft.md'), anchored);
+  const quarantine = path.join(wikiDir, 'under_review', 'pages');
+  mkdirSync(quarantine, { recursive: true });
+  writeFileSync(path.join(quarantine, 'leaked.md'), anchored);
+  writeFileSync(
+    path.join(wikiDir, 'wiki-state.yaml'),
+    [
+      'version: 1',
+      'sourceKernel: sk-1',
+      'compileKey: cp-1',
+      'pages:',
+      '  - { path: pages/published.md, trust: published }',
+      '  - { path: pages/no-anchor.md, trust: published }',
+      '  - { path: pages/reviewed.md, trust: reviewed }',
+      '  - { path: pages/draft.md, trust: draft }',
+      '  - { path: under_review/pages/leaked.md, trust: published }',
+      'lineage:',
+      '  - { page: pages/published.md, sourceKernel: sk-1, compileKey: cp-1, publishRunId: run-wiki-1 }',
+    ].join('\n'),
+  );
+
+  const skips: Array<{ file: string; reason: string }> = [];
+  const plain = await chunkDoc(docDir, { target: TARGET, docClass: null, corpusRoot: root, onChapterSkip: (s) => skips.push(s) });
+  const opted = await chunkDoc(docDir, {
+    target: TARGET, docClass: null, corpusRoot: root, wiki: true, onChapterSkip: (s) => skips.push(s),
+  });
+  assert.ok(CHUNK_KINDS.includes('wiki'));
+  assert.equal(plain.chunks.some((c) => c.kind === 'wiki'), false);
+  assert.deepEqual(
+    opted.chunks.filter((c) => c.kind !== 'wiki'),
+    plain.chunks,
+    'without the opt-in chunks are byte-identical',
+  );
+  const wikiChunks = opted.chunks.filter((c) => c.kind === 'wiki');
+  assert.equal(wikiChunks.length, 1, 'only the anchored published page becomes a chunk');
+  const chunk: any = wikiChunks[0];
+  assert.equal(chunk.chapterFile, '001-fee.md');
+  assert.deepEqual(chunk.pages, [PAGE]);
+  assert.equal(chunk.wikiPage, 'pages/published.md');
+  assert.equal(chunk.trust, 'published');
+  assert.equal(chunk.sourceUri, uri);
+  assert.equal(chunk.sourceKernel, 'sk-1');
+  assert.equal(chunk.compileKey, 'cp-1');
+  assert.equal(chunk.publishRunId, 'run-wiki-1');
+  assert.match(chunk.text, /Published narrative\./);
+  assert.ok(skips.some((s) => /no resolvable evidence anchor/.test(s.reason)));
+  assert.ok(skips.some((s) => /escapes pages/.test(s.reason)), 'quarantined drafts never enter the index');
+});
+
 async function rpc(base: string, op: string, payload: any, token?: string) {
   const r = await fetch(`${base}/r/${op}`, {
     method: 'POST',
@@ -379,4 +447,141 @@ void test('lintClaims: every workitem has a stable kind from the declared set', 
     lintClaims([], '/nonexistent'),
     { accepted: [], workitems: [] } satisfies { accepted: ClaimRecord[]; workitems: ClaimWorkitem[] },
   );
+});
+
+void test('KnowledgeWikiApi ops are library-scoped, selected and use nop error codes', async (t) => {
+  const root = mkdtempSync(path.join(tmpdir(), 'kqs-wiki-rpc-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const configPath = path.join(root, 'config.yaml');
+  const registryPath = path.join(root, 'libraries.yaml');
+  writeFileSync(configPath, [
+    `corpus: ${root}`,
+    'index:',
+    `  root: ${path.join(root, 'index-data')}`,
+    'embedding:',
+    '  adapter: none',
+    `libraries: ${registryPath}`,
+    'server:',
+    '  auth-tokens:',
+    '    - token: wiki-search',
+    '      scopes: [search]',
+    '    - token: wiki-graph',
+    '      scopes: [graph]',
+  ].join('\n'));
+  writeFileSync(registryPath, [
+    'version: 1',
+    'defaultLibrary: alpha',
+    'libraries:',
+    '  - id: alpha',
+    '    name: Alpha',
+    '    storage: { provider: filesystem, location: alpha-corpus }',
+    '    layout: analyzed-pipeline-v1',
+    '    profile: default',
+    '    access: { default: true }',
+    '    index: { path: index-data/alpha/kb.sqlite }',
+    '  - id: beta',
+    '    name: Beta',
+    '    storage: { provider: filesystem, location: beta-corpus }',
+    '    layout: analyzed-pipeline-v1',
+    '    profile: default',
+    '    access: { default: true }',
+    '    index: { path: index-data/beta/kb.sqlite }',
+  ].join('\n'));
+  const corpusFor = (library: string, marker: string, key: string, kernel: string) => {
+    const wikiDir = path.join(root, `${library}-corpus`, 'wiki', 'org-b', 'fee-doc');
+    mkdirSync(path.join(wikiDir, 'pages'), { recursive: true });
+    writeFileSync(path.join(wikiDir, 'pages', 'published.md'), `# Pub\n\n${marker}\n`);
+    writeFileSync(path.join(wikiDir, 'pages', 'draft.md'), `# Draft\n\n${library}-draft-marker\n`);
+    writeFileSync(path.join(wikiDir, 'wiki-state.yaml'), [
+      'version: 1',
+      `sourceKernel: ${kernel}`,
+      `compileKey: ${key}`,
+      'pages:',
+      '  - { path: pages/published.md, trust: published }',
+      '  - { path: pages/draft.md, trust: draft }',
+      'lineage:',
+      `  - { page: pages/published.md, sourceKernel: ${kernel}, compileKey: ${key}, publishRunId: run-${library} }`,
+    ].join('\n'));
+  };
+  corpusFor('alpha', 'alpha-published-marker', 'cp-alpha', 'sk-alpha');
+  corpusFor('beta', 'beta-published-marker', 'cp-beta', 'sk-beta');
+
+  const config = await loadConfig({ userConfig: configPath });
+  config.server.port = 0;
+  const state = await ServiceState.open({
+    config, root, indexRoot: path.join(root, 'index-data'), log: () => {},
+  });
+  const server = await startHttpServer(state, { port: 0 });
+  t.after(() => {
+    server.close();
+    state.close();
+  });
+  const base = `http://127.0.0.1:${(server.address() as any).port}`;
+  const wikiRpc = (op: string, payload: any, token = 'wiki-search') =>
+    rpc(base, op, payload, token);
+
+  const pages = await wikiRpc('KnowledgeWikiApi__pages', {
+    library: 'alpha', '@selection': 'library,pages{key,page,text},total',
+  });
+  assert.equal(pages.status, 200);
+  assert.equal(pages.body.status, 0);
+  assert.deepEqual(Object.keys(pages.body.data).sort(), ['library', 'pages', 'total']);
+  assert.equal(pages.body.data.library, 'alpha');
+  assert.equal(pages.body.data.total, 1);
+  assert.deepEqual(Object.keys(pages.body.data.pages[0]).sort(), ['key', 'page', 'text']);
+  assert.equal(pages.body.data.pages[0].page, 'pages/published.md');
+  assert.match(pages.body.data.pages[0].text, /alpha-published-marker/);
+  assert.equal(JSON.stringify(pages.body).includes('alpha-draft-marker'), false, 'draft never leaks');
+
+  const badSelection = await wikiRpc('KnowledgeWikiApi__pages', {
+    library: 'alpha', '@selection': 'pages{bogus}',
+  });
+  assert.equal(badSelection.status, 400);
+  assert.equal(badSelection.body.code, 'nop.err.kq.search.invalid-selection');
+
+  const key = pages.body.data.pages[0].key;
+  const byKey = await wikiRpc('KnowledgeWikiApi__page', { library: 'alpha', key });
+  assert.equal(byKey.status, 200);
+  assert.equal(byKey.body.data.page.key, key);
+  const byPath = await wikiRpc('KnowledgeWikiApi__page', {
+    library: 'alpha', target: 'org-b/fee-doc', page: 'pages/published.md',
+    '@selection': 'library,page{key,page}',
+  });
+  assert.equal(byPath.status, 200);
+  assert.deepEqual(Object.keys(byPath.body.data.page).sort(), ['key', 'page']);
+
+  const draft = await wikiRpc('KnowledgeWikiApi__page', {
+    library: 'alpha', target: 'org-b/fee-doc', page: 'pages/draft.md',
+  });
+  assert.equal(draft.status, 404);
+  assert.equal(draft.body.code, 'nop.err.kq.doc.not-found');
+  assert.equal(draft.body.errors.reason, 'page is not published');
+  const missing = await wikiRpc('KnowledgeWikiApi__page', { library: 'alpha', key: 'missing-key' });
+  assert.equal(missing.status, 404);
+  assert.equal(missing.body.errors.reason, 'no wiki page has this key');
+  const noSelector = await wikiRpc('KnowledgeWikiApi__page', { library: 'alpha' });
+  assert.equal(noSelector.status, 400);
+  assert.equal(noSelector.body.code, 'nop.err.kq.search.invalid-parameter');
+
+  const status = await wikiRpc('KnowledgeWikiApi__wikiStatus', { library: 'alpha' });
+  assert.equal(status.status, 200);
+  assert.equal(status.body.data.pageCount, 1);
+  assert.equal(status.body.data.compileKey, 'cp-alpha');
+  assert.equal(status.body.data.sourceKernel, 'sk-alpha');
+  assert.equal(status.body.data.trustDistribution.draft, 1);
+
+  const beta = await wikiRpc('KnowledgeWikiApi__pages', { library: 'beta' });
+  assert.equal(beta.body.data.total, 1);
+  assert.match(beta.body.data.pages[0].text, /beta-published-marker/);
+  const defaultLib = await wikiRpc('KnowledgeWikiApi__pages', {});
+  assert.match(defaultLib.body.data.pages[0].text, /alpha-published-marker/, 'omitted library = default');
+  const unknown = await wikiRpc('KnowledgeWikiApi__pages', { library: 'not-registered' });
+  assert.equal(unknown.status, 400);
+  assert.equal(unknown.body.code, 'nop.err.kq.search.invalid-parameter');
+
+  for (const op of ['KnowledgeWikiApi__pages', 'KnowledgeWikiApi__page', 'KnowledgeWikiApi__wikiStatus']) {
+    const denied = await wikiRpc(op, { library: 'alpha', key }, 'wiki-graph');
+    assert.equal(denied.status, 403, `${op} requires search scope`);
+    assert.equal(denied.body.code, 'nop.err.kq.auth.permission-denied');
+  }
 });

@@ -4,13 +4,22 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, mkdirSync, readFileSync, symlinkSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { main as indexMain } from '../index.ts';
 import { ServiceState, startHttpServer, parseSearchRequest } from '../src/http.ts';
 import { loadConfig } from '../src/config.ts';
+import { loadRegistry } from '../src/library.ts';
+import { createMcpHandler } from '../src/mcp.ts';
+import {
+  loadWikiPages,
+  lookupWikiKey,
+  lookupWikiPage,
+  wikiKey,
+  wikiStatus,
+} from '../src/wiki.ts';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const PKG = path.resolve(HERE, '..');
@@ -244,9 +253,166 @@ void test('/search kinds whitelist is the CHUNK_KINDS single source (audit P2-8)
   // were unreachable because the request whitelist was a hand-written 3-item list.
   const qv = await get(`${url}/search?q=sync&kinds=question-view`);
   assert.equal(qv.status, 200, 'question-view is requestable');
+  const wiki = await get(`${url}/search?q=sync&kinds=wiki`);
+  assert.equal(wiki.status, 200, 'wiki is requestable through the same single source');
   const bogus = await get(`${url}/search?q=x&kinds=bogus`);
   assert.equal(bogus.status, 400, 'unknown kind rejected');
   assert.ok(String(bogus.body.error ?? '').includes('bogus'), 'error names the offender');
+});
+
+void test('registry feature keys are closed: features.wiki is typed, unknown keys rejected', (t) => {
+  const root = mkdtempSync(path.join(tmpdir(), 'kqs-wiki-registry-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const registryPath = path.join(root, 'libraries.yaml');
+  const config = {
+    corpus: root,
+    index: { root: path.join(root, 'index-data') },
+    libraries: registryPath,
+  };
+  const write = (features: string) => writeFileSync(
+    registryPath,
+    [
+      'version: 1',
+      'defaultLibrary: default',
+      'libraries:',
+      '  - id: default',
+      '    name: Default',
+      `    storage: { provider: filesystem, location: ${root} }`,
+      '    layout: analyzed-pipeline-v1',
+      '    profile: default',
+      '    access: { default: true }',
+      '    index: { path: index-data/default/kb.sqlite }',
+      features,
+    ].join('\n'),
+  );
+
+  write('    features: { wiki: true, entryCondition: published-after-human-ruling }');
+  const enabled = loadRegistry(config, root);
+  assert.equal(enabled.libraries[0].features?.wiki, true);
+  write('    features: { bogus: true }');
+  assert.throws(() => loadRegistry(config, root), /unknown features key: bogus/);
+  write('    features: { wiki: not-a-boolean }');
+  assert.throws(() => loadRegistry(config, root), /features\.wiki must be a boolean/);
+});
+
+void test('features.wiki plumbs through index: only published anchored pages are searchable as kind=wiki', async (t) => {
+  const root = mkdtempSync(path.join(tmpdir(), 'kqs-wiki-index-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const target = 'org-b/fee-doc';
+  const doc = path.join(root, ...target.split('/'));
+  const ch = path.join(doc, 'split', 'chapters');
+  mkdirSync(ch, { recursive: true });
+  const body = 'The sync window table lists rates per program tier and region.';
+  mkdirSync(path.join(doc, 'conversion'), { recursive: true });
+  writeFileSync(path.join(doc, 'conversion', 'full.md'), `<a id="pdf-page-13"></a>${body}<a id="pdf-page-14"></a>\nnext\n`);
+  writeFileSync(path.join(doc, 'state.yaml'), 'pipeline: analyzed-pipeline-v1\ntarget: org-b/fee-doc\nstages:\n  S5-fidelity-review:\n    status: done\n');
+  writeFileSync(path.join(doc, 'classify.yaml'), 'doc-class: B\n');
+  writeFileSync(path.join(ch, '001-fee.md'), 'chapter body');
+  writeFileSync(
+    path.join(ch, '001-fee.yaml'),
+    'seq: 1\nfile: 001-fee.md\ntitle: Sync Window Table\nsource: { pages: [13] }\n',
+  );
+  const wikiDir = path.join(root, 'wiki', ...target.split('/'));
+  mkdirSync(path.join(wikiDir, 'pages'), { recursive: true });
+  const uri = `analyzed://${target}/pdf-page-13#chars=0-${body.length}`;
+  writeFileSync(
+    path.join(wikiDir, 'pages', 'published.md'),
+    `# Synced Window\n\nwikianchorunique published narrative.\n\n## Sources\n\n- \`${uri}\`\n`,
+  );
+  writeFileSync(path.join(wikiDir, 'pages', 'draft.md'), '# Draft\n\ndraft-leak-only\n');
+  writeFileSync(
+    path.join(wikiDir, 'wiki-state.yaml'),
+    [
+      'version: 1',
+      'sourceKernel: sk-wiki',
+      'compileKey: cp-wiki',
+      'pages:',
+      '  - { path: pages/published.md, trust: published }',
+      '  - { path: pages/draft.md, trust: draft }',
+      'lineage:',
+      '  - { page: pages/published.md, sourceKernel: sk-wiki, compileKey: cp-wiki, publishRunId: run-wiki }',
+    ].join('\n'),
+  );
+  const registryPath = path.join(root, 'libraries.yaml');
+  writeFileSync(
+    registryPath,
+    [
+      'version: 1',
+      'defaultLibrary: default',
+      'libraries:',
+      '  - id: default',
+      '    name: Default',
+      `    storage: { provider: filesystem, location: ${root} }`,
+      '    layout: analyzed-pipeline-v1',
+      '    profile: default',
+      '    access: { default: true }',
+      '    index: { path: index-data/default/kb.sqlite }',
+      '    features: { wiki: true, entryCondition: published-after-human-ruling }',
+    ].join('\n'),
+  );
+  const cfgPath = path.join(root, 'config.yaml');
+  writeFileSync(
+    cfgPath,
+    [
+      `corpus: ${root}`,
+      'index:',
+      `  root: ${path.join(root, 'index-data')}`,
+      'embedding:',
+      '  adapter: none',
+      `libraries: ${registryPath}`,
+    ].join('\n'),
+  );
+  assert.equal(await indexMain(['--root', root, '--config', cfgPath, '--json']), 0);
+  const config = await loadConfig({ userConfig: cfgPath });
+  const state = await ServiceState.open({
+    config,
+    root,
+    indexRoot: path.join(root, 'index-data'),
+    log: () => {},
+  });
+  const server = await startHttpServer(state, { port: 0 });
+  t.after(() => {
+    server.close();
+    state.close();
+  });
+  const addr = server.address() as { port: number } | null;
+  const hit = await get(`http://127.0.0.1:${addr!.port}/search?q=synced&kinds=wiki`);
+  assert.equal(hit.status, 200, 'wiki passes the /search kinds whitelist');
+
+  const rows = state.store!.db
+    .prepare("SELECT kind, chapter_file, pages, title, summary, keywords, text FROM chunks WHERE kind = 'wiki'")
+    .all() as any[];
+  assert.equal(rows.length, 1, 'the published page produced exactly one wiki chunk');
+  const row = rows[0];
+  assert.equal(row.chapter_file, '001-fee.md', 'chapterFile hydrated from resolvable evidence');
+  assert.deepEqual(JSON.parse(row.pages), [13]);
+  assert.match(row.title, /^Wiki: /);
+  assert.match(row.summary, /compileKey=cp-wiki/);
+  assert.match(row.summary, /run=run-wiki/);
+  assert.ok(JSON.parse(row.keywords).includes('wiki'));
+  assert.match(row.text, /published narrative/);
+  assert.equal(
+    (state.store!.db.prepare("SELECT COUNT(*) n FROM chunks WHERE text LIKE '%draft-leak-only%'").get() as { n: number }).n,
+    0,
+    'under_review/ drafts never enter the index',
+  );
+
+  // Same corpus, no opt-in: the index has no wiki chunks at all.
+  writeFileSync(registryPath, readFileSync(registryPath, 'utf8').replace(/^    features: .*$/m, ''));
+  writeFileSync(cfgPath, readFileSync(cfgPath, 'utf8').replace('index-data', 'index-data-off'));
+  assert.equal(await indexMain(['--root', root, '--config', cfgPath, '--json']), 0);
+  const offState = await ServiceState.open({
+    config: await loadConfig({ userConfig: cfgPath }),
+    root,
+    indexRoot: path.join(root, 'index-data-off'),
+    log: () => {},
+  });
+  t.after(() => offState.close());
+  assert.equal(
+    (offState.store!.db.prepare("SELECT COUNT(*) n FROM chunks WHERE kind = 'wiki'").get() as { n: number }).n,
+    0,
+    'without features.wiki the index is byte-identical to the pre-wiki build',
+  );
 });
 
 void test('static hosting: the built bundle is served and nothing outside it is', async (t) => {
@@ -630,4 +796,84 @@ void test('page: light is the default theme and the toggle is wired', async () =
   assert.ok(/get\('theme'\)/.test(main), 'the palette is deep-linkable');
   // the toggle is a component, not inline DOM
   assert.ok(/setDark/.test(main), 'the toggle drives state');
+});
+
+// ---------- WI6 wiki read module ----------
+
+void test('wiki read module: published only; draft, traversal and cross-library refusal', (t) => {
+  const root = mkdtempSync(path.join(tmpdir(), 'kqs-wiki-read-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const target = 'org-b/fee-doc';
+  const wikiDir = path.join(root, 'wiki', ...target.split('/'));
+  mkdirSync(path.join(wikiDir, 'pages'), { recursive: true });
+  writeFileSync(path.join(wikiDir, 'pages', 'published.md'), '# Published\n\nwiki-body-marker\n');
+  writeFileSync(path.join(wikiDir, 'pages', 'draft.md'), '# Draft\n\ndraft-leak-only\n');
+  writeFileSync(path.join(wikiDir, 'outside.md'), '# Outside\n');
+  // symlink out of this library must not be followed (no cross-library read)
+  const foreign = mkdtempSync(path.join(tmpdir(), 'kqs-wiki-foreign-'));
+  t.after(() => rmSync(foreign, { recursive: true, force: true }));
+  writeFileSync(path.join(foreign, 'secret.md'), '# Foreign\n');
+  symlinkSync(path.join(foreign, 'secret.md'), path.join(wikiDir, 'pages', 'linked.md'));
+  writeFileSync(
+    path.join(wikiDir, 'wiki-state.yaml'),
+    [
+      'version: 1',
+      'sourceKernel: sk-read',
+      'compileKey: cp-read',
+      'pages:',
+      '  - { path: pages/published.md, trust: published }',
+      '  - { path: pages/draft.md, trust: draft }',
+      '  - { path: outside.md, trust: published }',
+      '  - { path: pages/../outside.md, trust: published }',
+      '  - { path: pages/linked.md, trust: published }',
+      'lineage:',
+      '  - { page: pages/published.md, sourceKernel: sk-read, compileKey: cp-read, publishRunId: run-read }',
+    ].join('\n'),
+  );
+
+  const skips: string[] = [];
+  const pages = loadWikiPages(root, { onSkip: (s) => skips.push(s.reason) });
+  assert.equal(pages.length, 1, 'only the published regular page is readable');
+  assert.equal(pages[0].page, 'pages/published.md');
+  assert.equal(pages[0].compileKey, 'cp-read');
+  assert.equal(pages[0].publishRunId, 'run-read');
+  assert.match(pages[0].text, /wiki-body-marker/);
+  assert.ok(skips.includes('unpublished'), 'draft refused');
+  assert.ok(skips.includes('wiki page escapes pages/'), 'outside pages/ refused');
+  assert.ok(skips.includes('unsafe page path'), 'traversal refused');
+  assert.ok(skips.includes('not a regular file'), 'symlink refused');
+
+  const status = wikiStatus(root);
+  assert.deepEqual(Object.keys(status).sort(), [
+    'compileKey', 'indexedChunks', 'pageCount', 'sourceKernel', 'targets', 'trustDistribution',
+  ]);
+  assert.equal(status.pageCount, 1);
+  assert.equal(status.compileKey, 'cp-read');
+  assert.equal(status.sourceKernel, 'sk-read');
+  assert.equal(status.trustDistribution.draft, 1);
+  assert.ok(status.trustDistribution.published >= 1);
+  assert.equal(status.indexedChunks, null, 'no store handle -> no index count');
+
+  const key = wikiKey(target, 'pages/published.md');
+  assert.equal(lookupWikiKey(root, key).status, 'ok');
+  const draft = lookupWikiKey(root, wikiKey(target, 'pages/draft.md'));
+  assert.equal(draft.status, 'unpublished');
+  assert.equal(draft.reason, 'page is not published');
+  const missing = lookupWikiKey(root, 'no-such-key');
+  assert.equal(missing.status, 'not-found');
+  assert.equal(lookupWikiPage(root, target, 'pages/draft.md').status, 'unpublished');
+  assert.equal(loadWikiPages(foreign).length, 0, 'a foreign corpus has no wiki pages');
+});
+
+void test('MCP tools/list exposes the three read-only wiki tools and no generation verb', async () => {
+  const handle = createMcpHandler({ getState: () => ({}) });
+  const reply: any = await handle({ jsonrpc: '2.0', id: 1, method: 'tools/list' });
+  const names = reply.result.tools.map((tool: any) => tool.name);
+  for (const name of ['wiki_page', 'wiki_claims', 'wiki_status'])
+    assert.ok(names.includes(name), `tool present: ${name}`);
+  for (const name of names)
+    assert.equal(/generate|publish|write|reindex/i.test(name), false, `no write verb: ${name}`);
+  const pageTool = reply.result.tools.find((tool: any) => tool.name === 'wiki_page');
+  assert.match(pageTool.description, /READ-ONLY/);
+  assert.match(pageTool.description, /operator CLI/);
 });

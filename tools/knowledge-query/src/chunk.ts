@@ -11,7 +11,7 @@ import { createRequire } from 'node:module';
 import { readYamlFile } from './config.ts';
 import { mapPool } from './pool.ts';
 import { lintClaims, loadClaims } from './claims.ts';
-import { parseEvidenceUri } from './evidence.ts';
+import { parseEvidenceUri, resolveEvidenceUri } from './evidence.ts';
 
 const require = createRequire(import.meta.url);
 const yaml = require('js-yaml');
@@ -205,6 +205,142 @@ export function splitLongText(text: string, maxChars: number, overlapRatio: numb
   return out;
 }
 
+// ---- published wiki pages (opt-in `wiki` chunk kind) ----
+
+const WIKI_ORD_BASE = 7000;
+
+/** Locked relative .md paths only; no absolute/escaping paths enter the index. */
+function isWikiPagePath(value: unknown): value is string {
+  if (typeof value !== 'string' || !value.endsWith('.md') || path.isAbsolute(value) || value.includes('\\'))
+    return false;
+  return value.split('/').every((segment) => segment && segment !== '.' && segment !== '..');
+}
+
+interface WikiAnchor {
+  uri: string;
+  page: number;
+  chapterFile: string;
+  textHash: string;
+}
+
+/**
+ * Hydrate `chapterFile` ONLY from an evidence anchor that resolves in this
+ * library's corpus AND belongs to this doc AND spans a chapter of this doc.
+ * A page with no such anchor is skipped, never emitted with a guessed chapter.
+ */
+export function resolveWikiAnchor(
+  markdown: string,
+  target: string,
+  corpusRoot: string,
+  chapters: readonly { file: string; pages?: unknown }[],
+): WikiAnchor | null {
+  const uris = [...String(markdown ?? '').matchAll(/analyzed:\/\/[^\s`)\]]+/g)].map((m) => m[0]);
+  for (const uri of uris) {
+    let parsed;
+    try {
+      parsed = parseEvidenceUri(uri);
+    } catch {
+      continue; // malformed anchors are workitems in the generator, never chunks here
+    }
+    if (parsed.target !== target) continue; // one library must not cross into another doc
+    const resolved = resolveEvidenceUri(uri, corpusRoot);
+    if (resolved.status !== 'resolved') continue;
+    const chapter = chapters.find((ch) =>
+      (Array.isArray(ch.pages) ? ch.pages.map(Number) : []).includes(resolved.page),
+    );
+    if (!chapter) continue; // no chapter spans that page: no byte-accurate chapterFile
+    return { uri, page: resolved.page, chapterFile: chapter.file, textHash: resolved.textHash };
+  }
+  return null;
+}
+
+function wikiTitle(markdown: string, pagePath: string): string {
+  const heading = /^#\s+(.+)$/m.exec(String(markdown ?? ''));
+  return (heading?.[1] || path.basename(pagePath, '.md')).trim();
+}
+
+/**
+ * Read `<corpusRoot>/wiki/<target>/wiki-state.yaml` and emit chunks for pages
+ * whose trust is exactly `published`. Drafts/reviewed pages and the
+ * `under_review/` tree are never read. Returns [] when the artifact is absent.
+ */
+export async function wikiChunksForDoc({
+  target,
+  corpusRoot,
+  chapters,
+  onSkip,
+}: {
+  target: string;
+  corpusRoot: string;
+  chapters: readonly { file: string; pages?: unknown }[];
+  onSkip?: (skip: { file: string; reason: string }) => void;
+}) {
+  const wikiDir = path.join(corpusRoot, 'wiki', ...target.split('/'));
+  const stateFile = path.join(wikiDir, 'wiki-state.yaml');
+  if (!existsSync(stateFile)) return [];
+  let state: any;
+  try {
+    state = yaml.load(await readFile(stateFile, 'utf8'));
+  } catch (e) {
+    onSkip?.({ file: path.relative(corpusRoot, stateFile), reason: `unreadable wiki-state.yaml: ${(e as Error).message}` });
+    return [];
+  }
+  const records = Array.isArray(state?.pages) ? state.pages : [];
+  const lineage = Array.isArray(state?.lineage) ? state.lineage : [];
+  const chunks: any[] = [];
+  const sourceKernel = String(state?.sourceKernel ?? '');
+  const compileKey = String(state?.compileKey ?? '');
+
+  for (const record of records) {
+    if (record?.trust !== 'published') continue; // drafts never enter the index
+    const pagePath = String(record?.path ?? '');
+    if (!isWikiPagePath(pagePath)) {
+      onSkip?.({ file: pagePath, reason: 'unsafe wiki page path' });
+      continue;
+    }
+    const file = path.join(wikiDir, ...pagePath.split('/'));
+    const pagesRoot = path.join(wikiDir, 'pages') + path.sep;
+    if (!path.resolve(file).startsWith(pagesRoot)) {
+      onSkip?.({ file: pagePath, reason: 'wiki page escapes pages/' });
+      continue;
+    }
+    let markdown: string;
+    try {
+      markdown = await readFile(file, 'utf8');
+    } catch (e) {
+      onSkip?.({ file: pagePath, reason: `unpublished or unreadable wiki page: ${(e as Error).message}` });
+      continue;
+    }
+    const anchor = resolveWikiAnchor(markdown, target, corpusRoot, chapters);
+    if (!anchor) {
+      onSkip?.({ file: pagePath, reason: 'no resolvable evidence anchor; chapterFile not hydrated' });
+      continue;
+    }
+    const publishedBy = lineage.find((entry: any) => entry?.page === pagePath);
+    const publishRunId = String(publishedBy?.publishRunId ?? '');
+    const title = wikiTitle(markdown, pagePath);
+    chunks.push({
+      chapterFile: anchor.chapterFile,
+      kind: 'wiki',
+      ord: WIKI_ORD_BASE + chunks.length,
+      title: `Wiki: ${title}`,
+      summary: `published wiki page ${pagePath}; source=${anchor.uri}; compileKey=${compileKey}; run=${publishRunId}`,
+      keywords: ['wiki', pagePath, publishRunId],
+      pages: [anchor.page],
+      breadcrumb: ['Wiki', title, `chapter:${anchor.chapterFile}`],
+      imageRef: null,
+      text: markdown,
+      wikiPage: pagePath,
+      trust: 'published',
+      sourceUri: anchor.uri,
+      sourceKernel,
+      compileKey,
+      publishRunId,
+    });
+  }
+  return chunks;
+}
+
 // ---- doc → chunks ----
 
 // docDir: analyzed workdir; target: doc target path; docClass: classify doc-class.
@@ -218,6 +354,7 @@ export async function chunkDoc(
     overlapRatio = 0.1,
     onChapterSkip,
     claims = false,
+    wiki = false,
     corpusRoot,
   }: {
     target: string;
@@ -227,6 +364,8 @@ export async function chunkDoc(
     onChapterSkip?: (skip: { file: string; reason: string }) => void;
     /** WI11 opt-in: only a library with `features.claims: true` passes this as true. */
     claims?: boolean;
+    /** WI5 opt-in: only a library with `features.wiki: true` passes this as true. */
+    wiki?: boolean;
     /** Library corpus root used by the WI9 evidence resolver. */
     corpusRoot?: string;
   },
@@ -234,6 +373,7 @@ export async function chunkDoc(
   const chapters = await loadChapters(docDir, onChapterSkip);
   const registry = await loadRegistryPageMap(docDir);
   const chunks = [];
+  const corpus = corpusRoot ?? path.resolve(docDir, ...target.split('/').map(() => '..'));
 
   for (const ch of chapters) {
     const pages = Array.isArray(ch.pages) ? ch.pages.map(Number) : [];
@@ -283,7 +423,7 @@ export async function chunkDoc(
   if (claims) {
     // Claims may live in the doc workdir or at the library corpus root. In both cases
     // the gate runs against the SAME corpus root the WI9 resolver is confined to.
-    const root = corpusRoot ?? path.resolve(docDir, ...target.split('/').map(() => '..'));
+    const root = corpus;
     const localClaimsFile = path.join(docDir, 'claims.yaml');
     const claimDir = existsSync(localClaimsFile) ? docDir : root;
     const accepted = lintClaims(loadClaims(claimDir), root).accepted;
@@ -319,6 +459,16 @@ export async function chunkDoc(
         compileKey: claim.compileKey,
       } as any);
     }
+  }
+  if (wiki) {
+    // Published pages only; `under_review/` is never on this path. With no opt-in
+    // this block is skipped entirely, so non-wiki chunks stay byte-identical.
+    chunks.push(...await wikiChunksForDoc({
+      target,
+      corpusRoot: corpus,
+      chapters,
+      onSkip: onChapterSkip,
+    }));
   }
   return { target, docClass, chunks };
 }

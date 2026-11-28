@@ -364,3 +364,122 @@ void test('library-scoped canonical ops map deny and require-approval to stable 
     ['open'],
   );
 });
+
+void test('wiki canonical ops: omitted/forged library cannot widen scope; frozen routes unchanged', async (t) => {
+  const root = mkdtempSync(path.join(tmpdir(), 'kqs-wiki-scope-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const doc = path.join(root, 'alpha-corpus', 'org-a', 'core-doc');
+  const ch = path.join(doc, 'split', 'chapters');
+  mkdirSync(ch, { recursive: true });
+  writeFileSync(path.join(doc, 'state.yaml'),
+    'pipeline: analyzed-pipeline-v1\ntarget: org-a/core-doc\nstages:\n  S5-fidelity-review:\n    status: done\n');
+  writeFileSync(path.join(doc, 'classify.yaml'), 'doc-class: B\n');
+  writeFileSync(path.join(ch, '001-sync.md'), 'The sync window table lists escalation rates.');
+  writeFileSync(path.join(ch, '001-sync.yaml'),
+    'seq: 1\nfile: 001-sync.md\ntitle: Sync Window Table\nsummary: rates\nkeywords: [sync]\nsource: { pages: [4] }\n');
+  const registryPath = path.join(root, 'libraries.yaml');
+  writeFileSync(registryPath, [
+    'version: 1',
+    'defaultLibrary: alpha',
+    'libraries:',
+    '  - id: alpha',
+    '    name: Alpha',
+    '    storage: { provider: filesystem, location: alpha-corpus }',
+    '    layout: analyzed-pipeline-v1',
+    '    profile: default',
+    '    access: { default: true }',
+    '    index: { path: index-data/kb.sqlite }',
+    '  - id: beta',
+    '    name: Beta',
+    '    storage: { provider: filesystem, location: beta-corpus }',
+    '    layout: analyzed-pipeline-v1',
+    '    profile: default',
+    '    access: { default: true }',
+    '    index: { path: index-data/beta/kb.sqlite }',
+  ].join('\n'));
+  for (const [library, marker] of [['alpha', 'alpha-only-marker'], ['beta', 'beta-only-marker']] as const) {
+    const wikiDir = path.join(root, `${library}-corpus`, 'wiki', 'org-a', 'core-doc');
+    mkdirSync(path.join(wikiDir, 'pages'), { recursive: true });
+    writeFileSync(path.join(wikiDir, 'pages', 'published.md'), `# Pub\n\n${marker}\n`);
+    writeFileSync(path.join(wikiDir, 'wiki-state.yaml'), [
+      'version: 1',
+      `sourceKernel: sk-${library}`,
+      `compileKey: cp-${library}`,
+      'pages:',
+      '  - { path: pages/published.md, trust: published }',
+    ].join('\n'));
+  }
+  const cfgPath = path.join(root, 'config.yaml');
+  writeFileSync(cfgPath, [
+    `corpus: ${root}`,
+    'index:',
+    `  root: ${path.join(root, 'index-data')}`,
+    'embedding:',
+    '  adapter: none',
+    `libraries: ${registryPath}`,
+    'server:',
+    '  auth-tokens:',
+    '    - token: scope-search',
+    '      scopes: [search]',
+    '    - token: scope-graph',
+    '      scopes: [graph]',
+  ].join('\n'));
+  assert.equal(await indexMain(['--root', root, '--config', cfgPath, '--json']), 0);
+  const config = await loadConfig({ userConfig: cfgPath });
+  config.server.port = 0;
+  const state = await ServiceState.open({
+    config, root, indexRoot: path.join(root, 'index-data'), log: () => {},
+  });
+  const server = await startHttpServer(state, { port: 0 });
+  t.after(() => {
+    server.close();
+    state.close();
+  });
+  const base = `http://127.0.0.1:${(server.address() as any).port}`;
+  const rpc = async (op: string, payload: any, token = 'scope-search') => {
+    const r = await fetch(`${base}/r/${op}`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` },
+      body: JSON.stringify(payload),
+    });
+    return { status: r.status, body: (await r.json()) as any };
+  };
+
+  const omitted = await rpc('KnowledgeWikiApi__pages', {});
+  assert.equal(omitted.status, 200);
+  assert.equal(omitted.body.data.library, 'alpha');
+  assert.match(omitted.body.data.pages[0].text, /alpha-only-marker/);
+  const forged = await rpc('KnowledgeWikiApi__pages', { library: 'beta' });
+  assert.equal(forged.body.data.library, 'beta');
+  assert.match(forged.body.data.pages[0].text, /beta-only-marker/);
+  assert.equal(JSON.stringify(forged.body).includes('alpha-only-marker'), false, 'no cross-library widening');
+  for (const bad of ['not-registered', '../../etc']) {
+    const unknown = await rpc('KnowledgeWikiApi__pages', { library: bad });
+    assert.equal(unknown.status, 400);
+    assert.equal(unknown.body.code, 'nop.err.kq.search.invalid-parameter');
+    assert.equal(unknown.body.errors?.param, 'library');
+  }
+  for (const op of ['KnowledgeWikiApi__pages', 'KnowledgeWikiApi__page', 'KnowledgeWikiApi__wikiStatus']) {
+    const denied = await rpc(op, { library: 'alpha' }, 'scope-graph');
+    assert.equal(denied.status, 403, `${op} needs search scope`);
+  }
+
+  // Frozen routes stay additive: legacy /search shape, canonical search, catalog.
+  const legacy = await fetch(`${base}/search?q=sync&limit=2`, {
+    headers: { authorization: 'Bearer scope-search' },
+  });
+  assert.equal(legacy.status, 200);
+  const legacyBody = await legacy.json();
+  for (const key of ['results', 'total', 'returned', 'degraded', 'usage'])
+    assert.ok(key in legacyBody, `legacy /search field preserved: ${key}`);
+  const canonical = await rpc('KnowledgeQueryApi__search', { q: 'sync', library: 'alpha', '@selection': 'total' });
+  assert.equal(canonical.status, 200);
+  assert.equal(canonical.body.status, 0);
+  const unknownOp = await rpc('KnowledgeWikiApi__publish', { library: 'alpha' });
+  assert.equal(unknownOp.status, 400, 'no generation/publish canonical op was added');
+  const catalog = await fetch(`${base}/api`, { headers: { authorization: 'Bearer scope-search' } });
+  const catalogBody = await catalog.json();
+  const paths = catalogBody.endpoints.map((entry: any) => entry.p);
+  for (const op of ['__pages', '__page', '__wikiStatus'])
+    assert.ok(paths.includes(`/r/KnowledgeWikiApi${op}`), `catalog describes ${op}`);
+});
