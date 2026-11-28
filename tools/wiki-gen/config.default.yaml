@@ -1,0 +1,21 @@
+# wiki-gen default configuration — opt-in narrator model seam (G3).
+# Merge rules: dicts merge recursively; lists and scalars are replaced wholesale.
+# Values support ${ENV_VAR} and ${ENV_VAR:-fallback} interpolation.
+# The default generation path is offline and deterministic: this block is used
+# only when the operator explicitly selects `--provider llm`.
+# No credential is embedded here; the bearer token is read from the environment
+# at call time (NOP_LLM_TOKEN / OMLX_API_KEY / STARTLUX_API_KEY).
+
+models:
+  narrator:                     # page narrative only; never provenance or trust
+    adapter: openai-compat
+    endpoint: ${OMLX_URL:-http://127.0.0.1:8091}
+    model: Jundot--Qwen3.8-27B-oQ4e-mtp
+    params: { temperature: 0, max_tokens: 4096 }
+    chat_template_kwargs: { enable_thinking: false }
+    timeout-ms: 600000
+
+prompts:
+  dir: prompts
+  system: page-system.md
+  user: page-user.md

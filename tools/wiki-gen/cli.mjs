@@ -3,7 +3,7 @@
 // (both unchanged), `plan` (unchanged), `generate` (drafts only, combined gate),
 // and `publish`, which promotes reviewed drafts to pages/ with human deltas.
 
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { access, mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { checkWiki, formatReport } from './lib/check.mjs';
 import { formatClaimReport, verifyClaims } from './lib/claims.mjs';
@@ -11,6 +11,14 @@ import { detectShape, scanCorpus, scanRepo, serializeScan } from './lib/scan.mjs
 import { buildInitialState, buildPlan, writePlan } from './lib/plan.mjs';
 import { writeWikiState } from './lib/state.mjs';
 import { createDeterministicProvider } from './lib/provider.mjs';
+import {
+  createLlmProvider,
+  DEFAULT_CONFIG_PATH,
+  DEFAULT_PROMPTS_DIR,
+  loadConfig,
+  loadNarratorConfig,
+  loadPrompts,
+} from './lib/llm-provider.mjs';
 import { DRAFT_PREFIX, runFinish } from './lib/finish.mjs';
 import { formatGateReport, runGate } from './lib/gate.mjs';
 import { formatPublishReport, publishWiki } from './lib/publish.mjs';
@@ -19,13 +27,22 @@ import { appendWikiCost, buildWikiCostRow, wikiCostTraceId } from './lib/telemet
 const USAGE = 'usage: node tools/wiki-gen/cli.mjs check --wiki <dir>\n'
   + '       node tools/wiki-gen/cli.mjs verify-evidence --wiki <dir> [--repo <dir>]\n'
   + '       node tools/wiki-gen/cli.mjs plan --source <corpus|repo> --root <dir> --wiki <dir> --confirm-shape\n'
-  + '       node tools/wiki-gen/cli.mjs generate --wiki <dir> [--corpus-root <dir>] [--repo <dir>] [--run-id <id>] [--completed-by <name>] [--library <id>] [--telemetry-root <dir>]\n'
+  + '       node tools/wiki-gen/cli.mjs generate --wiki <dir> [--corpus-root <dir>] [--repo <dir>] [--run-id <id>] [--completed-by <name>] [--library <id>] [--telemetry-root <dir>] [--provider llm|deterministic] [--config <path>]\n'
   + '       node tools/wiki-gen/cli.mjs publish --wiki <dir> --library <id> [--telemetry-root <dir>]';
 
 function fail(message) {
   console.error(`wiki-gen: ${message}`);
   console.error(USAGE);
   process.exit(2);
+}
+
+async function exists(file) {
+  try {
+    await access(file);
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 const args = process.argv.slice(2);
@@ -47,6 +64,8 @@ let runId;
 let completedBy;
 let library;
 let telemetryRoot;
+let providerChoice = 'deterministic';
+let configOption;
 let confirmShape = false;
 for (let i = 0; i < options.length; i += 1) {
   const option = options[i];
@@ -79,12 +98,19 @@ for (let i = 0; i < options.length; i += 1) {
   } else if ((verb === 'publish' || verb === 'generate') && option === '--telemetry-root') {
     telemetryRoot = options[++i];
     if (!telemetryRoot || telemetryRoot.startsWith('--')) fail('--telemetry-root requires a directory');
+  } else if (verb === 'generate' && option === '--provider') {
+    providerChoice = options[++i];
+    if (!providerChoice || providerChoice.startsWith('--')) fail('--provider requires llm or deterministic');
+    if (providerChoice !== 'llm' && providerChoice !== 'deterministic') fail(`unsupported provider ${providerChoice}`);
+  } else if (verb === 'generate' && option === '--config') {
+    configOption = options[++i];
+    if (!configOption || configOption.startsWith('--')) fail('--config requires a path');
   } else fail(`unknown option ${option}`);
 }
 if (!wiki) fail('missing --wiki <dir>');
 
 /** Cost rows are observational: no stdout/stderr line and no exit-code change. */
-function emitCost(stage, { promptChars, outputChars, startedAt, outcome, runId, root }) {
+function emitCost(stage, { promptChars, outputChars, startedAt, outcome, runId, root, model = 'deterministic' }) {
   try {
     const id = library || 'default';
     appendWikiCost({
@@ -94,7 +120,7 @@ function emitCost(stage, { promptChars, outputChars, startedAt, outcome, runId, 
         traceId: wikiCostTraceId(id, stage, runId),
         library: id,
         stage,
-        model: 'deterministic',
+        model,
         promptChars,
         outputChars,
         ms: Date.now() - startedAt,
@@ -135,13 +161,37 @@ if (verb === 'check') {
   const wikiDir = path.resolve(wiki);
   const corpusRoot = corpusRootOption ? path.resolve(corpusRootOption) : path.resolve(wikiDir, '..', '..');
   const repoRoot = repo ? path.resolve(repo) : undefined;
+  let activeProvider = createDeterministicProvider();
+  let modelLabel = 'deterministic';
+  if (providerChoice === 'llm') {
+    // Explicit opt-in only: the default path above never loads this config or
+    // touches an endpoint. Missing config/prompt files are a hard refusal.
+    const configPath = configOption ? path.resolve(configOption) : DEFAULT_CONFIG_PATH;
+    if (!(await exists(configPath))) fail(`--provider llm requires config file: ${configPath}`);
+    try {
+      const narrator = await loadNarratorConfig(configPath);
+      const fullConfig = await loadConfig(configPath);
+      const promptOptions = fullConfig.prompts ?? {};
+      const promptsDir = promptOptions.dir
+        ? path.resolve(path.dirname(configPath), String(promptOptions.dir))
+        : DEFAULT_PROMPTS_DIR;
+      const prompts = await loadPrompts(promptsDir, {
+        system: promptOptions.system,
+        user: promptOptions.user,
+      });
+      activeProvider = createLlmProvider(narrator, { fetchImpl: globalThis.fetch, prompts });
+      modelLabel = String(narrator.model ?? 'llm');
+    } catch (error) {
+      fail(`--provider llm: ${error.message}`);
+    }
+  }
   try {
     const run = runId ?? 'run-local';
     const finishResult = await runFinish({
       wikiDir,
       corpusRoot,
       repoRoot,
-      provider: createDeterministicProvider(),
+      provider: activeProvider,
       runId: run,
       completedBy: completedBy ?? 'wiki-gen',
     });
@@ -153,6 +203,7 @@ if (verb === 'check') {
       outcome: gate.exitCode === 0 ? 'ok' : 'error',
       runId: run,
       root: telemetryRoot ?? path.join(corpusRoot, 'telemetry'),
+      model: modelLabel,
     });
     console.log(`generate: ${finishResult.state.pages.length} drafts in ${DRAFT_PREFIX}/; cache=${finishResult.cacheHit ? 'hit' : 'miss'}`);
     console.log(formatGateReport(gate));
