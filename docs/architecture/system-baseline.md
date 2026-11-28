@@ -23,7 +23,7 @@ The product design targets five layers. L1-L2 are implemented today; L3-L5 are t
 |---|---|---|---|
 | L1 | Production (ingest engine) | implemented | `docs/architecture/ingest-pipeline.md` |
 | L2 | Knowledge store (analyzed/ + extracted/ layout contracts) | implemented (layout) | `docs/architecture/ingest-pipeline.md` |
-| L3 | Wiki collaboration (human entry layer) | planned | `docs/roadmaps/onboarding-roadmap.md` |
+| L3 | Wiki collaboration (human entry + machine generation) | planned (generation design: `docs/design/wiki-generation-design.md`) | `docs/roadmaps/onboarding-roadmap.md`, `docs/roadmaps/wiki-generation-roadmap.md` |
 | L4 | Knowledge graph (typed concept edges) | planned (query-side graph navigation exists) | `docs/architecture/knowledge-query.md` |
 | L5 | Consumption (query service / RAG / MCP) | implemented (query service) | `docs/architecture/knowledge-query.md` |
 
@@ -34,6 +34,7 @@ The product design targets five layers. L1-L2 are implemented today; L3-L5 are t
 - `PIPELINE_ID` in `state.yaml` is a wire contract (retrieval walk gate + tooling); change only with a migration plan
 - The retrieval service gates on S5 completion of a workdir; it never mutates corpus files
 - Human-authored layers (planned wiki entries) must be deltas over machine artifacts, never in-place edits of generated files
+- Generated wiki pages are disposable projections with one state home (`wiki-state.yaml`); trust stamps and indexes are written by deterministic tools, never by the model that wrote the narrative
 - Every stage must be resumable: a crashed run continues from `state.yaml`, never restarts the document
 - The consumption layer's owned design is `docs/architecture/knowledge-query.md`; the current single-corpus service is its first provider implementation, and introducing seams must not change the golden wire contract
 

@@ -11,6 +11,7 @@ Use this directory for research, design tradeoffs, comparisons, and conclusions 
 
 ## Reviews
 
+- [AI 自动生成 Wiki 系统与 KMS Wiki 生成层设计（深度分析）](2026-11-28-1000-wiki-generation-deep-analysis.md) — 两条生成范型（代码百科 / 文档编译）逐项核验；重新分析 `~/app/nop-entropy/deepwiki` 的正确性与时效性并给出吸收/删除判定；含 KMS wiki 生成层设计提案与待确认决策。
 - [KMS 与 Bisheng / Wiki 知识库 / Graph RAG 生态深度对比](2026-11-27-1300-kms-vs-bisheng-wiki-graph-ecosystem.md) — `~/ai` 下 11 个更新后的同类项目与 KMS 的逐项功能对比，含可吸收思想与差距优先级。
 - [llamaIndex 0.14.26 与 nop-app-kms 深度对比（含 IBM COBOL 6.5 LR 实测）](2026-11-27-1200-llamaindex-vs-nop-app-kms-deep-comparison.md) — PDF 分析管线、查询索引体系逐项对比；本地 MinerU/oMLX/StartLux 真实服务下的 18 问基准；含内容级评估（答案锚点覆盖 + 真实 LLM 下游问答）、`/search` 返回载荷问题与切分实现核实（§5.6–5.8）。
 - [Goal、Roadmap 动态更新与交付资格的能力边界](2026-11-17-0230-goal-roadmap-capability-boundaries.md) — 区分宿主续轮、旧引擎调度、独立验收及消费者交付守卫。
