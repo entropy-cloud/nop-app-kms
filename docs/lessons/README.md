@@ -14,3 +14,4 @@ When a bug, retrospective, or audit reveals a repeatable pattern, consider promo
 
 - `01-shared-surface-writes-serialize-across-parallel-executors.md`
 - `02-cross-plan-counts-and-not-yet-implemented-operations.md`
+- `03-new-contracts-bind-to-existing-convention-source.md`
