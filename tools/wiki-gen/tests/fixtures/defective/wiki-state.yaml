@@ -1,0 +1,52 @@
+version: 1
+sourceKernel: 1111111111111111111111111111111111111111111111111111111111111111
+compileKey: ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff
+pages:
+  - path: pages/clean.md
+    inputs: [source-a]
+    fingerprints:
+      source-a: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+    pageVersion: 1
+    completedBy: wi1-fixture
+    completedRunId: run-1
+    trust: reviewed
+  - path: pages/broken-link.md
+    inputs: [source-b]
+    fingerprints:
+      source-b: bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+    pageVersion: 1
+    completedBy: wi1-fixture
+    completedRunId: run-1
+    trust: draft
+  - path: pages/bad-fence.md
+    inputs: [source-c]
+    fingerprints:
+      source-c: cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
+    pageVersion: 2
+    completedBy: wi1-fixture
+    completedRunId: run-2
+    trust: conflict
+  - path: pages/bad-anchor.md
+    inputs: [source-d]
+    fingerprints:
+      source-d: dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd
+    pageVersion: 1
+    completedBy: wi1-fixture
+    completedRunId: run-1
+    trust: draft
+  - path: pages/no-sources.md
+    inputs: [source-e]
+    fingerprints:
+      source-e: eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee
+    pageVersion: 1
+    completedBy: wi1-fixture
+    completedRunId: run-1
+    trust: stale
+  - path: pages/deleted.md
+    inputs: [source-f]
+    fingerprints:
+      source-f: ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff
+    pageVersion: 3
+    completedBy: wi1-fixture
+    completedRunId: run-3
+    trust: published

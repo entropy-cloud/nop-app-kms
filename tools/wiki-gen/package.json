@@ -1,0 +1,13 @@
+{
+  "name": "wiki-gen",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "deterministic wiki artifact contract and gate: PLAN.yaml / wiki-state.yaml schemas, dependency-free YAML subset, exit-2 rework queue",
+  "scripts": {
+    "test": "node --test tests/*.test.mjs"
+  },
+  "engines": {
+    "node": ">=25"
+  }
+}

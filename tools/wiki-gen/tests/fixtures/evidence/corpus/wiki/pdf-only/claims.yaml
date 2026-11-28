@@ -1,0 +1,10 @@
+- claimKey: claim-intact
+  statement: "Gateway failure rate is 0.50 percent."
+  label: fact
+  status: confirmed
+  compileKey: ck-1
+  page: pages/gateway.md
+  evidence:
+    - uri: "analyzed://target-a/pdf-page-1#chars=1-42"
+      quote: "The gateway failure rate is 0.50 percent."
+      textHash: "14d421c7ffe42dba44ace9faaa670a061ff814ee6e3fdaf8ba7b0fc45f0c510a"

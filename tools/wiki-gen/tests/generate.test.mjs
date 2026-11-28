@@ -1,0 +1,314 @@
+// tests/generate.test.mjs — G3 renderer, deterministic finish, combined gate
+// and `generate --wiki` CLI. All evidence is synthetic; no model/network call.
+
+import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { spawnSync } from 'node:child_process';
+import {
+  access, cp, mkdir, mkdtemp, readFile, readdir, rm, writeFile,
+} from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { test } from 'node:test';
+import { fileURLToPath } from 'node:url';
+
+const cli = fileURLToPath(new URL('../cli.mjs', import.meta.url));
+const fixture = fileURLToPath(new URL('./fixtures/generate/corpus', import.meta.url));
+
+const URI_A = 'analyzed://target-a/pdf-page-1#chars=0-98';
+const URI_B = 'analyzed://target-a/pdf-page-2#chars=0-97';
+
+async function exists(file) {
+  try {
+    await access(file);
+    return true;
+  } catch (error) {
+    if (error.code === 'ENOENT') return false;
+    throw error;
+  }
+}
+
+async function tempCorpus(t) {
+  const base = await mkdtemp(path.join(tmpdir(), 'wg-generate-'));
+  t.after(() => rm(base, { recursive: true, force: true }));
+  const corpus = path.join(base, 'corpus');
+  await cp(fixture, corpus, { recursive: true });
+  return { base, corpus, wiki: path.join(corpus, 'wiki', 'target-a') };
+}
+
+async function snapshot(dir) {
+  const out = {};
+  async function walk(current) {
+    for (const entry of await readdir(current, { withFileTypes: true })) {
+      const full = path.join(current, entry.name);
+      if (entry.isDirectory()) await walk(full);
+      else out[path.relative(dir, full)] = createHash('sha256').update(await readFile(full)).digest('hex');
+    }
+  }
+  await walk(dir);
+  return out;
+}
+
+function run(args) {
+  return spawnSync(process.execPath, [cli, ...args], { encoding: 'utf8' });
+}
+
+test('renderPage emits H1 -> lead -> anchored sections -> Sources -> On this page', async () => {
+  const { renderPage } = await import('../lib/render.mjs');
+  const { createDeterministicProvider } = await import('../lib/provider.mjs');
+  const rendered = await renderPage({
+    planPage: { path: 'pages/alpha.md', role: 'chapter' },
+    provider: createDeterministicProvider(),
+    evidence: [{ uri: URI_A }],
+    corpusRoot: fixture,
+  });
+  assert.equal(rendered.refusals.length, 0);
+  const md = rendered.markdown;
+  const order = ['# Alpha', '## Overview', '## Sources', '## On this page']
+    .map((heading) => md.indexOf(heading));
+  assert.ok(order.every((at) => at >= 0), md);
+  assert.deepEqual(order, [...order].sort((a, b) => a - b));
+  assert.match(md, /- The gateway accepts two source shapes[^\n]*— evidence: `analyzed:\/\//);
+  assert.match(md, /- \[Overview\]\(#overview\)/);
+  assert.equal(rendered.claims.length, 1);
+});
+
+test('renderPage refuses an assertion whose quote cannot be located', async () => {
+  const { renderPage } = await import('../lib/render.mjs');
+  const ghost = 'a claim that does not appear anywhere in the source';
+  const provider = {
+    id: 'test-ghost',
+    async provide() {
+      return {
+        lead: 'lead',
+        sections: [{ title: 'Overview', statements: [{ uri: URI_A, quote: ghost }] }],
+        diagrams: [],
+      };
+    },
+  };
+  const rendered = await renderPage({
+    planPage: { path: 'pages/alpha.md' },
+    provider,
+    evidence: [{ uri: URI_A }],
+    corpusRoot: fixture,
+  });
+  assert.equal(rendered.claims.length, 0);
+  assert.equal(rendered.refusals.length, 1);
+  assert.match(rendered.refusals[0].reason, /quote cannot be located/);
+  assert.ok(!rendered.markdown.includes(ghost));
+});
+
+test('renderPage never treats summaries as evidence', async () => {
+  const { renderPage } = await import('../lib/render.mjs');
+  const provider = {
+    async provide() {
+      return {
+        lead: 'lead',
+        sections: [{ title: 'Overview', statements: [{ uri: 'summary:gateway', quote: 'summary of the gateway' }] }],
+        diagrams: [],
+      };
+    },
+  };
+  const rendered = await renderPage({
+    planPage: { path: 'pages/alpha.md' },
+    provider,
+    evidence: [{ uri: 'summary:gateway', summary: true, text: 'paraphrased summary' }],
+  });
+  assert.equal(rendered.claims.length, 0);
+  assert.match(rendered.refusals[0].reason, /summary is not evidence/);
+  assert.ok(!rendered.markdown.includes('summary of the gateway'));
+});
+
+test('renderPage emits diagram fences only when balanced and parseable', async () => {
+  const { renderPage, isParseableDiagram } = await import('../lib/render.mjs');
+  assert.equal(isParseableDiagram('flowchart TD\n  A[Start] --> B(End)'), true);
+  assert.equal(isParseableDiagram('flowchart TD\n  A[Start --> B(End)'), false);
+  assert.equal(isParseableDiagram('```mermaid\nflowchart TD\n A --> B\n```'), false);
+  const provider = {
+    async provide() {
+      return {
+        lead: 'lead',
+        sections: [],
+        diagrams: ['flowchart TD\n  A[Start] --> B(End)', 'flowchart TD\n  A[Start --> B(End)'],
+      };
+    },
+  };
+  const rendered = await renderPage({ planPage: { path: 'pages/alpha.md' }, provider, evidence: [] });
+  assert.equal((rendered.markdown.match(/```mermaid/g) ?? []).length, 1);
+  assert.equal(rendered.refusals.length, 1);
+  assert.match(rendered.refusals[0].reason, /unbalanced or unparseable/);
+});
+
+test('finish writes drafts only to under_review/ with deterministic state and index', async (t) => {
+  const { runFinish } = await import('../lib/finish.mjs');
+  const { readWikiState } = await import('../lib/state.mjs');
+  const { parseYaml } = await import('../lib/yaml.mjs');
+  const { corpus, wiki } = await tempCorpus(t);
+  const first = await runFinish({ wikiDir: wiki, corpusRoot: corpus, runId: 'run-1', completedBy: 'tester' });
+  assert.equal(first.cacheHit, false);
+  assert.equal(first.providerCalls, 2);
+  assert.deepEqual(first.refusals, []);
+
+  assert.ok(await exists(path.join(wiki, 'under_review', 'pages', 'alpha.md')));
+  assert.ok(await exists(path.join(wiki, 'under_review', 'pages', 'beta.md')));
+  assert.equal(await exists(path.join(wiki, 'pages')), false, 'no page may reach pages/ before WI5');
+  assert.match(first.index, /# Wiki index/);
+  assert.match(first.index, /\[Alpha\]\(pages\/alpha\.md\) — chapter/);
+  assert.match(first.index, /\[Beta\]\(pages\/beta\.md\) — module/);
+
+  const state = await readWikiState(wiki);
+  for (const record of state.pages) {
+    assert.equal(record.trust, 'draft');
+    assert.equal(record.completedBy, 'tester');
+    assert.equal(record.completedRunId, 'run-1');
+    assert.equal(record.pageVersion, 2);
+  }
+  const claims = parseYaml(await readFile(path.join(wiki, 'claims.yaml'), 'utf8'));
+  assert.equal(claims.claims.length, 2);
+
+  const before = await snapshot(wiki);
+  const second = await runFinish({ wikiDir: wiki, corpusRoot: corpus, runId: 'run-1', completedBy: 'tester' });
+  assert.equal(second.cacheHit, true);
+  assert.equal(second.providerCalls, 0);
+  assert.deepEqual(await snapshot(wiki), before, 'finish is byte-stable and idempotent');
+});
+
+test('finish cache guard requires every previously written artifact to still exist', async (t) => {
+  const { runFinish } = await import('../lib/finish.mjs');
+  const { corpus, wiki } = await tempCorpus(t);
+  await runFinish({ wikiDir: wiki, corpusRoot: corpus, runId: 'run-1', completedBy: 'tester' });
+  await rm(path.join(wiki, 'under_review', 'pages', 'beta.md'));
+  const again = await runFinish({ wikiDir: wiki, corpusRoot: corpus, runId: 'run-1', completedBy: 'tester' });
+  assert.equal(again.cacheHit, false);
+  assert.ok(again.providerCalls > 0, 'deleted artifact forces regeneration');
+  assert.ok(await exists(path.join(wiki, 'under_review', 'pages', 'beta.md')));
+});
+
+test('gate clean path has no findings and clears a stale rework queue', async (t) => {
+  const { runFinish } = await import('../lib/finish.mjs');
+  const { runGate } = await import('../lib/gate.mjs');
+  const { corpus, wiki } = await tempCorpus(t);
+  await runFinish({ wikiDir: wiki, corpusRoot: corpus, runId: 'run-1', completedBy: 'tester' });
+  await mkdir(path.join(wiki, 'workitems'), { recursive: true });
+  await writeFile(path.join(wiki, 'workitems', 'wiki-rework.yaml'), 'stale: true\n', 'utf8');
+
+  const gate = await runGate({ wikiDir: wiki, corpusRoot: corpus, pagePrefix: 'under_review' });
+  assert.equal(gate.exitCode, 0);
+  assert.deepEqual(gate.findings, []);
+  assert.deepEqual(gate.reworkQueue, []);
+  assert.equal(gate.evidence.length, 2, 'verify-evidence results are folded in');
+  assert.equal(await exists(path.join(wiki, 'workitems', 'wiki-rework.yaml')), false);
+});
+
+test('gate error path writes page-then-key ordered rework and never retries', async (t) => {
+  const { runFinish } = await import('../lib/finish.mjs');
+  const { runGate } = await import('../lib/gate.mjs');
+  const { writeReworkQueue } = await import('../lib/gate.mjs');
+  const { parseYaml } = await import('../lib/yaml.mjs');
+  const { corpus, wiki } = await tempCorpus(t);
+  await runFinish({ wikiDir: wiki, corpusRoot: corpus, runId: 'run-1', completedBy: 'tester' });
+
+  // Two different pages, two different keys, plus a global key.
+  const alpha = path.join(wiki, 'under_review', 'pages', 'alpha.md');
+  await writeFile(alpha, `${await readFile(alpha, 'utf8')}\nBroken [link](./missing.md).\n`, 'utf8');
+  await rm(path.join(wiki, 'under_review', 'pages', 'beta.md'));
+  const statePath = path.join(wiki, 'wiki-state.yaml');
+  const stateText = await readFile(statePath, 'utf8');
+  await writeFile(statePath, stateText.replace(/compileKey: .*/, 'compileKey: 0000000000000000000000000000000000000000000000000000000000000000'), 'utf8');
+
+  const first = await runGate({ wikiDir: wiki, corpusRoot: corpus, pagePrefix: 'under_review' });
+  assert.equal(first.exitCode, 2);
+  assert.ok(first.findings.every((finding) => finding.severity === 'error'));
+  const keys = first.reworkQueue.map((item) => `${item.page}|${item.key}`);
+  assert.deepEqual(keys, [...keys].sort());
+  assert.deepEqual(keys, ['(wiki)|compile-key', 'pages/alpha.md|link', 'pages/beta.md|deleted']);
+
+  const doc = parseYaml(await readFile(path.join(wiki, 'workitems', 'wiki-rework.yaml'), 'utf8'));
+  assert.deepEqual(doc.rework.map((item) => `${item.page}|${item.key}`), keys);
+  await writeReworkQueue(wiki, first.reworkQueue);
+
+  const second = await runGate({ wikiDir: wiki, corpusRoot: corpus, pagePrefix: 'under_review' });
+  assert.deepEqual(second, first, 'gate is deterministic with no implicit retry');
+});
+
+test('gate warning-only path never escalates to exit 2', async (t) => {
+  const { runFinish } = await import('../lib/finish.mjs');
+  const { runGate, DENSITY_CODE } = await import('../lib/gate.mjs');
+  const { corpus, wiki } = await tempCorpus(t);
+  await runFinish({ wikiDir: wiki, corpusRoot: corpus, runId: 'run-1', completedBy: 'tester' });
+  const words = Array.from({ length: 60 }, (_, i) => `word${i}`).join(' ');
+  await writeFile(
+    path.join(wiki, 'under_review', 'pages', 'alpha.md'),
+    `# Alpha\n\n${words}\n\n## Sources\n\n- (none)\n\n## On this page\n\n- (none)\n`,
+    'utf8',
+  );
+  const gate = await runGate({ wikiDir: wiki, corpusRoot: corpus, pagePrefix: 'under_review' });
+  assert.equal(gate.exitCode, 0);
+  assert.deepEqual(gate.findings.map((finding) => finding.code), [DENSITY_CODE]);
+  assert.equal(gate.findings[0].severity, 'warning');
+  assert.deepEqual(gate.reworkQueue, []);
+  assert.equal(await exists(path.join(wiki, 'workitems', 'wiki-rework.yaml')), false);
+});
+
+test('gate folds verify-evidence errors into the same finding set', async (t) => {
+  const { runFinish } = await import('../lib/finish.mjs');
+  const { runGate } = await import('../lib/gate.mjs');
+  const { corpus, wiki } = await tempCorpus(t);
+  await runFinish({ wikiDir: wiki, corpusRoot: corpus, runId: 'run-1', completedBy: 'tester' });
+  const claimsPath = path.join(wiki, 'claims.yaml');
+  const claims = await readFile(claimsPath, 'utf8');
+  await writeFile(claimsPath, `${claims.replace(/status: draft/g, 'status: stale')}`, 'utf8');
+  const gate = await runGate({ wikiDir: wiki, corpusRoot: corpus, pagePrefix: 'under_review' });
+  assert.equal(gate.exitCode, 2);
+  assert.ok(gate.findings.some((finding) => finding.code === 'EV004'));
+  assert.ok(gate.reworkQueue.some((item) => item.key.startsWith('claim-')));
+});
+
+test('cli: generate writes drafts only to under_review/ and mirrors gate exit codes', async (t) => {
+  const { corpus, wiki } = await tempCorpus(t);
+  const good = run([
+    'generate', '--wiki', wiki, '--corpus-root', corpus,
+    '--run-id', 'run-cli', '--completed-by', 'tester',
+  ]);
+  assert.equal(good.status, 0, good.stderr);
+  assert.match(good.stdout, /^generate: 2 drafts in under_review\/; cache=miss$/m);
+  assert.ok(await exists(path.join(wiki, 'under_review', 'pages', 'alpha.md')));
+  assert.equal(await exists(path.join(wiki, 'pages')), false);
+  assert.ok(await exists(path.join(wiki, 'index.md')));
+  assert.ok(await exists(path.join(wiki, 'claims.yaml')));
+  const stateText = await readFile(path.join(wiki, 'wiki-state.yaml'), 'utf8');
+  assert.match(stateText, /completedRunId: run-cli/);
+
+  const statePath = path.join(wiki, 'wiki-state.yaml');
+  await writeFile(
+    statePath,
+    (await readFile(statePath, 'utf8')).replace(/compileKey: .*/, 'compileKey: 1111111111111111111111111111111111111111111111111111111111111111'),
+    'utf8',
+  );
+  const bad = run([
+    'generate', '--wiki', wiki, '--corpus-root', corpus,
+    '--run-id', 'run-cli-2', '--completed-by', 'tester',
+  ]);
+  assert.equal(bad.status, 2, bad.stderr);
+  assert.ok(await exists(path.join(wiki, 'workitems', 'wiki-rework.yaml')));
+  assert.equal(await exists(path.join(wiki, 'pages')), false);
+});
+
+test('cli: check, verify-evidence and plan keep their prior behavior', () => {
+  const clean = run(['check', '--wiki', fileURLToPath(new URL('./fixtures/clean', import.meta.url))]);
+  assert.equal(clean.status, 0);
+  assert.equal(clean.stdout.trim(), 'rework-queue: []');
+  const evidence = run([
+    'verify-evidence',
+    '--wiki', fileURLToPath(new URL('./fixtures/evidence/corpus/wiki/clean', import.meta.url)),
+    '--repo', fileURLToPath(new URL('./fixtures/evidence/repo', import.meta.url)),
+  ]);
+  assert.equal(evidence.status, 0);
+  assert.match(evidence.stdout, /claim-intact pages\/gateway.md confirmed relocations=intact/);
+  const unknown = run(['frobnicate', '--wiki', fixture]);
+  assert.equal(unknown.status, 2);
+  assert.match(unknown.stderr, /unknown verb/);
+  const help = run(['--help']);
+  assert.equal(help.status, 0);
+  assert.match(help.stdout, /generate --wiki <dir>/);
+});

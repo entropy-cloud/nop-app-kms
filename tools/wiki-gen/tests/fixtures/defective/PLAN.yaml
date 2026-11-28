@@ -1,0 +1,24 @@
+version: 1
+pages:
+  - path: pages/clean.md
+    role: chapter
+    evidenceSurface: pdf-corpus
+  - path: pages/broken-link.md
+    role: module
+    evidenceSurface: pdf-corpus
+  - path: pages/bad-fence.md
+    role: mechanism
+    evidenceSurface: git-repo
+  - path: pages/bad-anchor.md
+    role: topic
+    evidenceSurface: git-repo
+  - path: pages/no-sources.md
+    role: chapter
+    evidenceSurface: pdf-corpus
+  - path: pages/ghost.md
+    role: module
+    evidenceSurface: pdf-corpus
+  - path: pages/deleted.md
+    role: topic
+    evidenceSurface: git-repo
+pageBudget: 12

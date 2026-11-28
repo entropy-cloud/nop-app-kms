@@ -1,0 +1,6 @@
+version: 1
+pages:
+  - path: pages/clean.md
+    role: chapter
+    evidenceSurface: pdf-corpus
+pageBudget: 1

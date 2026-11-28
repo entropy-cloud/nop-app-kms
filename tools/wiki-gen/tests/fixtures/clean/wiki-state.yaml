@@ -1,0 +1,12 @@
+version: 1
+sourceKernel: 1111111111111111111111111111111111111111111111111111111111111111
+compileKey: 8b244419e1c07fe6278e5d9cf96e8e86aadddccc9f9042728653548e48564256
+pages:
+  - path: pages/clean.md
+    inputs: [source-a]
+    fingerprints:
+      source-a: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+    pageVersion: 1
+    completedBy: wi1-fixture
+    completedRunId: run-1
+    trust: reviewed

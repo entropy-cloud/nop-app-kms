@@ -1,0 +1,20 @@
+version: 1
+sourceKernel: 74e09c748e0e6d6bb08e511b1bc3a7001895d645e62e92c737bda88a28918e6b
+compileKey: 63851768bd5cdb817c94f17529c03525f5d9677ff7a05274677e1af3db082499
+pages:
+  - path: pages/alpha.md
+    inputs: [analyzed://target-a/pdf-page-1#chars=0-98]
+    fingerprints:
+      analyzed://target-a/pdf-page-1#chars=0-98: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+    pageVersion: 2
+    completedBy: tester
+    completedRunId: run-1
+    trust: reviewed
+  - path: pages/beta.md
+    inputs: [analyzed://target-a/pdf-page-2#chars=0-97]
+    fingerprints:
+      analyzed://target-a/pdf-page-2#chars=0-97: bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+    pageVersion: 2
+    completedBy: tester
+    completedRunId: run-1
+    trust: draft
