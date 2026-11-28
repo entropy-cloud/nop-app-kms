@@ -15,5 +15,6 @@ A roadmap is a milestone index and a work-item status surface — the planning l
 | `onboarding-roadmap.md` | first-session orientation work items |
 | `kms-improvement-roadmap.md` | multi-subdomain registry and scoped indexes, front-door routing and visibility, evidence/claims, telemetry/cost per subdomain, cross-references |
 | `wiki-generation-roadmap.md` | machine-generated wiki pages from PDF corpora and pinned repositories: artifact contract, evidence adapters, compile pipeline, gate, publication, canonical surface |
+| `wiki-ai-generation-roadmap.md` | AI half of wiki generation: prompt-driven LLM narrative provider and the operational agent skill that drives the CLI pipeline |
 
 When adding a roadmap, create `docs/plans/<slug>/` in the same change and add the row here.
