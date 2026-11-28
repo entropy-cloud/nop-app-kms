@@ -2,6 +2,8 @@
 
 ## Start With A Task
 
+When the user explicitly asks for fast/parallel execution, `parallel-roadmap-execution.md` amends this guide's serialization rules; independence and delivery rules are unchanged.
+
 For substantial work, use **requirement → roadmap → plan → independent execution → independent acceptance → one local delivery commit → next item**. Small low-risk tasks keep the no-plan path in `plan-authoring-and-execution.md`.
 
 1. Fill the project context's real verification commands and settle the requirement/owner baseline.
