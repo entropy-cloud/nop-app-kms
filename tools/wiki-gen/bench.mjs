@@ -1090,7 +1090,7 @@ function renderReport({ rows, scenarios, measurements, reportPath, benchCommand 
     lines.push('');
   }
   lines.push('## Final verdict', '', verdict, '');
-  return `${lines.join('\n')}\n`;
+  return `${lines.join('\n').replace(/\n+$/, '')}\n`;
 }
 
 // ---------------------------------------------------------------------------
