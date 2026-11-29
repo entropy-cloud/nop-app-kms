@@ -22,7 +22,11 @@ import {
   loadNarratorConfig,
   loadPrompts,
   parseNarrative,
+  buildRetryCostRow,
+  MAX_LLM_ATTEMPTS,
+  RETRYABLE_LLM_CODES,
 } from '../lib/llm-provider.mjs';
+import { WIKI_COST_FIELDS } from '../lib/telemetry.mjs';
 
 const cli = fileURLToPath(new URL('../cli.mjs', import.meta.url));
 const fixture = fileURLToPath(new URL('./fixtures/generate/corpus', import.meta.url));
@@ -352,4 +356,86 @@ test('phase 3: llm selection refuses missing config or prompt files with exit 2'
   ]);
   assert.equal(unsupported.status, 2);
   assert.match(unsupported.stderr, /unsupported provider bogus/);
+});
+
+// ---- Phase 4: bounded transient retry (WI4) ---------------------------------
+
+test('phase 4: retry scope is exactly the two transient transport codes', () => {
+  assert.equal(MAX_LLM_ATTEMPTS, 2);
+  assert.deepEqual([...RETRYABLE_LLM_CODES].sort(), ['LLM_CONN', 'LLM_TIMEOUT']);
+  const row = buildRetryCostRow({ model: 'unit-model' }, { library: 'lib', runId: 'run-1' }, 1, 5);
+  assert.deepEqual(Object.keys(row), WIKI_COST_FIELDS, 'retry row keeps the cost-ledger contract');
+  assert.equal(row.outcome, 'error');
+  assert.equal(row.library, 'lib');
+  assert.equal(row.stage, 'llm-retry');
+});
+
+test('phase 4: fail-once transient error retries and succeeds with one telemetry row', async () => {
+  const prompts = await loadPrompts();
+  let calls = 0;
+  const rows = [];
+  const timeoutError = Object.assign(new Error('aborted'), { name: 'TimeoutError' });
+  const fetchImpl = async () => {
+    calls += 1;
+    if (calls === 1) throw timeoutError;
+    return mockFetch(chatResponse(JSON.stringify(story())))();
+  };
+  const provider = createLlmProvider(modelConfig(), {
+    fetchImpl,
+    prompts,
+    onRetry: (row) => rows.push(row),
+    retryTelemetry: { library: 'retry-lib', runId: 'retry-run' },
+  });
+  assert.deepEqual(await provider.provide({}), story());
+  assert.equal(calls, 2);
+  assert.equal(rows.length, 1);
+  assert.deepEqual(Object.keys(rows[0]), WIKI_COST_FIELDS);
+});
+
+test('phase 4: fail-twice keeps the final transient code and stops at two attempts', async () => {
+  const prompts = await loadPrompts();
+  let calls = 0;
+  const rows = [];
+  const fetchImpl = async () => {
+    calls += 1;
+    if (calls === 1) throw Object.assign(new Error('aborted'), { name: 'TimeoutError' });
+    throw new Error('ECONNREFUSED');
+  };
+  const provider = createLlmProvider(modelConfig(), { fetchImpl, prompts, onRetry: (row) => rows.push(row) });
+  await assert.rejects(
+    () => provider.provide({}),
+    (error) => error instanceof LlmProviderError && error.code === 'LLM_CONN',
+  );
+  assert.equal(calls, 2);
+  assert.equal(rows.length, 1);
+
+  let timeoutCalls = 0;
+  const alwaysTimeout = createLlmProvider(modelConfig(), {
+    fetchImpl: async () => {
+      timeoutCalls += 1;
+      throw Object.assign(new Error('aborted'), { name: 'AbortError' });
+    },
+    prompts,
+  });
+  await assert.rejects(() => alwaysTimeout.provide({}), (error) => error.code === 'LLM_TIMEOUT');
+  assert.equal(timeoutCalls, 2);
+});
+
+test('phase 4: protocol, JSON, narrative and HTTP errors are never retried', async () => {
+  const prompts = await loadPrompts();
+  const cases = [
+    [mockFetch(chatResponse('{malformed')), 'LLM_BAD_JSON'],
+    [mockFetch('not json'), 'LLM_PROTOCOL'],
+    [mockFetch(chatResponse(JSON.stringify({ lead: 'x', sections: [] }))), 'LLM_INVALID_NARRATIVE'],
+    [mockFetch('upstream error', { status: 500 }), 'LLM_HTTP'],
+  ];
+  for (const [fetchImpl, code] of cases) {
+    let calls = 0;
+    const rows = [];
+    const wrapped = async (...args) => { calls += 1; return fetchImpl(...args); };
+    const provider = createLlmProvider(modelConfig(), { fetchImpl: wrapped, prompts, onRetry: (row) => rows.push(row) });
+    await assert.rejects(() => provider.provide({}), (error) => error.code === code, code);
+    assert.equal(calls, 1, `${code} must not be retried`);
+    assert.equal(rows.length, 0, `${code} must not emit a retry row`);
+  }
 });

@@ -5,12 +5,17 @@
 import { access, readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { parseYaml } from './yaml.mjs';
-import { verifyEvidence } from './evidence.mjs';
-import { degrade, REPO_DEGRADE_CODE, resolveRepoEvidence } from './repo-evidence.mjs';
+import { resolveEvidenceUri, verifyEvidence } from './evidence.mjs';
+import {
+  contentHashForRepoUri,
+  degrade,
+  REPO_DEGRADE_CODE,
+  resolveRepoEvidence,
+} from './repo-evidence.mjs';
 
 export const CLAIMS_FILE = 'claims.yaml';
 const SAFE_KEY = /^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$/;
-const VALID_RULINGS = new Set(['accepted', 'rejected']);
+const VALID_RULINGS = new Set(['accepted', 'rejected', 'confirm', 'revise', 'retract']);
 const BLOCKING_RELOCATIONS = new Set(['changed', 'missing']);
 
 export const CLAIM_FINDING_CODES = Object.freeze({
@@ -76,7 +81,7 @@ function unresolvedEvidence(uri, reason, extra = {}) {
   };
 }
 
-function resolveOneEvidence(entry, context) {
+function resolveOneEvidenceBase(entry, context) {
   const uri = evidenceUri(entry);
   const quote = evidenceQuote(entry, context.statement);
   const base = { uri: typeof uri === 'string' ? uri : '', quote };
@@ -136,6 +141,38 @@ function resolveOneEvidence(entry, context) {
   return { ...unresolvedEvidence(uri, 'unsupported evidence scheme'), valid: false };
 }
 
+/**
+ * Attach the stored evidence version and the difference against the currently
+ * resolved source. Reviewers see the exact hash pair that made a claim stale.
+ */
+function resolveOneEvidence(entry, context) {
+  const base = resolveOneEvidenceBase(entry, context);
+  const version = { uri: typeof entry === 'object' ? entry?.uri : entry };
+  if (entry && typeof entry === 'object') {
+    if (typeof entry.textHash === 'string' && entry.textHash) version.textHash = entry.textHash;
+    if (typeof entry.contentHash === 'string' && entry.contentHash) version.contentHash = entry.contentHash;
+  }
+  let versionDifference = null;
+  const stored = version.textHash ?? version.contentHash;
+  if (stored && typeof version.uri === 'string' && version.uri) {
+    let current = null;
+    if (version.uri.startsWith('analyzed://')) {
+      const resolved = resolveEvidenceUri(version.uri, context.corpusRoot);
+      current = resolved.status === 'resolved' ? resolved.textHash : null;
+    } else if (version.uri.startsWith('repo://')) {
+      current = contentHashForRepoUri(version.uri, context.repoRoot);
+    }
+    if (current && current.toLowerCase() !== stored.toLowerCase()) {
+      versionDifference = {
+        field: version.textHash ? 'textHash' : 'contentHash',
+        stored,
+        current,
+      };
+    }
+  }
+  return { ...base, evidenceVersion: version, versionDifference };
+}
+
 function claimPage(claim, evidenceRecords) {
   if (typeof claim.page === 'string' && claim.page) return claim.page;
   for (const record of evidenceRecords) {
@@ -164,7 +201,12 @@ async function readRuling(wikiDir, claimKey) {
   }
   const doc = parseYaml(await readFile(file, 'utf8'));
   const status = doc && typeof doc === 'object' ? doc.status : undefined;
-  return VALID_RULINGS.has(status) ? { status } : null;
+  if (!VALID_RULINGS.has(status)) return null;
+  const ruling = { status };
+  for (const field of ['reviewer', 'statement', 'evidence']) {
+    if (doc[field] !== undefined) ruling[field] = doc[field];
+  }
+  return ruling;
 }
 
 /**
@@ -222,6 +264,9 @@ export async function verifyClaims({ wikiDir, corpusRoot, repoRoot } = {}) {
     if (!needsRuling) outcome = 'verified';
     else if (ruling?.status === 'accepted') outcome = 'ruled-accepted';
     else if (ruling?.status === 'rejected') outcome = 'ruled-rejected';
+    else if (ruling?.status === 'confirm') outcome = 'ruled-confirmed';
+    else if (ruling?.status === 'revise') outcome = 'ruled-revised';
+    else if (ruling?.status === 'retract') outcome = 'ruled-retracted';
     else {
       outcome = 'stale-unruled';
       addFinding(CLAIM_FINDING_CODES.unruled, 'error', claimKey, 'stale/unresolved claim has no valid ruling', page);
@@ -235,6 +280,9 @@ export async function verifyClaims({ wikiDir, corpusRoot, repoRoot } = {}) {
       label: typeof entry.label === 'string' ? entry.label : '',
       compileKey: typeof entry.compileKey === 'string' ? entry.compileKey : '',
       evidence: records.map(({ degradeFinding, ...rest }) => rest),
+      evidenceVersions: records.map((record) => record.evidenceVersion),
+      versionDifferences: records.map((record) => record.versionDifference).filter(Boolean),
+      versionDifference: records.find((record) => record.versionDifference)?.versionDifference ?? null,
       needsRuling,
       ruling,
       outcome,
@@ -243,7 +291,9 @@ export async function verifyClaims({ wikiDir, corpusRoot, repoRoot } = {}) {
 
   const reworkQueue = results
     .filter((result) => result.needsRuling)
-    .map(({ page, claimKey, outcome, status }) => ({ page, claimKey, outcome, status }))
+    .map(({ page, claimKey, outcome, status, versionDifferences }) => ({
+      page, claimKey, outcome, status, versionDifferences,
+    }))
     .sort((a, b) => (a.page < b.page ? -1 : a.page > b.page ? 1 : a.claimKey < b.claimKey ? -1 : a.claimKey > b.claimKey ? 1 : 0));
   findings.sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : a.code < b.code ? -1 : a.code > b.code ? 1 : 0));
   const exitCode = results.some((result) => result.outcome === 'stale-unruled') ? 2 : 0;

@@ -1,0 +1,17 @@
+version: 1
+source: corpus
+sourceKind: pdf-corpus
+sourceKernel: 74e09c748e0e6d6bb08e511b1bc3a7001895d645e62e92c737bda88a28918e6b
+pageBudget: 2
+coverageGaps: []
+pages:
+  - path: pages/alpha.md
+    role: chapter
+    evidenceSurface: pdf-corpus
+    input: analyzed://target-a/pdf-page-1#chars=0-98
+    fingerprint: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+  - path: pages/beta.md
+    role: module
+    evidenceSurface: pdf-corpus
+    input: analyzed://target-a/pdf-page-2#chars=0-97
+    fingerprint: bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb

@@ -1,0 +1,18 @@
+version: 1
+subdomains:
+  - id: foundations
+    title: Foundations
+    quickstart: chapters/01-intro.md
+    chapters:
+      - title: Overview
+        pages:
+          - path: chapters/01-intro.md
+            title: Introduction to the corpus
+            role: chapter
+            instructions: "Introduce the source shape before discussing methods."
+            relatedPages: [pages/02-methods.md]
+          - path: chapters/02-methods.md
+            title: Methods in practice
+            role: mechanism
+            instructions: "Anchor every method claim in the located excerpt."
+            relatedPages: [pages/01-intro.md]

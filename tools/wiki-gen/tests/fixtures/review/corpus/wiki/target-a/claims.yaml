@@ -1,0 +1,10 @@
+claims:
+  - claimKey: claim-alpha
+    statement: The gateway accepts two source shapes: PDF corpus and repository.
+    page: pages/alpha.md
+    status: stale
+    label: EXTRACTED
+    compileKey: cp-publish-fixture
+    evidence:
+      - uri: analyzed://target-a/pdf-page-1#chars=0-98
+        quote: The gateway accepts two source shapes: PDF corpus and repository.

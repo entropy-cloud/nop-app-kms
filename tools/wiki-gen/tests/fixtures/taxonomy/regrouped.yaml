@@ -1,0 +1,20 @@
+version: 1
+subdomains:
+  - id: methods-first
+    title: Methods and context
+    quickstart: chapters/02-methods.md
+    chapters:
+      - title: Mechanics
+        pages:
+          - path: chapters/02-methods.md
+            title: Methods in practice
+            role: mechanism
+            instructions: "Anchor every method claim in the located excerpt."
+            relatedPages: [pages/01-intro.md]
+      - title: Context
+        pages:
+          - path: chapters/01-intro.md
+            title: Introduction to the corpus
+            role: chapter
+            instructions: "Introduce the source shape before discussing methods."
+            relatedPages: [pages/02-methods.md]

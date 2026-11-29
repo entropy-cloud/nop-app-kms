@@ -12,7 +12,10 @@ import { fileURLToPath } from 'node:url';
 const skillDir = fileURLToPath(new URL('../../../.agents/skills/nop-wiki', import.meta.url));
 const skillFile = path.join(skillDir, 'SKILL.md');
 
-const REQUIRED_VERBS = ['plan', 'generate', 'check', 'verify-evidence', 'publish'];
+const REQUIRED_VERBS = [
+  'plan', 'generate', 'next-page', 'submit-page', 'resume', 'finish',
+  'check', 'lint', 'verify-evidence', 'review', 'reconcile', 'status', 'publish',
+];
 const REQUIRED_STOP_TOKENS = ['exit 2', 'stale', 'unresolved', 'workitems', 'decisions'];
 
 test('nop-wiki skill exists and is readable', async () => {
@@ -37,8 +40,16 @@ test('nop-wiki skill names every required CLI verb and exact command', async () 
   }
   assert.match(text, /plan --source <corpus\|repo> --root <dir> --wiki <dir> --confirm-shape/);
   assert.match(text, /generate --wiki <dir>/);
+  assert.match(text, /next-page --wiki <dir>/);
+  assert.match(text, /submit-page --wiki <dir> --page <job\.path>/);
+  assert.match(text, /resume --wiki <dir>/);
+  assert.match(text, /finish --wiki <dir>/);
   assert.match(text, /check --wiki <dir>/);
+  assert.match(text, /lint --wiki <dir>/);
   assert.match(text, /verify-evidence --wiki <dir>/);
+  assert.match(text, /review --wiki <dir> --page <path>/);
+  assert.match(text, /reconcile --wiki <dir>/);
+  assert.match(text, /status --wiki <dir>/);
   assert.match(text, /publish --wiki <dir> --library <id>/);
 });
 
@@ -47,6 +58,7 @@ test('nop-wiki skill states the no-hand-edit and human-ruling boundaries', async
   assert.match(text, /never hand-edit/i);
   assert.match(text, /under_review/);
   assert.match(text, /human ruling is required/i);
+  assert.match(text, /agent never writes, edits, or approves a ruling/i);
   assert.match(text, /operator-owned/i);
   assert.match(text, /no silent retry/i);
 });
@@ -58,4 +70,14 @@ test('nop-wiki skill names every stop condition and routes to workitems/decision
   }
   assert.match(text, /retry/i);
   assert.match(text, /silent/i);
+});
+
+test('nop-wiki skill states the queue host loop and its failure stop', async () => {
+  const text = await readFile(skillFile, 'utf8');
+  assert.match(text, /meta\/run\.json/, 'run progress has one named home');
+  assert.match(text, /status: complete/, 'host loop stops on a drained queue');
+  assert.match(text, /--fail --reason <text>/, 'a failed page is submitted, not silently retried');
+  assert.match(text, /snapshot is restored/i);
+  assert.match(text, /page stays `failed`/);
+  assert.match(text, /QT\*/);
 });

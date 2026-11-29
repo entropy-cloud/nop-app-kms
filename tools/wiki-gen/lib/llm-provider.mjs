@@ -14,6 +14,7 @@ import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { assertNarrative } from './provider.mjs';
+import { buildWikiCostRow, wikiCostTraceId } from './telemetry.mjs';
 import { parseYaml } from './yaml.mjs';
 
 const PACKAGE_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -24,6 +25,16 @@ export const LLM_PROVIDER_ID = 'llm-openai-compat';
 const TOKEN_ENVS = ['NOP_LLM_TOKEN', 'OMLX_API_KEY', 'STARTLUX_API_KEY'];
 const DEFAULT_TIMEOUT_MS = 600000;
 const INTERPOLATION = /\$\{([A-Za-z_][A-Za-z0-9_]*)(?::-([^}]*))?\}/g;
+
+/**
+ * Only transport-layer failures are retried, and only once: two total attempts.
+ * The final thrown code is the last transient code observed, so the seam stays
+ * stable. Gate findings, HTTP responses and protocol/JSON errors are never
+ * retried — a model or gate defect is not a transient condition.
+ */
+export const RETRYABLE_LLM_CODES = Object.freeze(['LLM_TIMEOUT', 'LLM_CONN']);
+export const MAX_LLM_ATTEMPTS = 2;
+export const LLM_RETRY_STAGE = 'llm-retry';
 
 /** Stable, machine-checkable codes for every failure this seam can produce. */
 export const LLM_ERROR_CODES = Object.freeze([
@@ -208,6 +219,27 @@ function normalizePrompts(prompts) {
 }
 
 /**
+ * Build one retry telemetry row using the unchanged cost-ledger shape. The
+ * per-attempt trace id keeps successive retries distinct under replay dedupe;
+ * no new field and no new ledger is introduced.
+ */
+export function buildRetryCostRow(modelConfig, { library, runId, stage } = {}, attempt = 1, ms = 0) {
+  const lib = typeof library === 'string' && library ? library : 'default';
+  const run = typeof runId === 'string' && runId ? runId : 'run-local';
+  const name = typeof stage === 'string' && stage ? stage : LLM_RETRY_STAGE;
+  return buildWikiCostRow({
+    traceId: wikiCostTraceId(lib, `${name}#${attempt}`, run),
+    library: lib,
+    stage: name,
+    model: String(modelConfig?.model ?? 'llm'),
+    promptChars: 0,
+    outputChars: 0,
+    ms,
+    outcome: 'error',
+  });
+}
+
+/**
  * Create the opt-in provider. `fetchImpl` is intentionally required at call
  * time: importing or constructing this module never reaches the network.
  */
@@ -237,6 +269,11 @@ export function createLlmProvider(modelConfig, options = {}) {
   };
   const prompts = normalizePrompts(options.prompts);
   const fetcher = options.fetchImpl;
+  const onRetry = typeof options.onRetry === 'function' ? options.onRetry : null;
+  const retryContext = options.retryTelemetry && typeof options.retryTelemetry === 'object'
+    && !Array.isArray(options.retryTelemetry)
+    ? options.retryTelemetry
+    : {};
 
   return {
     id: LLM_PROVIDER_ID,
@@ -258,38 +295,61 @@ export function createLlmProvider(modelConfig, options = {}) {
         ],
       };
 
-      let response;
-      try {
-        response = await fetcher(url, {
-          method: 'POST',
-          headers,
-          body: JSON.stringify(body),
-          signal: AbortSignal.timeout(timeoutMs),
-        });
-      } catch (error) {
-        if (error && (error.name === 'TimeoutError' || error.name === 'AbortError')) {
-          throw new LlmProviderError('LLM_TIMEOUT', `request to ${url} timed out after ${timeoutMs}ms`, { cause: error });
+      // One attempt covers only the transport and its response. Any protocol,
+      // HTTP, JSON or narrative defect is terminal for that attempt and is never
+      // retried; only LLM_TIMEOUT / LLM_CONN re-enter the loop.
+      const requestOnce = async () => {
+        let response;
+        try {
+          response = await fetcher(url, {
+            method: 'POST',
+            headers,
+            body: JSON.stringify(body),
+            signal: AbortSignal.timeout(timeoutMs),
+          });
+        } catch (error) {
+          if (error && (error.name === 'TimeoutError' || error.name === 'AbortError')) {
+            throw new LlmProviderError('LLM_TIMEOUT', `request to ${url} timed out after ${timeoutMs}ms`, { cause: error });
+          }
+          throw new LlmProviderError('LLM_CONN', `cannot reach ${url}: ${error?.message ?? error}`, { cause: error });
         }
-        throw new LlmProviderError('LLM_CONN', `cannot reach ${url}: ${error?.message ?? error}`, { cause: error });
+        if (!response || typeof response.text !== 'function') {
+          throw new LlmProviderError('LLM_PROTOCOL', 'fetch response has no text() method');
+        }
+        const text = await response.text();
+        if (response.ok === false) {
+          throw new LlmProviderError('LLM_HTTP', `HTTP ${response.status} from ${url}: ${String(text).slice(0, 120)}`);
+        }
+        let envelope;
+        try {
+          envelope = JSON.parse(text);
+        } catch (error) {
+          throw new LlmProviderError('LLM_PROTOCOL', `non-JSON response from ${url}: ${String(text).slice(0, 120)}`, { cause: error });
+        }
+        const content = envelope?.choices?.[0]?.message?.content;
+        if (typeof content !== 'string') {
+          throw new LlmProviderError('LLM_MISSING_CONTENT', `response missing choices[0].message.content: ${JSON.stringify(envelope).slice(0, 120)}`);
+        }
+        return parseNarrative(content);
+      };
+
+      for (let attempt = 1; attempt <= MAX_LLM_ATTEMPTS; attempt += 1) {
+        const begunAt = Date.now();
+        try {
+          return await requestOnce();
+        } catch (error) {
+          const transient = error instanceof LlmProviderError && RETRYABLE_LLM_CODES.includes(error.code);
+          if (!transient || attempt >= MAX_LLM_ATTEMPTS) throw error;
+          if (onRetry) {
+            try {
+              onRetry(buildRetryCostRow(modelConfig, retryContext, attempt, Date.now() - begunAt));
+            } catch {
+              // Telemetry is observational: a broken sink never breaks generation.
+            }
+          }
+        }
       }
-      if (!response || typeof response.text !== 'function') {
-        throw new LlmProviderError('LLM_PROTOCOL', 'fetch response has no text() method');
-      }
-      const text = await response.text();
-      if (response.ok === false) {
-        throw new LlmProviderError('LLM_HTTP', `HTTP ${response.status} from ${url}: ${String(text).slice(0, 120)}`);
-      }
-      let envelope;
-      try {
-        envelope = JSON.parse(text);
-      } catch (error) {
-        throw new LlmProviderError('LLM_PROTOCOL', `non-JSON response from ${url}: ${String(text).slice(0, 120)}`, { cause: error });
-      }
-      const content = envelope?.choices?.[0]?.message?.content;
-      if (typeof content !== 'string') {
-        throw new LlmProviderError('LLM_MISSING_CONTENT', `response missing choices[0].message.content: ${JSON.stringify(envelope).slice(0, 120)}`);
-      }
-      return parseNarrative(content);
+      return undefined; // unreachable: the loop returns or throws on every path
     },
   };
 }

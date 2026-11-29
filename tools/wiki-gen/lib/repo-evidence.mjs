@@ -115,6 +115,30 @@ export function resolveRepoEvidence(uri, repoRoot, options = {}) {
   };
 }
 
+/**
+ * Full-file content version of a repo anchor, confined exactly like
+ * `resolveRepoEvidence`. Returns null when the URI or root cannot resolve;
+ * never guesses another path or commit. Used to stamp claims with an evidence
+ * version that the same resolver can verify byte-for-byte.
+ */
+export function contentHashForRepoUri(uri, repoRoot) {
+  let parsed;
+  try {
+    parsed = parseRepoEvidenceUri(uri);
+  } catch {
+    return null;
+  }
+  const root = path.resolve(repoRoot ?? '');
+  const resolvedPath = path.resolve(root, ...parsed.path.split('/'));
+  const inside = root.endsWith(path.sep) ? root : root + path.sep;
+  if (resolvedPath === root || !resolvedPath.startsWith(inside)) return null;
+  try {
+    return createHash('sha256').update(readFileSync(resolvedPath, 'utf8'), 'utf8').digest('hex');
+  } catch {
+    return null;
+  }
+}
+
 /** Stable remote blob URL for a parsed repo anchor. */
 export function permalink(uri) {
   const parsed = typeof uri === 'string' ? parseRepoEvidenceUri(uri) : uri;

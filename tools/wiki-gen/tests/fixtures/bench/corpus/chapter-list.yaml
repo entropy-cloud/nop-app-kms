@@ -1,0 +1,9 @@
+# Synthetic benchmark corpus: two locked chapters, deliberately unsorted.
+- id: 02-methods
+  path: chapters/02-methods.md
+  role: mechanism
+  evidenceSurface: pdf-corpus
+- id: 01-overview
+  path: chapters/01-overview.md
+  role: chapter
+  evidenceSurface: pdf-corpus

@@ -11,6 +11,9 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { clampConcurrency, COST_CAP_FILE, MAX_CONCURRENCY, runFinish } from '../lib/finish.mjs';
+import { parseYaml } from '../lib/yaml.mjs';
+import { createDeterministicProvider } from '../lib/provider.mjs';
 
 const cli = fileURLToPath(new URL('../cli.mjs', import.meta.url));
 const fixture = fileURLToPath(new URL('./fixtures/generate/corpus', import.meta.url));
@@ -311,4 +314,120 @@ test('cli: check, verify-evidence and plan keep their prior behavior', () => {
   const help = run(['--help']);
   assert.equal(help.status, 0);
   assert.match(help.stdout, /generate --wiki <dir>/);
+  assert.match(help.stdout, /lint --wiki <dir>/);
+  assert.match(help.stdout, /--max-pages <n>/);
+  assert.match(help.stdout, /--concurrency <n>/);
+});
+
+// ---- WI4 Phase 2: cost caps and bounded concurrency --------------------------
+
+test('cost caps write an ordered workitem and exit 2 without mutating drafts', async (t) => {
+  const { corpus, wiki } = await tempCorpus(t);
+  const before = await snapshot(wiki);
+  const pages = run([
+    'generate', '--wiki', wiki, '--corpus-root', corpus,
+    '--max-pages', '1', '--json',
+  ]);
+  assert.equal(pages.status, 2, pages.stderr);
+  const envelope = JSON.parse(pages.stdout);
+  assert.equal(envelope.verb, 'generate');
+  assert.equal(envelope.code, 'cost-cap');
+  assert.deepEqual(envelope.codes, ['CAP001']);
+  const capDoc = parseYaml(await readFile(path.join(wiki, COST_CAP_FILE), 'utf8'));
+  assert.deepEqual(capDoc.cap.map((entry) => entry.code), ['CAP001']);
+  assert.equal(capDoc.cap[0].observed, 2);
+  assert.equal(capDoc.cap[0].limit, 1);
+  const afterPages = await snapshot(wiki);
+  assert.deepEqual(
+    Object.keys(afterPages).filter((name) => name !== COST_CAP_FILE).sort(),
+    Object.keys(before).sort(),
+    'a cap breach writes only the workitem',
+  );
+  for (const [name, hash] of Object.entries(before)) assert.equal(afterPages[name], hash, name);
+  assert.equal(await exists(path.join(wiki, 'under_review', 'pages', 'alpha.md')), false);
+
+  const tokens = run([
+    'generate', '--wiki', wiki, '--corpus-root', corpus,
+    '--max-tokens', '1', '--max-pages', '1', '--json',
+  ]);
+  assert.equal(tokens.status, 2, tokens.stderr);
+  assert.deepEqual(JSON.parse(tokens.stdout).codes, ['CAP001', 'CAP002']);
+  const both = parseYaml(await readFile(path.join(wiki, COST_CAP_FILE), 'utf8'));
+  assert.deepEqual(both.cap.map((entry) => entry.code), ['CAP001', 'CAP002']);
+  const afterBoth = await snapshot(wiki);
+  for (const [name, hash] of Object.entries(before)) assert.equal(afterBoth[name], hash, name);
+  assert.equal(await exists(path.join(wiki, 'under_review', 'pages', 'alpha.md')), false);
+});
+
+test('concurrency bounds are clamped and generation applies in input order', async (t) => {
+  assert.equal(clampConcurrency(0), 1);
+  assert.equal(clampConcurrency(-9), 1);
+  assert.equal(clampConcurrency('nonsense'), 1);
+  assert.equal(clampConcurrency(999), MAX_CONCURRENCY);
+
+  const makeProbe = () => {
+    const base = createDeterministicProvider();
+    let inFlight = 0;
+    let maxInFlight = 0;
+    return {
+      provider: {
+        id: 'probe',
+        async provide(args) {
+          inFlight += 1;
+          maxInFlight = Math.max(maxInFlight, inFlight);
+          await new Promise((resolve) => setImmediate(resolve));
+          try {
+            return await base.provide(args);
+          } finally {
+            inFlight -= 1;
+          }
+        },
+      },
+      maxInFlight: () => maxInFlight,
+    };
+  };
+
+  const sequential = await tempCorpus(t);
+  const seqProbe = makeProbe();
+  const seq = await runFinish({
+    wikiDir: sequential.wiki,
+    corpusRoot: sequential.corpus,
+    runId: 'run-parity',
+    completedBy: 'tester',
+    provider: seqProbe.provider,
+    concurrency: 1,
+  });
+  assert.equal(seqProbe.maxInFlight(), 1);
+
+  const parallel = await tempCorpus(t);
+  const parProbe = makeProbe();
+  const par = await runFinish({
+    wikiDir: parallel.wiki,
+    corpusRoot: parallel.corpus,
+    runId: 'run-parity',
+    completedBy: 'tester',
+    provider: parProbe.provider,
+    concurrency: 4,
+  });
+  assert.equal(parProbe.maxInFlight(), 2, 'both planned pages are generated concurrently');
+  assert.equal(par.providerCalls, seq.providerCalls);
+  assert.deepEqual(par.regeneratedPages, seq.regeneratedPages);
+  assert.deepEqual(await snapshot(parallel.wiki), await snapshot(sequential.wiki), 'state bytes equal sequential output');
+});
+
+test('cli --concurrency output is byte-identical to the default sequential run', async (t) => {
+  const sequential = await tempCorpus(t);
+  const plain = run([
+    'generate', '--wiki', sequential.wiki, '--corpus-root', sequential.corpus,
+    '--run-id', 'run-cli-parity', '--completed-by', 'tester',
+  ]);
+  assert.equal(plain.status, 0, plain.stderr);
+
+  const parallel = await tempCorpus(t);
+  const fanned = run([
+    'generate', '--wiki', parallel.wiki, '--corpus-root', parallel.corpus,
+    '--run-id', 'run-cli-parity', '--completed-by', 'tester', '--concurrency', '4',
+  ]);
+  assert.equal(fanned.status, 0, fanned.stderr);
+  assert.deepEqual(await snapshot(parallel.wiki), await snapshot(sequential.wiki));
 });
