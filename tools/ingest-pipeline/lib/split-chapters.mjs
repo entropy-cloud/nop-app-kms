@@ -65,6 +65,46 @@ function chapterize(md, tocTitles = null) {
   return { linesWithPage, headings };
 }
 
+// fence 自愈（db2-13 SQL Reference 切分事故，2026-12-03）：正文中的孤立 ``` 行
+// （PDF→md 转换把 SQL 语法图围栏渲染成不配对围栏）会让 fence 状态错位并级联反转——
+// 错位开启点之后的一切标题被当作代码内容跳过，余下整册折叠成单个 mega-chunk，
+// 再被 max-lines 切成 `<last-title> (part 1..N)` 通用名切片（db2-13-for-zos-
+// sql-reference ch434–582 的 149 片 `unpack-part-N` 实证，正文零丢失但章名全失）。
+// 处置 = 边界选取前的确定性配对预扫描：① 配对跨度超过 FENCE_SPAN_CAP 的假跨度
+// （含错位反转产生的巨型跨度）两侧降级为内容行；② EOF 悬空 opener 降级。
+// 只影响边界选取状态机，不改任何正文行；真实长代码块（>800 行）被降级的代价是
+// 其内部标题行参与切分——宁可多切不可吞册。
+const FENCE_SPAN_CAP = 800;
+const FENCE_HEADING_SUSPICION = 3; // 跨度内标题形行数 > 此值 → 假围栏（真代码块内标题形行极罕见）
+const FENCE_MIN_SPAN = 8;          // 含多个标题形行的最短可疑跨度（相邻围栏空跨度不受影响）
+function healedFenceIndices(linesWithPage) {
+  const toggleIdx = [];
+  linesWithPage.forEach(({ line }, i) => { if (/^(```|~~~)/.test(line.trim())) toggleIdx.push(i); });
+  // 标题形行前缀和：跨度内标题数用差分 O(1) 判定（真代码块内标题形行极罕见，
+  // 错位反转的假跨度内会吞数百个真标题——db2-13 实证 600 行跨度内 300 个 H1）
+  const pref = new Array(linesWithPage.length + 1).fill(0);
+  for (let i = 0; i < linesWithPage.length; i++) {
+    pref[i + 1] = pref[i] + (/^(#{1,6})\s+\S/.test(linesWithPage[i].line) ? 1 : 0);
+  }
+  let active = new Set(toggleIdx);
+  for (;;) {
+    let open = null;
+    let bad = null;
+    for (const i of toggleIdx) {
+      if (!active.has(i)) continue;
+      if (open === null) { open = i; continue; }
+      const span = i - open;
+      const headingsInSpan = pref[i] - pref[open];
+      const suspicious = headingsInSpan > FENCE_HEADING_SUSPICION && span > FENCE_MIN_SPAN;
+      if (span > FENCE_SPAN_CAP || suspicious) { bad = [open, i]; break; }
+      open = null;
+    }
+    if (bad) { active.delete(bad[0]); active.delete(bad[1]); continue; }
+    if (open !== null) active.delete(open);
+    return active;
+  }
+}
+
 function pickBoundaries(linesWithPage, headings, maxLevel, maxLines, forceLevel = 0, forceLevels = null) {
   const levels = [...new Set(headings.map((h) => h.level))].sort((a, b) => a - b);
   if (levels.length === 0) {
@@ -91,8 +131,9 @@ function pickBoundaries(linesWithPage, headings, maxLevel, maxLines, forceLevel 
   for (;;) {
     boundaries = [];
     let inCodeFence = false;
+    const fences = healedFenceIndices(linesWithPage);
     linesWithPage.forEach(({ line, page }, i) => {
-      if (/^(```|~~~)/.test(line.trim())) inCodeFence = !inCodeFence;
+      if (fences.has(i)) inCodeFence = !inCodeFence;
       if (inCodeFence) return;
       const h = line.match(/^(#{1,6})\s+(.+)$/);
       if (h && (forceLevels ? forceLevels.has(h[1].length) : h[1].length === level)) boundaries.push({ lineIndex: i, title: h[2].trim().replace(/^#+\s+/, ''), page });
