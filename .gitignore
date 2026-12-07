@@ -11,3 +11,8 @@ tools/ingest-pipeline/vendor/
 
 # Generated runtime telemetry output (per-library JSONL ledgers)
 tools/knowledge-query/telemetry/
+
+# Runtime artifacts (data-plane, never in the tool repo)
+.DS_Store
+blobs/
+.mineru-service.lock
