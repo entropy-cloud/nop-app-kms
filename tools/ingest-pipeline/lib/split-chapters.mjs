@@ -222,23 +222,42 @@ async function main(args = {}) {
   // the intervening blank lines to re-home that anchor on the chapter it opens;
   // without this the anchor stays with the previous chapter and short page-top
   // sections lose their only page anchor (TSO/E REXX Reference: 127/310 anchor-less).
+  const ANCHOR_ONLY = /^\s*<a id="pdf-page-\d+"><\/a>\s*$/;
   const anchorStart = (idx) => {
+    // Page-top chrome (running header, blank lines) may sit between the anchor and
+    // the heading; only page chrome — never prose — is crossed while looking back.
     let s = idx;
-    while (s > 0 && !linesWithPage[s].line.trim() && !linesWithPage[s - 1].line.trim()) s--;
-    if (s > 0 && /<a id="pdf-page-\d+"><\/a>/.test(linesWithPage[s - 1].line)) return s - 1;
+    let crossed = 0;
+    while (s > 0 && crossed < 5) {
+      const prev = linesWithPage[s - 1].line;
+      if (ANCHOR_ONLY.test(prev)) return s - 1;
+      const t = prev.trim();
+      if (t === '') { s--; crossed++; continue; }
+      // single short line right under an anchor == running header (e.g. "REXX General Concepts")
+      if (t.length <= 80 && !/[.!?]$/.test(t) && s >= 2) { s--; crossed++; continue; }
+      break;
+    }
     return idx;
   };
+  const CHUNK_ANCHOR_RE = /<a id="pdf-page-\d+"><\/a>/;
   for (let b = 0; b < bounds.length; b++) {
     const start = b === 0 ? bounds[b].lineIndex : anchorStart(bounds[b].lineIndex);
     const end = b + 1 < bounds.length ? anchorStart(bounds[b + 1].lineIndex) : linesWithPage.length;
     const lines = linesWithPage.slice(start, end).map((x) => x.line);
     const pages = linesWithPage.slice(start, end).map((x) => x.page).filter((p) => p != null);
+    // A section that starts mid-page carries no page anchor of its own. Stamp one
+    // from its first line's page so every chapter stays traceable to the PDF
+    // (deterministic: same input page -> same anchor; no-op when an anchor is present).
+    const firstPage = pages.length ? pages[0] : null;
+    if (firstPage != null && !lines.some((l) => CHUNK_ANCHOR_RE.test(l))) {
+      lines.unshift(`<a id="pdf-page-${firstPage}"></a>`, '');
+    }
     chunks.push({
       title: bounds[b].title,
       lines,
       firstIdx: start,
       lastIdx: end,
-      firstPage: pages.length ? pages[0] : null,
+      firstPage,
       lastPage: pages.length ? pages[pages.length - 1] : null,
     });
   }
