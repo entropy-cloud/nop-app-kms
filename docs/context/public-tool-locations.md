@@ -11,10 +11,11 @@ and `tools/knowledge-query`. Service scripts/models are machine-level; the repo 
 | oMLX (LLM + embeddings) | `/Volumes/data/llm-servers/bin/omlx` (`{start\|stop\|restart\|status\|logs}`) | symlink farm in `/Volumes/data/llm-servers/bin/`; PATH is added in `~/.zshrc` |
 | StartLux decision | `/Volumes/data/llm-servers/bin/startlux` | same control verbs |
 | both | `/Volumes/data/llm-servers/bin/llmctl {status\|start\|stop\|restart\|logs\|test} [omlx\|startlux\|all]` | preferred single entry point |
-| MinerU CLI | `/Volumes/data/workspace/card-knowledge-base/_tmp/mineru-venv/bin/mineru` | MinerU 4.0.12 / Python 3.14.3; pass via `MINERU_CLI` env var to the ingest pipeline |
+| MinerU CLI | `tools/ingest-pipeline/vendor/mineru-venv/bin/mineru`（repo 内 venv；config 默认值即此路径，无需 `MINERU_CLI`） | MinerU 4.0.12 / Python 3.14.3；`engines.converter.endpoint` 默认 `${MINERU_CLI:-vendor/mineru-venv/bin/mineru}`（相对 pipeline 项目根） |
 
-`which mineru` fails in a plain shell: the executable is inside a project venv, not on PATH.
-Always invoke it by absolute path or set `MINERU_CLI`.
+`which mineru` fails in a plain shell: the executable is inside a venv, not on PATH.
+Always invoke it by repo-relative path or set `MINERU_CLI`. Never record another project's
+venv path here — the venv this pipeline uses lives under `tools/ingest-pipeline/vendor/`.
 
 ## Model weights / endpoints
 
@@ -46,7 +47,7 @@ Setup (do this before starting the MinerU server or running the pipeline):
 
 ```bash
 export MINERU_HOME=/Volumes/data/kms-shared/mineru-home
-MINERU=/Volumes/data/workspace/card-knowledge-base/_tmp/mineru-venv/bin/mineru
+MINERU=tools/ingest-pipeline/vendor/mineru-venv/bin/mineru   # repo-relative
 mkdir -p "$MINERU_HOME" /Volumes/data/kms-shared/mineru-output
 ln -sfn ~/.mineru/models "$MINERU_HOME/models"
 $MINERU config set parse_server.local.mode managed   # local parse instead of mineru.net
@@ -58,7 +59,6 @@ Then invoke the ingest pipeline with the machine-level CLI and home:
 
 ```bash
 MINERU_HOME=/Volumes/data/kms-shared/mineru-home \
-MINERU_CLI=/Volumes/data/workspace/card-knowledge-base/_tmp/mineru-venv/bin/mineru \
 node tools/ingest-pipeline/cli.mjs --input <pdf> --output <dir> --until S5
 ```
 
@@ -72,5 +72,5 @@ curl -s -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
   -d '{"model":"Qwen3-Embedding-0.6B","input":["probe"]}' \
   http://127.0.0.1:8091/v1/embeddings | head -c 200
 MINERU_HOME=/Volumes/data/kms-shared/mineru-home \
-  /Volumes/data/workspace/card-knowledge-base/_tmp/mineru-venv/bin/mineru server status
+  tools/ingest-pipeline/vendor/mineru-venv/bin/mineru server status
 ```

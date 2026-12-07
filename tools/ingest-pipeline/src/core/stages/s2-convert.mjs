@@ -10,6 +10,7 @@
 // of re-burning hours of reads; the dir is removed once full.md is written.
 
 import { mkdir, readFile, readdir, rename, rm, writeFile } from 'node:fs/promises';
+import { accessSync } from 'node:fs';
 import { execFile } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import path from 'node:path';
@@ -35,10 +36,17 @@ function sleep(ms) {
 function resolveCliPath(endpoint, packageRoot) {
   if (/^https?:\/\//.test(endpoint)) return endpoint; // http service mode (reserved)
   if (path.isAbsolute(endpoint)) return endpoint;
-  // relative defaults are written relative to the repo root (packageRoot/../..)
-  const repoRoot = path.resolve(packageRoot, '..', '..');
-  const p = path.resolve(repoRoot, endpoint);
-  return p;
+  // The shipped default (vendor/mineru-venv/bin/mineru) lives inside the pipeline
+  // package, so resolve relative paths against packageRoot first; fall back to the
+  // repo root for older configs written repo-root-relative.
+  const inPackage = path.resolve(packageRoot, endpoint);
+  const atRepoRoot = path.resolve(packageRoot, '..', '..', endpoint);
+  try {
+    accessSync(inPackage);
+    return inPackage;
+  } catch {
+    return atRepoRoot;
+  }
 }
 
 export function mineruDocId(pdfBytes) {
@@ -100,9 +108,12 @@ export async function run(ctx) {
     for (let s = 1; s <= nPages; s += primePages) {
       const e = Math.min(s + primePages - 1, nPages);
       const r = await mineru(cli, ['parse', ctx.input, '--tier', tier, '--pages', `${s}-${e}`, '--no-wait'], 120000);
-      const m = (r.stdout || '').match(/任务 ID:\s*(\d+)/);
-      if (m) {
-        batchIds.push(m[1]);
+      // MinerU CLI output drifted: older builds print `任务 ID: <n>`, 4.x prints
+      // `Parse IDs: <n>, <m>` (one id per queued page chunk). Accept both.
+      const m = (r.stdout || '').match(/(?:任务 ID|Parse IDs):\s*([\d,\s]+)/);
+      const ids = m ? m[1].split(',').map((s) => s.trim()).filter(Boolean) : [];
+      if (ids.length) {
+        batchIds.push(...ids);
       } else {
         ctx.log(`s2: prime batch ${s}-${e} enqueue failed (${r.code}) — per-page fallback covers this range`);
       }

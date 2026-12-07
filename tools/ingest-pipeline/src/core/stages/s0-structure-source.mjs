@@ -194,7 +194,13 @@ export async function run(ctx) {
   await writeYamlFile(path.join(ctx.outDir, 'outline.yaml'), out);
 
   const ratio = entries.length ? tocLines.length / entries.length : 0;
-  const mismatch = entries.length > 0 && (tocLines.length < entries.length * 0.5 || tocLines.length > entries.length * 2.0);
+  // An empty outline against a TOC-bearing document is itself a mismatch: the
+  // reconstructor lost all structure (0 vs >=5 toc candidates) and must be
+  // surfaced for arbitration, not reported as "crosscheck ok".
+  const emptyAgainstToc = entries.length === 0 && tocLines.length >= 5;
+  const mismatch =
+    emptyAgainstToc ||
+    (entries.length > 0 && (tocLines.length < entries.length * 0.5 || tocLines.length > entries.length * 2.0));
   if (mismatch) {
     await ctx.workitem('S0-crosscheck', {
       id: 'S0-crosscheck',

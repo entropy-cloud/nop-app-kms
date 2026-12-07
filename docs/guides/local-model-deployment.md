@@ -44,7 +44,7 @@ ModelScope（`modelscope download StartLuxAI/<repo>`）是备选通道，本机�
 | **StartLux llama-server**（权重推理，决策层的后端） | 同上 GGUF | 同上 | **:8081** | llama.cpp 原生（`/v1/models`、`/health`、`/props`） | 仅决策层直连，项目不直接调用 |
 | **oMLX**（生成主力） | `Jundot--Qwen3.8-27B-oQ4e-mtp`（oQ4e 4-bit，16.6 GB，Apache-2.0） | `/Volumes/data/omlx-models/Jundot--Qwen3.8-27B-oQ4e-mtp/` | **:8091** | OpenAI 兼容 `/v1`（+ Anthropic `/v1/messages`） | `models.arbiter / summarizer / vision / namer`、`tools/knowledge-query`（embedding + deepsearch LLM） |
 | **Flash-Next**（临时高能力通道，**缺省不启动**） | `Qwen3.8-Flash-Next-MLX-Serve-iQ-MLX-4.7bpw`（125B MoE / 6B 激活，iQ-MLX 4.7bpw，100 GB 权重 + 30 GB n-gram 表） | `/Volumes/data/models/Qwen3.8-Flash-Next-MLX-Serve-iQ-MLX-4.7bpw/` | **:11234** | OpenAI 兼容 `/v1`（+ Anthropic `/v1/messages`） | 偶发长文档/复杂 agent 任务（手动临时启动，非默认链路） |
-| MinerU 转换器 | MinerU 4.0.12 / Python 3.14.3 | CLI：`/Volumes/data/workspace/card-knowledge-base/_tmp/mineru-venv/bin/mineru`（用 `MINERU_CLI` 传给管线）；公共 home：`/Volumes/data/kms-shared/mineru-home`（`MINERU_HOME`）；解析输出：`/Volumes/data/kms-shared/mineru-output/` | —（CLI） | `mineru` CLI | `engines.converter`（S2） |
+| MinerU 转换器 | MinerU 4.0.12 / Python 3.14.3 | CLI：`tools/ingest-pipeline/vendor/mineru-venv/bin/mineru（repo 内 venv，`MINERU_CLI` 默认值）`（用 `MINERU_CLI` 传给管线）；公共 home：`/Volumes/data/kms-shared/mineru-home`（`MINERU_HOME`）；解析输出：`/Volumes/data/kms-shared/mineru-output/` | —（CLI） | `mineru` CLI | `engines.converter`（S2） |
 
 > MinerU 的 doclib/缓存/输出统一放在外置盘公共位置 `/Volumes/data/kms-shared/`；`~/.mineru` 只保留原始模型缓存（由 `kms-shared/mineru-home/models` 软链引用）。完整路径清单与启动方式见 `docs/context/public-tool-locations.md`。
 

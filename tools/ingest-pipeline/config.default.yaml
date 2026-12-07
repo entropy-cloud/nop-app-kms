@@ -44,7 +44,7 @@ engines:
   converter:                    # S2 conversion engine
     adapter: mineru
     mode: cli                   # cli | http (http reserved, not implemented)
-    endpoint: ${MINERU_CLI:-vendor/mineru-venv/bin/mineru}   # CLI path (relative to project root) or http service URL
+    endpoint: ${MINERU_CLI:-vendor/mineru-venv/bin/mineru}   # CLI path (relative to the pipeline package root, repo-root fallback) or http service URL
     tier: standard
     read-timeout-ms: 120000
     parse-timeout-ms: 600000
