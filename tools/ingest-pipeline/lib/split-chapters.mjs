@@ -217,9 +217,20 @@ async function main(args = {}) {
 
   const chunks = [];
   const bounds = picked.boundaries;
+  // headingize inserts a page-top heading at anchor+1, so a chapter's own
+  // `<a id="pdf-page-N">` line sits just above the boundary heading. Walk back over
+  // the intervening blank lines to re-home that anchor on the chapter it opens;
+  // without this the anchor stays with the previous chapter and short page-top
+  // sections lose their only page anchor (TSO/E REXX Reference: 127/310 anchor-less).
+  const anchorStart = (idx) => {
+    let s = idx;
+    while (s > 0 && !linesWithPage[s].line.trim() && !linesWithPage[s - 1].line.trim()) s--;
+    if (s > 0 && /<a id="pdf-page-\d+"><\/a>/.test(linesWithPage[s - 1].line)) return s - 1;
+    return idx;
+  };
   for (let b = 0; b < bounds.length; b++) {
-    const start = bounds[b].lineIndex;
-    const end = b + 1 < bounds.length ? bounds[b + 1].lineIndex : linesWithPage.length;
+    const start = b === 0 ? bounds[b].lineIndex : anchorStart(bounds[b].lineIndex);
+    const end = b + 1 < bounds.length ? anchorStart(bounds[b + 1].lineIndex) : linesWithPage.length;
     const lines = linesWithPage.slice(start, end).map((x) => x.line);
     const pages = linesWithPage.slice(start, end).map((x) => x.page).filter((p) => p != null);
     chunks.push({
