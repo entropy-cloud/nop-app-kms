@@ -3,8 +3,15 @@
 本项目（`nop-app-kms`）依赖若干**本机常驻的本地模型服务**。本文档说明：
 Hugging Face 直连被阻断后如何走镜像下载、每个模型装在哪、监听哪个端口、如何安装部署与验证。
 
-> 脚本副本：真正被 cron/手工启停的脚本在 `/Volumes/data/llm-servers/bin/`（机器级目录，
-> 不在 git 内）。机器级服务的完整背景（内存/吞吐/缓存实测）见 `/Volumes/data/llm-servers/README.md`。
+> **路径约定**：文档内不写机器绝对路径，统一用 `${VAR}` 占位；实际值放在仓库外
+> `.env`（已 gitignore，模板 `.env.example`）或环境变量里，按机器挂载点不同而不同：
+> `${LLM_SERVERS_ROOT}`（脚本/日志/token 根）、`${MODELS_ROOT}`（GGUF 等权重）、
+> `${OMLX_MODELS_ROOT}`（omlx 模型目录）、`${KMS_SHARED_ROOT}`（MinerU 共享区）、
+> `${DATA_ROOT}`（`${DATA_ROOT}/ai`、`${DATA_ROOT}/tools` 等机器级工具）。
+> 具体路径清单的唯一权威见 `docs/context/public-tool-locations.md`。
+
+> 脚本副本：真正被 cron/手工启停的脚本在 `${LLM_SERVERS_ROOT}/bin/`（机器级目录，
+> 不在 git 内）。机器级服务的完整背景（内存/吞吐/缓存实测）见 `${LLM_SERVERS_ROOT}/README.md`。
 
 > **选型与性能口径**（哪个模型干什么活、各档实测数字、任务-模型匹配边界）见
 > `docs/architecture/llm-config-decision.md`。一句话分工：**StartLux = 判别**
@@ -40,18 +47,19 @@ ModelScope（`modelscope download StartLuxAI/<repo>`）是备选通道，本机�
 
 | 服务 | 模型 | 权重路径 | 端口 | 协议 | 消费方（本项目） |
 |---|---|---|---|---|---|
-| **StartLux 决策层**（v1.1 引擎 `startlux-decide`） | `StartLux-Decision-v1.1-27B-AutoThink`（Q8_0 28.6 GB + mmproj 0.93 GB） | `/Volumes/data/models/StartLux-Decision-v1.1-27B-AutoThink-GGUF/`（权重）+ `/Volumes/data/models/StartLux-Decision-v1.1-27B-AutoThink/`（tokenizer/config 副仓） | **:8090** | `POST /v1/systemone`（TypeSafe typed decisions） | `tools/ingest-pipeline`（`models.classifier`：S1 分类 / S6 门禁） |
+| **StartLux 决策层**（v1.1 引擎 `startlux-decide`） | `StartLux-Decision-v1.1-27B-AutoThink`（Q8_0 28.6 GB + mmproj 0.93 GB） | `${MODELS_ROOT}/StartLux-Decision-v1.1-27B-AutoThink-GGUF/`（权重）+ `${MODELS_ROOT}/StartLux-Decision-v1.1-27B-AutoThink/`（tokenizer/config 副仓） | **:8090** | `POST /v1/systemone`（TypeSafe typed decisions） | `tools/ingest-pipeline`（`models.classifier`：S1 分类 / S6 门禁） |
 | **StartLux llama-server**（权重推理，决策层的后端） | 同上 GGUF | 同上 | **:8081** | llama.cpp 原生（`/v1/models`、`/health`、`/props`） | 仅决策层直连，项目不直接调用 |
-| **oMLX**（生成主力） | `Jundot--Qwen3.8-27B-oQ4e-mtp`（oQ4e 4-bit，16.6 GB，Apache-2.0） | `/Volumes/data/omlx-models/Jundot--Qwen3.8-27B-oQ4e-mtp/` | **:8091** | OpenAI 兼容 `/v1`（+ Anthropic `/v1/messages`） | `models.arbiter / summarizer / vision / namer`、`tools/knowledge-query`（embedding + deepsearch LLM） |
-| **Flash-Next**（临时高能力通道，**缺省不启动**） | `Qwen3.8-Flash-Next-MLX-Serve-iQ-MLX-4.7bpw`（125B MoE / 6B 激活，iQ-MLX 4.7bpw，100 GB 权重 + 30 GB n-gram 表） | `/Volumes/data/models/Qwen3.8-Flash-Next-MLX-Serve-iQ-MLX-4.7bpw/` | **:11234** | OpenAI 兼容 `/v1`（+ Anthropic `/v1/messages`） | 偶发长文档/复杂 agent 任务（手动临时启动，非默认链路） |
-| MinerU 转换器 | MinerU 4.0.12 / Python 3.14.3 | CLI：`tools/ingest-pipeline/vendor/mineru-venv/bin/mineru（repo 内 venv，`MINERU_CLI` 默认值）`（用 `MINERU_CLI` 传给管线）；公共 home：`/Volumes/data/kms-shared/mineru-home`（`MINERU_HOME`）；解析输出：`/Volumes/data/kms-shared/mineru-output/` | —（CLI） | `mineru` CLI | `engines.converter`（S2） |
+| **oMLX**（生成主力） | `Jundot--Qwen3.8-27B-oQ4e-mtp`（oQ4e 4-bit，16.6 GB，Apache-2.0） | `${OMLX_MODELS_ROOT}/Jundot--Qwen3.8-27B-oQ4e-mtp/` | **:8091** | OpenAI 兼容 `/v1`（+ Anthropic `/v1/messages`） | `models.arbiter / summarizer / vision / namer`、`tools/knowledge-query`（embedding + deepsearch LLM） |
+| **oMLX d3 决策**（DecisionEngine，**按需加载，与 Qwen3.8 同池互斥**） | `vllm-sr--d3`（27B BF16，49 GB，Apache-2.0）与 `vllm-sr--d3-flash`（8.4B BF16，16.8 GB，Apache-2.0） | `${OMLX_MODELS_ROOT}/vllm-sr--d3/`、`${OMLX_MODELS_ROOT}/vllm-sr--d3-flash/` | **:8091** | `POST /v1/systemone`（TypeSafe typed decisions；**无 Box/Track**，schema 只收 noul/choice/score/text） | 备选/对照决策通道（详见 §3.7；是否接入 ingest-pipeline 待定） |
+| **Flash-Next**（临时高能力通道，**缺省不启动**） | `Qwen3.8-Flash-Next-MLX-Serve-iQ-MLX-4.7bpw`（125B MoE / 6B 激活，iQ-MLX 4.7bpw，100 GB 权重 + 30 GB n-gram 表） | `${MODELS_ROOT}/Qwen3.8-Flash-Next-MLX-Serve-iQ-MLX-4.7bpw/` | **:11234** | OpenAI 兼容 `/v1`（+ Anthropic `/v1/messages`） | 偶发长文档/复杂 agent 任务（手动临时启动，非默认链路） |
+| MinerU 转换器 | MinerU 4.0.12 / Python 3.14.3 | CLI：`tools/ingest-pipeline/vendor/mineru-venv/bin/mineru（repo 内 venv，`MINERU_CLI` 默认值）`（用 `MINERU_CLI` 传给管线）；公共 home：`${KMS_SHARED_ROOT}/mineru-home`（`MINERU_HOME`）；解析输出：`${KMS_SHARED_ROOT}/mineru-output/` | —（CLI） | `mineru` CLI | `engines.converter`（S2） |
 
-> MinerU 的 doclib/缓存/输出统一放在外置盘公共位置 `/Volumes/data/kms-shared/`；`~/.mineru` 只保留原始模型缓存（由 `kms-shared/mineru-home/models` 软链引用）。完整路径清单与启动方式见 `docs/context/public-tool-locations.md`。
+> MinerU 的 doclib/缓存/输出统一放在外置盘公共位置 `${KMS_SHARED_ROOT}/`；`~/.mineru` 只保留原始模型缓存（由 `kms-shared/mineru-home/models` 软链引用）。完整路径清单与启动方式见 `docs/context/public-tool-locations.md`。
 
 ### 2.1 直接调用（curl）
 
 ```bash
-TOKEN=$(cat /Volumes/data/llm-servers/.llm-token)
+TOKEN=$(cat ${LLM_SERVERS_ROOT}/.llm-token)
 ```
 
 **oMLX（对话/生成，OpenAI 兼容）**
@@ -137,17 +145,17 @@ Flash-Next `:11234`（临时高能力，缺省不启动）。
 ```bash
 # 约 30 GB：Q8_0 权重 28.60 GB + mmproj（视觉）0.93 GB + BF16 副仓（几 MB，无 safetensors）
 export HF_ENDPOINT=https://hf-mirror.com HF_HUB_DISABLE_XET=1
-hf download StartLuxAI/StartLux-Decision-v1.1-27B-AutoThink-GGUF --local-dir /Volumes/data/models/StartLux-Decision-v1.1-27B-AutoThink-GGUF/
-hf download StartLuxAI/StartLux-Decision-v1.1-27B-AutoThink --local-dir /Volumes/data/models/StartLux-Decision-v1.1-27B-AutoThink/
+hf download StartLuxAI/StartLux-Decision-v1.1-27B-AutoThink-GGUF --local-dir ${MODELS_ROOT}/StartLux-Decision-v1.1-27B-AutoThink-GGUF/
+hf download StartLuxAI/StartLux-Decision-v1.1-27B-AutoThink --local-dir ${MODELS_ROOT}/StartLux-Decision-v1.1-27B-AutoThink/
 ```
 
 产物目录：
 
 ```
-/Volumes/data/models/StartLux-Decision-v1.1-27B-AutoThink-GGUF/   # 权重 + mmproj + 仓库 README
+${MODELS_ROOT}/StartLux-Decision-v1.1-27B-AutoThink-GGUF/   # 权重 + mmproj + 仓库 README
     StartLux-Decision-v1.1-27B-AutoThink-Q8_0.gguf
     mmproj-StartLux-Decision-v1.1-27B-AutoThink-F16.gguf
-/Volumes/data/models/StartLux-Decision-v1.1-27B-AutoThink/        # 决策服务器要读的副仓
+${MODELS_ROOT}/StartLux-Decision-v1.1-27B-AutoThink/        # 决策服务器要读的副仓
     config.json  decision_config.json  tokenizer.json  chat_template.jinja ...
 ```
 
@@ -159,12 +167,12 @@ hf download StartLuxAI/StartLux-Decision-v1.1-27B-AutoThink --local-dir /Volumes
 
 ```bash
 git clone https://github.com/StartLuxLabs/StartLux-Decision \
-        /Volumes/data/llm-servers/src/startlux-decide
-python3 -m venv /Volumes/data/llm-servers/startlux-decide-venv
-/Volumes/data/llm-servers/startlux-decide-venv/bin/pip install -U pip
-/Volumes/data/llm-servers/startlux-decide-venv/bin/pip install \
-        -e /Volumes/data/llm-servers/src/startlux-decide        # 只需 aiohttp + transformers，不需要 torch/vllm
-/Volumes/data/llm-servers/startlux-decide-venv/bin/pip install jinja2 pillow
+        ${LLM_SERVERS_ROOT}/src/startlux-decide
+python3 -m venv ${LLM_SERVERS_ROOT}/startlux-decide-venv
+${LLM_SERVERS_ROOT}/startlux-decide-venv/bin/pip install -U pip
+${LLM_SERVERS_ROOT}/startlux-decide-venv/bin/pip install \
+        -e ${LLM_SERVERS_ROOT}/src/startlux-decide        # 只需 aiohttp + transformers，不需要 torch/vllm
+${LLM_SERVERS_ROOT}/startlux-decide-venv/bin/pip install jinja2 pillow
         # ⚠️ pyproject 漏列的两个运行时依赖：缺 jinja2 → 启动即崩（chat template），
         #    缺 pillow → 视觉请求 422 “install Pillow”
 ```
@@ -175,7 +183,7 @@ python3 -m venv /Volumes/data/llm-servers/startlux-decide-venv
 ### 3.3 启停（脚本在机器级目录）
 
 ```bash
-startlux start|stop|restart|status|logs|test      # = /Volumes/data/llm-servers/bin/startlux.sh
+startlux start|stop|restart|status|logs|test      # = ${LLM_SERVERS_ROOT}/bin/startlux.sh
 llmctl                                            # = bin/llmctl.sh，总览（omlx + startlux）
 ```
 
@@ -206,7 +214,7 @@ llmctl                                            # = bin/llmctl.sh，总览（o
 ### 3.4 验证
 
 ```bash
-TOKEN=$(cat /Volumes/data/llm-servers/.llm-token)
+TOKEN=$(cat ${LLM_SERVERS_ROOT}/.llm-token)
 startlux status          # 两个端口都 ready
 curl -s -H "Authorization: Bearer $TOKEN" localhost:8090/health   # 应含 "images": true（mmproj 已加载）
 startlux test            # 文本 typed decision smoke（choice + noul）
@@ -237,12 +245,40 @@ node cli.mjs --input <some.pdf> --output /tmp/out --until S1   # live（需 :809
 ### 3.6 回滚
 
 旧版文件与目录**不删除**。回滚 = 恢复 `startlux.sh` 的上一版备份
-（`/Volumes/data/llm-servers/bin/startlux.sh.bak-*`）再 `startlux restart`。
+（`${LLM_SERVERS_ROOT}/bin/startlux.sh.bak-*`）再 `startlux restart`。
+
+### 3.7 d3 决策模型（oMLX :8091 `/v1/systemone`，DecisionEngine）
+
+Decision 3.0（vllm-sr）决策模型与 StartLux 同协议（`/v1/systemone`，typed decisions）但
+**由 oMLX 内置 DecisionEngine 原生服务**，无需启动第二个引擎栈。2026-12-15 已下载：
+
+| 模型 | 底座 / 体积 | 运行时内存 | 证据与说明 |
+| --- | --- | --- | --- |
+| `vllm-sr--d3`（27B） | Qwen3.8-27B BF16，49 GB（`${OMLX_MODELS_ROOT}/vllm-sr--d3/`） | 实测 **50.7 GB**（峰值 81.1 GB） | 格式 `d3-code-readout-v1`（`decision_config.json` + `readout.safetensors`）；与 Qwen3.8 同池，**同时加载会撞内存**（50.7+16.6 > 余量），按需换载 |
+| `vllm-sr--d3-flash`（8.4B） | Qwen3.5-9B BF16，16.8 GB（`${OMLX_MODELS_ROOT}/vllm-sr--d3-flash/`） | ~17 GB | 可与 Qwen3.8 常驻共存 |
+
+- **权重下载**（走镜像我，2026-12-15 实测 49 GB / 16.8 GB 全部可下）：
+  `HF_ENDPOINT=https://hf-mirror.com HF_HUB_DISABLE_XET=1 hf download vllm-sr/d3 --local-dir ${OMLX_MODELS_ROOT}/vllm-sr--d3/`（`vllm-sr/d3-flash` 同理）。
+- **加载**：omlx 启动后如有 `/admin/api/reload`（admin 路由）需 `POST /admin/api/reload -H "Authorization: Bearer $TOKEN"` 重扫模型目录，随后 `/v1/models` 可见 `vllm-sr--d3`；首次请求按需加载。
+- **调用**：`curl -s http://127.0.0.1:8091/v1/systemone -H "Authorization: Bearer $TOKEN" -d '{"model":"vllm-sr--d3-flash","state":"...","questions":{"q":{"type":"noul","instructions":"..."}}}'`（choice 用 `criteria: {key: 描述}`，score 用 `criteria: [levels...]`）。
+- **精度对比**（2026-12-15，同一 23 题集，noul/choice/score）：d3 27B、d3-flash、StartLux
+  **三者完全打平**（noul 10/10、choice 7/8、score 5/5）；时延 d3 **0.60 s/题**、d3-flash **0.28 s/题**、
+  StartLux 中位 0.59 s 但 2 题触发 AutoThink 思考 244/303 s；官方 Jev Decision Index 差距
+  （66.3 vs 55.8）在难推理/多跳题上。**d3-flash 是性价比档**，d3 27B 留给难推理（与 Qwen3.8 互斥）。
+- **Box/Track 不可用（本机）**：omlx `/v1/systemone` schema 只收 `noul|choice|score|text`，
+  box 请求直接 400（"Input should be 'noul', 'choice', 'score' or 'text'"）；且 d3-flash/mini
+  本身不声明 Box（仅 27B 有）。要用 Box 需官方 vllm-sr/d3q 运行时。
+- **量化版本（没有 Q4/Q8）**：d3 家族无 GGUF；官方量化只覆盖 27B：`d3-ultra-INT4`（17.6 GB，
+  非对称 int4，mlx-vlm 只支持对称 pack-quantized → **omlx 直接加载会解错**）、`d3-ultra-FP8`
+  （31.9 GB，FP8 需 FP8 矩阵单元，Apple Silicon 无 → 反量化回 BF16 不省内存）。本机省内存
+  选 **d3-flash**（原生 BF16）。
+
+
 
 ## 4. oMLX（:8091，生成/嵌入主力）
 
 安装、内核重建、前缀缓存、实测吞吐等全部维护在机器级目录
-`/Volumes/data/llm-servers/README.md`，本文不复制。项目侧只需知道：
+`${LLM_SERVERS_ROOT}/README.md`，本文不复制。项目侧只需知道：
 
 - 端点 `http://127.0.0.1:8091/v1`（OpenAI 兼容），模型 ID `Jundot--Qwen3.8-27B-oQ4e-mtp`；
   **所有 `/v1/*` 请求必须带 `Authorization: Bearer <token>`**（token 见 §5，`/health` 除外）；
@@ -255,21 +291,21 @@ node cli.mjs --input <some.pdf> --output /tmp/out --until S1   # live（需 :809
 ## 4.1 Flash-Next（:11234，临时高能力通道，缺省不启动）
 
 **默认不运行**；oMLX（:8091）始终是生成/嵌入主力。仅在偶发的长文档、复杂 agent
-任务需要更强能力时手动临时启动，用完即停。由 `/Volumes/data/ai/flash-next-start.sh`
+任务需要更强能力时手动临时启动，用完即停。由 `${DATA_ROOT}/ai/flash-next-start.sh`
 管理（独立于 `llmctl`，因 75 GB 常驻无法与前两者共驻）。
 
-- 引擎：mlx-serve 26.11.3（原生 arm64 二进制 `/Volumes/data/tools/mlx-serve/mlx-serve`），
+- 引擎：mlx-serve 26.11.3（原生 arm64 二进制 `${DATA_ROOT}/tools/mlx-serve/mlx-serve`），
   OpenAI 兼容 `/v1` + Anthropic `/v1/messages`，浏览器 `:11234` 有 Web 控制台。
-- 权重：`/Volumes/data/models/Qwen3.8-Flash-Next-MLX-Serve-iQ-MLX-4.7bpw/`（100 GB；
+- 权重：`${MODELS_ROOT}/Qwen3.8-Flash-Next-MLX-Serve-iQ-MLX-4.7bpw/`（100 GB；
   其中 `ngram_table.bin` 30 GB 走 mmap 不占常驻内存）。模型 ID 用 `/v1/models` 列出的完整名。
 - 临时启停完整流程（**先停主力腾内存 → 用 → 停 → 恢复主力**）：
 
 ```bash
 omlx.sh stop && startlux stop                            # 1. 先停 oMLX + StartLux 释放内存
-nohup /Volumes/data/ai/flash-next-start.sh \
-  > /Volumes/data/ai/flash-next-server.log 2>&1 < /dev/null &   # 2. 后台启动 Flash-Next
+nohup ${DATA_ROOT}/ai/flash-next-start.sh \
+  > ${DATA_ROOT}/ai/flash-next-server.log 2>&1 < /dev/null &   # 2. 后台启动 Flash-Next
 # ... 按需使用 :11234 ...
-kill $(pgrep -f "mlx-serve --model /Volumes/data/models/Qwen3.8-Flash")   # 3. 用完停止
+kill $(pgrep -f "mlx-serve --model ${MODELS_ROOT}/Qwen3.8-Flash")   # 3. 用完停止
 startlux start && omlx.sh start                          # 4. 恢复主力服务
 ```
 
@@ -301,7 +337,7 @@ oMLX（:8091）与 StartLux 决策（:8090）默认绑 `127.0.0.1`；**当前脚
 token 鉴权**，供局域网内其他机器调用。`llama-server`（:8081，权重后端）永远只绑 `127.0.0.1`，
 不对外。
 
-- **Token 文件**：`/Volumes/data/llm-servers/.llm-token`（mode 600，单行）。同一 token 既是
+- **Token 文件**：`${LLM_SERVERS_ROOT}/.llm-token`（mode 600，单行）。同一 token 既是
   oMLX 的 `OMLX_API_KEY`，也直接作为 StartLux 的 `--api-keys-file`。
 - **oMLX 规则**：非回环绑定**强制**要求 API key，否则拒绝启动。
   设了 key 之后**回环请求也必须带 key**（无回环豁免）；`/health` 无鉴权可用。
@@ -317,7 +353,7 @@ token 鉴权**，供局域网内其他机器调用。`llama-server`（:8081，�
 3. token 文件**仅当 endpoint 是本机**（loopback / 私网 IP / `.local`）才回退读取——远端
    endpoint 绝不携带本机 token。
 
-token 文件路径可用 `NOP_LLM_TOKEN_FILE` 覆盖（默认 `/Volumes/data/llm-servers/.llm-token`）；
+token 文件路径可用 `NOP_LLM_TOKEN_FILE` 覆盖（默认 `${LLM_SERVERS_ROOT}/.llm-token`）；
 指向不存在或不可读的路径等价于关闭文件回退（测试用它隔离本机 token）。
 
 已接入：`ingest-pipeline` 的 openai-compat 与 startlux provider、`knowledge-query` 的
@@ -326,7 +362,7 @@ embedding 与 deepsearch LLM。
 ### 5.2 验证
 
 ```bash
-TOKEN=$(cat /Volumes/data/llm-servers/.llm-token)
+TOKEN=$(cat ${LLM_SERVERS_ROOT}/.llm-token)
 curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:8091/v1/models              # 401（无 key）
 curl -s -o /dev/null -w '%{http_code}\n' -H "Authorization: Bearer $TOKEN" \
   http://<lan-ip>:8091/v1/models                                                      # 200（局域网 + key）
@@ -352,7 +388,7 @@ curl -s -o /dev/null -w '%{http_code}\n' http://<lan-ip>:8090/v1/systemone      
 | oMLX 解码掉到 ~8 tok/s | 与 StartLux 同跑抢内存；跑长上下文时 `startlux stop` |
 | readout 概率异常 | llama.cpp 版本过旧（官方验证 b11549）→ `brew upgrade llama.cpp` 后重启 |
 | 局域网调用 oMLX/StartLux 返回 401 | 未带 `Authorization: Bearer <token>`，或 token 与 `.llm-token` 不一致（见 §5） |
-| oMLX 拒绝启动并提示 network_auth_error | 非回环绑定但 token 文件缺失/为空 → 检查 `/Volumes/data/llm-servers/.llm-token`（600，单行） |
+| oMLX 拒绝启动并提示 network_auth_error | 非回环绑定但 token 文件缺失/为空 → 检查 `${LLM_SERVERS_ROOT}/.llm-token`（600，单行） |
 | 本机脚本/pipeline 突然对 oMLX 401 | oMLX 设了 API key 后回环请求也必须带 key；确认客户端已更新到含 token 解析逻辑的版本 |
 
 ## 7. 变更纪律

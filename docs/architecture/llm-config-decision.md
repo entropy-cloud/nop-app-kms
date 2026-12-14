@@ -1,9 +1,9 @@
 # 本地 LLM 配置决策——ingest 流水线的判别/仲裁栈
 
 > 依据：本机同硬件实测基准（Mac Studio M4 Max / 128GB，下称"性能文档"，
-> 机器级目录 `/Volumes/data/llm-servers/README.md` 汇总）× 本项目 ingest 流水线实测
-> （批量分类运行记录）。
-> 服务管理统一走 `/Volumes/data/llm-servers/bin/`（llmctl.sh / startlux.sh / omlx.sh），
+> 机器级目录 `${LLM_SERVERS_ROOT}/README.md` 汇总）× 本项目 ingest 流水线实测
+> （批量分类运行记录）。路径占位见 `docs/guides/local-model-deployment.md` 顶部"路径约定"。
+> 服务管理统一走 `${LLM_SERVERS_ROOT}/bin/`（llmctl.sh / startlux.sh / omlx.sh），
 > **禁止手工 nohup 起服务**（手工启动与该基建并存，是决策服务午夜崩溃的共因之一）。
 
 ## 结论（最佳配置组合）
@@ -31,6 +31,15 @@
    内存吃紧时再验证其概率校准是否保持（性能文档 Open Question）。
 5. **许可边界**：StartLux 权重 CC BY-NC 4.0（**禁商用**，推理代码 Apache-2.0）——
    内部知识库处理可用；若产物商用，改用 Apache-2.0 的 Qwen3.8-27B 自行微调判别头。
+6. **d3（Decision 3.0，vLLM Semantic Router）备选决策通道**（2026-12-15 实测，Apache-2.0 权重）：
+   oMLX :8091 `/v1/systemone` 原生 DecisionEngine，按需加载/卸载，与 Qwen 同池。
+   `vllm-sr--d3`（27B，49 GB，运行时 50.7 GB——**与 Qwen3.8 互斥**）与 `vllm-sr--d3-flash`
+   （8.4B，16.8 GB，可与 Qwen 共驻）。同一 23 题集实测：**d3、d3-flash、StartLux 完全打平**
+   （noul 10/10、choice 7/8、score 5/5）；时延 d3 0.60 s/题、d3-flash **0.28 s/题**（StartLux
+   中位 0.59 s 但 AutoThink 两题 244/303 s）。d3 无 AutoThink 式思考循环、时延平坦；**无 Box**
+   （omlx schema 不收 box）。若要把 S1/S6 判别从 StartLux 迁到 d3-flash，需先改
+   `tools/ingest-pipeline` 的 classifier 端点/模型名并复跑概率校准——
+   本仓库当前**未迁移**，StartLux 仍是判别主模型，d3 为备选/对照。
 
 ## 本项目流水线的服务接线
 
