@@ -50,7 +50,8 @@ verify: [test]
 
 ## Infrastructure And Config Prereqs
 
-- oMLX `:8091` running with `Bearer nop123` from `/Volumes/data2/llm-servers/.llm-token`;
+- oMLX `:8091` running with `Bearer <token>` from the machine token file
+  (`/Volumes/data2/llm-servers/.llm-token`, value not recorded here);
   d3-flash is lazy-loaded on first `/v1/systemone` call (~16 GB, auto-evicts other models).
 - StartLux `:8090` may be stopped; its adapter is proven offline, not live, in this slice.
 - No data migration or rollback script needed — changes are additive config/adapter files.
@@ -92,7 +93,7 @@ Targets: `docs/context/public-tool-locations.md`, `docs/logs/2026/12-18.md`
 Skill: none
 
 - [x] Decision (Decision): add a "Decision model profiles" subsection to `docs/context/public-tool-locations.md` showing profile A (StartLux default) and profile B (d3-flash `adapter: systemone` on `:8091`), linking to `docs/design/decision-model-adapter-design.md`. Keep the default at StartLux.
-- [x] Proof (Proof): run the live d3-flash `/v1/systemone` probe (choice + noul, `Bearer nop123`) and record the observed answers and latency in the log — operator smoke evidence, not a unit test.
+- [x] Proof (Proof): run the live d3-flash `/v1/systemone` probe (choice + noul, `Bearer <token>` from the token file) and record the observed answers and latency in the log — operator smoke evidence, not a unit test.
 - [x] Add (Add) one aggregate log entry in `docs/logs/2026/12-18.md` for the design + adapter slice (reverse chronological).
 
 Exit Criteria:

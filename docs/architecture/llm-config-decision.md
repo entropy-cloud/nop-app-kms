@@ -10,7 +10,8 @@
 
 | 角色 | 模型 + 运行时 | 配置 | 理由（实测数据） |
 |------|--------------|------|-----------------|
-| **判别主模型**（S1 分类、S6 裁定复核） | StartLux-Decision-v1.1-**27B** Q8_0 / llama.cpp build 11429 Metal | **`STARTLUX_PARALLEL=1`、`STARTLUX_CTX=65536`**，经 `startlux.sh start` | 概率校准可阈值化（27B 置信跨度 0.05–0.97 vs 0.8B 挤在 0.5）；延迟=输入长度线性（240 tok/s 等效预填充），典型请求 ~300 tok → ~1.3s/判断 |
+| **判别主模型**（S1 分类、S6 裁定复核） | `vllm-sr--d3-flash`（8.4B BF16）/ oMLX `:8091` 原生 DecisionEngine，`/v1/systemone` | classifier 默认 `adapter: systemone`、`model: vllm-sr--d3-flash`（见 `config.default.yaml`） | 与 StartLux 同 23 题集实测打平（noul 10/10、choice 7/8、score 5/5），时延 0.28 s/题；可与 Qwen3.8 共驻；Apache-2.0 权重。按需加载/空闲 TTL 卸载 |
+| **备选判别**（operator `--config` 覆盖） | StartLux-Decision-v1.1-**27B** Q8_0 / llama.cpp build 11429 Metal | **`STARTLUX_PARALLEL=1`、`STARTLUX_CTX=65536`**，经 `startlux.sh start`；classifier 改 `adapter: startlux`、endpoint `${STARTLUX_URL:-…:8090}` | 概率校准同样可阈值化（27B 置信跨度 0.05–0.97）；延迟=输入长度线性（240 tok/s 等效预填充），典型请求 ~300 tok → ~1.3s/判断。权重 CC BY-NC 4.0（禁商用） |
 | **仲裁 + 编码/理解**（S1 低置信复核、内容理解/摘要） | Qwen3.8-27B **oQ4e-mtp** / oMLX 0.7.1（**非 LM Studio**） | `omlx.sh start`，MTP k=3 + ANE prefill + SSD KV 缓存 | 短上下文 74.4 tok/s（LM Studio 同模型 3.6×）；仲裁调用短（<1K tok），与 StartLux 共驻可接受 |
 | **否决**：0.8B 判别 | — | — | 性能文档 20 例实测：准确率同 27B 但概率全部挤在 0.29–0.63，无法做阈值路由；冒烟亦复现（0.8B 以 0.48 置信选错） |
 | **否决**：LM Studio 常驻 | — | — | MLX 引擎无法启用 MTP，且第三套栈常驻正是资源争抢源；临时高能力任务由 Flash-Next :11234 承担（缺省不启动，需先停主力） |
@@ -37,15 +38,19 @@
    （8.4B，16.8 GB，可与 Qwen 共驻）。同一 23 题集实测：**d3、d3-flash、StartLux 完全打平**
    （noul 10/10、choice 7/8、score 5/5）；时延 d3 0.60 s/题、d3-flash **0.28 s/题**（StartLux
    中位 0.59 s 但 AutoThink 两题 244/303 s）。d3 无 AutoThink 式思考循环、时延平坦；**无 Box**
-   （omlx schema 不收 box）。若要把 S1/S6 判别从 StartLux 迁到 d3-flash，需先改
-   `tools/ingest-pipeline` 的 classifier 端点/模型名并复跑概率校准——
-   本仓库当前**未迁移**，StartLux 仍是判别主模型，d3 为备选/对照。
+   （omlx schema 不收 box）。**S1/S6 判别已迁到 d3-flash**（classifier 默认 `systemone`
+   adapter + `:8091`）；StartLux 作为备选通过 operator `--config` 覆盖保留。
+   adapter 契约与双 profile 见 `docs/design/decision-model-adapter-design.md`。
 
 ## 本项目流水线的服务接线
 
-- 判别服务地址：`http://127.0.0.1:8090/v1/systemone`；仲裁 `http://127.0.0.1:8091/v1`。
-- 启动顺序：`startlux.sh start` → `omlx.sh start`（或按需只起判别栈：批量分类不需要 Qwen 常驻）。
-- 批量作业前置检查：`llmctl.sh status` + `startlux.sh test`。
-- 健康自愈：ingest 编排器（LangGraph / sequential fallback）的 startlux 调用失败按
+- 判别（默认）：`http://127.0.0.1:8091/v1/systemone`，`model: vllm-sr--d3-flash`；
+  仲裁/生成/嵌入同为 oMLX `:8091`（OpenAI 兼容 `/v1`）。
+- 判别（备选 StartLux）：`http://127.0.0.1:8090/v1/systemone`，需 classifier 切
+  `adapter: startlux` 并先 `startlux.sh start`。
+- 启动：默认仅需 `omlx.sh start`；StartLux 仅在切备选 profile 时启动。
+- 批量作业前置检查：`llmctl.sh status` + `curl -H "Authorization: Bearer <token>" http://127.0.0.1:8091/v1/models`
+  （备选 StartLux 时再加 `startlux.sh test`）。
+- 健康自愈：ingest 编排器（LangGraph / sequential fallback）的判别调用失败按
   "阶段 failed + 图终止"处理（不静默回退），重跑前先 `llmctl.sh status` 排障。
 - 部署/端口/token/故障排查的操作权威：`docs/guides/local-model-deployment.md`。

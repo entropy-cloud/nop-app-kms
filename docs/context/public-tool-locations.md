@@ -31,9 +31,16 @@ venv path here — the venv this pipeline uses lives under `tools/ingest-pipelin
 | oMLX SSD KV cache | — | `${OMLX_SSD_CACHE}` | — |
 | oMLX settings | — | `~/.omlx/settings.json`, `~/.omlx/model_settings.json` | — |
 
-Token: `${LLM_SERVERS_ROOT}/.llm-token` (mode 600). Both oMLX and StartLux use the same value.
+Token: `${LLM_SERVERS_ROOT}/.llm-token` (mode 600). Both oMLX and StartLux use the same value;
+it is the Bearer token for LAN clients too (value intentionally not recorded here — read the file).
 `tools/knowledge-query` reads it automatically via `UPSTREAM_TOKEN_FILE` in `tools/knowledge-query/src/config.ts`
 (override: `NOP_LLM_TOKEN_FILE`); do not hard-code it in YAML.
+
+Service bind / LAN access: oMLX (`:8091`) and StartLux decision (`:8090`) bind `0.0.0.0` by
+default; the internal llama.cpp backend (`:8081`) is loopback-only. LAN address of this machine
+is `http://192.168.31.253:<port>` (`en1`); clients send `Authorization: Bearer <token>` from the
+file above. `/health` needs no token. Full curl examples and startup/shutdown are in
+`docs/guides/local-model-deployment.md` §2.1 and §5.
 
 ## Decision model profiles
 
@@ -84,12 +91,15 @@ node tools/ingest-pipeline/cli.mjs --input <pdf> --output <dir> --until S5
 ## Verification (real commands)
 
 ```bash
-llmctl status                                   # expect oMLX + StartLux running
+llmctl status                                   # expect oMLX running (StartLux optional, only for the fallback profile)
 TOKEN=$(cat ${LLM_SERVERS_ROOT}/.llm-token)
 curl -s -H "Authorization: Bearer $TOKEN" http://127.0.0.1:8091/v1/models
 curl -s -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
   -d '{"model":"Qwen3-Embedding-0.6B","input":["probe"]}' \
   http://127.0.0.1:8091/v1/embeddings | head -c 200
+curl -s -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
+  -d '{"model":"vllm-sr--d3-flash","state":"x","questions":{"q":{"type":"noul","instructions":"ok?"}}}' \
+  http://127.0.0.1:8091/v1/systemone | head -c 200   # default decision backend
 MINERU_HOME=${KMS_SHARED_ROOT}/mineru-home \
   tools/ingest-pipeline/vendor/mineru-venv/bin/mineru server status
 ```

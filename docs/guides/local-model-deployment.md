@@ -47,10 +47,10 @@ ModelScope（`modelscope download StartLuxAI/<repo>`）是备选通道，本机�
 
 | 服务 | 模型 | 权重路径 | 端口 | 协议 | 消费方（本项目） |
 |---|---|---|---|---|---|
-| **StartLux 决策层**（v1.1 引擎 `startlux-decide`） | `StartLux-Decision-v1.1-27B-AutoThink`（Q8_0 28.6 GB + mmproj 0.93 GB） | `${MODELS_ROOT}/StartLux-Decision-v1.1-27B-AutoThink-GGUF/`（权重）+ `${MODELS_ROOT}/StartLux-Decision-v1.1-27B-AutoThink/`（tokenizer/config 副仓） | **:8090** | `POST /v1/systemone`（TypeSafe typed decisions） | `tools/ingest-pipeline`（`models.classifier`：S1 分类 / S6 门禁） |
+| **StartLux 决策层**（v1.1 引擎 `startlux-decide`，**备选 profile，缺省不启动**） | `StartLux-Decision-v1.1-27B-AutoThink`（Q8_0 28.6 GB + mmproj 0.93 GB） | `${MODELS_ROOT}/StartLux-Decision-v1.1-27B-AutoThink-GGUF/`（权重）+ `${MODELS_ROOT}/StartLux-Decision-v1.1-27B-AutoThink/`（tokenizer/config 副仓） | **:8090** | `POST /v1/systemone`（TypeSafe typed decisions） | classifier 切 `adapter: startlux` 时使用（S1 分类 / S6 门禁）；默认不用 |
 | **StartLux llama-server**（权重推理，决策层的后端） | 同上 GGUF | 同上 | **:8081** | llama.cpp 原生（`/v1/models`、`/health`、`/props`） | 仅决策层直连，项目不直接调用 |
 | **oMLX**（生成主力） | `Jundot--Qwen3.8-27B-oQ4e-mtp`（oQ4e 4-bit，16.6 GB，Apache-2.0） | `${OMLX_MODELS_ROOT}/Jundot--Qwen3.8-27B-oQ4e-mtp/` | **:8091** | OpenAI 兼容 `/v1`（+ Anthropic `/v1/messages`） | `models.arbiter / summarizer / vision / namer`、`tools/knowledge-query`（embedding + deepsearch LLM） |
-| **oMLX d3 决策**（DecisionEngine，**按需加载，与 Qwen3.8 同池互斥**） | `vllm-sr--d3`（27B BF16，49 GB，Apache-2.0）与 `vllm-sr--d3-flash`（8.4B BF16，16.8 GB，Apache-2.0） | `${OMLX_MODELS_ROOT}/vllm-sr--d3/`、`${OMLX_MODELS_ROOT}/vllm-sr--d3-flash/` | **:8091** | `POST /v1/systemone`（TypeSafe typed decisions；**无 Box/Track**，schema 只收 noul/choice/score/text） | 备选/对照决策通道（详见 §3.7；是否接入 ingest-pipeline 待定） |
+| **oMLX d3 决策**（DecisionEngine，**按需加载，与 Qwen3.8 同池互斥**） | `vllm-sr--d3`（27B BF16，49 GB，Apache-2.0）与 `vllm-sr--d3-flash`（8.4B BF16，16.8 GB，Apache-2.0） | `${OMLX_MODELS_ROOT}/vllm-sr--d3/`、`${OMLX_MODELS_ROOT}/vllm-sr--d3-flash/` | **:8091** | `POST /v1/systemone`（TypeSafe typed decisions；**无 Box/Track**，schema 只收 noul/choice/score/text；**请求体必须带 `model` 字段**） | **默认判别通道**：`models.classifier` 用 `adapter: systemone` + `model: vllm-sr--d3-flash`（S1 分类 / S6 门禁）；详见 §3.7 与 `docs/design/decision-model-adapter-design.md` |
 | **Flash-Next**（临时高能力通道，**缺省不启动**） | `Qwen3.8-Flash-Next-MLX-Serve-iQ-MLX-4.7bpw`（125B MoE / 6B 激活，iQ-MLX 4.7bpw，100 GB 权重 + 30 GB n-gram 表） | `${MODELS_ROOT}/Qwen3.8-Flash-Next-MLX-Serve-iQ-MLX-4.7bpw/` | **:11234** | OpenAI 兼容 `/v1`（+ Anthropic `/v1/messages`） | 偶发长文档/复杂 agent 任务（手动临时启动，非默认链路） |
 | MinerU 转换器 | MinerU 4.0.12 / Python 3.14.3 | CLI：`tools/ingest-pipeline/vendor/mineru-venv/bin/mineru（repo 内 venv，`MINERU_CLI` 默认值）`（用 `MINERU_CLI` 传给管线）；公共 home：`${KMS_SHARED_ROOT}/mineru-home`（`MINERU_HOME`）；解析输出：`${KMS_SHARED_ROOT}/mineru-output/` | —（CLI） | `mineru` CLI | `engines.converter`（S2） |
 
@@ -122,6 +122,29 @@ curl -s http://127.0.0.1:8090/v1/systemone \
   `mix`（0–1）、`return_details` / `return_thought`；缺省值见带鉴权的 `/health` 的 `defaults`。
 - 错误：缺/错 token 401；非法字段或模型拒绝的请求 422；并发超限 429；引擎失败 502。
 - `:8081` 是 llama-server 权重后端，只供 `:8090` 调用；直接问它拿不到概率化决策。
+
+**oMLX d3-flash（默认判别通道，`:8091` `/v1/systemone`）**
+
+与 StartLux 同协议，但请求体**必须带 `model`**（oMLX `SystemOneRequest.model` 必填）：
+
+```bash
+curl -s http://127.0.0.1:8091/v1/systemone \
+  -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
+  -d '{
+    "model": "vllm-sr--d3-flash",
+    "state": {"ticket": "the status page shows an error after the latest update."},
+    "questions": {
+      "team":   {"type": "choice", "instructions": "Which team should handle this ticket?",
+                 "criteria": {"accounts": "invoices, orders, subscriptions",
+                              "logistics": "delivery and fulfillment",
+                              "technical": "app, login, account issues"}},
+      "urgent": {"type": "noul", "instructions": "Must this be answered today?"}
+    }
+  }'
+```
+
+响应结构与 StartLux 一致（`answers.<q>.{choice|noul, confidence, probabilities}`）。
+`d3` 27B 调用方式相同，只把 `model` 换为 `vllm-sr--d3`（与 Qwen3.8 同池互斥）。
 
 非模型但同机常驻（Docker，供其他子系统用，本项目不直接依赖）：Milvus `:19530`、Postgres `:5432`、
 Redis `:6379`、Neo4j `:7474`、MinIO `:9000`、sandbox provisioner `:8002`。
@@ -333,12 +356,15 @@ curl -s http://127.0.0.1:11234/v1/chat/completions -H 'Content-Type: application
 
 ## 5. 局域网访问与 token 鉴权
 
-oMLX（:8091）与 StartLux 决策（:8090）默认绑 `127.0.0.1`；**当前脚本改为绑 `0.0.0.0` 并启用
-token 鉴权**，供局域网内其他机器调用。`llama-server`（:8081，权重后端）永远只绑 `127.0.0.1`，
-不对外。
+oMLX（:8091）与 StartLux 决策（:8090）的脚本**默认绑 `0.0.0.0` 并启用 token 鉴权**，
+供局域网内其他机器调用（可用 `OMLX_BIND_HOST=127.0.0.1` / `STARTLUX_BIND_HOST=127.0.0.1`
+改为只回本机）。本机局域网 IP 为 `192.168.31.253`（`en1`；脚本状态行里若显示
+`192.168.31.216` 是旧值，以 `ipconfig getifaddr en1` 为准）。`llama-server`（:8081，权重后端）
+永远只绑 `127.0.0.1`，不对外。
 
-- **Token 文件**：`${LLM_SERVERS_ROOT}/.llm-token`（mode 600，单行）。同一 token 既是
-  oMLX 的 `OMLX_API_KEY`，也直接作为 StartLux 的 `--api-keys-file`。
+- **Token 文件**：`${LLM_SERVERS_ROOT}/.llm-token`（mode 600，单行）——当前值即局域网调用的
+  Bearer token，不在此文档记录明文。同一 token 既是 oMLX 的 `OMLX_API_KEY`，也作为
+  StartLux 的 `--api-keys-file`。局域网客户端把 `127.0.0.1` 换成 `192.168.31.253` 即可。
 - **oMLX 规则**：非回环绑定**强制**要求 API key，否则拒绝启动。
   设了 key 之后**回环请求也必须带 key**（无回环豁免）；`/health` 无鉴权可用。
 - **StartLux 规则**：`--api-keys-file` 生效后，除 `/health` 外所有路由都要
@@ -356,19 +382,23 @@ token 鉴权**，供局域网内其他机器调用。`llama-server`（:8081，�
 token 文件路径可用 `NOP_LLM_TOKEN_FILE` 覆盖（默认 `${LLM_SERVERS_ROOT}/.llm-token`）；
 指向不存在或不可读的路径等价于关闭文件回退（测试用它隔离本机 token）。
 
-已接入：`ingest-pipeline` 的 openai-compat 与 startlux provider、`knowledge-query` 的
-embedding 与 deepsearch LLM。
+已接入：`ingest-pipeline` 的 openai-compat、startlux 与 systemone provider（`systemone`
+为 oMLX 决策端点注入 `model` 字段）、`knowledge-query` 的 embedding 与 deepsearch LLM。
 
 ### 5.2 验证
 
 ```bash
-TOKEN=$(cat ${LLM_SERVERS_ROOT}/.llm-token)
+TOKEN=$(cat ${LLM_SERVERS_ROOT}/.llm-token)   # 本机/局域网共用，勿在文档或配置里写明文
 curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:8091/v1/models              # 401（无 key）
 curl -s -o /dev/null -w '%{http_code}\n' -H "Authorization: Bearer $TOKEN" \
-  http://<lan-ip>:8091/v1/models                                                      # 200（局域网 + key）
-curl -s http://<lan-ip>:8091/health                                                   # 200（无鉴权）
-curl -s -o /dev/null -w '%{http_code}\n' http://<lan-ip>:8090/v1/systemone            # 401
-# 200 + typed answers：请求体与响应结构见 §2.1（把 127.0.0.1 换成局域网 IP）
+  http://192.168.31.253:8091/v1/models                                                # 200（局域网 + key）
+curl -s http://192.168.31.253:8091/health                                             # 200（无鉴权）
+# 默认判别（d3-flash）：局域网 typed decision，请求体见 §2.1（带 model 字段）
+curl -s -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
+  http://192.168.31.253:8091/v1/systemone \
+  -d '{"model":"vllm-sr--d3-flash","state":"x","questions":{"q":{"type":"noul","instructions":"ok?"}}}'
+# 备选 StartLux（仅在 startlux 启动后）：局域网 401（无 key），带 key 返回 typed answers
+curl -s -o /dev/null -w '%{http_code}\n' http://192.168.31.253:8090/v1/systemone      # 401
 ```
 
 > knowledge-query 服务（:8120）有独立的 `auth-token`，写在运行时生成的临时 config
