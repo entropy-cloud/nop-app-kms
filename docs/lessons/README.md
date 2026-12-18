@@ -9,6 +9,7 @@ Recommended filenames:
 - `01-requirement-source-was-not-implementation-ready.md`
 - `02-prototype-fidelity-did-not-cover-business-rules.md`
 - `03-plan-closure-claimed-too-early.md`
+- `04-plan-delivery-receipt-gotchas-recurring-across-closures.md`
 
 When a bug, retrospective, or audit reveals a repeatable pattern, consider promoting it into `docs/lessons/`.
 
