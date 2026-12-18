@@ -11,6 +11,7 @@ Use this directory for research, design tradeoffs, comparisons, and conclusions 
 
 ## Reviews
 
+- [PDF OCR 识别方案调研报告](2026-12-07-1411-pdf-ocr-solution-research.md) — PaddleOCR-VL-1.8 / PP-OCRv6 / MinerU / 云端与开源方案比较；repo + KMS source PDF 扫描；本地 OCR 实验、准确率、环境版本漂移与 KMS S2 集成选型。附加卡组织官方 PDF 参考库见 [`docs/references/card-networks/README.md`](../references/card-networks/README.md)。
 - [WI5 measured superiority verdict — nop-wiki skill vs openwiki](2026-11-29-1100-wiki-skill-parity-measured-verdict.md) — 十维可证伪评分卡：openwiki 源码 file:line 基线 + 十条真实 CLI 场景（含退出码与实测值）；结果 surpass 3 / tie 7 / lose 0；明确声明 openwiki 未本地实跑。
 - [nop-wiki Skill 与 openwiki / 其他 Wiki Agent 的对比判定](2026-11-29-1200-nop-wiki-skill-vs-openwiki-and-field.md) — 与 LangGraph/DeepAgents 版 openwiki 及 karpathy/sage/llm_wiki/SAG/CodeWiki 的逐项对比；结论为当前 skill 编排层面不能超过，证据保真与治理层面领先，并给出 8 项升级清单。
 - [AI 自动生成 Wiki 系统与 KMS Wiki 生成层设计（深度分析）](2026-11-28-1000-wiki-generation-deep-analysis.md) — 两条生成范型（代码百科 / 文档编译）逐项核验；重新分析 `~/app/nop-entropy/deepwiki` 的正确性与时效性并给出吸收/删除判定；含 KMS wiki 生成层设计提案与待确认决策。

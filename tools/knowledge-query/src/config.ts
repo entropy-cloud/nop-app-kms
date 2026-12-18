@@ -432,7 +432,7 @@ export function resolvePath(p: string, base: string = REPO_ROOT): string {
 }
 
 const UPSTREAM_TOKEN_ENVS = ['NOP_LLM_TOKEN', 'OMLX_API_KEY', 'DS_LLM_API_KEY'];
-const UPSTREAM_TOKEN_FILE = '/Volumes/data/llm-servers/.llm-token';
+const UPSTREAM_TOKEN_FILE = '/Volumes/data2/llm-servers/.llm-token';
 
 // Same-machine callers of the local model services must send the shared token too: those
 // services bind to the LAN with API-key auth on (see docs/guides/local-model-deployment.md)

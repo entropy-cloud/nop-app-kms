@@ -58,10 +58,10 @@ https://www.ibm.com/docs/en/SS6SG3_6.5/pdf/lrmvs.pdf
 
 | 组件 | 实际路径 / 端点 | 状态 |
 | --- | --- | --- |
-| oMLX（生成 + 嵌入） | `/Volumes/data/llm-servers/bin/omlx`；`http://127.0.0.1:8091/v1` | 已启动；`Qwen3-Embedding-0.6B` 实测 1024 维 |
-| StartLux 决策 | `/Volumes/data/llm-servers/bin/startlux`；`http://127.0.0.1:8090/v1/systemone` | 已启动；`StartLux-Decision-v1.1-27B-AutoThink` |
+| oMLX（生成 + 嵌入） | `/Volumes/data2/llm-servers/bin/omlx`；`http://127.0.0.1:8091/v1` | 已启动；`Qwen3-Embedding-0.6B` 实测 1024 维 |
+| StartLux 决策 | `/Volumes/data2/llm-servers/bin/startlux`；`http://127.0.0.1:8090/v1/systemone` | 已启动；`StartLux-Decision-v1.1-27B-AutoThink` |
 | MinerU CLI | `/Volumes/data/workspace/card-knowledge-base/_tmp/mineru-venv/bin/mineru`（4.0.12） | 已启动本地 parse server（`managed` 档） |
-| Token | `/Volumes/data/llm-servers/.llm-token` | kms 的 `src/config.ts` 自动读取 |
+| Token | `/Volumes/data2/llm-servers/.llm-token` | kms 的 `src/config.ts` 自动读取 |
 | MinerU 公共存储 | `/Volumes/data/kms-shared/mineru-home`（`MINERU_HOME`）、`/Volumes/data/kms-shared/mineru-output`（解析输出） | 全部在外置盘公共位置；`models` 软链到 `~/.mineru/models` |
 
 因此本文同时给出两轮实测：
@@ -671,9 +671,9 @@ Java 版必须实现的功能集合 = canonical 8 操作 + DTO 可选结构属�
   mineru-home/                                    # MINERU_HOME（doclib.db / logs / config）
   mineru-output/cobol65-p20-100-full              # 真实 MinerU 解析产物（188 KB）
   kms-ingest-test/cobol65-p20-100/                # 真实 S0–S5 管线工作目录（--target 只改 id，目录名取输入文件 stem）
-/Volumes/data/llm-servers/bin/{omlx,startlux,llmctl}   # 服务控制脚本
-/Volumes/data/omlx-models/Qwen3-Embedding-0.6B/       # 真实嵌入模型
-/Volumes/data/llm-servers/.llm-token                  # 两个服务共用 token
+/Volumes/data2/llm-servers/bin/{omlx,startlux,llmctl}   # 服务控制脚本
+/Volumes/data2/omlx-models/Qwen3-Embedding-0.6B/       # 真实嵌入模型
+/Volumes/data2/llm-servers/.llm-token                  # 两个服务共用 token
 ```
 
 完整公共工具位置清单（含 StartLux / llama.cpp / Flash-Next / oMLX 权重路径）已写入

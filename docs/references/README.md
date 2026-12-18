@@ -13,6 +13,10 @@ This directory holds stable lookup material on external knowledge-base projects 
 | `enterprise-kb.md` | OpenKB, cabinet, arkon | Multi-library access control, MCP-first consumption, operator surfaces |
 | `jev-ecosystem.md` | jev-team-brain, kb-jev, jev-lint, jev-knowledge-base, deepdoc | Jev as evidence judge, contradiction audit, cross-library routing |
 
+## Card-Network Reference Documents
+
+Original card-network PDFs + provenance + scan checks + use restrictions: [`card-networks/README.md`](card-networks/README.md).
+
 ## How To Use These Reports
 
 Each report answers two questions: how the project is implemented, and what that means for this platform. The mapping is deliberate — a pattern is only recorded here if it can inform a storage, query, or AI-analysis seam.

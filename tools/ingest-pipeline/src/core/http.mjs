@@ -12,7 +12,7 @@ import { readFileSync } from 'node:fs';
 // loopback-only (omlx has no loopback exemption once a key is configured — server.py:363).
 // Precedence: config `api-key` -> env -> token file (NOP_LLM_TOKEN_FILE overrides the path,
 // pointing it at a non-existent path is how a test disables the fallback).
-const DEFAULT_TOKEN_FILE = '/Volumes/data/llm-servers/.llm-token';
+const DEFAULT_TOKEN_FILE = '/Volumes/data2/llm-servers/.llm-token';
 const TOKEN_ENVS = ['NOP_LLM_TOKEN', 'OMLX_API_KEY', 'STARTLUX_API_KEY'];
 
 // The token file fallback is implicit, so it is only ever handed to this machine's own
