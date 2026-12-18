@@ -69,6 +69,9 @@ import { synthesizeMessages } from './deepsearch/prompts.ts';
 import { evaluateRanking, answerAnchorCoverage, type RankedItem } from './metrics.ts';
 import { buildOpenApiDocument } from './openapi.ts';
 import { bearerFrom, corsHeadersFor, RateLimiter } from './auth.ts';
+import { getRequestListener } from '@hono/node-server';
+import { projectAllowed } from './access.ts';
+import type { RegistryDb } from './registry-db.ts';
 import { createMcpHandler } from './mcp.ts';
 import { PACKAGE_ROOT } from './config.ts';
 import {
@@ -157,6 +160,12 @@ export class ServiceState {
   declare authedIdentity: string | null;
   declare authedScopes: string[];
   declare authedDepartments: string[];
+  /** project allowlist of the CURRENT token; empty = unrestricted */
+  declare authedProjects: string[];
+  /** SQLite project/token registry; null when server.registry-db is not configured */
+  declare registryDb: RegistryDb | null;
+  /** Hono admin sub-app mounted at /admin/api/*; null when the registry is off */
+  declare adminApp: any;
   /** injectable WI7 decision provider; absent -> deterministic fallback */
   declare routeDecider?: DecisionProvider | null;
 
@@ -227,6 +236,9 @@ export class ServiceState {
     this.authedIdentity = null;
     this.authedScopes = [];
     this.authedDepartments = [];
+    this.authedProjects = [];
+    this.registryDb = null;
+    this.adminApp = null;
     this.routeDecider = null;
   }
 
@@ -382,6 +394,14 @@ export class ServiceState {
     if (this.jobDb) {
       this.jobDb.close();
       this.jobDb = null; // idempotent close (tests close twice)
+    }
+    if (this.registryDb) {
+      try {
+        this.registryDb.close();
+      } catch {
+        /* idempotent */
+      }
+      this.registryDb = null;
     }
   }
 
@@ -1116,9 +1136,23 @@ async function serveRpc(state: any, req: any, res: any, url: URL): Promise<void>
     departments: Array.isArray(state.authedDepartments) ? state.authedDepartments : [],
   });
   const policyScopes = () => (Array.isArray(state.authedScopes) ? state.authedScopes : []);
+  // Token-level project allowlist (registry tokens only; empty = unrestricted).
+  const isProjectAllowed = (lib: LibraryRecord): boolean =>
+    projectAllowed(
+      state.authedIdentity || policyScopes().length || (state.authedProjects ?? []).length
+        ? { scopes: policyScopes(), projects: state.authedProjects ?? [] }
+        : null,
+      lib.id,
+    );
   const isVisible = (lib: LibraryRecord): boolean =>
+    isProjectAllowed(lib) &&
     checkVisibility(state.registry, lib.id, operation, policyIdentity(), policyScopes()) === 'allow';
   const enforceVisibility = (lib: LibraryRecord): void => {
+    if (!isProjectAllowed(lib))
+      throw new RpcError(
+        RPC_ERRORS.policyDenied,
+        `library '${lib.id}' is not in the token's project allowlist`,
+      );
     const verdict = checkVisibility(
       state.registry,
       lib.id,
@@ -2600,6 +2634,13 @@ export function createRequestHandler(
   return async function handler(req: any, res: any) {
     const t0 = Date.now();
     const url = new URL(req.url, 'http://localhost');
+    // Registry admin surface: a Hono sub-app served through the same node:http
+    // server (design: project-registry-and-access-design.md). Off unless the
+    // registry database is configured.
+    if (state.adminApp && url.pathname.startsWith('/admin/api/')) {
+      getRequestListener(state.adminApp.fetch)(req, res);
+      return;
+    }
     const scenarioId = String(req.headers['x-kqs-scenario'] || '');
     if (scenarioId) {
       state.noteScenario(scenarioId);
@@ -2649,6 +2690,7 @@ export function createRequestHandler(
     state.authedIdentity = null;
     state.authedScopes = [];
     state.authedDepartments = [];
+    state.authedProjects = [];
     // Pre-dispatch 401/403 bypass serveRpc, so they emit their own single completion
     // event with the stable auth error code (never the message or the token).
     const emitAuthCompletion = (code: string): void => {
@@ -2669,7 +2711,7 @@ export function createRequestHandler(
       ? state.config.server['auth-tokens']
       : [];
     if (
-      (authToken || tokenEntries.length) &&
+      (authToken || tokenEntries.length || state.registryDb) &&
       url.pathname !== '/health' &&
       !url.pathname.startsWith('/assets')
     ) {
@@ -2683,8 +2725,21 @@ export function createRequestHandler(
         const bb = Buffer.from(b, 'utf8');
         return ab.length === bb.length && timingSafeEqual(ab, bb);
       };
-      const entry = tokenEntries.find((e: any) => constEq(String(e.token ?? ''), bearer));
-      if (!entry && !(authToken && constEq(authToken, bearer))) {
+      let entry: any = tokenEntries.find((e: any) => constEq(String(e.token ?? ''), bearer));
+      const legacyTokenOk = !!authToken && constEq(authToken, bearer);
+      // Registry-backed tokens (hashed, expiring, revocable, project-scoped) are the
+      // last source; an expired/revoked token resolves to null and stays a 401.
+      if (!entry && !legacyTokenOk && state.registryDb) {
+        const dbToken = await state.registryDb.resolveToken(bearer);
+        if (dbToken) {
+          entry = {
+            scopes: dbToken.scopes,
+            departments: dbToken.departments,
+            projects: dbToken.projects,
+          };
+        }
+      }
+      if (!entry && !legacyTokenOk) {
         emitAuthCompletion(RPC_ERRORS.authRequired);
         if (url.pathname.startsWith('/v1/')) {
           sendV1Error(res, 401, 'auth-required', 'missing or invalid bearer token');
@@ -2714,6 +2769,9 @@ export function createRequestHandler(
       state.authedScopes = entry ? (entry.scopes as string[]).map(String) : [];
       state.authedDepartments = entry
         ? [...(Array.isArray(entry.departments) ? entry.departments : [])].map(String)
+        : [];
+      state.authedProjects = entry
+        ? [...(Array.isArray(entry.projects) ? entry.projects : [])].map(String)
         : [];
     }
     if (

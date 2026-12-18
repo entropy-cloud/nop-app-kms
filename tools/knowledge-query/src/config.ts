@@ -190,6 +190,10 @@ export function validateConfig(config: unknown): AppConfig {
   }
   if (server['auth-token'] !== undefined && typeof server['auth-token'] !== 'string')
     fail('config.server.auth-token must be a string');
+  // Optional SQLite project/token registry (design: project-registry-and-access-design.md).
+  // Absent = feature off, current behavior unchanged.
+  if (server['registry-db'] !== undefined && typeof server['registry-db'] !== 'string')
+    fail('config.server.registry-db must be a string path');
   // WI-E1 (improvement design §8): scoped tokens. The env/single token keeps full access
   // (compat); explicit entries name their scopes.
   const SCOPES = ['search', 'deepsearch', 'graph', 'domain', 'admin'];

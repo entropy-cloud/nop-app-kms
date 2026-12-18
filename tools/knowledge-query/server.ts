@@ -15,6 +15,8 @@ import path from 'node:path';
 import { loadConfig, REPO_ROOT, PACKAGE_ROOT, resolvePath } from './src/config.ts';
 import { parseArgs, isEntrypoint, runMain } from './src/cli.ts';
 import { ServiceState, startHttpServer, createReindexJob } from './src/http.ts';
+import { RegistryDb } from './src/registry-db.ts';
+import { createAdminApi } from './src/admin-api.ts';
 import { runMcpStdio } from './src/mcp.ts';
 import { makeStderrLog, makeRotatingLog } from './src/log.ts';
 
@@ -73,6 +75,13 @@ export async function main(argv: string[] = process.argv.slice(2)) {
     : makeStderrLog('server', [apiKey]);
   const state = await ServiceState.open({ config, root, indexRoot, log });
   if (!state.store) log(`warn: index not found at ${indexRoot}/kb.sqlite — run index.ts first`);
+  // Optional SQLite project/token registry + Hono admin surface (feature off by default).
+  if (config.server['registry-db']) {
+    const registryFile = resolvePath(config.server['registry-db'], PACKAGE_ROOT);
+    state.registryDb = new RegistryDb(registryFile);
+    state.adminApp = createAdminApi({ config, registry: state.registryDb });
+    log(`registry: ${registryFile} (admin API at /admin/api/*)`);
+  }
 
   if (sub === 'serve') {
     const baselinePath = path.join(PACKAGE_ROOT, 'tests', 'fixtures', 'queries.yaml');
