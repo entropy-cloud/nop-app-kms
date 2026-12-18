@@ -304,11 +304,14 @@ test('pre-dispatch 401 emits exactly one event with the auth error code', async 
   const { base, telemetryRoot } = await fixture(t, ['  auth-token: master-tok']);
   const denied = await fetch(`${base}/r/KnowledgeQueryApi__search?q=x`);
   assert.equal(denied.status, 401);
-  // The frozen pre-dispatch response shape is not changed by telemetry instrumentation.
-  assert.match((await denied.json()).error, /bearer token/);
+  // Canonical /r/ auth failures use the nop-auth session error in the ApiResponse envelope.
+  const deniedBody: any = await denied.json();
+  assert.equal(deniedBody.status, -1);
+  assert.equal(deniedBody.code, 'nop.err.auth.session-expired');
+  assert.match(deniedBody.msg, /bearer token/);
 
   const dir = path.join(telemetryRoot, 'default');
-  const onDisk = eventLines(dir).filter((r) => r.detail?.code === 'nop.err.kq.auth.required');
+  const onDisk = eventLines(dir).filter((r) => r.detail?.code === 'nop.err.auth.session-expired');
   assert.equal(onDisk.length, 1);
   assert.equal(onDisk[0].stage, 'auth');
   assert.equal(onDisk[0].operation, 'KnowledgeQueryApi__search');
@@ -316,7 +319,7 @@ test('pre-dispatch 401 emits exactly one event with the auth error code', async 
   const ledger = await rpc(base, 'KnowledgeQueryApi__events', { limit: 1000 }, 'master-tok');
   assert.equal(ledger.status, 200);
   const viaApi = (ledger.body.data.records as any[]).filter(
-    (r) => r.detail?.code === 'nop.err.kq.auth.required',
+    (r) => r.detail?.code === 'nop.err.auth.session-expired',
   );
   assert.equal(viaApi.length, 1);
 });
@@ -334,7 +337,7 @@ test('pre-dispatch 403 emits exactly one permission-denied event', async (t) => 
   });
   assert.equal(denied.status, 403);
   const onDisk = eventLines(path.join(telemetryRoot, 'default')).filter(
-    (r) => r.detail?.code === 'nop.err.kq.auth.permission-denied',
+    (r) => r.detail?.code === 'nop.err.auth.no-permission',
   );
   assert.equal(onDisk.length, 1);
   assert.equal(onDisk[0].stage, 'auth');
@@ -342,7 +345,7 @@ test('pre-dispatch 403 emits exactly one permission-denied event', async (t) => 
   assert.equal(ledger.status, 200);
   assert.equal(
     (ledger.body.data.records as any[]).filter(
-      (r) => r.detail?.code === 'nop.err.kq.auth.permission-denied',
+      (r) => r.detail?.code === 'nop.err.auth.no-permission',
     ).length,
     1,
   );

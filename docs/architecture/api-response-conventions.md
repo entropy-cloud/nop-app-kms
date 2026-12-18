@@ -49,6 +49,14 @@ Alien to ad-hoc wrappers; match the nop-entropy `io.nop.api.core.beans.ApiRespon
 | `KnowledgeQueryApi__route` | — (new, delivered) | front-door scope decision with deterministic fallback; library-exempt, `q` only |
 | `KnowledgeQueryApi__domain` | `GET /domain/*`, `/v1/domain/*` | glossary / bilingual terms / concept map |
 | `KnowledgeQueryApi__reindex` | `POST /admin/reindex` | rebuild the disposable index |
+| `LoginApi__login` | `/r/` only (Nop canonical, public) | `principalId` + `principalSecret` -> `LoginResult` (access/refresh tokens, `expiresIn` in seconds) |
+| `LoginApi__logout` | `/r/` only (Nop canonical, public) | `accessToken` -> `null`; marks `logoutTime`/`logoutType` on the session row |
+| `LoginApi__refreshToken` | `/r/` only (Nop canonical, public) | `refreshToken` -> rotated tokens in the same session row |
+| `LoginApi__getLoginUserInfo` | `/r/` only (Nop canonical, public) | `accessToken` -> `LoginUserInfo` |
+| `NopAuthUser__findPage` / `__get` | `/r/` only (Nop canonical) | admin page / self-or-admin single user; beans never carry `password` or `salt` |
+| `NopAuthUser__save` / `__update` / `__delete` | `/r/` only (Nop canonical) | admin CRUD; `update` rejects `password`/`salt`, `delete` is logical and returns boolean |
+| `NopAuthUser__changeSelfPassword` / `__resetUserPassword` | `/r/` only (Nop canonical) | self-service (keeps the current session) / admin reset (clears all sessions) |
+| `NopAuthUserRole__save` / `__delete` | `/r/` only (Nop canonical) | admin role grants (`userId`, `roleId`); the `admin` role grants the `admin` scope |
 | `KnowledgeWikiApi__pages` | — (new, delivered) | library-scoped published wiki pages only: `library`, optional `target`; `{library,pages[],total}` |
 | `KnowledgeWikiApi__page` | — (new, delivered) | one published wiki page by `key` or `target`+`page`; explicit `not-found` / `unpublished` reasons |
 | `KnowledgeWikiApi__wikiStatus` | — (new, delivered) | published wiki status: `pageCount`, `trustDistribution`, `compileKey`, `sourceKernel`, per-target detail |
@@ -178,13 +186,29 @@ Codes follow nop's `nop.err.[module].[subdomain].[error]` convention with dot se
 | `nop.err.kq.search.invalid-parameter` | bad `q` / `limit` / filter / override key / unknown `library` id (carries `errors.param=library`) |
 | `nop.err.kq.search.invalid-selection` | unknown field in `@selection` |
 | `nop.err.kq.index.not-ready` | index missing or inconsistent with the corpus |
-| `nop.err.kq.auth.required` / `nop.err.kq.auth.permission-denied` | bearer token missing / scope check failed |
+| `nop.err.kq.auth.required` / `nop.err.kq.auth.permission-denied` | `/v1` and legacy faces only: bearer token missing / scope check failed (the canonical `/r/` face uses the `nop.err.auth.*` codes below) |
 | `nop.err.kq.doc.not-found` | chapter / document absent |
 | `nop.err.kq.analysis.llm-unavailable` | analysis provider unreachable and no deterministic fallback |
 | `nop.err.kq.internal` | unexpected defect (only case eligible for HTTP 500) |
 | `nop.err.kq.policy.denied` | policy filter denied the operation |
 | `nop.err.kq.policy.approval-required` | operation requires a recorded agent ruling before execution |
 | `nop.err.kq.route.multi-library` | question spans more than one subdomain; federated answering is deferred |
+| `nop.err.auth.login-with-unknown-user` | login id does not exist (a dummy BCrypt verification still runs) |
+| `nop.err.auth.login-check-fail` | password mismatch |
+| `nop.err.auth.login-check-fail-too-many-times` | five failures inside the fixed lockout window |
+| `nop.err.auth.user-not-allow-login` | user disabled, logically deleted or expired |
+| `nop.err.auth.invalid-login-request` | missing principal fields or an unsupported `loginType` |
+| `nop.err.auth.password-length-too-short` | password shorter than 8 characters |
+| `nop.err.auth.password-not-match` | `changeSelfPassword` old password mismatch |
+| `nop.err.auth.session-expired` | missing/invalid/expired/logged-out session, or the session user is no longer allowed |
+| `nop.err.auth.no-permission` | scope check or self/admin check failed |
+| `nop.err.kq.user-not-found` | `NopAuthUser` operation names a missing user (KMS canonical extension) |
+| `nop.err.kq.registry.not-configured` | accounts operation while `server.registry-db` is unset (KMS canonical extension) |
+
+The `nop.err.kq.*` codes are **KMS canonical extensions**, not adapter codes: nop-auth defines
+no equivalent for retrieval, policy, routing or registry availability, so they stay part of the
+canonical contract. The accounts codes are nop-auth's own (`NopAuthErrors`, `AuthCoreErrors`,
+`AuthApiErrors`); a Java server registers them as the same `ErrorCode` constants.
 
 The three policy/route codes are part of the visibility and routing extension owned by
 `docs/design/kms-improvement-design.md`; both policy codes map to HTTP 403 and the route code to

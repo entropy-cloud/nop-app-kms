@@ -1,108 +1,296 @@
-// src/registry-db.ts — SQLite-backed project/user/token registry.
-// (design: docs/design/project-registry-and-access-design.md)
+// src/registry-db.ts — SQLite-backed accounts registry mirroring nop-auth.
+// (design: docs/design/project-registry-and-access-design.md §Registry Database)
 //
-// Storage is the built-in node:sqlite DatabaseSync; queries go through Drizzle's
-// sqlite-proxy dialect over that single connection (no native addon). The proxy
-// driver is asynchronous, so the repository methods are async. Tokens are stored
-// as SHA-256 hashes only: the plaintext is returned once at mint time. A token is
-// valid only while not revoked and not expired.
+// Storage is the built-in node:sqlite DatabaseSync; standard CRUD goes through
+// Drizzle's sqlite-proxy dialect over that single connection (no native addon), while
+// the atomic/windowed login-attempt upsert and the dynamic QueryBean-subset paging use
+// prepared SQL on the same handle. Session tokens are stored as SHA-256 hashes only:
+// the plaintext is returned once by LoginApi__login. Entity/column names, physical
+// table names and error codes mirror nop-auth so a Java server can open the same file.
 
 import { DatabaseSync } from 'node:sqlite';
-import { createHash, randomBytes, randomUUID } from 'node:crypto';
-import { mkdirSync } from 'node:fs';
+import { createHash, randomUUID } from 'node:crypto';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { and, eq, isNull } from 'drizzle-orm';
+import { and, eq, isNull, ne } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/sqlite-proxy';
-import { apiTokens, projects, tokenProjects, users } from './registry-schema.ts';
+import {
+  nopAuthDept,
+  nopAuthLoginAttempt,
+  nopAuthRole,
+  nopAuthSession,
+  nopAuthUser,
+  nopAuthUserRole,
+} from './registry-schema.ts';
 
-export const TOKEN_PREFIX = 'kms_';
+export type NopAuthUserRow = typeof nopAuthUser.$inferSelect;
+export type NopAuthRoleRow = typeof nopAuthRole.$inferSelect;
+export type NopAuthUserRoleRow = typeof nopAuthUserRole.$inferSelect;
+export type NopAuthDeptRow = typeof nopAuthDept.$inferSelect;
+export type NopAuthSessionRow = typeof nopAuthSession.$inferSelect;
+export type NopAuthLoginAttemptRow = typeof nopAuthLoginAttempt.$inferSelect;
 
-export interface RegistryToken {
-  id: string;
-  identity: string;
-  scopes: string[];
-  departments: string[];
-  /** project allowlist; empty = no token-level restriction */
-  projects: string[];
-  expiresAt: number | null;
+/** A business failure carrying a nop error code; the /r/ boundary maps it to ApiResponse. */
+export class RegistryError extends Error {
+  readonly code: string;
+  readonly detail?: Record<string, unknown>;
+
+  constructor(code: string, message: string, detail?: Record<string, unknown>) {
+    super(message);
+    this.name = 'RegistryError';
+    this.code = code;
+    this.detail = detail;
+  }
 }
 
-export interface MintTokenInput {
-  label?: string;
-  owner?: string;
-  scopes?: string[];
-  departments?: string[];
-  projects?: string[];
-  /** absolute epoch ms; wins over ttlSeconds */
-  expiresAt?: number | null;
-  ttlSeconds?: number | null;
-}
+/** Nop's admin role id (NopAuthConstants.ROLE_ADMIN), seeded at migration. */
+export const ADMIN_ROLE_ID = 'admin';
 
-export interface ProjectInput {
-  id: string;
-  name?: string;
-  description?: string;
-  root: string;
-  corpusPath?: string;
-  indexPath?: string;
-  telemetryPath?: string;
-  profile?: string;
-  accessDefault?: string;
-}
+/** Legacy registry tables replaced by the NopAuth shape (design §Migration). */
+const LEGACY_TABLES = ['projects', 'users', 'api_tokens', 'token_projects'] as const;
 
+// Mirrors registry-schema.ts. Nop physical table/column names so a Java nop-auth
+// server can operate on the same SQLite file.
 const DDL = `
-CREATE TABLE IF NOT EXISTS projects (
-  id TEXT PRIMARY KEY,
-  name TEXT NOT NULL,
-  description TEXT,
-  root TEXT NOT NULL,
-  corpus_path TEXT NOT NULL,
-  index_path TEXT NOT NULL,
-  telemetry_path TEXT,
-  profile TEXT NOT NULL DEFAULT 'default',
-  access_default TEXT NOT NULL DEFAULT 'allow',
-  created_at INTEGER NOT NULL,
-  updated_at INTEGER NOT NULL
+CREATE TABLE IF NOT EXISTS nop_auth_user (
+  user_id TEXT PRIMARY KEY,
+  user_name TEXT NOT NULL,
+  password TEXT NOT NULL,
+  salt TEXT,
+  nick_name TEXT NOT NULL,
+  dept_id TEXT,
+  tenant_id TEXT NOT NULL DEFAULT '0',
+  open_id TEXT NOT NULL,
+  user_type INTEGER NOT NULL DEFAULT 0,
+  gender INTEGER NOT NULL DEFAULT 0,
+  status INTEGER NOT NULL DEFAULT 1,
+  email TEXT,
+  phone TEXT,
+  expire_at INTEGER,
+  pwd_update_time INTEGER,
+  del_flag INTEGER NOT NULL DEFAULT 0,
+  version INTEGER NOT NULL DEFAULT 0,
+  created_by TEXT NOT NULL DEFAULT 'system',
+  create_time INTEGER NOT NULL,
+  updated_by TEXT NOT NULL DEFAULT 'system',
+  update_time INTEGER NOT NULL
 );
-CREATE TABLE IF NOT EXISTS users (
-  id TEXT PRIMARY KEY,
-  name TEXT NOT NULL,
-  departments TEXT NOT NULL DEFAULT '[]',
-  created_at INTEGER NOT NULL
+CREATE UNIQUE INDEX IF NOT EXISTS uk_nop_auth_user_name ON nop_auth_user (user_name);
+CREATE TABLE IF NOT EXISTS nop_auth_role (
+  role_id TEXT PRIMARY KEY,
+  role_name TEXT NOT NULL
 );
-CREATE TABLE IF NOT EXISTS api_tokens (
-  id TEXT PRIMARY KEY,
-  token_hash TEXT NOT NULL,
-  label TEXT,
-  owner TEXT,
-  scopes TEXT NOT NULL DEFAULT '[]',
-  departments TEXT NOT NULL DEFAULT '[]',
-  expires_at INTEGER,
-  revoked_at INTEGER,
-  created_at INTEGER NOT NULL,
-  last_used_at INTEGER
+CREATE UNIQUE INDEX IF NOT EXISTS uk_nop_auth_role_name ON nop_auth_role (role_name);
+CREATE TABLE IF NOT EXISTS nop_auth_user_role (
+  user_id TEXT NOT NULL,
+  role_id TEXT NOT NULL,
+  PRIMARY KEY (user_id, role_id)
 );
-CREATE UNIQUE INDEX IF NOT EXISTS api_tokens_token_hash_uq ON api_tokens (token_hash);
-CREATE TABLE IF NOT EXISTS token_projects (
-  token_id TEXT NOT NULL,
-  project_id TEXT NOT NULL,
-  PRIMARY KEY (token_id, project_id)
+CREATE TABLE IF NOT EXISTS nop_auth_dept (
+  dept_id TEXT PRIMARY KEY,
+  dept_name TEXT NOT NULL
 );
-CREATE INDEX IF NOT EXISTS token_projects_project_idx ON token_projects (project_id);
+CREATE TABLE IF NOT EXISTS nop_auth_session (
+  session_id TEXT PRIMARY KEY,
+  user_id TEXT NOT NULL,
+  user_name TEXT NOT NULL,
+  tenant_id TEXT NOT NULL DEFAULT '0',
+  login_addr TEXT,
+  login_device TEXT,
+  login_app TEXT,
+  login_os TEXT,
+  login_time INTEGER NOT NULL,
+  login_type INTEGER NOT NULL,
+  logout_time INTEGER,
+  logout_type INTEGER NOT NULL DEFAULT 0,
+  logout_by TEXT,
+  last_access_time INTEGER,
+  access_token TEXT,
+  refresh_token TEXT,
+  cache_data TEXT,
+  remark TEXT,
+  created_by TEXT NOT NULL,
+  create_time INTEGER NOT NULL
+);
+CREATE UNIQUE INDEX IF NOT EXISTS ix_nop_auth_session_access_token ON nop_auth_session (access_token);
+CREATE UNIQUE INDEX IF NOT EXISTS ix_nop_auth_session_refresh_token ON nop_auth_session (refresh_token);
+CREATE TABLE IF NOT EXISTS nop_auth_login_attempt (
+  attempt_key TEXT PRIMARY KEY,
+  expire_at INTEGER,
+  fail_count INTEGER NOT NULL DEFAULT 0
+);
+CREATE INDEX IF NOT EXISTS ix_nop_auth_login_attempt_expire ON nop_auth_login_attempt (expire_at);
 `;
 
 export function hashToken(plaintext: string): string {
   return createHash('sha256').update(plaintext, 'utf8').digest('hex');
 }
 
-function parseList(raw: string | null): string[] {
-  if (!raw) return [];
-  try {
-    const value = JSON.parse(raw);
-    return Array.isArray(value) ? value.map(String) : [];
-  } catch {
-    return [];
+/** Nop-style 32-char hex id (StringHelper.generateUUID strips the dashes). */
+export function generateNopId(): string {
+  return randomUUID().replace(/-/g, '');
+}
+
+/** One sanitized NopAuthUser projection for every returning path (no password/salt). */
+export function toUserBean(row: NopAuthUserRow | null | undefined): Record<string, unknown> | null {
+  if (!row) return null;
+  const { password: _password, salt: _salt, ...bean } = row;
+  return bean;
+}
+
+export interface UserPageInput {
+  limit?: unknown;
+  offset?: unknown;
+  filter?: unknown;
+  orderBy?: unknown;
+}
+
+export interface UserPage {
+  items: NopAuthUserRow[];
+  total: number;
+  offset: number;
+  limit: number;
+}
+
+// QueryBean subset: whitelisted user columns only; every value is parameterized.
+const USER_FILTER_COLUMNS: Record<string, string> = {
+  userId: 'user_id',
+  userName: 'user_name',
+  nickName: 'nick_name',
+  deptId: 'dept_id',
+  tenantId: 'tenant_id',
+  openId: 'open_id',
+  userType: 'user_type',
+  gender: 'gender',
+  status: 'status',
+  email: 'email',
+  phone: 'phone',
+  expireAt: 'expire_at',
+  pwdUpdateTime: 'pwd_update_time',
+  delFlag: 'del_flag',
+  version: 'version',
+  createdBy: 'created_by',
+  createTime: 'create_time',
+  updatedBy: 'updated_by',
+  updateTime: 'update_time',
+};
+
+const FILTER_OPERATORS: Record<string, string> = {
+  '=': '=',
+  eq: '=',
+  '!=': '<>',
+  ne: '<>',
+  '>': '>',
+  gt: '>',
+  '>=': '>=',
+  ge: '>=',
+  '<': '<',
+  lt: '<',
+  '<=': '<=',
+  le: '<=',
+  like: 'LIKE',
+};
+
+function invalidParameter(message: string, detail?: Record<string, unknown>): RegistryError {
+  return new RegistryError('nop.err.kq.search.invalid-parameter', message, detail);
+}
+
+function compileFilter(raw: unknown): { where: string; params: unknown[] } {
+  if (raw == null || raw === '') return { where: '1=1', params: [] };
+  if (typeof raw === 'string') {
+    try {
+      raw = JSON.parse(raw);
+    } catch {
+      throw invalidParameter('filter must be valid JSON');
+    }
   }
+  if (typeof raw !== 'object' || Array.isArray(raw))
+    throw invalidParameter('filter must be a condition object');
+
+  const compile = (cond: any): { where: string; params: unknown[] } => {
+    if (!cond || typeof cond !== 'object' || Array.isArray(cond))
+      throw invalidParameter('filter condition must be an object');
+    const op = String(cond.operator ?? cond.op ?? 'eq');
+    const combinator = op.toLowerCase();
+    if (combinator === 'and' || combinator === 'or') {
+      const children = Array.isArray(cond.conditions) ? cond.conditions : null;
+      if (!children || !children.length)
+        throw invalidParameter(`${combinator} requires a non-empty conditions array`);
+      const parts = children.map(compile);
+      return {
+        where: `(${parts.map((p: { where: string }) => p.where).join(` ${combinator.toUpperCase()} `)})`,
+        params: parts.flatMap((p: { params: unknown[] }) => p.params),
+      };
+    }
+    const fieldName = String(cond.name ?? cond.field ?? '');
+    const column = USER_FILTER_COLUMNS[fieldName];
+    if (!column)
+      throw invalidParameter(`unsupported user filter field: ${fieldName || '(missing)'}`, {
+        param: fieldName || 'field',
+      });
+    if (op === 'in') {
+      const values = Array.isArray(cond.value) ? cond.value : [cond.value];
+      if (!values.length) throw invalidParameter(`in filter on ${fieldName} needs values`);
+      return {
+        where: `${column} IN (${values.map(() => '?').join(',')})`,
+        params: values,
+      };
+    }
+    const sqlOp = FILTER_OPERATORS[op];
+    if (!sqlOp) throw invalidParameter(`unsupported filter operator: ${op}`, { param: 'operator' });
+    return { where: `${column} ${sqlOp} ?`, params: [cond.value ?? null] };
+  };
+  return compile(raw);
+}
+
+function compileOrderBy(raw: unknown): string {
+  const items: Array<{ field: string; dir: 'ASC' | 'DESC' }> = [];
+  const push = (entry: any) => {
+    if (typeof entry === 'string') {
+      for (const part of entry.split(',')) {
+        const [field, dir] = part.trim().split(/\s+/);
+        if (field) items.push({ field, dir: /^desc$/i.test(dir ?? '') ? 'DESC' : 'ASC' });
+      }
+      return;
+    }
+    if (entry && typeof entry === 'object') {
+      const field = String(entry.name ?? entry.field ?? '');
+      const dir =
+        entry.desc === true ||
+        entry.asc === false ||
+        /^desc$/i.test(String(entry.order ?? entry.dir ?? ''))
+          ? 'DESC'
+          : 'ASC';
+      if (field) items.push({ field, dir });
+    }
+  };
+  if (Array.isArray(raw)) raw.forEach(push);
+  else if (raw != null && raw !== '') push(raw);
+  if (!items.length) return 'user_name ASC, user_id ASC';
+  return (
+    items
+      .map(({ field, dir }) => {
+        const column = USER_FILTER_COLUMNS[field];
+        if (!column) throw invalidParameter(`unsupported user orderBy field: ${field}`, { param: 'orderBy' });
+        return `${column} ${dir}`;
+      })
+      .join(', ') + ', user_id ASC'
+  );
+}
+
+function positiveInt(raw: unknown, fallback: number, max: number, name: string): number {
+  if (raw === undefined || raw === null || raw === '') return fallback;
+  const n = Number(raw);
+  if (!Number.isInteger(n) || n < 0 || n > max)
+    throw invalidParameter(`${name} must be an integer 0-${max}`, { param: name });
+  return n;
+}
+
+export interface SessionTokenPatch {
+  accessToken?: string | null;
+  refreshToken?: string | null;
+  cacheData?: string | null;
+  lastAccessTime?: number | null;
 }
 
 export class RegistryDb {
@@ -115,7 +303,14 @@ export class RegistryDb {
     mkdirSync(path.dirname(file), { recursive: true });
     this.handle = new DatabaseSync(file);
     this.handle.exec('PRAGMA journal_mode = WAL;');
+    // The old project/user/token registry is replaced by the NopAuth shape. Export it
+    // first (the documented rollback is a JSON re-import), then create the Nop tables
+    // and only then drop the legacy ones.
+    const legacy = this.legacyTables();
+    if (legacy.length) this.exportLegacyTables(legacy);
     this.handle.exec(DDL);
+    this.seed();
+    for (const table of legacy) this.handle.exec(`DROP TABLE "${table}"`);
     // sqlite-proxy returns rows as value arrays, exactly what Drizzle maps back to
     // typed objects. A missing `get` row is reported as null so Drizzle yields undefined.
     this.db = drizzle((sql, params, method) => {
@@ -134,200 +329,290 @@ export class RegistryDb {
     });
   }
 
+  private legacyTables(): string[] {
+    const rows = this.handle
+      .prepare(
+        `SELECT name FROM sqlite_master WHERE type = 'table' AND name IN (${LEGACY_TABLES.map(() => '?').join(',')})`,
+      )
+      .all(...LEGACY_TABLES) as Array<{ name: string }>;
+    return rows.map((r) => r.name);
+  }
+
+  private exportLegacyTables(tables: string[]): void {
+    const snapshot: Record<string, unknown[]> = {};
+    for (const table of tables) {
+      snapshot[table] = this.handle.prepare(`SELECT * FROM "${table}"`).all();
+    }
+    writeFileSync(
+      `${this.file}.pre-nop-backup.json`,
+      `${JSON.stringify({ version: 1, exportedAt: new Date().toISOString(), tables: snapshot }, null, 2)}\n`,
+    );
+  }
+
+  private seed(): void {
+    this.handle
+      .prepare('INSERT OR IGNORE INTO nop_auth_role (role_id, role_name) VALUES (?, ?)')
+      .run(ADMIN_ROLE_ID, ADMIN_ROLE_ID);
+  }
+
   close(): void {
     this.handle.close();
   }
 
-  // ---- projects ----
+  // ---- NopAuthUser ----
 
-  async upsertProject(input: ProjectInput): Promise<Record<string, unknown>> {
-    if (!input.id || !/^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(input.id))
-      throw new Error('project id must match [A-Za-z0-9][A-Za-z0-9._-]*');
-    if (!input.root || !input.root.trim()) throw new Error('project root is required');
-    const root = input.root.replace(/\/+$/, '');
-    const now = Date.now();
-    const row = {
-      id: input.id,
-      name: input.name ?? input.id,
-      description: input.description ?? null,
-      root,
-      corpusPath: input.corpusPath ?? path.join(root, 'corpus'),
-      indexPath: input.indexPath ?? path.join(root, 'index', 'kb.sqlite'),
-      telemetryPath: input.telemetryPath ?? path.join(root, 'telemetry'),
-      profile: input.profile ?? 'default',
-      accessDefault: input.accessDefault ?? 'allow',
-      createdAt: now,
-      updatedAt: now,
-    };
-    await this.db
-      .insert(projects)
-      .values(row)
-      .onConflictDoUpdate({
-        target: projects.id,
-        set: {
-          name: row.name,
-          description: row.description,
-          root: row.root,
-          corpusPath: row.corpusPath,
-          indexPath: row.indexPath,
-          telemetryPath: row.telemetryPath,
-          profile: row.profile,
-          accessDefault: row.accessDefault,
-          updatedAt: now,
-        },
-      });
-    return (await this.getProject(row.id)) as Record<string, unknown>;
+  async getUser(userId: string): Promise<NopAuthUserRow | null> {
+    return (
+      (await this.db.select().from(nopAuthUser).where(eq(nopAuthUser.userId, userId)).get()) ?? null
+    );
   }
 
-  async getProject(id: string): Promise<Record<string, unknown> | null> {
-    const row = await this.db.select().from(projects).where(eq(projects.id, id)).get();
-    return (row as Record<string, unknown> | undefined) ?? null;
+  async getUserByUserName(userName: string): Promise<NopAuthUserRow | null> {
+    return (
+      (await this.db
+        .select()
+        .from(nopAuthUser)
+        .where(eq(nopAuthUser.userName, userName))
+        .get()) ?? null
+    );
   }
 
-  async listProjects(): Promise<Array<Record<string, unknown>>> {
-    return (await this.db.select().from(projects).all());
+  async findUserPage(input: UserPageInput = {}): Promise<UserPage> {
+    const limit = positiveInt(input.limit, 10, 500, 'limit');
+    const offset = positiveInt(input.offset, 0, Number.MAX_SAFE_INTEGER, 'offset');
+    const { where, params } = compileFilter(input.filter);
+    const total = Number(
+      (
+        this.handle
+          .prepare(`SELECT count(*) AS n FROM nop_auth_user WHERE del_flag = 0 AND ${where}`)
+          .get(...(params as any[])) as { n: number }
+      ).n,
+    );
+    const rows = this.handle
+      .prepare(
+        `SELECT * FROM nop_auth_user WHERE del_flag = 0 AND ${where} ORDER BY ${compileOrderBy(input.orderBy)} LIMIT ? OFFSET ?`,
+      )
+      .all(...(params as any[]), limit, offset) as any[];
+    return { items: rows.map(userFromSqlite), total, offset, limit };
   }
 
-  // ---- users ----
-
-  async createUser(input: {
-    id: string;
-    name?: string;
-    departments?: string[];
-  }): Promise<Record<string, unknown>> {
-    if (!input.id || input.id !== input.id.trim()) throw new Error('user id is required');
-    const row = {
-      id: input.id,
-      name: input.name ?? input.id,
-      departments: JSON.stringify((input.departments ?? []).map(String)),
-      createdAt: Date.now(),
-    };
-    await this.db
-      .insert(users)
-      .values(row)
-      .onConflictDoUpdate({ target: users.id, set: { name: row.name, departments: row.departments } });
-    return { ...row, departments: input.departments ?? [] };
-  }
-
-  async listUsers(): Promise<Array<Record<string, unknown>>> {
-    const rows = await this.db.select().from(users).all();
-    return rows.map((u: any) => ({ ...u, departments: parseList(u.departments) }));
-  }
-
-  // ---- tokens ----
-
-  async mintToken(
-    input: MintTokenInput = {},
-  ): Promise<{ id: string; token: string; expiresAt: number | null }> {
-    const plaintext = `${TOKEN_PREFIX}${randomBytes(24).toString('base64url')}`;
-    const now = Date.now();
-    const expiresAt =
-      input.expiresAt ?? (input.ttlSeconds ? now + input.ttlSeconds * 1000 : null);
-    const id = `tok_${randomUUID().replace(/-/g, '').slice(0, 16)}`;
-    await this.db.insert(apiTokens).values({
-      id,
-      tokenHash: hashToken(plaintext),
-      label: input.label ?? null,
-      owner: input.owner ?? null,
-      scopes: JSON.stringify((input.scopes ?? []).map(String)),
-      departments: JSON.stringify((input.departments ?? []).map(String)),
-      expiresAt,
-      revokedAt: null,
-      createdAt: now,
-      lastUsedAt: null,
-    });
-    for (const projectId of (input.projects ?? []).map(String)) {
-      await this.db.insert(tokenProjects).values({ tokenId: id, projectId });
+  async insertUser(row: NopAuthUserRow): Promise<NopAuthUserRow> {
+    try {
+      await this.db.insert(nopAuthUser).values(row);
+    } catch (e) {
+      throw mapUserConstraint(e, row.userName);
     }
-    return { id, token: plaintext, expiresAt };
+    return row;
   }
 
-  async revokeToken(id: string): Promise<boolean> {
-    if (!(await this.getTokenMeta(id))) return false;
-    await this.db.update(apiTokens).set({ revokedAt: Date.now() }).where(eq(apiTokens.id, id));
+  async updateUser(userId: string, patch: Partial<NopAuthUserRow>): Promise<boolean> {
+    if (!(await this.getUser(userId))) return false;
+    try {
+      await this.db.update(nopAuthUser).set(patch).where(eq(nopAuthUser.userId, userId));
+    } catch (e) {
+      throw mapUserConstraint(e, String(patch.userName ?? ''));
+    }
     return true;
   }
 
-  async getTokenMeta(id: string): Promise<Record<string, unknown> | null> {
-    const row = (await this.db
-      .select({
-        id: apiTokens.id,
-        label: apiTokens.label,
-        owner: apiTokens.owner,
-        scopes: apiTokens.scopes,
-        departments: apiTokens.departments,
-        expiresAt: apiTokens.expiresAt,
-        revokedAt: apiTokens.revokedAt,
-        createdAt: apiTokens.createdAt,
-        lastUsedAt: apiTokens.lastUsedAt,
-      })
-      .from(apiTokens)
-      .where(eq(apiTokens.id, id))
-      .get()) as any;
-    return row
-      ? { ...row, scopes: parseList(row.scopes), departments: parseList(row.departments) }
-      : null;
+  async deleteUser(userId: string, now = Date.now()): Promise<boolean> {
+    if (!(await this.getUser(userId))) return false;
+    await this.db
+      .update(nopAuthUser)
+      .set({ delFlag: 1, updatedBy: 'system', updateTime: now })
+      .where(eq(nopAuthUser.userId, userId));
+    return true;
   }
 
-  async listTokens(): Promise<Array<Record<string, unknown>>> {
-    const rows = await this.db
-      .select({
-        id: apiTokens.id,
-        label: apiTokens.label,
-        owner: apiTokens.owner,
-        scopes: apiTokens.scopes,
-        departments: apiTokens.departments,
-        expiresAt: apiTokens.expiresAt,
-        revokedAt: apiTokens.revokedAt,
-        createdAt: apiTokens.createdAt,
-        lastUsedAt: apiTokens.lastUsedAt,
-      })
-      .from(apiTokens)
+  // ---- NopAuthRole / NopAuthUserRole / NopAuthDept ----
+
+  async getRole(roleId: string): Promise<NopAuthRoleRow | null> {
+    return (await this.db.select().from(nopAuthRole).where(eq(nopAuthRole.roleId, roleId)).get()) ?? null;
+  }
+
+  async listRolesForUser(
+    userId: string,
+  ): Promise<Array<{ roleId: string; roleName: string }>> {
+    return this.db
+      .select({ roleId: nopAuthRole.roleId, roleName: nopAuthRole.roleName })
+      .from(nopAuthUserRole)
+      .innerJoin(nopAuthRole, eq(nopAuthRole.roleId, nopAuthUserRole.roleId))
+      .where(eq(nopAuthUserRole.userId, userId))
+      .orderBy(nopAuthRole.roleId)
       .all();
-    return rows.map((row: any) => ({
-      ...row,
-      scopes: parseList(row.scopes),
-      departments: parseList(row.departments),
-    }));
   }
 
-  async tokenProjects(tokenId: string): Promise<string[]> {
-    const rows = (await this.db
-      .select({ projectId: tokenProjects.projectId })
-      .from(tokenProjects)
-      .where(eq(tokenProjects.tokenId, tokenId))
-      .all()) as Array<{ projectId: string }>;
-    return rows.map((r) => r.projectId);
+  async listRoleIdsForUser(userId: string): Promise<string[]> {
+    return (await this.listRolesForUser(userId)).map((r) => r.roleId);
   }
+
+  async saveUserRole(userId: string, roleId: string): Promise<NopAuthUserRoleRow> {
+    await this.db.insert(nopAuthUserRole).values({ userId, roleId }).onConflictDoNothing();
+    return { userId, roleId };
+  }
+
+  async deleteUserRole(userId: string, roleId: string): Promise<boolean> {
+    const existing = await this.db
+      .select()
+      .from(nopAuthUserRole)
+      .where(and(eq(nopAuthUserRole.userId, userId), eq(nopAuthUserRole.roleId, roleId)))
+      .get();
+    if (!existing) return false;
+    await this.db
+      .delete(nopAuthUserRole)
+      .where(and(eq(nopAuthUserRole.userId, userId), eq(nopAuthUserRole.roleId, roleId)));
+    return true;
+  }
+
+  async getDept(deptId: string): Promise<NopAuthDeptRow | null> {
+    return (await this.db.select().from(nopAuthDept).where(eq(nopAuthDept.deptId, deptId)).get()) ?? null;
+  }
+
+  // ---- NopAuthSession ----
+
+  async insertSession(row: NopAuthSessionRow): Promise<NopAuthSessionRow> {
+    await this.db.insert(nopAuthSession).values(row);
+    return row;
+  }
+
+  async getSession(sessionId: string): Promise<NopAuthSessionRow | null> {
+    return (
+      (await this.db
+        .select()
+        .from(nopAuthSession)
+        .where(eq(nopAuthSession.sessionId, sessionId))
+        .get()) ?? null
+    );
+  }
+
+  async findSessionByAccessToken(tokenHash: string): Promise<NopAuthSessionRow | null> {
+    return (
+      (await this.db
+        .select()
+        .from(nopAuthSession)
+        .where(eq(nopAuthSession.accessToken, tokenHash))
+        .get()) ?? null
+    );
+  }
+
+  async findSessionByRefreshToken(tokenHash: string): Promise<NopAuthSessionRow | null> {
+    return (
+      (await this.db
+        .select()
+        .from(nopAuthSession)
+        .where(eq(nopAuthSession.refreshToken, tokenHash))
+        .get()) ?? null
+    );
+  }
+
+  async updateSession(sessionId: string, patch: SessionTokenPatch): Promise<void> {
+    await this.db.update(nopAuthSession).set(patch).where(eq(nopAuthSession.sessionId, sessionId));
+  }
+
+  async markSessionLogout(
+    sessionId: string,
+    input: { logoutTime: number; logoutType: number; logoutBy: string },
+  ): Promise<void> {
+    await this.db.update(nopAuthSession).set(input).where(eq(nopAuthSession.sessionId, sessionId));
+  }
+
+  /** Nop logout marking: rows are retained as session logs. Returns the affected count. */
+  async markUserSessionsLogout(
+    userId: string,
+    input: { logoutTime: number; logoutType: number; logoutBy: string; exceptSessionId?: string | null },
+  ): Promise<number> {
+    const condition = and(
+      eq(nopAuthSession.userId, userId),
+      isNull(nopAuthSession.logoutTime),
+      input.exceptSessionId ? ne(nopAuthSession.sessionId, input.exceptSessionId) : undefined,
+    );
+    const open = await this.db.select({ sessionId: nopAuthSession.sessionId }).from(nopAuthSession).where(condition).all();
+    if (!open.length) return 0;
+    await this.db
+      .update(nopAuthSession)
+      .set({ logoutTime: input.logoutTime, logoutType: input.logoutType, logoutBy: input.logoutBy })
+      .where(condition);
+    return open.length;
+  }
+
+  // ---- NopAuthLoginAttempt ----
 
   /**
-   * Resolve a bearer token to its access record. Unknown, revoked and expired tokens
-   * all return null (the caller maps that to 401). last_used_at is best-effort.
+   * Nop's fixed-window counter in ONE atomic upsert: expired window restarts at 1 with a
+   * fresh expireAt; otherwise the count increments and expireAt is kept.
    */
-  async resolveToken(
-    plaintext: string | null | undefined,
-    now: number = Date.now(),
-  ): Promise<RegistryToken | null> {
-    if (!plaintext) return null;
-    const row = (await this.db
-      .select()
-      .from(apiTokens)
-      .where(and(eq(apiTokens.tokenHash, hashToken(plaintext)), isNull(apiTokens.revokedAt)))
-      .get()) as any;
-    if (!row) return null;
-    if (row.expiresAt != null && Number(row.expiresAt) <= now) return null;
-    try {
-      await this.db.update(apiTokens).set({ lastUsedAt: now }).where(eq(apiTokens.id, row.id));
-    } catch {
-      /* bookkeeping only */
-    }
-    return {
-      id: String(row.id),
-      identity: row.owner || row.label || row.id,
-      scopes: parseList(row.scopes),
-      departments: parseList(row.departments),
-      projects: await this.tokenProjects(String(row.id)),
-      expiresAt: row.expiresAt == null ? null : Number(row.expiresAt),
-    };
+  async recordLoginFailure(attemptKey: string, now: number, windowMs: number): Promise<number> {
+    const freshExpireAt = now + windowMs;
+    const row = this.handle
+      .prepare(
+        `INSERT INTO nop_auth_login_attempt (attempt_key, expire_at, fail_count)
+         VALUES (?, ?, 1)
+         ON CONFLICT(attempt_key) DO UPDATE SET
+           fail_count = CASE WHEN nop_auth_login_attempt.expire_at IS NULL
+               OR nop_auth_login_attempt.expire_at <= ? THEN 1
+             ELSE nop_auth_login_attempt.fail_count + 1 END,
+           expire_at = CASE WHEN nop_auth_login_attempt.expire_at IS NULL
+               OR nop_auth_login_attempt.expire_at <= ? THEN ?
+             ELSE nop_auth_login_attempt.expire_at END
+         RETURNING fail_count`,
+      )
+      .get(attemptKey, freshExpireAt, now, now, freshExpireAt) as { fail_count: number } | undefined;
+    return Number(row?.fail_count ?? 1);
   }
+
+  async getLoginAttempt(attemptKey: string): Promise<NopAuthLoginAttemptRow | null> {
+    return (
+      (await this.db
+        .select()
+        .from(nopAuthLoginAttempt)
+        .where(eq(nopAuthLoginAttempt.attemptKey, attemptKey))
+        .get()) ?? null
+    );
+  }
+
+  async clearLoginAttempt(attemptKey: string): Promise<void> {
+    await this.db.delete(nopAuthLoginAttempt).where(eq(nopAuthLoginAttempt.attemptKey, attemptKey));
+  }
+}
+
+/** Map a raw-SQL row (physical column names) to the Drizzle-shaped user row. */
+function userFromSqlite(row: Record<string, unknown>): NopAuthUserRow {
+  const str = (v: unknown): string => String(v);
+  const opt = (v: unknown): string | null => (v == null ? null : String(v));
+  const num = (v: unknown): number => Number(v);
+  const optNum = (v: unknown): number | null => (v == null ? null : Number(v));
+  return {
+    userId: str(row.user_id),
+    userName: str(row.user_name),
+    password: str(row.password),
+    salt: opt(row.salt),
+    nickName: str(row.nick_name),
+    deptId: opt(row.dept_id),
+    tenantId: str(row.tenant_id),
+    openId: str(row.open_id),
+    userType: num(row.user_type),
+    gender: num(row.gender),
+    status: num(row.status),
+    email: opt(row.email),
+    phone: opt(row.phone),
+    expireAt: optNum(row.expire_at),
+    pwdUpdateTime: optNum(row.pwd_update_time),
+    delFlag: num(row.del_flag),
+    version: num(row.version),
+    createdBy: str(row.created_by),
+    createTime: num(row.create_time),
+    updatedBy: str(row.updated_by),
+    updateTime: num(row.update_time),
+  };
+}
+
+function mapUserConstraint(error: unknown, userName: string): unknown {
+  const messages = [
+    String((error as Error)?.message ?? error),
+    String((error as { cause?: Error })?.cause?.message ?? ''),
+  ];
+  if (messages.some((m) => /UNIQUE constraint failed: nop_auth_user\.(user_name|USER_NAME)/i.test(m))) {
+    return invalidParameter(`duplicate userName: ${userName}`, { param: 'userName' });
+  }
+  return error;
 }

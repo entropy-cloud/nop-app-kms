@@ -7,15 +7,28 @@
 # Fields:
 #   operation        full /r/ operation name
 #   status           implemented (a branch exists in src/http.ts serveRpc) | planned
+#   method           GET | POST (default POST); GET sends params as query string
 #   params           flat request body (no wrapper, no @selection)
+#   headers          extra request headers
+#   auth             none | admin | user | self (default admin); selects the fixture
+#                    session bearer, none sends no Authorization header
 #   selection        @selection string; nested braces project nested beans
 #   expectStatus     ApiResponse envelope status (0 success, -1 business failure)
 #   expectCode       expected nop code; null means the key MUST be absent
 #   expectHttpStatus transport status (default 200)
 #   expectKeys       exact keys of data (success) or of the envelope (failure)
+#   expectData       exact data value for primitive/null results (delete/logout)
 #   expectShape      exact keys at a dot path relative to the envelope body;
 #                    numeric segments index arrays, e.g. data.results.0
 #   note             documentation for pending/planned cases
+#
+# `${name}` in params is substituted with a fixture session token: adminAccessToken,
+# userAccessToken, refreshToken, logoutAccessToken, selfAccessToken.
+#
+# Registry fixture (seeded by the reference server; an external KQS_CONFORMANCE_BASE
+# target must provide the same users, all with password `conformance-pass-1`, and the
+# admin role granted to conf-admin): conf-admin, conf-user, conf-victim,
+# conf-deletable, conf-refresh, conf-logout, conf-self.
 #
 # No case depends on content beyond the shared org-b/fee-doc fixture, the tiny
 # in-test concept-map fixture, and the keys of the registry artifacts.
@@ -244,38 +257,358 @@ cases:
       - path: data.inputs
         keys: [stored, current]
 
-  # ---- planned operations: reported as pending, never run or failed ----
-  - name: claims.pending
+  # ---- claims / lineage / events / cost / route: delivered library-scoped operations ----
+  - name: claims.empty-corpus
     operation: KnowledgeQueryApi__claims
-    status: planned
+    status: implemented
     params: {}
-    selection: 'id,claimKey,statement,evidence,status,label,source,compileKey'
-    note: 'Planned in api-response-conventions.md §3; no serveRpc branch yet.'
+    selection: 'library,claims,total'
+    expectStatus: 0
+    expectCode: null
+    expectHttpStatus: 200
+    expectKeys: [library, claims, total]
 
-  - name: lineage.pending
+  - name: lineage.missing-claim
     operation: KnowledgeQueryApi__lineage
-    status: planned
-    params: {}
-    selection: 'answer,claims,evidence,missing,stale'
-    note: 'Planned in api-response-conventions.md §3; no serveRpc branch yet.'
+    status: implemented
+    params:
+      claimKey: no-such-claim
+    selection: 'library,chains,missing,stale'
+    expectStatus: 0
+    expectCode: null
+    expectHttpStatus: 200
+    expectKeys: [library, chains, missing, stale]
 
-  - name: events.pending
+  - name: events.empty-ledger
     operation: KnowledgeQueryApi__events
-    status: planned
+    status: implemented
     params: {}
-    selection: 'events{id,ts,type,payload}'
-    note: 'Planned in api-response-conventions.md §3; no serveRpc branch yet.'
+    selection: 'library,records,total'
+    expectStatus: 0
+    expectCode: null
+    expectHttpStatus: 200
+    expectKeys: [library, records, total]
 
-  - name: cost.pending
+  - name: cost.empty-ledger
     operation: KnowledgeQueryApi__cost
-    status: planned
+    status: implemented
     params: {}
-    selection: 'rows{ts,operation,tokens,cost}'
-    note: 'Planned in api-response-conventions.md §3; no serveRpc branch yet.'
+    selection: 'library,records,total'
+    expectStatus: 0
+    expectCode: null
+    expectHttpStatus: 200
+    expectKeys: [library, records, total]
 
-  - name: route.pending
+  - name: route.deterministic
     operation: KnowledgeQueryApi__route
-    status: planned
+    status: implemented
+    params:
+      q: JSON-CODE
+    selection: 'library,scope,reason,method,latencyMs,indexCallsSaved'
+    expectStatus: 0
+    expectCode: null
+    expectHttpStatus: 200
+    expectKeys: [library, scope, reason, method, latencyMs, indexCallsSaved]
+
+  # ---- wiki: delivered read-only operations ----
+  - name: wikiPages.success
+    operation: KnowledgeWikiApi__pages
+    status: implemented
     params: {}
-    selection: 'library,reason,fallback'
-    note: 'Planned (opt-in) in api-response-conventions.md §3; no serveRpc branch yet.'
+    selection: 'library,pages,total'
+    expectStatus: 0
+    expectCode: null
+    expectHttpStatus: 200
+    expectKeys: [library, pages, total]
+
+  - name: wikiPage.not-found
+    operation: KnowledgeWikiApi__page
+    status: implemented
+    params:
+      key: nope
+    expectStatus: -1
+    expectCode: nop.err.kq.doc.not-found
+    expectHttpStatus: 404
+    expectKeys: [status, code, msg, errors]
+
+  - name: wikiStatus.success
+    operation: KnowledgeWikiApi__wikiStatus
+    status: implemented
+    params: {}
+    selection: 'library,pageCount,trustDistribution,compileKey,sourceKernel,targets,indexedChunks'
+    expectStatus: 0
+    expectCode: null
+    expectHttpStatus: 200
+    expectKeys: [library, pageCount, trustDistribution, compileKey, sourceKernel, targets, indexedChunks]
+
+  # ---- LoginApi: the public set, Nop error codes and token lifecycle ----
+  - name: login.success
+    operation: LoginApi__login
+    status: implemented
+    auth: none
+    params:
+      principalId: conf-user
+      principalSecret: conformance-pass-1
+    selection: 'accessToken,expiresIn,refreshToken,refreshExpiresIn,scope,tokenType,sessionState,userInfo{userId,userName,nickName,openId,tenantId}'
+    expectStatus: 0
+    expectCode: null
+    expectHttpStatus: 200
+    expectKeys: [accessToken, expiresIn, refreshToken, refreshExpiresIn, scope, tokenType, sessionState, userInfo]
+    expectShape:
+      - path: data.userInfo
+        keys: [userId, userName, nickName, openId, tenantId]
+
+  - name: login.bad-password
+    operation: LoginApi__login
+    status: implemented
+    auth: none
+    params:
+      principalId: conf-user
+      principalSecret: wrong-password
+    expectStatus: -1
+    expectCode: nop.err.auth.login-check-fail
+    expectHttpStatus: 401
+    expectKeys: [status, code, msg, errors]
+
+  - name: login.unknown-user
+    operation: LoginApi__login
+    status: implemented
+    auth: none
+    params:
+      principalId: nobody-here
+      principalSecret: whatever-123
+    expectStatus: -1
+    expectCode: nop.err.auth.login-with-unknown-user
+    expectHttpStatus: 401
+    expectKeys: [status, code, msg, errors]
+
+  - name: login.invalid-login-type
+    operation: LoginApi__login
+    status: implemented
+    auth: none
+    params:
+      principalId: conf-user
+      principalSecret: conformance-pass-1
+      loginType: 5
+    expectStatus: -1
+    expectCode: nop.err.auth.invalid-login-request
+    expectHttpStatus: 400
+    expectKeys: [status, code, msg, errors]
+
+  - name: getLoginUserInfo.success
+    operation: LoginApi__getLoginUserInfo
+    status: implemented
+    auth: none
+    params:
+      accessToken: ${adminAccessToken}
+    selection: 'userId,userName,nickName,openId,roleInfos{roleId,roleName,primary}'
+    expectStatus: 0
+    expectCode: null
+    expectHttpStatus: 200
+    expectKeys: [userId, userName, nickName, openId, roleInfos]
+    expectShape:
+      - path: data.roleInfos.0
+        keys: [roleId, roleName, primary]
+
+  - name: getLoginUserInfo.invalid-token
+    operation: LoginApi__getLoginUserInfo
+    status: implemented
+    auth: none
+    params:
+      accessToken: not-a-real-token
+    expectStatus: -1
+    expectCode: nop.err.auth.session-expired
+    expectHttpStatus: 401
+    expectKeys: [status, code, msg]
+
+  - name: refreshToken.success
+    operation: LoginApi__refreshToken
+    status: implemented
+    auth: none
+    params:
+      refreshToken: ${refreshToken}
+    selection: 'accessToken,expiresIn,refreshToken,refreshExpiresIn,scope,tokenType,sessionState'
+    expectStatus: 0
+    expectCode: null
+    expectHttpStatus: 200
+    expectKeys: [accessToken, expiresIn, refreshToken, refreshExpiresIn, scope, tokenType, sessionState]
+
+  - name: logout.success
+    operation: LoginApi__logout
+    status: implemented
+    auth: none
+    params:
+      accessToken: ${logoutAccessToken}
+    expectStatus: 0
+    expectCode: null
+    expectHttpStatus: 200
+    expectData: null
+
+  # ---- NopAuthUser: CRUD, self-service and the admin gate ----
+  - name: user.findPage-admin
+    operation: NopAuthUser__findPage
+    status: implemented
+    params:
+      query:
+        limit: 2
+        orderBy: userName asc
+    selection: 'items{userId,userName,nickName,status,delFlag,openId},total,offset,limit'
+    expectStatus: 0
+    expectCode: null
+    expectHttpStatus: 200
+    expectKeys: [items, total, offset, limit]
+    expectShape:
+      - path: data.items.0
+        keys: [userId, userName, nickName, status, delFlag, openId]
+
+  - name: user.findPage-no-bearer
+    operation: NopAuthUser__findPage
+    status: implemented
+    auth: none
+    params: {}
+    expectStatus: -1
+    expectCode: nop.err.auth.session-expired
+    expectHttpStatus: 401
+    expectKeys: [status, code, msg]
+
+  - name: user.get-admin
+    operation: NopAuthUser__get
+    status: implemented
+    params:
+      id: conf-user
+    selection: 'userId,userName,nickName,openId,status,tenantId'
+    expectStatus: 0
+    expectCode: null
+    expectHttpStatus: 200
+    expectKeys: [userId, userName, nickName, openId, status, tenantId]
+
+  - name: user.get-self
+    operation: NopAuthUser__get
+    status: implemented
+    auth: user
+    params:
+      id: conf-user
+    selection: 'userId,userName,openId'
+    expectStatus: 0
+    expectCode: null
+    expectHttpStatus: 200
+    expectKeys: [userId, userName, openId]
+
+  - name: user.get-other
+    operation: NopAuthUser__get
+    status: implemented
+    auth: user
+    params:
+      id: conf-victim
+    expectStatus: -1
+    expectCode: nop.err.auth.no-permission
+    expectHttpStatus: 403
+    expectKeys: [status, code, msg]
+
+  - name: user.save
+    operation: NopAuthUser__save
+    status: implemented
+    params:
+      data:
+        userName: conf-created
+        nickName: Created
+        password: created-pass-1
+    selection: 'userId,userName,nickName,status,delFlag,version,openId,createdBy'
+    expectStatus: 0
+    expectCode: null
+    expectHttpStatus: 200
+    expectKeys: [userId, userName, nickName, status, delFlag, version, openId, createdBy]
+
+  - name: user.update
+    operation: NopAuthUser__update
+    status: implemented
+    params:
+      id: conf-victim
+      data:
+        nickName: Victim B
+    selection: 'userId,userName,nickName,version,status'
+    expectStatus: 0
+    expectCode: null
+    expectHttpStatus: 200
+    expectKeys: [userId, userName, nickName, version, status]
+
+  - name: user.update-password-rejected
+    operation: NopAuthUser__update
+    status: implemented
+    params:
+      id: conf-victim
+      data:
+        password: nope
+    expectStatus: -1
+    expectCode: nop.err.kq.search.invalid-parameter
+    expectHttpStatus: 400
+    expectKeys: [status, code, msg, errors]
+
+  - name: user.delete
+    operation: NopAuthUser__delete
+    status: implemented
+    params:
+      id: conf-deletable
+    expectStatus: 0
+    expectCode: null
+    expectHttpStatus: 200
+    expectData: true
+
+  - name: user.resetUserPassword
+    operation: NopAuthUser__resetUserPassword
+    status: implemented
+    params:
+      userId: conf-victim
+      password: reset-pass-123
+    expectStatus: 0
+    expectCode: null
+    expectHttpStatus: 200
+    expectData: null
+
+  - name: user.changeSelfPassword
+    operation: NopAuthUser__changeSelfPassword
+    status: implemented
+    auth: self
+    params:
+      oldPassword: conformance-pass-1
+      newPassword: conformance-new-pass
+    expectStatus: 0
+    expectCode: null
+    expectHttpStatus: 200
+    expectData: null
+
+  # ---- NopAuthUserRole: role grants are admin-only ----
+  - name: userRole.save
+    operation: NopAuthUserRole__save
+    status: implemented
+    params:
+      userId: conf-victim
+      roleId: admin
+    selection: 'userId,roleId'
+    expectStatus: 0
+    expectCode: null
+    expectHttpStatus: 200
+    expectKeys: [userId, roleId]
+
+  - name: userRole.delete
+    operation: NopAuthUserRole__delete
+    status: implemented
+    params:
+      userId: conf-victim
+      roleId: admin
+    expectStatus: 0
+    expectCode: null
+    expectHttpStatus: 200
+    expectData: null
+
+  - name: userRole.save-non-admin
+    operation: NopAuthUserRole__save
+    status: implemented
+    auth: user
+    params:
+      userId: conf-user
+      roleId: admin
+    expectStatus: -1
+    expectCode: nop.err.auth.no-permission
+    expectHttpStatus: 403
+    expectKeys: [status, code, msg, errors]

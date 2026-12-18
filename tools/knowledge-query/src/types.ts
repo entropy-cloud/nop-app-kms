@@ -168,8 +168,10 @@ export interface ServerConfig {
   'auth-token'?: string;
   /** WI-E1: scoped per-identity tokens (validated + consumed by src/auth.ts) */
   'auth-tokens'?: Array<{ token: string; name?: string; scopes?: string[] }>;
-  /** optional SQLite project/token registry; enables /admin/api/* and DB-backed tokens */
+  /** optional SQLite registry; enables NopAuth accounts, sessions and /r/ auth operations */
   'registry-db'?: string;
+  /** NopAuthSession access-token TTL in seconds (default 43200); refresh TTL is twice this */
+  'session-ttl-seconds'?: number;
   /** WI-O2: explicit cross-origin allowlist (default: same-origin only) */
   'cors-origins'?: string[];
   /** WI-O2: per-identity fixed-window buckets */

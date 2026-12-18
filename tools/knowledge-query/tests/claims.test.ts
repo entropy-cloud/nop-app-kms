@@ -582,6 +582,7 @@ void test('KnowledgeWikiApi ops are library-scoped, selected and use nop error c
   for (const op of ['KnowledgeWikiApi__pages', 'KnowledgeWikiApi__page', 'KnowledgeWikiApi__wikiStatus']) {
     const denied = await wikiRpc(op, { library: 'alpha', key }, 'wiki-graph');
     assert.equal(denied.status, 403, `${op} requires search scope`);
-    assert.equal(denied.body.code, 'nop.err.kq.auth.permission-denied');
+    // canonical /r/ scope denial uses the nop-auth code (Nop's AuthApiErrors)
+    assert.equal(denied.body.code, 'nop.err.auth.no-permission');
   }
 });

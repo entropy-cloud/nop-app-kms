@@ -2,164 +2,201 @@
 
 ## Purpose
 
-Own the contract for **project registration, on-disk data layering, and access control** of
-`nop-app-kms`: how a project (a named document collection) is registered, where its artifacts
-live, how a caller selects one at request time, and how users, project-scoped expiring tokens
-and permissions are modeled.
+Own the contract for **accounts, login, project registration, on-disk data layering and access
+control** of `nop-app-kms`, so that a future nop-entropy Java server can replace the TypeScript
+implementation without frontend changes.
 
-Boundaries: the query/retrieval pipeline stays owned by `docs/architecture/knowledge-query.md`;
-canonical operations and `ApiResponse`/`@selection` stay owned by
-`docs/architecture/api-response-conventions.md`; the role model summary stays in
-`docs/design/roles-and-permissions.md`; the decision-model adapter seam is
+Boundaries: retrieval is owned by `docs/architecture/knowledge-query.md`; canonical operations
+and `ApiResponse`/`@selection` by `docs/architecture/api-response-conventions.md`; role summary
+by `docs/design/roles-and-permissions.md`; the decision-model seam by
 `docs/design/decision-model-adapter-design.md`.
 
-## Terminology
+## Nop Compatibility Principle
 
-- **Project** = **library** = **subdomain**: one named document collection with one corpus,
-  one index, one access boundary. `library` is the registry/wire term; `subdomain` is the
-  product term used in `docs/design/kms-improvement-design.md`. They are the same object.
-- **Registry**: the authority mapping project id -> corpus path, index path, profile, access
-  policy. Today a versioned YAML file (`tools/knowledge-query/libraries.yaml`); this design adds
-  a SQLite-backed registry as the migration target already named in
-  `docs/architecture/knowledge-query.md` §Library Registry.
+1. **Canonical surface**: every backend operation is `/r/{BizObj}__{method}` returning
+   `ApiResponse` (`{status:0,data}` / `{status:-1,code,msg}`) with `@selection`. No parallel
+   REST contract and no compatibility adapter.
+2. **Reuse Nop names**: where nop-entropy defines an entity, operation, bean, field or error
+   code for users, login or sessions, this project uses the same names, field names and types.
+3. **KMS-only entities** are prefixed `NopKms` (`NopKmsProject`, `NopKmsProjectMember`,
+   `NopKmsApiToken`); their physical tables are `nop_kms_*`.
+4. **Entity vs physical table**: a design row names the entity (`NopAuthUser`) and its Nop
+   `tableName` (`nop_auth_user`). SQLite uses the Nop physical table names so a Java nop-auth
+   server can operate on the same file.
+5. A Java implementation swaps in `nop-auth` plus `NopKms*` BizModels; the wire stays identical.
 
-## Data Layering (one project root, role-separated subdirectories)
+Anchors in the nop-entropy checkout: `nop-auth/model/nop-auth.orm.xml`,
+`nop-auth-service/.../biz/LoginApiBizModel.java` (`@BizModel("LoginApi")`, all login methods
+`@Auth(publicAccess = true)`), `.../entity/NopAuthUserBizModel.java`,
+`nop-biz-auth-api/.../messages/{LoginRequest,LoginResult,LoginUserInfo,RoleInfo}.java`,
+`nop-biz-auth-core/.../AuthCoreErrors.java`, `nop-auth-service/.../NopAuthErrors.java`.
 
-A project is self-contained under one root. Artifacts are separated **by role**, not dumped in
-one directory, so a corpus walk never sees index or telemetry files.
+## Data Layering
 
 ```text
 <projectRoot>/
   corpus/        # source documents + analyzed/ workdirs (state.yaml is the authority)
   index/         # kb.sqlite: disposable, rebuildable retrieval index (vectors inside)
   telemetry/     # cost.jsonl and other append-only per-project records
-  registry/      # optional per-project registry export; the live authority is the DB below
 ```
 
-Rules:
-
-1. **Authoritative processed state (`corpus/`)** lives with the project. It is expensive
-   (MinerU conversion + LLM summaries) and must survive index rebuilds.
-2. **The index (`index/`) lives with the project but is disposable.** It is rebuilt from
-   `corpus/` at any time; it is never treated as source of truth.
-3. **Telemetry lives with the project**, and may additionally be aggregated for a global view.
-4. **Shared machine infrastructure stays centralized and is never copied per project**: model
-   weights, Hugging Face / MinerU model caches, oMLX SSD KV cache. These are machine-level
-   resources shared by every project.
-5. **The registry lives centrally** (database below), because it is the discovery entry point;
-   a registry stored only inside a project cannot list the other projects.
-6. Relative paths in registry entries resolve against the repo root for corpus and the package
-   root for index (existing behavior); absolute paths are preferred for project roots.
-
-Rationale versus a fully centralized store: project-adjacent storage gives a natural
-permission boundary, per-project backup/migration/deletion in one operation, an isolated
-failure domain (one corrupt index affects one project), and matches the deliberate
-one-library-per-request narrowing (federation is deferred). The cost is that index schema
-upgrades must iterate registered projects; the registry is the inventory that makes that a
-scripted operation.
+Authoritative processed state lives with the project (expensive to rebuild); the index lives
+with the project but is disposable; telemetry lives with the project and may be aggregated.
+Shared machine infrastructure (model weights, Hugging Face / MinerU caches, oMLX SSD KV cache)
+stays centralized and is never copied per project. The registry stays central because it is the
+discovery entry point. Absolute project paths are preferred.
 
 ## Registry Database
 
-Embedded **SQLite** (the same engine and driver as the retrieval index: built-in
-`node:sqlite`). The database file defaults to `<packageRoot>/index-data/registry.sqlite` and is
-overridable with `server.registry-db`.
+Embedded **SQLite** through the built-in `node:sqlite` driver; the file defaults to
+`<packageRoot>/index-data/registry.sqlite` and is overridable with `server.registry-db`.
 
-Schema (Drizzle `sqlite-core` definitions in code):
+Tables delivered by the accounts slice mirror nop-auth exactly where the entity exists:
 
-| Table | Columns | Notes |
+| Entity (physical table) | Key columns | Notes |
 | --- | --- | --- |
-| `projects` | `id TEXT PK`, `name`, `description`, `root TEXT`, `corpus_path`, `index_path`, `telemetry_path`, `profile`, `access_default`, `created_at`, `updated_at` | one row per registered project; paths derived from `root` unless overridden |
-| `users` | `id TEXT PK`, `name`, `departments TEXT` (JSON array), `created_at` | identity records; no password material here |
-| `api_tokens` | `id TEXT PK`, `token_hash TEXT UNIQUE`, `label`, `owner TEXT`, `scopes TEXT` (JSON array), `departments TEXT` (JSON array), `expires_at INTEGER NULL`, `revoked_at INTEGER NULL`, `created_at`, `last_used_at` | only the SHA-256 hash is stored; plaintext is returned once at creation |
-| `token_projects` | `token_id TEXT`, `project_id TEXT`, `PRIMARY KEY(token_id, project_id)` | per-token project allowlist; empty = no project restriction (registry access policy still applies) |
+| `NopAuthUser` (`nop_auth_user`) | `userId PK`, `userName`, `password`, `salt`, `nickName`, `deptId`, `tenantId`, `openId`, `userType`, `gender`, `status`, `email`, `phone`, `expireAt`, `pwdUpdateTime`, `delFlag`, `version`, `createdBy`, `createTime`, `updatedBy`, `updateTime` | `password` is a BCrypt hash (`$2a$`); `salt` is kept only for schema compatibility (Nop's BCrypt encoder ignores it and `generateSalt()` returns null). `userName` is UNIQUE. All Nop mandatory columns exist; insert defaults: `tenantId=0`, `openId` generated as a UUID on create, `gender=0`, `userType=0`, `status=USER_STATUS_ACTIVE (1)`, `delFlag=0`, `version=0`, `createdBy/updatedBy='system'`, `createTime/updateTime=now` |
+| `NopAuthRole` (`nop_auth_role`) | `roleId PK`, `roleName` | `admin` is the management role, seeded as `roleId='admin'`, `roleName='admin'`; `roleName` is UNIQUE |
+| `NopAuthUserRole` (`nop_auth_user_role`) | `userId`, `roleId` (PK pair) | role grants, managed through `NopAuthUserRole__save/delete` |
+| `NopAuthDept` (`nop_auth_dept`) | `deptId PK`, `deptName` | departments |
+| `NopAuthSession` (`nop_auth_session`) | `sessionId PK`, `userId`, `userName`, `tenantId`, `loginAddr`, `loginDevice`, `loginApp`, `loginOs`, `loginTime`, `loginType`, `logoutTime`, `logoutType`, `logoutBy`, `lastAccessTime`, `accessToken`, `refreshToken`, `cacheData`, `remark`, `createdBy`, `createTime` | Nop column set; tokens are stored hashed with a lookup index each. Expiry lives in `cacheData` as `{"nopKms":{"expireAt":<ms>,"refreshExpireAt":<ms>}}` so it cannot collide with Nop's own cache data. Logout marks `logoutTime/logoutType` (rows are retained as Nop session logs) |
+| `NopAuthLoginAttempt` (`nop_auth_login_attempt`) | `attemptKey PK`, `expireAt`, `failCount` | Nop's fixed-window counter shape; index on `expireAt` |
 
-Indexes: `api_tokens(token_hash)` unique, `token_projects(project_id)`.
+The successor project-registry slice owns `NopKmsProject`, `NopKmsProjectMember` and
+`NopKmsApiToken`; the YAML library registry stays the project/index routing input until then.
 
-## Identity, Tokens And Expiry
+## Accounts, Login And Sessions
 
-- A bearer token is the caller identity today (`http.ts` auth gate). A token entry carries
-  `scopes` (`search|deepsearch|graph|domain|admin`), `departments`, optional `projects`, and
-  optional `expires_at`.
-- **Tokens are stored hashed** (SHA-256). The plaintext is shown once when minted and never
-  persisted.
-- **Expiry**: a token whose `expires_at` is in the past is rejected exactly like an unknown
-  token (401). A revoked token (`revoked_at` set) is rejected the same way.
-- Resolution order at the auth gate: existing `server.auth-tokens` config entries first (kept
-  for compatibility), then the registry database when `server.registry-db` is configured.
-  The legacy single `auth-token`/env token keeps full access.
-- `last_used_at` is best-effort bookkeeping, never an authorization input.
+Operations, all canonical under `/r/` (nop method names):
 
-## Permission Resolution
+| Operation | Request (flat) | Response `data` |
+| --- | --- | --- |
+| `LoginApi__login` | `principalId`, `principalSecret`; optional `loginType` (int, Nop bean default `0`; only the username/password type is supported, others -> `nop.err.auth.invalid-login-request`), `rememberMe` (bool, default false), `deviceId`, `deviceType`, `deviceOs`, `appName`, `clientId`, `locale`, `timeZone` | `LoginResult` |
+| `LoginApi__logout` | `accessToken` | `null` |
+| `LoginApi__refreshToken` | `refreshToken` | `LoginResult` |
+| `LoginApi__getLoginUserInfo` | `accessToken` | `LoginUserInfo` |
+| `NopAuthUser__findPage` | `query` (QueryBean subset: `limit`, `offset`, `filter`, `orderBy`) | `PageBean` subset `{items, total, offset, limit}` |
+| `NopAuthUser__get` | `id` | `NopAuthUser` |
+| `NopAuthUser__save` | `data` (user bean) | `NopAuthUser` |
+| `NopAuthUser__update` | `id`, `data` | `NopAuthUser` |
+| `NopAuthUser__delete` | `id` | `boolean` |
+| `NopAuthUser__changeSelfPassword` | `oldPassword`, `newPassword` | `null` |
+| `NopAuthUser__resetUserPassword` | `userId`, `password` | `null` |
+| `NopAuthUserRole__save` / `__delete` | `userId`, `roleId` | role grant bean / `null` |
 
-For a request naming project `p` by caller `c`:
+Beans (delivered fields; other Nop fields are omitted until needed):
 
-1. Authenticate `c` (token valid, not expired, not revoked) -> else 401.
-2. Token project allowlist: if `token_projects` has rows for the token and `p` is absent -> deny.
-3. Registry access policy (`access_default` `allow|deny|require-approval`, plus readers and
-   departments) via the existing `checkVisibility` -> `allow|deny|require-approval`.
-4. `admin` scope overrides a denied/approval-gated project (operator override, existing rule).
-5. `require-approval` records a workitem and refuses the request until ruled.
+- `LoginResult`: `accessToken` (string), `expiresIn` (long, **seconds**), `refreshToken`
+  (string), `refreshExpiresIn` (long, seconds), `scope` (string), `tokenType` (`"bearer"`),
+  `sessionState` (string), `userInfo` (`LoginUserInfo`).
+- `LoginUserInfo`: `tenantId`, `userId`, `userName`, `nickName`, `deptId`, `deptName`,
+  `roleInfos` (`[{roleId, roleName, primary}]`), `locale`, `timeZone`, `homePath`, `openId`,
+  `avatar`.
 
-This preserves the delivered WI8 semantics and adds only the token-level project allowlist and
-expiry.
+Rules:
+
+- **Public set**: Nop marks login, logout, refreshToken and getLoginUserInfo `publicAccess`;
+  the `/r/` gate therefore exempts exactly these four operations (plus `/health` and
+  `/assets*`). Each validates its request token internally.
+- **Password encoder**: BCrypt through a pure-JS implementation producing the `$2a$` variant
+  that nop-auth's `BCryptPasswordEncoder` accepts; rationale: a Nop-shipped encoder means a Java
+  swap verifies the stored hashes with no custom bean. `salt` is retained only because the Nop
+  column exists; Nop's BCrypt encoder ignores it (`generateSalt()` returns null).
+- **Password policy**: minimum 8 characters, `nop.err.auth.password-length-too-short` (Nop's
+  richer complexity rules are a non-goal until a requirement demands them).
+- **Login errors (Nop codes)**: `nop.err.auth.login-with-unknown-user`,
+  `nop.err.auth.login-check-fail`, `nop.err.auth.login-check-fail-too-many-times`,
+  `nop.err.auth.user-not-allow-login`. Unknown users still run a dummy BCrypt verification.
+- **Residual risk (accepted)**: Nop distinguishes unknown user from wrong password, so the
+  public error reveals account existence. This is accepted because matching nop-auth is a hard
+  requirement; the dummy hash still equalizes timing.
+- **Lockout**: `NopAuthLoginAttempt` fixed window keyed by login id, updated in one atomic
+  upsert: `failCount = CASE WHEN expireAt <= now THEN 1 ELSE failCount + 1 END`,
+  `expireAt = CASE WHEN expireAt IS NULL OR expireAt <= now THEN now + 300000 ELSE expireAt END`.
+  Five failures lock login until `expireAt`; after it passes a fresh window starts from one.
+  A successful login deletes the row.
+- **Sessions**: `deviceType`/`deviceOs`/`appName` map to `loginDevice`/`loginOs`/`loginApp`, `loginAddr` to the request address, and `locale`/`timeZone` only to `LoginUserInfo`. Login inserts `NopAuthSession`; `accessToken`/`refreshToken` are random,
+  returned once, and stored hashed (a Java lookup hashes the presented token before querying).
+  Access TTL is `server.session-ttl-seconds` (default 43200, positive integer, validated);
+  refresh TTL is twice that. `LoginApi__refreshToken` validates the presented refresh token
+  and rotates both tokens **in the same session row**, so a replayed old refresh token no
+  longer matches. A session is invalid when logged out or expired.
+- **Logout and revocation**: "clearing" a session means Nop's logout marking (`logoutTime`,
+  `logoutType`); rows are retained as session logs. Logout clears the current session;
+  `changeSelfPassword` clears the user's **other** sessions but keeps the current one (the gate
+  records `authedSessionId`); `resetUserPassword` clears all of them.
+- **Account state at login and session resolution**: reject when `status != USER_STATUS_ACTIVE`,
+  `delFlag != 0`, or `expireAt < now` (Nop's checks).
+- **User save**: `NopAuthUser__save` mirrors Nop's `defaultPrepareSave`: generate `userId` and
+  `openId` on create, BCrypt-hash a supplied `password`, and fill `tenantId`, `status`,
+  `delFlag`, `version`, `createdBy/updatedBy` and timestamps. `__update` never accepts
+  `password`/`salt` (password changes go through `resetUserPassword`, which also clears
+  sessions) and rejects them with `nop.err.kq.search.invalid-parameter`. `__delete` is a
+  logical delete (`delFlag=1`) returning boolean; a missing user is `nop.err.kq.user-not-found`
+  (a KMS extension code, since Nop auth has no user-not-found code).
+- **Sanitized beans**: one user projection excludes `password` and `salt` on every returning
+  path; session tokens are never returned outside `LoginResult`.
+
+## Roles, Scopes And Project Access
+
+- Every authenticated principal receives the base scopes `search`, `deepsearch`, `graph`,
+  `domain`; the `admin` role additionally grants `admin`. The `admin` role row is seeded at
+  migration and granted through `NopAuthUserRole__save`. Config `auth-tokens` keep their
+  explicit scopes (operator bootstrap).
+- `NopAuthUser` management (`save/update/delete/resetUserPassword`) requires `admin`;
+  `changeSelfPassword` requires an authenticated caller; `get` allows self or admin;
+  `findPage` requires `admin`.
+- Project-level access (membership, `NopKmsProjectMember`) is owned by the successor slice;
+  until then the YAML library registry's `access` block stays the project visibility policy.
 
 ## Technology Decisions
 
-### Database: SQLite (keep)
-
-Chosen for a local, single-machine, embedded deployment. Alternatives and why they lose here:
-
-- **PostgreSQL**: a server to operate; wins only when many remote writers need one shared store.
-  The Drizzle seam keeps a later migration to Postgres possible.
-- **DuckDB**: analytical columnar engine; poor fit for small OLTP registry rows.
-- **JSON/YAML files**: no transactions, no concurrent-writer safety, no partial indexes.
-- **Embedded KV (LMDB/RocksDB)**: no SQL/ad-hoc queries for an admin surface.
-
-SQLite gives ACID, FTS5 (already used by the retrieval index), a single-file backup unit, and
-zero operational overhead.
-
-### ORM: Drizzle ORM
-
-TypeScript-first, SQL-transparent schema-as-code, generated plain-SQL migrations
-(`drizzle-kit`), and first-class SQLite + Postgres dialects. Alternatives: Prisma (engine
-binary + codegen, heavier runtime), TypeORM/Sequelize (declining maintenance), Kysely (a query
-builder, not an ORM).
-
-Driver note: Drizzle 0.45 has no native `node:sqlite` driver. This design uses Drizzle's
-`sqlite-proxy` dialect over the built-in `node:sqlite` `DatabaseSync`, keeping zero native
-dependencies. If proxy limitations (notably multi-statement transactions) block a required
-write path, the fallback is Drizzle's `better-sqlite3` driver for the registry database only;
-the retrieval index stays on `node:sqlite`.
-
-### Web framework: Hono
-
-Runtime-agnostic (Node/Bun/Workers/Deno), tiny, fast, typed routing with middleware. It mounts
-into the existing hand-written `node:http` server through `@hono/node-server`'s
-`getRequestListener`, so the 3403-line server is not rewritten; only the new admin surface is
-added. Alternatives: Fastify (mature but Node-only and heavier), Express (declining), Koa
-(niche), Elysia (Bun-first).
+- **Database: SQLite.** Embedded, ACID, FTS5, single-file backup, zero operations; already the
+  retrieval driver. PostgreSQL is the later server option behind Drizzle; DuckDB, JSON files
+  and embedded KV lose for transactional registry rows.
+- **ORM: Drizzle ORM.** TypeScript-first, schema-as-code, plain-SQL migrations, SQLite and
+  Postgres dialects. Drizzle 0.45 has no native `node:sqlite` driver, so the registry uses the
+  `sqlite-proxy` dialect over `DatabaseSync`; the fallback is its `better-sqlite3` driver.
+- **Web framework: none on the canonical surface.** `serveRpc` owns the envelope, selection,
+  error taxonomy and trace context; a second framework would create a second contract. Hono is
+  removed with the adapter and remains only the candidate for a future console router.
 
 ## Migration
 
-1. Existing YAML registry and built-in default library keep working unchanged.
-2. A loader imports YAML registry entries into `projects` (id, corpus, index, profile, access).
-3. When `server.registry-db` is set, the database is the authority for tokens; the YAML stays
-   the corpus/index routing authority until a follow-up retires it.
-4. Rollback: unset `server.registry-db`; config-based behavior is unchanged.
+1. Before creating the Nop tables, the accounts slice exports the existing registry tables
+   (`projects/users/api_tokens/token_projects`) to `<db>.pre-nop-backup.json` and then drops
+   them; the backup plus the documented restore step is the rollback (the user authorized
+   replacing the earlier shape). The YAML library registry is untouched.
+   Restore: stop the service, remove the registry SQLite file, recreate the pre-accounts
+   DDL, and re-import each table's rows from the backup's `tables` object (JSON re-import,
+   one insert per row). The backup file is never read by the service at runtime.
+2. The YAML registry remains the corpus/index routing input until the successor migrates it to
+   `NopKmsProject`.
+3. Rollback: unset `server.registry-db`; config-token behavior is unchanged.
 
 ## Non-Goals
 
-- No user login/password UI; identity remains bearer-token based.
-- No multi-project federation: a request still names exactly one project.
-- No remote/multi-tenant deployment or OAuth.
-- No rewrite of the existing HTTP server or the retrieval pipeline.
+- No MFA, SSO, self-registration, email reset, cookie web session or console login UI.
+- No full `NopAuthResource` role-resource permission tree; `admin` role plus base scopes.
+- No `NopKms*` project/membership/machine-token operations in the accounts slice (successor).
+- No multi-project federation; no Java source in this repository.
 
 ## Verification
 
-- Unit tests over a temporary SQLite file: project upsert/list, token mint hashes (plaintext not
-  stored), expired/revoked/unknown tokens all reject, valid token resolves scopes/projects,
-  project allowlist denial, admin override.
-- Hono admin routes tested through `app.fetch` (no real socket): create project, mint token,
-  revoke token, list.
-- Auth-gate integration: an expired DB token yields 401, a valid one yields the scoped identity.
-- `pnpm -C tools/knowledge-query test` and `pnpm -C tools/knowledge-query run typecheck` exit 0.
+- Unit tests over a temporary SQLite file: user CRUD and logical delete, BCrypt `$2a$` verify,
+  unique `userName`, policy rejection, role mapping with a seeded `admin` role, lockout window
+  and post-expiry reset, session insert/expiry/logout, refresh rotation and old-refresh replay
+  rejection, current-session survival after `changeSelfPassword`, session clearing after
+  `resetUserPassword`, and sanitized beans.
+- Login tests: `LoginResult` shape and units; the four Nop login error codes plus
+  `nop.err.auth.password-not-match`; dummy verification; no plaintext password in a database
+  dump, a user list, `getLoginUserInfo` or captured logs.
+- Gate tests: the four public operations work without a bearer; a protected operation returns
+  401; a session whose user is set to disabled is rejected with 401.
+- `/r/` conformance: one `ApiResponse` case per new branch, including an `@selection`
+  projection case and an unknown-selection-field hard failure, the four public operations
+  without a bearer, and a protected operation returning 401; the harness supports multiple
+  `BizObj` names and per-case method/headers, and the coverage gate is reconciled with every
+  existing `serveRpc` branch.
+- `pnpm -C tools/knowledge-query run typecheck` exits 0; scoped auth/conformance suites exit 0;
+  the full-suite baseline keeps only the documented pre-existing failures.

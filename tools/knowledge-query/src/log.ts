@@ -102,6 +102,18 @@ const DETAIL_ENUMS: Record<string, ReadonlySet<string>> = {
     'nop.err.kq.policy.denied',
     'nop.err.kq.policy.approval-required',
     'nop.err.kq.route.multi-library',
+    // accounts: nop-auth codes plus the KMS canonical extensions
+    'nop.err.auth.session-expired',
+    'nop.err.auth.no-permission',
+    'nop.err.auth.login-check-fail',
+    'nop.err.auth.login-with-unknown-user',
+    'nop.err.auth.login-check-fail-too-many-times',
+    'nop.err.auth.user-not-allow-login',
+    'nop.err.auth.invalid-login-request',
+    'nop.err.auth.password-not-match',
+    'nop.err.auth.password-length-too-short',
+    'nop.err.kq.user-not-found',
+    'nop.err.kq.registry.not-configured',
   ]),
   stage: new Set([
     'dispatch',

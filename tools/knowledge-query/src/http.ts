@@ -69,11 +69,18 @@ import { synthesizeMessages } from './deepsearch/prompts.ts';
 import { evaluateRanking, answerAnchorCoverage, type RankedItem } from './metrics.ts';
 import { buildOpenApiDocument } from './openapi.ts';
 import { bearerFrom, corsHeadersFor, RateLimiter } from './auth.ts';
-import { getRequestListener } from '@hono/node-server';
-import { projectAllowed } from './access.ts';
 import type { RegistryDb } from './registry-db.ts';
+import { RegistryError } from './registry-db.ts';
 import { createMcpHandler } from './mcp.ts';
 import { PACKAGE_ROOT } from './config.ts';
+import {
+  AUTH_ERRORS,
+  KMS_ERRORS,
+  RegistryOps,
+  type CallerContext,
+  type ResolvedSession,
+} from './registry-ops.ts';
+import { PASSWORD_LENGTH_ERROR } from './password.ts';
 import {
   LibraryError,
   checkVisibility,
@@ -93,6 +100,25 @@ import { loadWikiPages, lookupWikiKey, lookupWikiPage, wikiStatus } from './wiki
 
 const MAX_BODY_BYTES = 1024 * 1024;
 const WALK_CACHE_MS = 60_000;
+
+/** Nop marks these LoginApi methods @Auth(publicAccess = true); each validates its own token. */
+const PUBLIC_RPC_OPERATIONS = new Set([
+  'LoginApi__login',
+  'LoginApi__logout',
+  'LoginApi__refreshToken',
+  'LoginApi__getLoginUserInfo',
+]);
+
+/** Project-level allowlist check (inlined from the deleted access.ts adapter). */
+function projectAllowed(
+  auth: { scopes: string[]; projects: string[] } | null,
+  projectId: string,
+): boolean {
+  if (!auth) return true; // auth disabled
+  if (auth.scopes.includes('admin')) return true;
+  if (!auth.projects.length) return true;
+  return auth.projects.includes(projectId);
+}
 const PUBLIC_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'public');
 // The console is a built React bundle (tools/knowledge-query/web -> public/_assets). The
 // hand-written page is gone; a missing bundle is reported as such rather than failing as a
@@ -164,8 +190,9 @@ export class ServiceState {
   declare authedProjects: string[];
   /** SQLite project/token registry; null when server.registry-db is not configured */
   declare registryDb: RegistryDb | null;
-  /** Hono admin sub-app mounted at /admin/api/*; null when the registry is off */
-  declare adminApp: any;
+  /** NopAuthSession identity resolved by the auth gate for the CURRENT request */
+  declare authedSessionId: string | null;
+  declare authedUserId: string | null;
   /** injectable WI7 decision provider; absent -> deterministic fallback */
   declare routeDecider?: DecisionProvider | null;
 
@@ -238,7 +265,8 @@ export class ServiceState {
     this.authedDepartments = [];
     this.authedProjects = [];
     this.registryDb = null;
-    this.adminApp = null;
+    this.authedSessionId = null;
+    this.authedUserId = null;
     this.routeDecider = null;
   }
 
@@ -729,24 +757,54 @@ const RPC_ERRORS = Object.freeze({
   routeMultiLibrary: 'nop.err.kq.route.multi-library',
   policyDenied: 'nop.err.kq.policy.denied',
   policyApprovalRequired: 'nop.err.kq.policy.approval-required',
+  // nop-auth codes (NopAuthErrors / AuthCoreErrors / AuthApiErrors)
+  sessionExpired: AUTH_ERRORS.sessionExpired,
+  noPermission: AUTH_ERRORS.noPermission,
+  loginCheckFail: AUTH_ERRORS.loginCheckFail,
+  loginWithUnknownUser: AUTH_ERRORS.loginWithUnknownUser,
+  loginCheckFailTooManyTimes: AUTH_ERRORS.loginCheckFailTooManyTimes,
+  userNotAllowLogin: AUTH_ERRORS.userNotAllowLogin,
+  invalidLoginRequest: AUTH_ERRORS.invalidLoginRequest,
+  passwordNotMatch: AUTH_ERRORS.passwordNotMatch,
+  passwordLengthTooShort: PASSWORD_LENGTH_ERROR,
+  // KMS canonical extensions where nop-auth defines no code
+  userNotFound: KMS_ERRORS.userNotFound,
+  registryNotConfigured: KMS_ERRORS.registryNotConfigured,
 });
 
 function rpcHttpStatus(code: string): number {
   if (
     code === RPC_ERRORS.invalidParameter ||
     code === RPC_ERRORS.invalidSelection ||
-    code === RPC_ERRORS.routeMultiLibrary
+    code === RPC_ERRORS.routeMultiLibrary ||
+    code === RPC_ERRORS.invalidLoginRequest ||
+    code === RPC_ERRORS.passwordNotMatch ||
+    code === RPC_ERRORS.passwordLengthTooShort
   )
     return 400;
-  if (code === RPC_ERRORS.authRequired) return 401;
+  if (
+    code === RPC_ERRORS.authRequired ||
+    code === RPC_ERRORS.sessionExpired ||
+    code === RPC_ERRORS.loginCheckFail ||
+    code === RPC_ERRORS.loginWithUnknownUser ||
+    code === RPC_ERRORS.loginCheckFailTooManyTimes ||
+    code === RPC_ERRORS.userNotAllowLogin
+  )
+    return 401;
   if (
     code === RPC_ERRORS.permissionDenied ||
+    code === RPC_ERRORS.noPermission ||
     code === RPC_ERRORS.policyDenied ||
     code === RPC_ERRORS.policyApprovalRequired
   )
     return 403;
-  if (code === RPC_ERRORS.notFound) return 404;
-  if (code === RPC_ERRORS.indexNotReady || code === RPC_ERRORS.llmUnavailable) return 503;
+  if (code === RPC_ERRORS.notFound || code === RPC_ERRORS.userNotFound) return 404;
+  if (
+    code === RPC_ERRORS.indexNotReady ||
+    code === RPC_ERRORS.llmUnavailable ||
+    code === RPC_ERRORS.registryNotConfigured
+  )
+    return 503;
   return 500;
 }
 
@@ -1015,7 +1073,7 @@ function injectedInputs(body: any, query: any): Partial<CompileInputs> {
   }
   take(body);
   take(query);
-  return out as Partial<CompileInputs>;
+  return out;
 }
 
 /** Curated concept map merged with the selected library's published graph (WI15).
@@ -1220,6 +1278,111 @@ async function serveRpc(state: any, req: any, res: any, url: URL): Promise<void>
       );
     };
     state.log(`rpc: ${operation} trace=${traceId} span=${spanId} start`);
+    // Accounts (nop-auth shape): LoginApi, NopAuthUser and NopAuthUserRole operations.
+    const registryOps = (): RegistryOps => {
+      if (!state.registryDb)
+        throw new RpcError(
+          KMS_ERRORS.registryNotConfigured,
+          'registry database is not configured (server.registry-db)',
+          { param: 'server.registry-db' },
+        );
+      return new RegistryOps(state.registryDb, state.config);
+    };
+    const caller = (): CallerContext => ({
+      userId: state.authedUserId ?? null,
+      sessionId: state.authedSessionId ?? null,
+      scopes: policyScopes(),
+    });
+    const arg = (name: string): any => body[name] ?? query[name];
+    const jsonArg = (name: string): any => {
+      const raw = arg(name);
+      if (raw === undefined || raw === null || raw === '') return undefined;
+      if (typeof raw !== 'string') return raw;
+      try {
+        return JSON.parse(raw);
+      } catch {
+        throw new RpcError(RPC_ERRORS.invalidParameter, `${name} must be valid JSON`, {
+          param: name,
+        });
+      }
+    };
+    if (
+      operation.startsWith('LoginApi__') ||
+      operation.startsWith('NopAuthUser__') ||
+      operation.startsWith('NopAuthUserRole__')
+    ) {
+      const ops = registryOps();
+      if (operation === 'LoginApi__login') {
+        ok(
+          project(
+            await ops.login(
+              { ...query, ...body },
+              { loginAddr: req.socket?.remoteAddress ?? null },
+            ),
+          ),
+        );
+        return;
+      }
+      if (operation === 'LoginApi__logout') {
+        ok(project(await ops.logout(arg('accessToken'))));
+        return;
+      }
+      if (operation === 'LoginApi__refreshToken') {
+        ok(project(await ops.refreshToken(arg('refreshToken'))));
+        return;
+      }
+      if (operation === 'LoginApi__getLoginUserInfo') {
+        ok(project(await ops.getLoginUserInfo(arg('accessToken'))));
+        return;
+      }
+      if (operation === 'NopAuthUser__findPage') {
+        const pageQuery = jsonArg('query') ?? {
+          limit: arg('limit'),
+          offset: arg('offset'),
+          filter: jsonArg('filter'),
+          orderBy: arg('orderBy'),
+        };
+        ok(project(await ops.findPage(pageQuery, caller())));
+        return;
+      }
+      if (operation === 'NopAuthUser__get') {
+        ok(project(await ops.get(arg('id'), caller())));
+        return;
+      }
+      if (operation === 'NopAuthUser__save') {
+        ok(project(await ops.save(jsonArg('data'), caller())));
+        return;
+      }
+      if (operation === 'NopAuthUser__update') {
+        ok(project(await ops.update(arg('id'), jsonArg('data'), caller())));
+        return;
+      }
+      if (operation === 'NopAuthUser__delete') {
+        ok(project(await ops.delete(arg('id'), caller())));
+        return;
+      }
+      if (operation === 'NopAuthUser__changeSelfPassword') {
+        ok(
+          project(
+            await ops.changeSelfPassword(arg('oldPassword'), arg('newPassword'), caller()),
+          ),
+        );
+        return;
+      }
+      if (operation === 'NopAuthUser__resetUserPassword') {
+        ok(project(await ops.resetUserPassword(arg('userId'), arg('password'), caller())));
+        return;
+      }
+      if (operation === 'NopAuthUserRole__save') {
+        ok(project(await ops.saveUserRole(arg('userId'), arg('roleId'), caller())));
+        return;
+      }
+      if (operation === 'NopAuthUserRole__delete') {
+        ok(project(await ops.deleteUserRole(arg('userId'), arg('roleId'), caller())));
+        return;
+      }
+      throw new RpcError(RPC_ERRORS.invalidParameter, `unknown operation: ${operation}`);
+    }
     if (operation === 'KnowledgeQueryApi__libraries') {
       const reg = state.registry;
       const data = {
@@ -1499,7 +1662,7 @@ async function serveRpc(state: any, req: any, res: any, url: URL): Promise<void>
       let answer = '';
       let calls = 0;
       const controller = new AbortController();
-      res.on('close', () => controller.abort());
+      res.on('close', () => { controller.abort(); });
       // Every actual LLM call gets one cost row, derived from LlmCompletion char counts.
       const countedComplete = async (messages: any[], opts: any) => {
         const out = await llm.complete(messages, opts);
@@ -1511,7 +1674,7 @@ async function serveRpc(state: any, req: any, res: any, url: URL): Promise<void>
         const out = await countedComplete(messages, {
           maxTokens, temperature: 0.2, signal: controller.signal,
         });
-        let text = String(out.text || '').trim();
+        const text = String(out.text || '').trim();
         // synthesizeMessages asks for a JSON {answer,citations} envelope; surface the
         // answer text as a plain string so Java clients get the same DTO without a
         // model-specific unwrapping step.
@@ -1751,6 +1914,10 @@ async function serveRpc(state: any, req: any, res: any, url: URL): Promise<void>
     throw new RpcError(RPC_ERRORS.invalidParameter, `unknown operation: ${operation}`);
   } catch (e) {
     if (e instanceof RpcError) {
+      fail(e.code, e.message, e.detail);
+      return;
+    }
+    if (e instanceof RegistryError) {
       fail(e.code, e.message, e.detail);
       return;
     }
@@ -2252,6 +2419,21 @@ export async function runDeepsearch(
 // WI-E1: /v1 path prefix -> required token scope. Unlisted /v1 paths (openapi.json)
 // need only a valid token; the legacy tree keeps token-only semantics (compat).
 function requiredRpcScope(operation: string): string | null {
+  // Accounts: explicit BizObj-prefixed matches, never a broad suffix.
+  if (operation.startsWith('LoginApi__')) return null; // public set, handled by the gate
+  if (
+    operation === 'NopAuthUser__save' ||
+    operation === 'NopAuthUser__update' ||
+    operation === 'NopAuthUser__delete' ||
+    operation === 'NopAuthUser__findPage' ||
+    operation === 'NopAuthUser__resetUserPassword' ||
+    operation === 'NopAuthUserRole__save' ||
+    operation === 'NopAuthUserRole__delete'
+  )
+    return 'admin';
+  // In-operation self/admin checks instead of a blanket scope.
+  if (operation === 'NopAuthUser__get' || operation === 'NopAuthUser__changeSelfPassword')
+    return null;
   if (operation.endsWith('__search') || operation.endsWith('__readChapter') ||
       operation.endsWith('__stats') || operation.endsWith('__evaluate') ||
       operation.endsWith('__libraries') || operation.endsWith('__compileStatus') ||
@@ -2634,13 +2816,6 @@ export function createRequestHandler(
   return async function handler(req: any, res: any) {
     const t0 = Date.now();
     const url = new URL(req.url, 'http://localhost');
-    // Registry admin surface: a Hono sub-app served through the same node:http
-    // server (design: project-registry-and-access-design.md). Off unless the
-    // registry database is configured.
-    if (state.adminApp && url.pathname.startsWith('/admin/api/')) {
-      getRequestListener(state.adminApp.fetch)(req, res);
-      return;
-    }
     const scenarioId = String(req.headers['x-kqs-scenario'] || '');
     if (scenarioId) {
       state.noteScenario(scenarioId);
@@ -2691,6 +2866,8 @@ export function createRequestHandler(
     state.authedScopes = [];
     state.authedDepartments = [];
     state.authedProjects = [];
+    state.authedSessionId = null;
+    state.authedUserId = null;
     // Pre-dispatch 401/403 bypass serveRpc, so they emit their own single completion
     // event with the stable auth error code (never the message or the token).
     const emitAuthCompletion = (code: string): void => {
@@ -2710,10 +2887,17 @@ export function createRequestHandler(
     const tokenEntries = Array.isArray(state.config.server['auth-tokens'])
       ? state.config.server['auth-tokens']
       : [];
+    const rpcOperation = url.pathname.startsWith('/r/')
+      ? url.pathname.slice('/r/'.length).replace(/\/+$/, '')
+      : '';
+    // Nop's publicAccess set: login/logout/refreshToken/getLoginUserInfo validate their
+    // own token argument; /health and /assets stay open as before.
+    const publicRpc = PUBLIC_RPC_OPERATIONS.has(rpcOperation);
     if (
       (authToken || tokenEntries.length || state.registryDb) &&
       url.pathname !== '/health' &&
-      !url.pathname.startsWith('/assets')
+      !url.pathname.startsWith('/assets') &&
+      !publicRpc
     ) {
       const bearer = bearerFrom(req.headers, url);
       // WI-E1: scoped tokens (server.auth-tokens) take precedence; the env/single token
@@ -2725,38 +2909,47 @@ export function createRequestHandler(
         const bb = Buffer.from(b, 'utf8');
         return ab.length === bb.length && timingSafeEqual(ab, bb);
       };
-      let entry: any = tokenEntries.find((e: any) => constEq(String(e.token ?? ''), bearer));
+      const entry: any = tokenEntries.find((e: any) => constEq(String(e.token ?? ''), bearer));
       const legacyTokenOk = !!authToken && constEq(authToken, bearer);
-      // Registry-backed tokens (hashed, expiring, revocable, project-scoped) are the
-      // last source; an expired/revoked token resolves to null and stays a 401.
+      // NopAuthSession access tokens are the last source: valid only while the session
+      // is not logged out/expired and its user is active.
+      let sessionAuth: ResolvedSession | null = null;
       if (!entry && !legacyTokenOk && state.registryDb) {
-        const dbToken = await state.registryDb.resolveToken(bearer);
-        if (dbToken) {
-          entry = {
-            scopes: dbToken.scopes,
-            departments: dbToken.departments,
-            projects: dbToken.projects,
-          };
-        }
+        sessionAuth = await new RegistryOps(state.registryDb, state.config).resolveSession(
+          bearer,
+        );
       }
-      if (!entry && !legacyTokenOk) {
-        emitAuthCompletion(RPC_ERRORS.authRequired);
-        if (url.pathname.startsWith('/v1/')) {
-          sendV1Error(res, 401, 'auth-required', 'missing or invalid bearer token');
+      if (!entry && !legacyTokenOk && !sessionAuth) {
+        if (url.pathname.startsWith('/r/')) {
+          emitAuthCompletion(RPC_ERRORS.sessionExpired);
+          rpcError(res, RPC_ERRORS.sessionExpired, 'missing or invalid bearer token');
         } else {
-          send(res, 401, { error: 'missing or invalid bearer token' });
+          emitAuthCompletion(RPC_ERRORS.authRequired);
+          if (url.pathname.startsWith('/v1/')) {
+            sendV1Error(res, 401, 'auth-required', 'missing or invalid bearer token');
+          } else {
+            send(res, 401, { error: 'missing or invalid bearer token' });
+          }
         }
         return;
       }
-      if (entry && (url.pathname.startsWith('/v1/') || url.pathname.startsWith('/r/'))) {
+      const scopes = sessionAuth
+        ? sessionAuth.scopes
+        : entry
+          ? ((entry.scopes as string[]) ?? [])
+          : [];
+      if ((entry || sessionAuth) && (url.pathname.startsWith('/v1/') || url.pathname.startsWith('/r/'))) {
         const required = url.pathname.startsWith('/r/')
-          ? requiredRpcScope(url.pathname.slice('/r/'.length))
+          ? requiredRpcScope(rpcOperation)
           : requiredScope(url.pathname);
-        if (required && !(entry.scopes as string[]).includes(required)) {
-          emitAuthCompletion(RPC_ERRORS.permissionDenied);
+        if (required && !scopes.map(String).includes(required)) {
           if (url.pathname.startsWith('/r/')) {
-            rpcError(res, RPC_ERRORS.permissionDenied, `token lacks the '${required}' scope`, { scope: required });
+            emitAuthCompletion(RPC_ERRORS.noPermission);
+            rpcError(res, RPC_ERRORS.noPermission, `token lacks the '${required}' scope`, {
+              scope: required,
+            });
           } else {
+            emitAuthCompletion(RPC_ERRORS.permissionDenied);
             sendV1Error(res, 403, 'permission-denied', `token lacks the '${required}' scope`, {
               scope: required,
             });
@@ -2764,15 +2957,17 @@ export function createRequestHandler(
           return;
         }
       }
-      identity = bearer || identity;
-      state.authedIdentity = bearer || identity;
-      state.authedScopes = entry ? (entry.scopes as string[]).map(String) : [];
+      identity = sessionAuth ? sessionAuth.userId : bearer || identity;
+      state.authedIdentity = sessionAuth ? sessionAuth.userId : bearer || identity;
+      state.authedScopes = scopes.map(String);
       state.authedDepartments = entry
         ? [...(Array.isArray(entry.departments) ? entry.departments : [])].map(String)
         : [];
       state.authedProjects = entry
         ? [...(Array.isArray(entry.projects) ? entry.projects : [])].map(String)
         : [];
+      state.authedSessionId = sessionAuth?.sessionId ?? null;
+      state.authedUserId = sessionAuth?.userId ?? null;
     }
     if (
       url.pathname === '/search' ||

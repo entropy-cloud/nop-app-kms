@@ -194,6 +194,12 @@ export function validateConfig(config: unknown): AppConfig {
   // Absent = feature off, current behavior unchanged.
   if (server['registry-db'] !== undefined && typeof server['registry-db'] !== 'string')
     fail('config.server.registry-db must be a string path');
+  // Accounts session lifetime: access-token TTL in seconds; the refresh token lives twice as long.
+  if (server['session-ttl-seconds'] !== undefined) {
+    const ttl = Number(server['session-ttl-seconds']);
+    if (!Number.isInteger(ttl) || ttl <= 0)
+      fail('config.server.session-ttl-seconds must be a positive integer');
+  }
   // WI-E1 (improvement design §8): scoped tokens. The env/single token keeps full access
   // (compat); explicit entries name their scopes.
   const SCOPES = ['search', 'deepsearch', 'graph', 'domain', 'admin'];
