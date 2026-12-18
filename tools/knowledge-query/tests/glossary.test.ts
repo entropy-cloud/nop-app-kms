@@ -13,7 +13,10 @@ import {
   loadGlossary,
   understandQuery,
   resetGlossaryCache,
+  resolveGlossaryPath,
+  normalizeKey,
 } from '../src/glossary.ts';
+import { buildFtsQuery, expandQuery } from '../src/query-expansion.ts';
 import { search } from '../src/search.ts';
 import { openStore } from '../src/store.ts';
 import { loadConfig } from '../src/config.ts';
@@ -550,6 +553,135 @@ void test('conceptMap: enabled + glossary hit expands 1-hop neighbours', async (
   assert.deepEqual(r.conceptMap.expanded, ['settlement']);
   const hit = r.results.find((x: any) => x.chapter_file === '002-settle.md');
   assert.ok(hit, 'the neighbour-only chapter became reachable');
+});
+
+// ---------- M2-WI5: shipped nop-platform terminology pack ----------
+
+// The shipped pack itself (extracted/domain/glossary.yaml), not a fixture: these tests
+// pin the nop-platform entries' presence, bilingual surfaces, id/category convention,
+// collision-free normalized surfaces, and the actual expansion behavior they produce.
+const SHIPPED_GLOSSARY = resolveGlossaryPath('extracted/domain/glossary.yaml');
+
+void test('shipped pack: nop-platform entries load bilingual with unique ids and surfaces', () => {
+  resetGlossaryCache();
+  const g = loadGlossary(SHIPPED_GLOSSARY);
+  assert.ok(g, 'shipped glossary parses and loads non-null');
+  const nop = g!.terms.filter((t) => t.category === 'nop-platform');
+  assert.deepEqual(
+    nop.map((t) => t.id),
+    ['nop-xdsl', 'nop-delta', 'nop-bizmodel', 'nop-flux', 'nop-xmeta', 'nop-orm', 'nop-vfs'],
+    'the seven nop entries ship with stable nop-* ids',
+  );
+  assert.ok(
+    nop.every((t) => t.en && t['zh-Hans'] && t.variants.length),
+    'every nop entry carries en + zh-Hans surfaces and variants',
+  );
+  const owner = new Map<string, string>();
+  for (const t of g!.terms) {
+    for (const s of [t.en, t['zh-Hans'], ...(t.variants ?? [])]) {
+      const key = normalizeKey(s);
+      if (!key) continue;
+      const prev = owner.get(key);
+      assert.ok(!prev || prev === t.id, `no duplicate normalized surface across terms: ${key}`);
+      owner.set(key, t.id);
+    }
+  }
+});
+
+void test('shipped pack: nop queries understand terms in both language directions', () => {
+  const g = loadGlossary(SHIPPED_GLOSSARY)!;
+  const en = understandQuery(g, 'how does xmeta mapping work', 3);
+  assert.deepEqual(en.terms.map((t) => t.surface), ['xmeta']);
+  assert.equal(en.terms[0].canonical, 'nop-xmeta');
+  assert.ok(en.expansions.includes('nop 元数据模型（xmeta）'), 'en query gains the zh counterpart');
+  assert.ok(en.expansions.length <= 3, 'maxExpansions respected');
+  const zh = understandQuery(g, 'Delta 层覆盖 VFS 资源', 3);
+  assert.deepEqual(
+    zh.terms.map((t) => t.canonical).sort(),
+    ['nop-delta', 'nop-vfs'],
+    'raw nop tokens hit the pack',
+  );
+  assert.ok(
+    zh.expansions.includes('Delta (nop Delta Layer)') &&
+      zh.expansions.includes('VFS (nop Virtual File System)'),
+    'zh query gains the English counterparts',
+  );
+  assert.deepEqual(
+    understandQuery(g, 'zzz unseen widget', 3),
+    { terms: [], expansions: [] },
+    'miss stays a strict no-op on the shipped pack',
+  );
+});
+
+void test('shipped pack: expandQuery adds FTS OR-branches and rerank terms on nop hits', async () => {
+  const config = await loadConfig({});
+  const q = 'how does xmeta mapping work';
+  const base = buildFtsQuery(q);
+  const expanded = expandQuery(q, config);
+  assert.ok(expanded.ftsMatch, 'hit query keeps a match');
+  assert.ok(expanded.ftsMatch!.startsWith(base.match!), 'the original branch is retained');
+  assert.ok(expanded.ftsMatch!.includes(' OR '), 'expansion branches were appended');
+  assert.ok(expanded.ftsMatch!.includes('"xmeta.xml"'), 'the raw-token variant joins the match');
+  assert.ok(
+    config.domain.glossary['use-for'].includes('rerank-feature'),
+    'shipped config feeds the rerank feature',
+  );
+  assert.ok(
+    expanded.rerankTerms.some((t) => t.includes('xmeta')),
+    'rerank terms carry the expansion tokens',
+  );
+  assert.ok(expanded.understanding?.terms.some((t) => t.canonical === 'nop-xmeta'));
+  // strict no-op retained on the shipped pack: a miss stays byte-identical to the
+  // plain FTS construction
+  const missQ = 'zzz unseen widget';
+  const missBase = buildFtsQuery(missQ);
+  const miss = expandQuery(missQ, config);
+  assert.equal(miss.ftsMatch, missBase.match, 'miss ftsMatch byte-identical');
+  assert.deepEqual(miss.rerankTerms, missBase.terms, 'miss rerank terms byte-identical');
+  assert.deepEqual(miss.understanding?.terms, []);
+});
+
+void test('shipped pack: an English nop query reaches Chinese-only corpus via expansion', async (t) => {
+  const { config, store } = await buildSearchFixture(t, [
+    {
+      file: '002-delta.md',
+      body: 'nop 差量层通过 VFS 资源覆盖 BizModel 字段。',
+      sidecar:
+        'seq: 2\nfile: 002-delta.md\ntitle: nop 差量层\nkeywords: [差量]\nsource: { pages: [7] }\n',
+    },
+  ]);
+  const cfg = {
+    ...config,
+    search: { ...config.search, queryUnderstanding: { enabled: true, 'max-expansions': 3 } },
+    domain: {
+      ...config.domain,
+      glossary: { ...config.domain.glossary, path: SHIPPED_GLOSSARY, enabled: true },
+    },
+  };
+  // the query contains no CJK and the corpus chapter is Chinese-only: only the
+  // glossary's zh expansion branch can reach it
+  const on = (await search(store, null, cfg, {
+    q: 'delta layer',
+    channels: { text: true, vector: false },
+  })) as any;
+  assert.ok(on.understanding, 'nop hit reported as understood');
+  assert.ok(on.understanding.expansions.includes('nop 差量（Delta）'), 'zh expansion derived');
+  const hit = on.results.find((x: any) => x.chapter_file === '002-delta.md');
+  assert.ok(hit, 'the zh-only chapter became reachable through the expansion branch');
+  // same query, understanding off: raw FTS cannot cross the language gap
+  const off = {
+    ...cfg,
+    search: { ...cfg.search, queryUnderstanding: { enabled: false } },
+  };
+  const r2 = (await search(store, null, off, {
+    q: 'delta layer',
+    channels: { text: true, vector: false },
+  })) as any;
+  assert.equal(
+    r2.results.filter((x: any) => x.chapter_file === '002-delta.md').length,
+    0,
+    'no expansion -> the zh-only chapter stays unreachable',
+  );
 });
 
 // ---------- WI-DM6: /domain/terms + /domain/concepts ----------

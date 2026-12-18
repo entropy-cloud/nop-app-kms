@@ -177,6 +177,10 @@ A query is executed as an ordered pipeline of replaceable stages:
 5. **Diversify** — MMR or DPP de-redundancy.
 6. **Provenance** — hydrate source positions, page numbers, hashes, and citation labels.
 
+### Query Understanding and the Domain Glossary
+
+The Understand stage consumes the domain glossary ([extracted/domain/glossary.yaml](../../extracted/domain/glossary.yaml), schema `glossary.yaml v1`). The shipped glossary carries bilingual `en` + `zh-Hans` term entries in three categories: message (`0100`), IBM i CL commands (`cl-*`), and a nop-platform terminology pack (`nop-*` ids, category `nop-platform`) covering XDSL, Delta, BizModel, Flux, xmeta, orm, and VFS, each with raw-token variants (`view.xml`, `xbiz`, `flux.json`, `orm.xml`, ...). Matching is longest-surface-first over en/zh-Hans/variants under NFKC + lowercase normalization (module `tools/knowledge-query/src/glossary.ts`); a hit appends cross-language expansion branches to the FTS match and feeds the rerank keyword feature, gated by `domain.glossary.use-for` and capped by `search.queryUnderstanding.max-expansions`. A miss — any query matching no glossary surface, or the glossary disabled or missing — is a strict no-op that leaves the response byte-identical (design §7 risk 3: missing terms degrade to raw retrieval); retrieval-side semantics are unchanged by the nop pack.
+
 Channel adapters:
 
 | Channel | What it returns |

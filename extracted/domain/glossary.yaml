@@ -87,3 +87,44 @@ terms:
     zh-Hans: "创建 CL 模块（CRTCLMOD）"
     variants: ["CRTCLMOD"]
     category: cl-command
+  # nop-platform pack (M2-WI5; design §3): nop-entropy platform terminology, bilingual
+  # en + zh-Hans + raw-token variants, category nop-platform (loader treats category as
+  # opaque data). Id convention: `nop-<token>`, unique against "0100"/"cl-*".
+  # Variant note: `_delta`/`vfs` lowercase spellings normalize (NFKC+lowercase) to the
+  # same key as their listed variant ("delta"/"VFS"), so they are not repeated — one
+  # normalized key per surface, no duplicate normalized surfaces in this file.
+  - id: "nop-xdsl"
+    en: "XDSL (nop DSL Family)"
+    zh-Hans: "nop 领域语言（XDSL）"
+    variants: ["XDSL", "view.xml", "xbiz"]
+    category: nop-platform
+  - id: "nop-delta"
+    en: "Delta (nop Delta Layer)"
+    zh-Hans: "nop 差量（Delta）"
+    variants: ["Delta"]
+    category: nop-platform
+  - id: "nop-bizmodel"
+    en: "BizModel (nop Business Model)"
+    zh-Hans: "nop 业务模型（BizModel）"
+    variants: ["BizModel"]
+    category: nop-platform
+  - id: "nop-flux"
+    en: "Flux (nop Scheduler DSL)"
+    zh-Hans: "nop 调度语言（Flux）"
+    variants: ["Flux", "flux.json"]
+    category: nop-platform
+  - id: "nop-xmeta"
+    en: "xmeta (nop Metadata Model)"
+    zh-Hans: "nop 元数据模型（xmeta）"
+    variants: ["xmeta", "xmeta.xml"]
+    category: nop-platform
+  - id: "nop-orm"
+    en: "ORM (nop ORM Entity Model)"
+    zh-Hans: "nop ORM 实体模型"
+    variants: ["orm", "orm.xml"]
+    category: nop-platform
+  - id: "nop-vfs"
+    en: "VFS (nop Virtual File System)"
+    zh-Hans: "nop 虚拟文件系统（VFS）"
+    variants: ["VFS"]
+    category: nop-platform

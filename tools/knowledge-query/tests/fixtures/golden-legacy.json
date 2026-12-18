@@ -100,7 +100,7 @@
     "glossary": {
      "enabled": true,
      "loaded": true,
-     "terms": 17
+     "terms": 24
     },
     "structure": {
      "enabled": false
@@ -150,7 +150,7 @@
     "total": 1
    },
    "domain": {
-    "glossary_terms": 17
+    "glossary_terms": 24
    },
    "coverage": {
     "chunks": 1,
