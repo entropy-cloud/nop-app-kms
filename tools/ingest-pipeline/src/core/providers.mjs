@@ -11,11 +11,16 @@
 import { ProviderError, isProviderError, normalizeFetch, requestJson } from './http.mjs';
 import { resolveModelRole } from '../config.mjs';
 import { startluxProvider } from '../providers/startlux.mjs';
+import { systemoneProvider } from '../providers/systemone.mjs';
 import { openaiCompatProvider } from '../providers/openai-compat.mjs';
 
 export { ProviderError, isProviderError };
 
-const registry = new Map([['startlux', startluxProvider], ['openai-compat', openaiCompatProvider]]);
+const registry = new Map([
+  ['startlux', startluxProvider],
+  ['systemone', systemoneProvider],
+  ['openai-compat', openaiCompatProvider],
+]);
 
 export function registerProvider(name, factory) {
   registry.set(name, factory);

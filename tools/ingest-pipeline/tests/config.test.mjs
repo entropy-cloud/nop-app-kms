@@ -59,8 +59,9 @@ test('validateConfig: classifier and summarizer are required', () => {
 
 test('loadConfig: shipped default config validates without any env vars set', async () => {
   const cfg = await loadConfig({ env: {} });
-  assert.equal(cfg.models.classifier.adapter, 'startlux');
-  assert.equal(cfg.models.classifier.endpoint, 'http://127.0.0.1:8090');
+  assert.equal(cfg.models.classifier.adapter, 'systemone');
+  assert.equal(cfg.models.classifier.endpoint, 'http://127.0.0.1:8091');
+  assert.equal(cfg.models.classifier.model, 'vllm-sr--d3-flash');
   assert.equal(cfg.models.vision.adapter, 'inherit:summarizer');
   assert.equal(cfg.run.until, 'S6');
   const vision = resolveModelRole(cfg.models, 'vision');

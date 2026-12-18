@@ -7,6 +7,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { makeProvider, makeProviders, registerProvider, ProviderError, isRetryable } from '../src/core/providers.mjs';
 import { startluxProvider } from '../src/providers/startlux.mjs';
+import { systemoneProvider } from '../src/providers/systemone.mjs';
 import { openaiCompatProvider } from '../src/providers/openai-compat.mjs';
 
 function fakeFetch(handler) {
@@ -27,6 +28,94 @@ test('startlux adapter: posts request object to /v1/systemone and returns parsed
   assert.equal(seen.url, 'http://127.0.0.1:8090/v1/systemone');
   assert.equal(seen.body.state, 'x');
   assert.equal(res.answers.q_class.choice, 'A');
+});
+
+test('startlux adapter: does NOT inject a model field into the request body', async () => {
+  const seen = {};
+  const fetchImpl = fakeFetch(async (url, body) => {
+    seen.body = body;
+    return { ok: true, status: 200, text: async () => JSON.stringify({ answers: {} }) };
+  });
+  const p = startluxProvider({ endpoint: 'http://127.0.0.1:8090', model: 'StartLux-Decision-v1.1' }, {
+    fetchImpl, requestJson: (await import('../src/core/http.mjs')).requestJson,
+  });
+  await p.decide({ state: 'x', questions: { q: {} } });
+  assert.equal(seen.body.model, undefined, 'startlux sends the body verbatim, no model');
+});
+
+test('systemone adapter: posts to /v1/systemone with injected model, forwards body, no mutation, token header, parsed answers', async () => {
+  const dir = mkdtempSync(path.join(tmpdir(), 'ap-sysone-'));
+  const saved = {};
+  for (const name of ['NOP_LLM_TOKEN', 'OMLX_API_KEY', 'STARTLUX_API_KEY', 'NOP_LLM_TOKEN_FILE']) {
+    saved[name] = process.env[name];
+    delete process.env[name];
+  }
+  try {
+    const file = path.join(dir, 'token');
+    writeFileSync(file, 'decision-token\nignored\n');
+    process.env.NOP_LLM_TOKEN_FILE = file;
+
+    const seen = {};
+    const fetchImpl = fakeFetch(async (url, body, init) => {
+      seen.url = url;
+      seen.body = body;
+      seen.headers = init.headers;
+      return {
+        ok: true, status: 200,
+        text: async () => JSON.stringify({ answers: { team: { choice: 'billing', confidence: 0.87 }, urgent: { noul: 0.2 } } }),
+      };
+    });
+    const cfg = { endpoint: 'http://127.0.0.1:8091', model: 'vllm-sr--d3-flash', 'timeout-ms': 1000 };
+    const p = systemoneProvider(cfg, { fetchImpl, requestJson: (await import('../src/core/http.mjs')).requestJson });
+    const request = { state: '重复扣款了两次', questions: { team: { type: 'choice' } } };
+    const res = await p.decide(request);
+
+    assert.equal(p.adapter, 'systemone');
+    assert.equal(seen.url, 'http://127.0.0.1:8091/v1/systemone');
+    assert.equal(seen.body.model, 'vllm-sr--d3-flash', 'config model is injected on the wire');
+    assert.equal(seen.body.state, request.state, 'state forwarded');
+    assert.deepEqual(seen.body.questions, request.questions, 'questions forwarded');
+    assert.equal(request.model, undefined, 'caller request object is not mutated');
+    assert.equal(seen.headers.Authorization, 'Bearer decision-token', 'token from token file');
+    assert.equal(res.answers.team.choice, 'billing');
+    assert.equal(res.answers.urgent.noul, 0.2);
+
+    // an explicit model in the request wins (config injection does not override it)
+    await p.decide({ state: 'x', questions: {}, model: 'explicit-model' });
+    assert.equal(seen.body.model, 'explicit-model');
+  } finally {
+    for (const [name, v] of Object.entries(saved)) {
+      if (v === undefined) delete process.env[name];
+      else process.env[name] = v;
+    }
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('systemone adapter: maps conn/timeout/http/protocol errors like startlux', async () => {
+  const http = await import('../src/core/http.mjs');
+  const mk = (handler) => systemoneProvider({ endpoint: 'http://x', model: 'm', 'timeout-ms': 50 }, {
+    fetchImpl: handler, requestJson: http.requestJson,
+  });
+
+  const refused = mk(async () => { throw new TypeError('fetch failed: ECONNREFUSED'); });
+  await assert.rejects(refused.decide({}), (e) => e instanceof ProviderError && e.kind === 'conn');
+
+  const timeout = mk(async () => {
+    const e = new Error('The operation was aborted');
+    e.name = 'TimeoutError';
+    throw e;
+  });
+  await assert.rejects(timeout.decide({}), (e) => e instanceof ProviderError && e.kind === 'timeout');
+
+  const e500 = mk(async () => ({ ok: false, status: 500, text: async () => 'boom' }));
+  await assert.rejects(e500.decide({}), (e) => e instanceof ProviderError && e.kind === 'http' && e.status === 500);
+
+  const badJson = mk(async () => ({ ok: true, status: 200, text: async () => '<html>' }));
+  await assert.rejects(badJson.decide({}), (e) => e instanceof ProviderError && e.kind === 'protocol');
+
+  const noAnswers = mk(async () => ({ ok: true, status: 200, text: async () => '{"foo":1}' }));
+  await assert.rejects(noAnswers.decide({}), (e) => e instanceof ProviderError && e.kind === 'protocol');
 });
 
 test('openai-compat adapter: three segments assemble as system + userPrefix(tail userData)', async () => {

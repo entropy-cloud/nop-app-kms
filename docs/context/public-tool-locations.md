@@ -35,6 +35,22 @@ Token: `${LLM_SERVERS_ROOT}/.llm-token` (mode 600). Both oMLX and StartLux use t
 `tools/knowledge-query` reads it automatically via `UPSTREAM_TOKEN_FILE` in `tools/knowledge-query/src/config.ts`
 (override: `NOP_LLM_TOKEN_FILE`); do not hard-code it in YAML.
 
+## Decision model profiles
+
+`models.classifier` drives S1 classification and S6 verdict. Two local decision backends
+work through the same role contract; the wire/protocol seam is owned by
+`docs/design/decision-model-adapter-design.md`.
+
+| Profile | `adapter` | `endpoint` | `model` | Default? |
+| --- | --- | --- | --- | --- |
+| A — StartLux | `startlux` | `${STARTLUX_URL:-http://127.0.0.1:8090}` | `StartLux-Decision-v1.1-27B-AutoThink` | no (operator `--config` override) |
+| B — oMLX d3-flash | `systemone` | `${OMLX_URL:-http://127.0.0.1:8091}` | `vllm-sr--d3-flash` | yes (shipped default) |
+
+Profile B requires `model` on the wire (oMLX `SystemOneRequest.model` is required);
+the `systemone` adapter injects it, while `startlux` sends `state`/`questions` verbatim.
+The shipped `config.default.yaml` uses profile B (d3-flash) as the default decision backend;
+switching to profile A is a deep-merged `--config` override.
+
 ## MinerU public storage (external disk)
 
 MinerU's doclib, model cache and parse output MUST stay on the external disk in a shared location:

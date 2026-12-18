@@ -9,9 +9,14 @@ run:
 
 models:                         # role -> concrete model; roles are the stable abstraction
   classifier:                   # bounded-choice decisions (S1 class, S6 verdict)
-    adapter: startlux           # startlux | openai-compat | (future) opencode
-    endpoint: ${STARTLUX_URL:-http://127.0.0.1:8090}
-    model: StartLux-Decision-v1.1-27B-AutoThink
+    # Default: oMLX d3-flash decision model (injects `model` into /v1/systemone).
+    # Alternative StartLux (fixed-model server): adapter: startlux,
+    #   endpoint: ${STARTLUX_URL:-http://127.0.0.1:8090},
+    #   model: StartLux-Decision-v1.1-27B-AutoThink
+    # See docs/design/decision-model-adapter-design.md.
+    adapter: systemone          # systemone | startlux | openai-compat | (future) opencode
+    endpoint: ${OMLX_URL:-http://127.0.0.1:8091}
+    model: vllm-sr--d3-flash
     timeout-ms: 120000
     confidence_floor: 0.6
     overrides: []                 # encoded agent rulings (validated family rules), e.g.:
