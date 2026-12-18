@@ -24,7 +24,7 @@ Source docs:
 
 - [x] WI1 Generalize the knowledge object schema beyond PDF chapters: requirements, test results, design decisions, plans/workitems, analysis findings all become typed objects in the same content-addressed store (blobs + document.yaml-style metadata) (Owner: `docs/architecture/system-baseline.md`; deps: none)
 - [x] WI2 Producer adapters for lifecycle artifacts: ingest connectors for nop-entropy sources — requirement docs, `docs/plans/` plans, roadmap checkboxes, test results (test-results/, e2e logs), decision records — each with provenance (source path, hash, timestamp) (deps: WI1)
-- [ ] WI3 Object lifecycle governance: status model (draft/accepted/superseded/deprecated) with drift detection reusing the check-doc-* toolchain pattern (deps: WI1)
+- [x] WI3 Object lifecycle governance: status model (draft/accepted/superseded/deprecated) with drift detection reusing the check-doc-* toolchain pattern (deps: WI1)
 
 ### M2 — nop Platform Specialization
 

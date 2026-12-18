@@ -393,6 +393,72 @@ export class KnowledgeObjectStore {
       .n;
   }
 
+  /** Lifecycle status update (WI3): flips the stored status column only — the row is
+   *  retained unchanged apart from `status` (superseded objects are never deleted or
+   *  rewritten). Status is excluded from `canonicalIdentity` (header item 1) precisely
+   *  so this update does not mint a new object id. */
+  setStatus(id: string, status: ObjectStatus): ObjectStatus {
+    if (!KNOWLEDGE_OBJECT_STATUSES.includes(status))
+      throw new Error(
+        `invalid knowledge object status: '${status}' (expected one of ${KNOWLEDGE_OBJECT_STATUSES.join(', ')})`,
+      );
+    if (!this.has(id)) throw new Error(`knowledge object not found: ${id}`);
+    this.db.prepare('UPDATE knowledge_objects SET status = ? WHERE id = ?').run(status, id);
+    return status;
+  }
+
+  /** Typed-link write path (WI3 supersedes back-links): attaches one link to an object
+   *  that was written earlier — `put()` short-circuits on an existing content-addressed
+   *  id and cannot attach a link post-write. Same resolution rules as `put()`: a
+   *  self-link or a ko target that does not exist is stored honestly with
+   *  `resolved=false` (links table row `resolved=0` + `unresolvedLinks` entry), never a
+   *  hard error. Re-adding an identical (type, to, evidence) link is a no-op returning
+   *  `created=false` (idempotent back-link writes). */
+  addLink(
+    fromId: string,
+    link: { type: TypedLinkType; to: string; evidence?: string },
+  ): { link: ResolvedLink; created: boolean } {
+    if (!TYPED_LINK_TYPES.includes(link.type))
+      throw new Error(
+        `invalid knowledge object link: unknown link type '${link.type}' (expected one of ${TYPED_LINK_TYPES.join(', ')})`,
+      );
+    if (typeof link.to !== 'string' || link.to === '')
+      throw new Error('invalid knowledge object link: target must be a non-empty string');
+    if (!isKoId(link.to) && !isWellFormedAnchorRef(link.to))
+      throw new Error(
+        `invalid knowledge object link: target '${link.to}' must be a ko_ id or a nop-code:/vfs: anchor ref`,
+      );
+    const obj = this.get(fromId);
+    if (!obj) throw new Error(`knowledge object not found: ${fromId}`);
+    const existing = obj.links.find(
+      (l) =>
+        l.type === link.type &&
+        l.to === link.to &&
+        (l.evidence ?? undefined) === (link.evidence ?? undefined),
+    );
+    if (existing) return { link: existing, created: false };
+    let resolved: ResolvedLink;
+    if (link.to === obj.id) {
+      resolved = { type: link.type, to: link.to, evidence: link.evidence, resolved: false };
+      obj.unresolvedLinks.push({ type: link.type, to: link.to, reason: 'self-link' });
+    } else if (isKoId(link.to) && !this.has(link.to)) {
+      resolved = { type: link.type, to: link.to, evidence: link.evidence, resolved: false };
+      obj.unresolvedLinks.push({ type: link.type, to: link.to, reason: 'target-not-found' });
+    } else {
+      resolved = { type: link.type, to: link.to, evidence: link.evidence, resolved: true };
+    }
+    obj.links.push(resolved);
+    this.db
+      .prepare('UPDATE knowledge_objects SET links = ?, unresolved_links = ? WHERE id = ?')
+      .run(JSON.stringify(obj.links), JSON.stringify(obj.unresolvedLinks), obj.id);
+    this.db
+      .prepare(
+        'INSERT INTO knowledge_object_links(from_id, link_type, to_ref, resolved, evidence_hash) VALUES (?,?,?,?,?)',
+      )
+      .run(obj.id, resolved.type, resolved.to, resolved.resolved ? 1 : 0, resolved.evidence ?? null);
+    return { link: resolved, created: true };
+  }
+
   close(): void {
     this.db.close();
   }
