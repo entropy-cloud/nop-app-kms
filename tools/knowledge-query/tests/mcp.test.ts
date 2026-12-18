@@ -124,7 +124,16 @@ void test('MCP handshake: initialize -> tools/list -> tools/call runs a real sea
   const tools = await client.request(2, 'tools/list', {});
   assert.deepEqual(
     tools.result.tools.map((x: any) => x.name),
-    ['search', 'deepsearch', 'domain', 'chapter', 'stats'],
+    [
+      'search',
+      'deepsearch',
+      'domain',
+      'chapter',
+      'stats',
+      'wiki_page',
+      'wiki_claims',
+      'wiki_status',
+    ],
   );
   assert.equal(tools.result.tools[0].inputSchema.required[0], 'q');
   // tool descriptions are written for the agent: they say when to dig deeper

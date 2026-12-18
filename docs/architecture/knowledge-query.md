@@ -203,7 +203,7 @@ Analysis jobs use a separate job database, journaling, replay safety, streaming,
 
 `SearchHitBean` carries optional structural attributes selected by `@selection`: identity/location, `textSnippet`, full `text`, full `chapterText`, AI metadata (`summary`, `keywords`), `neighbors`, image refs, typed graph, deepsearch evidence, and explanation fields. Downstream analysis requests `text` or `chapterText` explicitly; snippet-only clients keep the legacy payload. `@selection` never changes the search space, only the returned DTO graph.
 
-The golden wire contract is pinned by `tools/knowledge-query/tests/golden.test.ts` and `tools/knowledge-query/tests/fixtures/golden-legacy.json`; regenerate only deliberately with `KQS_GOLDEN_UPDATE=1`. Conformance for the Java migration compares `ApiResponse.data` of each canonical operation after applying `@selection`.
+The golden wire contract is pinned by `tools/knowledge-query/tests/golden.test.ts` and `tools/knowledge-query/tests/fixtures/golden-legacy.json`; regenerate only deliberately with `KQS_GOLDEN_UPDATE=1`. The `/health` and `/stats` shots include live domain counts from the loaded glossary (`domain.glossary.terms`, `domain.glossary_terms`), so glossary data changes require a deliberate regeneration rather than signalling wire drift. Conformance for the Java migration compares `ApiResponse.data` of each canonical operation after applying `@selection`.
 
 ## Configuration
 
