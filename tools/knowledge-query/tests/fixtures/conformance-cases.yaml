@@ -348,6 +348,49 @@ cases:
     expectHttpStatus: 200
     expectKeys: [library, pageCount, trustDistribution, compileKey, sourceKernel, targets, indexedChunks]
 
+  # ---- WI8 traceability: honest envelopes over an absent knowledge-object store ----
+  # The conformance fixture configures no knowledge-objects store, so these pin the
+  # honest-empty contract (empty lists are answers, never errors) and the single
+  # not-found case. An external KQS_CONFORMANCE_BASE with a seeded store must satisfy
+  # the same cases (empty lists stay valid answers there too).
+  - name: traceability.requirement-not-found
+    operation: KnowledgeQueryApi__traceability
+    status: implemented
+    method: GET
+    params:
+      requirementId: ko:absent-requirement
+    expectStatus: -1
+    expectCode: nop.err.kq.doc.not-found
+    expectHttpStatus: 404
+    expectKeys: [status, code, msg]
+
+  - name: traceabilityGaps.empty-store-honest-envelope
+    operation: KnowledgeQueryApi__traceabilityGaps
+    status: implemented
+    method: GET
+    params: {}
+    expectStatus: 0
+    expectCode: null
+    expectHttpStatus: 200
+    expectKeys: [requirements, total, kinds]
+    expectShape:
+      - path: data.requirements
+        keys: []
+
+  - name: symbolTrace.empty-store-honest-envelope
+    operation: KnowledgeQueryApi__symbolTrace
+    status: implemented
+    method: GET
+    params:
+      ref: nop-code:svc:absent-symbol
+    expectStatus: 0
+    expectCode: null
+    expectHttpStatus: 200
+    expectKeys: [ref, objects, total, fingerprintState]
+    expectShape:
+      - path: data.objects
+        keys: []
+
   # ---- LoginApi: the public set, Nop error codes and token lifecycle ----
   - name: login.success
     operation: LoginApi__login

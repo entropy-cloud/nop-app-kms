@@ -346,6 +346,21 @@ fingerprint deep-linking activates only when the external nop-code workbench sea
 constant value is the whole migration). KMS links to the workbench; it does not replicate
 the code-graph UI.
 
+## Java Migration Contract (WI13)
+
+The canonical operations migrate to nop GraphQL BizModel beans one-by-one under the contract in
+`docs/design/nop-kms-bizmodel-mapping.md`: it maps every operation in the §3 registry of
+`docs/architecture/api-response-conventions.md` to a BizModel class and method
+(`@BizQuery`/`@BizMutation`), a flat request bean, a `@selection`-projectable response bean, a
+required scope, and the registered `nop.err.*` codes, honoring the `ApiResponse` envelope
+(success `status=0` data-only; failure `status=-1` + `code`/`msg`). During the migration REST
+`/v1/*` and MCP stay compatibility shells that forward internally to the same engine and add no
+derivation logic; a migrated operation keeps the identical wire so the TypeScript and Java servers
+are interchangeable per operation. The acceptance gate for each migrated operation is the
+language-neutral conformance suite run with `KQS_CONFORMANCE_BASE` pointed at the Java endpoint;
+no Java source exists in this repository, and nop-entropy's own `mvnw` build remains the Java-side
+verification surface.
+
 ## Query Pipeline
 
 A query is executed as an ordered pipeline of replaceable stages:

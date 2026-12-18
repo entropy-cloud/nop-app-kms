@@ -163,6 +163,10 @@ onto the `/v1` taxonomy (400 `invalid-parameter` with `detail.field`/`detail.all
 
 Every operation in this registry is delivered, including the three read-only wiki operations
 and the three WI8 traceability operations; the planned-operation count is **zero**.
+The per-operation Java BizModel migration mapping for this registry — BizModel class and method,
+annotation, flat request bean, response bean, scope and error codes — lives in
+`docs/design/nop-kms-bizmodel-mapping.md`; that document governs the migration, this section
+remains the single registry authority.
 No standalone `__trace` operation: trace context stays in the `debug` DTO. `__libraries` and
 `__route` are library-selection operations and are exempt from the `library` argument; every
 other operation — including all three wiki operations — must be library-scoped.

@@ -46,7 +46,7 @@ Source docs:
 
 ### M5 — nop-entropy Migration And Graph Unification
 
-- [ ] WI13 Java server migration path: re-implement the `/v1` service as nop-entropy GraphQL BizModel beans honoring `ApiResponse` shape (Owner: `docs/architecture/api-response-conventions.md`; deps: M2, M3 stable)
+- [x] WI13 Java server migration path: re-implement the `/v1` service as nop-entropy GraphQL BizModel beans honoring `ApiResponse` shape (Owner: `docs/architecture/api-response-conventions.md`; deps: M2, M3 stable)
 - [ ] WI14 Storage seam swap: knowledge store behind a seam so SQLite FTS5/vector can be replaced or wrapped by platform persistence without changing consumers (Owner: `docs/plans/kms-improvement/2026-11-27-1960-wi17-java-conformance-plan.md`; deps: WI13)
 - [ ] WI15 Unified graph with nop-code: KMS concept nodes and nop-code deep-analysis graph join through symbol anchors, one cross-repository query surface (deps: WI13)
 
