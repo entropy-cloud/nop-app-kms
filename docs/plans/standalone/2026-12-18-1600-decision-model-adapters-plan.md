@@ -37,7 +37,7 @@ verify: [test]
 ## Non-Goals
 
 - No change to S1/S6 prompts, arbitration/voting logic, `state.yaml`, or golden wire fixtures.
-- No change to machine-level services under `/Volumes/data2` or to token precedence.
+- No change to machine-level services under `~/ai-stack` or to token precedence.
 - No default config flip: `config.default.yaml` stays on StartLux (profile A). Profile B (d3-flash)
   is available via operator `--config` override.
 - No change to the pre-existing user modifications in `http.mjs` / `knowledge-query/src/config.ts`.
@@ -51,7 +51,7 @@ verify: [test]
 ## Infrastructure And Config Prereqs
 
 - oMLX `:8091` running with `Bearer <token>` from the machine token file
-  (`/Volumes/data2/llm-servers/.llm-token`, value not recorded here);
+  (`~/ai-stack/llm-servers/.llm-token`, value not recorded here);
   d3-flash is lazy-loaded on first `/v1/systemone` call (~16 GB, auto-evicts other models).
 - StartLux `:8090` may be stopped; its adapter is proven offline, not live, in this slice.
 - No data migration or rollback script needed — changes are additive config/adapter files.

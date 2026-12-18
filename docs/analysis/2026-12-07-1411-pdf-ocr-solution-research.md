@@ -341,9 +341,9 @@ Documented in repo `docs/context/public-tool-locations.md`:
 MinerU CLI: tools/ingest-pipeline/vendor/mineru-venv/bin/mineru
 MinerU version recorded: 4.0.12
 Python: 3.14.3
-MINERU_HOME: /Volumes/data/kms-shared/mineru-home
-models: /Volumes/data/kms-shared/mineru-home/models -> ~/.mineru/models
-output: /Volumes/data/kms-shared/mineru-output
+MINERU_HOME: ~/ai-stack/kms-shared/mineru-home
+models: ~/ai-stack/kms-shared/mineru-home/models -> ~/.mineru/models
+output: ~/ai-stack/kms-shared/mineru-output
 ```
 
 Safe checks run (no provisioning changes):

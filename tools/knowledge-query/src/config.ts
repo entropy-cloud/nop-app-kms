@@ -10,6 +10,7 @@
 import { readFileSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
+import { homedir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { AppConfig } from './types.ts';
@@ -442,7 +443,7 @@ export function resolvePath(p: string, base: string = REPO_ROOT): string {
 }
 
 const UPSTREAM_TOKEN_ENVS = ['NOP_LLM_TOKEN', 'OMLX_API_KEY', 'DS_LLM_API_KEY'];
-const UPSTREAM_TOKEN_FILE = '/Volumes/data2/llm-servers/.llm-token';
+const UPSTREAM_TOKEN_FILE = path.join(homedir(), 'ai-stack/llm-servers/.llm-token');
 
 // Same-machine callers of the local model services must send the shared token too: those
 // services bind to the LAN with API-key auth on (see docs/guides/local-model-deployment.md)

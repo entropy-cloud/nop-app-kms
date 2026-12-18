@@ -27,7 +27,7 @@ import {
   rm,
   writeFile,
 } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
+import { homedir, tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { evidenceForPage, evidenceVersionFor } from './lib/finish.mjs';
@@ -41,7 +41,7 @@ const REPO_ROOT = path.resolve(HERE, '..', '..');
 const CLI = path.join(HERE, 'cli.mjs');
 const CLI_REL = 'tools/wiki-gen/cli.mjs';
 const FIXTURES = path.join(HERE, 'tests', 'fixtures', 'bench');
-export const OPENWIKI_ROOT = '/Volumes/data/ai/openwiki';
+export const OPENWIKI_ROOT = path.join(homedir(), 'ai/openwiki');
 
 const ref = (relative) => `${OPENWIKI_ROOT}/${relative}`;
 
@@ -1057,7 +1057,7 @@ function renderReport({ rows, scenarios, measurements, reportPath, benchCommand 
     '',
     '## Limitations (read before the verdict)',
     '',
-    '- **No live openwiki run.** `/Volumes/data/ai/openwiki` has no installed `node_modules` and requires live model providers/credentials. openwiki facts come from source inspection only; no openwiki command was executed, no endpoint was probed, and no dependency was installed.',
+    '- **No live openwiki run.** `~/ai/openwiki` has no installed `node_modules` and requires live model providers/credentials. openwiki facts come from source inspection only; no openwiki command was executed, no endpoint was probed, and no dependency was installed.',
     '- Our scenario provider path is a local in-process mock HTTP server used only to exercise the transient-retry seam; it is not a model endpoint and makes no external network call.',
     '- Fixtures are synthetic. They prove contract behavior (exit codes, artifacts, byte stability, claim identity, cap/retry/lint semantics), not prose quality or real-world wiki usefulness.',
     `- Scenario status: ${scenarios.length - failed.length}/${scenarios.length} executed with all assertions met${failed.length ? `; failed: ${failed.map((scenario) => scenario.name).join(', ')}` : ''}.`,

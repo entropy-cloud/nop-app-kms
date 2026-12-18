@@ -54,15 +54,15 @@ https://www.ibm.com/docs/en/SS6SG3_6.5/pdf/lrmvs.pdf
 
 ### 1.2 本机公共工具实况（初次排查失误与纠正）
 
-初次排查时我只探针了 8091 等少数端口、并只在项目相对路径下找 `vendor/mineru-venv`，因此误判“本机没有 MinerU/LLM/Embedding”。**事实是：这些工具都已安装在外置盘 `/Volumes/data`，只是相应服务当时未启动，且 CLI 不在默认 PATH 中。** 纠正后的实测环境如下（完整清单已写入 `docs/context/public-tool-locations.md`）：
+初次排查时我只探针了 8091 等少数端口、并只在项目相对路径下找 `vendor/mineru-venv`，因此误判“本机没有 MinerU/LLM/Embedding”。**事实是：这些工具都已安装在外置盘（经 `~/ai-stack`、`~/workspace` 等规范链接访问），只是相应服务当时未启动，且 CLI 不在默认 PATH 中。** 纠正后的实测环境如下（完整清单已写入 `docs/context/public-tool-locations.md`）：
 
 | 组件 | 实际路径 / 端点 | 状态 |
 | --- | --- | --- |
-| oMLX（生成 + 嵌入） | `/Volumes/data2/llm-servers/bin/omlx`；`http://127.0.0.1:8091/v1` | 已启动；`Qwen3-Embedding-0.6B` 实测 1024 维 |
-| StartLux 决策 | `/Volumes/data2/llm-servers/bin/startlux`；`http://127.0.0.1:8090/v1/systemone` | 已启动；`StartLux-Decision-v1.1-27B-AutoThink` |
-| MinerU CLI | `/Volumes/data/workspace/card-knowledge-base/_tmp/mineru-venv/bin/mineru`（4.0.12） | 已启动本地 parse server（`managed` 档） |
-| Token | `/Volumes/data2/llm-servers/.llm-token` | kms 的 `src/config.ts` 自动读取 |
-| MinerU 公共存储 | `/Volumes/data/kms-shared/mineru-home`（`MINERU_HOME`）、`/Volumes/data/kms-shared/mineru-output`（解析输出） | 全部在外置盘公共位置；`models` 软链到 `~/.mineru/models` |
+| oMLX（生成 + 嵌入） | `~/ai-stack/llm-servers/bin/omlx`；`http://127.0.0.1:8091/v1` | 已启动；`Qwen3-Embedding-0.6B` 实测 1024 维 |
+| StartLux 决策 | `~/ai-stack/llm-servers/bin/startlux`；`http://127.0.0.1:8090/v1/systemone` | 已启动；`StartLux-Decision-v1.1-27B-AutoThink` |
+| MinerU CLI | `~/workspace/card-knowledge-base/_tmp/mineru-venv/bin/mineru`（4.0.12） | 已启动本地 parse server（`managed` 档） |
+| Token | `~/ai-stack/llm-servers/.llm-token` | kms 的 `src/config.ts` 自动读取 |
+| MinerU 公共存储 | `~/ai-stack/kms-shared/mineru-home`（`MINERU_HOME`）、`~/ai-stack/kms-shared/mineru-output`（解析输出） | 全部在外置盘公共位置；`models` 软链到 `~/.mineru/models` |
 
 因此本文同时给出两轮实测：
 
@@ -85,8 +85,8 @@ python3 kms_harness2.py                   # kms 44 章检索基准（服务在 8
 
 # ---- 真实服务轮（本机外置盘公共工具）----
 llmctl start all                          # oMLX :8091 + StartLux :8090
-export MINERU_HOME=/Volumes/data/kms-shared/mineru-home
-/Volumes/data/workspace/card-knowledge-base/_tmp/mineru-venv/bin/mineru server restart
+export MINERU_HOME=~/ai-stack/kms-shared/mineru-home
+~/workspace/card-knowledge-base/_tmp/mineru-venv/bin/mineru server restart
 node tools/knowledge-query/index.ts --config kms-work/config-real.yaml --force \
   --target cobol65-p20-100              # 真实 1024 维嵌入，39/39 vectors
 node tools/knowledge-query/server.ts serve --config kms-work/config-real.yaml --port 8131
@@ -325,7 +325,7 @@ fusion = raw/max            // 单通道 rank-1 且 w=0.5 → fusion=0.5；双�
 
 ### 5.5 真实 MinerU / StartLux / oMLX 端到端验证
 
-**MinerU 转换**：用真实 MinerU 4.0.12（`MINERU_HOME=/Volumes/data/kms-shared/mineru-home`，`managed` 档）解析子集 81 页，输出写到外置盘公共目录 `/Volumes/data/kms-shared/mineru-output/cobol65-p20-100-full`（188,127 字符）。对比 PyMuPDF 直抽的 181,322 字符：MinerU 把目录页整理成 markdown 列表并给出 `<!-- page N of 81 -->` 结构标记，kms S2 再把每页包成 `<a id="pdf-page-N"></a>` 锚点；两者体量接近，但 MinerU 额外识别出 **11 个图像/locator 引用**（PyMuPDF 路径完全没有），这正是 kms S4 视觉分类的输入。
+**MinerU 转换**：用真实 MinerU 4.0.12（`MINERU_HOME=~/ai-stack/kms-shared/mineru-home`，`managed` 档）解析子集 81 页，输出写到外置盘公共目录 `~/ai-stack/kms-shared/mineru-output/cobol65-p20-100-full`（188,127 字符）。对比 PyMuPDF 直抽的 181,322 字符：MinerU 把目录页整理成 markdown 列表并给出 `<!-- page N of 81 -->` 结构标记，kms S2 再把每页包成 `<a id="pdf-page-N"></a>` 锚点；两者体量接近，但 MinerU 额外识别出 **11 个图像/locator 引用**（PyMuPDF 路径完全没有），这正是 kms S4 视觉分类的输入。
 
 **kms 真实摄取管线**（`node cli.mjs --until S5`，COBOL 子集 PDF，真实三个本地服务）：
 
@@ -346,7 +346,7 @@ S4  11 image reference(s) → oMLX vision 分类（img-001: diagram, conf 0.90 �
 3. S2 的 11 个图像引用、S4 的视觉分类都真实发生；而 llamaIndex 默认 PDF reader 对同一份 PDF 不会产生任何图像节点。
 4. S3 的 `demoted 259 unmatched` 说明 MinerU 自带标题在 COBOL 手册里与 0 条 outline 无法匹配，全部降级为正文——这是 B-11 “demote, not drop” 保护生效的结果；若换成带书签的原书，这 259 行应由 outline 就地升级为标题。
 5. **S5 五个章节摘要全部标记 `summarized (truncated)`**，且文档摘要也走完 3 次结构门——这实证了 §3.4 提到的“大章节尾部被截断”风险：COBOL 这类手册中靠后的字段表/语法规则可能不会进入摘要元数据，虽然 `truncated: true` 是诚实的。
-6. **端到端结果**：`COMPLETE (288s)`，S0–S5 全 done，工作目录在 `/Volumes/data/kms-shared/kms-ingest-test/cobol65-p20-100`（`--target` 只改 id，目录名取输入 stem）。但**检索 handoff 失败**：`index.ts --target cobol65-p20-100-real` 在默认 corpus `analyzed/` 中找不到该文档，退出 1，被 `on-failure: warn` 吞掉。这是一个真实集成缺口：**当 `--output` 指向非默认工作目录、或 `--target` 与目录 stem 不一致时，摄取完成并不会自动进入索引**，需要显式用同一 corpus root 重跑索引。这也是本报告所有索引实验都显式构造/指定 corpus 路径的原因。
+6. **端到端结果**：`COMPLETE (288s)`，S0–S5 全 done，工作目录在 `~/ai-stack/kms-shared/kms-ingest-test/cobol65-p20-100`（`--target` 只改 id，目录名取输入 stem）。但**检索 handoff 失败**：`index.ts --target cobol65-p20-100-real` 在默认 corpus `analyzed/` 中找不到该文档，退出 1，被 `on-failure: warn` 吞掉。这是一个真实集成缺口：**当 `--output` 指向非默认工作目录、或 `--target` 与目录 stem 不一致时，摄取完成并不会自动进入索引**，需要显式用同一 corpus root 重跑索引。这也是本报告所有索引实验都显式构造/指定 corpus 路径的原因。
 
 ### 5.6 内容级评估：召回的文本到底能不能用于分析（对前述指标结论的修正）
 
@@ -390,7 +390,7 @@ S4  11 image reference(s) → oMLX vision 分类（img-001: diagram, conf 0.90 �
 §5.6 的两个口径都不够准确，必须再修正：
 
 1. 我此前测的是**从 SQLite 直接取出的完整子块文本**，但 `/search` 实际返回的并非完整文本，而是 `text_snippet: hitSentence(it.text, terms)`——**仅命中的 320 字符窗口**（`src/search.ts:229-245`）+ `summary_snippet` 240 字符。也就是说 agent 实际拿到的上下文比我测的更少。
-2. 我此前的 11 章工作目录是**手工合成的假 summary/keywords**；真实摄取管线（S5）会生成高质量 AI 摘要与关键词。为公平，我用真实工作目录 `/Volumes/data/kms-shared/kms-ingest-test/cobol65-p20-100`（5 章、34 chunks、34/34 向量）重建索引并复核。
+2. 我此前的 11 章工作目录是**手工合成的假 summary/keywords**；真实摄取管线（S5）会生成高质量 AI 摘要与关键词。为公平，我用真实工作目录 `~/ai-stack/kms-shared/kms-ingest-test/cobol65-p20-100`（5 章、34 chunks、34/34 向量）重建索引并复核。
 
 **复核结果（10 个问题，完整答案锚点覆盖率）：**
 
@@ -457,8 +457,8 @@ S4  11 image reference(s) → oMLX vision 分类（img-001: diagram, conf 0.90 �
 6. **填充漂移文档**：`flow-overview.md`/`mvp.md` 是空模板，`chapter-naming-design.md`、`analyzed-acceptance-prompt.md` 被代码引用但不存在；README 与 owner doc 在 `conversion/full.md` 路径和图像类别数（6 vs 7）上不一致。
 7. **`engine-route` 要么生效要么删除**：目前 S1 记录 `mineru`/`legacy-pipeline` 但 S2 永远走 MinerU，属于“配置验证但不消费”的噪音。
 8. **embed_cache 无 GC**：`dropDoc` 不清理 `embed_cache`，反复重摄取大手册会膨胀；补上按 hash 引用计数的清理。
-9. **修正本机工具路径漂移**：`docs/guides/local-model-deployment.md` 原来写 MinerU venv 在 `tools/ingest-pipeline/vendor/mineru-venv/`，实际在 `/Volumes/data/workspace/card-knowledge-base/_tmp/mineru-venv/bin/mineru`。本次已新增 `docs/context/public-tool-locations.md` 并修正该指南；建议把 `MINERU_HOME=/Volumes/data/kms-shared/mineru-home` 写入验证命令基线，保证解析产物始终落在外置盘公共位置。
-10. **修复检索 handoff 的 corpus/target 假设**：实测中 `--output /Volumes/data/kms-shared/kms-ingest-test` + `--target cobol65-p20-100-real` 会导致 pipeline 末尾的 `index.ts --target` 在默认 `analyzed/` 里找不到文档（退出 1，被 warn 吞掉）。应让 handoff 显式继承本次的 `--output`/`--corpus` 与**工作目录名**（而非 `--target` id），或在失败时以 exit 3/显式 workitem 告知，而不是静默 warn。
+9. **修正本机工具路径漂移**：`docs/guides/local-model-deployment.md` 原来写 MinerU venv 在 `tools/ingest-pipeline/vendor/mineru-venv/`，实际在 `~/workspace/card-knowledge-base/_tmp/mineru-venv/bin/mineru`。本次已新增 `docs/context/public-tool-locations.md` 并修正该指南；建议把 `MINERU_HOME=~/ai-stack/kms-shared/mineru-home` 写入验证命令基线，保证解析产物始终落在外置盘公共位置。
+10. **修复检索 handoff 的 corpus/target 假设**：实测中 `--output ~/ai-stack/kms-shared/kms-ingest-test` + `--target cobol65-p20-100-real` 会导致 pipeline 末尾的 `index.ts --target` 在默认 `analyzed/` 里找不到文档（退出 1，被 warn 吞掉）。应让 handoff 显式继承本次的 `--output`/`--corpus` 与**工作目录名**（而非 `--target` id），或在失败时以 exit 3/显式 workitem 告知，而不是静默 warn。
 
 ### 对 llamaIndex
 
@@ -667,13 +667,13 @@ Java 版必须实现的功能集合 = canonical 8 操作 + DTO 可选结构属�
   extract_subset.py / build_kms_workdir.py / structural_probe.mjs
   build_kms_levels123.py / llamaindex_harness.py / kms_harness*.py
   llamaindex_harness_real.py / kms_harness_real.py / setup_public_tools.sh
-/Volumes/data/kms-shared/                          # 外置盘公共工具/产物根目录
+~/ai-stack/kms-shared/                          # 外置盘公共工具/产物根目录
   mineru-home/                                    # MINERU_HOME（doclib.db / logs / config）
   mineru-output/cobol65-p20-100-full              # 真实 MinerU 解析产物（188 KB）
   kms-ingest-test/cobol65-p20-100/                # 真实 S0–S5 管线工作目录（--target 只改 id，目录名取输入文件 stem）
-/Volumes/data2/llm-servers/bin/{omlx,startlux,llmctl}   # 服务控制脚本
-/Volumes/data2/omlx-models/Qwen3-Embedding-0.6B/       # 真实嵌入模型
-/Volumes/data2/llm-servers/.llm-token                  # 两个服务共用 token
+~/ai-stack/llm-servers/bin/{omlx,startlux,llmctl}   # 服务控制脚本
+~/ai-stack/omlx-models/Qwen3-Embedding-0.6B/       # 真实嵌入模型
+~/ai-stack/llm-servers/.llm-token                  # 两个服务共用 token
 ```
 
 完整公共工具位置清单（含 StartLux / llama.cpp / Flash-Next / oMLX 权重路径）已写入

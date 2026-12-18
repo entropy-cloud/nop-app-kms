@@ -7,14 +7,14 @@ audit-rounds: 0
 > Purpose: build a complete credit-card core (issuer/processor) system on the Nop platform,
 > grounded in the card-network standards corpus indexed through KMS.
 > Format: `docs/guides/roadmap-authoring.md`. Execution loop: `docs/guides/roadmap-goal-execution.md`.
-> Standards corpus: `/Volumes/data2/card-standards/` (external; provenance in its `notes/`).
+> Standards corpus: `~/ai-stack/card-standards/` (external; provenance in its `notes/`).
 
 ## Work Item Status
 
 ### M1 — Standards Evidence Base
 
-- [ ] WI1 Card-network standards corpus acquisition (Deliverable: external corpus under `/Volumes/data2/card-standards/corpus` with provenance, sha256 and retrieval record; deps: none)
-- [ ] WI2 KMS indexing of the standards corpus (Owner: `docs/context/public-tool-locations.md`; Deliverable: external `library` row + index at `/Volumes/data2/card-standards/index/kb.sqlite`, verified search; deps: WI1)
+- [ ] WI1 Card-network standards corpus acquisition (Deliverable: external corpus under `~/ai-stack/card-standards/corpus` with provenance, sha256 and retrieval record; deps: none)
+- [ ] WI2 KMS indexing of the standards corpus (Owner: `docs/context/public-tool-locations.md`; Deliverable: external `library` row + index at `~/ai-stack/card-standards/index/kb.sqlite`, verified search; deps: WI1)
 - [ ] WI3 Standards-to-requirement synthesis (Deliverable: `docs/requirements/credit-card-core.md` with scheme-mandated behaviors and citations to indexed documents; deps: WI2)
 - [ ] WI4 Compliance scope decision: PCI DSS/PIN/3DS applicability (Owner: `docs/design/roles-and-permissions.md`; Deliverable: scope statement + control matrix + evidence list; deps: WI3)
 

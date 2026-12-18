@@ -113,6 +113,6 @@ they are generative/OpenAI-compatible roles and keep pointing at `:8091`.
 ## Non-Goals
 
 - No change to S1/S6 prompts, arbitration/voting logic, or `state.yaml` contract.
-- No change to StartLux server or oMLX server (`/Volumes/data2` is machine-level, out of repo).
+- No change to StartLux server or oMLX server (`~/ai-stack` is machine-level, out of repo).
 - No new remote endpoint; no change to token precedence.
 - Both profiles remain available; the default is d3-flash, StartLux via `--config` override.

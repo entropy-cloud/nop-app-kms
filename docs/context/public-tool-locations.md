@@ -1,6 +1,9 @@
 # Public Tool Locations (this machine)
 
-Machine-level tools and models live on the external disk (`${DATA_ROOT}`), not in the repo.
+Machine-level tools and models live on the external disk, not in the repo: the AI deployment
+roots are aggregated under the canonical home link `~/ai-stack` (see the `${...}` variables
+below and `.env.example`; `~/ai`, `~/workspace`, `~/projects`, `~/sources` are the other
+canonical links).
 This file is the single place that records the paths used by `tools/ingest-pipeline`
 and `tools/knowledge-query`. Service scripts/models are machine-level; the repo only reads them.
 Concrete values are NOT recorded here: they come from the gitignored `.env` / environment
