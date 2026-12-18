@@ -29,6 +29,21 @@
 //       Shows deliveryReady separately; receipt success alone is not delivery.
 //   --unfinished [plansDir]       read-only unfinished consumer-plan query
 //   --roadmap <roadmap.md>        checkbox count + remaining lines
+//
+// Machine-readable mode (WI11): appending `--json` to `--roadmap`, `--check`,
+// `--list`, or `--unfinished` emits `JSON.parse`-able serialization of the SAME
+// result data the text mode already computes, to stdout, with exit codes
+// unchanged. No analysis-logic change — serialization only. Stable field names:
+//
+//   roadmap:  { mode, roadmap, done, total, percent, allComplete, remaining[] }
+//             remaining[] = raw checkbox line text (without the `- [ ] ` prefix),
+//             in file order
+//   check:    { mode, plan, rawStatus, receiptIntegrity, receiptReasons[],
+//               deliveryReady, reasons[], notes[] }
+//   list:     { mode: 'list' | 'unfinished', count, byStatus{}, plans[] }
+//             plans[] = { status, deliveryReady, mission, workItem, path };
+//             `deliveryReady` is null when the row carries no computed ledger
+//             (invalid-YAML rows)
 
 import { readFileSync, writeFileSync, readdirSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
@@ -128,7 +143,7 @@ function collectPlans(dir, out) {
   return out;
 }
 
-function cmdList(rootArg, unfinished = false) {
+function cmdList(rootArg, unfinished = false, json = false) {
   const plansDir = rootArg ? rootArg : join(REPO_ROOT, "docs", "plans");
   let plans;
   try {
@@ -157,12 +172,28 @@ function cmdList(rootArg, unfinished = false) {
     byStatus.set(status, (byStatus.get(status) || 0) + 1);
   }
   rows.sort((x, y) => x.path.localeCompare(y.path));
+  const result = {
+    mode: unfinished ? "unfinished" : "list",
+    count: rows.length,
+    byStatus: Object.fromEntries(byStatus),
+    plans: rows.map((r) => ({
+      status: r.status,
+      deliveryReady: r.ready === undefined ? null : !!r.ready,
+      mission: r.mission,
+      workItem: r.workItem,
+      path: r.path,
+    })),
+  };
+  if (json) {
+    console.log(JSON.stringify(result, null, 2));
+    return;
+  }
   for (const r of rows) console.log(`raw=${r.status.padEnd(14)} deliveryReady=${!!r.ready} ${r.mission.padEnd(26)} ${r.workItem.padEnd(12)} ${r.path}`);
-  console.log(`\n${rows.length} plan(s): ${[...byStatus.entries()].map(([k, v]) => `${k}=${v}`).join(", ")}`);
+  console.log(`\n${result.count} plan(s): ${Object.entries(result.byStatus).map(([k, v]) => `${k}=${v}`).join(", ")}`);
   console.log("Consumer delivery eligibility is derived; historical records are not automatically queued. Git payload acceptance is a separate delivery check.");
 }
 
-function cmdRoadmap(roadmapPath) {
+function cmdRoadmap(roadmapPath, json = false) {
   let content;
   try {
     content = readFileSync(roadmapPath, "utf8");
@@ -182,15 +213,28 @@ function cmdRoadmap(roadmapPath) {
   }
   const total = open.length + done;
   const pct = total ? Math.round((done / total) * 100) : 0;
-  console.log(`roadmap: ${relative(REPO_ROOT, roadmapPath).split("\\").join("/")}`);
-  console.log(`work items: ${done}/${total} done (${pct}%)${open.length === 0 && total > 0 ? " — ALL COMPLETE (run the completion summary per docs/guides/roadmap-authoring.md)" : ""}`);
-  if (open.length) {
+  const result = {
+    mode: "roadmap",
+    roadmap: relative(REPO_ROOT, roadmapPath).split("\\").join("/"),
+    done,
+    total,
+    percent: pct,
+    allComplete: open.length === 0 && total > 0,
+    remaining: open,
+  };
+  if (json) {
+    console.log(JSON.stringify(result, null, 2));
+    return;
+  }
+  console.log(`roadmap: ${result.roadmap}`);
+  console.log(`work items: ${result.done}/${result.total} done (${result.percent}%)${result.allComplete ? " — ALL COMPLETE (run the completion summary per docs/guides/roadmap-authoring.md)" : ""}`);
+  if (result.remaining.length) {
     console.log("remaining:");
-    for (const o of open) console.log(`  - [ ] ${o}`);
+    for (const o of result.remaining) console.log(`  - [ ] ${o}`);
   }
 }
 
-function cmdCheck(planPath) {
+function cmdCheck(planPath, json = false) {
   let content;
   try {
     content = readFileSync(planPath, "utf8");
@@ -199,26 +243,42 @@ function cmdCheck(planPath) {
     process.exit(2);
   }
   const ledger = interpretPlan(content);
-  console.log(`receipt check: ${relative(REPO_ROOT, planPath)} rawStatus=${ledger.rawStatus}`);
-  console.log(`receipt integrity: ${ledger.receiptIntegrity ? "PASS" : "FAIL"}`);
-  for (const reason of ledger.receiptReasons) console.log(`  FAIL: ${reason}`);
-  console.log(ledger.deliveryReady ? "delivery-ready (Git payload check still required)" : "not delivery-ready");
-  for (const reason of ledger.reasons) console.log(`  ${reason}`);
-  for (const note of ledger.compatibility) console.log(`  note: ${note}`);
+  const result = {
+    mode: "check",
+    plan: relative(REPO_ROOT, planPath),
+    rawStatus: ledger.rawStatus,
+    receiptIntegrity: ledger.receiptIntegrity,
+    receiptReasons: ledger.receiptReasons,
+    deliveryReady: ledger.deliveryReady,
+    reasons: ledger.reasons,
+    notes: ledger.compatibility,
+  };
+  if (json) {
+    console.log(JSON.stringify(result, null, 2));
+  } else {
+    console.log(`receipt check: ${result.plan} rawStatus=${result.rawStatus}`);
+    console.log(`receipt integrity: ${result.receiptIntegrity ? "PASS" : "FAIL"}`);
+    for (const reason of result.receiptReasons) console.log(`  FAIL: ${reason}`);
+    console.log(result.deliveryReady ? "delivery-ready (Git payload check still required)" : "not delivery-ready");
+    for (const reason of result.reasons) console.log(`  ${reason}`);
+    for (const note of result.notes) console.log(`  note: ${note}`);
+  }
   if (!ledger.receiptIntegrity || ledger.structural.length) process.exitCode = 1;
 }
 
 function main() {
-  const args = process.argv.slice(2);
+  const argv = process.argv.slice(2);
+  const json = argv.includes("--json");
+  const args = json ? argv.filter((a) => a !== "--json") : argv;
   if (args[0] === "--check") {
     if (!args[1]) { console.error("usage: plan-status.mjs --check <plan.md>"); process.exit(2); }
-    return cmdCheck(args[1]);
+    return cmdCheck(args[1], json);
   }
-  if (args[0] === "--list") return cmdList(args[1]);
-  if (args[0] === "--unfinished") return cmdList(args[1], true);
+  if (args[0] === "--list") return cmdList(args[1], false, json);
+  if (args[0] === "--unfinished") return cmdList(args[1], true, json);
   if (args[0] === "--roadmap") {
     if (!args[1]) { console.error("usage: plan-status.mjs --roadmap <roadmap.md>"); process.exit(2); }
-    return cmdRoadmap(args[1]);
+    return cmdRoadmap(args[1], json);
   }
   const [planPath, newStatus] = args;
   if (!planPath || !newStatus) {

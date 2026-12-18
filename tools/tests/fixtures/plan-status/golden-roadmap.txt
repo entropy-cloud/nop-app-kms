@@ -1,0 +1,5 @@
+roadmap: tools/tests/fixtures/plan-status/sample-roadmap.md
+work items: 1/3 done (33%)
+remaining:
+  - [ ] WI2 Second work item (deps: WI1)
+  - [ ] WI3 Third work item (deps: WI2)

@@ -1,0 +1,7 @@
+usage:
+  plan-status.mjs <plan.md> <status> [--hold "reason"] [--force]
+  plan-status.mjs --list [plansDir]
+  plan-status.mjs --unfinished [plansDir]
+  plan-status.mjs --check <plan.md>
+  plan-status.mjs --roadmap <roadmap.md>
+statuses: draft | active | held | cancelled | superseded | deferred (completed is derived — never written)

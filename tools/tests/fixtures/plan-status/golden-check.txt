@@ -1,0 +1,9 @@
+receipt check: tools/tests/fixtures/plan-status/sample-plan.md rawStatus=active
+receipt integrity: PASS
+not delivery-ready
+  require 2–6 valid Phase sections
+  empty Phase counting domain
+  unfinished counting domain
+  missing/latest failing verification: test
+  independent closure acceptance required
+  note: Consumer deliveryReady is a read-only proof gate, not engine lifecycle parity; text actors are not authenticated.

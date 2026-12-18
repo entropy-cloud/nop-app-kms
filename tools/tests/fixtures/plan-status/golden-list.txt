@@ -1,0 +1,4 @@
+raw=active         deliveryReady=false sample                     M1-WI2       tools/tests/fixtures/plan-status/plans/2026-01-01-sample-plan.md
+
+1 plan(s): active=1
+Consumer delivery eligibility is derived; historical records are not automatically queued. Git payload acceptance is a separate delivery check.
