@@ -34,7 +34,7 @@ Source docs:
 
 ### M3 — Requirement–Implementation–Test Traceability
 
-- [ ] WI7 Traceability anchors: typed links requirement ↔ design/plan ↔ code symbol ↔ test result, stored with evidence URIs (reuse crossrefs.ts + evidence.ts patterns) (deps: WI2, WI6)
+- [x] WI7 Traceability anchors: typed links requirement ↔ design/plan ↔ code symbol ↔ test result, stored with evidence URIs (reuse crossrefs.ts + evidence.ts patterns) (deps: WI2, WI6)
 - [ ] WI8 Traceability graph navigation in `/v1`: query endpoints for coverage questions ("which requirements lack tests", "which code has no requirement") reusing graph.ts typed navigation (deps: WI7)
 - [ ] WI9 Governance reports: coverage/gap reports as first-class knowledge objects with the evidence-citation gate (honest envelope: unresolved/missing links are reported, never claimed complete) (deps: WI8)
 

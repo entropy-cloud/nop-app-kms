@@ -1,0 +1,404 @@
+// src/traceability.ts — WI7 traceability chain derivation and validation over the WI1
+// knowledge-object store (contract: docs/design/nop-platform-knowledge-governance-design.md
+// §2.3 anchor protocol + §2.4 typed links; §3 assigns the /v1 + canonical query surface to WI8).
+//
+// PUBLIC INTERNAL API (frozen per plan Phase 3 — the only surface a successor may rely on):
+//   - `TRACEABILITY_GAP_KINDS` / `TraceabilityGapKind` — the closed gap taxonomy
+//     `unimplemented | untested | unresolved-link | degraded-anchor`.
+//   - `TraceabilityGap`, `TraceabilityChainLeg`, `TraceabilityChainResult` — the honest
+//     chain envelope types.
+//   - `traceabilityChain(store, requirementId, opts?)` — the chain query helper
+//     (async; a requirement id that does not exist is the ONE error case, caller
+//     mistake; a chain with missing legs is never an error).
+//   - `writeEvidenceBackedLink(store, fromId, link, evidenceText)` — stores the evidence
+//     text as a blob (`src/blobs.ts` content hash) and writes the typed link with
+//     `evidence: <blobRef>` through the WI3 `addLink` write path (consumed, not modified).
+//
+// BOUNDARY: internal traceability API only. No HTTP/router/MCP/openapi/v1 wiring exists
+// here or may be added here. WI8 PROMOTION TRIGGER: when the WI8 plan activates, its
+// endpoint modules WRAP these exports (`/v1/traceability/*` adapters over canonical
+// operations); no logic moves and no transport seam is added to this module.
+//
+// Gap-taxonomy Decision (plan Phase 1): missing chain legs are QUERY RESULTS, not errors
+// (design §2.4 "缺失本身是查询结果而非错误"), so every degenerate leg becomes a typed
+// `TraceabilityGap` entry carrying the missing leg, its expected target class, and a
+// truthful reason. Rejected alternative: status-code-style error returns for missing legs
+// — rejected because it would make partial chains indistinguishable from caller mistakes
+// and force every consumer to catch instead of read; the taxonomy may be extended
+// additively for WI9 report kinds. The taxonomy intentionally diverges from design §3's
+// WI8 query kinds (`stale-anchor`): WI8 may map `degraded-anchor` → its own surface
+// kinds without logic moves (review finding, accepted).
+//
+// Absent fingerprint mode (design §2.3, shipped state): anchor legs compose through the
+// WI6 `codeAnchor.ts` surface with the injected `NopCodeResolver` seam (tests only;
+// shipped default `null`). A leg whose anchor resolves only in degraded absent mode is
+// marked `degraded-anchor` WITHOUT dropping the chain, and NO code path here can ever
+// report fingerprint state `matched` while the external resolver is absent — `matched`
+// becomes reachable only through the live WI10 seam client, exactly as in `codeAnchor.ts`.
+
+import {
+  isKoId,
+  isWellFormedAnchorRef,
+  type KnowledgeObject,
+  type KnowledgeObjectStore,
+  type ResolvedLink,
+  type TypedLinkType,
+} from './knowledge-objects.ts';
+import {
+  ABSENT_RESOLVER_REASON,
+  type AnchorResolution,
+  type GraphFingerprintState,
+  type NopCodeResolver,
+} from './codeAnchor.ts';
+import type { BlobPutResult } from './blobs.ts';
+
+// ---- closed gap taxonomy -------------------------------------------------------
+
+export const TRACEABILITY_GAP_KINDS = [
+  'unimplemented',
+  'untested',
+  'unresolved-link',
+  'degraded-anchor',
+] as const;
+
+export type TraceabilityGapKind = (typeof TRACEABILITY_GAP_KINDS)[number];
+
+/** Expected target class of a chain leg (what the missing/degraded leg should point at). */
+export type TraceabilityLegTarget = 'code-symbol-anchor' | 'ko-id' | 'test-result-object' | 'source-object';
+
+export interface TraceabilityGap {
+  kind: TraceabilityGapKind;
+  /** the missing/degraded leg: the typed link type, or the anchor leg itself */
+  leg: TypedLinkType | 'code-symbol-anchor';
+  expectedTarget: TraceabilityLegTarget;
+  /** truthful reason; never a fabricated resolution */
+  reason: string;
+  /** the link target / anchor ref the gap is about, when one exists */
+  ref?: string;
+}
+
+// ---- chain envelope ------------------------------------------------------------
+
+export type ChainLegName = 'implements' | 'verifies' | 'derived-from' | 'code-symbol-anchor';
+
+export interface TraceabilityChainLeg {
+  leg: ChainLegName;
+  direction: 'outgoing' | 'incoming' | 'stored-anchor';
+  /** the ko id at the leg's source (incoming legs) */
+  fromId?: string;
+  /** the ko id / anchor ref at the leg's target */
+  to: string;
+  /** true only when the link target existed at write time (anchor legs: see `anchor`) */
+  resolved: boolean;
+  /** present when the leg composes an anchor through the WI6 resolution surface */
+  anchor?: AnchorResolution;
+  /** evidence blobRef carried by the typed link, when present (design §2.4) */
+  evidence?: string;
+}
+
+export interface TraceabilityChainResult {
+  requirementId: string;
+  chain: TraceabilityChainLeg[];
+  gaps: TraceabilityGap[];
+  /** derived from REAL legs only — a degraded anchor still counts as implemented
+   *  (the reference exists); only a missing or unresolvable leg flips the boolean */
+  coverage: { implemented: boolean; verified: boolean };
+  /** aggregate over resolved anchor legs per `codeAnchor.ts` semantics:
+   *  `stale` beats `matched` beats `absent`; `absent` is the shipped state */
+  fingerprintState: GraphFingerprintState;
+}
+
+const CHAIN_LINK_TYPES: ReadonlySet<TypedLinkType> = new Set(['implements', 'verifies', 'derived-from']);
+
+// ---- anchor-ref composition ----------------------------------------------------
+
+async function resolveAnchorRef(
+  ref: string,
+  resolver: NopCodeResolver | null,
+): Promise<AnchorResolution> {
+  if (!resolver) {
+    return {
+      ref,
+      kind: 'code-symbol',
+      status: 'degraded',
+      fingerprintState: 'absent',
+      confidence: 'heuristic',
+      reason: ABSENT_RESOLVER_REASON,
+    };
+  }
+  let found: Awaited<ReturnType<NopCodeResolver['lookupSymbol']>>;
+  try {
+    found = await resolver.lookupSymbol(ref);
+  } catch (error) {
+    return {
+      ref,
+      kind: 'code-symbol',
+      status: 'unresolved',
+      fingerprintState: 'absent',
+      confidence: 'heuristic',
+      reason: `nop-code resolver failed for ${ref}: ${String((error as Error).message || error).slice(0, 200)}`,
+    };
+  }
+  if (!found.found) {
+    return {
+      ref,
+      kind: 'code-symbol',
+      status: 'unresolved',
+      fingerprintState: 'absent',
+      confidence: 'heuristic',
+      reason: `nop-code symbol not found in the external graph: ${ref}`,
+    };
+  }
+  // a link-level ref carries no stored graphFingerprint to compare — degraded heuristic,
+  // never matched (same rule as `codeAnchor.ts` for fingerprint-less anchors).
+  return {
+    ref,
+    kind: 'code-symbol',
+    status: 'degraded',
+    fingerprintState: 'absent',
+    confidence: 'heuristic',
+    symbolPath: found.path,
+    reason: 'link-level anchor ref carries no stored graphFingerprint to compare against the live graph',
+  };
+}
+
+function unresolvedReasonFor(obj: KnowledgeObject, link: ResolvedLink): string {
+  const entry = obj.unresolvedLinks.find((u) => u.type === link.type && u.to === link.to);
+  if (!entry) return `link did not resolve at write time: ${link.type} → ${link.to}`;
+  return entry.reason === 'self-link'
+    ? `self-link rejected as resolved: ${link.type} → ${link.to}`
+    : `link target not found in the store: ${link.type} → ${link.to}`;
+}
+
+// ---- chain derivation ----------------------------------------------------------
+
+/**
+ * Chain query helper (design §2.4): requirement —implements→ anchor(code-symbol)
+ * ←verifies— test-result, plus derived-from legs, over stored objects. Missing legs are
+ * typed gaps, never errors; the ONLY error is a requirement id that does not exist.
+ */
+export async function traceabilityChain(
+  store: KnowledgeObjectStore,
+  requirementId: string,
+  opts: { resolver?: NopCodeResolver | null } = {},
+): Promise<TraceabilityChainResult> {
+  const requirement = store.get(requirementId);
+  if (!requirement)
+    throw new Error(`traceabilityChain: requirement object not found: ${requirementId}`);
+  const resolver = opts.resolver ?? null;
+  const chain: TraceabilityChainLeg[] = [];
+  const gaps: TraceabilityGap[] = [];
+
+  // Stored code-symbol anchors, resolved through the WI6 surface (absent-mode default).
+  const anchorResult = await store.resolveAnchors(requirementId, { resolver });
+  const resolutionByRef = new Map<string, AnchorResolution>();
+  for (const resolution of anchorResult.resolutions) {
+    if (resolution.kind !== 'code-symbol') continue;
+    resolutionByRef.set(resolution.ref, resolution);
+    chain.push({
+      leg: 'code-symbol-anchor',
+      direction: 'stored-anchor',
+      to: resolution.ref,
+      resolved: resolution.status !== 'unresolved',
+      anchor: resolution,
+    });
+    if (resolution.status === 'unresolved') {
+      gaps.push({
+        kind: 'unresolved-link',
+        leg: 'code-symbol-anchor',
+        expectedTarget: 'code-symbol-anchor',
+        reason: resolution.reason,
+        ref: resolution.ref,
+      });
+    } else if (resolution.status === 'degraded' || resolution.fingerprintState === 'absent') {
+      gaps.push({
+        kind: 'degraded-anchor',
+        leg: 'code-symbol-anchor',
+        expectedTarget: 'code-symbol-anchor',
+        reason: resolution.reason,
+        ref: resolution.ref,
+      });
+    }
+  }
+
+  let implemented = false;
+
+  // Outgoing chain links of the requirement (implements / derived-from). Everything
+  // else (supersedes | affects | cites) is NOT part of the chain and is ignored, not
+  // misclassified.
+  for (const link of requirement.links) {
+    if (!CHAIN_LINK_TYPES.has(link.type)) continue;
+    if (link.type === 'implements') {
+      if (isKoId(link.to)) {
+        chain.push({
+          leg: 'implements',
+          direction: 'outgoing',
+          to: link.to,
+          resolved: link.resolved,
+          evidence: link.evidence,
+        });
+        if (link.resolved) implemented = true;
+        else {
+          gaps.push({
+            kind: 'unresolved-link',
+            leg: 'implements',
+            expectedTarget: 'ko-id',
+            reason: unresolvedReasonFor(requirement, link),
+            ref: link.to,
+          });
+        }
+      } else if (isWellFormedAnchorRef(link.to)) {
+        const resolution =
+          resolutionByRef.get(link.to) ?? (await resolveAnchorRef(link.to, resolver));
+        chain.push({
+          leg: 'implements',
+          direction: 'outgoing',
+          to: link.to,
+          resolved: resolution.status !== 'unresolved',
+          anchor: resolution,
+          evidence: link.evidence,
+        });
+        if (resolution.status === 'unresolved') {
+          gaps.push({
+            kind: 'unresolved-link',
+            leg: 'implements',
+            expectedTarget: 'code-symbol-anchor',
+            reason: resolution.reason,
+            ref: link.to,
+          });
+        } else {
+          // the anchor reference exists; a degraded fingerprint does not drop the leg
+          implemented = true;
+          if (resolution.status === 'degraded' || resolution.fingerprintState === 'absent') {
+            gaps.push({
+              kind: 'degraded-anchor',
+              leg: 'implements',
+              expectedTarget: 'code-symbol-anchor',
+              reason: resolution.reason,
+              ref: link.to,
+            });
+          }
+        }
+      } else {
+        gaps.push({
+          kind: 'unresolved-link',
+          leg: 'implements',
+          expectedTarget: 'code-symbol-anchor',
+          reason: `implements target is neither a ko id nor a well-formed anchor ref: ${link.to}`,
+          ref: link.to,
+        });
+      }
+      continue;
+    }
+    // outgoing derived-from
+    chain.push({
+      leg: 'derived-from',
+      direction: 'outgoing',
+      to: link.to,
+      resolved: link.resolved,
+      evidence: link.evidence,
+    });
+    if (!link.resolved) {
+      gaps.push({
+        kind: 'unresolved-link',
+        leg: 'derived-from',
+        expectedTarget: 'ko-id',
+        reason: unresolvedReasonFor(requirement, link),
+        ref: link.to,
+      });
+    }
+  }
+
+  // Incoming verifies / derived-from legs (test-result —verifies→ requirement;
+  // design/plan —derived-from→ requirement).
+  let verified = false;
+  const seenIncoming = new Set<string>();
+  for (const source of store.list({ linkTarget: requirementId })) {
+    for (const link of source.links) {
+      if (link.to !== requirementId || !CHAIN_LINK_TYPES.has(link.type)) continue;
+      const dedupeKey = `${source.id}|${link.type}|${link.to}`;
+      if (seenIncoming.has(dedupeKey)) continue;
+      seenIncoming.add(dedupeKey);
+      chain.push({
+        leg: link.type as ChainLegName,
+        direction: 'incoming',
+        fromId: source.id,
+        to: requirementId,
+        resolved: link.resolved,
+        evidence: link.evidence,
+      });
+      if (link.type === 'verifies' && link.resolved) {
+        verified = true;
+        if (source.type !== 'test-result') {
+          gaps.push({
+            kind: 'unresolved-link',
+            leg: 'verifies',
+            expectedTarget: 'test-result-object',
+            reason: `verifies link originates from a ${source.type} object, not a test-result: ${source.id}`,
+            ref: source.id,
+          });
+          verified = false;
+        }
+      } else if (!link.resolved) {
+        gaps.push({
+          kind: 'unresolved-link',
+          leg: link.type,
+          expectedTarget: link.type === 'verifies' ? 'test-result-object' : 'source-object',
+          reason: `incoming ${link.type} link stored unresolved at write time (source ${source.id})`,
+          ref: source.id,
+        });
+      }
+    }
+  }
+
+  if (!implemented)
+    gaps.push({
+      kind: 'unimplemented',
+      leg: 'implements',
+      expectedTarget: 'code-symbol-anchor',
+      reason: `requirement ${requirementId} has no resolved implements leg (no implements link targeting an existing ko id or a resolvable code-symbol anchor)`,
+    });
+  if (!verified)
+    gaps.push({
+      kind: 'untested',
+      leg: 'verifies',
+      expectedTarget: 'test-result-object',
+      reason: `requirement ${requirementId} has no resolved verifies leg from a test-result object`,
+    });
+
+  return {
+    requirementId,
+    chain,
+    gaps,
+    coverage: { implemented, verified },
+    fingerprintState: anchorResult.fingerprintState,
+  };
+}
+
+// ---- evidence-backed link writer ----------------------------------------------
+
+export interface EvidenceBackedLinkResult {
+  link: ResolvedLink;
+  /** false when the identical (type, to, evidence) link already existed (addLink no-op) */
+  created: boolean;
+  /** blob-store result for the evidence text (content-hash dedup comes free) */
+  evidence: BlobPutResult;
+}
+
+/**
+ * Design §2.4: typed links carry evidence URIs — the evidence text is stored as a
+ * content-addressed blob and the typed link is written with `evidence: <blobRef>`
+ * through the WI3 `addLink` write path. Idempotence inherits from both layers: an
+ * identical blob is not rewritten and an identical (type, to, evidence) link is a
+ * no-op (`created=false`).
+ */
+export function writeEvidenceBackedLink(
+  store: KnowledgeObjectStore,
+  fromId: string,
+  link: { type: TypedLinkType; to: string },
+  evidenceText: string,
+): EvidenceBackedLinkResult {
+  const evidence = store.blobs.put(evidenceText);
+  const written = store.addLink(fromId, { ...link, evidence: evidence.hash });
+  return { link: written.link, created: written.created, evidence };
+}

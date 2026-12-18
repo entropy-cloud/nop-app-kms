@@ -6,7 +6,7 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { sha256Hex } from '../src/blobs.ts';
@@ -15,6 +15,7 @@ import {
   captureBatch,
   parseFrontmatter,
   resolveSourceRoot,
+  resolveTitle,
   type CaptureEnvelope,
 } from '../src/producers.ts';
 
@@ -251,4 +252,75 @@ void test('parseFrontmatter and resolveSourceRoot basics', (t) => {
   assert.equal(resolveSourceRoot('decisions', opts), '/tmp/dec');
   assert.equal(resolveSourceRoot('test-results', opts), path.join(root, 'test-results'));
   assert.equal(resolveSourceRoot('plans', opts), root);
+});
+
+// ---- WI7 producer enrichment (plan/workitem vfs: resource-path anchors) --------
+
+void test('WI7 enrichment: minted plan/workitem objects carry exactly one vfs: resource-path anchor', (t) => {
+  const { root, store } = fixtureRepo(t);
+  writeFixtureTree(root);
+  const env = capture(root, store, 'all');
+  assert.equal(env.minted, 8);
+  const plan = store.list({ type: 'plan' })[0]!;
+  assert.deepEqual(plan.anchors, [
+    { kind: 'resource-path', ref: 'vfs:docs/plans/demo/2026-01-01-demo-plan.md', confidence: 'heuristic' },
+  ]);
+  for (const wi of store.list({ type: 'workitem' })) {
+    assert.deepEqual(wi.anchors, [
+      { kind: 'resource-path', ref: 'vfs:docs/roadmaps/demo-roadmap.md', confidence: 'heuristic' },
+    ]);
+  }
+  // requirement capture keeps anchors empty when the source provides none
+  assert.deepEqual(store.list({ type: 'requirement' })[0]!.anchors, []);
+  // governance-state is not part of the enrichment scope
+  assert.deepEqual(store.list({ type: 'governance-state' })[0]!.anchors, []);
+});
+
+void test('WI7 enrichment regression gate: re-capture preserves dedup identity, anchors land via the additive path', (t) => {
+  const { root, store } = fixtureRepo(t);
+  writeFixtureTree(root);
+  const first = capture(root, store, 'all');
+  const planBefore = store.list({ type: 'plan' })[0]!;
+  const second = capture(root, store, 'all');
+  // identity untouched: canonicalIdentity excludes anchors — same ids, zero minted
+  assert.equal(second.minted, 0);
+  assert.equal(second.deduped, first.minted);
+  assert.deepEqual(
+    second.objects.map((o) => o.id).sort(),
+    first.objects.map((o) => o.id).sort(),
+  );
+  const planAfter = store.list({ type: 'plan' })[0]!;
+  assert.equal(planAfter.id, planBefore.id);
+  assert.equal(planAfter.anchors.length, 1); // exactly one, not duplicated
+});
+
+void test('WI7 enrichment: pre-enrichment stored rows gain anchors via addAnchor without minting new ids', (t) => {
+  const { root, store } = fixtureRepo(t);
+  writeFixtureTree(root);
+  const planFile = path.join(root, 'docs', 'plans', 'demo', '2026-01-01-demo-plan.md');
+  const bytes = readFileSync(planFile);
+  const text = bytes.toString('utf8');
+  // simulate a row stored BEFORE enrichment existed: same canonical identity, no anchors
+  const seeded = store.put({
+    type: 'plan',
+    title: resolveTitle(text, parseFrontmatter(text, planFile), planFile),
+    status: 'draft',
+    provenance: {
+      sourcePath: 'docs/plans/demo/2026-01-01-demo-plan.md',
+      contentHash: sha256Hex(bytes),
+      capturedAt: CAPTURED_AT,
+      producer: 'wi2-adapter/plans',
+    },
+    body: text,
+  });
+  assert.deepEqual(seeded.object.anchors, []);
+  const env = capture(root, store, 'plans');
+  // the plan dedupes to the SAME id (roadmap family still mints its own 4 objects)
+  assert.equal(env.minted, 4);
+  assert.equal(env.objects.find((o) => o.type === 'plan')!.created, false);
+  const enriched = store.list({ type: 'plan' })[0]!;
+  assert.equal(enriched.id, seeded.object.id);
+  assert.deepEqual(enriched.anchors, [
+    { kind: 'resource-path', ref: 'vfs:docs/plans/demo/2026-01-01-demo-plan.md', confidence: 'heuristic' },
+  ]);
 });

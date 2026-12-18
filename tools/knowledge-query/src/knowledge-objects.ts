@@ -460,6 +460,51 @@ export class KnowledgeObjectStore {
     return { link: resolved, created: true };
   }
 
+  /** Anchor write path (WI7, declared in the WI7 plan's File Overlap Declaration as the
+   *  strictly-additive sibling of `addLink`): attaches one anchor to an object that was
+   *  written earlier. Needed because `put()` short-circuits on an existing
+   *  content-addressed id WITHOUT enriching it — `canonicalIdentity` (header item 1)
+   *  deliberately hashes type/title/provenance/body only, never anchors or links, so
+   *  re-capture of an already-stored object returns the old row and graph enrichment
+   *  must go through an explicit post-write path instead of re-`put()`. Validation and
+   *  idempotence mirror `addLink`: unknown kind / malformed ref / unknown confidence is
+   *  a rejected write; re-adding an identical (kind, ref, graphFingerprint, confidence)
+   *  anchor is a no-op returning `created=false`. */
+  addAnchor(id: string, anchor: ObjectAnchor): { anchor: ObjectAnchor; created: boolean } {
+    if (!KNOWLEDGE_ANCHOR_KINDS.includes(anchor.kind))
+      throw new Error(
+        `invalid knowledge object anchor: unknown anchor kind '${anchor.kind}' (expected one of ${KNOWLEDGE_ANCHOR_KINDS.join(', ')})`,
+      );
+    if (!isWellFormedAnchorRef(anchor.ref))
+      throw new Error(
+        `invalid knowledge object anchor: ref '${anchor.ref}' must be nop-code:<symbolId> or vfs:<path>`,
+      );
+    if (!KNOWLEDGE_ANCHOR_CONFIDENCE.includes(anchor.confidence))
+      throw new Error(
+        `invalid knowledge object anchor: confidence must be exact or heuristic (got '${anchor.confidence}')`,
+      );
+    if (anchor.graphFingerprint !== undefined && typeof anchor.graphFingerprint !== 'string')
+      throw new Error('invalid knowledge object anchor: graphFingerprint must be a string');
+    const obj = this.get(id);
+    if (!obj) throw new Error(`knowledge object not found: ${id}`);
+    const existing = obj.anchors.find(
+      (a) =>
+        a.kind === anchor.kind &&
+        a.ref === anchor.ref &&
+        a.confidence === anchor.confidence &&
+        (a.graphFingerprint ?? undefined) === (anchor.graphFingerprint ?? undefined),
+    );
+    if (existing) return { anchor: existing, created: false };
+    obj.anchors.push(anchor);
+    this.db.prepare('UPDATE knowledge_objects SET anchors = ? WHERE id = ?').run(JSON.stringify(obj.anchors), obj.id);
+    this.db
+      .prepare(
+        'INSERT INTO knowledge_object_anchors(object_id, kind, ref, graph_fingerprint, confidence) VALUES (?,?,?,?,?)',
+      )
+      .run(obj.id, anchor.kind, anchor.ref, anchor.graphFingerprint ?? null, anchor.confidence);
+    return { anchor, created: true };
+  }
+
   /** WI6 anchor resolution (design §2.3/§3): resolves this object's stored anchors
    *  through codeAnchor.ts. Without an injected resolver the result is degraded
    *  absent-mode; unresolved anchors surface in `CodeAnchorResult.unresolved` (the

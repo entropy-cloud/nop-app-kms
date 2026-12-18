@@ -130,6 +130,19 @@ export interface Frontmatter {
   body: string;
 }
 
+/** WI7 enrichment anchor (Decision, plan Phase 2): a plan/workitem object anchors at
+ *  its OWN repo source path (`vfs:<repo-relative path>`, heuristic, no fingerprint).
+ *  Rejected alternatives (per the Decision): minting `nop-code:` anchors from heuristics
+ *  (no authority — the WI6 `NopCodeResolver` seam stays the only resolution path) and
+ *  leaving producers anchor-free entirely (the chain's anchor leg would be untestable
+ *  against real minted objects). `vfs:` refs point at repo paths without existence
+ *  validation; a dead path is a gap finding downstream, not a crash. Requirement
+ *  objects stay anchor-free (their external sources provide no refs — fabricating refs
+ *  would violate the honest envelope). */
+function resourcePathAnchor(ref: string): { kind: 'resource-path'; ref: string; confidence: 'heuristic' } {
+  return { kind: 'resource-path', ref: `vfs:${ref}`, confidence: 'heuristic' };
+}
+
 /** Minimal frontmatter reader shared by the requirement/plan/decision adapters.
  *  Returns null when the document has no frontmatter; a file that OPENS a `---` fence
  *  but never closes it (or contains a non `key: value` line inside the fence) is a
@@ -181,6 +194,9 @@ function putArtifact(
     contentHash: string;
     capturedAt: string;
     producer: string;
+    /** WI7 enrichment: `vfs:` resource-path anchors for plan/workitem objects
+     *  (their own repo source path); undefined for anchor-free families. */
+    anchors?: { kind: 'resource-path'; ref: string; confidence: 'heuristic' }[];
   },
 ): PutObjectResult {
   const result = store.put({
@@ -194,7 +210,21 @@ function putArtifact(
       producer: input.producer,
     } satisfies ObjectProvenance,
     body: input.body,
+    anchors: input.anchors,
   });
+  // WI7 producer enrichment (Decision, plan Phase 2): `canonicalIdentity` does NOT
+  // include anchors (WI1 header item 1), so re-capture of an already-stored object
+  // derives the SAME ko id and `put()` returns the existing row WITHOUT its new
+  // anchors — enrichment therefore lands through the explicit strictly-additive
+  // `addAnchor` write path (WI7's declared knowledge-objects.ts accessor) whenever the
+  // stored row lacks it. First-capture objects get the anchor from `put()` itself;
+  // pre-enrichment rows gain it here. Dedup identity is untouched: same id either way.
+  if (!result.created && input.anchors) {
+    for (const anchor of input.anchors) {
+      if (!result.object.anchors.some((a) => a.kind === anchor.kind && a.ref === anchor.ref))
+        store.addAnchor(result.object.id, anchor);
+    }
+  }
   tally.refs.push({
     id: result.object.id,
     type: input.type,
@@ -210,8 +240,7 @@ function envelope(
   capturedAt: string,
   tally: PutTally,
   skipped: SkippedSource[],
-): CaptureEnvelope {
-  const minted = tally.refs.filter((r) => r.created).length;
+): CaptureEnvelope {  const minted = tally.refs.filter((r) => r.created).length;
   return {
     capturedAt,
     source,
@@ -303,6 +332,7 @@ function capturePlans(
       const bytes = readFileSync(file);
       const text = bytes.toString('utf8');
       const fm = parseFrontmatter(text, file);
+      const rel = stableSourcePath(file, repoRoot);
       putArtifact(store, tally, {
         type: 'plan',
         title: resolveTitle(text, fm, file),
@@ -312,6 +342,7 @@ function capturePlans(
         contentHash: sha256Hex(bytes),
         capturedAt,
         producer: PRODUCER.plans,
+        anchors: [resourcePathAnchor(rel)],
       });
     }
   }
@@ -342,6 +373,7 @@ function capturePlans(
         contentHash: sha256Hex(item.line),
         capturedAt,
         producer: PRODUCER.plans,
+        anchors: [resourcePathAnchor(rel)],
       });
     }
     if (items.length > 0) {
