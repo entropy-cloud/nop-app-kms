@@ -109,6 +109,29 @@ export function apiCatalog(): ApiCatalog {
       },
       {
         m: 'GET',
+        p: '/v1/traceability/requirement/{id}',
+        d: 'WI8 traceability chain for one requirement (implements/verifies/derived-from legs + typed gaps + coverage); thin adapter over KnowledgeQueryApi__traceability',
+        params: { id: 'knowledge-object requirement id (required, str)' },
+        returns: '{requirementId,chain:[{leg,direction,to,resolved,anchor?,evidence?}],gaps:[{kind,leg,expectedTarget,reason,ref?}],coverage:{implemented,verified},fingerprintState}',
+      },
+      {
+        m: 'GET',
+        p: '/v1/traceability/gaps',
+        d: 'WI8 per-requirement gap report — "which requirements lack tests" = ?kind=untested; thin adapter over KnowledgeQueryApi__traceabilityGaps; empty lists are answers, never errors',
+        params: { kind: 'optional gap filter: unimplemented|untested|unresolved-link|degraded-anchor' },
+        returns: '{requirements:[{requirementId,coverage,gaps,fingerprintState}],total,kinds}',
+        ex: '/v1/traceability/gaps?kind=untested',
+      },
+      {
+        m: 'GET',
+        p: '/v1/traceability/symbol/{ref}',
+        d: 'WI8 reverse trace: objects anchoring or linking to a code-symbol/vfs ref ("which code has no requirement" = the empty-object answer); thin adapter over KnowledgeQueryApi__symbolTrace',
+        params: { ref: 'nop-code:/vfs: anchor ref or ko id (required, URL-encoded str)' },
+        returns: '{ref,objects:[{id,type,title,leg,direction,resolved,evidence?}],total,fingerprintState}',
+        ex: '/v1/traceability/symbol/nop-code%3Asvc%3Aorder',
+      },
+      {
+        m: 'GET',
         p: '/docs',
         d: 'list indexed documents',
         params: {
@@ -215,6 +238,27 @@ export function apiCatalog(): ApiCatalog {
         params: { library: 'registered library id (default: registry default)' },
         returns: '{library,pageCount,trustDistribution,compileKey,sourceKernel,targets,indexedChunks}',
       },
+      {
+        m: 'GET,POST',
+        p: '/r/KnowledgeQueryApi__traceability',
+        d: 'WI8 canonical traceability chain for one requirement (design §3): honest envelope with legs, typed gaps and real-leg coverage; requires the search scope; supports @selection',
+        params: { requirementId: 'knowledge-object requirement id (required)' },
+        returns: '{requirementId,chain,gaps,coverage:{implemented,verified},fingerprintState}',
+      },
+      {
+        m: 'GET,POST',
+        p: '/r/KnowledgeQueryApi__traceabilityGaps',
+        d: 'WI8 canonical per-requirement gap report; optional kind filter bound to the closed union unimplemented|untested|unresolved-link|degraded-anchor; requires the search scope; supports @selection',
+        params: { kind: 'optional gap kind filter (see the closed union above)' },
+        returns: '{requirements:[{requirementId,coverage,gaps,fingerprintState}],total,kinds}',
+      },
+      {
+        m: 'GET,POST',
+        p: '/r/KnowledgeQueryApi__symbolTrace',
+        d: 'WI8 canonical reverse trace from a nop-code:/vfs: ref or ko id to the objects linking to or anchoring it; a ref with zero hits is an empty objects array, not a 404; requires the search scope; supports @selection',
+        params: { ref: 'anchor ref or ko id (required)' },
+        returns: '{ref,objects,total,fingerprintState}',
+      },
     ],
   };
 }
@@ -231,4 +275,6 @@ export const USAGE = {
   stats: 'Overview only — enumerate docs via GET /docs.',
   graph:
     'Deterministic structure graph over glossary terms and extracted structures. Node ids are graph node ids (term:<id> or <org>/<system>/structure/<type>/<fileId>); structure targets double as search docs. Next: /v1/search?q= for content, /v1/chapter for text.',
+  traceability:
+    'WI8 coverage questions over the knowledge-object store (absent store = honest empty answer). requirement/{id} = one chain; gaps?kind= = per-requirement gap report; symbol/{ref} = reverse trace from an anchor ref. Canonical forms: /r/KnowledgeQueryApi__traceability(-Gaps), /r/KnowledgeQueryApi__symbolTrace.',
 } as const;

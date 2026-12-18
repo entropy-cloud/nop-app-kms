@@ -124,6 +124,111 @@ const deepsearchResponse = {
   },
 };
 
+// WI8 traceability: honest envelopes over the knowledge-object store. Empty arrays are
+// answers, never errors; fingerprintState is 'absent' in the shipped no-resolver mode.
+const chainLegSchema = {
+  type: 'object',
+  required: ['leg', 'direction', 'to', 'resolved'],
+  properties: {
+    leg: { type: 'string' },
+    direction: { type: 'string', enum: ['outgoing', 'incoming', 'stored-anchor'] },
+    fromId: { type: 'string' },
+    to: { type: 'string' },
+    resolved: { type: 'boolean' },
+    anchor: { type: 'object' },
+    evidence: { type: 'string' },
+  },
+};
+
+const gapSchema = {
+  type: 'object',
+  required: ['kind', 'leg', 'expectedTarget', 'reason'],
+  properties: {
+    kind: {
+      type: 'string',
+      enum: ['unimplemented', 'untested', 'unresolved-link', 'degraded-anchor'],
+    },
+    leg: { type: 'string' },
+    expectedTarget: { type: 'string' },
+    reason: { type: 'string' },
+    ref: { type: 'string' },
+  },
+};
+
+const traceabilityResponse = {
+  type: 'object',
+  required: ['requirementId', 'chain', 'gaps', 'coverage', 'fingerprintState'],
+  properties: {
+    requirementId: { type: 'string' },
+    chain: { type: 'array', items: chainLegSchema },
+    gaps: { type: 'array', items: gapSchema },
+    coverage: {
+      type: 'object',
+      required: ['implemented', 'verified'],
+      properties: { implemented: { type: 'boolean' }, verified: { type: 'boolean' } },
+    },
+    fingerprintState: { type: 'string', enum: ['absent', 'matched', 'stale'] },
+  },
+};
+
+const traceabilityGapsResponse = {
+  type: 'object',
+  required: ['requirements', 'total', 'kinds'],
+  properties: {
+    requirements: {
+      type: 'array',
+      items: {
+        type: 'object',
+        required: ['requirementId', 'coverage', 'gaps', 'fingerprintState'],
+        properties: {
+          requirementId: { type: 'string' },
+          coverage: {
+            type: 'object',
+            required: ['implemented', 'verified'],
+            properties: { implemented: { type: 'boolean' }, verified: { type: 'boolean' } },
+          },
+          gaps: { type: 'array', items: gapSchema },
+          fingerprintState: { type: 'string' },
+        },
+      },
+    },
+    total: { type: 'integer' },
+    kinds: {
+      type: 'array',
+      items: {
+        type: 'string',
+        enum: ['unimplemented', 'untested', 'unresolved-link', 'degraded-anchor'],
+      },
+    },
+  },
+};
+
+const symbolTraceResponse = {
+  type: 'object',
+  required: ['ref', 'objects', 'total', 'fingerprintState'],
+  properties: {
+    ref: { type: 'string' },
+    objects: {
+      type: 'array',
+      items: {
+        type: 'object',
+        required: ['id', 'type', 'title', 'leg', 'direction', 'resolved'],
+        properties: {
+          id: { type: 'string' },
+          type: { type: 'string' },
+          title: { type: 'string' },
+          leg: { type: 'string' },
+          direction: { type: 'string' },
+          resolved: { type: 'boolean' },
+          evidence: { type: 'string' },
+        },
+      },
+    },
+    total: { type: 'integer' },
+    fingerprintState: { type: 'string' },
+  },
+};
+
 const err = (description: string) => ({
   description,
   content: { 'application/json': { schema: { $ref: '#/components/schemas/Error' } } },
@@ -369,6 +474,72 @@ export function buildOpenApiDocument(): Record<string, unknown> {
           },
         },
       },
+      '/v1/traceability/requirement/{id}': {
+        get: {
+          operationId: 'traceabilityRequirement',
+          summary: 'WI8 traceability chain for one requirement (typed gaps, real-leg coverage)',
+          description:
+            'Thin adapter over /r/KnowledgeQueryApi__traceability (design §3): same internals, no independent logic. A nonexistent requirement id is the single 404; missing chain legs are typed gaps, never errors. fingerprintState is absent-mode until the WI10 live seam activates.',
+          parameters: [
+            {
+              name: 'id',
+              in: 'path',
+              required: true,
+              schema: { type: 'string' },
+              description: 'knowledge-object requirement id',
+            },
+          ],
+          responses: {
+            200: ok({ $ref: '#/components/schemas/TraceabilityResponse' }),
+            400: err('missing id'),
+            404: err('requirement not found'),
+          },
+        },
+      },
+      '/v1/traceability/gaps': {
+        get: {
+          operationId: 'traceabilityGaps',
+          summary: 'WI8 per-requirement gap report ("which requirements lack tests")',
+          description:
+            'Thin adapter over /r/KnowledgeQueryApi__traceabilityGaps. kind filters the closed WI7 gap union; an absent store answers an honest empty report, never a 503.',
+          parameters: [
+            {
+              name: 'kind',
+              in: 'query',
+              schema: {
+                type: 'string',
+                enum: ['unimplemented', 'untested', 'unresolved-link', 'degraded-anchor'],
+              },
+              description: 'gap-kind filter (closed union; unknown values are a 400 with allowed)',
+            },
+          ],
+          responses: {
+            200: ok({ $ref: '#/components/schemas/TraceabilityGapsResponse' }),
+            400: err('unknown kind'),
+          },
+        },
+      },
+      '/v1/traceability/symbol/{ref}': {
+        get: {
+          operationId: 'traceabilitySymbol',
+          summary: 'WI8 reverse trace from an anchor ref ("which code has no requirement")',
+          description:
+            'Thin adapter over /r/KnowledgeQueryApi__symbolTrace. ref is a nop-code:/vfs: anchor ref or ko id, percent-encoded (a vfs path may contain /). A ref nothing references is an empty objects array with HTTP 200, not a 404.',
+          parameters: [
+            {
+              name: 'ref',
+              in: 'path',
+              required: true,
+              schema: { type: 'string' },
+              description: 'anchor ref or ko id, URL-encoded',
+            },
+          ],
+          responses: {
+            200: ok({ $ref: '#/components/schemas/SymbolTraceResponse' }),
+            400: err('missing ref'),
+          },
+        },
+      },
       '/v1/stats': {
         get: {
           operationId: 'stats',
@@ -397,6 +568,9 @@ export function buildOpenApiDocument(): Record<string, unknown> {
         Guidance: guidanceSchema,
         SearchResponse: searchResponse,
         DeepsearchResponse: deepsearchResponse,
+        TraceabilityResponse: traceabilityResponse,
+        TraceabilityGapsResponse: traceabilityGapsResponse,
+        SymbolTraceResponse: symbolTraceResponse,
       },
     },
   };

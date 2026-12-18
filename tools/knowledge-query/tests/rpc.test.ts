@@ -136,3 +136,34 @@ test('evaluate returns nop-style metrics for gold pages and answer anchors', asy
   ]);
   assert.equal(data.aggregate.hit_rate, 1);
 });
+
+// ---- WI8 canonical traceability operations (additive; envelope-shape assertions on the
+// no-ko-store fixture: a missing requirement id stays the single not-found error case,
+// and the failure envelope carries code+msg with `data` absent) ----
+
+test('canonical traceability reports an unknown requirement id as ApiResponse not-found', async (t) => {
+  const { base } = await fixture(t);
+  const res = await rpc(base, 'KnowledgeQueryApi__traceability', {
+    requirementId: 'ko_' + '0'.repeat(32),
+  });
+  assert.equal(res.status, 404);
+  assert.equal(res.body.status, -1);
+  assert.equal(res.body.code, 'nop.err.kq.doc.not-found');
+  assert.equal(res.body.data, undefined);
+  const missing = await rpc(base, 'KnowledgeQueryApi__traceability', {});
+  assert.equal(missing.status, 400);
+  assert.equal(missing.body.code, 'nop.err.kq.search.invalid-parameter');
+  assert.match(missing.body.msg, /requirementId is required/);
+});
+
+test('canonical traceabilityGaps rejects an unknown kind with the allowed closed union', async (t) => {
+  const { base } = await fixture(t);
+  const res = await rpc(base, 'KnowledgeQueryApi__traceabilityGaps', { kind: 'stale-anchor' });
+  assert.equal(res.status, 400);
+  assert.equal(res.body.status, -1);
+  assert.equal(res.body.code, 'nop.err.kq.search.invalid-parameter');
+  // detail-carrying failures may carry the optional `errors` key on the envelope
+  assert.deepEqual(res.body.errors.allowed, [
+    'unimplemented', 'untested', 'unresolved-link', 'degraded-anchor',
+  ]);
+});

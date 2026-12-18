@@ -88,6 +88,10 @@
    "index": {
     "present": true
    },
+   "knowledgeObjects": {
+    "configured": false,
+    "present": true
+   },
    "embedding": {
     "adapter": "none",
     "active": false,

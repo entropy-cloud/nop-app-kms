@@ -341,3 +341,129 @@ void test('naturally empty /v1/search results carry the honest_empty marker', as
   assert.equal(body.guidance.coverage, 'sparse');
   assert.equal(typeof body.guidance.note, 'string');
 });
+
+// ---- WI8 /v1/traceability/* compatibility adapters (additive): forward-only over the
+// same internals as the canonical /r/ operations — equivalence is asserted per op. ----
+
+async function buildKoFixture(t: any) {
+  const root = mkdtempSync(path.join(tmpdir(), 'kqs-v1trace-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const cfgPath = path.join(root, 'config.yaml');
+  writeFileSync(
+    cfgPath,
+    [`corpus: ${root}`, 'index:', `  root: ${path.join(root, 'index-data')}`, 'embedding:', '  adapter: none'].join('\n'),
+  );
+  const { KnowledgeObjectStore } = await import('../src/knowledge-objects.ts');
+  const ko = new KnowledgeObjectStore(
+    path.join(root, 'ko.sqlite'),
+    path.join(root, 'ko-blobs'),
+  );
+  const req = ko.put({
+    type: 'requirement',
+    title: 'R1 adapter flow',
+    status: 'draft',
+    provenance: {
+      sourcePath: 'fixture://requirement/R1',
+      contentHash: 'hash-r1',
+      capturedAt: '2026-12-18T00:00:00.000Z',
+      producer: 'wi8-test-fixture',
+    },
+    body: 'body of R1',
+    anchors: [{ kind: 'code-symbol', ref: 'nop-code:svc:order', confidence: 'heuristic' }],
+    links: [{ type: 'implements', to: 'nop-code:svc:order' }],
+  }).object;
+  ko.put({
+    type: 'test-result',
+    title: 'TR1 adapter tests',
+    status: 'draft',
+    provenance: {
+      sourcePath: 'fixture://test-result/TR1',
+      contentHash: 'hash-tr1',
+      capturedAt: '2026-12-18T00:00:00.000Z',
+      producer: 'wi8-test-fixture',
+    },
+    body: 'body of TR1',
+    links: [{ type: 'verifies', to: req.id }],
+  });
+  ko.close();
+  const config = await loadConfig({ userConfig: cfgPath });
+  config.server.port = 0;
+  config['knowledge-objects'] = { db: path.join(root, 'ko.sqlite'), 'blob-root': path.join(root, 'ko-blobs') };
+  const state = await ServiceState.open({
+    config, root, indexRoot: path.join(root, 'index-data'), log: () => {},
+  });
+  const server = await startHttpServer(state, { port: 0 });
+  t.after(() => { server.close(); state.close(); });
+  const addr = server.address() as { port: number };
+  return { url: `http://127.0.0.1:${addr.port}`, requirementId: req.id };
+}
+
+const rpcPost = async (base: string, op: string, payload: any) => {
+  const r = await fetch(`${base}/r/${op}`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+  return { status: r.status, body: await r.json() as any };
+};
+
+void test('GET /v1/traceability/requirement/{id} equals the canonical operation on the same store', async (t) => {
+  const { url, requirementId } = await buildKoFixture(t);
+  const v1 = await getJson(`${url}/v1/traceability/requirement/${requirementId}`);
+  assert.equal(v1.status, 200);
+  assert.equal(typeof v1.body.usage, 'string');
+  const canonical = await rpcPost(url, 'KnowledgeQueryApi__traceability', { requirementId });
+  assert.equal(canonical.body.status, 0);
+  // no drift: the adapter forwards, so the data beans are identical
+  assert.deepEqual(v1.body, { usage: v1.body.usage, ...canonical.body.data });
+  const unknown = await getJson(`${url}/v1/traceability/requirement/ko_${'0'.repeat(32)}`);
+  assert.equal(unknown.status, 404);
+  assert.equal(unknown.body.error.code, 'not-found');
+  assert.equal(unknown.body.error.message.includes('requirement not found'), true);
+});
+
+void test('GET /v1/traceability/gaps forwards kind filtering and translates unknown kinds to 400', async (t) => {
+  const { url } = await buildKoFixture(t);
+  const v1 = await getJson(`${url}/v1/traceability/gaps`);
+  assert.equal(v1.status, 200);
+  const canonical = await rpcPost(url, 'KnowledgeQueryApi__traceabilityGaps', {});
+  assert.deepEqual(v1.body, { usage: v1.body.usage, ...canonical.body.data });
+  assert.equal(v1.body.total, 1);
+  assert.deepEqual(v1.body.kinds, ['unimplemented', 'untested', 'unresolved-link', 'degraded-anchor']);
+  // the fixture requirement is anchor-covered absent-mode (degraded-anchor gaps only),
+  // so untested filters to an honest empty report — equivalence still holds
+  const filtered = await getJson(`${url}/v1/traceability/gaps?kind=untested`);
+  assert.equal(filtered.status, 200);
+  const canonicalFiltered = await rpcPost(url, 'KnowledgeQueryApi__traceabilityGaps', { kind: 'untested' });
+  assert.deepEqual(filtered.body, { usage: filtered.body.usage, ...canonicalFiltered.body.data });
+  assert.equal(filtered.body.total, 0);
+  assert.deepEqual(filtered.body.requirements, []);
+  const badKind = await getJson(`${url}/v1/traceability/gaps?kind=stale-anchor`);
+  assert.equal(badKind.status, 400);
+  assert.equal(badKind.body.error.code, 'invalid-parameter');
+  assert.deepEqual(badKind.body.error.detail, {
+    field: 'kind',
+    allowed: ['unimplemented', 'untested', 'unresolved-link', 'degraded-anchor'],
+  });
+});
+
+void test('GET /v1/traceability/symbol/{ref} forwards the reverse trace and keeps empty as 200', async (t) => {
+  const { url, requirementId } = await buildKoFixture(t);
+  const v1 = await getJson(
+    `${url}/v1/traceability/symbol/${encodeURIComponent('nop-code:svc:order')}`,
+  );
+  assert.equal(v1.status, 200);
+  const canonical = await rpcPost(url, 'KnowledgeQueryApi__symbolTrace', { ref: 'nop-code:svc:order' });
+  assert.deepEqual(v1.body, { usage: v1.body.usage, ...canonical.body.data });
+  // the requirement carries BOTH the stored anchor and an implements link to the ref —
+  // two honest legs (anchor + incoming-type link report)
+  assert.equal(v1.body.total, 2);
+  const koId = await getJson(`${url}/v1/traceability/symbol/${requirementId}`);
+  const canonicalById = await rpcPost(url, 'KnowledgeQueryApi__symbolTrace', { ref: requirementId });
+  assert.deepEqual(koId.body, { usage: koId.body.usage, ...canonicalById.body.data });
+  assert.equal(koId.body.objects[0].leg, 'verifies');
+  const none = await getJson(`${url}/v1/traceability/symbol/nop-code%3Anever-stored`);
+  assert.equal(none.status, 200);
+  assert.deepEqual(none.body.objects, []);
+  assert.equal(none.body.total, 0);
+});

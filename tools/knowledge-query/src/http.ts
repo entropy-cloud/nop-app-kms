@@ -68,6 +68,13 @@ import { buildGuidance, sendV1Error, classifyThrown, codeForStatus } from './v1.
 import { synthesizeMessages } from './deepsearch/prompts.ts';
 import { evaluateRanking, answerAnchorCoverage, type RankedItem } from './metrics.ts';
 import { buildOpenApiDocument } from './openapi.ts';
+import { KnowledgeObjectStore } from './knowledge-objects.ts';
+import {
+  TRACEABILITY_GAP_KINDS,
+  traceabilityChain,
+  type TraceabilityChainResult,
+  type TraceabilityGapKind,
+} from './traceability.ts';
 import { bearerFrom, corsHeadersFor, RateLimiter } from './auth.ts';
 import type { RegistryDb } from './registry-db.ts';
 import { RegistryError } from './registry-db.ts';
@@ -202,6 +209,11 @@ export class ServiceState {
   declare authedUserId: string | null;
   /** injectable WI7 decision provider; absent -> deterministic fallback */
   declare routeDecider?: DecisionProvider | null;
+  /** lazily-opened WI1 knowledge-object store (WI8); null when unconfigured or absent */
+  private koStore: KnowledgeObjectStore | null = null;
+  private koTried = false;
+  /** config fact reported at /health: a knowledge-objects db path is in effect */
+  private koConfigured = false;
 
   constructor({
     config,
@@ -276,6 +288,45 @@ export class ServiceState {
     this.authedSessionId = null;
     this.authedUserId = null;
     this.routeDecider = null;
+  }
+
+  /** WI8 read-path handle over the knowledge-object store (traceability queries).
+   *  Config keys: `knowledge-objects.db` / `knowledge-objects.blob-root` (relative paths
+   *  resolve against PACKAGE_ROOT like server.registry-db); defaults match the WI2/WI11
+   *  CLI tools (`index-data/knowledge-objects.sqlite` + `<db dir>/blobs`). Absent config
+   *  or absent db file answers null — the traceability operations turn that into the
+   *  honest empty envelope, never a 500 and never a default-store fallback surprise.
+   *  `db: null` (or '') disables the feature explicitly (configured=false). */
+  koStoreFor(): KnowledgeObjectStore | null {
+    if (this.koTried) return this.koStore;
+    this.koTried = true;
+    const cfg = this.config?.['knowledge-objects'];
+    const dbRaw =
+      cfg && typeof cfg === 'object' && typeof cfg.db === 'string' ? cfg.db : undefined;
+    const disabled = cfg != null && typeof cfg === 'object' && (cfg.db === null || cfg.db === '');
+    // `configured` = a knowledge-objects config section is actually in effect — an
+    // unconfigured service reports configured:false, not a vacuous true.
+    this.koConfigured = cfg != null && typeof cfg === 'object' && !disabled;
+    if (disabled) return null;
+    const dbPath = path.resolve(PACKAGE_ROOT, dbRaw || 'index-data/knowledge-objects.sqlite');
+    if (!existsSync(dbPath)) return null;
+    const blobRootRaw =
+      cfg &&
+      typeof cfg === 'object' &&
+      typeof cfg['blob-root'] === 'string' &&
+      cfg['blob-root'].trim()
+        ? cfg['blob-root']
+        : null;
+    const blobRoot = blobRootRaw
+      ? path.resolve(PACKAGE_ROOT, blobRootRaw)
+      : path.join(path.dirname(dbPath), 'blobs');
+    try {
+      this.koStore = new KnowledgeObjectStore(dbPath, blobRoot);
+    } catch (e) {
+      this.log(`knowledge-objects: store open failed: ${String((e as Error).message || e)}`);
+      return null;
+    }
+    return this.koStore;
   }
 
   /** Read-only store bound to a library. The default library keeps this.store (the
@@ -438,6 +489,14 @@ export class ServiceState {
         /* idempotent */
       }
       this.registryDb = null;
+    }
+    if (this.koStore) {
+      try {
+        this.koStore.close();
+      } catch {
+        /* idempotent */
+      }
+      this.koStore = null;
     }
   }
 
@@ -1753,6 +1812,41 @@ async function serveRpc(state: any, req: any, res: any, url: URL): Promise<void>
       ok(project({ library: lib.id, page: found.page }));
       return;
     }
+    if (
+      operation === 'KnowledgeQueryApi__traceability' ||
+      operation === 'KnowledgeQueryApi__traceabilityGaps' ||
+      operation === 'KnowledgeQueryApi__symbolTrace'
+    ) {
+      // WI8 coverage questions over the knowledge-object store. These read the ko store,
+      // NOT the FTS index, so like __claims they need no ready index; an absent store is
+      // the honest-empty case, never a 503. Flat args only; @selection projects the
+      // envelope like every other operation.
+      if (operation === 'KnowledgeQueryApi__traceability') {
+        const requirementId = String(body.requirementId ?? query.requirementId ?? '').trim();
+        if (!requirementId)
+          throw new RpcError(RPC_ERRORS.invalidParameter, 'requirementId is required', {
+            field: 'requirementId',
+          });
+        try {
+          ok(project(await traceabilityRequirementData(state, requirementId)));
+        } catch (e) {
+          if (e instanceof TraceabilityRequirementNotFound)
+            throw new RpcError(RPC_ERRORS.notFound, `requirement not found: ${requirementId}`);
+          throw e;
+        }
+        return;
+      }
+      if (operation === 'KnowledgeQueryApi__traceabilityGaps') {
+        const kind = validateGapKind(body.kind ?? query.kind);
+        ok(project(await traceabilityGapsData(state, kind)));
+        return;
+      }
+      const ref = String(body.ref ?? query.ref ?? '').trim();
+      if (!ref)
+        throw new RpcError(RPC_ERRORS.invalidParameter, 'ref is required', { field: 'ref' });
+      ok(project(symbolTraceData(state, ref)));
+      return;
+    }
     if (operation === 'KnowledgeQueryApi__graphNeighbors') {
       namedLibrary(query, body);
       const g = rpcGraph(state, query, body);
@@ -2610,7 +2704,9 @@ function requiredRpcScope(operation: string): string | null {
       operation.endsWith('__events') || operation.endsWith('__cost') ||
       operation.endsWith('__claims') || operation.endsWith('__lineage') ||
       operation.endsWith('__route') || operation.endsWith('__pages') ||
-      operation.endsWith('__page') || operation.endsWith('__wikiStatus'))
+      operation.endsWith('__page') || operation.endsWith('__wikiStatus') ||
+      operation.endsWith('__traceability') || operation.endsWith('__traceabilityGaps') ||
+      operation.endsWith('__symbolTrace'))
     return 'search';
   if (operation.endsWith('__deepsearch') || operation.endsWith('__synthesize')) return 'deepsearch';
   if (operation.includes('__graph')) return 'graph';
@@ -2623,6 +2719,7 @@ function requiredScope(pathname: string): string | null {
   if (pathname.startsWith('/v1/search')) return 'search';
   if (pathname.startsWith('/v1/deepsearch')) return 'deepsearch';
   if (pathname.startsWith('/v1/graph')) return 'graph';
+  if (pathname.startsWith('/v1/traceability/')) return 'search';
   if (pathname.startsWith('/v1/domain')) return 'domain';
   if (pathname === '/v1/stats' || pathname === '/v1/chapter') return 'search';
   return null;
@@ -2670,6 +2767,12 @@ export function createRequestHandler(
           ok: true,
           uptime_s: Math.round((Date.now() - state.startedAt) / 1000),
           index: { path: state.dbPath, present: Boolean(state.store) },
+          // WI8 knowledge-object store: a configuration + presence fact, not an error —
+          // absent store = the traceability operations answer honest empty envelopes.
+          knowledgeObjects: (() => {
+            const ko = state.koStoreFor();
+            return { configured: state.koConfigured, present: Boolean(ko) };
+          })(),
           // A degraded embedding channel is a configuration fact, not an error: the service
           // is up and answering from FTS5. Report it here so a deployment can assert on it.
           embedding: state.embedding,
@@ -3364,6 +3467,29 @@ async function serveV1(
       serveGraphPath(state, url.searchParams, res);
       return;
     }
+    // WI8 compatibility adapters: forward-only over the same internals the canonical
+    // /r/ operations call (design §3). A vfs: anchor ref may contain '/', so the path
+    // parameters stay percent-encoded end to end and are decoded exactly once here.
+    if (sub === '/traceability/gaps' && req.method === 'GET') {
+      serveTraceabilityGapsAdapter(state, url.searchParams, res);
+      return;
+    }
+    if (sub.startsWith('/traceability/requirement/') && req.method === 'GET') {
+      serveTraceabilityRequirementAdapter(
+        state,
+        decodeURIComponent(sub.slice('/traceability/requirement/'.length)),
+        res,
+      );
+      return;
+    }
+    if (sub.startsWith('/traceability/symbol/') && req.method === 'GET') {
+      serveTraceabilitySymbolAdapter(
+        state,
+        decodeURIComponent(sub.slice('/traceability/symbol/'.length)),
+        res,
+      );
+      return;
+    }
     const legacyGet = sub === '/stats' || sub === '/chapter' || sub.startsWith('/domain/');
     if (legacyGet && req.method !== 'GET') {
       sendV1Error(res, 404, 'not-found', `no route: ${req.method} ${url.pathname}`);
@@ -3572,6 +3698,156 @@ function serveGraphPath(state: any, params: URLSearchParams, res: any) {
   }
   const result = graphPath(loaded, from, to, maxHops, limit);
   send(res, 200, { usage: USAGE.graph, ...result });
+}
+
+// ---- WI8 traceability query internals (design §3) ----
+//
+// The canonical /r/ operations and the /v1/traceability/* adapters call THESE helpers —
+// the adapters own only path/query parsing and error translation, never derivation
+// logic (plan invariant: "no independent derivation logic"). All of them wrap the WI7
+// `traceabilityChain` exports; no logic moves into or out of `traceability.ts`.
+
+/** Unknown requirement id — traceabilityChain's single error case, translated once at
+ *  the transport boundary: /r/ → RpcError(notFound), /v1 → 404 not-found. */
+class TraceabilityRequirementNotFound extends Error {}
+
+async function traceabilityRequirementData(
+  state: any,
+  requirementId: string,
+): Promise<TraceabilityChainResult> {
+  const ko = state.koStoreFor();
+  // Absent store: the requirement cannot exist anywhere, so the id is truly unknown —
+  // the ONE honest error case, not a fabricated empty chain.
+  if (!ko || !ko.get(requirementId)) throw new TraceabilityRequirementNotFound(requirementId);
+  return traceabilityChain(ko, requirementId);
+}
+
+/** Validate the flat optional `kind` against the WI7 closed union. `stale-anchor`
+ *  (design §3's wording) is deliberately not accepted; the union is the contract. */
+function validateGapKind(raw: unknown): TraceabilityGapKind | null {
+  const kind = String(raw ?? '').trim();
+  if (!kind) return null;
+  if (!(TRACEABILITY_GAP_KINDS as readonly string[]).includes(kind))
+    throw new RpcError(RPC_ERRORS.invalidParameter, `unknown gap kind: ${kind}`, {
+      field: 'kind',
+      allowed: [...TRACEABILITY_GAP_KINDS],
+    });
+  return kind as TraceabilityGapKind;
+}
+
+async function traceabilityGapsData(
+  state: any,
+  kind: TraceabilityGapKind | null,
+): Promise<{ requirements: unknown[]; total: number; kinds: readonly string[] }> {
+  const ko = state.koStoreFor();
+  const requirements: unknown[] = [];
+  if (ko) {
+    for (const obj of ko.list({ type: 'requirement' })) {
+      const chain = await traceabilityChain(ko, obj.id);
+      const gaps = kind ? chain.gaps.filter((g) => g.kind === kind) : chain.gaps;
+      if (kind && !gaps.length) continue; // kind-filtered report: only matching rows
+      requirements.push({
+        requirementId: obj.id,
+        coverage: chain.coverage,
+        gaps,
+        fingerprintState: chain.fingerprintState,
+      });
+    }
+  }
+  return { requirements, total: requirements.length, kinds: [...TRACEABILITY_GAP_KINDS] };
+}
+
+function symbolTraceData(
+  state: any,
+  ref: string,
+): { ref: string; objects: unknown[]; total: number; fingerprintState: string } {
+  const ko = state.koStoreFor();
+  const objects: Record<string, unknown>[] = [];
+  if (ko) {
+    // incoming typed links that point at the ref (resolved or not — both are facts)
+    for (const src of ko.list({ linkTarget: ref })) {
+      for (const link of src.links) {
+        if (link.to !== ref) continue;
+        objects.push({
+          id: src.id,
+          type: src.type,
+          title: src.title,
+          leg: link.type,
+          direction: 'incoming',
+          resolved: link.resolved,
+          ...(link.evidence ? { evidence: link.evidence } : {}),
+        });
+      }
+    }
+    // stored anchors carrying the ref (the anchor-side reverse lookup)
+    for (const src of ko.listByAnchorRef(ref)) {
+      objects.push({
+        id: src.id,
+        type: src.type,
+        title: src.title,
+        leg: 'code-symbol-anchor',
+        direction: 'stored-anchor',
+        resolved: true,
+      });
+    }
+  }
+  // Shipped fingerprint mode (WI6 absent semantics, same rule as traceability.ts): with
+  // the external resolver absent every anchor leg is degraded-absent, so the aggregate
+  // is 'absent'; 'matched'/'stale' become reachable only through the live WI10 seam.
+  return { ref, objects, total: objects.length, fingerprintState: 'absent' };
+}
+
+function sendTraceabilityV1Error(res: any, e: unknown): void {
+  // Thin translation of the canonical error onto the /v1 taxonomy — same mapping rule
+  // as serveGraphNeighbors (400 invalid-parameter with {field,allowed}, 404 not-found).
+  if (e instanceof TraceabilityRequirementNotFound) {
+    sendV1Error(res, 404, 'not-found', `requirement not found: ${e.message}`);
+    return;
+  }
+  if (e instanceof RpcError) {
+    sendV1Error(
+      res,
+      rpcHttpStatus(e.code),
+      e.code === RPC_ERRORS.notFound ? 'not-found' : 'invalid-parameter',
+      e.message,
+      e.detail,
+    );
+    return;
+  }
+  sendV1Error(res, 500, 'internal-error', 'internal error');
+}
+
+function serveTraceabilityRequirementAdapter(state: any, id: string, res: any): void {
+  if (!id.trim()) {
+    sendV1Error(res, 400, 'invalid-parameter', 'requirement id path parameter is required', {
+      field: 'requirementId',
+    });
+    return;
+  }
+  traceabilityRequirementData(state, id.trim()).then(
+    (data) => send(res, 200, { usage: USAGE.traceability, ...data }),
+    (e) => sendTraceabilityV1Error(res, e),
+  );
+}
+
+function serveTraceabilityGapsAdapter(state: any, params: URLSearchParams, res: any): void {
+  try {
+    const kind = validateGapKind(params.get('kind'));
+    traceabilityGapsData(state, kind).then(
+      (data) => send(res, 200, { usage: USAGE.traceability, ...data }),
+      (e) => sendTraceabilityV1Error(res, e),
+    );
+  } catch (e) {
+    sendTraceabilityV1Error(res, e);
+  }
+}
+
+function serveTraceabilitySymbolAdapter(state: any, ref: string, res: any): void {
+  if (!ref.trim()) {
+    sendV1Error(res, 400, 'invalid-parameter', 'ref path parameter is required', { field: 'ref' });
+    return;
+  }
+  send(res, 200, { usage: USAGE.traceability, ...symbolTraceData(state, ref.trim()) });
 }
 
 // sanitized effective-config summary for the console service card (§9.2): adapter/model

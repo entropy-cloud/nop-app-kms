@@ -195,6 +195,45 @@ The design §2.4 chain — requirement —implements→ anchor(code-symbol) ←v
 - **Evidence-backed links**: `writeEvidenceBackedLink(store, fromId, link, evidenceText)` stores the evidence text as a content-addressed blob (`tools/knowledge-query/src/blobs.ts`) and writes the typed link with `evidence: <blobRef>` through the WI3 `addLink` write path; content-hash dedup is inherited from both layers.
 - **Producer enrichment**: plan and workitem objects minted by the WI2 adapters carry exactly one `resource-path` anchor `vfs:<repo-relative source path>` (`confidence: 'heuristic'`, no fingerprint) pointing at their own source file; requirement and governance-state objects stay anchor-free. Because `canonicalIdentity` deliberately excludes anchors, re-capture derives the same ko id and enrichment lands on already-stored rows through the strictly-additive `KnowledgeObjectStore.addAnchor` accessor (the anchor-side sibling of WI3's `addLink`, idempotent per kind+ref+fingerprint+confidence) — dedup identity is unchanged, and objects stored before enrichment gain their anchor on the next capture instead of minting new ids.
 
+## Traceability Navigation (WI8)
+
+The WI7 chain API is exposed as three canonical operations on the `/r/` surface (design
+`docs/design/nop-platform-knowledge-governance-design.md` §3), with `/v1/traceability/*` as
+forward-only compatibility adapters (the wire contract lives in
+[api-response-conventions.md](api-response-conventions.md) §3):
+
+- **`KnowledgeQueryApi__traceability`** (`GET /v1/traceability/requirement/{id}`): flat
+  required `requirementId` → the WI7 honest envelope `{requirementId, chain, gaps, coverage,
+  fingerprintState}` verbatim. A nonexistent id is the single `not-found` error case.
+- **`KnowledgeQueryApi__traceabilityGaps`** (`GET /v1/traceability/gaps?kind=...`): iterates
+  stored requirement objects, runs the chain query per requirement, and reports
+  `{requirements: [{requirementId, coverage, gaps, fingerprintState}], total, kinds}`. The
+  optional flat `kind` filter binds to the WI7 closed union (`unimplemented | untested |
+  unresolved-link | degraded-anchor`); "which requirements lack tests" reads
+  `coverage.verified=false` or `kind=untested`.
+- **`KnowledgeQueryApi__symbolTrace`** (`GET /v1/traceability/symbol/{ref}`): flat required
+  `ref` (`nop-code:`/`vfs:` anchor ref or ko id) → reverse report
+  `{ref, objects: [{id, type, title, leg, direction, resolved, evidence?}], total,
+  fingerprintState}` over typed links pointing at the ref and stored anchors carrying it. A
+  ref nothing references is an empty `objects` array with HTTP 200 — the negative answer to
+  "which code has no requirement" stays queryable, never a 404.
+
+All three require the `search` scope, accept flat request bodies, project the `ApiResponse`
+envelope with `@selection` (unknown fields hard-fail with
+`nop.err.kq.search.invalid-selection`), and wrap the `traceability.ts` exports without logic
+moves — the adapters own only path/query parsing and error translation. Empty gap/object
+lists are answers, never errors, and no response claims coverage "complete"; `fingerprintState`
+stays `absent` until the WI10 live seam activates (`matched` is unreachable without an
+external resolver).
+
+The query service opens its own read-path `KnowledgeObjectStore` lazily, configured via
+`knowledge-objects.db` / `knowledge-objects.blob-root` (relative paths resolve against the
+package root; defaults match the CLI tools: `index-data/knowledge-objects.sqlite` +
+`<db dir>/blobs`). An unconfigured service or an absent db file answers the honest empty
+envelope — never a 503 and never a fabricated store — and reports the fact at `/health` as
+`knowledgeObjects: {configured, present}`; `knowledge-objects.db: null` disables the feature
+explicitly.
+
 ## Query Pipeline
 
 A query is executed as an ordered pipeline of replaceable stages:

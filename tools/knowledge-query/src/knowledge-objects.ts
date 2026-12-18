@@ -389,6 +389,29 @@ export class KnowledgeObjectStore {
     );
   }
 
+  /** WI8 reverse-anchor lookup (strictly-additive read accessor per the WI8 plan's File
+   *  Overlap Declaration): objects that carry a stored anchor with exactly this ref —
+   *  the anchor-side sibling of the `linkTarget` filter, which only sees typed links.
+   *  Read-only; anchors are never created or rewritten here. */
+  listByAnchorRef(ref: string): KnowledgeObject[] {
+    requireString(ref, 'ref');
+    const rows = this.db
+      .prepare(
+        `SELECT o.* FROM knowledge_objects o
+         JOIN knowledge_object_anchors a ON a.object_id = o.id
+         WHERE a.ref = ? ORDER BY o.id`,
+      )
+      .all(ref) as unknown as ObjectRow[];
+    const seen = new Set<string>();
+    const out: KnowledgeObject[] = [];
+    for (const row of rows) {
+      if (seen.has(row.id)) continue;
+      seen.add(row.id);
+      out.push(rowToObject(row, this.blobs));
+    }
+    return out;
+  }
+
   count(): number {
     return (this.db.prepare('SELECT COUNT(*) AS n FROM knowledge_objects').get() as { n: number })
       .n;
