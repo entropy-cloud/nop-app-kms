@@ -7,11 +7,13 @@ import { createHash } from 'node:crypto';
 import { ContractError, correctiveFeedback } from './contracts.ts';
 import type { DeepsearchState, DeepsearchStats, HaltReason, StatePartial } from './state.ts';
 import type { LlmClient } from './llm.ts';
+import type { NopCodeResolver } from '../codeAnchor.ts';
 
 export type NodeName =
   | 'understand'
   | 'plan'
   | 'retrieve'
+  | 'cross-code-graph'
   | 'assess'
   | 'refine'
   | 'clarify'
@@ -26,6 +28,13 @@ export interface KernelDeps {
   config: any;
   llm: LlmClient | null;
   vectors?: Map<number, Float32Array> | null;
+  // WI6 cross-code-graph: minimal read surface over stored knowledge objects. Absent =>
+  // the node deterministically skips (no objects to anchor); never fabricated.
+  objectStore?: { get(id: string): any } | null;
+  // WI6: injected ONLY at the NopCodeResolver seam boundary (tests today, the real
+  // nop-code GraphQL client when nop-entropy WI10 lands). null/absent = degraded
+  // absent fingerprint mode — never a fake success.
+  codeAnchorResolver?: NopCodeResolver | null;
   signal?: AbortSignal;
   log?: (...m: string[]) => void;
   emit?: (event: string, payload: Record<string, unknown>) => void;

@@ -118,6 +118,10 @@ export interface DeepsearchState {
   normalizedQuestion: string | null;
   // glossary term hits from the understand node (C.1 shape)
   understoodTerms: { surface: string; canonical: string; kind: string }[];
+  // ---- WI6 cross-code-graph ----
+  // code-graph gaps surfaced by the cross-code-graph node, carried VERBATIM (design §3:
+  // gaps are never swallowed, never summarized away)
+  codeGraphGaps: { ref: string; reason: string }[];
 }
 
 export function initialState(
@@ -157,6 +161,7 @@ export function initialState(
     clarifyPending: null,
     normalizedQuestion: null,
     understoodTerms: [],
+    codeGraphGaps: [],
   };
 }
 
@@ -248,6 +253,7 @@ export function applyPartial(state: DeepsearchState, partial: StatePartial): Dee
     state.normalizedQuestion = partial.normalizedQuestion;
   if (partial.understoodTerms !== undefined) state.understoodTerms = partial.understoodTerms;
   if (partial.roundAdded !== undefined) state.roundAdded = partial.roundAdded;
+  if (partial.codeGraphGaps) state.codeGraphGaps.push(...partial.codeGraphGaps);
   if (partial.stats) state.stats = { ...state.stats, ...partial.stats };
   return state;
 }
@@ -294,6 +300,7 @@ export function stateProjection(state: DeepsearchState, coverageLedger = true) {
     answer: state.answer,
     citations: state.citations,
     unsupported: state.unsupported,
+    ...(state.codeGraphGaps.length ? { code_graph_gaps: state.codeGraphGaps } : {}),
     stats: state.stats,
     flags: state.flags,
     degraded: state.degraded,

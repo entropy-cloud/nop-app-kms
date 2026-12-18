@@ -7,7 +7,85 @@ import { scanEvidence } from './injection.ts';
 import { verifyCitations } from './verify.ts';
 import { type DeepsearchState, type Evidence } from './state.ts';
 import { loadConceptMap, loadGlossary, resolveGlossaryPath, understandQuery } from '../glossary.ts';
+import { resolveObjectAnchors } from '../codeAnchor.ts';
 import { expiryHalt, type KernelDeps, type NodePartial } from './kernel.ts';
+
+// WI6: cap on objects anchored per node execution — the wall-clock budget below is the
+// real bound; this keeps a pathological ledger from minting thousands of seam calls.
+const MAX_ANCHOR_OBJECTS = 8;
+
+/** Candidate ko ids from the ledger: object evidence docs are targeted `ko/<type>/<id>`. */
+export function anchorCandidateIds(state: { evidence: { doc: string }[] }): string[] {
+  const ids: string[] = [];
+  for (const e of state.evidence) {
+    if (!e.doc.startsWith('ko/')) continue;
+    const id = e.doc.split('/').pop() || '';
+    if (/^ko_[0-9a-f]{32}$/.test(id) && !ids.includes(id)) ids.push(id);
+  }
+  return ids;
+}
+
+// ---- cross-code-graph (deterministic; WI6, design §3) ----
+// Position: after retrieve, before verify (the retrieval loop folds through assess between
+// them, so every round's evidence crosses the anchor bridge before the synthesis tail and
+// its verify node run). Budget: checks the LLM/wall-clock budget BEFORE its work and
+// yields cleanly when exhausted; zero LLM calls of its own. Gaps returned by the anchor
+// resolution are attached to the state VERBATIM (code_graph_gaps) — never swallowed.
+export async function crossCodeGraphNode(
+  state: DeepsearchState,
+  deps: KernelDeps,
+): Promise<NodePartial> {
+  if (state.haltReason) return {};
+  // budget before: an exhausted llm/wall-clock budget skips the node without failing
+  // the chain (nothing downstream depends on it)
+  if (Date.now() > state.stats.startedAt + Number(deps.config.deepsearch.budget['wall-clock-ms'] || 120000))
+    return {};
+  if (state.stats.llmCalls >= Number(deps.config.deepsearch.budget['max-llm-calls'])) return {};
+  const objectStore = deps.objectStore ?? null;
+  if (!objectStore) return {};
+  const koIds = anchorCandidateIds(state).slice(0, MAX_ANCHOR_OBJECTS);
+  if (!koIds.length) return {};
+
+  const gaps: { ref: string; reason: string }[] = [];
+  let degradedAbsent = false;
+  let anyAnchorResolution = false;
+  for (const koId of koIds) {
+    if (Date.now() > state.stats.startedAt + Number(deps.config.deepsearch.budget['wall-clock-ms'] || 120000))
+      break;
+    const result = await resolveObjectAnchors(koId, {
+      objectStore,
+      resolver: deps.codeAnchorResolver ?? null,
+    });
+    for (const resolution of result.resolutions) {
+      if (resolution.kind === 'code-symbol' || resolution.ref.startsWith('nop-code:'))
+        anyAnchorResolution = true;
+      if (resolution.status === 'degraded' && resolution.fingerprintState === 'absent')
+        degradedAbsent = true;
+      // gaps pass through VERBATIM: the reason text from the resolution is the gap
+      // reason byte-for-byte (never summarized away, design §3)
+      if (resolution.status === 'unresolved')
+        gaps.push({ ref: resolution.ref, reason: resolution.reason });
+    }
+    for (const u of result.unresolved) {
+      if (!gaps.some((g) => g.reason === u.reason)) gaps.push({ ref: koId, reason: u.reason });
+    }
+  }
+  if (!anyAnchorResolution && !gaps.length) return {};
+  const partial: NodePartial = { codeGraphGaps: gaps };
+  if (degradedAbsent) {
+    // absent mode is visible, not silent: one degraded marker per node execution
+    partial.degraded = ['code-graph-absent'];
+    deps.emit?.('flags', {
+      kind: 'code-graph-absent',
+      detail: 'nop-code resolver absent; anchors resolved in degraded absent fingerprint mode',
+    });
+  }
+  // budget after: a wall-clock overrun mid-node still keeps what was gathered, reported
+  // as a soft budget stop (the synthesis tail follows, design §9)
+  if (Date.now() > state.stats.startedAt + Number(deps.config.deepsearch.budget['wall-clock-ms'] || 120000))
+    partial.haltReason = 'budget';
+  return partial;
+}
 
 // ---- retrieve (deterministic) ----
 export async function retrieveNode(state: DeepsearchState, deps: KernelDeps): Promise<NodePartial> {

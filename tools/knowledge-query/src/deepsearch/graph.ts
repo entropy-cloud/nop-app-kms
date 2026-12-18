@@ -108,6 +108,7 @@ function dsState(): any {
         reducer: replaceList,
         default: () => [],
       }),
+      codeGraphGaps: Annotation({ reducer: appendList, default: () => [] }),
     });
   }
   return DSStateCache;
@@ -146,6 +147,7 @@ export function buildDeepsearchGraph(deps: KernelDeps) {
     .addNode('understand', node('understand'))
     .addNode('plan', node('plan'))
     .addNode('retrieve', node('retrieve'))
+    .addNode('cross-code-graph', node('cross-code-graph'))
     .addNode('assess', node('assess'))
     .addNode('refine', node('refine'))
     .addNode('clarify', node('clarify'))
@@ -156,7 +158,14 @@ export function buildDeepsearchGraph(deps: KernelDeps) {
     .addEdge(START, 'understand')
     .addConditionalEdges('understand', route('understand'), { plan: 'plan', finalize: 'finalize' })
     .addConditionalEdges('plan', route('plan'), { retrieve: 'retrieve', finalize: 'finalize' })
-    .addConditionalEdges('retrieve', route('retrieve'), { assess: 'assess', finalize: 'finalize' })
+    .addConditionalEdges('retrieve', route('retrieve'), {
+      'cross-code-graph': 'cross-code-graph',
+      finalize: 'finalize',
+    })
+    .addConditionalEdges('cross-code-graph', route('cross-code-graph'), {
+      assess: 'assess',
+      finalize: 'finalize',
+    })
     .addConditionalEdges('assess', route('assess'), {
       clarify: 'clarify',
       refine: 'refine',

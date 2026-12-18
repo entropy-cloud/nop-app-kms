@@ -242,7 +242,8 @@ export function resolveWikiAnchor(
     } catch {
       continue; // malformed anchors are workitems in the generator, never chunks here
     }
-    if (parsed.target !== target) continue; // one library must not cross into another doc
+    if (!('target' in parsed) || parsed.target !== target)
+      continue; // one library must not cross into another doc (nop-code URIs never match)
     const resolved = resolveEvidenceUri(uri, corpusRoot);
     if (resolved.status !== 'resolved') continue;
     const chapter = chapters.find((ch) =>
@@ -436,7 +437,8 @@ export async function chunkDoc(
       } catch {
         continue; // malformed URIs are workitems in lintClaims, never chunks here
       }
-      if (parsed.target !== target) continue; // one library must not cross into another doc
+      if (!('target' in parsed) || parsed.target !== target)
+        continue; // one library must not cross into another doc (nop-code URIs never match)
       const chapter = chapters.find((ch) =>
         (Array.isArray(ch.pages) ? ch.pages.map(Number) : []).includes(parsed.page),
       );

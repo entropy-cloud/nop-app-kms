@@ -50,6 +50,7 @@ function fakeState(over: Partial<DeepsearchState>): DeepsearchState {
     clarifications: [],
     openQuestions: [],
     clarifyPending: null,
+    codeGraphGaps: [],
     suspiciousEvidence: 0,
     ...over,
   } as DeepsearchState;

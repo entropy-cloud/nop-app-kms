@@ -38,6 +38,7 @@ import { mkdirSync } from 'node:fs';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { BlobStore, sha256Hex } from './blobs.ts';
+import { resolveObjectAnchors, type CodeAnchorResult, type NopCodeResolver } from './codeAnchor.ts';
 import { ensureKnowledgeObjectTables } from './tables.ts';
 import type { ChunkInput } from './types.ts';
 
@@ -457,6 +458,14 @@ export class KnowledgeObjectStore {
       )
       .run(obj.id, resolved.type, resolved.to, resolved.resolved ? 1 : 0, resolved.evidence ?? null);
     return { link: resolved, created: true };
+  }
+
+  /** WI6 anchor resolution (design §2.3/§3): resolves this object's stored anchors
+   *  through codeAnchor.ts. Without an injected resolver the result is degraded
+   *  absent-mode; unresolved anchors surface in `CodeAnchorResult.unresolved` (the
+   *  existing UnresolvedEvidence channel). Delegation only — no resolution logic here. */
+  resolveAnchors(id: string, opts: { resolver?: NopCodeResolver | null } = {}): Promise<CodeAnchorResult> {
+    return resolveObjectAnchors(id, { objectStore: this, resolver: opts.resolver ?? null });
   }
 
   close(): void {

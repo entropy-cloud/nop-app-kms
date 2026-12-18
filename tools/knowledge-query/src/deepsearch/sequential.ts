@@ -32,7 +32,8 @@ export interface DeepsearchInput {
 // stop against a routing bug.
 export function recursionLimit(deps: KernelDeps): number {
   const configured = Number(deps.config.deepsearch.graph?.['recursion-limit']) || 40;
-  const derived = maxRounds(deps) * 5 + 10;
+  // WI6: rounds carry one more node (cross-code-graph after retrieve) — sized 6/round.
+  const derived = maxRounds(deps) * 6 + 10;
   return Math.max(8, Math.min(configured, derived + 10));
 }
 

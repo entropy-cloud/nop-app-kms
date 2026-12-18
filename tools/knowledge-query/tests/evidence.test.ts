@@ -72,6 +72,45 @@ void test('parseEvidenceUri: percent-decodes once and returns target/page/start/
   });
 });
 
+void test('parseEvidenceUri: accepts nop-code:<symbolId> refs', () => {
+  assert.deepEqual(parseEvidenceUri('nop-code:nop.NabcService.findPage'), {
+    scheme: 'nop-code',
+    symbolId: 'nop.NabcService.findPage',
+  });
+  assert.deepEqual(parseEvidenceUri('nop-code:x/y.z_1'), {
+    scheme: 'nop-code',
+    symbolId: 'x/y.z_1',
+  });
+});
+
+void test('parseEvidenceUri: rejects malformed or unsafe nop-code refs', () => {
+  const bad = [
+    'nop-code:',
+    'nop-code: has space',
+    'nop-code:sym bol',
+    'nop-code:sym#fragment',
+    'nop-code:sym?q=1',
+    'nop-code:%2e%2e/x',
+    'nop-code:..\\..\\etc',
+    'nop-code:a/../b',
+    'nop-code:a/./b',
+    'nop-code:has\nnewline',
+  ];
+  for (const uri of bad) {
+    assert.throws(() => parseEvidenceUri(uri), /invalid evidence URI/, uri);
+  }
+});
+
+void test('resolveEvidenceUri: nop-code resolves honestly unresolved while the external resolver is absent', () => {
+  const out = expectUnresolved(resolveEvidenceUri('nop-code:nop.NabcService.findPage', '/tmp/nonexistent-corpus'));
+  assert.match(out.reason, /nop-code resolver absent/);
+  assert.match(out.reason, /nop\.NabcService\.findPage/);
+  assert.equal('text' in out, false, 'no fabricated resolution');
+  // malformed nop-code refs land in the same unresolved channel with the parse reason
+  const bad = expectUnresolved(resolveEvidenceUri('nop-code:', '/tmp/nonexistent-corpus'));
+  assert.match(bad.reason, /empty nop-code symbol id/);
+});
+
 void test('parseEvidenceUri: rejects malformed, unsafe, and encoded-traversal URIs', () => {
   const bad = [
     '',

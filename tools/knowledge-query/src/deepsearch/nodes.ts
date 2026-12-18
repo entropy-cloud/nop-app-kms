@@ -17,6 +17,7 @@ import {
   synthesizeMessages,
 } from './prompts.ts';
 import {
+  crossCodeGraphNode,
   retrieveNode,
   expandEvidenceNode,
   verifyNode,
@@ -38,6 +39,7 @@ import {
 export type { KernelDeps, NodeName, NodePartial } from './kernel.ts';
 export { maxRounds } from './kernel.ts';
 export {
+  crossCodeGraphNode,
   retrieveNode,
   expandEvidenceNode,
   verifyNode,
@@ -58,6 +60,8 @@ export async function runNode(
       return planNode(state, deps);
     case 'retrieve':
       return retrieveNode(state, deps);
+    case 'cross-code-graph':
+      return crossCodeGraphNode(state, deps);
     case 'assess':
       return assessNode(state, deps);
     case 'refine':
@@ -409,6 +413,10 @@ export function routeAfter(state: DeepsearchState, after: NodeName): NodeName | 
     case 'plan':
       return 'retrieve';
     case 'retrieve':
+      // WI6 (design §3): the anchor bridge runs after retrieve, before the synthesis
+      // tail and its verify node; both engines share this route.
+      return 'cross-code-graph';
+    case 'cross-code-graph':
       return 'assess';
     case 'assess':
       // a halt here cuts the retrieve loop: whatever the halt, the synthesis tail follows

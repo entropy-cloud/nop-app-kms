@@ -13,15 +13,27 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { matchQuote, type MatchMode } from './deepsearch/verify.ts';
+import { unresolvedNopCodeEvidence } from './codeAnchor.ts';
 
-export interface EvidenceUri {
+// WI6 (design §2.3): `nop-code:<symbolId>` joins the scheme family. Decision: the
+// `analyzed://` shape stays EXACTLY as shipped (target/page/start/end, no scheme tag) so
+// existing callers and pinned tests are untouched; the nop-code form is a separate
+// discriminated member carrying only the symbol id — the scheme has no page/char-range
+// fields, so none exist as unset placeholders.
+export interface AnalyzedEvidenceUri {
   target: string;
   page: number;
   start: number;
   end: number;
 }
 
-export interface ResolvedEvidence extends EvidenceUri {
+export interface NopCodeEvidenceUri {
+  scheme: 'nop-code';
+  symbolId: string;
+}
+
+export type EvidenceUri = AnalyzedEvidenceUri | NopCodeEvidenceUri;
+export interface ResolvedEvidence extends AnalyzedEvidenceUri {
   status: 'resolved';
   text: string;
   /** full 64-hex sha256 of the UTF-8 bytes of the WHOLE body (not just [start,end)) */
@@ -38,6 +50,10 @@ export interface UnresolvedEvidence {
 export type EvidenceResolution = ResolvedEvidence | UnresolvedEvidence;
 
 const URI_PREFIX = 'analyzed://';
+const NOP_CODE_PREFIX = 'nop-code:';
+// Basic safety for a symbol id: non-empty, no whitespace/control chars, no percent or
+// fragment/query syntax, no traversal segments. The scheme carries no path authority.
+const NOP_CODE_SYMBOL = /^[^\s#?%\\]+$/;
 const ANCHOR_OPEN = '<a id="pdf-page-';
 // Case-insensitive encoded traversal forms: reject the raw URI and, after decoding once,
 // any residual forms (double-encoded input must not become a second decode).
@@ -55,6 +71,14 @@ function invalid(message: string): never {
 export function parseEvidenceUri(uri: string): EvidenceUri {
   const raw = typeof uri === 'string' ? uri : '';
   if (!raw) invalid('empty URI');
+  if (raw.startsWith(NOP_CODE_PREFIX)) {
+    const symbolId = raw.slice(NOP_CODE_PREFIX.length);
+    if (!symbolId) invalid('empty nop-code symbol id');
+    if (!NOP_CODE_SYMBOL.test(symbolId)) invalid('unsafe nop-code symbol id');
+    if (symbolId.split('/').some((segment) => segment === '..' || segment === '.'))
+      invalid('traversal segment in nop-code symbol id');
+    return { scheme: 'nop-code', symbolId };
+  }
   if (ENCODED_TRAVERSAL.test(raw)) invalid('encoded traversal');
 
   let decoded: string;
@@ -109,6 +133,13 @@ export function resolveEvidenceUri(
     parsed = parseEvidenceUri(uri);
   } catch (error) {
     return { status: 'unresolved', reason: (error as Error).message };
+  }
+
+  // WI6: a parsed `nop-code:` URI resolves through the codeAnchor seam. The external
+  // nop-code GraphQL surface is absent in this checkout, so the honest outcome is
+  // UnresolvedEvidence naming the absent resolver — never a fabricated resolution.
+  if ('symbolId' in parsed) {
+    return unresolvedNopCodeEvidence(parsed.symbolId);
   }
 
   const root = path.resolve(corpusRoot);

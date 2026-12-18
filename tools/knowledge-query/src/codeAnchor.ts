@@ -1,0 +1,237 @@
+// src/codeAnchor.ts — WI6 cross-anchor resolution (design
+// docs/design/nop-platform-knowledge-governance-design.md §2.3 + §3): input ko_id ->
+// the object's stored anchor refs -> resolution result through the nop-code GraphQL seam.
+//
+// Honest-envelope rules (plan Phase 2):
+//   - The nop-code GraphQL surface (symbol lookup, `getGraphFingerprint`) is EXTERNAL
+//     (nop-entropy deep-analysis roadmap WI8/WI10) and absent in this checkout. The
+//     shipped default is therefore degraded `absent` fingerprint mode:
+//     `fingerprintState: 'absent'`, `confidence: 'heuristic'`. There is NO fake resolver
+//     and no stubbed success anywhere in the shipped path — a stub may be injected ONLY
+//     at the named `NopCodeResolver` seam boundary by tests (and, later, by the real
+//     WI10 client).
+//   - The fingerprint three-state enum `absent | matched | stale` is defined here in
+//     full; only `absent` is reachable while the external resolver is absent. When WI10
+//     lands, the seam gains a live implementation and `matched`/`stale` activate without
+//     re-shaping this module.
+//   - Anchors that cannot resolve surface through the existing `UnresolvedEvidence`
+//     channel (unresolved-anchors path) with truthful reasons — never a fabricated hit.
+
+import type { KnowledgeObject, ObjectAnchor } from './knowledge-objects.ts';
+import type { UnresolvedEvidence } from './evidence.ts';
+
+// ---- three-state fingerprint model (design §2.3) -------------------------------
+
+export const FINGERPRINT_STATES = ['absent', 'matched', 'stale'] as const;
+export type GraphFingerprintState = (typeof FINGERPRINT_STATES)[number];
+
+/** Truthful reason naming the absent external surface; reused by every absent-mode path. */
+export const ABSENT_RESOLVER_REASON =
+  'nop-code resolver absent: external nop-code GraphQL (symbol lookup / getGraphFingerprint, ' +
+  'nop-entropy deep-analysis roadmap WI8/WI10) is not configured; anchor resolution runs in ' +
+  'degraded absent fingerprint mode';
+
+// ---- the named seam -------------------------------------------------------------
+
+export interface NopCodeSymbolHit {
+  found: true;
+  symbolId: string;
+  /** authoritative code-graph path the symbol resolved to */
+  path: string;
+  /** the code graph fingerprint at lookup time (design §2.3 comparison input) */
+  graphFingerprint: string;
+}
+
+export interface NopCodeSymbolMiss {
+  found: false;
+}
+
+export type NopCodeLookup = NopCodeSymbolHit | NopCodeSymbolMiss;
+
+/**
+ * The ONLY seam through which nop-code GraphQL is ever called. The shipped default is
+ * `null` (absent mode). Tests inject a stub at THIS boundary and nowhere else; a stub
+ * behind this interface can never masquerade as the shipped default path.
+ */
+export interface NopCodeResolver {
+  lookupSymbol(ref: string): Promise<NopCodeLookup>;
+}
+
+// ---- resolution surface ---------------------------------------------------------
+
+export type AnchorResolutionStatus = 'matched' | 'stale' | 'degraded' | 'unresolved';
+
+export interface AnchorResolution {
+  ref: string;
+  kind: ObjectAnchor['kind'];
+  status: AnchorResolutionStatus;
+  fingerprintState: GraphFingerprintState;
+  confidence: 'exact' | 'heuristic';
+  /** present only when a live seam resolved the symbol */
+  symbolPath?: string;
+  /** truthful reason; required for 'unresolved', explains 'stale'/'degraded' */
+  /** truthful reason; names the absent surface for 'unresolved'/'stale'/'degraded' */
+  reason: string;
+}
+
+export interface CodeAnchorResult {
+  koId: string;
+  /** aggregate over the object's nop-code anchors (stale beats matched beats absent) */
+  fingerprintState: GraphFingerprintState;
+  resolutions: AnchorResolution[];
+  /** honest-envelope channel: anchors that did NOT resolve (unresolved-anchors path) */
+  unresolved: UnresolvedEvidence[];
+}
+
+export interface CodeAnchorDeps {
+  /** minimal read surface over stored knowledge objects (KnowledgeObjectStore fits) */
+  objectStore?: { get(id: string): KnowledgeObject | null } | null;
+  /** injected ONLY at the seam boundary; null/absent = degraded absent mode */
+  resolver?: NopCodeResolver | null;
+}
+
+function isNopCodeRef(ref: string): boolean {
+  return typeof ref === 'string' && ref.startsWith('nop-code:');
+}
+
+async function resolveNopCodeAnchor(anchor: ObjectAnchor, resolver: NopCodeResolver | null): Promise<AnchorResolution> {
+  const base = { ref: anchor.ref, kind: anchor.kind };
+  if (!resolver) {
+    // degraded absent mode (design §2.3): the anchor keeps working as a weak reference,
+    // marked heuristic — never claimed as matched.
+    return {
+      ...base,
+      status: 'degraded',
+      fingerprintState: 'absent',
+      confidence: 'heuristic',
+      reason: ABSENT_RESOLVER_REASON,
+    };
+  }
+  let hit: NopCodeLookup;
+  try {
+    hit = await resolver.lookupSymbol(anchor.ref);
+  } catch (error) {
+    const reason = `nop-code resolver failed for ${anchor.ref}: ${String((error as Error).message || error).slice(0, 200)}`;
+    return {
+      ...base,
+      status: 'unresolved',
+      fingerprintState: 'absent',
+      confidence: anchor.confidence,
+      reason,
+    };
+  }
+  if (!hit.found) {
+    return {
+      ...base,
+      status: 'unresolved',
+      fingerprintState: 'absent',
+      confidence: anchor.confidence,
+      reason: `nop-code symbol not found in the external graph: ${anchor.ref}`,
+    };
+  }
+  if (anchor.graphFingerprint === undefined) {
+    // nothing to compare against: absent comparison, heuristic confidence (never matched)
+    return {
+      ...base,
+      status: 'degraded',
+      fingerprintState: 'absent',
+      confidence: 'heuristic',
+      symbolPath: hit.path,
+      reason: 'anchor carries no stored graphFingerprint to compare against the live graph',
+    };
+  }
+  if (anchor.graphFingerprint !== hit.graphFingerprint) {
+    return {
+      ...base,
+      status: 'stale',
+      fingerprintState: 'stale',
+      confidence: 'exact',
+      symbolPath: hit.path,
+      reason: `graphFingerprint mismatch: anchor ${anchor.graphFingerprint.slice(0, 12)}… vs live ${hit.graphFingerprint.slice(0, 12)}… (stale anchor, design §2.3)`,
+    };
+  }
+  return {
+    ...base,
+    status: 'matched',
+    fingerprintState: 'matched',
+    confidence: 'exact',
+    symbolPath: hit.path,
+    reason: `graphFingerprint matched: ${hit.graphFingerprint.slice(0, 12)}…`,
+  };
+}
+
+function resolveNonNopCodeAnchor(anchor: ObjectAnchor): AnchorResolution {
+  // `vfs:` anchors are resource-path weak references; their lookup surface is external
+  // scope (nop-entropy WI8) and is NOT resolved here — same behavior as before WI6,
+  // now reported honestly instead of silently skipped.
+  return {
+    ref: anchor.ref,
+    kind: anchor.kind,
+    status: 'unresolved',
+    fingerprintState: 'absent',
+    confidence: anchor.confidence,
+    reason: `vfs anchors are outside the nop-code GraphQL seam (resource-path lookup is external WI8 scope); ref kept unresolved: ${anchor.ref}`,
+  };
+}
+
+function aggregate(states: GraphFingerprintState[]): GraphFingerprintState {
+  if (states.includes('stale')) return 'stale';
+  if (states.length > 0 && states.every((s) => s === 'matched')) return 'matched';
+  return 'absent';
+}
+
+/**
+ * The design §3 contract: input ko_id -> the object's stored anchor refs -> resolution
+ * result. Unknown ko ids and unresolvable anchors surface through the unresolved
+ * channel with truthful reasons; the module never fabricates a resolved symbol.
+ */
+export async function resolveObjectAnchors(koId: string, deps: CodeAnchorDeps = {}): Promise<CodeAnchorResult> {
+  const objectStore = deps.objectStore ?? null;
+  const resolver = deps.resolver ?? null;
+  const obj = objectStore ? objectStore.get(koId) : null;
+  if (!obj) {
+    return {
+      koId,
+      fingerprintState: 'absent',
+      resolutions: [],
+      unresolved: [
+        {
+          status: 'unresolved',
+          reason: objectStore
+            ? `knowledge object not found: ${koId}`
+            : 'no knowledge-object store configured for anchor resolution',
+        },
+      ],
+    };
+  }
+  const resolutions: AnchorResolution[] = [];
+  const unresolved: UnresolvedEvidence[] = [];
+  for (const anchor of obj.anchors) {
+    const resolution = isNopCodeRef(anchor.ref)
+      ? await resolveNopCodeAnchor(anchor, resolver)
+      : resolveNonNopCodeAnchor(anchor);
+    if (resolution.status === 'unresolved') {
+      unresolved.push({ status: 'unresolved', reason: resolution.reason });
+    }
+    resolutions.push(resolution);
+  }
+  return {
+    koId,
+    fingerprintState: aggregate(resolutions.map((r) => r.fingerprintState)),
+    resolutions,
+    unresolved,
+  };
+}
+
+/**
+ * Evidence-side entry point for a bare `nop-code:<symbolId>` URI (design §2.3 URI
+ * scheme). With the external resolver absent this returns the honest
+ * `UnresolvedEvidence`; a caller holding a live seam should route through
+ * {@link resolveObjectAnchors} / its own seam call instead — there is no fake success.
+ */
+export function unresolvedNopCodeEvidence(symbolId: string): UnresolvedEvidence {
+  return {
+    status: 'unresolved',
+    reason: `${ABSENT_RESOLVER_REASON} (symbol: ${symbolId})`,
+  };
+}
