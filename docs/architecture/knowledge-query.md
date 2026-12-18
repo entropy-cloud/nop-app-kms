@@ -361,6 +361,59 @@ language-neutral conformance suite run with `KQS_CONFORMANCE_BASE` pointed at th
 no Java source exists in this repository, and nop-entropy's own `mvnw` build remains the Java-side
 verification surface.
 
+## Knowledge Store Seam (WI14)
+
+The knowledge-object domain sits behind the coarse-grained `KnowledgeStore` interface
+(`tools/knowledge-query/src/knowledge-store.ts`), derived from the live consumed surface of
+`KnowledgeObjectStore` and organized under the design §6 verbs: **get** (`get`/`has`), **put**
+(`put`/`setStatus`/`addLink`/`addAnchor`), **query** (`list`/`listByAnchorRef`), **graph**
+(`resolveAnchors`), plus lifecycle `close()` and the shared content-addressed `blobs` channel.
+`count()` is deliberately outside the interface contract — it has no external consumer and stays
+a concrete-class accessor of the SQLite implementation. `KnowledgeObjectStore` satisfies the
+interface structurally with zero method-body changes (compile-time assertion in
+`tools/knowledge-query/tests/knowledge-store-seam.test.ts`, mirroring the WI16
+`Store implements StorePort` pattern).
+
+`openKnowledgeStore(dbPath, blobRoot, impl?)` is the single construction point for the
+knowledge-object domain; it defaults to the SQLite `KnowledgeObjectStore` and accepts an explicit
+implementation factory, so a nop-entropy platform-persistence backend is injectable without
+touching any consumer. The acceptance contract for any such second implementation is the identical
+parity suite in `tools/knowledge-query/tests/knowledge-store-seam.test.ts`, which drives only the
+interface and pins:
+put idempotence on the content-addressed id, get/has honest misses, unresolved-link honesty
+(self-link and missing target kept with `resolved=false`, never a throw), `setStatus`
+update-not-mint, `addLink`/`addAnchor` idempotence, `list` filters with `linkTarget` dedup,
+`listByAnchorRef`, and degraded absent-mode `resolveAnchors` without an injected resolver.
+
+`StorePort.db` deprecation path (measured by `tools/knowledge-query/scripts/check-store-seam.mjs`
+and its registered baseline, live 95 direct `.db.prepare`/`.db.exec` sites outside
+`tools/knowledge-query/src/store.ts`):
+
+- Knowledge-object domain — the 17 direct-SQL sites inside
+  `tools/knowledge-query/src/knowledge-objects.ts` (its private
+  `this.db` handle over the `knowledge_objects`/`knowledge_object_links`/
+  `knowledge_object_anchors` tables) are exactly what this seam encapsulates: ko-domain consumers
+  never see raw SQL, and the interface above is what a platform-persistence implementation
+  reproduces. The 17 sites stay where they are until the successor plan migrates them through the
+  seam.
+- Chunk-index domain — the 35 src sites (`tools/knowledge-query/src/search.ts`,
+  `tools/knowledge-query/src/deep.ts`,
+  `tools/knowledge-query/src/deepsearch/nodes-deterministic.ts`,
+  `tools/knowledge-query/src/deepsearch/retrieve.ts`, `tools/knowledge-query/src/http.ts`,
+  `tools/knowledge-query/src/mcp.ts`, `tools/knowledge-query/src/wiki.ts`,
+  `tools/knowledge-query/index.ts`, `tools/knowledge-query/backfill-embeddings.ts`)
+  **stay on `StorePort.db` in this slice's scope**; each migrates to typed `Store` methods or a
+  future domain interface only when its own work item touches that file.
+- Out of scope with recorded reasons: `tools/knowledge-query/src/deepsearch/jobdb.ts` (7 sites —
+  its own job database, a deepsearch work-item concern), `tools/knowledge-query/src/vecpack.ts` +
+  `tools/knowledge-query/tests/vecpack.test.ts` (5 sites — vector-pack export tooling,
+  chunk-index side), and the test-fixture sites (27 in the remaining 8 chunk-index test files +
+  4 in `tools/knowledge-query/tests/knowledge-objects.test.ts` — fixtures driving stores
+  directly, not consumers of the seam).
+
+The seam baseline is the non-regression gate: growth beyond the registered count requires an
+explicit `check:store-seam:update -- --reason "<decision>"` re-registration.
+
 ## Query Pipeline
 
 A query is executed as an ordered pipeline of replaceable stages:

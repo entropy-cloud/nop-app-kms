@@ -37,11 +37,11 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { sha256Hex } from './blobs.ts';
 import {
-  KnowledgeObjectStore,
   type ObjectProvenance,
   type ObjectType,
   type PutObjectResult,
 } from './knowledge-objects.ts';
+import type { KnowledgeStore } from './knowledge-store.ts';
 
 /** Default repo root: three levels up from this module (tools/knowledge-query/src). */
 export function defaultRepoRoot(): string {
@@ -79,7 +79,7 @@ export interface CaptureEnvelope {
 }
 
 export interface CaptureBatchOptions {
-  store: KnowledgeObjectStore;
+  store: KnowledgeStore;
   /** repo root for the in-repo families (plans/roadmaps, test-results); defaults to this checkout */
   repoRoot?: string;
   /** override the external nop-entropy requirements root */
@@ -183,7 +183,7 @@ interface PutTally {
 }
 
 function putArtifact(
-  store: KnowledgeObjectStore,
+  store: KnowledgeStore,
   tally: PutTally,
   input: {
     type: ObjectType;
@@ -256,7 +256,7 @@ function envelope(
 /** nop-entropy requirement docs → `type=requirement`. External, read-only root; absent
  *  root = honest skip, never a faked capture. */
 export function captureRequirements(
-  store: KnowledgeObjectStore,
+  store: KnowledgeStore,
   opts: CaptureBatchOptions,
   root: string,
   capturedAt: string,
@@ -318,7 +318,7 @@ function parseRoadmapCheckboxes(text: string): { sections: string[]; items: Road
 }
 
 function capturePlans(
-  store: KnowledgeObjectStore,
+  store: KnowledgeStore,
   opts: CaptureBatchOptions,
   repoRoot: string,
   capturedAt: string,
@@ -404,7 +404,7 @@ function capturePlans(
 
 /** `test-results/` tree (incl. e2e/scenario run logs) → `type=test-result`. */
 export function captureTestResults(
-  store: KnowledgeObjectStore,
+  store: KnowledgeStore,
   opts: CaptureBatchOptions,
   root: string,
   capturedAt: string,
@@ -433,7 +433,7 @@ export function captureTestResults(
 /** ADR / decision records → `type=decision`. Default root `<repoRoot>/docs/decisions`;
  *  absent root = honest skip (this repo currently has no decisions/ directory). */
 export function captureDecisions(
-  store: KnowledgeObjectStore,
+  store: KnowledgeStore,
   opts: CaptureBatchOptions,
   root: string,
   capturedAt: string,

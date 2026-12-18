@@ -36,8 +36,7 @@
 //   `broken-link` are actionable violations.
 
 import { sha256Hex } from './blobs.ts';
-import type {
-  KnowledgeObjectStore} from './knowledge-objects.ts';
+import type { KnowledgeStore } from './knowledge-store.ts';
 import {
   isKoId,
   KNOWLEDGE_OBJECT_STATUSES,
@@ -129,7 +128,7 @@ function parseTransitionBody(obj: KnowledgeObject): TransitionRecord {
  *  `→ superseded` write the `supersedes` typed link on the successor (new→old). The old
  *  object is retained, never deleted. All validation happens before any write. */
 export function transitionObject(
-  store: KnowledgeObjectStore,
+  store: KnowledgeStore,
   input: TransitionInput,
 ): TransitionResult {
   if (typeof input.reason !== 'string' || input.reason.trim() === '')
@@ -205,7 +204,7 @@ export function transitionObject(
  *  `sourcePath=ko:<id>`), sorted by the `capturedAt` each record carries in its body —
  *  the store's `list()` orders by content-hash id, so the body timestamp is the only
  *  honest capture order. */
-export function transitionHistory(store: KnowledgeObjectStore, koId: string): TransitionRecord[] {
+export function transitionHistory(store: KnowledgeStore, koId: string): TransitionRecord[] {
   const records = store
     .list({ type: 'decision' })
     .filter((o) => o.provenance.producer === GOVERNANCE_PRODUCER)
@@ -261,7 +260,7 @@ export interface DriftEnvelope {
  *  findings minted by previous runs (`wi3-drift` analysis-finding objects) are excluded
  *  from the hash — otherwise the first run's own output would change the second run's
  *  marker and break content-addressed idempotence. */
-function defaultSnapshotMarker(store: KnowledgeObjectStore): string {
+function defaultSnapshotMarker(store: KnowledgeStore): string {
   const ids = store
     .list()
     .filter((o) => !(o.type === 'analysis-finding' && o.provenance.producer === DRIFT_PRODUCER))
@@ -271,7 +270,7 @@ function defaultSnapshotMarker(store: KnowledgeObjectStore): string {
 }
 
 function mintFinding(
-  store: KnowledgeObjectStore,
+  store: KnowledgeStore,
   snapshotMarker: string,
   capturedAt: string,
   finding: DriftFinding,
@@ -304,7 +303,7 @@ function mintFinding(
  *
  *  Findings are minted as `analysis-finding` objects; the envelope reports
  *  minted/deduped counts and the actionable subset (`stale-anchor` / `broken-link`). */
-export function checkDrift(store: KnowledgeObjectStore, input: DriftCheckInput = {}): DriftEnvelope {
+export function checkDrift(store: KnowledgeStore, input: DriftCheckInput = {}): DriftEnvelope {
   const snapshotMarker = input.snapshotMarker ?? defaultSnapshotMarker(store);
   const checkedAt = input.capturedAt ?? new Date().toISOString();
   const findings: DriftFinding[] = [];

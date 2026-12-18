@@ -13,7 +13,7 @@
 import path from 'node:path';
 import { ConfigError } from './config.ts';
 import { isEntrypoint, parseArgs, runMain } from './cli.ts';
-import { KnowledgeObjectStore } from './knowledge-objects.ts';
+import { openKnowledgeStore } from './knowledge-store.ts';
 import {
   CAPTURE_SOURCES,
   captureBatch,
@@ -56,7 +56,7 @@ export async function main(argv: string[]): Promise<number> {
     typeof args['blob-root'] === 'string'
       ? args['blob-root']
       : path.join(path.dirname(db), 'blobs');
-  const store = new KnowledgeObjectStore(db, blobRoot);
+  const store = openKnowledgeStore(db, blobRoot);
   try {
     const env = captureBatch(source as CaptureSource, {
       store,

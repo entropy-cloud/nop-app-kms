@@ -40,10 +40,10 @@ import {
   isKoId,
   isWellFormedAnchorRef,
   type KnowledgeObject,
-  type KnowledgeObjectStore,
   type ResolvedLink,
   type TypedLinkType,
 } from './knowledge-objects.ts';
+import type { KnowledgeStore } from './knowledge-store.ts';
 import {
   ABSENT_RESOLVER_REASON,
   type AnchorResolution,
@@ -178,7 +178,7 @@ function unresolvedReasonFor(obj: KnowledgeObject, link: ResolvedLink): string {
  * typed gaps, never errors; the ONLY error is a requirement id that does not exist.
  */
 export async function traceabilityChain(
-  store: KnowledgeObjectStore,
+  store: KnowledgeStore,
   requirementId: string,
   opts: { resolver?: NopCodeResolver | null } = {},
 ): Promise<TraceabilityChainResult> {
@@ -393,7 +393,7 @@ export interface EvidenceBackedLinkResult {
  * no-op (`created=false`).
  */
 export function writeEvidenceBackedLink(
-  store: KnowledgeObjectStore,
+  store: KnowledgeStore,
   fromId: string,
   link: { type: TypedLinkType; to: string },
   evidenceText: string,

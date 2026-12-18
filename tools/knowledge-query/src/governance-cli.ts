@@ -21,11 +21,8 @@
 import path from 'node:path';
 import { ConfigError } from './config.ts';
 import { isEntrypoint, parseArgs, runMain } from './cli.ts';
-import {
-  KnowledgeObjectStore,
-  KNOWLEDGE_OBJECT_STATUSES,
-  type ObjectStatus,
-} from './knowledge-objects.ts';
+import { KNOWLEDGE_OBJECT_STATUSES, type ObjectStatus } from './knowledge-objects.ts';
+import { openKnowledgeStore, type KnowledgeStore } from './knowledge-store.ts';
 import { checkDrift, transitionObject, type DriftEnvelope } from './governance.ts';
 import { defaultRepoRoot } from './producers.ts';
 
@@ -64,7 +61,7 @@ export async function main(argv: string[]): Promise<number> {
     typeof args['blob-root'] === 'string'
       ? args['blob-root']
       : path.join(path.dirname(db), 'blobs');
-  const store = new KnowledgeObjectStore(db, blobRoot);
+  const store = openKnowledgeStore(db, blobRoot);
   try {
     if (command === 'transition') return runTransition(store, args);
     if (command === 'check-drift') return runCheckDrift(store, args);
@@ -82,7 +79,7 @@ function requireText(args: Record<string, unknown>, flag: string, usageHint: str
   return value;
 }
 
-function runTransition(store: KnowledgeObjectStore, args: Record<string, unknown>): number {
+function runTransition(store: KnowledgeStore, args: Record<string, unknown>): number {
   const koId = requireText(args, 'id', 'the knowledge object to transition');
   const to = requireText(args, 'to', `target status: ${KNOWLEDGE_OBJECT_STATUSES.join(' | ')}`);
   const reason = requireText(args, 'reason', 'required on every transition');
@@ -108,7 +105,7 @@ function runTransition(store: KnowledgeObjectStore, args: Record<string, unknown
   return 0;
 }
 
-function runCheckDrift(store: KnowledgeObjectStore, args: Record<string, unknown>): number {
+function runCheckDrift(store: KnowledgeStore, args: Record<string, unknown>): number {
   const fingerprint = typeof args.fingerprint === 'string' && args.fingerprint !== '' ? args.fingerprint : undefined;
   const env = checkDrift(store, { currentFingerprint: fingerprint });
   const exitCode = env.actionable.length > 0 ? 1 : 0;

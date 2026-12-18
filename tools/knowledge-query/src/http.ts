@@ -68,7 +68,7 @@ import { buildGuidance, sendV1Error, classifyThrown, codeForStatus } from './v1.
 import { synthesizeMessages } from './deepsearch/prompts.ts';
 import { evaluateRanking, answerAnchorCoverage, type RankedItem } from './metrics.ts';
 import { buildOpenApiDocument } from './openapi.ts';
-import { KnowledgeObjectStore } from './knowledge-objects.ts';
+import { openKnowledgeStore, type KnowledgeStore } from './knowledge-store.ts';
 import {
   TRACEABILITY_GAP_KINDS,
   traceabilityChain,
@@ -210,7 +210,7 @@ export class ServiceState {
   /** injectable WI7 decision provider; absent -> deterministic fallback */
   declare routeDecider?: DecisionProvider | null;
   /** lazily-opened WI1 knowledge-object store (WI8); null when unconfigured or absent */
-  private koStore: KnowledgeObjectStore | null = null;
+  private koStore: KnowledgeStore | null = null;
   private koTried = false;
   /** config fact reported at /health: a knowledge-objects db path is in effect */
   private koConfigured = false;
@@ -297,7 +297,7 @@ export class ServiceState {
    *  or absent db file answers null — the traceability operations turn that into the
    *  honest empty envelope, never a 500 and never a default-store fallback surprise.
    *  `db: null` (or '') disables the feature explicitly (configured=false). */
-  koStoreFor(): KnowledgeObjectStore | null {
+  koStoreFor(): KnowledgeStore | null {
     if (this.koTried) return this.koStore;
     this.koTried = true;
     const cfg = this.config?.['knowledge-objects'];
@@ -321,7 +321,7 @@ export class ServiceState {
       ? path.resolve(PACKAGE_ROOT, blobRootRaw)
       : path.join(path.dirname(dbPath), 'blobs');
     try {
-      this.koStore = new KnowledgeObjectStore(dbPath, blobRoot);
+      this.koStore = openKnowledgeStore(dbPath, blobRoot);
     } catch (e) {
       this.log(`knowledge-objects: store open failed: ${String((e as Error).message || e)}`);
       return null;

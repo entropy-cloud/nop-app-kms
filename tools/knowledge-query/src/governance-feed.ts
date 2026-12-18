@@ -41,11 +41,8 @@ import path from 'node:path';
 import { ConfigError } from './config.ts';
 import { isEntrypoint, parseArgs, runMain } from './cli.ts';
 import { sha256Hex } from './blobs.ts';
-import {
-  KnowledgeObjectStore,
-  type ObjectProvenance,
-  type PutObjectResult,
-} from './knowledge-objects.ts';
+import type { ObjectProvenance, PutObjectResult } from './knowledge-objects.ts';
+import { openKnowledgeStore, type KnowledgeStore } from './knowledge-store.ts';
 import { defaultRepoRoot } from './producers.ts';
 
 export const FEED_PRODUCER = 'plan-status-feed';
@@ -90,7 +87,7 @@ export interface FeedEnvelope {
 }
 
 export interface FeedOptions {
-  store: KnowledgeObjectStore;
+  store: KnowledgeStore;
   /** roadmap file to capture (absolute or relative to repoRoot) */
   roadmapPath: string;
   /** repo root holding tools/plan-status.mjs and the roadmap (tooling/test override) */
@@ -330,7 +327,7 @@ export async function main(argv: string[]): Promise<number> {
   if (windowMs !== undefined && (!Number.isFinite(windowMs) || windowMs < 0)) {
     throw new ConfigError(`invalid --window-ms '${String(args['window-ms'])}'`);
   }
-  const store = new KnowledgeObjectStore(db, blobRoot);
+  const store = openKnowledgeStore(db, blobRoot);
   try {
     const envelope = captureGovernanceState({
       store,

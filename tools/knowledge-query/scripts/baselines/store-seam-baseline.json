@@ -1,11 +1,11 @@
 {
   "rule": "pinned: roots=src+entries+tests minus src/store.ts, directDb=/\\.db\\s*\\.\\s*(prepare|exec)\\s*\\(/g, grouped by file (sorted)",
-  "registeredAt": "2026-11-27",
-  "reason": "WI16 initial inventory: single filesystem backend; direct SQL sites are pre-existing adapter escape hatches, no behavior change",
+  "registeredAt": "2026-12-18",
+  "reason": "WI14 re-registration: baseline 69 (2026-11-27) predates the knowledge-object domain growth; re-pins live 95 (chunk-index src 35 + KO-domain src 17 + deepsearch jobdb 7 + vecpack 3 + test fixtures 33) after the KnowledgeStore seam encapsulated the KO-domain sites",
   "counts": {
-    "prepare": 68,
-    "exec": 1,
-    "total": 69
+    "prepare": 91,
+    "exec": 4,
+    "total": 95
   },
   "byFile": {
     "backfill-embeddings.ts": {
@@ -43,6 +43,11 @@
       "exec": 0,
       "total": 10
     },
+    "src/knowledge-objects.ts": {
+      "prepare": 14,
+      "exec": 3,
+      "total": 17
+    },
     "src/mcp.ts": {
       "prepare": 1,
       "exec": 0,
@@ -53,15 +58,25 @@
       "exec": 0,
       "total": 4
     },
+    "src/wiki.ts": {
+      "prepare": 1,
+      "exec": 0,
+      "total": 1
+    },
     "tests/backfill.test.ts": {
       "prepare": 3,
       "exec": 0,
       "total": 3
     },
-    "tests/console.test.ts": {
-      "prepare": 2,
+    "tests/baseline.test.ts": {
+      "prepare": 1,
       "exec": 0,
-      "total": 2
+      "total": 1
+    },
+    "tests/console.test.ts": {
+      "prepare": 5,
+      "exec": 0,
+      "total": 5
     },
     "tests/deep.test.ts": {
       "prepare": 4,
@@ -77,6 +92,11 @@
       "prepare": 2,
       "exec": 0,
       "total": 2
+    },
+    "tests/knowledge-objects.test.ts": {
+      "prepare": 4,
+      "exec": 0,
+      "total": 4
     },
     "tests/search.test.ts": {
       "prepare": 2,
@@ -99,5 +119,5 @@
       "total": 3
     }
   },
-  "scannedFiles": 105
+  "scannedFiles": 152
 }

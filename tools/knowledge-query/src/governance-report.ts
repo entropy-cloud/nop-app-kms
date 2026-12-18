@@ -63,11 +63,8 @@ import { ConfigError } from './config.ts';
 import { isEntrypoint, parseArgs, runMain } from './cli.ts';
 import { sha256Hex } from './blobs.ts';
 import type { GraphFingerprintState } from './codeAnchor.ts';
-import {
-  KnowledgeObjectStore,
-  type ObjectProvenance,
-  type PutObjectResult,
-} from './knowledge-objects.ts';
+import type { ObjectProvenance, PutObjectResult } from './knowledge-objects.ts';
+import { openKnowledgeStore, type KnowledgeStore } from './knowledge-store.ts';
 import { TRACEABILITY_GAP_KINDS, traceabilityChain, type TraceabilityGap, type TraceabilityGapKind } from './traceability.ts';
 import { defaultRepoRoot } from './producers.ts';
 
@@ -131,7 +128,7 @@ function reportTitle(scope: string): string {
  * the mint path consume. An empty store yields the honest empty report.
  */
 export async function buildTraceabilityReport(
-  store: KnowledgeObjectStore,
+  store: KnowledgeStore,
   opts: { scope?: string } = {},
 ): Promise<GovernanceReport> {
   const scope = opts.scope ?? DEFAULT_REPORT_SCOPE;
@@ -271,7 +268,7 @@ export interface GovernanceReportResult {
  * report exists and a NEW id was minted, a `supersedes` link chains to it.
  */
 export async function generateGovernanceReport(
-  store: KnowledgeObjectStore,
+  store: KnowledgeStore,
   opts: GenerateReportOptions = {},
 ): Promise<GovernanceReportResult> {
   const scope = opts.scope ?? DEFAULT_REPORT_SCOPE;
@@ -369,7 +366,7 @@ printed, NOTHING minted) or derivation error.`;
 
 export async function main(
   argv: string[],
-  deps: { store?: KnowledgeObjectStore; report?: GovernanceReport } = {},
+  deps: { store?: KnowledgeStore; report?: GovernanceReport } = {},
 ): Promise<number> {
   const args = parseArgs(argv);
   if (args.help) {
@@ -392,7 +389,7 @@ export async function main(
   const blobRoot =
     typeof args['blob-root'] === 'string' ? args['blob-root'] : path.join(path.dirname(db), 'blobs');
   const owned = !deps.store;
-  const store = deps.store ?? new KnowledgeObjectStore(db, blobRoot);
+  const store = deps.store ?? openKnowledgeStore(db, blobRoot);
   try {
     const result = await generateGovernanceReport(store, { scope, report: deps.report });
     const envelope =
