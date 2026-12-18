@@ -234,6 +234,37 @@ envelope — never a 503 and never a fabricated store — and reports the fact a
 `knowledgeObjects: {configured, present}`; `knowledge-objects.db: null` disables the feature
 explicitly.
 
+## Traceability MCP Tools (WI12)
+
+The three WI8 traceability operations are also callable as read-only MCP tools on the
+stdio transport, appended after the wiki tools in `tools/list` in this order:
+`traceability_requirement` (required `requirementId`), `traceability_gaps` (optional
+`kind`), and `symbol_trace` (required `ref`). Each tool also accepts an optional
+`@selection` string argument that projects the tool's JSON output exactly like the
+canonical `/r/` face; an unknown selection field is a hard JSON-RPC `-32602` error naming
+the field (`nop.err.kq.search.invalid-selection` semantics).
+
+The tool input/output schemas are derived, not hand-written: `traceabilityToolSchemas()` in
+`tools/knowledge-query/src/openapi.ts` maps the `/v1/traceability/*` OpenAPI path/query
+parameters into MCP `inputSchema` arguments (`id` becomes `requirementId`) and takes each
+`outputSchema` directly from the `TraceabilityResponse` / `TraceabilityGapsResponse` /
+`SymbolTraceResponse` component schemas. A change to the REST contract therefore flows to
+the MCP face through the same single schema source (design §5 "MCP mirrors REST").
+
+The tool bodies forward to the same shared helpers behind the canonical operations
+(`traceabilityRequirementData` / `traceabilityGapsData` / `symbolTraceData`), so tool
+output deep-equals the canonical `ApiResponse.data` envelope for the same state and
+arguments. The `kind` argument binds to the frozen WI7 union
+(`unimplemented | untested | unresolved-link | degraded-anchor`); an unknown kind is a
+`-32602` protocol error carrying that union. A nonexistent `requirementId` is the single
+tool-error case (`result.isError`), mirroring the canonical `not-found`; absent-store
+`traceability_gaps` and `symbol_trace` answers stay honest empty envelopes, never errors.
+
+Like the read-only wiki tools, the stdio transport carries no token/scope material and the
+traceability tools are read-only: the `search`-scope requirement remains an HTTP-face
+property and no MCP-side auth argument exists. Any future network-facing MCP transport
+inherits this decision and must re-open it before exposing these tools beyond local stdio.
+
 ## Query Pipeline
 
 A query is executed as an ordered pipeline of replaceable stages:
@@ -306,7 +337,7 @@ Analysis jobs use a separate job database, journaling, replay safety, streaming,
 
 - **Canonical RPC**: `/r/{BizObj}__{method}` with an `ApiResponse` envelope and `@selection` field projection, defined in `docs/architecture/api-response-conventions.md`. This is the contract a future Java implementation must satisfy; no Java server exists in this repository. `__graphNeighbors`/`__graphPath` accept an optional `library`; when present the curated map is merged with `<libraryCorpusRoot>/graph-published.yaml` and filtered to `edge.library === library || edge.library == null`, so no cross-library edges leak.
 - **REST `/v1`**: search, deep search, graph, chapter, document map, libraries, option bundles, explanation, and citation resolution. Old unversioned routes stay frozen byte-compatible; new fields live only under `/v1`. Both are adapters over the canonical operations.
-- **MCP**: `search`, `deepsearch`, `domain`, `chapter`, `stats`, plus library and explanation tools. Each tool maps to a fixed `@selection` over a canonical operation.
+- **MCP**: `search`, `deepsearch`, `domain`, `chapter`, `stats`, plus library, explanation, wiki, and traceability tools. Each tool maps to a fixed `@selection` over a canonical operation; the traceability tools are described in [Traceability MCP Tools (WI12)](#traceability-mcp-tools-wi12).
 - **Answer synthesis**: `KnowledgeQueryApi__synthesize` turns retrieved evidence into one answer with `compact` / `refine` / `tree` modes, validates `[n]` citations against the evidence actually used, and exposes the evidence ledger through `@selection`. It is an opt-in LLM operation; deterministic search stays the default.
 - **Console**: faceted search, library and profile pickers, document reader, citation navigation, and explanation trace. Index mutation stays a CLI/admin concern. All console AJAX goes through the single `tools/knowledge-query/web/src/api.js` adapter (`jfetch` / `rpc`), which unwraps `ApiResponse`, attaches `@selection` and auth, and throws nop-style `KqsError`; no component calls `fetch` directly, so the Java cutover changes one adapter switch (`RPC_MODE=canonical`), not each component.
 

@@ -575,3 +575,52 @@ export function buildOpenApiDocument(): Record<string, unknown> {
     },
   };
 }
+
+// ---- WI12 MCP schema derivation (design §5: MCP mirrors REST, same source) ----
+//
+// The three traceability MCP tools take their in/out schemas from THIS document — the
+// same machine-readable contract the /v1 surface serves — instead of a hand-maintained
+// parallel JSON Schema set (the drift WI8's single-source rule exists to prevent). The
+// only new logic is the mapping itself: OpenAPI path/query parameters become MCP tool
+// arguments (`id` is renamed `requirementId` to match the flat canonical body), the
+// response component schema becomes the tool's outputSchema, and an optional `@selection`
+// argument is added so the MCP face projects exactly like the canonical face. mcp.ts is
+// the only consumer.
+
+const TRACEABILITY_TOOL_PARAM_RENAMES: Record<string, string> = { id: 'requirementId' };
+
+export function traceabilityToolSchemas(): Record<
+  string,
+  { inputSchema: Record<string, any>; outputSchema: unknown }
+> {
+  const doc = buildOpenApiDocument();
+  const components = (doc.components as any).schemas;
+  const derive = (path: string, outputSchemaName: string) => {
+    const op = (doc.paths as any)[path].get;
+    const properties: Record<string, unknown> = {};
+    const required: string[] = [];
+    for (const p of op.parameters ?? []) {
+      const name = TRACEABILITY_TOOL_PARAM_RENAMES[p.name] ?? p.name;
+      properties[name] = { ...(p.schema ?? { type: 'string' }), description: p.description };
+      if (p.required) required.push(name);
+    }
+    properties['@selection'] = {
+      type: 'string',
+      description:
+        'optional nop-style field projection over the envelope, e.g. "requirementId,coverage{implemented,verified}"; ' +
+        'an unknown field is a hard -32602 error naming the field (same semantics as the canonical face)',
+    };
+    return {
+      inputSchema: { type: 'object', properties, ...(required.length ? { required } : {}) },
+      outputSchema: components[outputSchemaName],
+    };
+  };
+  return {
+    traceability_requirement: derive(
+      '/v1/traceability/requirement/{id}',
+      'TraceabilityResponse',
+    ),
+    traceability_gaps: derive('/v1/traceability/gaps', 'TraceabilityGapsResponse'),
+    symbol_trace: derive('/v1/traceability/symbol/{ref}', 'SymbolTraceResponse'),
+  };
+}

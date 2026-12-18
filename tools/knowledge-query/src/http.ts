@@ -880,7 +880,9 @@ function rpcHttpStatus(code: string): number {
   return 400;
 }
 
-class RpcError extends Error {
+// Exported (WI12): the MCP face translates the canonical invalid-parameter /
+// invalid-selection errors onto JSON-RPC -32602 by rethrowing the same class.
+export class RpcError extends Error {
   code: string;
   detail?: unknown;
   constructor(code: string, message: string, detail?: unknown) {
@@ -957,8 +959,10 @@ function llmCost(
   };
 }
 
-/** Parse a nop-style @selection: `field,other{inner,deep{leaf}}`. */
-function parseSelection(raw: unknown): Record<string, any> | null {
+/** Parse a nop-style @selection: `field,other{inner,deep{leaf}}`.
+ *  Exported (WI12) so the MCP face reuses the same parser as the canonical /r/ face —
+ *  export-only edit, the WI8 wire surface is untouched. */
+export function parseSelection(raw: unknown): Record<string, any> | null {
   if (raw == null || raw === '' || raw === '*') return null;
   if (typeof raw !== 'string')
     throw new RpcError(RPC_ERRORS.invalidSelection, '@selection must be a string');
@@ -983,8 +987,9 @@ function parseSelection(raw: unknown): Record<string, any> | null {
   return tree;
 }
 
-/** Project the DTO graph. Unknown fields fail closed instead of being silently dropped. */
-function applySelection(value: any, tree: Record<string, any> | null): any {
+/** Project the DTO graph. Unknown fields fail closed instead of being silently dropped.
+ *  Exported (WI12) for the MCP face, which applies the identical projection. */
+export function applySelection(value: any, tree: Record<string, any> | null): any {
   if (!tree) return value;
   if (Array.isArray(value)) return value.map((v) => applySelection(v, tree));
   if (value == null || typeof value !== 'object') return value;
@@ -3708,10 +3713,11 @@ function serveGraphPath(state: any, params: URLSearchParams, res: any) {
 // `traceabilityChain` exports; no logic moves into or out of `traceability.ts`.
 
 /** Unknown requirement id — traceabilityChain's single error case, translated once at
- *  the transport boundary: /r/ → RpcError(notFound), /v1 → 404 not-found. */
-class TraceabilityRequirementNotFound extends Error {}
+ *  the transport boundary: /r/ → RpcError(notFound), /v1 → 404 not-found, MCP (WI12) →
+ *  tool error. Exported so every transport face catches the same class. */
+export class TraceabilityRequirementNotFound extends Error {}
 
-async function traceabilityRequirementData(
+export async function traceabilityRequirementData(
   state: any,
   requirementId: string,
 ): Promise<TraceabilityChainResult> {
@@ -3735,7 +3741,7 @@ function validateGapKind(raw: unknown): TraceabilityGapKind | null {
   return kind as TraceabilityGapKind;
 }
 
-async function traceabilityGapsData(
+export async function traceabilityGapsData(
   state: any,
   kind: TraceabilityGapKind | null,
 ): Promise<{ requirements: unknown[]; total: number; kinds: readonly string[] }> {
@@ -3757,7 +3763,7 @@ async function traceabilityGapsData(
   return { requirements, total: requirements.length, kinds: [...TRACEABILITY_GAP_KINDS] };
 }
 
-function symbolTraceData(
+export function symbolTraceData(
   state: any,
   ref: string,
 ): { ref: string; objects: unknown[]; total: number; fingerprintState: string } {

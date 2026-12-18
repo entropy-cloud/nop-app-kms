@@ -133,11 +133,26 @@ void test('MCP handshake: initialize -> tools/list -> tools/call runs a real sea
       'wiki_page',
       'wiki_claims',
       'wiki_status',
+      'traceability_requirement',
+      'traceability_gaps',
+      'symbol_trace',
     ],
   );
   assert.equal(tools.result.tools[0].inputSchema.required[0], 'q');
   // tool descriptions are written for the agent: they say when to dig deeper
   assert.match(tools.result.tools[0].description, /dig_deeper/);
+  // WI12: the traceability tool schemas are derived, not hand-copied — the required
+  // args and the frozen kind union come from the openapi document (asserted in detail
+  // against the generator in the in-process test below)
+  const gaps = tools.result.tools.find((x: any) => x.name === 'traceability_gaps');
+  // kind and @selection are optional, so the derived schema carries no required array
+  assert.equal(gaps.inputSchema.required, undefined);
+  assert.deepEqual(gaps.inputSchema.properties.kind.enum, [
+    'unimplemented',
+    'untested',
+    'unresolved-link',
+    'degraded-anchor',
+  ]);
 
   const call = await client.request(3, 'tools/call', {
     name: 'search',
@@ -306,4 +321,304 @@ void test('scripted agent loop completes one seed scenario per domain over MCP',
     );
     assert.equal(chapter.pages.length, 1, `${domain}: pages travel for citation`);
   }
+});
+
+// ---- WI12: MCP traceability tools (mirror parity with the canonical face) ----
+//
+// The subprocess test above pins tools/list; everything behavioral here runs in-process
+// over createMcpHandler against the seeded WI8 ko-store fixture pattern (R1 covered /
+// R2 untested / R3 broken link, absent-fingerprint mode). MCP output must deep-equal the
+// canonical operation's data envelope — the mechanical form of "MCP mirrors REST".
+
+import { KnowledgeObjectStore, type KnowledgeObject, type ObjectAnchor } from '../src/knowledge-objects.ts';
+import { TRACEABILITY_GAP_KINDS } from '../src/traceability.ts';
+import { buildOpenApiDocument, traceabilityToolSchemas } from '../src/openapi.ts';
+import {
+  traceabilityRequirementData,
+  traceabilityGapsData,
+  symbolTraceData,
+  parseSelection,
+  applySelection,
+} from '../src/http.ts';
+
+const WI12_CAPTURED_AT = '2026-12-18T00:00:00.000Z';
+
+function wi12Seed(
+  store: KnowledgeObjectStore,
+  input: {
+    type: KnowledgeObject['type'];
+    title: string;
+    anchors?: ObjectAnchor[];
+    links?: { type: any; to: string; evidence?: string }[];
+  },
+): KnowledgeObject {
+  return store.put({
+    type: input.type,
+    title: input.title,
+    status: 'draft',
+    provenance: {
+      sourcePath: `fixture://${input.type}/${input.title}`,
+      contentHash: `hash-${input.type}-${input.title}`,
+      capturedAt: WI12_CAPTURED_AT,
+      producer: 'wi12-mcp-test-fixture',
+    },
+    body: `body of ${input.title}`,
+    anchors: input.anchors,
+    links: input.links,
+  }).object;
+}
+
+/** WI8 seeded shape: R1 covered (anchor + implements + verifies test-result),
+ *  R2 untested (implements link, no test-result), R3 broken implements link. */
+function wi12SeedStore(root: string): KnowledgeObjectStore {
+  const store = new KnowledgeObjectStore(
+    path.join(root, 'ko.sqlite'),
+    path.join(root, 'ko-blobs'),
+  );
+  const r1 = wi12Seed(store, {
+    type: 'requirement',
+    title: 'R1 order flow',
+    anchors: [{ kind: 'code-symbol', ref: 'nop-code:svc:order', confidence: 'heuristic' }],
+    links: [{ type: 'implements', to: 'nop-code:svc:order' }],
+  });
+  wi12Seed(store, {
+    type: 'test-result',
+    title: 'TR1 order tests',
+    links: [{ type: 'verifies', to: r1.id }],
+  });
+  wi12Seed(store, {
+    type: 'requirement',
+    title: 'R2 no tests yet',
+    links: [{ type: 'implements', to: 'nop-code:svc:billing' }],
+  });
+  wi12Seed(store, {
+    type: 'requirement',
+    title: 'R3 broken link',
+    links: [{ type: 'implements', to: 'ko_' + 'a'.repeat(32) }],
+  });
+  return store;
+}
+
+/** In-process MCP handler over a ServiceState with (or without) the seeded ko store.
+ *  No FTS index is built on purpose: the traceability tools read the ko store, not the
+ *  index, so absent-store honesty is the default state of this fixture. */
+async function buildTraceabilityFixture(t: any, seeded: boolean) {
+  const root = mkdtempSync(path.join(tmpdir(), 'kqs-mcp-wi12-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const koDb = path.join(root, 'ko.sqlite');
+  if (seeded) {
+    const ko = wi12SeedStore(root);
+    ko.close(); // the service opens its own handle lazily (koStoreFor)
+  }
+  const cfgPath = path.join(root, 'config.yaml');
+  writeFileSync(
+    cfgPath,
+    [
+      `corpus: ${root}`,
+      `index:\n  root: ${path.join(root, 'index-data')}`,
+      'embedding:\n  adapter: none',
+    ].join('\n'),
+  );
+  const config = await loadConfig({ userConfig: cfgPath });
+  // ko-store wiring follows the WI8 fixture pattern (traceability-api.test.ts): the
+  // config object carries the store location directly, or `db: null` for absent-store.
+  if (koDb) config['knowledge-objects'] = { db: koDb, 'blob-root': path.join(root, 'ko-blobs') };
+  else config['knowledge-objects'] = { db: null };
+  const state = await ServiceState.open({
+    config,
+    root,
+    indexRoot: path.join(root, 'index-data'),
+    log: () => {},
+  });
+  t.after(() => state.close());
+  const handle = createMcpHandler({ getState: () => state, log: () => {} });
+  return {
+    state,
+    async call(name: string, args: any) {
+      const reply: any = await handle({
+        jsonrpc: '2.0',
+        id: 1,
+        method: 'tools/call',
+        params: { name, arguments: args },
+      });
+      return reply;
+    },
+    async ok(name: string, args: any) {
+      const reply = await this.call(name, args);
+      if (reply.error) throw new Error(`tool error: ${reply.error.message}`);
+      return JSON.parse(reply.result.content[0].text);
+    },
+    requirementId(title: string) {
+      const ko = state.koStoreFor();
+      if (!ko) throw new Error('ko store expected');
+      return ko.list({ type: 'requirement' }).find((o) => o.title === title)!.id;
+    },
+  };
+}
+
+void test('WI12 traceability tool schemas are derived from the openapi document', () => {
+  const doc: any = buildOpenApiDocument();
+  const schemas = traceabilityToolSchemas();
+  // outputSchema IS the response component schema — not a copy of it
+  assert.deepEqual(
+    schemas.traceability_requirement.outputSchema,
+    doc.components.schemas.TraceabilityResponse,
+  );
+  assert.deepEqual(
+    schemas.traceability_gaps.outputSchema,
+    doc.components.schemas.TraceabilityGapsResponse,
+  );
+  assert.deepEqual(
+    schemas.symbol_trace.outputSchema,
+    doc.components.schemas.SymbolTraceResponse,
+  );
+  // inputSchema: openapi path/query parameters become MCP arguments (id -> requirementId)
+  const reqParams = doc.paths['/v1/traceability/requirement/{id}'].get.parameters;
+  assert.deepEqual(schemas.traceability_requirement.inputSchema.required, ['requirementId']);
+  assert.equal(
+    schemas.traceability_requirement.inputSchema.properties.requirementId.description,
+    reqParams[0].description,
+  );
+  const gapsParam = doc.paths['/v1/traceability/gaps'].get.parameters[0];
+  assert.deepEqual(
+    schemas.traceability_gaps.inputSchema.properties.kind.enum,
+    gapsParam.schema.enum,
+  );
+  assert.deepEqual(
+    schemas.traceability_gaps.inputSchema.properties.kind.enum,
+    [...TRACEABILITY_GAP_KINDS],
+  );
+  assert.deepEqual(schemas.symbol_trace.inputSchema.required, ['ref']);
+  // every tool accepts the optional @selection projection argument
+  for (const name of [
+    'traceability_requirement',
+    'traceability_gaps',
+    'symbol_trace',
+  ]) {
+    assert.equal(schemas[name].inputSchema.properties['@selection'].type, 'string');
+    assert.ok(schemas[name].inputSchema.properties['@selection'].description.length > 0);
+  }
+});
+
+void test('WI12 traceability_requirement returns the honest envelope and mirrors the canonical face', async (t) => {
+  const fx = await buildTraceabilityFixture(t, true);
+  const r1 = fx.requirementId('R1 order flow');
+
+  // mirror parity: MCP output deep-equals the canonical operation's data envelope.
+  // Both sides are compared post-JSON-round-trip: the MCP wire IS JSON (content[0].text),
+  // so undefined-valued keys that stringify drops are not observable differences.
+  const canonical = JSON.parse(JSON.stringify(await traceabilityRequirementData(fx.state, r1)));
+  const mcp = await fx.ok('traceability_requirement', { requirementId: r1 });
+  assert.deepEqual(mcp, canonical);
+  // honest envelope contents through result.content[0].text
+  assert.equal(mcp.requirementId, r1);
+  assert.equal(mcp.fingerprintState, 'absent');
+  assert.deepEqual(mcp.coverage, { implemented: true, verified: true });
+  // absent-mode anchors are degraded, not dropped: typed gaps, never errors
+  assert.deepEqual(mcp.gaps.map((g: any) => g.kind), ['degraded-anchor', 'degraded-anchor']);
+  assert.ok(mcp.chain.length > 0, 'covered requirement has chain legs');
+
+  // @selection projects the MCP output exactly as the canonical face does
+  const projected = await fx.ok('traceability_requirement', {
+    requirementId: r1,
+    '@selection': 'requirementId,coverage{implemented,verified}',
+  });
+  assert.deepEqual(projected, { requirementId: r1, coverage: { implemented: true, verified: true } });
+  assert.deepEqual(
+    applySelection(canonical, parseSelection('requirementId,coverage{implemented,verified}')),
+    projected,
+    'MCP projection equals the canonical-face projection',
+  );
+
+  // unknown selection field: hard -32602 naming the field (invalid-selection semantics)
+  const badSelection = await fx.call('traceability_requirement', {
+    requirementId: r1,
+    '@selection': 'requirementId,nope',
+  });
+  assert.equal(badSelection.error.code, -32602);
+  assert.match(badSelection.error.message, /nope/);
+
+  // unknown id is the single tool-error case (mirrors the canonical 404, isError surface)
+  const unknownId = await fx.call('traceability_requirement', { requirementId: 'ko_' + 'b'.repeat(32) });
+  assert.equal(unknownId.result.isError, true);
+  assert.match(unknownId.result.content[0].text, /requirement not found/);
+
+  // missing required argument: schema-gate protocol error
+  const missing = await fx.call('traceability_requirement', {});
+  assert.equal(missing.error.code, -32602);
+  assert.match(missing.error.message, /requirementId/);
+});
+
+void test('WI12 traceability_gaps full and kind-filtered runs, unknown kind is -32602', async (t) => {
+  const fx = await buildTraceabilityFixture(t, true);
+
+  // mirror parity for the full report (all three requirements carry at least one gap:
+  // R1's absent-mode anchors are degraded, R2 is untested, R3's link target is missing)
+  const canonical = JSON.parse(JSON.stringify(await traceabilityGapsData(fx.state, null)));
+  const full = await fx.ok('traceability_gaps', {});
+  assert.deepEqual(full, canonical);
+  assert.equal(full.total, 3);
+  const kindsOf = (rows: any[]) => rows.flatMap((r: any) => r.gaps.map((g: any) => g.kind));
+  assert.ok(kindsOf(full.requirements).includes('untested'));
+  assert.ok(kindsOf(full.requirements).includes('unresolved-link'));
+
+  // kind-filtered run mirrors the canonical filtered report
+  const canonicalUntested = JSON.parse(JSON.stringify(await traceabilityGapsData(fx.state, 'untested')));
+  const untested = await fx.ok('traceability_gaps', { kind: 'untested' });
+  assert.deepEqual(untested, canonicalUntested);
+  assert.equal(untested.total, 2); // R2 + R3 lack test results
+  assert.deepEqual(kindsOf(untested.requirements), ['untested', 'untested']);
+
+  // unknown kind: -32602 carrying the frozen WI7 union (canonical invalid-parameter mirror)
+  const badKind = await fx.call('traceability_gaps', { kind: 'stale-anchor' });
+  assert.equal(badKind.error.code, -32602);
+  assert.match(badKind.error.message, /unimplemented\|untested\|unresolved-link\|degraded-anchor/);
+
+  // @selection works on the report envelope too
+  const projected = await fx.ok('traceability_gaps', {
+    kind: 'untested',
+    '@selection': 'total,kinds',
+  });
+  assert.deepEqual(projected, { total: 2, kinds: [...TRACEABILITY_GAP_KINDS] });
+});
+
+void test('WI12 symbol_trace: hits, honest empty, and missing ref', async (t) => {
+  const fx = await buildTraceabilityFixture(t, true);
+
+  // anchored ref: incoming implements link + stored code-symbol anchor
+  const canonicalHit = JSON.parse(JSON.stringify(symbolTraceData(fx.state, 'nop-code:svc:order')));
+  const hit = await fx.ok('symbol_trace', { ref: 'nop-code:svc:order' });
+  assert.deepEqual(hit, canonicalHit);
+  assert.equal(hit.total, 2);
+  assert.deepEqual(
+    hit.objects.map((o: any) => [o.leg, o.direction]).sort(),
+    [
+      ['code-symbol-anchor', 'stored-anchor'],
+      ['implements', 'incoming'],
+    ],
+  );
+
+  // honest empty: a ref nothing references is total: 0, never an error
+  const canonicalEmpty = JSON.parse(JSON.stringify(symbolTraceData(fx.state, 'nop-code:svc:nothing')));
+  const empty = await fx.ok('symbol_trace', { ref: 'nop-code:svc:nothing' });
+  assert.deepEqual(empty, canonicalEmpty);
+  assert.deepEqual(empty, { ref: 'nop-code:svc:nothing', objects: [], total: 0, fingerprintState: 'absent' });
+
+  // missing required argument: schema-gate protocol error
+  const missing = await fx.call('symbol_trace', {});
+  assert.equal(missing.error.code, -32602);
+  assert.match(missing.error.message, /ref/);
+});
+
+void test('WI12 absent-store honesty: empty envelopes, never errors', async (t) => {
+  const fx = await buildTraceabilityFixture(t, false);
+
+  const gaps = await fx.ok('traceability_gaps', {});
+  assert.deepEqual(gaps, { requirements: [], total: 0, kinds: [...TRACEABILITY_GAP_KINDS] });
+  const trace = await fx.ok('symbol_trace', { ref: 'nop-code:svc:order' });
+  assert.deepEqual(trace, { ref: 'nop-code:svc:order', objects: [], total: 0, fingerprintState: 'absent' });
+  // the ONE error case: unknown id over an absent store
+  const unknownId = await fx.call('traceability_requirement', { requirementId: 'ko_' + 'c'.repeat(32) });
+  assert.equal(unknownId.result.isError, true);
+  assert.match(unknownId.result.content[0].text, /requirement not found/);
 });

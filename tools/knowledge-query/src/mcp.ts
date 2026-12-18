@@ -13,8 +13,19 @@ import { readFile as readFsFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import { search, FilterError } from './search.ts';
-import { parseSearchRequest, parseDeepsearchRequest } from './http.ts';
+import {
+  parseSearchRequest,
+  parseDeepsearchRequest,
+  parseSelection,
+  applySelection,
+  traceabilityRequirementData,
+  traceabilityGapsData,
+  symbolTraceData,
+  TraceabilityRequirementNotFound,
+  RpcError,
+} from './http.ts';
 import { runDeepsearch } from './http.ts';
+import { traceabilityToolSchemas } from './openapi.ts';
 import { buildGuidance } from './v1.ts';
 import {
   loadGlossary,
@@ -33,6 +44,10 @@ const yaml = require('js-yaml');
 
 const PROTOCOL_VERSION = '2024-11-05';
 const SERVER_INFO = { name: 'knowledge-query', version: '0.2.0' };
+
+// WI12: in/out schemas of the traceability tools are DERIVED from the openapi document
+// (openapi.ts is the single schema source; no hand-written parallel set). Computed once.
+const TRACEABILITY_TOOL_SCHEMAS = traceabilityToolSchemas();
 
 const TOOL_DEFINITIONS = [
   {
@@ -187,6 +202,38 @@ const TOOL_DEFINITIONS = [
         library: { type: 'string', description: 'registered library id (default: registry default)' },
       },
     },
+  },
+  {
+    name: 'traceability_requirement',
+    description:
+      'READ-ONLY traceability chain for ONE requirement over the knowledge-object store ' +
+      '(the same honest envelope the canonical face returns): chain legs, typed gaps, ' +
+      'coverage {implemented, verified}, fingerprintState. Use when the agent must know ' +
+      'whether a specific requirement is implemented/verified. Missing legs are typed gaps ' +
+      'in the answer, never errors; a nonexistent requirementId is the single error case. ' +
+      'Optional @selection projects the envelope (unknown fields are a hard error).',
+    inputSchema: TRACEABILITY_TOOL_SCHEMAS['traceability_requirement'].inputSchema,
+  },
+  {
+    name: 'traceability_gaps',
+    description:
+      'READ-ONLY per-requirement gap report over the knowledge-object store — answers ' +
+      '"which requirements lack tests" (read coverage.verified=false or filter ' +
+      'kind=untested). Optional kind binds to the closed union unimplemented|untested|' +
+      'unresolved-link|degraded-anchor; unknown kinds are rejected with the allowed union. ' +
+      'An absent store answers an honest empty report, never an error. Optional @selection ' +
+      'projects the report (unknown fields are a hard error).',
+    inputSchema: TRACEABILITY_TOOL_SCHEMAS['traceability_gaps'].inputSchema,
+  },
+  {
+    name: 'symbol_trace',
+    description:
+      'READ-ONLY reverse trace from an anchor ref over the knowledge-object store — answers ' +
+      '"which code has no requirement": typed links pointing at the ref plus stored anchors ' +
+      'carrying it, as {ref, objects, total, fingerprintState}. A ref nothing references is ' +
+      'total: 0, never an error. ref is required (nop-code:/vfs: ref or ko id). Optional ' +
+      '@selection projects the report (unknown fields are a hard error).',
+    inputSchema: TRACEABILITY_TOOL_SCHEMAS['symbol_trace'].inputSchema,
   },
 ];
 
@@ -445,6 +492,44 @@ function callWikiStatus(state: any, args: any) {
   return { library: lib.id, ...wikiStatus(corpusPathFor(lib, state.root), store) };
 }
 
+// ---- WI12 traceability tools: forward to the shared WI8 helpers ----
+//
+// Zero traceability logic lives here (design §5 "MCP mirrors REST"): the bodies call the
+// exact helpers behind the canonical /r/ operations, then project with the SAME
+// parseSelection/applySelection pair the /r/ face uses. RpcError from the selection
+// parser/projection translates to -32602 in the handler catch; the unknown-requirement
+// case stays the single tool error (mirroring the canonical 404).
+
+function mcpProjection(data: unknown, rawSelection: unknown) {
+  return applySelection(data, parseSelection(rawSelection));
+}
+
+async function callTraceabilityRequirement(state: any, args: any) {
+  const requirementId = String(args.requirementId ?? '').trim();
+  if (!requirementId) throw new FilterError('requirementId is required');
+  try {
+    return mcpProjection(
+      await traceabilityRequirementData(state, requirementId),
+      args['@selection'],
+    );
+  } catch (e) {
+    if (e instanceof TraceabilityRequirementNotFound)
+      throw new Error(`requirement not found: ${requirementId}`);
+    throw e;
+  }
+}
+
+async function callTraceabilityGaps(state: any, args: any) {
+  const kind = args.kind === undefined ? null : String(args.kind);
+  return mcpProjection(await traceabilityGapsData(state, kind as any), args['@selection']);
+}
+
+function callSymbolTrace(state: any, args: any) {
+  const ref = String(args.ref ?? '').trim();
+  if (!ref) throw new FilterError('ref is required');
+  return mcpProjection(symbolTraceData(state, ref), args['@selection']);
+}
+
 export function createMcpHandler({
   getState,
   log = () => {},
@@ -489,6 +574,18 @@ export function createMcpHandler({
           if (!Number.isInteger(n) || n < 1 || n > 100)
             return fail(id, -32602, 'limit must be an integer 1-100');
         }
+        // WI12: the gap kind binds to the frozen union carried by the DERIVED schema's
+        // enum; an unknown value is the protocol error with the allowed union, mirroring
+        // the canonical invalid-parameter behavior (which reports the same union).
+        if (name === 'traceability_gaps' && args.kind !== undefined) {
+          const allowed: string[] = tool.inputSchema.properties?.kind?.enum ?? [];
+          if (!allowed.includes(String(args.kind)))
+            return fail(
+              id,
+              -32602,
+              `unknown gap kind: ${args.kind} (allowed: ${allowed.join('|')})`,
+            );
+        }
         const state = getState();
         // index-backed tools keep the protocol-level "no index" error (pre-A2 contract);
         // chapter/domain read corpus/artifact files and work without an index
@@ -514,10 +611,17 @@ export function createMcpHandler({
               return textResult(id, callWikiClaims(state, args));
             case 'wiki_status':
               return textResult(id, callWikiStatus(state, args));
+            case 'traceability_requirement':
+              return textResult(id, await callTraceabilityRequirement(state, args));
+            case 'traceability_gaps':
+              return textResult(id, await callTraceabilityGaps(state, args));
+            case 'symbol_trace':
+              return textResult(id, callSymbolTrace(state, args));
             default:
               return fail(id, -32602, `unknown tool: ${name}`);
           }
         } catch (e) {
+          if (e instanceof RpcError) return fail(id, -32602, e.message);
           if (e instanceof FilterError) return fail(id, -32602, e.message);
           log(`mcp: ${name} failed: ${(e as Error).stack || String(e)}`);
           return toolError(id, String((e as Error).message || e));
