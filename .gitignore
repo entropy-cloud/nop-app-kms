@@ -16,3 +16,7 @@ tools/knowledge-query/telemetry/
 .DS_Store
 blobs/
 .mineru-service.lock
+
+# Generated scenario-run snapshots (rewritten by tests/scenarios/run.mjs on every run;
+# read by tests/scenarios/quality-gate.mjs after a run, never a source artifact)
+test-results/

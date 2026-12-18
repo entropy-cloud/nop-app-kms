@@ -2,9 +2,7 @@
 
 ## Start With A Task
 
-When the user explicitly asks for fast/parallel execution, `parallel-roadmap-execution.md` amends this guide's serialization rules; independence and delivery rules are unchanged.
-
-For substantial work, use **requirement → roadmap → plan → independent execution → independent acceptance → one local delivery commit → next item**. Small low-risk tasks keep the no-plan path in `plan-authoring-and-execution.md`.
+For substantial work, use **requirement → roadmap → plan → independent execution → independent acceptance → one local delivery commit → next item**. Small low-risk tasks keep the no-plan path in `plan-authoring-and-execution.md`. When the user explicitly asks for fast/parallel execution, `parallel-roadmap-execution.md` amends this guide's serialization rules; independence and delivery rules are unchanged.
 
 1. Fill the project context's real verification commands and settle the requirement/owner baseline.
 2. Put work items in a roadmap with stable WI ids, dependencies, deliverables and acceptance criteria. Implementation, research, audit, experiment and decision work all belong here: research can deliver an evidence-backed recommendation rather than code.
@@ -13,7 +11,7 @@ For substantial work, use **requirement → roadmap → plan → independent exe
 
 ## Working With A Host Goal
 
-Goal is a **host capability**, not a universal CLI installed by AGE. Use your host's documented goal/continuation entry point, or ask an interactive agent to coordinate the loop. Minimum host capability: dispatch a subagent that cannot see the coordinator's chat (cold start), and obtain its session id for the plan receipt grammar. If the host cannot provide independent actors, keep the plan open and report the blocker — do not self-accept (see `plan-authoring-and-execution.md`, Independent Execution).
+Goal is a **host capability**, not a universal CLI installed by AGE. Use your host's documented goal/continuation entry point, or ask an interactive agent to coordinate the loop. Minimum host capability: dispatch a subagent that cannot see the coordinator's chat (cold start), and obtain its session id for the plan receipt grammar. If the host cannot provide independent actors, keep the plan open and report the blocker — do not self-accept (see `plan-authoring-and-execution.md`, Independent Execution And Independent Audit).
 
 Copyable coordinator instruction:
 
@@ -37,7 +35,7 @@ Task-document content access uses built-in Read/Edit/Write-class tools and their
 
 There is **no** Git hook, scheduler, or status transition that commits when a plan closes. One accepted plan = **one commit**, triggered explicitly by the coordinator via `tools/commit-plan.mjs --commit`. Closing a plan without invoking the helper leaves changes uncommitted; a plain `git commit` / `git add -A` is not the delivery path and can cause mixed or duplicate commits.
 
-## Backend Boundary
+### Backend Boundary
 
 Engine-style backends (batched plan drafting, run-scoped session handles reused across steps, engine terminal state as completion) are **not equivalent** to this single-plan coordinator contract without separately arranged independent actors and delivery; engine step names alone never provide independent audit. `tools/` refers to this repository's root `tools/` directory — the standalone helpers are the only execution machinery here.
 
@@ -57,6 +55,15 @@ node tools/plan-status.mjs --check docs/plans/<slug>/<plan>.md
 
 `rawStatus` remains visible. Historical explicit `completed` alone is not proof; engine completed shortcuts and mission-default verification differ from this consumer check. Inventory does not reopen or enqueue historical records. New plans keep `status: active` and derive acceptance; held/cancelled/superseded/deferred are not deliverable.
 
+## Roadmap Execution Worktrees
+
+Each active roadmap executes in its own dedicated worktree: `../worktrees/<repo>-<roadmap-slug>` bound to one branch, per the repo's git discipline (one directory, one branch; never switch in place). The main checkout stays untouched by roadmap execution.
+
+- **Plans within a roadmap serialize.** The coordinator dispatches one executor at a time into the roadmap's worktree; genuine concurrency belongs to different roadmaps, each in its own tree. Uncommitted changes inside a worktree therefore always belong to one plan at a time.
+- **Delivery runs in the worktree.** `commit-plan.mjs --snapshot/--commit` runs inside the worktree and stages only its explicit paths — whole-file ownership stays clean by construction.
+- **Shared surfaces and the worktree checkout.** Roadmap checkbox ticks and `docs/logs/` appends are cross-roadmap shared surfaces and are serialized — never edited concurrently from two worktrees. There are exactly two legal placements for a tick, mutually exclusive per delivery: (a) **tick in the worktree's roadmap checkout** when the tick is part of the plan's payload (then `--commit`'s explicit paths carry it, and the digest exemption covers the selected WI's checkbox); (b) **tick in the main checkout** for ticks belonging to other roadmaps' shared-surface maintenance — those are never staged by this plan's commit. `docs/logs/` appends follow the same rule: an append belonging to this plan's closure lands in the worktree and rides the plan commit; all other appends land in the main checkout. If a worktree commit is rejected for swept-in unrelated content, isolate it into its own commit or hold delivery — the helper rejects mixed ownership, there is no "admit and declare" path.
+- **Lifecycle.** Split the worktree and its branch together when the roadmap closes or goes dormant, per the git skill's worktree rules.
+
 ## One Accepted Plan, One Commit
 
 The coordinator calls the helper after independent acceptance, never from a Git hook. Work-item acceptance and its roadmap tick precede delivery; the plan's own commit is a subsequent next-selection gate, not a Phase prerequisite.
@@ -71,14 +78,14 @@ The command emits `- payload <sha256> base=<commit> paths=["..."]`. Record it in
 
 Snapshot procedure (follow it in this order; each step exists because skipping it has caused a rejected delivery):
 
-1. **Finalize the roadmap tick before the first snapshot.** The digest exemption for the roadmap checkbox is keyed on the roadmap path (`docs/roadmaps/<mission>-roadmap.md` or `<mission>.md`); a tick landing after the snapshot changes the digest and invalidates the recorded proof.
-2. Take the snapshot, record the payload line, then substitute the hash into the plan's pass/accepted lines — **but only into lines that the digest excludes** (see the receipt-line pitfalls in `plan-authoring-and-execution.md`; a hash on any wrapped continuation line breaks convergence).
-3. **Re-run `--snapshot` and confirm the digest is unchanged (a fixed point) before committing.** If it changed, some edited line is not exempt — move the hash onto an exempt line and repeat.
+1. **Finalize the roadmap tick before the first snapshot.** The digest normalizes the selected WI's checkbox state, so a tick landing before or after the snapshot both converge — this step is a process discipline, not a digest requirement: the tick is an acceptance fact that must exist before proof is recorded, and finalizing it first removes one moving part from the fixed-point loop in steps 2–3.
+2. Take the snapshot, record the payload line, then substitute the hash into the plan's pass/accepted lines. The digest normalizes any `payload=<hash>` value and exempts receipt continuation lines, so the substitution itself cannot change it; exemption still depends on each receipt keeping its exact shape (see the receipt-line pitfalls in `plan-authoring-and-execution.md`).
+3. **Re-run `--snapshot` and confirm the digest is unchanged before committing.** If it changed, some covered line was edited after the snapshot: run `--snapshot --explain` to list per-path digests and flag receipt-like lines that are not exempt, fix that line, and repeat.
 4. If delivery is rejected with `paths must name exactly changed delivery files`, shared log/roadmap content has already landed with an earlier commit: re-snapshot with only the actually-changed paths and update the proof line's `paths=` accordingly.
 
-**Shared-surface discipline**: `docs/logs/` and the roadmap are append/tick surfaces shared across concurrent plans. A commit staged from the worktree sweeps in whatever other plans appended meanwhile. Either serialize shared-surface writes across in-flight deliveries, or verify the swept-in content belongs to accepted work and say so in the commit body.
+**Shared-surface discipline**: `docs/logs/` and the roadmap are append/tick surfaces shared across concurrent plans. A commit staged from the worktree sweeps in whatever other plans appended meanwhile. Either serialize shared-surface writes across in-flight deliveries, or verify the swept-in content belongs to accepted work — but the helper still rejects mixed ownership regardless of justification: isolate the unrelated content into its own commit or hold delivery.
 
-Only this plan's Verification pass/payload lines, Closure receipt lines, blank plan lines and the selected roadmap checkbox tick are excluded from the payload digest. Other plan prose and other pending roadmap edits remain covered. This permits final acceptance metadata without a self-referential hash/second commit. Finalize other text before verification; product/scope changes require renewed verification and acceptance. Helpers emit results but do not write plan/roadmap content.
+Only this plan's Verification pass/payload lines, Closure receipt lines and their continuation lines, blank plan lines and the selected roadmap checkbox tick are excluded from the payload digest, and any `payload=<hash>` value is normalized. Other plan prose and other pending roadmap edits remain covered. This permits final acceptance metadata without a self-referential hash/second commit. Finalize other text before verification; product/scope changes require renewed verification and acceptance. Helpers emit results but do not write plan/roadmap content.
 
 ```bash
 node tools/commit-plan.mjs --commit docs/plans/<slug>/<plan>.md --message "feat(example): deliver accepted result" -- docs/plans/<slug>/<plan>.md src/example.mjs test/example.test.mjs
