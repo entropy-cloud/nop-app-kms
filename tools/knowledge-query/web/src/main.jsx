@@ -13,6 +13,7 @@ import Playground, { buildRequest, EXAMPLES } from './components/playground.jsx'
 import HitCard from './components/hit-card.jsx';
 import DocPanel from './components/doc-panel.jsx';
 import BaselinePanel from './components/baseline-panel.jsx';
+import TraceabilityViews from './components/traceability.jsx';
 
 const DEFAULT_PARAMS = {
   q: '',
@@ -391,6 +392,8 @@ function App() {
           ) : null}
 
           <BaselinePanel searchRunner={runWith} />
+
+          <TraceabilityViews />
         </main>
       </div>
     </>

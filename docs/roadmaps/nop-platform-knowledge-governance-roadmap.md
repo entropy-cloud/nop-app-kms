@@ -40,7 +40,7 @@ Source docs:
 
 ### M4 — Consumption Surface And Governance Tooling
 
-- [ ] WI10 Web console extension: traceability views (requirement map, coverage matrix, gap board) in the React console alongside the existing search/deepsearch UI (deps: WI8)
+- [x] WI10 Web console extension: traceability views (requirement map, coverage matrix, gap board) in the React console alongside the existing search/deepsearch UI (deps: WI8)
 - [x] WI11 Governance automation: plan-status/roadmap health feeds into KMS so roadmap/workitem state is queryable knowledge (pattern: tools/plan-status.mjs) (deps: WI2)
 - [x] WI12 MCP tool surface extension: expose traceability and gap queries via the existing MCP server (deps: WI8)
 

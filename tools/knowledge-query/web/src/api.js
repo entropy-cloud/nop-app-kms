@@ -58,10 +58,16 @@ const OPERATION_BY_PATH = [
   [/^\/domain\//, 'KnowledgeQueryApi__domain'],
   [/^\/v1\/domain\//, 'KnowledgeQueryApi__domain'],
   [/^\/admin\/reindex$/, 'KnowledgeQueryApi__reindex'],
+  // WI8 traceability (WI10 console views). Rows with a third element carry the flat
+  // canonical parameter a trailing path segment maps to (the /r/ face takes flat args,
+  // not path parameters).
+  [/^\/v1\/traceability\/requirement\/(.+)$/, 'KnowledgeQueryApi__traceability', 'requirementId'],
+  [/^\/v1\/traceability\/gaps$/, 'KnowledgeQueryApi__traceabilityGaps'],
+  [/^\/v1\/traceability\/symbol\/(.+)$/, 'KnowledgeQueryApi__symbolTrace', 'ref'],
 ];
 
 function operationFor(path) {
-  for (const [re, op] of OPERATION_BY_PATH) if (re.test(path)) return op;
+  for (const row of OPERATION_BY_PATH) if (row[0].test(path)) return row;
   return null;
 }
 
@@ -107,9 +113,15 @@ export async function rpc(operationName, params = {}, { selection, method = 'POS
   const url = `/r/${operationName}`;
   const payload = { ...params };
   if (selection) payload['@selection'] = selection;
-  return request(url, { method, headers: { 'content-type': 'application/json' },
-                        body: method === 'GET' ? undefined : JSON.stringify(payload) },
-                 { selection, method, params });
+  return request(
+    url,
+    {
+      method,
+      headers: { 'content-type': 'application/json' },
+      body: method === 'GET' ? undefined : JSON.stringify(payload),
+    },
+    { selection, method, params },
+  );
 }
 
 /**
@@ -119,8 +131,17 @@ export async function rpc(operationName, params = {}, { selection, method = 'POS
  */
 export async function jfetch(url, init = {}) {
   const { selection, ...rest } = init;
-  const op = operationFor(url.split('?')[0]);
-  const target = RPC_MODE === 'canonical' && op ? `/r/${op}` : url;
+  const [pathname, query = ''] = url.split('?');
+  const row = operationFor(pathname);
+  let target = url;
+  if (RPC_MODE === 'canonical' && row) {
+    // The query string travels to the canonical face too (e.g. ?kind= on the gaps
+    // report), and a captured path segment becomes its flat parameter.
+    const params = new URLSearchParams(query);
+    if (row[2]) params.set(row[2], decodeURIComponent(pathname.match(row[0])[1]));
+    const qs = params.toString();
+    target = `/r/${row[1]}${qs ? `?${qs}` : ''}`;
+  }
   if (selection && typeof rest.body === 'string') {
     try {
       const payload = JSON.parse(rest.body);

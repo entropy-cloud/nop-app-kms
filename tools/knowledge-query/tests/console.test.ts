@@ -20,6 +20,7 @@ import {
   wikiKey,
   wikiStatus,
 } from '../src/wiki.ts';
+import { KnowledgeObjectStore, type KnowledgeObject, type ObjectAnchor } from '../src/knowledge-objects.ts';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const PKG = path.resolve(HERE, '..');
@@ -876,4 +877,256 @@ void test('MCP tools/list exposes the three read-only wiki tools and no generati
   const pageTool = reply.result.tools.find((tool: any) => tool.name === 'wiki_page');
   assert.match(pageTool.description, /READ-ONLY/);
   assert.match(pageTool.description, /operator CLI/);
+});
+// ---------- WI10 console traceability views ----------
+
+void test('WI10 console: api.js maps the traceability paths and workbenchUrl omits the absent fingerprint param', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const api = await readFile(path.join(PKG, 'web', 'src', 'api.js'), 'utf8');
+  const apiRows = api.replace(/\\/g, ''); // compare route text, not regex escapes
+  // (a) all three WI8 endpoints map to their canonical operations (RPC_MODE=canonical
+  // keeps the views working with zero component changes)
+  for (const [pattern, op] of [
+    ['/v1/traceability/requirement/', 'KnowledgeQueryApi__traceability'],
+    ['/v1/traceability/gaps', 'KnowledgeQueryApi__traceabilityGaps'],
+    ['/v1/traceability/symbol/', 'KnowledgeQueryApi__symbolTrace'],
+  ] as const) {
+    assert.ok(
+      apiRows.includes(pattern) && api.includes(`'${op}'`),
+      `api.js maps ${pattern} to ${op}`,
+    );
+  }
+  // path segments become flat canonical parameters (the /r/ face takes flat args)
+  assert.match(api, /\(\.\+\)\$/, 'trailing path segments are captured');
+  assert.match(api, /'KnowledgeQueryApi__traceability', 'requirementId'/, 'flat param name');
+  assert.match(api, /'KnowledgeQueryApi__symbolTrace', 'ref'/, 'flat param name');
+  // the query string (e.g. ?kind=) travels to the canonical face too
+  assert.match(api, /URLSearchParams\(query\)/, 'canonical mapping preserves the query string');
+
+  const views = await readFile(
+    path.join(PKG, 'web', 'src', 'components', 'traceability.jsx'),
+    'utf8',
+  );
+  // (b) workbenchUrl appends the fingerprint param ONLY in non-absent states
+  assert.match(
+    views,
+    /fingerprintState !== 'absent'/,
+    'the absent state omits the fingerprint param',
+  );
+  assert.match(views, /\?fingerprint=/, 'non-absent states carry the fingerprint param');
+  // the base is a single named constant with the placeholder Decision recorded
+  assert.match(views, /export const WORKBENCH_URL_BASE =/, 'single workbench base constant');
+  assert.match(views, /Swap procedure:/, 'the placeholder swap procedure is recorded');
+});
+
+void test('WI10 console source contract: four WI7 board columns, yes/no cells, workbenchUrl anchors, shared gaps fetch', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const views = await readFile(
+    path.join(PKG, 'web', 'src', 'components', 'traceability.jsx'),
+    'utf8',
+  );
+  // (a) the board columns enumerate exactly the four WI7 kinds — no extra, no missing
+  assert.match(
+    views,
+    /GAP_KINDS = \['unimplemented', 'untested', 'unresolved-link', 'degraded-anchor'\]/,
+    'the closed WI7 union is the column source',
+  );
+  assert.match(views, /GAP_KINDS\.map\(/, 'the board renders its columns from the union');
+  // (b) coverage cells are yes/no and no traceability source ever claims coverage truth
+  assert.match(views, /const yesNo = /, 'implemented/verified render as yes/no');
+  for (const source of [views]) {
+    assert.equal(
+      /complete/i.test(source),
+      false,
+      'no "complete" claim anywhere in the traceability sources',
+    );
+  }
+  // (c) map anchors render through workbenchUrl with the absent badge
+  assert.match(views, /href=\{workbenchUrl\(/, 'anchors are workbenchUrl links');
+  assert.match(
+    views,
+    /anchorRef=\{leg\.anchor\.ref\}/,
+    'map anchors pass the real ref via the anchorRef prop (never the reserved `ref` prop)',
+  );
+  assert.match(views, /absent-fingerprint/, 'the degraded-anchor badge is visible');
+  // (d) matrix and board consume the same report fetch helper (one shared response)
+  const helperUses = views.match(/fetchGapsReport\(/g)?.length ?? 0;
+  assert.equal(helperUses, 2, 'defined once, called only by the container fetch');
+  assert.match(
+    views,
+    /function CoverageMatrixView\(\{ report/,
+    'matrix consumes the shared report',
+  );
+  assert.match(views, /function GapBoardView\(\{ report \}\)/, 'board consumes the shared report');
+  // the stable DOM hook the suite pins
+  assert.match(views, /id="traceability"/, 'container carries the stable DOM id');
+});
+
+void test('WI10 console HTTP: traceability envelopes the views consume (absent store answers honest empty)', async (t) => {
+  const { url } = await startService(t);
+  const gaps = await get(`${url}/v1/traceability/gaps`);
+  assert.equal(gaps.status, 200);
+  assert.deepEqual(gaps.body.requirements, [], 'absent store: empty list is the answer');
+  assert.equal(gaps.body.total, 0);
+  assert.deepEqual(gaps.body.kinds, [
+    'unimplemented',
+    'untested',
+    'unresolved-link',
+    'degraded-anchor',
+  ]);
+  const unknown = await get(`${url}/v1/traceability/requirement/nope-404`);
+  assert.equal(unknown.status, 404, 'unknown requirement id is the single 404');
+  assert.match(
+    String(unknown.body.error?.message ?? ''),
+    /requirement not found: nope-404/,
+    'the 404 carries the msg the map view renders verbatim',
+  );
+});
+
+// A seeded ko store drives the same envelopes with real legs, gaps of several kinds and
+// absent-fingerprint anchors — the shapes the three views render.
+const WI10_CAPTURED_AT = '2026-12-18T00:00:00.000Z';
+
+function wi10Seed(
+  store: KnowledgeObjectStore,
+  input: {
+    type: KnowledgeObject['type'];
+    title: string;
+    anchors?: ObjectAnchor[];
+    links?: { type: any; to: string }[];
+  },
+): KnowledgeObject {
+  return store.put({
+    type: input.type,
+    title: input.title,
+    status: 'draft',
+    provenance: {
+      sourcePath: `fixture://wi10/${input.title}`,
+      contentHash: `hash-wi10-${input.title}`,
+      capturedAt: WI10_CAPTURED_AT,
+      producer: 'wi10-console-test',
+    },
+    body: `body of ${input.title}`,
+    anchors: input.anchors,
+    links: input.links,
+  }).object;
+}
+
+void test('WI10 console HTTP: seeded store answers the report and chain shapes the views render', async (t) => {
+  const root = mkdtempSync(path.join(tmpdir(), 'kqs-console-wi10-'));
+  t.after(() => {
+    rmSync(root, { recursive: true, force: true });
+  });
+  const doc = path.join(root, 'org-b', 'fee-doc');
+  const ch = path.join(doc, 'split', 'chapters');
+  mkdirSync(ch, { recursive: true });
+  writeFileSync(
+    path.join(doc, 'state.yaml'),
+    'pipeline: analyzed-pipeline-v1\ntarget: org-b/fee-doc\nstages:\n  S5-fidelity-review:\n    status: done\n',
+  );
+  writeFileSync(path.join(ch, '001-fee.md'), 'The sync window table lists rates per program tier.');
+  writeFileSync(
+    path.join(ch, '001-fee.yaml'),
+    'seq: 1\nfile: 001-fee.md\ntitle: Sync Window Table\nsource: { pages: [4] }\n',
+  );
+  const cfgPath = path.join(root, 'config.yaml');
+  writeFileSync(
+    cfgPath,
+    [
+      `corpus: ${root}`,
+      'index:',
+      `  root: ${path.join(root, 'index-data')}`,
+      'embedding:',
+      '  adapter: none',
+    ].join('\n'),
+  );
+  // Seed: R1 covered (anchor + implements + verifying test-result), R2 implemented but
+  // untested. Absent fingerprint mode makes every anchor leg degraded-absent.
+  const store = new KnowledgeObjectStore(path.join(root, 'ko.sqlite'), path.join(root, 'ko-blobs'));
+  const r1 = wi10Seed(store, {
+    type: 'requirement',
+    title: 'R1 order flow',
+    anchors: [{ kind: 'code-symbol', ref: 'nop-code:svc:order', confidence: 'heuristic' }],
+    links: [{ type: 'implements', to: 'nop-code:svc:order' }],
+  });
+  wi10Seed(store, {
+    type: 'test-result',
+    title: 'TR1 order tests',
+    links: [{ type: 'verifies', to: r1.id }],
+  });
+  wi10Seed(store, {
+    type: 'requirement',
+    title: 'R2 no tests yet',
+    links: [{ type: 'implements', to: 'nop-code:svc:billing' }],
+  });
+  store.close(); // the service opens its own handle lazily
+  const config = await loadConfig({ userConfig: cfgPath });
+  config['knowledge-objects'] = {
+    db: path.join(root, 'ko.sqlite'),
+    'blob-root': path.join(root, 'ko-blobs'),
+  };
+  const state = await ServiceState.open({
+    config,
+    root,
+    indexRoot: path.join(root, 'index-data'),
+    log: () => {},
+  });
+  const server = await startHttpServer(state, { port: 0 });
+  t.after(() => {
+    server.close();
+    state.close();
+  });
+  const addr = server.address() as { port: number } | null;
+  const base = `http://127.0.0.1:${addr!.port}`;
+
+  const gaps = await get(`${base}/v1/traceability/gaps`);
+  assert.equal(gaps.status, 200);
+  assert.equal(gaps.body.total, 2, 'both requirements reported');
+  assert.deepEqual(gaps.body.kinds, [
+    'unimplemented',
+    'untested',
+    'unresolved-link',
+    'degraded-anchor',
+  ]);
+  const byId = new Map<string, any>(
+    gaps.body.requirements.map((r: any): [string, any] => [r.requirementId, r]),
+  );
+  const r1Row = byId.get(r1.id);
+  assert.ok(r1Row, 'R1 reported');
+  assert.equal(r1Row.coverage.implemented, true, 'R1 implemented from the real anchor leg');
+  assert.equal(r1Row.coverage.verified, true, 'R1 verified by the test-result leg');
+  assert.equal(r1Row.fingerprintState, 'absent', 'shipped mode is absent');
+  const kindsSeen = new Set(
+    gaps.body.requirements.flatMap((r: any) => r.gaps.map((g: any) => g.kind)),
+  );
+  assert.ok(kindsSeen.size >= 2, `the seeded store carries >= 2 gap kinds: ${[...kindsSeen].join(',')}`);
+  assert.ok(kindsSeen.has('untested'), 'R2 is untested');
+
+  const chain = await get(`${base}/v1/traceability/requirement/${encodeURIComponent(r1.id)}`);
+  assert.equal(chain.status, 200);
+  assert.equal(chain.body.requirementId, r1.id);
+  assert.deepEqual(chain.body.coverage, { implemented: true, verified: true });
+  assert.equal(chain.body.fingerprintState, 'absent');
+  const legs = chain.body.chain;
+  assert.ok(
+    legs.some((l: any) => l.leg === 'verifies' && l.resolved),
+    'verifying test-result leg resolved',
+  );
+  const anchorLeg = legs.find((l: any) => l.leg === 'code-symbol-anchor');
+  assert.ok(anchorLeg, 'the anchor leg is in the chain');
+  assert.equal(
+    anchorLeg.anchor.ref,
+    'nop-code:svc:order',
+    'anchor carries the ref the view deep-links',
+  );
+  assert.equal(anchorLeg.anchor.fingerprintState, 'absent', 'anchor fingerprint is absent');
+
+  const filtered = await get(`${base}/v1/traceability/gaps?kind=untested`);
+  assert.equal(filtered.status, 200);
+  assert.ok(filtered.body.total >= 1 && filtered.body.total <= 2, 'kind filter narrows the report');
+  for (const row of filtered.body.requirements)
+    assert.ok(
+      row.gaps.some((g: any) => g.kind === 'untested'),
+      'only matching rows reported',
+    );
 });

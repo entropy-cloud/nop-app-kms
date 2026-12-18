@@ -307,6 +307,45 @@ recomputation and content addressing already makes repeated invocations dedupe. 
 are queryable through the existing object index (`store.list({ type: 'governance-state' })`);
 no new HTTP or MCP surface exists for them.
 
+## Console Traceability Views (WI10)
+
+The React console renders the WI8 traceability envelopes as one tabbed section
+(`tools/knowledge-query/web/src/components/traceability.jsx`, mounted below the main
+query column in `main.jsx`; stable DOM id `traceability`). All data flows through the
+single `api.js` adapter: the `OPERATION_BY_PATH` table maps `/v1/traceability/requirement/…`,
+`/v1/traceability/gaps`, and `/v1/traceability/symbol/…` to the canonical
+`KnowledgeQueryApi__traceability` / `__traceabilityGaps` / `__symbolTrace` operations, so
+`RPC_MODE=canonical` works without component changes (a trailing path segment becomes the
+flat canonical parameter, and query strings such as `?kind=` travel to the `/r/` face).
+
+- **Requirement map**: a requirement id input fetches
+  `/v1/traceability/requirement/{id}` and renders the chain as a three-point linkage
+  (requirement → implementation symbol anchor → verifying test result) grouped by
+  `leg`/`direction`, each leg showing resolved yes/no state. An unknown id renders the
+  server's `not-found` message inline — the single WI8 404, never a fabricated chain.
+- **Coverage matrix**: one row per requirement from `/v1/traceability/gaps`; cells show
+  `implemented`/`verified` as yes/no derived from real legs only, plus a count per gap
+  kind and the row's `fingerprintState`. The kind filter re-requests with `?kind=`.
+- **Gap board**: exactly the four WI7 kinds (`unimplemented | untested | unresolved-link |
+  degraded-anchor`) as kanban columns with counts in the headers; cards carry the
+  requirement id, gap `reason`, and `expectedTarget` where present.
+
+The coverage matrix and gap board consume the same `fetchGapsReport` response (one fetch
+per report; switching between those tabs never re-requests). Honest-envelope discipline
+is UI-visible: an absent knowledge-object store answers the empty report and the section
+shows an explicit "no knowledge-object data — nothing ingested yet" state with the tabs
+disabled; request errors surface the server's `msg` verbatim; no surface emits a coverage
+"complete" claim; and wherever an anchor contributes to `implemented: yes` while
+`fingerprintState` is `absent`, a visible marker states the fingerprint is absent.
+Code-symbol anchors render as links built by the exported `workbenchUrl(ref,
+fingerprintState)` helper: `<WORKBENCH_URL_BASE>/symbol/<ref>`, with the `fingerprint`
+query param appended only for non-absent states (the shipped `absent` mode emits no
+param, and the link carries an `absent-fingerprint` badge with a tooltip documenting that
+fingerprint deep-linking activates only when the external nop-code workbench seam lands;
+`WORKBENCH_URL_BASE` is a documented placeholder until that delivery — swapping the one
+constant value is the whole migration). KMS links to the workbench; it does not replicate
+the code-graph UI.
+
 ## Query Pipeline
 
 A query is executed as an ordered pipeline of replaceable stages:

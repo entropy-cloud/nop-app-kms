@@ -1303,3 +1303,138 @@ table.data .ch:hover {
   grid-template-columns: 1fr 1fr;
   gap: 9px;
 }
+/* ---------- WI10 traceability views ---------- */
+.trace-tabs {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+  flex-wrap: wrap;
+}
+.trace-mapbar {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  flex-wrap: wrap;
+}
+.trace-mapbody {
+  margin-top: 10px;
+}
+.trace-legs {
+  display: grid;
+  gap: 8px;
+}
+.trace-leg {
+  border: 1px solid var(--line-soft);
+  border-radius: 7px;
+  background: var(--surface-2);
+  padding: 8px 11px;
+}
+.trace-leghead {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  font-size: 12.5px;
+  margin-bottom: 3px;
+}
+.trace-leghead .trace-ok {
+  color: var(--ok);
+  font: 650 11px var(--mono);
+}
+.trace-leghead .trace-bad {
+  color: var(--bad);
+  font: 650 11px var(--mono);
+}
+.trace-target {
+  font: 11.5px var(--mono);
+  color: var(--text-2);
+  word-break: break-all;
+}
+.trace-anchor {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font: 11.5px var(--mono);
+  word-break: break-all;
+}
+.trace-anchor a {
+  color: var(--accent);
+}
+.trace-evidence {
+  font: 10.5px/1.6 var(--mono);
+  color: var(--muted);
+  margin-top: 3px;
+  word-break: break-all;
+}
+.trace-gaps {
+  margin-top: 12px;
+}
+.trace-gap {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 3px 0;
+  font-size: 12px;
+}
+.trace-gapreason {
+  color: var(--text-2);
+}
+.badge-absent {
+  font: 10px/1.6 var(--mono);
+  color: var(--warn);
+  background: var(--warn-soft);
+  border: 1px solid var(--warn);
+  border-radius: 99px;
+  padding: 1px 8px;
+  margin-left: 6px;
+  white-space: nowrap;
+}
+.trace-absent-note {
+  color: var(--warn);
+  font: 11px var(--mono);
+}
+.trace-board {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+@media (max-width: 1080px) {
+  .trace-board {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+.trace-col {
+  border: 1px solid var(--line-soft);
+  border-radius: 7px;
+  background: var(--surface-2);
+  padding: 8px 9px;
+  display: grid;
+  gap: 6px;
+  align-content: start;
+}
+.trace-col h4 {
+  margin: 0;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--text-2);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  font-family: var(--mono);
+  word-break: break-word;
+}
+.trace-card {
+  border: 1px solid var(--line-soft);
+  border-radius: 6px;
+  background: var(--surface);
+  padding: 6px 8px;
+}
+.trace-cardreq {
+  font: 650 11px var(--mono);
+  color: var(--text);
+  word-break: break-all;
+}
+.trace-cardreason {
+  font-size: 11.5px;
+  color: var(--text-2);
+  margin-top: 2px;
+}
