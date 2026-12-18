@@ -158,7 +158,7 @@ void test('gate rejects a missing or non-array gaps field (rule a)', () => {
   const verdict = validateReportEnvelope({ coverage: { withGaps: 0 }, requirements: [], summary: 'fine.' });
   assert.equal(verdict.ok, false);
   assert.ok(verdict.ok ? [] : verdict.violations.some((v) => v.includes("rule (a)")));
-  const nonArray = validateReportEnvelope({ ...withGaps, gaps: 'none' } as unknown);
+  const nonArray = validateReportEnvelope({ ...withGaps, gaps: 'none' });
   assert.equal(nonArray.ok, false);
   assert.ok(nonArray.ok ? [] : nonArray.violations.some((v) => v.includes("'gaps' must be an array")));
 });
@@ -248,7 +248,7 @@ void test('gate rejection mints NOTHING — the store is unchanged', async (t) =
     ...(await buildTraceabilityReport(store)),
     summary: 'This store has proven complete traceability with no gaps.',
   };
-  const result = await generateGovernanceReport(store, { report: doctored as GovernanceReport });
+  const result = await generateGovernanceReport(store, { report: doctored });
   assert.equal(result.gate, 'rejected');
   assert.equal(result.objectId, null);
   assert.ok(result.violations!.length >= 1);
@@ -314,7 +314,7 @@ void test('CLI gate rejection on a doctored dishonest payload exits 2 with viola
     ...(await buildTraceabilityReport(store)),
     summary: 'Coverage is complete for every requirement in this store.',
   };
-  const code = await main(['generate'], { store, report: doctored as GovernanceReport });
+  const code = await main(['generate'], { store, report: doctored });
   assert.equal(code, 2);
   assert.equal(store.count(), before);
   assert.equal(reportObjects(store).length, 0);

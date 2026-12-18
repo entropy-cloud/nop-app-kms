@@ -132,7 +132,7 @@ export function deterministicDecision(
     return { library: null, scope: 'unsupported', reason: `comparable-winners:${ids}` };
   }
   if (top >= 2 && top >= second + 2) {
-    const winner = scored[0]!.lib;
+    const winner = scored[0].lib;
     return {
       library: winner.id,
       scope: hasSummary(winner) ? 'in-scope' : 'needs-retrieval',

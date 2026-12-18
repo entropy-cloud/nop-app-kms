@@ -245,7 +245,7 @@ void test('checkVisibility honours default allow, deny, approval, readers, depar
   assert.equal(checkVisibility(reg, 'closed', 'KnowledgeQueryApi__search'), 'deny');
   // legacy boolean "not the default library" is not a deny policy
   const legacy = policyRegistry();
-  legacy.libraries[0]!.access.default = false;
+  legacy.libraries[0].access.default = false;
   assert.equal(checkVisibility(legacy, 'open', 'KnowledgeQueryApi__search'), 'allow');
 
   assert.equal(checkVisibility(reg, 'gated', 'KnowledgeQueryApi__search'), 'require-approval');
@@ -322,7 +322,7 @@ void test('library-scoped canonical ops map deny and require-approval to stable 
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify(payload),
     });
-    return { status: r.status, body: (await r.json()) as any };
+    return { status: r.status, body: (await r.json()) };
   };
 
   const ok = await rpc('KnowledgeQueryApi__search', {
@@ -367,7 +367,7 @@ void test('library-scoped canonical ops map deny and require-approval to stable 
 
 void test('wiki canonical ops: omitted/forged library cannot widen scope; frozen routes unchanged', async (t) => {
   const root = mkdtempSync(path.join(tmpdir(), 'kqs-wiki-scope-'));
-  t.after(() => rmSync(root, { recursive: true, force: true }));
+  t.after(() => { rmSync(root, { recursive: true, force: true }); });
   const doc = path.join(root, 'alpha-corpus', 'org-a', 'core-doc');
   const ch = path.join(doc, 'split', 'chapters');
   mkdirSync(ch, { recursive: true });
@@ -442,7 +442,7 @@ void test('wiki canonical ops: omitted/forged library cannot widen scope; frozen
       headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` },
       body: JSON.stringify(payload),
     });
-    return { status: r.status, body: (await r.json()) as any };
+    return { status: r.status, body: (await r.json()) };
   };
 
   const omitted = await rpc('KnowledgeWikiApi__pages', {});

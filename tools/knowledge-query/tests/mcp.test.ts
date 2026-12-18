@@ -404,7 +404,7 @@ function wi12SeedStore(root: string): KnowledgeObjectStore {
  *  index, so absent-store honesty is the default state of this fixture. */
 async function buildTraceabilityFixture(t: any, seeded: boolean) {
   const root = mkdtempSync(path.join(tmpdir(), 'kqs-mcp-wi12-'));
-  t.after(() => rmSync(root, { recursive: true, force: true }));
+  t.after(() => { rmSync(root, { recursive: true, force: true }); });
   const koDb = path.join(root, 'ko.sqlite');
   if (seeded) {
     const ko = wi12SeedStore(root);
@@ -430,7 +430,7 @@ async function buildTraceabilityFixture(t: any, seeded: boolean) {
     indexRoot: path.join(root, 'index-data'),
     log: () => {},
   });
-  t.after(() => state.close());
+  t.after(() => { state.close(); });
   const handle = createMcpHandler({ getState: () => state, log: () => {} });
   return {
     state,

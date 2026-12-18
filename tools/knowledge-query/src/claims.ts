@@ -119,10 +119,10 @@ export function loadClaims(workdir: string): ClaimRecord[] {
   }
   const entries: unknown[] = Array.isArray(doc)
     ? doc
-    : doc && typeof doc === 'object' && Array.isArray((doc as any).claims)
-      ? (doc as any).claims
+    : doc && typeof doc === 'object' && Array.isArray((doc).claims)
+      ? (doc).claims
       : [];
-  if (!entries.length && doc != null && !Array.isArray(doc) && (doc as any).claims === undefined)
+  if (!entries.length && doc != null && !Array.isArray(doc) && (doc).claims === undefined)
     throw new Error(`claims file ${file} must define a claims array`);
   const keys = new Set<string>();
   const ids = new Set<string>();

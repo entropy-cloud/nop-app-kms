@@ -21,7 +21,7 @@ import {
 
 function tmpDir(t: any, prefix: string): string {
   const dir = mkdtempSync(path.join(tmpdir(), prefix));
-  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  t.after(() => { rmSync(dir, { recursive: true, force: true }); });
   return dir;
 }
 
@@ -35,7 +35,7 @@ function fixtureRepo(t: any): FixtureRepo {
   const root = tmpDir(t, 'kqs-prod-');
   const dbPath = path.join(root, '_state', 'ko.sqlite');
   const store = new KnowledgeObjectStore(dbPath, path.join(root, '_state', 'blobs'));
-  t.after(() => store.close());
+  t.after(() => { store.close(); });
   return { root, store, dbPath };
 }
 
@@ -179,7 +179,7 @@ void test('missing external roots produce the honest skipped envelope', (t) => {
   const env = capture(root, store, 'all');
   const reqSkip = env.skipped.find((s) => s.source === 'requirement');
   assert.ok(reqSkip);
-  assert.equal(reqSkip!.reason, 'source-root-absent');
+  assert.equal(reqSkip.reason, 'source-root-absent');
   // nothing was faked: no requirement objects minted
   assert.equal(store.list({ type: 'requirement' }).length, 0);
   // single missing family → everything skipped
@@ -192,7 +192,7 @@ void test('missing external roots produce the honest skipped envelope', (t) => {
   assert.equal(only.minted, 0);
   assert.equal(only.deduped, 0);
   assert.equal(only.skipped.length, 1);
-  assert.equal(only.skipped[0]!.reason, 'source-root-absent');
+  assert.equal(only.skipped[0].reason, 'source-root-absent');
 });
 
 void test('requirement adapter mints from an existing external root', (t) => {
@@ -211,7 +211,7 @@ void test('requirement adapter mints from an existing external root', (t) => {
   });
   assert.equal(env.minted, 1);
   assert.equal(env.skipped.length, 0);
-  const obj = store.list({ type: 'requirement' })[0]!;
+  const obj = store.list({ type: 'requirement' })[0];
   assert.equal(obj.title, '需求 R-1：示例');
   assert.equal(obj.provenance.producer, 'wi2-adapter/requirement');
   assert.equal(obj.provenance.sourcePath, 'external/requirements/r-1.md'); // inside repoRoot → relative
@@ -261,7 +261,7 @@ void test('WI7 enrichment: minted plan/workitem objects carry exactly one vfs: r
   writeFixtureTree(root);
   const env = capture(root, store, 'all');
   assert.equal(env.minted, 8);
-  const plan = store.list({ type: 'plan' })[0]!;
+  const plan = store.list({ type: 'plan' })[0];
   assert.deepEqual(plan.anchors, [
     { kind: 'resource-path', ref: 'vfs:docs/plans/demo/2026-01-01-demo-plan.md', confidence: 'heuristic' },
   ]);
@@ -271,16 +271,16 @@ void test('WI7 enrichment: minted plan/workitem objects carry exactly one vfs: r
     ]);
   }
   // requirement capture keeps anchors empty when the source provides none
-  assert.deepEqual(store.list({ type: 'requirement' })[0]!.anchors, []);
+  assert.deepEqual(store.list({ type: 'requirement' })[0].anchors, []);
   // governance-state is not part of the enrichment scope
-  assert.deepEqual(store.list({ type: 'governance-state' })[0]!.anchors, []);
+  assert.deepEqual(store.list({ type: 'governance-state' })[0].anchors, []);
 });
 
 void test('WI7 enrichment regression gate: re-capture preserves dedup identity, anchors land via the additive path', (t) => {
   const { root, store } = fixtureRepo(t);
   writeFixtureTree(root);
   const first = capture(root, store, 'all');
-  const planBefore = store.list({ type: 'plan' })[0]!;
+  const planBefore = store.list({ type: 'plan' })[0];
   const second = capture(root, store, 'all');
   // identity untouched: canonicalIdentity excludes anchors — same ids, zero minted
   assert.equal(second.minted, 0);
@@ -289,7 +289,7 @@ void test('WI7 enrichment regression gate: re-capture preserves dedup identity, 
     second.objects.map((o) => o.id).sort(),
     first.objects.map((o) => o.id).sort(),
   );
-  const planAfter = store.list({ type: 'plan' })[0]!;
+  const planAfter = store.list({ type: 'plan' })[0];
   assert.equal(planAfter.id, planBefore.id);
   assert.equal(planAfter.anchors.length, 1); // exactly one, not duplicated
 });
@@ -318,7 +318,7 @@ void test('WI7 enrichment: pre-enrichment stored rows gain anchors via addAnchor
   // the plan dedupes to the SAME id (roadmap family still mints its own 4 objects)
   assert.equal(env.minted, 4);
   assert.equal(env.objects.find((o) => o.type === 'plan')!.created, false);
-  const enriched = store.list({ type: 'plan' })[0]!;
+  const enriched = store.list({ type: 'plan' })[0];
   assert.equal(enriched.id, seeded.object.id);
   assert.deepEqual(enriched.anchors, [
     { kind: 'resource-path', ref: 'vfs:docs/plans/demo/2026-01-01-demo-plan.md', confidence: 'heuristic' },

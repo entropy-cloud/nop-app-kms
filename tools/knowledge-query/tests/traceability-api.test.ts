@@ -19,7 +19,7 @@ const CAPTURED_AT = '2026-12-18T00:00:00.000Z';
 
 async function buildFixture(t: any) {
   const root = mkdtempSync(path.join(tmpdir(), 'kqs-traceapi-'));
-  t.after(() => rmSync(root, { recursive: true, force: true }));
+  t.after(() => { rmSync(root, { recursive: true, force: true }); });
   const doc = path.join(root, 'org-b', 'fee-doc');
   const ch = path.join(doc, 'split', 'chapters');
   mkdirSync(ch, { recursive: true });
@@ -131,7 +131,7 @@ const rpc = async (base: string, op: string, payload: any, token?: string) => {
     headers: { 'content-type': 'application/json', ...(token ? { authorization: `Bearer ${token}` } : {}) },
     body: JSON.stringify(payload),
   });
-  return { status: r.status, body: (await r.json()) as any };
+  return { status: r.status, body: (await r.json()) };
 };
 
 void test('traceability returns the WI7 honest envelope through the canonical operation', async (t) => {

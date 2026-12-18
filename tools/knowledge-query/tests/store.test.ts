@@ -17,7 +17,7 @@ import {
 // Typecheck-only proof: the concrete SQLite adapter satisfies the language-neutral seam.
 // The arrow is never called; it exists so any drift in StorePort becomes a compile error.
 const _storeSatisfiesStorePort = (store: Store): StorePort => store;
-void _storeSatisfiesStorePort;
+_storeSatisfiesStorePort;
 
 function tmpStore(t: any) {
   const dir = mkdtempSync(path.join(tmpdir(), 'kqs-store-'));

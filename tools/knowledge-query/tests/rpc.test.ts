@@ -13,7 +13,7 @@ import { loadConfig } from '../src/config.ts';
 
 async function fixture(t: any) {
   const root = mkdtempSync(path.join(tmpdir(), 'kqs-rpc-'));
-  t.after(() => rmSync(root, { recursive: true, force: true }));
+  t.after(() => { rmSync(root, { recursive: true, force: true }); });
   const doc = path.join(root, 'org-b', 'fee-doc');
   const ch = path.join(doc, 'split', 'chapters');
   mkdirSync(ch, { recursive: true });
@@ -50,7 +50,7 @@ async function rpc(base: string, op: string, payload: any) {
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify(payload),
   });
-  return { status: r.status, body: await r.json() as any };
+  return { status: r.status, body: await r.json() };
 }
 
 test('canonical search returns ApiResponse with selected structural attributes', async (t) => {
@@ -90,7 +90,7 @@ test('readChapter returns full chapter Markdown through the canonical operation'
   const r = await fetch(
     `${base}/r/KnowledgeQueryApi__readChapter?doc=org-b/fee-doc&file=001-fee.md&@selection=doc,chapterFile,text`,
   );
-  const body = await r.json() as any;
+  const body = await r.json();
   assert.equal(body.status, 0);
   assert.deepEqual(Object.keys(body.data).sort(), ['chapterFile', 'doc', 'text']);
   assert.match(body.data.text, /01 JSON-CODE PICTURE S9\(9\)/);
@@ -98,7 +98,7 @@ test('readChapter returns full chapter Markdown through the canonical operation'
 
 test('legacy /search stays byte-compatible (no ApiResponse envelope)', async (t) => {
   const { base } = await fixture(t);
-  const body = await (await fetch(`${base}/search?q=JSON-CODE&limit=2`)).json() as any;
+  const body = await (await fetch(`${base}/search?q=JSON-CODE&limit=2`)).json();
   assert.equal(body.status, undefined);
   assert.ok(Array.isArray(body.results));
   assert.equal(typeof body.results[0].text_snippet, 'string');

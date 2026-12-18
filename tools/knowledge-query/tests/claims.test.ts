@@ -28,7 +28,7 @@ const PAGE = 13;
 
 function corpus(t: any, body: string): { root: string; docDir: string } {
   const root = mkdtempSync(path.join(tmpdir(), 'kqs-claims-'));
-  t.after(() => rmSync(root, { recursive: true, force: true }));
+  t.after(() => { rmSync(root, { recursive: true, force: true }); });
   const docDir = path.join(root, ...TARGET.split('/'));
   mkdirSync(path.join(docDir, 'conversion'), { recursive: true });
   writeFileSync(
@@ -136,7 +136,7 @@ void test('summary-sourced claims are rejected: summary.md, *-summary*, sidecar 
 
 void test('loadClaims: missing file is empty; duplicate keys fail fast; labelScore is derived', (t) => {
   const root = mkdtempSync(path.join(tmpdir(), 'kqs-claims-load-'));
-  t.after(() => rmSync(root, { recursive: true, force: true }));
+  t.after(() => { rmSync(root, { recursive: true, force: true }); });
   assert.deepEqual(loadClaims(root), []);
 
   const body = 'assessed per transaction on the provider side';
@@ -315,12 +315,12 @@ async function rpc(base: string, op: string, payload: any, token?: string) {
     },
     body: JSON.stringify(payload),
   });
-  return { status: r.status, body: (await r.json()) as any };
+  return { status: r.status, body: (await r.json()) };
 }
 
 void test('__claims projects with @selection and is library-scoped with the search scope', async (t) => {
   const root = mkdtempSync(path.join(tmpdir(), 'kqs-claims-rpc-'));
-  t.after(() => rmSync(root, { recursive: true, force: true }));
+  t.after(() => { rmSync(root, { recursive: true, force: true }); });
   const configPath = path.join(root, 'config.yaml');
   const registryPath = path.join(root, 'libraries.yaml');
   writeFileSync(
@@ -451,7 +451,7 @@ void test('lintClaims: every workitem has a stable kind from the declared set', 
 
 void test('KnowledgeWikiApi ops are library-scoped, selected and use nop error codes', async (t) => {
   const root = mkdtempSync(path.join(tmpdir(), 'kqs-wiki-rpc-'));
-  t.after(() => rmSync(root, { recursive: true, force: true }));
+  t.after(() => { rmSync(root, { recursive: true, force: true }); });
   const configPath = path.join(root, 'config.yaml');
   const registryPath = path.join(root, 'libraries.yaml');
   writeFileSync(configPath, [

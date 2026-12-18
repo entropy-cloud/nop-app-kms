@@ -268,7 +268,7 @@ void test('openReadOnly: a read handle keeps working while a writer commits', ()
 
 void test('/v1/traceability routes require the search scope (403 without it)', async (t) => {
   const root = mkdtempSync(path.join(tmpdir(), 'kqs-http-tracescope-'));
-  t.after(() => rmSync(root, { recursive: true, force: true }));
+  t.after(() => { rmSync(root, { recursive: true, force: true }); });
   const cfgPath = path.join(root, 'config.yaml');
   writeFileSync(
     cfgPath,
@@ -315,7 +315,7 @@ void test('openapi.json describes the /v1/traceability surface with resolvable r
   }
   // every local $ref resolves inside components/schemas
   const walk = (node: any): void => {
-    if (Array.isArray(node)) return node.forEach(walk);
+    if (Array.isArray(node)) { node.forEach(walk); return; }
     if (!node || typeof node !== 'object') return;
     if (typeof node.$ref === 'string') {
       assert.match(node.$ref, /^#\/components\/schemas\/(.+)$/);

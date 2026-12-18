@@ -85,7 +85,7 @@ export function stableJson(value: unknown): string {
     if (Array.isArray(v)) return v.map(norm);
     if (v && typeof v === 'object') {
       const out: Record<string, unknown> = {};
-      for (const key of Object.keys(v as Record<string, unknown>).sort())
+      for (const key of Object.keys(v).sort())
         out[key] = norm((v as Record<string, unknown>)[key]);
       return out;
     }

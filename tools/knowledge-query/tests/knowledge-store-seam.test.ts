@@ -33,7 +33,7 @@ import type { KnowledgeObjectInput, ObjectStatus } from '../src/knowledge-object
 // KnowledgeStore seam becomes a compile error.
 import type { KnowledgeObjectStore } from '../src/knowledge-objects.ts';
 const _storeImplementsKnowledgeStore = (store: KnowledgeObjectStore): KnowledgeStore => store;
-void _storeImplementsKnowledgeStore;
+_storeImplementsKnowledgeStore;
 
 function tmpDir(t: any, prefix: string): string {
   const dir = mkdtempSync(path.join(tmpdir(), prefix));

@@ -347,7 +347,7 @@ void test('naturally empty /v1/search results carry the honest_empty marker', as
 
 async function buildKoFixture(t: any) {
   const root = mkdtempSync(path.join(tmpdir(), 'kqs-v1trace-'));
-  t.after(() => rmSync(root, { recursive: true, force: true }));
+  t.after(() => { rmSync(root, { recursive: true, force: true }); });
   const cfgPath = path.join(root, 'config.yaml');
   writeFileSync(
     cfgPath,
@@ -404,7 +404,7 @@ const rpcPost = async (base: string, op: string, payload: any) => {
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify(payload),
   });
-  return { status: r.status, body: await r.json() as any };
+  return { status: r.status, body: await r.json() };
 };
 
 void test('GET /v1/traceability/requirement/{id} equals the canonical operation on the same store', async (t) => {

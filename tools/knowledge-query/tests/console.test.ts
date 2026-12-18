@@ -263,14 +263,14 @@ void test('/search kinds whitelist is the CHUNK_KINDS single source (audit P2-8)
 
 void test('registry feature keys are closed: features.wiki is typed, unknown keys rejected', (t) => {
   const root = mkdtempSync(path.join(tmpdir(), 'kqs-wiki-registry-'));
-  t.after(() => rmSync(root, { recursive: true, force: true }));
+  t.after(() => { rmSync(root, { recursive: true, force: true }); });
   const registryPath = path.join(root, 'libraries.yaml');
   const config = {
     corpus: root,
     index: { root: path.join(root, 'index-data') },
     libraries: registryPath,
   };
-  const write = (features: string) => writeFileSync(
+  const write = (features: string) => { writeFileSync(
     registryPath,
     [
       'version: 1',
@@ -285,7 +285,7 @@ void test('registry feature keys are closed: features.wiki is typed, unknown key
       '    index: { path: index-data/default/kb.sqlite }',
       features,
     ].join('\n'),
-  );
+  ); };
 
   write('    features: { wiki: true, entryCondition: published-after-human-ruling }');
   const enabled = loadRegistry(config, root);
@@ -298,7 +298,7 @@ void test('registry feature keys are closed: features.wiki is typed, unknown key
 
 void test('features.wiki plumbs through index: only published anchored pages are searchable as kind=wiki', async (t) => {
   const root = mkdtempSync(path.join(tmpdir(), 'kqs-wiki-index-'));
-  t.after(() => rmSync(root, { recursive: true, force: true }));
+  t.after(() => { rmSync(root, { recursive: true, force: true }); });
   const target = 'org-b/fee-doc';
   const doc = path.join(root, ...target.split('/'));
   const ch = path.join(doc, 'split', 'chapters');
@@ -399,7 +399,7 @@ void test('features.wiki plumbs through index: only published anchored pages are
   );
 
   // Same corpus, no opt-in: the index has no wiki chunks at all.
-  writeFileSync(registryPath, readFileSync(registryPath, 'utf8').replace(/^    features: .*$/m, ''));
+  writeFileSync(registryPath, readFileSync(registryPath, 'utf8').replace(/^ {4}features: .*$/m, ''));
   writeFileSync(cfgPath, readFileSync(cfgPath, 'utf8').replace('index-data', 'index-data-off'));
   assert.equal(await indexMain(['--root', root, '--config', cfgPath, '--json']), 0);
   const offState = await ServiceState.open({
@@ -408,7 +408,7 @@ void test('features.wiki plumbs through index: only published anchored pages are
     indexRoot: path.join(root, 'index-data-off'),
     log: () => {},
   });
-  t.after(() => offState.close());
+  t.after(() => { offState.close(); });
   assert.equal(
     (offState.store!.db.prepare("SELECT COUNT(*) n FROM chunks WHERE kind = 'wiki'").get() as { n: number }).n,
     0,
@@ -803,7 +803,7 @@ void test('page: light is the default theme and the toggle is wired', async () =
 
 void test('wiki read module: published only; draft, traversal and cross-library refusal', (t) => {
   const root = mkdtempSync(path.join(tmpdir(), 'kqs-wiki-read-'));
-  t.after(() => rmSync(root, { recursive: true, force: true }));
+  t.after(() => { rmSync(root, { recursive: true, force: true }); });
   const target = 'org-b/fee-doc';
   const wikiDir = path.join(root, 'wiki', ...target.split('/'));
   mkdirSync(path.join(wikiDir, 'pages'), { recursive: true });
@@ -812,7 +812,7 @@ void test('wiki read module: published only; draft, traversal and cross-library 
   writeFileSync(path.join(wikiDir, 'outside.md'), '# Outside\n');
   // symlink out of this library must not be followed (no cross-library read)
   const foreign = mkdtempSync(path.join(tmpdir(), 'kqs-wiki-foreign-'));
-  t.after(() => rmSync(foreign, { recursive: true, force: true }));
+  t.after(() => { rmSync(foreign, { recursive: true, force: true }); });
   writeFileSync(path.join(foreign, 'secret.md'), '# Foreign\n');
   symlinkSync(path.join(foreign, 'secret.md'), path.join(wikiDir, 'pages', 'linked.md'));
   writeFileSync(

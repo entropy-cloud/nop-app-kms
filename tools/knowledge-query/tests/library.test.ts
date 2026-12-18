@@ -57,13 +57,13 @@ async function rpc(base: string, op: string, payload: any) {
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify(payload),
   });
-  return { status: r.status, body: (await r.json()) as any };
+  return { status: r.status, body: (await r.json()) };
 }
 
 /** Single built-in library (no config.libraries key). */
 async function defaultFixture(t: any) {
   const root = mkdtempSync(path.join(tmpdir(), 'kqs-lib-default-'));
-  t.after(() => rmSync(root, { recursive: true, force: true }));
+  t.after(() => { rmSync(root, { recursive: true, force: true }); });
   writeDoc(path.join(root, 'corpus'), 'shared/doc', SHARED_CHAPTER, 'DEFAULT SUMMARY');
   const cfgPath = path.join(root, 'config.yaml');
   writeConfig(cfgPath, path.join(root, 'corpus'), path.join(root, 'index-data'));
@@ -78,7 +78,7 @@ async function defaultFixture(t: any) {
   });
   const server = await startHttpServer(state, { port: 0 });
   t.after(() => server.close());
-  t.after(() => state.close());
+  t.after(() => { state.close(); });
   const address = server.address() as any;
   return { base: `http://127.0.0.1:${address.port}` };
 }
@@ -86,7 +86,7 @@ async function defaultFixture(t: any) {
 /** Two isolated libraries plus one registered library with no index file. */
 async function registryFixture(t: any) {
   const root = mkdtempSync(path.join(tmpdir(), 'kqs-lib-registry-'));
-  t.after(() => rmSync(root, { recursive: true, force: true }));
+  t.after(() => { rmSync(root, { recursive: true, force: true }); });
   const corpusA = path.join(root, 'corpus-a');
   const corpusB = path.join(root, 'corpus-b');
   writeDoc(corpusA, 'shared/doc', SHARED_CHAPTER, 'LIB-A SUMMARY');
@@ -107,7 +107,7 @@ async function registryFixture(t: any) {
     [corpusA, 'CORPUS-A-MARKER'],
     [corpusB, 'CORPUS-B-MARKER'],
   ]) {
-    const file = path.join(corpus!, 'shared', 'doc', 'split', 'chapters', '001-fee.md');
+    const file = path.join(corpus, 'shared', 'doc', 'split', 'chapters', '001-fee.md');
     writeFileSync(file, `${readFileSync(file, 'utf8')}\n${marker}\n`);
   }
   const registryPath = path.join(root, 'libraries.yaml');
@@ -148,14 +148,14 @@ async function registryFixture(t: any) {
   const state = await ServiceState.open({ config, root, indexRoot: indexA, log: () => {} });
   const server = await startHttpServer(state, { port: 0 });
   t.after(() => server.close());
-  t.after(() => state.close());
+  t.after(() => { state.close(); });
   const address = server.address() as any;
   return { base: `http://127.0.0.1:${address.port}` };
 }
 
 test('registry module binds default paths, resolves args, and validates ids', (t) => {
   const dir = mkdtempSync(path.join(tmpdir(), 'kqs-lib-unit-'));
-  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  t.after(() => { rmSync(dir, { recursive: true, force: true }); });
   const config = { corpus: 'analyzed', index: { root: 'index-data' } };
   const reg = defaultRegistry(config, '/repo', '/pkg');
   assert.equal(reg.version, 1);
@@ -330,7 +330,7 @@ test('readChapter scopes the authoritative workdir to the selected library', asy
     const r = await fetch(
       `${base}/r/KnowledgeQueryApi__readChapter?doc=shared%2Fdoc&file=001-fee.md&library=${library}&@selection=doc,chapterFile,text`,
     );
-    return (await r.json()) as any;
+    return (await r.json());
   };
   const a = await get('lib-a');
   const b = await get('lib-b');

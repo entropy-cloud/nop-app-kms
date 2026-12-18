@@ -33,7 +33,7 @@ async function run(args: string[]): Promise<RunResult> {
 
 function tmpDir(t: any, prefix: string): string {
   const dir = mkdtempSync(path.join(tmpdir(), prefix));
-  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  t.after(() => { rmSync(dir, { recursive: true, force: true }); });
   return dir;
 }
 

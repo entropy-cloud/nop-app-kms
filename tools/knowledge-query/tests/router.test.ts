@@ -43,7 +43,7 @@ function eventLines(root: string, library: string): any[] {
 
 async function fixture(t: any) {
   const root = mkdtempSync(path.join(tmpdir(), 'kqs-router-'));
-  t.after(() => rmSync(root, { recursive: true, force: true }));
+  t.after(() => { rmSync(root, { recursive: true, force: true }); });
   const corpus = path.join(root, 'corpus');
   const doc = path.join(corpus, 'org-a', 'finance-doc');
   const chapters = path.join(doc, 'split', 'chapters');
@@ -136,7 +136,7 @@ async function fixture(t: any) {
   state.storeFor = ((id: string) => {
     calls.storeFor += 1;
     return rawStoreFor(id);
-  }) as typeof state.storeFor;
+  });
   return { base: `http://127.0.0.1:${addr!.port}`, root, state, calls };
 }
 
@@ -146,7 +146,7 @@ async function rpc(base: string, op: string, payload: any) {
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify(payload),
   });
-  return { status: r.status, body: (await r.json()) as any };
+  return { status: r.status, body: (await r.json()) };
 }
 
 test('deterministic router picks one winner with a clear token lead', () => {

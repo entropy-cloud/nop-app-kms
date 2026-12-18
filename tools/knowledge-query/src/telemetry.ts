@@ -183,7 +183,7 @@ export class TelemetryWriter {
       for (const line of text.split(/\r?\n/)) {
         if (!line.trim()) continue;
         try {
-          const row = JSON.parse(line) as any;
+          const row = JSON.parse(line);
           if (kind === 'events' && typeof row?.id === 'string') keys.add(row.id);
           else if (kind === 'cost') {
             const clean: TelemetryCost = {
@@ -289,7 +289,7 @@ export class TelemetryWriter {
       stage: String(input.stage ?? ''),
       event: String(input.event ?? ''),
       outcome: input.outcome === 'error' ? 'error' : 'ok',
-      detail: (input.detail ?? {}) as Record<string, unknown>,
+      detail: (input.detail ?? {}),
     };
     const clean = redactJson(row) as TelemetryEvent;
     this.append('events', clean, clean.id, JSON.stringify(clean).length + 1);

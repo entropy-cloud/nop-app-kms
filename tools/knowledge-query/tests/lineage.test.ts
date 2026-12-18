@@ -118,7 +118,7 @@ function fixture(t: any): string {
       '    index: { path: index-data/beta/kb.sqlite }',
     ].join('\n'),
   );
-  t.after(() => rmSync(root, { recursive: true, force: true }));
+  t.after(() => { rmSync(root, { recursive: true, force: true }); });
   return root;
 }
 
@@ -146,7 +146,7 @@ async function rpc(base: string, payload: any, token = 'lineage-search') {
     },
     body: JSON.stringify(payload),
   });
-  return { status: r.status, body: (await r.json()) as any };
+  return { status: r.status, body: (await r.json()) };
 }
 
 void test('__lineage claimKey selector resolves the pinned page span', async (t) => {

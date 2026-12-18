@@ -566,7 +566,7 @@ void test('shipped pack: nop-platform entries load bilingual with unique ids and
   resetGlossaryCache();
   const g = loadGlossary(SHIPPED_GLOSSARY);
   assert.ok(g, 'shipped glossary parses and loads non-null');
-  const nop = g!.terms.filter((t) => t.category === 'nop-platform');
+  const nop = g.terms.filter((t) => t.category === 'nop-platform');
   assert.deepEqual(
     nop.map((t) => t.id),
     ['nop-xdsl', 'nop-delta', 'nop-bizmodel', 'nop-flux', 'nop-xmeta', 'nop-orm', 'nop-vfs'],
@@ -577,7 +577,7 @@ void test('shipped pack: nop-platform entries load bilingual with unique ids and
     'every nop entry carries en + zh-Hans surfaces and variants',
   );
   const owner = new Map<string, string>();
-  for (const t of g!.terms) {
+  for (const t of g.terms) {
     for (const s of [t.en, t['zh-Hans'], ...(t.variants ?? [])]) {
       const key = normalizeKey(s);
       if (!key) continue;
@@ -619,9 +619,9 @@ void test('shipped pack: expandQuery adds FTS OR-branches and rerank terms on no
   const base = buildFtsQuery(q);
   const expanded = expandQuery(q, config);
   assert.ok(expanded.ftsMatch, 'hit query keeps a match');
-  assert.ok(expanded.ftsMatch!.startsWith(base.match!), 'the original branch is retained');
-  assert.ok(expanded.ftsMatch!.includes(' OR '), 'expansion branches were appended');
-  assert.ok(expanded.ftsMatch!.includes('"xmeta.xml"'), 'the raw-token variant joins the match');
+  assert.ok(expanded.ftsMatch.startsWith(base.match!), 'the original branch is retained');
+  assert.ok(expanded.ftsMatch.includes(' OR '), 'expansion branches were appended');
+  assert.ok(expanded.ftsMatch.includes('"xmeta.xml"'), 'the raw-token variant joins the match');
   assert.ok(
     config.domain.glossary['use-for'].includes('rerank-feature'),
     'shipped config feeds the rerank feature',

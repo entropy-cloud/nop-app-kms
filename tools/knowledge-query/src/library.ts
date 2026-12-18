@@ -271,7 +271,7 @@ export function checkVisibility(
   identity: RequestIdentity | null = null,
   scopes: readonly string[] = [],
 ): AccessVerdict {
-  void operation;
+  operation;
   const lib = findLibrary(registry, String(libraryId ?? ''));
   if (!lib) return 'deny';
   const configured = lib.access.default;
@@ -281,7 +281,7 @@ export function checkVisibility(
   const departments = new Set(
     [
       identity?.department,
-      ...(Array.isArray(identity?.departments) ? identity!.departments! : []),
+      ...(Array.isArray(identity?.departments) ? identity.departments : []),
     ]
       .filter((d): d is string => typeof d === 'string' && d.length > 0)
       .map(String),

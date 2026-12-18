@@ -3831,8 +3831,8 @@ function serveTraceabilityRequirementAdapter(state: any, id: string, res: any): 
     return;
   }
   traceabilityRequirementData(state, id.trim()).then(
-    (data) => send(res, 200, { usage: USAGE.traceability, ...data }),
-    (e) => sendTraceabilityV1Error(res, e),
+    (data) => { send(res, 200, { usage: USAGE.traceability, ...data }); },
+    (e) => { sendTraceabilityV1Error(res, e); },
   );
 }
 
@@ -3840,8 +3840,8 @@ function serveTraceabilityGapsAdapter(state: any, params: URLSearchParams, res: 
   try {
     const kind = validateGapKind(params.get('kind'));
     traceabilityGapsData(state, kind).then(
-      (data) => send(res, 200, { usage: USAGE.traceability, ...data }),
-      (e) => sendTraceabilityV1Error(res, e),
+      (data) => { send(res, 200, { usage: USAGE.traceability, ...data }); },
+      (e) => { sendTraceabilityV1Error(res, e); },
     );
   } catch (e) {
     sendTraceabilityV1Error(res, e);

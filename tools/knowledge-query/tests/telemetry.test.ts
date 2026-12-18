@@ -39,7 +39,7 @@ const eventLines = (dir: string): any[] =>
 
 async function fixture(t: any, extraServer: string[] = []) {
   const root = mkdtempSync(path.join(tmpdir(), 'kqs-telemetry-'));
-  t.after(() => rmSync(root, { recursive: true, force: true }));
+  t.after(() => { rmSync(root, { recursive: true, force: true }); });
   const doc = path.join(root, 'org-b', 'fee-doc');
   const chapters = path.join(doc, 'split', 'chapters');
   mkdirSync(chapters, { recursive: true });
@@ -97,7 +97,7 @@ async function rpc(base: string, op: string, payload: any, token?: string) {
     },
     body: JSON.stringify(payload),
   });
-  return { status: r.status, body: (await r.json()) as any };
+  return { status: r.status, body: (await r.json()) };
 }
 
 const baseEvent = {
@@ -137,7 +137,7 @@ test('redactJson drops secret-like keys at any depth and closes detail to allowl
 
 test('event replay is idempotent across two writer instances and after rotation', (t) => {
   const root = mkdtempSync(path.join(tmpdir(), 'kqs-idem-'));
-  t.after(() => rmSync(root, { recursive: true, force: true }));
+  t.after(() => { rmSync(root, { recursive: true, force: true }); });
   const w1 = new TelemetryWriter('default', { root, maxFileBytes: 50 });
   const sample = { ...baseEvent, traceId: 'trace-a', spanId: 'span-a' };
   const id = w1.appendEvent(sample);
@@ -157,7 +157,7 @@ test('event replay is idempotent across two writer instances and after rotation'
 
 test('day rotation uses the first record day as a deterministic suffix', (t) => {
   const root = mkdtempSync(path.join(tmpdir(), 'kqs-rotate-day-'));
-  t.after(() => rmSync(root, { recursive: true, force: true }));
+  t.after(() => { rmSync(root, { recursive: true, force: true }); });
   const day1 = new TelemetryWriter('default', {
     root,
     now: () => new Date('2026-11-26T12:00:00.000Z'),
@@ -179,7 +179,7 @@ test('day rotation uses the first record day as a deterministic suffix', (t) => 
 
 test('size rotation is deterministic and the retention cap keeps the newest files', (t) => {
   const root = mkdtempSync(path.join(tmpdir(), 'kqs-rotate-size-'));
-  t.after(() => rmSync(root, { recursive: true, force: true }));
+  t.after(() => { rmSync(root, { recursive: true, force: true }); });
   const writer = new TelemetryWriter('default', {
     root,
     maxFileBytes: 260,
@@ -212,7 +212,7 @@ function writerSchemaIsExact(dir: string): boolean {
 
 test('concurrent appends keep one atomic line per event', async (t) => {
   const root = mkdtempSync(path.join(tmpdir(), 'kqs-append-'));
-  t.after(() => rmSync(root, { recursive: true, force: true }));
+  t.after(() => { rmSync(root, { recursive: true, force: true }); });
   const a = new TelemetryWriter('default', { root });
   const b = new TelemetryWriter('default', { root });
   const jobs = Array.from({ length: 30 }, (_, i) => {
@@ -282,7 +282,7 @@ test('seeded document quote and secret-like detail key never reach disk or __eve
     ...baseEvent,
     traceId: 'seed-trace',
     spanId: 'seed-span',
-    detail: { quote, token: 'super-secret-token', code: 'ok', count: 7 } as any,
+    detail: { quote, token: 'super-secret-token', code: 'ok', count: 7 },
   });
   const dir = path.join(telemetryRoot, 'default');
   const disk = EVENT_FILES(dir)
@@ -372,7 +372,7 @@ test('__events @selection projects records and unknown fields hard-fail', async 
 
 test('missing telemetry directory returns an empty ledger, and config validates telemetry.root', async (t) => {
   const root = mkdtempSync(path.join(tmpdir(), 'kqs-empty-'));
-  t.after(() => rmSync(root, { recursive: true, force: true }));
+  t.after(() => { rmSync(root, { recursive: true, force: true }); });
   const writer = new TelemetryWriter('default', { root: path.join(root, 'absent') });
   assert.deepEqual(writer.read('events'), { records: [], total: 0 });
   assert.deepEqual(writer.read('cost'), { records: [], total: 0 });

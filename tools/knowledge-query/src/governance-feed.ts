@@ -296,7 +296,7 @@ Exit codes: 0 clean capture or merge-window skip; 1 usage error; 2 capture error
 (nonzero plan-status exit or unparseable JSON — an honest error object is still minted).`;
 
 export async function main(argv: string[]): Promise<number> {
-  // eslint-disable-line @typescript-eslint/require-await -- CLI signature parity with governance-cli.ts/ingest-lifecycle.ts (runMain expects a promise)
+   
   const args = parseArgs(argv);
   if (args.help) {
     // eslint-disable-next-line no-console -- CLI stdout envelope (parity: ingest-lifecycle.ts)

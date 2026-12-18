@@ -125,10 +125,10 @@ void test('collector emits module nodes, module-dep/delta-override edges, and pa
   // resources carry dslKind/moduleId/deltaLayer and the labeled granularity
   const deltaRow = byId.get('nop-resource:nop/auth/_delta/cus/LoginAction.view.xml');
   assert.ok(deltaRow);
-  assert.equal(deltaRow!.dslKind, 'view');
-  assert.equal(deltaRow!.moduleId, 'nop/auth');
-  assert.equal(deltaRow!.deltaLayer, 'cus');
-  assert.equal(deltaRow!.granularity, 'path-list');
+  assert.equal(deltaRow.dslKind, 'view');
+  assert.equal(deltaRow.moduleId, 'nop/auth');
+  assert.equal(deltaRow.deltaLayer, 'cus');
+  assert.equal(deltaRow.granularity, 'path-list');
   const ormRow = byId.get('nop-resource:nop/core/User.orm.xml');
   assert.equal(ormRow!.dslKind, 'orm');
   assert.equal(ormRow!.deltaLayer, null);
