@@ -69,6 +69,12 @@ export interface AnchorResolution {
   confidence: 'exact' | 'heuristic';
   /** present only when a live seam resolved the symbol */
   symbolPath?: string;
+  /**
+   * present ONLY when the live seam lookup returned a hit — the observed code-graph
+   * fingerprint value at query time (WI15 provenance passthrough, design §7 risk 4).
+   * Never set in absent mode: no live resolver, no value.
+   */
+  graphFingerprint?: string;
   /** truthful reason; required for 'unresolved', explains 'stale'/'degraded' */
   /** truthful reason; names the absent surface for 'unresolved'/'stale'/'degraded' */
   reason: string;
@@ -137,6 +143,7 @@ async function resolveNopCodeAnchor(anchor: ObjectAnchor, resolver: NopCodeResol
       fingerprintState: 'absent',
       confidence: 'heuristic',
       symbolPath: hit.path,
+      graphFingerprint: hit.graphFingerprint,
       reason: 'anchor carries no stored graphFingerprint to compare against the live graph',
     };
   }
@@ -147,6 +154,7 @@ async function resolveNopCodeAnchor(anchor: ObjectAnchor, resolver: NopCodeResol
       fingerprintState: 'stale',
       confidence: 'exact',
       symbolPath: hit.path,
+      graphFingerprint: hit.graphFingerprint,
       reason: `graphFingerprint mismatch: anchor ${anchor.graphFingerprint.slice(0, 12)}… vs live ${hit.graphFingerprint.slice(0, 12)}… (stale anchor, design §2.3)`,
     };
   }
@@ -156,6 +164,7 @@ async function resolveNopCodeAnchor(anchor: ObjectAnchor, resolver: NopCodeResol
     fingerprintState: 'matched',
     confidence: 'exact',
     symbolPath: hit.path,
+    graphFingerprint: hit.graphFingerprint,
     reason: `graphFingerprint matched: ${hit.graphFingerprint.slice(0, 12)}…`,
   };
 }

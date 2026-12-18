@@ -414,6 +414,49 @@ and its registered baseline, live 95 direct `.db.prepare`/`.db.exec` sites outsi
 The seam baseline is the non-regression gate: growth beyond the registered count requires an
 explicit `check:store-seam:update -- --reason "<decision>"` re-registration.
 
+## Unified Graph Query Surface (WI15)
+
+The unified query surface joins two authorities through anchor refs ONLY: the KMS object graph
+(knowledge authority, `tools/knowledge-query/src/graph.ts`) and the nop-code graph (code
+authority, external nop-entropy deep-analysis WI8/WI10), joined through anchor refs resolved by
+`tools/knowledge-query/src/codeAnchor.ts` at the named `NopCodeResolver` seam. The two graphs
+are never physically merged into one table or store; each keeps its own authority and its own
+fingerprint (design §6). The composition surface is
+`tools/knowledge-query/src/unified-graph.ts` (`unifiedGraphQuery`): input is a ko id plus the
+seams (`objectStore`, an optional injected `NopCodeResolver`) and an optional KMS `LoadedGraph`
+with a target node id; the module composes existing exports and duplicates no resolution or
+graph-walk logic. The envelope:
+
+- **`kmsGraph`** — the KMS-side graph result as produced by the existing `graph.ts` neighbor
+  surface (`node`/`nodes`/`edges`/`truncated`), unchanged; null when no graph is supplied or
+  the target node is missing, in which case a `graph-node-miss` gap explains why — never a
+  fabricated subgraph.
+- **`anchors`** — per-anchor resolution status and `fingerprintState` from `codeAnchor.ts`,
+  plus per-result fingerprint provenance (design §7 risk 4): every resolution carries
+  `provenance.fingerprintState` always, and `provenance.graphFingerprint` ONLY when a live
+  resolver produced that value at query time.
+- **`codeGraph`** — code-graph-side results (`symbolPath`, live `graphFingerprint`, and for a
+  stale mismatch both the stored and live values) present ONLY when an injected resolver
+  produced them; absent mode contributes no code-graph segment.
+- **`fingerprintProvenance`** — envelope-level provenance: `fingerprintState` always; the
+  fingerprint value only when live matched resolutions observed one identical value. No code
+  path reports `matched` — or any fingerprint value — without a live resolver behind the seam
+  (design §7 risk 4; `docs/design/nop-kms-bizmodel-mapping.md` §8).
+- **`gaps`** — the honest channel: unresolved anchors, `degraded-anchor` as a typed gap never
+  an error (mapping doc §8), the absent-mode `ABSENT_RESOLVER_REASON`, and KMS graph misses;
+  nothing is swallowed or converted to an error.
+- **`degraded`** — machine-readable degradation tags (`code-graph-absent` in the shipped
+  default), mirroring the WI6 deepsearch node.
+
+The shipped default is degraded absent mode: with `resolver` unset or null the envelope reports
+`fingerprintState: 'absent'`, carries no fingerprint values and no code-graph segment, and
+routes the missing surface through the truthful `ABSENT_RESOLVER_REASON` in the gaps channel —
+a typed result, never an error. There is no stub, fake, or auto-configured resolver anywhere in
+the shipped path. Reopen trigger: when the external nop-entropy WI8 symbol query surface and/or
+WI10 `getGraphFingerprint` land, the live client plugs into the existing `NopCodeResolver` seam
+and `matched`/`stale` activate without reshaping this contract; the unified surface stays an
+internal typed module until then (canonical `/r/` exposure is successor scope).
+
 ## Query Pipeline
 
 A query is executed as an ordered pipeline of replaceable stages:
