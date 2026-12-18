@@ -6,9 +6,70 @@
 
 import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
+import type { DatabaseSync } from 'node:sqlite';
 import type { ChunkInput } from './types.ts';
 
 const ROWS_PER_CHUNK = 50;
+
+// ---- knowledge-object tables (WI1, design §2.1/§2.3/§2.4) -------------------
+//
+// The typed KnowledgeObject envelope lives in its own tables, separate from the
+// disposable chunks FTS projection: a corpus rebuild rebuilds chunks, never objects.
+// One envelope table (not per-type tables — type is a value, per design §2.1); links and
+// anchors are normalized into their own tables with indexes so WI3/WI8 can query by
+// link target and anchor ref without scanning JSON blobs. Lifecycle status is write-time
+// data here; transition governance is WI3. Schema versioning follows the store.ts style:
+// a meta table + CREATE TABLE IF NOT EXISTS (fresh tables, no data migration — rollback
+// is drop-tables + remove the module).
+export const KNOWLEDGE_OBJECT_SCHEMA = `
+CREATE TABLE IF NOT EXISTS knowledge_objects (
+  id TEXT PRIMARY KEY,
+  type TEXT NOT NULL,
+  title TEXT NOT NULL,
+  status TEXT NOT NULL,
+  provenance TEXT NOT NULL,
+  body_hash TEXT NOT NULL,
+  anchors TEXT NOT NULL,
+  links TEXT NOT NULL,
+  unresolved_links TEXT NOT NULL,
+  created_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_knowledge_objects_type ON knowledge_objects(type);
+CREATE INDEX IF NOT EXISTS idx_knowledge_objects_status ON knowledge_objects(status);
+
+CREATE TABLE IF NOT EXISTS knowledge_object_links (
+  from_id TEXT NOT NULL REFERENCES knowledge_objects(id) ON DELETE CASCADE,
+  link_type TEXT NOT NULL,
+  to_ref TEXT NOT NULL,
+  resolved INTEGER NOT NULL,
+  evidence_hash TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_knowledge_object_links_to ON knowledge_object_links(to_ref);
+
+CREATE TABLE IF NOT EXISTS knowledge_object_anchors (
+  object_id TEXT NOT NULL REFERENCES knowledge_objects(id) ON DELETE CASCADE,
+  kind TEXT NOT NULL,
+  ref TEXT NOT NULL,
+  graph_fingerprint TEXT,
+  confidence TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_knowledge_object_anchors_ref ON knowledge_object_anchors(ref);
+
+CREATE TABLE IF NOT EXISTS knowledge_object_meta (
+  key TEXT PRIMARY KEY,
+  value TEXT
+);
+`;
+
+export const KNOWLEDGE_OBJECT_SCHEMA_VERSION = '1';
+
+/** Idempotent: safe to run on every open; never migrates or drops existing rows. */
+export function ensureKnowledgeObjectTables(db: DatabaseSync): void {
+  db.exec(KNOWLEDGE_OBJECT_SCHEMA);
+  db.prepare(
+    'INSERT INTO knowledge_object_meta(key, value) VALUES (?, ?) ON CONFLICT(key) DO NOTHING',
+  ).run('schema_version', KNOWLEDGE_OBJECT_SCHEMA_VERSION);
+}
 
 export interface TableDoc {
   target: string;

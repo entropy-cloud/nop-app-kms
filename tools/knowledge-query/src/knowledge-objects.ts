@@ -1,0 +1,460 @@
+// src/knowledge-objects.ts — typed KnowledgeObject envelope, persistence, and index
+// integration (WI1; contract: docs/design/nop-platform-knowledge-governance-design.md
+// §2.1 envelope, §2.3 anchors, §2.4 typed links).
+//
+// Decisions recorded here (plan Phase 1 Decision items):
+//
+// 1. Object id derivation — `ko_` + 32-hex sha256 over a canonical identity string
+//    `ko-v1|<type>|<title>|<sourcePath>|<producer>|<contentHash>|<bodyHash>`. Alternatives:
+//    hashing the full envelope including status/links/anchors was rejected — lifecycle
+//    status (WI3) and graph enrichment (links/anchors) would then mint a new object on
+//    every transition instead of updating the existing one; full 64-hex was rejected as
+//    oversized for a reference key printed in every link target; 16-hex (the repo's
+//    sha256Short) was rejected because short change-detection hashes must never become
+//    reference keys (DocsGPT lesson recorded in store.ts) — 128 bits is the collision
+//    floor we accept for a printed key.
+// 2. Table names — knowledge_objects / knowledge_object_links / knowledge_object_anchors
+//    (+ knowledge_object_meta), DDL owned by src/tables.ts. Alternatives: per-type tables
+//    (rejected — §2.1 mandates one envelope; type is a filtered value) and storing objects
+//    only as blobs + a manifest (rejected — WI3/WI8 need indexed link/anchor lookups).
+// 3. Blob layout — shared `blobs/<2-hex>/<sha256>` tree, decided in src/blobs.ts.
+//
+// Honest-envelope rule: a link to a ko id that does not exist (or to the object itself) is
+// stored on the object in `unresolvedLinks` and in the links table with resolved=0 — it is
+// never silently dropped and never a hard write error; missing links are query results,
+// not failures (design §2.4). Malformed input (unknown type/status/link type, unknown
+// anchor kind or URI scheme, missing provenance) is still a rejected write.
+//
+// Chunk-adapter Decision (plan Phase 2, per review note): object text enters the FTS
+// projection through the dedicated adapter `objectChunk()` in THIS module, not through
+// src/chunk.ts. chunk.ts is the PDF chapter chunker (outline-driven splitting, image
+// sub-chunks); an object is one atomic text row, so the chapter-splitting machinery is
+// dead weight here. The adapter emits one synthetic doc per object under the target
+// `ko/<type>/<id>` — `type` becomes a filter dimension for free via the existing
+// whitelisted `org`/`system` filter fields (org='ko', system=<type>), so no chunks schema
+// change and no PDF-path behavior change.
+
+import { mkdirSync } from 'node:fs';
+import path from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
+import { BlobStore, sha256Hex } from './blobs.ts';
+import { ensureKnowledgeObjectTables } from './tables.ts';
+import type { ChunkInput } from './types.ts';
+
+export const KNOWLEDGE_OBJECT_TYPES = [
+  'requirement',
+  'design',
+  'plan',
+  'workitem',
+  'test-result',
+  'analysis-finding',
+  'decision',
+  'governance-state',
+] as const;
+
+export const KNOWLEDGE_OBJECT_STATUSES = ['draft', 'accepted', 'superseded', 'deprecated'] as const;
+
+export const TYPED_LINK_TYPES = [
+  'derived-from',
+  'implements',
+  'verifies',
+  'supersedes',
+  'affects',
+  'cites',
+] as const;
+
+export const KNOWLEDGE_ANCHOR_KINDS = ['code-symbol', 'resource-path', 'biz-method', 'orm-field'] as const;
+
+export const KNOWLEDGE_ANCHOR_CONFIDENCE = ['exact', 'heuristic'] as const;
+
+export type ObjectType = (typeof KNOWLEDGE_OBJECT_TYPES)[number];
+export type ObjectStatus = (typeof KNOWLEDGE_OBJECT_STATUSES)[number];
+export type TypedLinkType = (typeof TYPED_LINK_TYPES)[number];
+export type AnchorKind = (typeof KNOWLEDGE_ANCHOR_KINDS)[number];
+export type AnchorConfidence = (typeof KNOWLEDGE_ANCHOR_CONFIDENCE)[number];
+
+export interface ObjectProvenance {
+  /** where the source artifact lives (path or URI, kept verbatim) */
+  sourcePath: string;
+  /** sha256 of the source artifact at capture time */
+  contentHash: string;
+  /** ISO-8601 capture timestamp */
+  capturedAt: string;
+  /** producer identifier (adapter/service/human role, WI2 fills this in) */
+  producer: string;
+}
+
+export interface ObjectAnchor {
+  kind: AnchorKind;
+  /** `nop-code:<symbolId>` | `vfs:<path>` (design §2.3); resolution is WI6/WI7 */
+  ref: string;
+  /** three-state fingerprint field; absent = fingerprint source not ready (design §2.3) */
+  graphFingerprint?: string;
+  confidence: AnchorConfidence;
+}
+
+export interface ResolvedLink {
+  type: TypedLinkType;
+  /** a ko id or a well-formed anchor ref (design §2.4) */
+  to: string;
+  /** optional evidence blob reference (sha256 into the blob store) */
+  evidence?: string;
+  /** true only when `to` resolved to an existing ko id at write time */
+  resolved: boolean;
+}
+
+/** An honest-envelope record: the link was kept, but its target could not be resolved. */
+export interface UnresolvedLink {
+  type: TypedLinkType;
+  to: string;
+  reason: 'target-not-found' | 'self-link';
+}
+
+export interface KnowledgeObjectInput {
+  type: ObjectType;
+  title: string;
+  status: ObjectStatus;
+  provenance: ObjectProvenance;
+  /** raw body text; stored content-addressed in the blob store */
+  body: string;
+  anchors?: ObjectAnchor[];
+  links?: { type: TypedLinkType; to: string; evidence?: string }[];
+}
+
+export interface KnowledgeObject extends KnowledgeObjectInput {
+  id: string;
+  provenance: ObjectProvenance;
+  body: string;
+  /** sha256 of the body bytes (the blob reference) */
+  bodyHash: string;
+  anchors: ObjectAnchor[];
+  links: ResolvedLink[];
+  unresolvedLinks: UnresolvedLink[];
+}
+
+// ---- validation ---------------------------------------------------------------
+
+const ANCHOR_REF_SCHEME = /^(nop-code|vfs):.+/;
+
+/** A link/anchor target is well-formed when it carries a known scheme prefix. */
+export function isWellFormedAnchorRef(ref: string): boolean {
+  return typeof ref === 'string' && ANCHOR_REF_SCHEME.test(ref);
+}
+
+export function isKoId(ref: string): boolean {
+  return typeof ref === 'string' && /^ko_[0-9a-f]{32}$/.test(ref);
+}
+
+function requireString(value: unknown, field: string): string {
+  if (typeof value !== 'string' || value.trim() === '')
+    throw new Error(`invalid knowledge object: ${field} must be a non-empty string`);
+  return value;
+}
+
+/** Canonical identity string behind the content-addressed ko id (see header, item 1). */
+export function canonicalIdentity(input: KnowledgeObjectInput, bodyHash: string): string {
+  return [
+    'ko-v1',
+    input.type,
+    input.title,
+    input.provenance.sourcePath,
+    input.provenance.producer,
+    input.provenance.contentHash,
+    bodyHash,
+  ].join('|');
+}
+
+export function deriveObjectId(input: KnowledgeObjectInput, bodyHash: string): string {
+  return `ko_${sha256Hex(canonicalIdentity(input, bodyHash)).slice(0, 32)}`;
+}
+
+function validateInput(input: KnowledgeObjectInput): void {
+  if (!KNOWLEDGE_OBJECT_TYPES.includes(input.type))
+    throw new Error(
+      `invalid knowledge object: unknown type '${input.type}' (expected one of ${KNOWLEDGE_OBJECT_TYPES.join(', ')})`,
+    );
+  if (!KNOWLEDGE_OBJECT_STATUSES.includes(input.status))
+    throw new Error(
+      `invalid knowledge object: unknown status '${input.status}' (expected one of ${KNOWLEDGE_OBJECT_STATUSES.join(', ')})`,
+    );
+  requireString(input.title, 'title');
+  requireString(input.body, 'body');
+  const prov = input.provenance;
+  // runtime guard over untrusted input: the static type says provenance is always an
+  // object, but callers may pass hand-built payloads that never went through TypeScript
+  // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition
+  if (!prov || typeof prov !== 'object')
+    throw new Error('invalid knowledge object: provenance is required');
+  requireString(prov.sourcePath, 'provenance.sourcePath');
+  requireString(prov.contentHash, 'provenance.contentHash');
+  requireString(prov.capturedAt, 'provenance.capturedAt');
+  requireString(prov.producer, 'provenance.producer');
+  for (const anchor of input.anchors ?? []) {
+    if (!KNOWLEDGE_ANCHOR_KINDS.includes(anchor.kind))
+      throw new Error(
+        `invalid knowledge object: unknown anchor kind '${anchor.kind}' (expected one of ${KNOWLEDGE_ANCHOR_KINDS.join(', ')})`,
+      );
+    if (!isWellFormedAnchorRef(anchor.ref))
+      throw new Error(
+        `invalid knowledge object: anchor ref '${anchor.ref}' must be nop-code:<symbolId> or vfs:<path>`,
+      );
+    if (!KNOWLEDGE_ANCHOR_CONFIDENCE.includes(anchor.confidence))
+      throw new Error(
+        `invalid knowledge object: anchor confidence must be exact or heuristic (got '${anchor.confidence}')`,
+      );
+    if (anchor.graphFingerprint !== undefined && typeof anchor.graphFingerprint !== 'string')
+      throw new Error('invalid knowledge object: anchor graphFingerprint must be a string');
+  }
+  for (const link of input.links ?? []) {
+    if (!TYPED_LINK_TYPES.includes(link.type))
+      throw new Error(
+        `invalid knowledge object: unknown link type '${link.type}' (expected one of ${TYPED_LINK_TYPES.join(', ')})`,
+      );
+    if (typeof link.to !== 'string' || link.to === '')
+      throw new Error('invalid knowledge object: link target must be a non-empty string');
+    if (isKoId(link.to)) continue; // existence checked against the table at write time
+    if (!isWellFormedAnchorRef(link.to))
+      throw new Error(
+        `invalid knowledge object: link target '${link.to}' must be a ko_ id or a nop-code:/vfs: anchor ref`,
+      );
+    if (link.evidence !== undefined && typeof link.evidence !== 'string')
+      throw new Error('invalid knowledge object: link evidence must be a sha256 string');
+  }
+}
+
+// ---- store --------------------------------------------------------------------
+
+interface ObjectRow {
+  id: string;
+  type: ObjectType;
+  title: string;
+  status: ObjectStatus;
+  provenance: string;
+  body_hash: string;
+  anchors: string;
+  links: string;
+  unresolved_links: string;
+}
+
+export interface PutObjectResult {
+  object: KnowledgeObject;
+  /** false when an object with the identical content-addressed id already existed */
+  created: boolean;
+}
+
+export interface ObjectListFilter {
+  type?: ObjectType;
+  status?: ObjectStatus;
+  /** objects whose links point at this ko id / anchor ref (resolved or not) */
+  linkTarget?: string;
+}
+
+export class KnowledgeObjectStore {
+  readonly db: DatabaseSync;
+  readonly blobs: BlobStore;
+
+  constructor(dbPath: string, blobRoot: string) {
+    mkdirSync(path.dirname(dbPath), { recursive: true });
+    mkdirSync(blobRoot, { recursive: true });
+    this.blobs = new BlobStore(blobRoot);
+    this.db = new DatabaseSync(dbPath);
+    ensureKnowledgeObjectTables(this.db);
+  }
+
+  put(input: KnowledgeObjectInput): PutObjectResult {
+    validateInput(input);
+    const bodyHash = sha256Hex(input.body);
+    const id = deriveObjectId(input, bodyHash);
+    const anchors = input.anchors ?? [];
+    const resolved: ResolvedLink[] = [];
+    const unresolved: UnresolvedLink[] = [];
+    for (const link of input.links ?? []) {
+      const common = { type: link.type, to: link.to, evidence: link.evidence };
+      if (link.to === id) {
+        unresolved.push({ type: link.type, to: link.to, reason: 'self-link' });
+        resolved.push({ ...common, resolved: false });
+        continue;
+      }
+      if (isKoId(link.to) && !this.has(link.to)) {
+        unresolved.push({ type: link.type, to: link.to, reason: 'target-not-found' });
+        resolved.push({ ...common, resolved: false });
+        continue;
+      }
+      resolved.push({ ...common, resolved: true });
+    }
+    const object: KnowledgeObject = {
+      ...input,
+      id,
+      bodyHash,
+      anchors,
+      links: resolved,
+      unresolvedLinks: unresolved,
+    };
+    const existing = this.get(id);
+    if (existing) return { object: existing, created: false };
+    const blob = this.blobs.put(input.body);
+    if (blob.hash !== bodyHash) throw new Error(`blob store hash mismatch for ${id}`);
+    this.db.exec('BEGIN');
+    try {
+      this.db
+        .prepare(
+          `INSERT INTO knowledge_objects(id, type, title, status, provenance, body_hash,
+             anchors, links, unresolved_links, created_at) VALUES (?,?,?,?,?,?,?,?,?,?)`,
+        )
+        .run(
+          id,
+          input.type,
+          input.title,
+          input.status,
+          JSON.stringify(input.provenance),
+          bodyHash,
+          JSON.stringify(anchors),
+          JSON.stringify(resolved),
+          JSON.stringify(unresolved),
+          Date.now(),
+        );
+      const linkStmt = this.db.prepare(
+        'INSERT INTO knowledge_object_links(from_id, link_type, to_ref, resolved, evidence_hash) VALUES (?,?,?,?,?)',
+      );
+      for (const link of resolved)
+        linkStmt.run(id, link.type, link.to, link.resolved ? 1 : 0, link.evidence ?? null);
+      const anchorStmt = this.db.prepare(
+        'INSERT INTO knowledge_object_anchors(object_id, kind, ref, graph_fingerprint, confidence) VALUES (?,?,?,?,?)',
+      );
+      for (const anchor of anchors)
+        anchorStmt.run(
+          id,
+          anchor.kind,
+          anchor.ref,
+          anchor.graphFingerprint ?? null,
+          anchor.confidence,
+        );
+      this.db.exec('COMMIT');
+    } catch (e) {
+      try {
+        this.db.exec('ROLLBACK');
+      } catch {
+        /* keep the original error */
+      }
+      throw e;
+    }
+    return { object, created: true };
+  }
+
+  has(id: string): boolean {
+    return this.db.prepare('SELECT 1 FROM knowledge_objects WHERE id = ?').get(id) != null;
+  }
+
+  get(id: string): KnowledgeObject | null {
+    const row = this.db
+      .prepare('SELECT * FROM knowledge_objects WHERE id = ?')
+      .get(id) as unknown as ObjectRow | undefined;
+    if (!row) return null;
+    return rowToObject(row, this.blobs);
+  }
+
+  list(filter: ObjectListFilter = {}): KnowledgeObject[] {
+    if (filter.linkTarget !== undefined) {
+      requireString(filter.linkTarget, 'filter.linkTarget');
+      const rows = this.db
+        .prepare(
+          `SELECT o.* FROM knowledge_objects o
+           JOIN knowledge_object_links l ON l.from_id = o.id
+           WHERE l.to_ref = ? ORDER BY o.id`,
+        )
+        .all(filter.linkTarget) as unknown as ObjectRow[];
+      const seen = new Set<string>();
+      const out: KnowledgeObject[] = [];
+      for (const row of rows) {
+        if (seen.has(row.id)) continue;
+        seen.add(row.id);
+        out.push(rowToObject(row, this.blobs));
+      }
+      return out;
+    }
+    const where: string[] = [];
+    const params: string[] = [];
+    if (filter.type !== undefined) {
+      where.push('type = ?');
+      params.push(filter.type);
+    }
+    if (filter.status !== undefined) {
+      where.push('status = ?');
+      params.push(filter.status);
+    }
+    const sql = `SELECT * FROM knowledge_objects${where.length ? ` WHERE ${where.join(' AND ')}` : ''} ORDER BY id`;
+    return (this.db.prepare(sql).all(...params) as unknown as ObjectRow[]).map((row) =>
+      rowToObject(row, this.blobs),
+    );
+  }
+
+  count(): number {
+    return (this.db.prepare('SELECT COUNT(*) AS n FROM knowledge_objects').get() as { n: number })
+      .n;
+  }
+
+  close(): void {
+    this.db.close();
+  }
+}
+
+function rowToObject(row: ObjectRow, blobs: BlobStore): KnowledgeObject {
+  const body = blobs.getText(row.body_hash);
+  if (body === null)
+    throw new Error(`knowledge object ${row.id}: body blob ${row.body_hash} is missing`);
+  return {
+    id: row.id,
+    type: row.type,
+    title: row.title,
+    status: row.status,
+    provenance: JSON.parse(row.provenance),
+    body,
+    bodyHash: row.body_hash,
+    anchors: JSON.parse(row.anchors),
+    links: JSON.parse(row.links),
+    unresolvedLinks: JSON.parse(row.unresolved_links),
+  };
+}
+
+// ---- index integration (Phase 2) ----------------------------------------------
+
+/** Logical FTS doc target for one object: `ko/<type>/<id>` encodes `type` as a filter
+ *  dimension via the existing org/system filter fields. Pure function, also used by
+ *  callers that need the target for dropDoc-style maintenance. */
+export function objectDocTarget(obj: Pick<KnowledgeObject, 'type' | 'id'>): string {
+  return `ko/${obj.type}/${obj.id}`;
+}
+
+/** Chunk-adapter Decision (see header): one object = one synthetic text chunk. Title and
+ *  body text are concatenated so both are FTS-searchable; type/status/producer ride in
+ *  keywords and breadcrumb for filtering and rerank context. */
+export function objectChunk(obj: KnowledgeObject): ChunkInput {
+  return {
+    chapterFile: `${obj.id}.ko.md`,
+    kind: 'text',
+    ord: 0,
+    title: obj.title,
+    summary: `knowledge object ${obj.type} (${obj.status}) from ${obj.provenance.sourcePath}`,
+    keywords: [obj.type, obj.status, obj.provenance.producer],
+    pages: [],
+    breadcrumb: ['ko', obj.type, obj.id],
+    text: `${obj.title}\n\n${obj.body}`,
+  };
+}
+
+/** Minimal index surface the adapter needs — the concrete Store satisfies it; kept as a
+ *  structural type so the adapter stays usable against any StorePort implementation. */
+export interface ObjectIndexSink {
+  upsertDoc(args: { target: string; docClass: string | null; chunks: ChunkInput[] }): unknown;
+}
+
+/** Push object text into the existing FTS index build (upsertDoc + rebuildFts path).
+ *  Re-running with the same object is a hash-based no-op; the PDF rebuild path is
+ *  untouched (objects only appear when a caller indexes them explicitly). */
+export function indexObject(store: ObjectIndexSink, obj: KnowledgeObject): void {
+  store.upsertDoc({
+    target: objectDocTarget(obj),
+    docClass: 'ko',
+    chunks: [objectChunk(obj)],
+  });
+}
