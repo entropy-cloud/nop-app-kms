@@ -1,5 +1,5 @@
 // src/registry-ops.ts — NopAuth-backed accounts operations: LoginApi, NopAuthUser and
-// NopAuthUserRole (design: docs/design/project-registry-and-access-design.md).
+// NopAuthUserRole (design: docs/design/library-registry-and-access-design.md).
 //
 // Every operation mirrors a nop-auth BizModel method and error code. Sessions live in
 // NopAuthSession with hashed access/refresh tokens and expiry namespaced in cacheData
@@ -7,13 +7,19 @@
 // fixed-window counter. The /r/ dispatcher in http.ts owns the ApiResponse envelope.
 
 import { randomBytes } from 'node:crypto';
+import { mkdirSync } from 'node:fs';
+import path from 'node:path';
 import type {
+  NopKmsApiTokenRow,
+  NopKmsLibraryMemberRow,
+  NopKmsLibraryRow,
   RegistryDb} from './registry-db.ts';
 import {
   ADMIN_ROLE_ID,
   generateNopId,
   hashToken,
   RegistryError,
+  toApiTokenBean,
   toUserBean,
   type NopAuthUserRow,
 } from './registry-db.ts';
@@ -23,6 +29,12 @@ import {
   hashPassword,
   verifyPassword,
 } from './password.ts';
+import {
+  validateLibraryId,
+  type AccessVerdict,
+  type LibraryAccess,
+  type LibraryRegistry,
+} from './library.ts';
 
 /** NopAuthConstants.ROLE_ADMIN plus the base scopes every authenticated principal gets. */
 export const BASE_SCOPES = ['search', 'deepsearch', 'graph', 'domain'] as const;
@@ -52,7 +64,11 @@ export const KMS_ERRORS = Object.freeze({
   userNotFound: 'nop.err.kq.user-not-found',
   registryNotConfigured: 'nop.err.kq.registry.not-configured',
   invalidParameter: 'nop.err.kq.search.invalid-parameter',
+  libraryNotFound: 'nop.err.kq.library-not-found',
 });
+
+/** NopKms access levels (design §NopKms Library Entities). */
+export const ACCESS_LEVELS = ['allow', 'deny', 'require-approval'] as const;
 
 export interface CallerContext {
   userId?: string | null;
@@ -72,7 +88,70 @@ export interface ResolvedSession {
   sessionId: string;
   userId: string;
   userName: string;
+  deptId: string | null;
   scopes: string[];
+}
+
+/** Identity of a NopKmsApiToken bearer resolved by the /r/ gate. */
+export interface ResolvedApiToken {
+  tokenId: string;
+  userId: string | null;
+  userName: string | null;
+  deptId: string | null;
+  roleIds: string[];
+}
+
+export interface LibraryAccessInput {
+  libraryId: string;
+  userId?: string | null;
+  userName?: string | null;
+  deptIds?: readonly string[];
+  scopes?: readonly string[];
+  /** NopKmsLibrary row when the registry knows this library. */
+  libraryRow?: NopKmsLibraryRow | null;
+  /** NopKmsLibraryMember row for (library, user), when any. */
+  memberRow?: NopKmsLibraryMemberRow | null;
+  /** YAML registry entry, when the library is still declared there. */
+  yamlEntry?: { access: LibraryAccess } | null;
+}
+
+function normalizeAccessLevel(raw: unknown, fallback: AccessVerdict = 'allow'): AccessVerdict {
+  const value = String(raw ?? '').trim();
+  return (ACCESS_LEVELS as readonly string[]).includes(value) ? (value as AccessVerdict) : fallback;
+}
+
+function yamlAllows(access: LibraryAccess | null | undefined, input: LibraryAccessInput): boolean {
+  if (!access) return false;
+  const userName = String(input.userName ?? '');
+  if (userName && Array.isArray(access.readers) && access.readers.includes(userName)) return true;
+  const deptIds = new Set((input.deptIds ?? []).filter(Boolean).map(String));
+  return [...deptIds].some(
+    (dept) => Array.isArray(access.departments) && access.departments.includes(dept),
+  );
+}
+
+/**
+ * Pure library-access verdict (design §Library Access Resolution): no writes, no I/O.
+ * A NopKmsLibrary row with status=0 denies every caller first, including admin;
+ * admin then allows; a member row overrides the default; YAML readers/departments
+ * still allow; otherwise the library accessDefault (or the YAML policy when no row).
+ */
+export function libraryAccessVerdict(input: LibraryAccessInput): AccessVerdict {
+  const scopes = input.scopes ?? [];
+  const libraryRow = input.libraryRow ?? null;
+  if (libraryRow && Number(libraryRow.status) === 0) return 'deny';
+  if (scopes.includes('admin')) return 'allow';
+  if (libraryRow) {
+    if (input.memberRow) return normalizeAccessLevel(input.memberRow.accessLevel);
+    if (yamlAllows(input.yamlEntry?.access, input)) return 'allow';
+    return normalizeAccessLevel(libraryRow.accessDefault);
+  }
+  const yaml = input.yamlEntry;
+  if (!yaml) return 'deny';
+  const configured = yaml.access?.default;
+  if (configured !== 'deny' && configured !== 'require-approval') return 'allow';
+  if (yamlAllows(yaml.access, input)) return 'allow';
+  return configured;
 }
 
 export function sessionTtlSeconds(config: any): number {
@@ -139,11 +218,21 @@ function sessionExpired(message: string): RegistryError {
 export class RegistryOps {
   readonly db: RegistryDb;
   readonly config: any;
+  /** YAML library registry, loaded once by ServiceState; used by importFromYaml. */
+  readonly registry: LibraryRegistry | null;
   private readonly now: () => number;
 
-  constructor(db: RegistryDb, config: any, { now = Date.now }: { now?: () => number } = {}) {
+  constructor(
+    db: RegistryDb,
+    config: any,
+    {
+      now = Date.now,
+      registry = null,
+    }: { now?: () => number; registry?: LibraryRegistry | null } = {},
+  ) {
     this.db = db;
     this.config = config;
+    this.registry = registry;
     this.now = now;
   }
 
@@ -440,7 +529,35 @@ export class RegistryOps {
       sessionId: session.sessionId,
       userId: user.userId,
       userName: user.userName,
+      deptId: user.deptId,
       scopes,
+    };
+  }
+
+  /** NopKmsApiToken bearer resolution for the /r/ gate: hashed, unexpired, unrevoked,
+   *  and a user-owned token enforces the owner's status/delFlag/expireAt. Null means
+   *  "not a valid bearer" (the gate answers 401). */
+  async resolveApiToken(plaintext: string | null | undefined): Promise<ResolvedApiToken | null> {
+    if (!plaintext) return null;
+    const now = this.now();
+    const row = await this.db.resolveApiToken(hashToken(String(plaintext)), now);
+    if (!row) return null;
+    let owner: NopAuthUserRow | null = null;
+    if (row.userId) {
+      owner = await this.db.getUser(row.userId);
+      if (!owner || !accountUsable(owner, now)) return null;
+    }
+    try {
+      await this.db.touchApiToken(row.tokenId, now);
+    } catch {
+      /* bookkeeping only */
+    }
+    return {
+      tokenId: row.tokenId,
+      userId: row.userId,
+      userName: owner?.userName ?? null,
+      deptId: owner?.deptId ?? null,
+      roleIds: parseRoleIds(row.roleIds),
     };
   }
 
@@ -673,4 +790,457 @@ export class RegistryOps {
     await this.db.deleteUserRole(user.userId, String(roleId ?? ''));
     return null;
   }
+
+  // ---- NopKmsLibrary / NopKmsLibraryMember / NopKmsApiToken ----
+  // (design §NopKms Library Entities)
+
+  private requireLibraryId(raw: unknown): string {
+    try {
+      return validateLibraryId(raw);
+    } catch (e) {
+      throw new RegistryError(KMS_ERRORS.invalidParameter, (e as Error).message, {
+        param: 'libraryId',
+      });
+    }
+  }
+
+  private async requireLibraryRow(libraryId: string): Promise<NopKmsLibraryRow> {
+    const row = await this.db.getLibrary(libraryId);
+    if (!row)
+      throw new RegistryError(KMS_ERRORS.libraryNotFound, `library not found: ${libraryId}`, {
+        param: 'libraryId',
+      });
+    return row;
+  }
+
+  private async requireEnabledUser(userId: string): Promise<NopAuthUserRow> {
+    const user = await this.requireUserRow(userId);
+    if (user.status !== USER_STATUS_ACTIVE)
+      throw new RegistryError(KMS_ERRORS.invalidParameter, `user is disabled: ${userId}`, {
+        param: 'userId',
+      });
+    return user;
+  }
+
+  async findKmsLibraryPage(query: any, caller?: CallerContext): Promise<Record<string, unknown>> {
+    this.requireAdmin(caller);
+    const page = await this.db.findLibraryPage({
+      limit: query?.limit,
+      offset: query?.offset,
+      filter: query?.filter,
+      orderBy: query?.orderBy,
+    });
+    return page as unknown as Record<string, unknown>;
+  }
+
+  async getKmsLibrary(id: unknown, caller?: CallerContext): Promise<Record<string, unknown>> {
+    this.requireAdmin(caller);
+    const libraryId = this.requireLibraryId(id);
+    return { ...(await this.requireLibraryRow(libraryId)) };
+  }
+
+  async saveKmsLibrary(data: any, caller?: CallerContext): Promise<Record<string, unknown>> {
+    this.requireAdmin(caller);
+    if (!isBean(data))
+      throw new RegistryError(KMS_ERRORS.invalidParameter, 'data must be a library bean', {
+        param: 'data',
+      });
+    const libraryId = this.requireLibraryId(data.libraryId ?? generateNopId());
+    const name = String(data.name ?? '').trim();
+    if (!name)
+      throw new RegistryError(KMS_ERRORS.invalidParameter, 'name is required', { param: 'name' });
+    const rootPath = String(data.rootPath ?? '').trim();
+    if (!rootPath)
+      throw new RegistryError(KMS_ERRORS.invalidParameter, 'rootPath is required', {
+        param: 'rootPath',
+      });
+    if (await this.db.getLibrary(libraryId))
+      throw new RegistryError(
+        KMS_ERRORS.invalidParameter,
+        `duplicate libraryId: ${libraryId}`,
+        { param: 'libraryId' },
+      );
+    const now = this.now();
+    const actor = caller?.userId ?? 'system';
+    const paths = deriveLibraryPaths(rootPath, data);
+    const accessDefault = String(data.accessDefault ?? 'allow');
+    if (!(ACCESS_LEVELS as readonly string[]).includes(accessDefault))
+      throw new RegistryError(
+        KMS_ERRORS.invalidParameter,
+        `accessDefault must be ${ACCESS_LEVELS.join('|')}`,
+        { param: 'accessDefault' },
+      );
+    const status = data.status === undefined ? 1 : Number(data.status);
+    if (status !== 0 && status !== 1)
+      throw new RegistryError(KMS_ERRORS.invalidParameter, 'status must be 0 or 1', {
+        param: 'status',
+      });
+    // Library roots are created only for libraries saved through this operation,
+    // never for imported repo libraries (design §Registry Migration).
+    for (const dir of [rootPath, paths.corpusPath, path.dirname(paths.indexPath), paths.telemetryPath])
+      mkdirSync(dir, { recursive: true });
+    const row: NopKmsLibraryRow = {
+      libraryId,
+      name,
+      rootPath,
+      ...paths,
+      profile: String(data.profile ?? 'default'),
+      accessDefault,
+      status,
+      version: 0,
+      createdBy: actor,
+      createTime: now,
+      updatedBy: actor,
+      updateTime: now,
+    };
+    await this.db.insertLibrary(row);
+    return { ...row };
+  }
+
+  async updateKmsLibrary(
+    id: unknown,
+    data: any,
+    caller?: CallerContext,
+  ): Promise<Record<string, unknown>> {
+    this.requireAdmin(caller);
+    const libraryId = this.requireLibraryId(id);
+    const existing = await this.requireLibraryRow(libraryId);
+    if (!isBean(data))
+      throw new RegistryError(KMS_ERRORS.invalidParameter, 'data must be a library bean', {
+        param: 'data',
+      });
+    if (data.libraryId !== undefined && String(data.libraryId) !== libraryId)
+      throw new RegistryError(KMS_ERRORS.invalidParameter, 'libraryId cannot be changed', {
+        param: 'libraryId',
+      });
+    const allowed = [
+      'name',
+      'rootPath',
+      'corpusPath',
+      'indexPath',
+      'telemetryPath',
+      'profile',
+      'accessDefault',
+      'status',
+    ];
+    for (const key of Object.keys(data)) {
+      if (key !== 'libraryId' && !allowed.includes(key))
+        throw new RegistryError(KMS_ERRORS.invalidParameter, `unsupported library field: ${key}`, {
+          param: key,
+        });
+    }
+    const patch: Partial<NopKmsLibraryRow> = {
+      updatedBy: caller?.userId ?? 'system',
+      updateTime: this.now(),
+      version: existing.version + 1,
+    };
+    if (data.name !== undefined) {
+      const name = String(data.name).trim();
+      if (!name)
+        throw new RegistryError(KMS_ERRORS.invalidParameter, 'name cannot be empty', {
+          param: 'name',
+        });
+      patch.name = name;
+    }
+    const nextRoot = data.rootPath === undefined ? existing.rootPath : String(data.rootPath).trim();
+    if (!nextRoot)
+      throw new RegistryError(KMS_ERRORS.invalidParameter, 'rootPath cannot be empty', {
+        param: 'rootPath',
+      });
+    // Paths re-derive from rootPath unless explicitly overridden in the same request.
+    if (data.rootPath !== undefined) {
+      patch.rootPath = nextRoot;
+      const derived = deriveLibraryPaths(nextRoot, data);
+      patch.corpusPath = derived.corpusPath;
+      patch.indexPath = derived.indexPath;
+      patch.telemetryPath = derived.telemetryPath;
+    } else {
+      if (data.corpusPath !== undefined) patch.corpusPath = String(data.corpusPath);
+      if (data.indexPath !== undefined) patch.indexPath = String(data.indexPath);
+      if (data.telemetryPath !== undefined) patch.telemetryPath = String(data.telemetryPath);
+    }
+    if (data.profile !== undefined) patch.profile = String(data.profile);
+    if (data.accessDefault !== undefined) {
+      const value = String(data.accessDefault);
+      if (!(ACCESS_LEVELS as readonly string[]).includes(value))
+        throw new RegistryError(
+          KMS_ERRORS.invalidParameter,
+          `accessDefault must be ${ACCESS_LEVELS.join('|')}`,
+          { param: 'accessDefault' },
+        );
+      patch.accessDefault = value;
+    }
+    if (data.status !== undefined) {
+      const status = Number(data.status);
+      if (status !== 0 && status !== 1)
+        throw new RegistryError(KMS_ERRORS.invalidParameter, 'status must be 0 or 1', {
+          param: 'status',
+        });
+      patch.status = status;
+    }
+    await this.db.updateLibrary(libraryId, patch);
+    return { ...(await this.requireLibraryRow(libraryId)) };
+  }
+
+  /** Hard delete of the library row and its member rows (design §Registry Migration). */
+  async deleteKmsLibrary(id: unknown, caller?: CallerContext): Promise<boolean> {
+    this.requireAdmin(caller);
+    const libraryId = this.requireLibraryId(id);
+    await this.requireLibraryRow(libraryId);
+    return this.db.deleteLibrary(libraryId);
+  }
+
+  /** Idempotent YAML -> NopKmsLibrary import: upsert by libraryId, never deletes. */
+  async importLibraries(caller?: CallerContext): Promise<Record<string, unknown>> {
+    this.requireAdmin(caller);
+    if (!this.registry)
+      throw new RegistryError(
+        KMS_ERRORS.registryNotConfigured,
+        'library registry is not loaded',
+      );
+    let imported = 0;
+    let skipped = 0;
+    const warnings: string[] = [];
+    const now = this.now();
+    const actor = caller?.userId ?? 'system';
+    for (const lib of this.registry.libraries) {
+      this.requireLibraryId(lib.id);
+      const corpusPath = String(lib.storage.location);
+      const rootPath = path.dirname(corpusPath);
+      const desired = {
+        name: lib.name,
+        rootPath,
+        corpusPath,
+        indexPath: String(lib.index.path),
+        telemetryPath: path.join(rootPath, 'telemetry'),
+        profile: String(lib.profile || 'default'),
+        accessDefault: normalizeAccessLevel(
+          typeof lib.access.default === 'boolean'
+            ? lib.access.default
+              ? 'allow'
+              : 'deny'
+            : lib.access.default,
+        ),
+      };
+      const existing = await this.db.getLibrary(lib.id);
+      const equal =
+        existing &&
+        (Object.keys(desired) as Array<keyof typeof desired>).every(
+          (key) => existing[key] === desired[key],
+        );
+      if (existing && equal) {
+        skipped += 1;
+      } else if (existing) {
+        // status is operator-owned: an import never re-enables a disabled library.
+        await this.db.updateLibrary(lib.id, {
+          ...desired,
+          version: existing.version + 1,
+          updatedBy: actor,
+          updateTime: now,
+        });
+        imported += 1;
+      } else {
+        await this.db.insertLibrary({
+          libraryId: lib.id,
+          ...desired,
+          status: 1,
+          version: 0,
+          createdBy: actor,
+          createTime: now,
+          updatedBy: actor,
+          updateTime: now,
+        });
+        imported += 1;
+      }
+      for (const reader of lib.access.readers ?? []) {
+        const user = await this.db.getUserByUserName(String(reader));
+        if (!user || user.delFlag !== 0) {
+          warnings.push(
+            `reader '${reader}' of library '${lib.id}' has no user account; the YAML allow rule keeps applying`,
+          );
+          continue;
+        }
+        // Existing member rows are operator decisions: import only fills the gap.
+        if (!(await this.db.getLibraryMember(lib.id, user.userId))) {
+          await this.db.upsertLibraryMember({
+            libraryId: lib.id,
+            userId: user.userId,
+            accessLevel: 'allow',
+            createTime: now,
+            updatedBy: actor,
+            updateTime: now,
+          });
+        }
+      }
+      for (const dept of lib.access.departments ?? [])
+        warnings.push(
+          `department '${dept}' of library '${lib.id}' is not migrated (no user-level equivalent)`,
+        );
+    }
+    return { imported, skipped, warnings };
+  }
+
+  async saveKmsLibraryMember(
+    libraryId: unknown,
+    userId: unknown,
+    accessLevel: unknown,
+    caller?: CallerContext,
+  ): Promise<Record<string, unknown>> {
+    this.requireAdmin(caller);
+    const libId = this.requireLibraryId(libraryId);
+    const uid = String(userId ?? '');
+    if (!uid)
+      throw new RegistryError(KMS_ERRORS.invalidParameter, 'userId is required', {
+        param: 'userId',
+      });
+    const library = await this.requireLibraryRow(libId);
+    if (library.status !== 1)
+      throw new RegistryError(KMS_ERRORS.invalidParameter, `library is disabled: ${libId}`, {
+        param: 'libraryId',
+      });
+    const user = await this.requireUserRow(uid);
+    if (user.status !== USER_STATUS_ACTIVE)
+      throw new RegistryError(KMS_ERRORS.invalidParameter, `user is disabled: ${uid}`, {
+        param: 'userId',
+      });
+    const level = String(accessLevel ?? 'allow');
+    if (!(ACCESS_LEVELS as readonly string[]).includes(level))
+      throw new RegistryError(
+        KMS_ERRORS.invalidParameter,
+        `accessLevel must be ${ACCESS_LEVELS.join('|')}`,
+        { param: 'accessLevel' },
+      );
+    const existing = await this.db.getLibraryMember(libId, uid);
+    const now = this.now();
+    return this.db.upsertLibraryMember({
+      libraryId: libId,
+      userId: uid,
+      accessLevel: level,
+      createTime: existing?.createTime ?? now,
+      updatedBy: caller?.userId ?? 'system',
+      updateTime: now,
+    });
+  }
+
+  async deleteKmsLibraryMember(
+    libraryId: unknown,
+    userId: unknown,
+    caller?: CallerContext,
+  ): Promise<boolean> {
+    this.requireAdmin(caller);
+    const libId = this.requireLibraryId(libraryId);
+    await this.requireLibraryRow(libId);
+    return this.db.deleteLibraryMember(libId, String(userId ?? ''));
+  }
+
+  async findKmsApiTokenPage(query: any, caller?: CallerContext): Promise<Record<string, unknown>> {
+    this.requireAdmin(caller);
+    const page = await this.db.findApiTokenPage({
+      limit: query?.limit,
+      offset: query?.offset,
+      filter: query?.filter,
+      orderBy: query?.orderBy,
+    });
+    return {
+      items: page.items.map((row) => toApiTokenBean(row)),
+      total: page.total,
+      offset: page.offset,
+      limit: page.limit,
+    };
+  }
+
+  /** Mint a machine token: the plaintext is returned once, only the hash is stored. */
+  async mintKmsApiToken(
+    label: unknown,
+    userId: unknown,
+    roleIds: unknown,
+    expireAt: unknown,
+    caller?: CallerContext,
+  ): Promise<Record<string, unknown>> {
+    this.requireAdmin(caller);
+    const text = String(label ?? '').trim();
+    if (!text)
+      throw new RegistryError(KMS_ERRORS.invalidParameter, 'label is required', {
+        param: 'label',
+      });
+    const uid = userId === undefined || userId === null || userId === '' ? null : String(userId);
+    if (uid) await this.requireEnabledUser(uid);
+    const roles = roleIds === undefined || roleIds === null ? [] : roleIds;
+    if (!Array.isArray(roles) || !roles.every((r) => typeof r === 'string')) {
+      throw new RegistryError(
+        KMS_ERRORS.invalidParameter,
+        'roleIds must be an array of strings',
+        { param: 'roleIds' },
+      );
+    }
+    for (const role of roles)
+      if (!(await this.db.getRole(role)))
+        throw new RegistryError(KMS_ERRORS.invalidParameter, `unknown role: ${role}`, {
+          param: 'roleIds',
+        });
+    const expires =
+      expireAt === undefined || expireAt === null || expireAt === ''
+        ? null
+        : Number(expireAt);
+    if (expires !== null && (!Number.isInteger(expires) || expires <= 0))
+      throw new RegistryError(
+        KMS_ERRORS.invalidParameter,
+        'expireAt must be epoch milliseconds or null',
+        { param: 'expireAt' },
+      );
+    const now = this.now();
+    const plaintext = generateToken();
+    const row: NopKmsApiTokenRow = {
+      tokenId: generateNopId(),
+      userId: uid,
+      tokenHash: hashToken(plaintext),
+      label: text,
+      roleIds: JSON.stringify(roles),
+      expireAt: expires,
+      revokedAt: null,
+      createTime: now,
+      lastAccessTime: null,
+    };
+    await this.db.insertApiToken(row);
+    return { token: plaintext, apiToken: toApiTokenBean(row) };
+  }
+
+  async revokeKmsApiToken(tokenId: unknown, caller?: CallerContext): Promise<boolean> {
+    this.requireAdmin(caller);
+    const id = String(tokenId ?? '');
+    if (!id)
+      throw new RegistryError(KMS_ERRORS.invalidParameter, 'tokenId is required', {
+        param: 'tokenId',
+      });
+    return this.db.revokeApiToken(id, this.now());
+  }
+}
+
+function isBean(value: unknown): value is Record<string, any> {
+  return !!value && typeof value === 'object' && !Array.isArray(value);
+}
+
+function parseRoleIds(raw: string | null | undefined): string[] {
+  if (!raw) return [];
+  try {
+    const parsed = JSON.parse(String(raw));
+    return Array.isArray(parsed) ? parsed.map(String) : [];
+  } catch {
+    return [];
+  }
+}
+
+/** Nop path derivation: <root>/corpus, <root>/index/kb.sqlite, <root>/telemetry,
+ *  unless the request overrides the individual path. */
+function deriveLibraryPaths(
+  rootPath: string,
+  data: Record<string, any>,
+): { corpusPath: string; indexPath: string; telemetryPath: string } {
+  return {
+    corpusPath: data.corpusPath ? String(data.corpusPath) : path.join(rootPath, 'corpus'),
+    indexPath: data.indexPath ? String(data.indexPath) : path.join(rootPath, 'index', 'kb.sqlite'),
+    telemetryPath: data.telemetryPath
+      ? String(data.telemetryPath)
+      : path.join(rootPath, 'telemetry'),
+  };
 }

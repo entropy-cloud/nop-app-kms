@@ -1,10 +1,13 @@
 // src/registry-schema.ts — Drizzle sqlite-core schema for the accounts registry
-// (design: docs/design/project-registry-and-access-design.md §Registry Database).
+// (design: docs/design/library-registry-and-access-design.md §Registry Database).
 //
 // Entity names, property names and physical table names mirror nop-auth
 // (nop-auth.orm.xml): NopAuthUser/nop_auth_user, NopAuthRole/nop_auth_role,
 // NopAuthUserRole/nop_auth_user_role, NopAuthDept/nop_auth_dept,
 // NopAuthSession/nop_auth_session and NopAuthLoginAttempt/nop_auth_login_attempt.
+// KMS-only entities keep the NopKms prefix and nop_kms_* physical tables:
+// NopKmsLibrary/nop_kms_library, NopKmsLibraryMember/nop_kms_library_member and
+// NopKmsApiToken/nop_kms_api_token (design §NopKms Library Entities).
 // The DDL in registry-db.ts must mirror these definitions.
 
 import { index, integer, primaryKey, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core';
@@ -102,4 +105,60 @@ export const nopAuthLoginAttempt = sqliteTable(
     failCount: integer('fail_count').notNull().default(0),
   },
   (t) => [index('ix_nop_auth_login_attempt_expire').on(t.expireAt)],
+);
+
+// ---- KMS-only entities (design §NopKms Library Entities) ----
+// accessDefault/accessLevel validate allow|deny|require-approval in registry-ops.ts;
+// library status is 1 enabled / 0 disabled (default 1).
+
+export const nopKmsLibrary = sqliteTable('nop_kms_library', {
+  libraryId: text('library_id').primaryKey(),
+  name: text('name').notNull(),
+  rootPath: text('root_path').notNull(),
+  corpusPath: text('corpus_path').notNull(),
+  indexPath: text('index_path').notNull(),
+  telemetryPath: text('telemetry_path').notNull(),
+  profile: text('profile').notNull().default('default'),
+  accessDefault: text('access_default').notNull().default('allow'),
+  status: integer('status').notNull().default(1),
+  version: integer('version').notNull().default(0),
+  createdBy: text('created_by').notNull().default('system'),
+  createTime: integer('create_time').notNull(),
+  updatedBy: text('updated_by').notNull().default('system'),
+  updateTime: integer('update_time').notNull(),
+});
+
+export const nopKmsLibraryMember = sqliteTable(
+  'nop_kms_library_member',
+  {
+    libraryId: text('library_id').notNull(),
+    userId: text('user_id').notNull(),
+    accessLevel: text('access_level').notNull().default('allow'),
+    createTime: integer('create_time').notNull(),
+    updatedBy: text('updated_by').notNull().default('system'),
+    updateTime: integer('update_time').notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.libraryId, t.userId] }),
+    index('ix_nop_kms_library_member_user').on(t.userId),
+  ],
+);
+
+export const nopKmsApiToken = sqliteTable(
+  'nop_kms_api_token',
+  {
+    tokenId: text('token_id').primaryKey(),
+    userId: text('user_id'),
+    // Plaintext is returned once by mint; only the SHA-256 hash is stored.
+    tokenHash: text('token_hash').notNull(),
+    label: text('label'),
+    // JSON array of Nop role ids, mapped to scopes exactly like NopAuthUserRole.
+    roleIds: text('role_ids'),
+    expireAt: integer('expire_at'),
+    revokedAt: integer('revoked_at'),
+    createTime: integer('create_time').notNull(),
+    lastAccessTime: integer('last_access_time'),
+  },
+  // The unique index is also the tokenHash lookup index.
+  (t) => [uniqueIndex('uk_nop_kms_api_token_hash').on(t.tokenHash)],
 );

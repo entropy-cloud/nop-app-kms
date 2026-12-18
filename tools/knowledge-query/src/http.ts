@@ -77,7 +77,10 @@ import {
   AUTH_ERRORS,
   KMS_ERRORS,
   RegistryOps,
+  libraryAccessVerdict,
+  scopesForRoles,
   type CallerContext,
+  type ResolvedApiToken,
   type ResolvedSession,
 } from './registry-ops.ts';
 import { PASSWORD_LENGTH_ERROR } from './password.ts';
@@ -89,8 +92,10 @@ import {
   indexPathFor,
   loadRegistry,
   recordApprovalWorkitem,
+  recordLibraryApprovalWorkitem,
   resolveLibraryArg,
   visibleLibraries,
+  type AccessVerdict,
   type LibraryRecord,
 } from './library.ts';
 import { decide, type DecisionProvider } from './router.ts';
@@ -184,6 +189,8 @@ export class ServiceState {
   declare telemetry: TelemetryStore;
   /** identity/scopes resolved by the auth gate for the CURRENT request (WI8) */
   declare authedIdentity: string | null;
+  /** NopAuthUser.userName of the current principal (YAML `readers` match this) */
+  declare authedUserName: string | null;
   declare authedScopes: string[];
   declare authedDepartments: string[];
   /** project allowlist of the CURRENT token; empty = unrestricted */
@@ -261,6 +268,7 @@ export class ServiceState {
     this.scenarioHits = new Map();
     this.telemetry = new TelemetryStore({ root: config?.telemetry?.root ?? null });
     this.authedIdentity = null;
+    this.authedUserName = null;
     this.authedScopes = [];
     this.authedDepartments = [];
     this.authedProjects = [];
@@ -770,6 +778,7 @@ const RPC_ERRORS = Object.freeze({
   // KMS canonical extensions where nop-auth defines no code
   userNotFound: KMS_ERRORS.userNotFound,
   registryNotConfigured: KMS_ERRORS.registryNotConfigured,
+  libraryNotFound: KMS_ERRORS.libraryNotFound,
 });
 
 function rpcHttpStatus(code: string): number {
@@ -798,14 +807,18 @@ function rpcHttpStatus(code: string): number {
     code === RPC_ERRORS.policyApprovalRequired
   )
     return 403;
-  if (code === RPC_ERRORS.notFound || code === RPC_ERRORS.userNotFound) return 404;
+  if (code === RPC_ERRORS.notFound || code === RPC_ERRORS.userNotFound || code === RPC_ERRORS.libraryNotFound)
+    return 404;
   if (
     code === RPC_ERRORS.indexNotReady ||
     code === RPC_ERRORS.llmUnavailable ||
     code === RPC_ERRORS.registryNotConfigured
   )
     return 503;
-  return 500;
+  // Only an unexpected defect may surface as 500; every registered business code is a
+  // client-visible failure with a 4xx status, never an accidental internal error.
+  if (code === RPC_ERRORS.internal) return 500;
+  return 400;
 }
 
 class RpcError extends Error {
@@ -1189,8 +1202,14 @@ async function serveRpc(state: any, req: any, res: any, url: URL): Promise<void>
   };
   // WI8: the pre-dispatch gate cannot see the `library` argument, so the resource
   // check runs here, after body/query parsing and resolveLibraryArg (inside rpcLibrary).
+  // Principal keys: userId (identity), userName (YAML `readers`) and deptId (YAML
+  // `departments`); the gate records all three for every auth source.
   const policyIdentity = () => ({
-    user: state.authedIdentity ? String(state.authedIdentity) : null,
+    user: state.authedUserName
+      ? String(state.authedUserName)
+      : state.authedIdentity
+        ? String(state.authedIdentity)
+        : null,
     departments: Array.isArray(state.authedDepartments) ? state.authedDepartments : [],
   });
   const policyScopes = () => (Array.isArray(state.authedScopes) ? state.authedScopes : []);
@@ -1202,23 +1221,66 @@ async function serveRpc(state: any, req: any, res: any, url: URL): Promise<void>
         : null,
       lib.id,
     );
+  const libraryRowFor = (lib: LibraryRecord) =>
+    state.registryDb ? state.registryDb.getLibrarySync(lib.id) : null;
+  const memberRowFor = (lib: LibraryRecord) =>
+    state.registryDb && state.authedUserId
+      ? state.registryDb.getMemberSync(lib.id, state.authedUserId)
+      : null;
+  /** Membership verdict once a NopKmsLibrary row exists; otherwise the YAML policy. */
+  const accessVerdict = (lib: LibraryRecord): AccessVerdict => {
+    const libraryRow = libraryRowFor(lib);
+    if (!libraryRow)
+      return checkVisibility(state.registry, lib.id, operation, policyIdentity(), policyScopes());
+    return libraryAccessVerdict({
+      libraryId: lib.id,
+      userId: state.authedUserId ?? null,
+      userName: state.authedUserName ?? null,
+      deptIds: Array.isArray(state.authedDepartments) ? state.authedDepartments : [],
+      scopes: policyScopes(),
+      libraryRow,
+      memberRow: memberRowFor(lib),
+      yamlEntry: lib,
+    });
+  };
   const isVisible = (lib: LibraryRecord): boolean =>
-    isProjectAllowed(lib) &&
-    checkVisibility(state.registry, lib.id, operation, policyIdentity(), policyScopes()) === 'allow';
+    isProjectAllowed(lib) && accessVerdict(lib) === 'allow';
   const enforceVisibility = (lib: LibraryRecord): void => {
     if (!isProjectAllowed(lib))
       throw new RpcError(
         RPC_ERRORS.policyDenied,
         `library '${lib.id}' is not in the token's project allowlist`,
       );
-    const verdict = checkVisibility(
-      state.registry,
-      lib.id,
-      operation,
-      policyIdentity(),
-      policyScopes(),
-    );
+    const libraryRow = libraryRowFor(lib);
+    const verdict = accessVerdict(lib);
     if (verdict === 'allow') return;
+    if (libraryRow) {
+      // NopKms-backed libraries report the nop-auth code (design §Library Access
+      // Resolution); require-approval additionally records one stable-key workitem.
+      if (verdict === 'deny')
+        throw new RpcError(
+          RPC_ERRORS.noPermission,
+          `library '${lib.id}' denied for ${operation}`,
+        );
+      let workitemKey: string | null = null;
+      try {
+        workitemKey = recordLibraryApprovalWorkitem(
+          lib.id,
+          libraryRow.corpusPath,
+          operation,
+          policyIdentity(),
+        );
+      } catch (e) {
+        stderrLine(
+          `policy: approval workitem write failed: ${String((e as Error)?.message ?? e).slice(0, 200)}`,
+        );
+      }
+      throw new RpcError(
+        RPC_ERRORS.noPermission,
+        `library '${lib.id}' requires approval`,
+        workitemKey ? { workitemKey } : undefined,
+      );
+    }
     if (verdict === 'deny')
       throw new RpcError(
         RPC_ERRORS.policyDenied,
@@ -1246,6 +1308,15 @@ async function serveRpc(state: any, req: any, res: any, url: URL): Promise<void>
   };
   const libFor = (q: any, b: any): LibraryRecord => {
     const lib = rpcLibrary(state, q, b);
+    enforceVisibility(lib);
+    selectedLibrary = lib.id;
+    return lib;
+  };
+  /** Named library for graph operations: enforces the same verdict before loading. */
+  const namedLibrary = (q: any, b: any): LibraryRecord | null => {
+    const arg = q.library ?? b.library;
+    if (arg === undefined || arg === null || arg === '') return null;
+    const lib = resolveLibraryArg(state.registry, String(arg));
     enforceVisibility(lib);
     selectedLibrary = lib.id;
     return lib;
@@ -1278,7 +1349,7 @@ async function serveRpc(state: any, req: any, res: any, url: URL): Promise<void>
       );
     };
     state.log(`rpc: ${operation} trace=${traceId} span=${spanId} start`);
-    // Accounts (nop-auth shape): LoginApi, NopAuthUser and NopAuthUserRole operations.
+    // Accounts (nop-auth shape) and NopKms registry operations.
     const registryOps = (): RegistryOps => {
       if (!state.registryDb)
         throw new RpcError(
@@ -1286,7 +1357,7 @@ async function serveRpc(state: any, req: any, res: any, url: URL): Promise<void>
           'registry database is not configured (server.registry-db)',
           { param: 'server.registry-db' },
         );
-      return new RegistryOps(state.registryDb, state.config);
+      return new RegistryOps(state.registryDb, state.config, { registry: state.registry });
     };
     const caller = (): CallerContext => ({
       userId: state.authedUserId ?? null,
@@ -1309,7 +1380,10 @@ async function serveRpc(state: any, req: any, res: any, url: URL): Promise<void>
     if (
       operation.startsWith('LoginApi__') ||
       operation.startsWith('NopAuthUser__') ||
-      operation.startsWith('NopAuthUserRole__')
+      operation.startsWith('NopAuthUserRole__') ||
+      operation.startsWith('NopKmsLibrary__') ||
+      operation.startsWith('NopKmsLibraryMember__') ||
+      operation.startsWith('NopKmsApiToken__')
     ) {
       const ops = registryOps();
       if (operation === 'LoginApi__login') {
@@ -1381,10 +1455,97 @@ async function serveRpc(state: any, req: any, res: any, url: URL): Promise<void>
         ok(project(await ops.deleteUserRole(arg('userId'), arg('roleId'), caller())));
         return;
       }
+      // ---- NopKms registry operations (design §NopKms Library Entities) ----
+      if (operation === 'NopKmsLibrary__findPage') {
+        const pageQuery = jsonArg('query') ?? {
+          limit: arg('limit'),
+          offset: arg('offset'),
+          filter: jsonArg('filter'),
+          orderBy: arg('orderBy'),
+        };
+        ok(project(await ops.findKmsLibraryPage(pageQuery, caller())));
+        return;
+      }
+      if (operation === 'NopKmsLibrary__get') {
+        ok(project(await ops.getKmsLibrary(arg('id'), caller())));
+        return;
+      }
+      if (operation === 'NopKmsLibrary__save') {
+        ok(project(await ops.saveKmsLibrary(jsonArg('data'), caller())));
+        return;
+      }
+      if (operation === 'NopKmsLibrary__update') {
+        ok(project(await ops.updateKmsLibrary(arg('id'), jsonArg('data'), caller())));
+        return;
+      }
+      if (operation === 'NopKmsLibrary__delete') {
+        ok(project(await ops.deleteKmsLibrary(arg('id'), caller())));
+        return;
+      }
+      if (operation === 'NopKmsLibrary__importFromYaml') {
+        ok(project(await ops.importLibraries(caller())));
+        return;
+      }
+      if (operation === 'NopKmsLibraryMember__save') {
+        ok(
+          project(
+            await ops.saveKmsLibraryMember(
+              arg('libraryId'),
+              arg('userId'),
+              arg('accessLevel'),
+              caller(),
+            ),
+          ),
+        );
+        return;
+      }
+      if (operation === 'NopKmsLibraryMember__delete') {
+        ok(project(await ops.deleteKmsLibraryMember(arg('libraryId'), arg('userId'), caller())));
+        return;
+      }
+      if (operation === 'NopKmsApiToken__findPage') {
+        const pageQuery = jsonArg('query') ?? {
+          limit: arg('limit'),
+          offset: arg('offset'),
+          filter: jsonArg('filter'),
+          orderBy: arg('orderBy'),
+        };
+        ok(project(await ops.findKmsApiTokenPage(pageQuery, caller())));
+        return;
+      }
+      if (operation === 'NopKmsApiToken__mint') {
+        ok(
+          project(
+            await ops.mintKmsApiToken(
+              arg('label'),
+              arg('userId'),
+              jsonArg('roleIds'),
+              arg('expireAt'),
+              caller(),
+            ),
+          ),
+        );
+        return;
+      }
+      if (operation === 'NopKmsApiToken__revoke') {
+        ok(project(await ops.revokeKmsApiToken(arg('tokenId'), caller())));
+        return;
+      }
       throw new RpcError(RPC_ERRORS.invalidParameter, `unknown operation: ${operation}`);
     }
     if (operation === 'KnowledgeQueryApi__libraries') {
       const reg = state.registry;
+      // Effective access: a NopKmsLibrary row owns the default verdict; the YAML
+      // readers/departments keep applying until the migration retires them.
+      const effectiveAccess = (lib: LibraryRecord) => {
+        const row = libraryRowFor(lib);
+        if (!row) return lib.access;
+        return {
+          default: row.accessDefault,
+          ...(Array.isArray(lib.access.readers) ? { readers: lib.access.readers } : {}),
+          ...(Array.isArray(lib.access.departments) ? { departments: lib.access.departments } : {}),
+        };
+      };
       const data = {
         default: reg.defaultLibrary,
         libraries: visibleLibraries(reg).filter(isVisible).map((lib: LibraryRecord) => ({
@@ -1392,7 +1553,7 @@ async function serveRpc(state: any, req: any, res: any, url: URL): Promise<void>
           name: lib.name,
           description: lib.description ?? null,
           profile: lib.profile,
-          access: lib.access,
+          access: effectiveAccess(lib),
           indexReady: !!state.storeFor(lib.id),
         })),
       };
@@ -1593,6 +1754,7 @@ async function serveRpc(state: any, req: any, res: any, url: URL): Promise<void>
       return;
     }
     if (operation === 'KnowledgeQueryApi__graphNeighbors') {
+      namedLibrary(query, body);
       const g = rpcGraph(state, query, body);
       const id = String(query.id ?? body.id ?? '');
       if (!g) throw new RpcError(RPC_ERRORS.notFound, 'concept map not available');
@@ -1605,6 +1767,7 @@ async function serveRpc(state: any, req: any, res: any, url: URL): Promise<void>
       return;
     }
     if (operation === 'KnowledgeQueryApi__graphPath') {
+      namedLibrary(query, body);
       const g = rpcGraph(state, query, body);
       if (!g) throw new RpcError(RPC_ERRORS.notFound, 'concept map not available');
       ok(project(graphPath(g, String(query.from ?? body.from ?? ''), String(query.to ?? body.to ?? ''), Number(query.maxHops ?? 4), Number(query.limit ?? 5))));
@@ -2421,6 +2584,13 @@ export async function runDeepsearch(
 function requiredRpcScope(operation: string): string | null {
   // Accounts: explicit BizObj-prefixed matches, never a broad suffix.
   if (operation.startsWith('LoginApi__')) return null; // public set, handled by the gate
+  // NopKms library/member/token management is admin-only (design §NopKms Library Entities).
+  if (
+    operation.startsWith('NopKmsLibrary__') ||
+    operation.startsWith('NopKmsLibraryMember__') ||
+    operation.startsWith('NopKmsApiToken__')
+  )
+    return 'admin';
   if (
     operation === 'NopAuthUser__save' ||
     operation === 'NopAuthUser__update' ||
@@ -2863,6 +3033,7 @@ export function createRequestHandler(
     // WI8: policy inputs are per-request; reset so a previous bearer cannot leak into a
     // later unauthenticated request (the /r/ gate uses these inside serveRpc).
     state.authedIdentity = null;
+    state.authedUserName = null;
     state.authedScopes = [];
     state.authedDepartments = [];
     state.authedProjects = [];
@@ -2911,15 +3082,18 @@ export function createRequestHandler(
       };
       const entry: any = tokenEntries.find((e: any) => constEq(String(e.token ?? ''), bearer));
       const legacyTokenOk = !!authToken && constEq(authToken, bearer);
-      // NopAuthSession access tokens are the last source: valid only while the session
-      // is not logged out/expired and its user is active.
+      // NopAuthSession access tokens are the second-to-last source: valid only while the
+      // session is not logged out/expired and its user is active. NopKmsApiToken machine
+      // tokens are the last: hashed, unexpired, unrevoked, and a user-owned token also
+      // enforces the owner's account state.
       let sessionAuth: ResolvedSession | null = null;
+      let machineAuth: ResolvedApiToken | null = null;
       if (!entry && !legacyTokenOk && state.registryDb) {
-        sessionAuth = await new RegistryOps(state.registryDb, state.config).resolveSession(
-          bearer,
-        );
+        const ops = new RegistryOps(state.registryDb, state.config);
+        sessionAuth = await ops.resolveSession(bearer);
+        if (!sessionAuth) machineAuth = await ops.resolveApiToken(bearer);
       }
-      if (!entry && !legacyTokenOk && !sessionAuth) {
+      if (!entry && !legacyTokenOk && !sessionAuth && !machineAuth) {
         if (url.pathname.startsWith('/r/')) {
           emitAuthCompletion(RPC_ERRORS.sessionExpired);
           rpcError(res, RPC_ERRORS.sessionExpired, 'missing or invalid bearer token');
@@ -2935,10 +3109,15 @@ export function createRequestHandler(
       }
       const scopes = sessionAuth
         ? sessionAuth.scopes
-        : entry
-          ? ((entry.scopes as string[]) ?? [])
-          : [];
-      if ((entry || sessionAuth) && (url.pathname.startsWith('/v1/') || url.pathname.startsWith('/r/'))) {
+        : machineAuth
+          ? scopesForRoles(machineAuth.roleIds)
+          : entry
+            ? ((entry.scopes as string[]) ?? [])
+            : [];
+      if (
+        (entry || sessionAuth || machineAuth) &&
+        (url.pathname.startsWith('/v1/') || url.pathname.startsWith('/r/'))
+      ) {
         const required = url.pathname.startsWith('/r/')
           ? requiredRpcScope(rpcOperation)
           : requiredScope(url.pathname);
@@ -2957,17 +3136,32 @@ export function createRequestHandler(
           return;
         }
       }
-      identity = sessionAuth ? sessionAuth.userId : bearer || identity;
-      state.authedIdentity = sessionAuth ? sessionAuth.userId : bearer || identity;
+      identity = sessionAuth
+        ? sessionAuth.userId
+        : machineAuth
+          ? (machineAuth.userId ?? machineAuth.tokenId)
+          : bearer || identity;
+      state.authedIdentity = sessionAuth
+        ? sessionAuth.userId
+        : machineAuth
+          ? (machineAuth.userId ?? machineAuth.tokenId)
+          : bearer || identity;
+      state.authedUserName = sessionAuth?.userName ?? machineAuth?.userName ?? null;
       state.authedScopes = scopes.map(String);
       state.authedDepartments = entry
         ? [...(Array.isArray(entry.departments) ? entry.departments : [])].map(String)
-        : [];
+        : sessionAuth
+          ? sessionAuth.deptId
+            ? [sessionAuth.deptId]
+            : []
+          : machineAuth?.deptId
+            ? [machineAuth.deptId]
+            : [];
       state.authedProjects = entry
         ? [...(Array.isArray(entry.projects) ? entry.projects : [])].map(String)
         : [];
       state.authedSessionId = sessionAuth?.sessionId ?? null;
-      state.authedUserId = sessionAuth?.userId ?? null;
+      state.authedUserId = sessionAuth?.userId ?? machineAuth?.userId ?? null;
     }
     if (
       url.pathname === '/search' ||

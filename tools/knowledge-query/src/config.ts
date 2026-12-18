@@ -190,7 +190,7 @@ export function validateConfig(config: unknown): AppConfig {
   }
   if (server['auth-token'] !== undefined && typeof server['auth-token'] !== 'string')
     fail('config.server.auth-token must be a string');
-  // Optional SQLite project/token registry (design: project-registry-and-access-design.md).
+  // Optional SQLite project/token registry (design: library-registry-and-access-design.md).
   // Absent = feature off, current behavior unchanged.
   if (server['registry-db'] !== undefined && typeof server['registry-db'] !== 'string')
     fail('config.server.registry-db must be a string path');

@@ -1,16 +1,16 @@
 // tests/auth-gate.test.ts — bearer gate over NopAuthSession: the Nop public set,
 // session identity/scopes, admin-only operations, disabled users and token lifecycle
-// (design: docs/design/project-registry-and-access-design.md).
+// (design: docs/design/library-registry-and-access-design.md).
 
 import { test, type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { main as indexMain } from '../index.ts';
 import { ServiceState, startHttpServer } from '../src/http.ts';
 import { loadConfig, PACKAGE_ROOT, resolvePath } from '../src/config.ts';
-import { RegistryDb, type NopAuthUserRow } from '../src/registry-db.ts';
+import { hashToken, RegistryDb, type NopAuthUserRow } from '../src/registry-db.ts';
 import { hashPassword } from '../src/password.ts';
 
 const PASSWORD = 'conformance-pass-1';
@@ -95,12 +95,73 @@ async function fixture(t: TestContext) {
   const registryFile = path.join(root, 'registry.sqlite');
   const registry = new RegistryDb(registryFile);
   const passwordHash = hashPassword(PASSWORD);
-  await registry.insertUser(userRow('admin-user', 'admin-user', passwordHash));
-  await registry.insertUser(userRow('normal-user', 'normal-user', passwordHash));
-  await registry.insertUser(userRow('disabled-user', 'disabled-user', passwordHash));
-  await registry.insertUser(userRow('later-disabled', 'later-disabled', passwordHash));
+  for (const id of ['admin-user', 'normal-user', 'disabled-user', 'later-disabled'])
+    await registry.insertUser(userRow(id, id, passwordHash));
   await registry.saveUserRole('admin-user', 'admin');
+  // NopKms fixtures: the YAML default library has a registry row, and machine tokens
+  // cover the active / expired / revoked / owner-disabled gate paths.
+  const now = Date.now();
+  await registry.insertLibrary({
+    libraryId: 'default',
+    name: 'Default',
+    rootPath: path.dirname(root),
+    corpusPath: root,
+    indexPath: path.join(root, 'index-data', 'kb.sqlite'),
+    telemetryPath: path.join(path.dirname(root), 'telemetry'),
+    profile: 'default',
+    accessDefault: 'allow',
+    status: 1,
+    version: 0,
+    createdBy: 'system',
+    createTime: now,
+    updatedBy: 'system',
+    updateTime: now,
+  });
+  const tokenRow = (tokenId: string, userId: string | null, plaintext: string, extra: any = {}) => ({
+    tokenId,
+    userId,
+    tokenHash: hashToken(plaintext),
+    label: tokenId,
+    roleIds: '[]',
+    expireAt: null,
+    revokedAt: null,
+    createTime: now,
+    lastAccessTime: null,
+    ...extra,
+  });
+  await registry.insertApiToken(tokenRow('machine-token', 'normal-user', 'machine-token-1'));
+  await registry.insertApiToken(
+    tokenRow('machine-expired', 'normal-user', 'machine-token-expired', { expireAt: 1 }),
+  );
+  await registry.insertApiToken(
+    tokenRow('machine-revoked', 'normal-user', 'machine-token-revoked', { revokedAt: 1 }),
+  );
+  await registry.insertApiToken(
+    tokenRow('machine-disabled-owner', 'disabled-user', 'machine-token-disabled'),
+  );
   registry.close();
+
+  // YAML registry: the default entry mirrors the synthesized one; yaml-gated exercises
+  // the retained YAML allow rules (readers, departments) for libraries without a row.
+  const librariesFile = path.join(root, 'libraries.yaml');
+  writeFileSync(
+    librariesFile,
+    [
+      'version: 1',
+      'defaultLibrary: default',
+      'libraries:',
+      '  - id: default',
+      '    name: Default',
+      `    storage: { provider: filesystem, location: ${root} }`,
+      `    index: { path: ${path.join(root, 'index-data', 'kb.sqlite')} }`,
+      '    access: { default: true }',
+      '  - id: yaml-gated',
+      '    name: YAML Gated',
+      `    storage: { provider: filesystem, location: ${root} }`,
+      `    index: { path: ${path.join(root, 'index-data', 'yaml-gated', 'kb.sqlite')} }`,
+      '    access: { default: deny, readers: [normal-user], departments: [dept-x] }',
+    ].join('\n'),
+  );
 
   const cfgPath = path.join(root, 'config.yaml');
   writeFileSync(
@@ -111,6 +172,7 @@ async function fixture(t: TestContext) {
       `  root: ${path.join(root, 'index-data')}`,
       'embedding:',
       '  adapter: none',
+      `libraries: ${librariesFile}`,
       'server:',
       `  registry-db: ${registryFile}`,
     ].join('\n'),
@@ -278,4 +340,118 @@ void test('login logs never carry the password or the issued tokens', async (t) 
   assert.ok(!text.includes(session.accessToken));
   assert.ok(!text.includes(session.refreshToken));
   assert.ok(!/principalSecret/.test(text));
+});
+
+// ---- NopKms machine tokens and library membership ----
+
+void test('machine tokens authenticate /r/; expired, revoked and disabled owners are 401', async (t) => {
+  const { base, registryFile } = await fixture(t);
+  const search = (token: string) => rpc(base, 'KnowledgeQueryApi__search', { q: 'sync' }, token);
+  const ok = await search('machine-token-1');
+  assert.equal(ok.status, 200, JSON.stringify(ok.body));
+  for (const token of ['machine-token-expired', 'machine-token-revoked']) {
+    const res = await search(token);
+    assert.equal(res.status, 401, token);
+    assert.equal(res.body.code, 'nop.err.auth.session-expired');
+  }
+  const registry = new RegistryDb(registryFile);
+  await registry.updateUser('disabled-user', { status: 0 });
+  registry.close();
+  const disabled = await search('machine-token-disabled');
+  assert.equal(disabled.status, 401);
+  assert.equal(disabled.body.code, 'nop.err.auth.session-expired');
+});
+
+void test('library membership decides access; __libraries reports the effective access', async (t) => {
+  const { base, registryFile, root } = await fixture(t);
+  const admin = await login(base, 'admin-user');
+  const normal = await login(base, 'normal-user');
+  const search = (token: string) => rpc(base, 'KnowledgeQueryApi__search', { q: 'sync' }, token);
+  assert.equal((await search(normal.accessToken)).status, 200);
+  const registry = new RegistryDb(registryFile);
+  const setMember = (level: string) =>
+    registry.upsertLibraryMember({
+      libraryId: 'default',
+      userId: 'normal-user',
+      accessLevel: level,
+      createTime: Date.now(),
+      updatedBy: 'test',
+      updateTime: Date.now(),
+    });
+  try {
+    await setMember('deny');
+    const denied = await search(normal.accessToken);
+    assert.equal(denied.status, 403);
+    assert.equal(denied.body.code, 'nop.err.auth.no-permission');
+    // Graph operations enforce the same library verdict before loading any graph.
+    for (const [op, payload] of [
+      ['KnowledgeQueryApi__graphNeighbors', { library: 'default', id: 'A' }],
+      ['KnowledgeQueryApi__graphPath', { library: 'default', from: 'A', to: 'B' }],
+    ] as const) {
+      const graphDenied = await rpc(base, op, payload, normal.accessToken);
+      assert.equal(graphDenied.status, 403, op);
+      assert.equal(graphDenied.body.code, 'nop.err.auth.no-permission', op);
+    }
+
+    await setMember('require-approval');
+    const approval = await search(normal.accessToken);
+    assert.equal(approval.status, 403);
+    assert.equal(approval.body.code, 'nop.err.auth.no-permission');
+    const workitemKey = approval.body.errors?.workitemKey;
+    assert.ok(workitemKey, 'approval reports the stable workitem key');
+    assert.ok(existsSync(path.join(root, 'workitems', `${workitemKey}.yaml`)));
+    await search(normal.accessToken);
+    assert.equal(readdirSync(path.join(root, 'workitems')).length, 1, 'retries reuse the key');
+
+    // The pure verdict used by __libraries writes nothing and hides the library.
+    const normalLibs = await rpc(base, 'KnowledgeQueryApi__libraries', {}, normal.accessToken);
+    assert.equal(normalLibs.status, 200);
+    assert.ok(!normalLibs.body.data.libraries.some((l: any) => l.id === 'default'));
+    const adminLibs = await rpc(base, 'KnowledgeQueryApi__libraries', {}, admin.accessToken);
+    assert.equal(
+      adminLibs.body.data.libraries.find((l: any) => l.id === 'default').access.default,
+      'allow',
+      'effective access comes from the NopKmsLibrary row',
+    );
+
+    await registry.updateLibrary('default', { accessDefault: 'deny' });
+    const adminLibsDeny = await rpc(base, 'KnowledgeQueryApi__libraries', {}, admin.accessToken);
+    assert.equal(
+      adminLibsDeny.body.data.libraries.find((l: any) => l.id === 'default').access.default,
+      'deny',
+    );
+
+    // status=0 denies before any admin allow (owner doc §Library Access Resolution).
+    await registry.updateLibrary('default', { status: 0 });
+    const adminDenied = await search(admin.accessToken);
+    assert.equal(adminDenied.status, 403);
+    assert.equal(adminDenied.body.code, 'nop.err.auth.no-permission');
+    const adminLibsDisabled = await rpc(base, 'KnowledgeQueryApi__libraries', {}, admin.accessToken);
+    assert.ok(!adminLibsDisabled.body.data.libraries.some((l: any) => l.id === 'default'));
+  } finally {
+    await registry.deleteLibraryMember('default', 'normal-user');
+    registry.close();
+  }
+});
+
+void test('YAML access policy still applies to libraries without a NopKms row', async (t) => {
+  const { base, registryFile } = await fixture(t);
+  const normal = await login(base, 'normal-user');
+  const other = await login(base, 'disabled-user');
+  const dept = await login(base, 'later-disabled');
+  const registry = new RegistryDb(registryFile);
+  await registry.updateUser('later-disabled', { deptId: 'dept-x' });
+  registry.close();
+  const ids = async (token: string): Promise<string[]> => {
+    const res = await rpc(base, 'KnowledgeQueryApi__libraries', {}, token);
+    assert.equal(res.status, 200, JSON.stringify(res.body));
+    return res.body.data.libraries.map((l: any) => l.id);
+  };
+  assert.ok((await ids(normal.accessToken)).includes('yaml-gated'), 'YAML readers allow');
+  assert.ok(!(await ids(other.accessToken)).includes('yaml-gated'), 'unlisted user is hidden');
+  assert.ok((await ids(dept.accessToken)).includes('yaml-gated'), 'YAML departments allow');
+  assert.ok(
+    (await ids('machine-token-1')).includes('yaml-gated'),
+    'a machine token carries its owner userName',
+  );
 });

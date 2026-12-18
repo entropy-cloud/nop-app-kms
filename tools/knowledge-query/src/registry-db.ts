@@ -1,5 +1,5 @@
 // src/registry-db.ts — SQLite-backed accounts registry mirroring nop-auth.
-// (design: docs/design/project-registry-and-access-design.md §Registry Database)
+// (design: docs/design/library-registry-and-access-design.md §Registry Database)
 //
 // Storage is the built-in node:sqlite DatabaseSync; standard CRUD goes through
 // Drizzle's sqlite-proxy dialect over that single connection (no native addon), while
@@ -12,7 +12,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { createHash, randomUUID } from 'node:crypto';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { and, eq, isNull, ne } from 'drizzle-orm';
+import { and, eq, gt, isNull, ne, or } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/sqlite-proxy';
 import {
   nopAuthDept,
@@ -21,6 +21,9 @@ import {
   nopAuthSession,
   nopAuthUser,
   nopAuthUserRole,
+  nopKmsApiToken,
+  nopKmsLibrary,
+  nopKmsLibraryMember,
 } from './registry-schema.ts';
 
 export type NopAuthUserRow = typeof nopAuthUser.$inferSelect;
@@ -29,6 +32,9 @@ export type NopAuthUserRoleRow = typeof nopAuthUserRole.$inferSelect;
 export type NopAuthDeptRow = typeof nopAuthDept.$inferSelect;
 export type NopAuthSessionRow = typeof nopAuthSession.$inferSelect;
 export type NopAuthLoginAttemptRow = typeof nopAuthLoginAttempt.$inferSelect;
+export type NopKmsLibraryRow = typeof nopKmsLibrary.$inferSelect;
+export type NopKmsLibraryMemberRow = typeof nopKmsLibraryMember.$inferSelect;
+export type NopKmsApiTokenRow = typeof nopKmsApiToken.$inferSelect;
 
 /** A business failure carrying a nop error code; the /r/ boundary maps it to ApiResponse. */
 export class RegistryError extends Error {
@@ -120,6 +126,44 @@ CREATE TABLE IF NOT EXISTS nop_auth_login_attempt (
   fail_count INTEGER NOT NULL DEFAULT 0
 );
 CREATE INDEX IF NOT EXISTS ix_nop_auth_login_attempt_expire ON nop_auth_login_attempt (expire_at);
+CREATE TABLE IF NOT EXISTS nop_kms_library (
+  library_id TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  root_path TEXT NOT NULL,
+  corpus_path TEXT NOT NULL,
+  index_path TEXT NOT NULL,
+  telemetry_path TEXT NOT NULL,
+  profile TEXT NOT NULL DEFAULT 'default',
+  access_default TEXT NOT NULL DEFAULT 'allow',
+  status INTEGER NOT NULL DEFAULT 1,
+  version INTEGER NOT NULL DEFAULT 0,
+  created_by TEXT NOT NULL DEFAULT 'system',
+  create_time INTEGER NOT NULL,
+  updated_by TEXT NOT NULL DEFAULT 'system',
+  update_time INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS nop_kms_library_member (
+  library_id TEXT NOT NULL,
+  user_id TEXT NOT NULL,
+  access_level TEXT NOT NULL DEFAULT 'allow',
+  create_time INTEGER NOT NULL,
+  updated_by TEXT NOT NULL DEFAULT 'system',
+  update_time INTEGER NOT NULL,
+  PRIMARY KEY (library_id, user_id)
+);
+CREATE INDEX IF NOT EXISTS ix_nop_kms_library_member_user ON nop_kms_library_member (user_id);
+CREATE TABLE IF NOT EXISTS nop_kms_api_token (
+  token_id TEXT PRIMARY KEY,
+  user_id TEXT,
+  token_hash TEXT NOT NULL,
+  label TEXT,
+  role_ids TEXT,
+  expire_at INTEGER,
+  revoked_at INTEGER,
+  create_time INTEGER NOT NULL,
+  last_access_time INTEGER
+);
+CREATE UNIQUE INDEX IF NOT EXISTS uk_nop_kms_api_token_hash ON nop_kms_api_token (token_hash);
 `;
 
 export function hashToken(plaintext: string): string {
@@ -152,6 +196,22 @@ export interface UserPage {
   limit: number;
 }
 
+export type PageInput = UserPageInput;
+
+export interface LibraryPage {
+  items: NopKmsLibraryRow[];
+  total: number;
+  offset: number;
+  limit: number;
+}
+
+export interface ApiTokenPage {
+  items: NopKmsApiTokenRow[];
+  total: number;
+  offset: number;
+  limit: number;
+}
+
 // QueryBean subset: whitelisted user columns only; every value is parameterized.
 const USER_FILTER_COLUMNS: Record<string, string> = {
   userId: 'user_id',
@@ -175,6 +235,25 @@ const USER_FILTER_COLUMNS: Record<string, string> = {
   updateTime: 'update_time',
 };
 
+// QueryBean whitelists for the KMS entities (design §NopKms Library Entities):
+// anything outside these maps is rejected, never interpolated.
+const LIBRARY_FILTER_COLUMNS: Record<string, string> = {
+  libraryId: 'library_id',
+  name: 'name',
+  status: 'status',
+  createTime: 'create_time',
+  updateTime: 'update_time',
+};
+
+const TOKEN_FILTER_COLUMNS: Record<string, string> = {
+  tokenId: 'token_id',
+  userId: 'user_id',
+  label: 'label',
+  expireAt: 'expire_at',
+  revokedAt: 'revoked_at',
+  createTime: 'create_time',
+};
+
 const FILTER_OPERATORS: Record<string, string> = {
   '=': '=',
   eq: '=',
@@ -195,7 +274,10 @@ function invalidParameter(message: string, detail?: Record<string, unknown>): Re
   return new RegistryError('nop.err.kq.search.invalid-parameter', message, detail);
 }
 
-function compileFilter(raw: unknown): { where: string; params: unknown[] } {
+function compileFilter(
+  raw: unknown,
+  columns: Record<string, string> = USER_FILTER_COLUMNS,
+): { where: string; params: unknown[] } {
   if (raw == null || raw === '') return { where: '1=1', params: [] };
   if (typeof raw === 'string') {
     try {
@@ -223,9 +305,9 @@ function compileFilter(raw: unknown): { where: string; params: unknown[] } {
       };
     }
     const fieldName = String(cond.name ?? cond.field ?? '');
-    const column = USER_FILTER_COLUMNS[fieldName];
+    const column = columns[fieldName];
     if (!column)
-      throw invalidParameter(`unsupported user filter field: ${fieldName || '(missing)'}`, {
+      throw invalidParameter(`unsupported filter field: ${fieldName || '(missing)'}`, {
         param: fieldName || 'field',
       });
     if (op === 'in') {
@@ -243,7 +325,12 @@ function compileFilter(raw: unknown): { where: string; params: unknown[] } {
   return compile(raw);
 }
 
-function compileOrderBy(raw: unknown): string {
+function compileOrderBy(
+  raw: unknown,
+  columns: Record<string, string> = USER_FILTER_COLUMNS,
+  defaultOrder = 'user_name ASC, user_id ASC',
+  tiebreak = 'user_id ASC',
+): string {
   const items: Array<{ field: string; dir: 'ASC' | 'DESC' }> = [];
   const push = (entry: any) => {
     if (typeof entry === 'string') {
@@ -266,15 +353,15 @@ function compileOrderBy(raw: unknown): string {
   };
   if (Array.isArray(raw)) raw.forEach(push);
   else if (raw != null && raw !== '') push(raw);
-  if (!items.length) return 'user_name ASC, user_id ASC';
+  if (!items.length) return defaultOrder;
   return (
     items
       .map(({ field, dir }) => {
-        const column = USER_FILTER_COLUMNS[field];
-        if (!column) throw invalidParameter(`unsupported user orderBy field: ${field}`, { param: 'orderBy' });
+        const column = columns[field];
+        if (!column) throw invalidParameter(`unsupported orderBy field: ${field}`, { param: 'orderBy' });
         return `${column} ${dir}`;
       })
-      .join(', ') + ', user_id ASC'
+      .join(', ') + (tiebreak ? `, ${tiebreak}` : '')
   );
 }
 
@@ -573,6 +660,206 @@ export class RegistryDb {
   async clearLoginAttempt(attemptKey: string): Promise<void> {
     await this.db.delete(nopAuthLoginAttempt).where(eq(nopAuthLoginAttempt.attemptKey, attemptKey));
   }
+
+  // ---- NopKmsLibrary / NopKmsLibraryMember / NopKmsApiToken ----
+  // (design §NopKms Library Entities). accessDefault/accessLevel are validated in
+  // registry-ops.ts; these methods own rows, paging whitelists and lookups.
+
+  async getLibrary(libraryId: string): Promise<NopKmsLibraryRow | null> {
+    return (
+      (await this.db
+        .select()
+        .from(nopKmsLibrary)
+        .where(eq(nopKmsLibrary.libraryId, libraryId))
+        .get()) ?? null
+    );
+  }
+
+  /** Synchronous row lookup for the visibility path (isVisible/libFor are synchronous).
+   *  Prepared SQL on the existing handle follows the lockout-upsert precedent. */
+  getLibrarySync(libraryId: string): NopKmsLibraryRow | null {
+    const row = this.handle
+      .prepare('SELECT * FROM nop_kms_library WHERE library_id = ?')
+      .get(libraryId) as Record<string, unknown> | undefined;
+    return row ? libraryFromSqlite(row) : null;
+  }
+
+  getMemberSync(libraryId: string, userId: string): NopKmsLibraryMemberRow | null {
+    if (!userId) return null;
+    const row = this.handle
+      .prepare('SELECT * FROM nop_kms_library_member WHERE library_id = ? AND user_id = ?')
+      .get(libraryId, userId) as Record<string, unknown> | undefined;
+    return row ? memberFromSqlite(row) : null;
+  }
+
+  async findLibraryPage(input: PageInput = {}): Promise<LibraryPage> {
+    const limit = positiveInt(input.limit, 10, 500, 'limit');
+    const offset = positiveInt(input.offset, 0, Number.MAX_SAFE_INTEGER, 'offset');
+    const { where, params } = compileFilter(input.filter, LIBRARY_FILTER_COLUMNS);
+    const total = Number(
+      (
+        this.handle
+          .prepare(`SELECT count(*) AS n FROM nop_kms_library WHERE ${where}`)
+          .get(...(params as any[])) as { n: number }
+      ).n,
+    );
+    const rows = this.handle
+      .prepare(
+        `SELECT * FROM nop_kms_library WHERE ${where} ORDER BY ${compileOrderBy(
+          input.orderBy,
+          LIBRARY_FILTER_COLUMNS,
+          'library_id ASC',
+          '',
+        )} LIMIT ? OFFSET ?`,
+      )
+      .all(...(params as any[]), limit, offset) as any[];
+    return { items: rows.map(libraryFromSqlite), total, offset, limit };
+  }
+
+  async insertLibrary(row: NopKmsLibraryRow): Promise<NopKmsLibraryRow> {
+    try {
+      await this.db.insert(nopKmsLibrary).values(row);
+    } catch (e) {
+      throw mapLibraryConstraint(e, row.libraryId);
+    }
+    return row;
+  }
+
+  async updateLibrary(libraryId: string, patch: Partial<NopKmsLibraryRow>): Promise<boolean> {
+    if (!(await this.getLibrary(libraryId))) return false;
+    await this.db.update(nopKmsLibrary).set(patch).where(eq(nopKmsLibrary.libraryId, libraryId));
+    return true;
+  }
+
+  /** Hard delete: the library row and every member row (no FK cascade in the DDL). */
+  async deleteLibrary(libraryId: string): Promise<boolean> {
+    if (!(await this.getLibrary(libraryId))) return false;
+    await this.db.delete(nopKmsLibraryMember).where(eq(nopKmsLibraryMember.libraryId, libraryId));
+    await this.db.delete(nopKmsLibrary).where(eq(nopKmsLibrary.libraryId, libraryId));
+    return true;
+  }
+
+  async getLibraryMember(
+    libraryId: string,
+    userId: string,
+  ): Promise<NopKmsLibraryMemberRow | null> {
+    return (
+      (await this.db
+        .select()
+        .from(nopKmsLibraryMember)
+        .where(
+          and(
+            eq(nopKmsLibraryMember.libraryId, libraryId),
+            eq(nopKmsLibraryMember.userId, userId),
+          ),
+        )
+        .get()) ?? null
+    );
+  }
+
+  async upsertLibraryMember(row: NopKmsLibraryMemberRow): Promise<NopKmsLibraryMemberRow> {
+    await this.db
+      .insert(nopKmsLibraryMember)
+      .values(row)
+      .onConflictDoUpdate({
+        target: [nopKmsLibraryMember.libraryId, nopKmsLibraryMember.userId],
+        set: {
+          accessLevel: row.accessLevel,
+          updatedBy: row.updatedBy,
+          updateTime: row.updateTime,
+        },
+      });
+    return row;
+  }
+
+  async deleteLibraryMember(libraryId: string, userId: string): Promise<boolean> {
+    if (!(await this.getLibraryMember(libraryId, userId))) return false;
+    await this.db
+      .delete(nopKmsLibraryMember)
+      .where(
+        and(eq(nopKmsLibraryMember.libraryId, libraryId), eq(nopKmsLibraryMember.userId, userId)),
+      );
+    return true;
+  }
+
+  async getApiToken(tokenId: string): Promise<NopKmsApiTokenRow | null> {
+    return (
+      (await this.db
+        .select()
+        .from(nopKmsApiToken)
+        .where(eq(nopKmsApiToken.tokenId, tokenId))
+        .get()) ?? null
+    );
+  }
+
+  async insertApiToken(row: NopKmsApiTokenRow): Promise<NopKmsApiTokenRow> {
+    try {
+      await this.db.insert(nopKmsApiToken).values(row);
+    } catch (e) {
+      throw mapTokenConstraint(e);
+    }
+    return row;
+  }
+
+  async findApiTokenPage(input: PageInput = {}): Promise<ApiTokenPage> {
+    const limit = positiveInt(input.limit, 10, 500, 'limit');
+    const offset = positiveInt(input.offset, 0, Number.MAX_SAFE_INTEGER, 'offset');
+    const { where, params } = compileFilter(input.filter, TOKEN_FILTER_COLUMNS);
+    const total = Number(
+      (
+        this.handle
+          .prepare(`SELECT count(*) AS n FROM nop_kms_api_token WHERE ${where}`)
+          .get(...(params as any[])) as { n: number }
+      ).n,
+    );
+    const rows = this.handle
+      .prepare(
+        `SELECT * FROM nop_kms_api_token WHERE ${where} ORDER BY ${compileOrderBy(
+          input.orderBy,
+          TOKEN_FILTER_COLUMNS,
+          'create_time DESC, token_id ASC',
+          'token_id ASC',
+        )} LIMIT ? OFFSET ?`,
+      )
+      .all(...(params as any[]), limit, offset) as any[];
+    return { items: rows.map(tokenFromSqlite), total, offset, limit };
+  }
+
+  async revokeApiToken(tokenId: string, now = Date.now()): Promise<boolean> {
+    const row = await this.getApiToken(tokenId);
+    if (!row) return false;
+    if (row.revokedAt == null) {
+      await this.db
+        .update(nopKmsApiToken)
+        .set({ revokedAt: now })
+        .where(eq(nopKmsApiToken.tokenId, tokenId));
+    }
+    return true;
+  }
+
+  /** Hash + expiry + revocation: a revoked or expired token never resolves. */
+  async resolveApiToken(tokenHash: string, now = Date.now()): Promise<NopKmsApiTokenRow | null> {
+    return (
+      (await this.db
+        .select()
+        .from(nopKmsApiToken)
+        .where(
+          and(
+            eq(nopKmsApiToken.tokenHash, tokenHash),
+            isNull(nopKmsApiToken.revokedAt),
+            or(isNull(nopKmsApiToken.expireAt), gt(nopKmsApiToken.expireAt, now)),
+          ),
+        )
+        .get()) ?? null
+    );
+  }
+
+  async touchApiToken(tokenId: string, now = Date.now()): Promise<void> {
+    await this.db
+      .update(nopKmsApiToken)
+      .set({ lastAccessTime: now })
+      .where(eq(nopKmsApiToken.tokenId, tokenId));
+  }
 }
 
 /** Map a raw-SQL row (physical column names) to the Drizzle-shaped user row. */
@@ -613,6 +900,93 @@ function mapUserConstraint(error: unknown, userName: string): unknown {
   ];
   if (messages.some((m) => /UNIQUE constraint failed: nop_auth_user\.(user_name|USER_NAME)/i.test(m))) {
     return invalidParameter(`duplicate userName: ${userName}`, { param: 'userName' });
+  }
+  return error;
+}
+
+/** One projection for every returning token path: the hash is never exposed, and the
+ *  stored JSON role list is returned as the Nop bean's string list. */
+export function toApiTokenBean(
+  row: NopKmsApiTokenRow | null | undefined,
+): Record<string, unknown> | null {
+  if (!row) return null;
+  const { tokenHash: _tokenHash, roleIds, ...bean } = row;
+  let roles: string[] = [];
+  try {
+    const parsed = roleIds ? JSON.parse(String(roleIds)) : [];
+    if (Array.isArray(parsed)) roles = parsed.map(String);
+  } catch {
+    roles = [];
+  }
+  return { ...bean, roleIds: roles };
+}
+
+function libraryFromSqlite(row: Record<string, unknown>): NopKmsLibraryRow {
+  const str = (v: unknown): string => String(v);
+  const num = (v: unknown): number => Number(v);
+  return {
+    libraryId: str(row.library_id),
+    name: str(row.name),
+    rootPath: str(row.root_path),
+    corpusPath: str(row.corpus_path),
+    indexPath: str(row.index_path),
+    telemetryPath: str(row.telemetry_path),
+    profile: str(row.profile),
+    accessDefault: str(row.access_default),
+    status: num(row.status),
+    version: num(row.version),
+    createdBy: str(row.created_by),
+    createTime: num(row.create_time),
+    updatedBy: str(row.updated_by),
+    updateTime: num(row.update_time),
+  };
+}
+
+function memberFromSqlite(row: Record<string, unknown>): NopKmsLibraryMemberRow {
+  return {
+    libraryId: String(row.library_id),
+    userId: String(row.user_id),
+    accessLevel: String(row.access_level),
+    createTime: Number(row.create_time),
+    updatedBy: String(row.updated_by),
+    updateTime: Number(row.update_time),
+  };
+}
+
+function tokenFromSqlite(row: Record<string, unknown>): NopKmsApiTokenRow {
+  const opt = (v: unknown): string | null => (v == null ? null : String(v));
+  const optNum = (v: unknown): number | null => (v == null ? null : Number(v));
+  return {
+    tokenId: String(row.token_id),
+    userId: opt(row.user_id),
+    tokenHash: String(row.token_hash),
+    label: opt(row.label),
+    roleIds: opt(row.role_ids),
+    expireAt: optNum(row.expire_at),
+    revokedAt: optNum(row.revoked_at),
+    createTime: Number(row.create_time),
+    lastAccessTime: optNum(row.last_access_time),
+  };
+}
+
+function mapLibraryConstraint(error: unknown, libraryId: string): unknown {
+  const messages = [
+    String((error as Error)?.message ?? error),
+    String((error as { cause?: Error })?.cause?.message ?? ''),
+  ];
+  if (messages.some((m) => /UNIQUE constraint failed: nop_kms_library\.(library_id|LIBRARY_ID)/i.test(m))) {
+    return invalidParameter(`duplicate libraryId: ${libraryId}`, { param: 'libraryId' });
+  }
+  return error;
+}
+
+function mapTokenConstraint(error: unknown): unknown {
+  const messages = [
+    String((error as Error)?.message ?? error),
+    String((error as { cause?: Error })?.cause?.message ?? ''),
+  ];
+  if (messages.some((m) => /UNIQUE constraint failed: nop_kms_api_token\.(token_hash|TOKEN_HASH)/i.test(m))) {
+    return invalidParameter('duplicate token hash', { param: 'tokenHash' });
   }
   return error;
 }

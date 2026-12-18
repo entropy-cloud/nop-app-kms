@@ -1,8 +1,8 @@
-# Project Registry And Access Design
+# Library Registry And Access Design
 
 ## Purpose
 
-Own the contract for **accounts, login, project registration, on-disk data layering and access
+Own the contract for **accounts, login, library registration, on-disk data layering and access
 control** of `nop-app-kms`, so that a future nop-entropy Java server can replace the TypeScript
 implementation without frontend changes.
 
@@ -18,7 +18,7 @@ by `docs/design/roles-and-permissions.md`; the decision-model seam by
    REST contract and no compatibility adapter.
 2. **Reuse Nop names**: where nop-entropy defines an entity, operation, bean, field or error
    code for users, login or sessions, this project uses the same names, field names and types.
-3. **KMS-only entities** are prefixed `NopKms` (`NopKmsProject`, `NopKmsProjectMember`,
+3. **KMS-only entities** are prefixed `NopKms` (`NopKmsLibrary`, `NopKmsLibraryMember`,
    `NopKmsApiToken`); their physical tables are `nop_kms_*`.
 4. **Entity vs physical table**: a design row names the entity (`NopAuthUser`) and its Nop
    `tableName` (`nop_auth_user`). SQLite uses the Nop physical table names so a Java nop-auth
@@ -34,17 +34,17 @@ Anchors in the nop-entropy checkout: `nop-auth/model/nop-auth.orm.xml`,
 ## Data Layering
 
 ```text
-<projectRoot>/
+<libraryRoot>/
   corpus/        # source documents + analyzed/ workdirs (state.yaml is the authority)
   index/         # kb.sqlite: disposable, rebuildable retrieval index (vectors inside)
-  telemetry/     # cost.jsonl and other append-only per-project records
+  telemetry/     # cost.jsonl and other append-only per-library records
 ```
 
-Authoritative processed state lives with the project (expensive to rebuild); the index lives
-with the project but is disposable; telemetry lives with the project and may be aggregated.
+Authoritative processed state lives with the library (expensive to rebuild); the index lives
+with the library but is disposable; telemetry lives with the library and may be aggregated.
 Shared machine infrastructure (model weights, Hugging Face / MinerU caches, oMLX SSD KV cache)
-stays centralized and is never copied per project. The registry stays central because it is the
-discovery entry point. Absolute project paths are preferred.
+stays centralized and is never copied per library. The registry stays central because it is the
+discovery entry point. Absolute library paths are preferred.
 
 ## Registry Database
 
@@ -62,8 +62,9 @@ Tables delivered by the accounts slice mirror nop-auth exactly where the entity 
 | `NopAuthSession` (`nop_auth_session`) | `sessionId PK`, `userId`, `userName`, `tenantId`, `loginAddr`, `loginDevice`, `loginApp`, `loginOs`, `loginTime`, `loginType`, `logoutTime`, `logoutType`, `logoutBy`, `lastAccessTime`, `accessToken`, `refreshToken`, `cacheData`, `remark`, `createdBy`, `createTime` | Nop column set; tokens are stored hashed with a lookup index each. Expiry lives in `cacheData` as `{"nopKms":{"expireAt":<ms>,"refreshExpireAt":<ms>}}` so it cannot collide with Nop's own cache data. Logout marks `logoutTime/logoutType` (rows are retained as Nop session logs) |
 | `NopAuthLoginAttempt` (`nop_auth_login_attempt`) | `attemptKey PK`, `expireAt`, `failCount` | Nop's fixed-window counter shape; index on `expireAt` |
 
-The successor project-registry slice owns `NopKmsProject`, `NopKmsProjectMember` and
-`NopKmsApiToken`; the YAML library registry stays the project/index routing input until then.
+KMS-only entities complete the registry (see §NopKms Library Entities). The YAML library
+registry is imported into `NopKmsLibrary` at migration and remains readable as a fallback only
+until every library has a row.
 
 ## Accounts, Login And Sessions
 
@@ -137,7 +138,7 @@ Rules:
 - **Sanitized beans**: one user projection excludes `password` and `salt` on every returning
   path; session tokens are never returned outside `LoginResult`.
 
-## Roles, Scopes And Project Access
+## Roles, Scopes And Library Access
 
 - Every authenticated principal receives the base scopes `search`, `deepsearch`, `graph`,
   `domain`; the `admin` role additionally grants `admin`. The `admin` role row is seeded at
@@ -146,8 +147,72 @@ Rules:
 - `NopAuthUser` management (`save/update/delete/resetUserPassword`) requires `admin`;
   `changeSelfPassword` requires an authenticated caller; `get` allows self or admin;
   `findPage` requires `admin`.
-- Project-level access (membership, `NopKmsProjectMember`) is owned by the successor slice;
-  until then the YAML library registry's `access` block stays the project visibility policy.
+- Library-level access is resolved from `NopKmsLibraryMember` when the library has a registry
+  row, falling back to the YAML library registry's `access` block otherwise (see §Library
+  Access Resolution).
+
+## NopKms Library Entities
+
+KMS-only entities use the `NopKms` prefix and `nop_kms_*` physical tables:
+
+| Entity (physical table) | Key columns | Notes |
+| --- | --- | --- |
+| `NopKmsLibrary` (`nop_kms_library`) | `libraryId PK`, `name`, `rootPath`, `corpusPath`, `indexPath`, `telemetryPath`, `profile`, `accessDefault`, `status`, `version`, `createdBy`, `createTime`, `updatedBy`, `updateTime` | One row per registered library. Paths derive from `rootPath` (`<root>/corpus`, `<root>/index/kb.sqlite`, `<root>/telemetry`) unless explicitly overridden. `accessDefault` is `allow \| deny \| require-approval` (default `allow`). |
+| `NopKmsLibraryMember` (`nop_kms_library_member`) | `libraryId`, `userId` (PK pair), `accessLevel`, `createTime`, `updatedBy`, `updateTime` | `accessLevel` is `allow \| deny \| require-approval`; a row overrides `accessDefault` for that user. |
+| `NopKmsApiToken` (`nop_kms_api_token`) | `tokenId PK`, `userId`, `tokenHash` UNIQUE, `label`, `roleIds` (JSON), `expireAt`, `revokedAt`, `createTime`, `lastAccessTime` | Machine tokens. Plaintext is returned once by mint; only the SHA-256 hash is stored. |
+
+Operations (Nop CRUD parameter names where the entity is KMS-only):
+
+| Operation | Request (flat) | Response `data` |
+| --- | --- | --- |
+| `NopKmsLibrary__findPage` | `query` (`limit`, `offset`, `filter`, `orderBy`) | `{items, total, offset, limit}` |
+| `NopKmsLibrary__get` | `id` (libraryId) | `NopKmsLibrary` |
+| `NopKmsLibrary__save` | `data` | `NopKmsLibrary` |
+| `NopKmsLibrary__update` | `id`, `data` | `NopKmsLibrary` |
+| `NopKmsLibrary__delete` | `id` | boolean |
+| `NopKmsLibraryMember__save` | `libraryId`, `userId`, `accessLevel` | member bean |
+| `NopKmsLibraryMember__delete` | `libraryId`, `userId` | boolean |
+| `NopKmsApiToken__findPage` | `query` | `{items, total, offset, limit}` |
+| `NopKmsApiToken__mint` | `label`, optional `userId`, `roleIds`, `expireAt` | `{token, apiToken}` (plaintext once) |
+| `NopKmsApiToken__revoke` | `tokenId` | boolean |
+
+All management operations require the `admin` role; a missing library is
+`nop.err.kq.library-not-found` (KMS extension, HTTP 404) and a duplicate `libraryId` is
+`nop.err.kq.search.invalid-parameter`.
+
+### Library Access Resolution
+
+For a request naming library `p` by principal `c`:
+
+1. Authenticate `c`; reject invalid, expired, revoked, disabled or deleted accounts.
+2. `admin` role -> allow.
+3. If a `NopKmsLibrary` row exists for `p`: a `NopKmsLibraryMember` row for `(p, c)` gives its
+   `accessLevel`; otherwise, while the YAML entry still names `readers`/`departments`, that YAML
+   allow rule applies first, then the library's `accessDefault`. `deny` ->
+   `nop.err.auth.no-permission`; `require-approval` -> `nop.err.auth.no-permission` plus an
+   approval workitem. The pure verdict (no workitem write) is used by `__libraries` and
+   `__route`; only the enforcing path writes a workitem.
+4. If no registry row exists: the YAML library registry `access` policy (readers,
+   departments, `default`) applies exactly as today.
+5. A request never falls back to another library's index when access is refused.
+
+- A `NopKmsLibrary` row with `status=0` denies data access for every caller, including admin (admin can still manage the row through `NopKmsLibrary__*`). The principal keys are `userId`
+  (identity), `userName` (matched by YAML `readers`) and `deptId` (matched by YAML
+  `departments`); the gate records all three for every auth source.
+
+### Registry Migration
+
+An import operation (`NopKmsLibrary__importFromYaml`, admin scope) reads the YAML library
+registry and upserts one `NopKmsLibrary` per entry: `storage.location` -> `corpusPath`,
+`index.path` -> `indexPath`, `dirname(corpusPath)` -> `rootPath`, `<rootPath>/telemetry` ->
+`telemetryPath`, `profile`, and normalized `accessDefault` (boolean `true|false` ->
+`allow|deny`). Readers are imported as member `allow` rows only when the named user exists;
+otherwise they are reported as a warning and the YAML allow rule keeps applying (departments
+have no user-level equivalent and are likewise reported). Library roots are created only for
+libraries saved through `NopKmsLibrary__save`, never for imported repo libraries. It is
+idempotent by `libraryId` and never deletes a library. After every library is imported, the YAML registry stays as the
+corpus/index routing input for libraries without a row; retiring it is a follow-up once the
+import is proven complete.
 
 ## Technology Decisions
 
@@ -171,15 +236,15 @@ Rules:
    DDL, and re-import each table's rows from the backup's `tables` object (JSON re-import,
    one insert per row). The backup file is never read by the service at runtime.
 2. The YAML registry remains the corpus/index routing input until the successor migrates it to
-   `NopKmsProject`.
-3. Rollback: unset `server.registry-db`; config-token behavior is unchanged.
+   `NopKmsLibrary`.
+3. Rollback is non-destructive: unset `server.registry-db`; the `nop_kms_*` tables are left in place (membership and machine-token rows cannot be re-imported from YAML), and the YAML library registry keeps routing.
 
 ## Non-Goals
 
 - No MFA, SSO, self-registration, email reset, cookie web session or console login UI.
 - No full `NopAuthResource` role-resource permission tree; `admin` role plus base scopes.
-- No `NopKms*` project/membership/machine-token operations in the accounts slice (successor).
-- No multi-project federation; no Java source in this repository.
+- No `NopKms*` library/membership/machine-token operations in the accounts slice (successor).
+- No multi-library federation; no Java source in this repository.
 
 ## Verification
 

@@ -112,6 +112,16 @@ export default [
       'max-lines': 'off',
     },
   },
+  // NopAuth + NopKms registry storage and BizModel operations: one SQLite
+  // connection/schema lifecycle and one operation namespace per file, matching
+  // the design's entity grouping. Exemptions stay visible in
+  // scripts/check-oversized-code-files.mjs (keep the lists in sync).
+  {
+    files: ['src/registry-db.ts', 'src/registry-ops.ts'],
+    rules: {
+      'max-lines': 'off',
+    },
+  },
 
   // knowledge-query-web: React 19 console frontend (JSX, automatic runtime)
   {

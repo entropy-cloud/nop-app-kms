@@ -30,6 +30,13 @@
 # admin role granted to conf-admin): conf-admin, conf-user, conf-victim,
 # conf-deletable, conf-refresh, conf-logout, conf-self.
 #
+# NopKms fixture (same seeder): the YAML default library also has a NopKmsLibrary row
+# (corpus = the fixture root, index = <root>/index-data/kb.sqlite), a member allow row
+# for conf-user, and machine tokens: plaintext `conf-machine-token` owned by conf-user,
+# and token id `conf-revoke-token` (plaintext `conf-revoke-plaintext`). An external
+# target must seed the same rows. `${conformanceRoot}` is a writable directory on the
+# target: the reference server's temp root, or KQS_CONFORMANCE_ROOT for external runs.
+#
 # No case depends on content beyond the shared org-b/fee-doc fixture, the tiny
 # in-test concept-map fixture, and the keys of the registry artifacts.
 
@@ -612,3 +619,193 @@ cases:
     expectCode: nop.err.auth.no-permission
     expectHttpStatus: 403
     expectKeys: [status, code, msg, errors]
+
+  # ---- NopKmsLibrary: CRUD, import and the admin gate ----
+  - name: kmsLibrary.findPage
+    operation: NopKmsLibrary__findPage
+    status: implemented
+    params:
+      query:
+        limit: 5
+        orderBy: libraryId asc
+    selection: 'items{libraryId,name,status},total,offset,limit'
+    expectStatus: 0
+    expectCode: null
+    expectHttpStatus: 200
+    expectKeys: [items, total, offset, limit]
+    expectShape:
+      - path: data.items.0
+        keys: [libraryId, name, status]
+
+  - name: kmsLibrary.get
+    operation: NopKmsLibrary__get
+    status: implemented
+    params:
+      id: default
+    selection: 'libraryId,name,accessDefault,status'
+    expectStatus: 0
+    expectCode: null
+    expectHttpStatus: 200
+    expectKeys: [libraryId, name, accessDefault, status]
+
+  - name: kmsLibrary.get-not-found
+    operation: NopKmsLibrary__get
+    status: implemented
+    params:
+      id: no-such-library
+    expectStatus: -1
+    expectCode: nop.err.kq.library-not-found
+    expectHttpStatus: 404
+    expectKeys: [status, code, msg, errors]
+
+  - name: kmsLibrary.save
+    operation: NopKmsLibrary__save
+    status: implemented
+    params:
+      data:
+        libraryId: conf-lib
+        name: Conformance Library
+        rootPath: ${conformanceRoot}/conformance-lib
+    selection: 'libraryId,name,rootPath,corpusPath,indexPath,telemetryPath,accessDefault,status,version'
+    expectStatus: 0
+    expectCode: null
+    expectHttpStatus: 200
+    expectKeys: [libraryId, name, rootPath, corpusPath, indexPath, telemetryPath, accessDefault, status, version]
+
+  - name: kmsLibrary.update
+    operation: NopKmsLibrary__update
+    status: implemented
+    params:
+      id: conf-lib
+      data:
+        name: Conformance Library B
+    selection: 'libraryId,name,version'
+    expectStatus: 0
+    expectCode: null
+    expectHttpStatus: 200
+    expectKeys: [libraryId, name, version]
+
+  - name: kmsLibrary.delete
+    operation: NopKmsLibrary__delete
+    status: implemented
+    params:
+      id: conf-lib
+    expectStatus: 0
+    expectCode: null
+    expectHttpStatus: 200
+    expectData: true
+
+  - name: kmsLibrary.importFromYaml
+    operation: NopKmsLibrary__importFromYaml
+    status: implemented
+    params: {}
+    selection: 'imported,skipped,warnings'
+    expectStatus: 0
+    expectCode: null
+    expectHttpStatus: 200
+    expectKeys: [imported, skipped, warnings]
+
+  - name: kmsLibrary.unknown-selection-field
+    operation: NopKmsLibrary__get
+    status: implemented
+    params:
+      id: default
+    selection: 'bogus'
+    expectStatus: -1
+    expectCode: nop.err.kq.search.invalid-selection
+    expectHttpStatus: 400
+    expectKeys: [status, code, msg]
+
+  - name: kmsLibrary.non-admin
+    operation: NopKmsLibrary__findPage
+    status: implemented
+    auth: user
+    params: {}
+    expectStatus: -1
+    expectCode: nop.err.auth.no-permission
+    expectHttpStatus: 403
+    expectKeys: [status, code, msg, errors]
+
+  # ---- NopKmsLibraryMember: upsert and delete ----
+  - name: kmsLibraryMember.save
+    operation: NopKmsLibraryMember__save
+    status: implemented
+    params:
+      libraryId: default
+      userId: conf-victim
+      accessLevel: require-approval
+    selection: 'libraryId,userId,accessLevel'
+    expectStatus: 0
+    expectCode: null
+    expectHttpStatus: 200
+    expectKeys: [libraryId, userId, accessLevel]
+
+  - name: kmsLibraryMember.delete
+    operation: NopKmsLibraryMember__delete
+    status: implemented
+    params:
+      libraryId: default
+      userId: conf-victim
+    expectStatus: 0
+    expectCode: null
+    expectHttpStatus: 200
+    expectData: true
+
+  # ---- NopKmsApiToken: page, mint once, revoke ----
+  - name: kmsApiToken.findPage
+    operation: NopKmsApiToken__findPage
+    status: implemented
+    params:
+      query:
+        limit: 5
+    selection: 'items{tokenId,userId,label,roleIds,expireAt,revokedAt,createTime},total,offset,limit'
+    expectStatus: 0
+    expectCode: null
+    expectHttpStatus: 200
+    expectKeys: [items, total, offset, limit]
+    expectShape:
+      - path: data.items.0
+        keys: [tokenId, userId, label, roleIds, expireAt, revokedAt, createTime]
+
+  - name: kmsApiToken.mint
+    operation: NopKmsApiToken__mint
+    status: implemented
+    params:
+      label: conformance-mint
+      userId: conf-user
+      roleIds: []
+      expireAt: null
+    selection: 'token,apiToken{tokenId,userId,label,roleIds,expireAt,revokedAt,createTime,lastAccessTime}'
+    expectStatus: 0
+    expectCode: null
+    expectHttpStatus: 200
+    expectKeys: [token, apiToken]
+    expectShape:
+      - path: data.apiToken
+        keys: [tokenId, userId, label, roleIds, expireAt, revokedAt, createTime, lastAccessTime]
+
+  - name: kmsApiToken.revoke
+    operation: NopKmsApiToken__revoke
+    status: implemented
+    params:
+      tokenId: conf-revoke-token
+    expectStatus: 0
+    expectCode: null
+    expectHttpStatus: 200
+    expectData: true
+
+  # ---- machine token: a NopKmsApiToken bearer reaches /r/ with its owner's scopes ----
+  - name: machineToken.search
+    operation: KnowledgeQueryApi__search
+    status: implemented
+    auth: none
+    headers:
+      authorization: Bearer conf-machine-token
+    params:
+      q: JSON-CODE
+      limit: 1
+    selection: 'results{doc},total'
+    expectStatus: 0
+    expectCode: null
+    expectHttpStatus: 200
+    expectKeys: [results, total]

@@ -99,7 +99,9 @@ export function defaultRegistry(
   return { version: 1, defaultLibrary: DEFAULT_LIBRARY_ID, libraries: [record] };
 }
 
-function validateId(raw: unknown): string {
+/** The library id rule (shared with the NopKms registry operations): no path
+ *  separators, no `..`, no leading/trailing space, not empty or `.`. */
+export function validateLibraryId(raw: unknown): string {
   const id = String(raw ?? '');
   if (
     !id ||
@@ -124,7 +126,7 @@ function normalizeRecord(
   if (!raw || typeof raw !== 'object' || Array.isArray(raw))
     throw new Error('library registry entries must be mappings');
   const src = raw as Record<string, any>;
-  const id = validateId(src.id);
+  const id = validateLibraryId(src.id);
   if (seen.has(id)) throw new Error(`duplicate library id: ${id}`);
   seen.add(id);
   const storage = src.storage ?? {};
@@ -222,7 +224,7 @@ export function loadRegistry(
   if (!doc || typeof doc !== 'object' || !Array.isArray(doc.libraries) || !doc.libraries.length)
     throw new Error(`library registry ${file} must define a non-empty libraries array`);
   const defaultLibrary = String(doc.defaultLibrary ?? DEFAULT_LIBRARY_ID);
-  validateId(defaultLibrary);
+  validateLibraryId(defaultLibrary);
   const seen = new Set<string>();
   const libraries = doc.libraries.map((entry: unknown) =>
     normalizeRecord(entry, config, repoRoot, packageRoot, seen),
@@ -299,7 +301,43 @@ export function checkVisibility(
  * following the repo convention (`<corpusRoot>/<doc>/workitems/*.yaml`; no document is
  * involved here, so the library-level `workitems/` is used). The key is stable for the
  * same library + operation + caller, so retries do not create duplicate workitems.
+ * The corpus path is explicit so a library that exists only in the NopKms registry
+ * (no YAML entry) still gets its workitem.
  */
+export function recordLibraryApprovalWorkitem(
+  libraryId: string,
+  corpusPath: string,
+  operation: string,
+  identity: RequestIdentity | null,
+): string | null {
+  if (!libraryId || !corpusPath) return null;
+  const user = String(identity?.user ?? '');
+  const digest = createHash('sha256')
+    .update(JSON.stringify([libraryId, operation, user]))
+    .digest('hex')
+    .slice(0, 16);
+  const workitemKey = `approval-${libraryId}-${digest}`;
+  const dir = path.join(corpusPath, 'workitems');
+  const file = path.join(dir, `${workitemKey}.yaml`);
+  if (!existsSync(file)) {
+    mkdirSync(dir, { recursive: true });
+    const text = [
+      `key: ${JSON.stringify(workitemKey)}`,
+      'kind: policy-approval',
+      'status: pending',
+      `operation: ${JSON.stringify(operation)}`,
+      `library: ${JSON.stringify(libraryId)}`,
+      `requestedBy: ${JSON.stringify(user || 'anonymous')}`,
+      'reason: require-approval',
+      `createdAt: ${JSON.stringify(new Date().toISOString())}`,
+      '',
+    ].join('\n');
+    writeFileSync(file, text);
+  }
+  return workitemKey;
+}
+
+/** YAML-registry entry of a library; returns null when the registry has no such entry. */
 export function recordApprovalWorkitem(
   registry: LibraryRegistry,
   libraryId: string,
@@ -309,30 +347,12 @@ export function recordApprovalWorkitem(
 ): string | null {
   const lib = findLibrary(registry, String(libraryId ?? ''));
   if (!lib) return null;
-  const user = String(identity?.user ?? '');
-  const digest = createHash('sha256')
-    .update(JSON.stringify([lib.id, operation, user]))
-    .digest('hex')
-    .slice(0, 16);
-  const workitemKey = `approval-${lib.id}-${digest}`;
-  const dir = path.join(corpusPathFor(lib, repoRoot), 'workitems');
-  const file = path.join(dir, `${workitemKey}.yaml`);
-  if (!existsSync(file)) {
-    mkdirSync(dir, { recursive: true });
-    const text = [
-      `key: ${JSON.stringify(workitemKey)}`,
-      'kind: policy-approval',
-      'status: pending',
-      `operation: ${JSON.stringify(operation)}`,
-      `library: ${JSON.stringify(lib.id)}`,
-      `requestedBy: ${JSON.stringify(user || 'anonymous')}`,
-      'reason: require-approval',
-      `createdAt: ${JSON.stringify(new Date().toISOString())}`,
-      '',
-    ].join('\n');
-    writeFileSync(file, text);
-  }
-  return workitemKey;
+  return recordLibraryApprovalWorkitem(
+    lib.id,
+    corpusPathFor(lib, repoRoot),
+    operation,
+    identity,
+  );
 }
 
 export function indexPathFor(record: LibraryRecord, packageRoot: string = PACKAGE_ROOT): string {

@@ -1,5 +1,5 @@
 // tests/user-api.test.ts — NopAuthUser CRUD/self-service and NopAuthUserRole grants with
-// Nop signatures (design: docs/design/project-registry-and-access-design.md).
+// Nop signatures (design: docs/design/library-registry-and-access-design.md).
 
 import { test, type TestContext } from 'node:test';
 import assert from 'node:assert/strict';

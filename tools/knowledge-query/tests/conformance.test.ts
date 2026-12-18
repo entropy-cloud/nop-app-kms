@@ -18,7 +18,7 @@ import path from 'node:path';
 import { main as indexMain } from '../index.ts';
 import { ServiceState, startHttpServer } from '../src/http.ts';
 import { loadConfig } from '../src/config.ts';
-import { RegistryDb, type NopAuthUserRow } from '../src/registry-db.ts';
+import { hashToken, RegistryDb, type NopAuthUserRow } from '../src/registry-db.ts';
 import { hashPassword } from '../src/password.ts';
 
 const require = createRequire(import.meta.url);
@@ -63,6 +63,17 @@ const IMPLEMENTED_OPERATIONS: readonly string[] = [
   'NopAuthUser__resetUserPassword',
   'NopAuthUserRole__save',
   'NopAuthUserRole__delete',
+  'NopKmsLibrary__findPage',
+  'NopKmsLibrary__get',
+  'NopKmsLibrary__save',
+  'NopKmsLibrary__update',
+  'NopKmsLibrary__delete',
+  'NopKmsLibrary__importFromYaml',
+  'NopKmsLibraryMember__save',
+  'NopKmsLibraryMember__delete',
+  'NopKmsApiToken__findPage',
+  'NopKmsApiToken__mint',
+  'NopKmsApiToken__revoke',
 ];
 
 interface ShapeExpectation {
@@ -132,7 +143,9 @@ function userRow(userId: string, userName: string, passwordHash: string): NopAut
   };
 }
 
-/** Seed the NopAuth fixture: users with one shared password, admin role for conf-admin. */
+/** Seed the NopAuth fixture: users with one shared password, admin role for conf-admin.
+ *  The NopKms rows mirror the YAML default library exactly (so importFromYaml skips
+ *  them), plus a member and machine tokens for the gate cases. */
 async function seedRegistry(file: string): Promise<void> {
   const registry = new RegistryDb(file);
   const hash = hashPassword(FIXTURE_PASSWORD);
@@ -148,11 +161,50 @@ async function seedRegistry(file: string): Promise<void> {
     await registry.insertUser(userRow(id, id, hash));
   }
   await registry.saveUserRole('conf-admin', 'admin');
+  const now = Date.now();
+  const root = path.dirname(file);
+  await registry.insertLibrary({
+    libraryId: 'default',
+    name: 'Default',
+    rootPath: path.dirname(root),
+    corpusPath: root,
+    indexPath: path.join(root, 'index-data', 'kb.sqlite'),
+    telemetryPath: path.join(path.dirname(root), 'telemetry'),
+    profile: 'default',
+    accessDefault: 'allow',
+    status: 1,
+    version: 0,
+    createdBy: 'system',
+    createTime: now,
+    updatedBy: 'system',
+    updateTime: now,
+  });
+  await registry.upsertLibraryMember({
+    libraryId: 'default',
+    userId: 'conf-user',
+    accessLevel: 'allow',
+    createTime: now,
+    updatedBy: 'system',
+    updateTime: now,
+  });
+  const tokenRow = (tokenId: string, plaintext: string, userId: string | null) => ({
+    tokenId,
+    userId,
+    tokenHash: hashToken(plaintext),
+    label: tokenId,
+    roleIds: '[]',
+    expireAt: null,
+    revokedAt: null,
+    createTime: now,
+    lastAccessTime: null,
+  });
+  await registry.insertApiToken(tokenRow('conf-machine-token', 'conf-machine-token', 'conf-user'));
+  await registry.insertApiToken(tokenRow('conf-revoke-token', 'conf-revoke-plaintext', null));
   registry.close();
 }
 
 /** Same temp-corpus / index.ts / ServiceState.open / startHttpServer pattern as rpc.test.ts. */
-async function referenceServer(t: any): Promise<string> {
+async function referenceServer(t: any): Promise<{ base: string; root: string }> {
   const root = mkdtempSync(path.join(tmpdir(), 'kqs-conformance-'));
   t.after(() => { rmSync(root, { recursive: true, force: true }); });
   const doc = path.join(root, 'org-b', 'fee-doc');
@@ -215,7 +267,7 @@ async function referenceServer(t: any): Promise<string> {
   t.after(() => server.close());
   t.after(() => { state.close(); });
   const address = server.address() as any;
-  return `http://127.0.0.1:${address.port}`;
+  return { base: `http://127.0.0.1:${address.port}`, root };
 }
 
 async function login(base: string, principalId: string): Promise<any> {
@@ -230,8 +282,8 @@ async function login(base: string, principalId: string): Promise<any> {
 }
 
 /** Sessions used by `${...}` substitution and `auth:` in the cases. */
-async function sessionVars(base: string): Promise<Record<string, string>> {
-  const vars: Record<string, string> = {};
+async function sessionVars(base: string, conformanceRoot: string): Promise<Record<string, string>> {
+  const vars: Record<string, string> = { conformanceRoot };
   vars.adminAccessToken = (await login(base, 'conf-admin')).accessToken;
   vars.userAccessToken = (await login(base, 'conf-user')).accessToken;
   vars.refreshToken = (await login(base, 'conf-refresh')).refreshToken;
@@ -301,8 +353,14 @@ void test('coverage gate: every serveRpc operation has an implemented case', (t)
 void test('wire conformance cases pass against the canonical /r contract', async (t) => {
   const cases = loadCases().filter((c) => c.status === 'implemented');
   const external = process.env.KQS_CONFORMANCE_BASE;
-  const base = external ?? (await referenceServer(t));
-  const vars = await sessionVars(base);
+  const fixture = external ? null : await referenceServer(t);
+  const base = external ?? fixture!.base;
+  const conformanceRoot =
+    fixture?.root ??
+    process.env.KQS_CONFORMANCE_ROOT ??
+    path.join(tmpdir(), 'kqs-conformance-root');
+  mkdirSync(conformanceRoot, { recursive: true });
+  const vars = await sessionVars(base, conformanceRoot);
   t.diagnostic(
     `conformance target: ${external ? 'KQS_CONFORMANCE_BASE' : 'in-test TypeScript reference server'}`,
   );

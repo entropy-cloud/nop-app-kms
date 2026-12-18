@@ -1,5 +1,5 @@
 // tests/password.test.ts — BCrypt encoding for NopAuthUser.password
-// (design: docs/design/project-registry-and-access-design.md §Accounts, Login And Sessions).
+// (design: docs/design/library-registry-and-access-design.md §Accounts, Login And Sessions).
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

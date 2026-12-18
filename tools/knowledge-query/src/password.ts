@@ -1,5 +1,5 @@
 // src/password.ts — BCrypt password encoding and the minimum password policy
-// (design: docs/design/project-registry-and-access-design.md §Accounts, Login And Sessions).
+// (design: docs/design/library-registry-and-access-design.md §Accounts, Login And Sessions).
 //
 // Hashes are the `$2a$` variant that nop-auth's BCryptPasswordEncoder accepts, so a Java
 // server swapping in nop-auth verifies the stored hashes with no custom bean. bcryptjs

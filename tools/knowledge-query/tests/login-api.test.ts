@@ -1,6 +1,6 @@
 // tests/login-api.test.ts — LoginApi login/logout/refreshToken/getLoginUserInfo,
 // NopAuthSession lifecycle and NopAuthLoginAttempt lockout
-// (design: docs/design/project-registry-and-access-design.md).
+// (design: docs/design/library-registry-and-access-design.md).
 
 import { test, type TestContext } from 'node:test';
 import assert from 'node:assert/strict';

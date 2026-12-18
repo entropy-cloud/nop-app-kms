@@ -8,7 +8,7 @@ verify: [test, typecheck]
 # 2026-12-18 Project Registry, Tokens With Expiry, Admin API
 
 > Source: user request to register projects by directory, store processed results with the project, use SQLite, and adopt a future-proof JS ORM + web framework, with permissions and expiring tokens.
-> Related: `docs/design/project-registry-and-access-design.md`, `docs/architecture/knowledge-query.md`, `docs/design/roles-and-permissions.md`
+> Related: `docs/design/library-registry-and-access-design.md`, `docs/architecture/knowledge-query.md`, `docs/design/roles-and-permissions.md`
 
 ## Current Baseline
 
@@ -40,7 +40,7 @@ verify: [test, typecheck]
 ## Task Route
 
 - Type: `app-layer design change` plus `architecture change` (auth/integration surface)
-- Owner Docs: `docs/design/project-registry-and-access-design.md`, `docs/architecture/knowledge-query.md`, `docs/design/roles-and-permissions.md`
+- Owner Docs: `docs/design/library-registry-and-access-design.md`, `docs/architecture/knowledge-query.md`, `docs/design/roles-and-permissions.md`
 - Skill Selection Basis: `Skill: none`; follows `plan-authoring-and-execution.md`, `coding-conventions.md`, `log-writing.md`.
 
 ## Infrastructure And Config Prereqs

@@ -57,6 +57,9 @@ Alien to ad-hoc wrappers; match the nop-entropy `io.nop.api.core.beans.ApiRespon
 | `NopAuthUser__save` / `__update` / `__delete` | `/r/` only (Nop canonical) | admin CRUD; `update` rejects `password`/`salt`, `delete` is logical and returns boolean |
 | `NopAuthUser__changeSelfPassword` / `__resetUserPassword` | `/r/` only (Nop canonical) | self-service (keeps the current session) / admin reset (clears all sessions) |
 | `NopAuthUserRole__save` / `__delete` | `/r/` only (Nop canonical) | admin role grants (`userId`, `roleId`); the `admin` role grants the `admin` scope |
+| `NopKmsLibrary__findPage` / `__get` / `__save` / `__update` / `__delete` / `__importFromYaml` | `/r/` only (Nop canonical) | admin library-registry CRUD over `NopKmsLibrary`; `__importFromYaml` upserts the YAML registry idempotently and never deletes |
+| `NopKmsLibraryMember__save` / `__delete` | `/r/` only (Nop canonical) | admin membership upsert (`libraryId`, `userId`, `accessLevel`) / delete |
+| `NopKmsApiToken__findPage` / `__mint` / `__revoke` | `/r/` only (Nop canonical) | admin machine-token page / mint (plaintext returned once) / revoke |
 | `KnowledgeWikiApi__pages` | — (new, delivered) | library-scoped published wiki pages only: `library`, optional `target`; `{library,pages[],total}` |
 | `KnowledgeWikiApi__page` | — (new, delivered) | one published wiki page by `key` or `target`+`page`; explicit `not-found` / `unpublished` reasons |
 | `KnowledgeWikiApi__wikiStatus` | — (new, delivered) | published wiki status: `pageCount`, `trustDistribution`, `compileKey`, `sourceKernel`, per-target detail |
@@ -203,6 +206,7 @@ Codes follow nop's `nop.err.[module].[subdomain].[error]` convention with dot se
 | `nop.err.auth.session-expired` | missing/invalid/expired/logged-out session, or the session user is no longer allowed |
 | `nop.err.auth.no-permission` | scope check or self/admin check failed |
 | `nop.err.kq.user-not-found` | `NopAuthUser` operation names a missing user (KMS canonical extension) |
+| `nop.err.kq.library-not-found` | `NopKms*` operation names a missing library (KMS canonical extension, HTTP 404) |
 | `nop.err.kq.registry.not-configured` | accounts operation while `server.registry-db` is unset (KMS canonical extension) |
 
 The `nop.err.kq.*` codes are **KMS canonical extensions**, not adapter codes: nop-auth defines

@@ -1,5 +1,5 @@
 // tests/registry.test.ts — NopAuth tables, migration backup, sanitized projections and
-// repository methods (design: docs/design/project-registry-and-access-design.md).
+// repository methods (design: docs/design/library-registry-and-access-design.md).
 // Uses a temporary SQLite file per test; no network and no real socket.
 
 import { test, type TestContext } from 'node:test';
@@ -11,9 +11,12 @@ import { DatabaseSync } from 'node:sqlite';
 import {
   hashToken,
   RegistryDb,
+  toApiTokenBean,
   toUserBean,
   type NopAuthSessionRow,
   type NopAuthUserRow,
+  type NopKmsApiTokenRow,
+  type NopKmsLibraryRow,
 } from '../src/registry-db.ts';
 import { hashPassword } from '../src/password.ts';
 
@@ -315,4 +318,156 @@ void test('login attempts: atomic increment, fixed window, post-expiry reset', a
   assert.equal((await registry.getLoginAttempt('un:alice'))?.expireAt, now + window + 1 + window);
   await registry.clearLoginAttempt('un:alice');
   assert.equal(await registry.getLoginAttempt('un:alice'), null);
+});
+
+// ---- NopKms entities (design §NopKms Library Entities) ----
+
+function libraryRow(overrides: Partial<NopKmsLibraryRow> = {}): NopKmsLibraryRow {
+  const now = Date.now();
+  return {
+    libraryId: 'lib-1',
+    name: 'Library One',
+    rootPath: '/data/lib-1',
+    corpusPath: '/data/lib-1/corpus',
+    indexPath: '/data/lib-1/index/kb.sqlite',
+    telemetryPath: '/data/lib-1/telemetry',
+    profile: 'default',
+    accessDefault: 'allow',
+    status: 1,
+    version: 0,
+    createdBy: 'system',
+    createTime: now,
+    updatedBy: 'system',
+    updateTime: now,
+    ...overrides,
+  };
+}
+
+function apiTokenRow(overrides: Partial<NopKmsApiTokenRow> = {}): NopKmsApiTokenRow {
+  return {
+    tokenId: 'tok-1',
+    userId: 'u1',
+    tokenHash: hashToken('machine-secret'),
+    label: 'ci',
+    roleIds: JSON.stringify(['admin']),
+    expireAt: null,
+    revokedAt: null,
+    createTime: Date.now(),
+    lastAccessTime: null,
+    ...overrides,
+  };
+}
+
+void test('NopKms tables carry the Nop physical names, PK pairs and unique token hash', (t) => {
+  const registry = tempRegistry(t);
+  t.after(() => { registry.close(); });
+  for (const table of ['nop_kms_library', 'nop_kms_library_member', 'nop_kms_api_token']) {
+    const row = registry.handle
+      .prepare(`SELECT count(*) AS n FROM sqlite_master WHERE type='table' AND name=?`)
+      .get(table) as { n: number };
+    assert.equal(row.n, 1, `table ${table} exists`);
+  }
+  const libraryColumns = (
+    registry.handle.prepare('PRAGMA table_info(nop_kms_library)').all() as any[]
+  ).map((c) => c.name);
+  assert.deepEqual(libraryColumns.sort(), [
+    'access_default',
+    'corpus_path',
+    'create_time',
+    'created_by',
+    'index_path',
+    'library_id',
+    'name',
+    'profile',
+    'root_path',
+    'status',
+    'telemetry_path',
+    'update_time',
+    'updated_by',
+    'version',
+  ]);
+  const memberPk = (registry.handle.prepare('PRAGMA table_info(nop_kms_library_member)').all() as any[])
+    .filter((c) => c.pk > 0)
+    .map((c) => c.name)
+    .sort();
+  assert.deepEqual(memberPk, ['library_id', 'user_id']);
+  const tokenIndexes = (
+    registry.handle.prepare('PRAGMA index_list(nop_kms_api_token)').all() as any[]
+  ).map((i) => ({ name: i.name, unique: i.unique }));
+  assert.ok(
+    tokenIndexes.some((i) => i.unique === 1 && i.name === 'uk_nop_kms_api_token_hash'),
+    'token_hash is uniquely indexed',
+  );
+  const memberIndexes = (
+    registry.handle.prepare('PRAGMA index_list(nop_kms_library_member)').all() as any[]
+  ).map((i) => i.name);
+  assert.ok(memberIndexes.includes('ix_nop_kms_library_member_user'));
+});
+
+void test('NopKms library/member/token CRUD: upsert, cascade delete, paging whitelist', async (t) => {
+  const registry = tempRegistry(t);
+  t.after(() => { registry.close(); });
+  await registry.insertLibrary(libraryRow());
+  assert.equal((await registry.getLibrary('lib-1'))?.name, 'Library One');
+  assert.equal(registry.getLibrarySync('lib-1')?.accessDefault, 'allow');
+  assert.equal(registry.getLibrarySync('missing'), null);
+
+  await assert.rejects(
+    () => registry.insertLibrary(libraryRow({ name: 'duplicate' })),
+    (e: any) => e.code === 'nop.err.kq.search.invalid-parameter' && e.detail?.param === 'libraryId',
+  );
+
+  const member = {
+    libraryId: 'lib-1',
+    userId: 'u1',
+    accessLevel: 'deny',
+    createTime: 1,
+    updatedBy: 'system',
+    updateTime: 1,
+  };
+  await registry.upsertLibraryMember(member);
+  await registry.upsertLibraryMember({ ...member, accessLevel: 'allow', updateTime: 2 });
+  assert.equal((await registry.getLibraryMember('lib-1', 'u1'))?.accessLevel, 'allow');
+  assert.equal(registry.getMemberSync('lib-1', 'u1')?.accessLevel, 'allow');
+  assert.equal(registry.getMemberSync('lib-1', ''), null);
+
+  await registry.insertApiToken(apiTokenRow());
+  assert.equal((await registry.resolveApiToken(hashToken('machine-secret')))?.tokenId, 'tok-1');
+  assert.equal(await registry.resolveApiToken(hashToken('wrong')), null);
+  await registry.insertApiToken(
+    apiTokenRow({ tokenId: 'tok-expired', tokenHash: hashToken('expired'), expireAt: 1 }),
+  );
+  assert.equal(await registry.resolveApiToken(hashToken('expired'), 2), null, 'expired never resolves');
+  await registry.insertApiToken(
+    apiTokenRow({ tokenId: 'tok-revoked', tokenHash: hashToken('revoked') }),
+  );
+  assert.equal(await registry.revokeApiToken('tok-revoked', 5), true);
+  assert.equal(await registry.revokeApiToken('tok-revoked', 6), true, 'revoke is idempotent');
+  assert.equal((await registry.getApiToken('tok-revoked'))?.revokedAt, 5, 'first revocation kept');
+  assert.equal(await registry.resolveApiToken(hashToken('revoked')), null);
+  assert.equal(await registry.revokeApiToken('missing'), false);
+
+  const page = await registry.findApiTokenPage({ limit: 10, orderBy: 'createTime desc' });
+  assert.equal(page.total, 3);
+  for (const item of page.items) {
+    const bean = toApiTokenBean(item)!;
+    assert.equal('tokenHash' in bean, false, 'tokenHash never projected');
+  }
+  await assert.rejects(
+    () => registry.findApiTokenPage({ filter: { field: 'tokenHash', operator: '=', value: 'x' } }),
+    (e: any) => e.code === 'nop.err.kq.search.invalid-parameter',
+  );
+  await assert.rejects(
+    () => registry.findLibraryPage({ orderBy: 'corpusPath asc' }),
+    (e: any) => e.code === 'nop.err.kq.search.invalid-parameter',
+  );
+  const filtered = await registry.findLibraryPage({
+    filter: { operator: 'AND', conditions: [{ field: 'status', operator: '=', value: 1 }] },
+  });
+  assert.equal(filtered.total, 1);
+
+  assert.equal(await registry.deleteLibrary('lib-1'), true);
+  assert.equal(await registry.getLibrary('lib-1'), null);
+  assert.equal(await registry.getLibraryMember('lib-1', 'u1'), null, 'members cascade on delete');
+  assert.equal(await registry.deleteLibrary('lib-1'), false);
 });

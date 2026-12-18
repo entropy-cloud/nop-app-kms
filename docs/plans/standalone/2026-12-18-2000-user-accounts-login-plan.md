@@ -8,7 +8,7 @@ verify: [typecheck, test-accounts, test-conformance]
 # 2026-12-18 Nop-Aligned Accounts And Login
 
 > Source: user request for a login account system, then the constraint that the whole backend must be Nop-compatible (`/r/{BizObj}__{method}` + `ApiResponse`) with no adapters or historical compatibility, User/Auth consistent with nop-entropy, and KMS entities prefixed `NopKms`.
-> Related: `docs/design/project-registry-and-access-design.md` (owner), `docs/architecture/api-response-conventions.md` (owner), `docs/design/roles-and-permissions.md`, `docs/architecture/knowledge-query.md`
+> Related: `docs/design/library-registry-and-access-design.md` (owner), `docs/architecture/api-response-conventions.md` (owner), `docs/design/roles-and-permissions.md`, `docs/architecture/knowledge-query.md`
 
 ## Current Baseline
 
@@ -45,7 +45,7 @@ verify: [typecheck, test-accounts, test-conformance]
 ## Task Route
 
 - Type: `architecture change`
-- Owner Docs: `docs/design/project-registry-and-access-design.md`, `docs/architecture/api-response-conventions.md`, `docs/design/roles-and-permissions.md`
+- Owner Docs: `docs/design/library-registry-and-access-design.md`, `docs/architecture/api-response-conventions.md`, `docs/design/roles-and-permissions.md`
 - Autonomy Basis: auth is `ask-first`; the user explicitly requested accounts and the Nop-compatible backend, and the owner design plus test strategy are named here.
 - Skill Selection Basis: `Skill: none`; follows `plan-authoring-and-execution.md`, `coding-conventions.md`, `log-writing.md`.
 

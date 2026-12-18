@@ -27,6 +27,16 @@ const OVERSIZED_EXEMPTIONS = [
     reason:
       'Single SQLite persistence layer (schema, migrations, FTS/vector CRUD, atomic rebuild). Splitting would spread one shared connection/lifecycle across modules; the cohesion cost outweighs the line count. Revisit if a second store backend appears.',
   },
+  {
+    path: 'src/registry-db.ts',
+    reason:
+      'One SQLite registry handle: nop-auth tables plus the NopKms library/member/machine-token rows, their paging whitelists and the synchronous visibility lookups share a single connection and DDL lifecycle. Splitting would duplicate the handle and the row mappers.',
+  },
+  {
+    path: 'src/registry-ops.ts',
+    reason:
+      'One BizModel operation namespace: LoginApi, NopAuthUser/Role and NopKms library/member/token methods share caller checks, error codes and the pure library-access verdict. Splitting per BizObj is a follow-up once the operation groups stabilize.',
+  },
 ];
 const exemptPaths = new Set(OVERSIZED_EXEMPTIONS.map((entry) => entry.path));
 
