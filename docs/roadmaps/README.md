@@ -17,5 +17,6 @@ A roadmap is a milestone index and a work-item status surface — the planning l
 | `wiki-generation-roadmap.md` | machine-generated wiki pages from PDF corpora and pinned repositories: artifact contract, evidence adapters, compile pipeline, gate, publication, canonical surface |
 | `wiki-ai-generation-roadmap.md` | AI half of wiki generation: prompt-driven LLM narrative provider and the operational agent skill that drives the CLI pipeline |
 | `wiki-skill-parity-roadmap.md` | make the nop-wiki skill measurably surpass openwiki: review loop, durable queue, stable claims, resilience, benchmark |
+| `credit-card-core-roadmap.md` | build a complete credit-card core on the Nop platform from the card-network standards corpus: evidence base, domain model, authorization, clearing/settlement, ledger, disputes, security/keys, certification, operations, platform engineering |
 
 When adding a roadmap, create `docs/plans/<slug>/` in the same change and add the row here.
