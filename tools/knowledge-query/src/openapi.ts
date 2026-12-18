@@ -616,10 +616,7 @@ export function traceabilityToolSchemas(): Record<
     };
   };
   return {
-    traceability_requirement: derive(
-      '/v1/traceability/requirement/{id}',
-      'TraceabilityResponse',
-    ),
+    traceability_requirement: derive('/v1/traceability/requirement/{id}', 'TraceabilityResponse'),
     traceability_gaps: derive('/v1/traceability/gaps', 'TraceabilityGapsResponse'),
     symbol_trace: derive('/v1/traceability/symbol/{ref}', 'SymbolTraceResponse'),
   };

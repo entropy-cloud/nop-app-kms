@@ -8,10 +8,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import {
-  BlobStore,
-  sha256Hex,
-} from '../src/blobs.ts';
+import { BlobStore, sha256Hex } from '../src/blobs.ts';
 import {
   KnowledgeObjectStore,
   deriveObjectId,
@@ -112,7 +109,10 @@ void test('invalid type, status, link type, anchor ref and missing provenance fa
     assert.throws(() => kos.put(baseInput({ type: 'artifact' as any })), /unknown type 'artifact'/);
   });
   kosTry((kos) => {
-    assert.throws(() => kos.put(baseInput({ status: 'published' as any })), /unknown status 'published'/);
+    assert.throws(
+      () => kos.put(baseInput({ status: 'published' as any })),
+      /unknown status 'published'/,
+    );
   });
   kosTry((kos) => {
     assert.throws(
@@ -281,8 +281,8 @@ void test('rebuild includes object rows in FTS and the type filter narrows corre
   });
   // object rows are retrievable through the FTS path
   const fts = (q: string) =>
+    // eslint-disable-next-line @typescript-eslint/no-deprecated -- FTS channel probe, same pattern as tests/store.test.ts
     (
-      // eslint-disable-next-line @typescript-eslint/no-deprecated -- FTS channel probe, same pattern as tests/store.test.ts
       fresh.db
         .prepare('SELECT COUNT(*) n FROM chunks_fts WHERE chunks_fts MATCH ?')
         .get(q) as unknown as { n: number }
@@ -296,11 +296,12 @@ void test('rebuild includes object rows in FTS and the type filter narrows corre
   const sysReq = compileFilter({ field: 'system', operator: '=', value: 'requirement' }, params);
   // eslint-disable-next-line @typescript-eslint/no-deprecated -- direct filter proof, same pattern as tests/store.test.ts
   const rows = fresh.db
-    .prepare(
-      `SELECT doc FROM chunks WHERE (${orgKo}) AND (${sysReq}) AND kind = 'text'`,
-    )
+    .prepare(`SELECT doc FROM chunks WHERE (${orgKo}) AND (${sysReq}) AND kind = 'text'`)
     .all(...params) as unknown as Array<{ doc: string }>;
-  assert.deepEqual(rows.map((r) => r.doc), [`ko/requirement/${req.id}`]);
+  assert.deepEqual(
+    rows.map((r) => r.doc),
+    [`ko/requirement/${req.id}`],
+  );
   // second slice: decision rows under org=ko system=decision (fresh params per query)
   const paramsDec: string[] = [];
   const orgKoDec = compileFilter({ field: 'org', operator: '=', value: 'ko' }, paramsDec);
@@ -312,7 +313,10 @@ void test('rebuild includes object rows in FTS and the type filter narrows corre
   const rows2 = fresh.db
     .prepare(`SELECT doc FROM chunks WHERE (${orgKoDec}) AND (${sysDecision})`)
     .all(...paramsDec) as unknown as Array<{ doc: string }>;
-  assert.deepEqual(rows2.map((r) => r.doc), [`ko/decision/${decision.id}`]);
+  assert.deepEqual(
+    rows2.map((r) => r.doc),
+    [`ko/decision/${decision.id}`],
+  );
   assert.equal(fresh.docCount(), 3, 'two object docs + one pdf doc');
 });
 

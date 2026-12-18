@@ -115,9 +115,7 @@ void test('understand: deterministic glossary normalization populates the state 
   );
   assert.equal(state.normalizedQuestion, 'how is the sync window assessed?');
   assert.ok(
-    state.understoodTerms.some(
-      (x) => x.surface === 'sync window' && x.canonical === 'sync-fee',
-    ),
+    state.understoodTerms.some((x) => x.surface === 'sync window' && x.canonical === 'sync-fee'),
   );
   assert.ok(
     state.understoodTerms.every((x) => ['term', 'acronym', 'code', 'other'].includes(x.kind)),

@@ -64,7 +64,12 @@ export const TYPED_LINK_TYPES = [
   'cites',
 ] as const;
 
-export const KNOWLEDGE_ANCHOR_KINDS = ['code-symbol', 'resource-path', 'biz-method', 'orm-field'] as const;
+export const KNOWLEDGE_ANCHOR_KINDS = [
+  'code-symbol',
+  'resource-path',
+  'biz-method',
+  'orm-field',
+] as const;
 
 export const KNOWLEDGE_ANCHOR_CONFIDENCE = ['exact', 'heuristic'] as const;
 
@@ -479,7 +484,13 @@ export class KnowledgeObjectStore {
       .prepare(
         'INSERT INTO knowledge_object_links(from_id, link_type, to_ref, resolved, evidence_hash) VALUES (?,?,?,?,?)',
       )
-      .run(obj.id, resolved.type, resolved.to, resolved.resolved ? 1 : 0, resolved.evidence ?? null);
+      .run(
+        obj.id,
+        resolved.type,
+        resolved.to,
+        resolved.resolved ? 1 : 0,
+        resolved.evidence ?? null,
+      );
     return { link: resolved, created: true };
   }
 
@@ -519,7 +530,9 @@ export class KnowledgeObjectStore {
     );
     if (existing) return { anchor: existing, created: false };
     obj.anchors.push(anchor);
-    this.db.prepare('UPDATE knowledge_objects SET anchors = ? WHERE id = ?').run(JSON.stringify(obj.anchors), obj.id);
+    this.db
+      .prepare('UPDATE knowledge_objects SET anchors = ? WHERE id = ?')
+      .run(JSON.stringify(obj.anchors), obj.id);
     this.db
       .prepare(
         'INSERT INTO knowledge_object_anchors(object_id, kind, ref, graph_fingerprint, confidence) VALUES (?,?,?,?,?)',
@@ -532,7 +545,10 @@ export class KnowledgeObjectStore {
    *  through codeAnchor.ts. Without an injected resolver the result is degraded
    *  absent-mode; unresolved anchors surface in `CodeAnchorResult.unresolved` (the
    *  existing UnresolvedEvidence channel). Delegation only — no resolution logic here. */
-  resolveAnchors(id: string, opts: { resolver?: NopCodeResolver | null } = {}): Promise<CodeAnchorResult> {
+  resolveAnchors(
+    id: string,
+    opts: { resolver?: NopCodeResolver | null } = {},
+  ): Promise<CodeAnchorResult> {
     return resolveObjectAnchors(id, { objectStore: this, resolver: opts.resolver ?? null });
   }
 

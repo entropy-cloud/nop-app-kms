@@ -79,7 +79,9 @@ function sessionRow(overrides: Partial<NopAuthSessionRow> = {}): NopAuthSessionR
     lastAccessTime: now,
     accessToken: hashToken('plain-access'),
     refreshToken: hashToken('plain-refresh'),
-    cacheData: JSON.stringify({ nopKms: { expireAt: now + 60_000, refreshExpireAt: now + 120_000 } }),
+    cacheData: JSON.stringify({
+      nopKms: { expireAt: now + 60_000, refreshExpireAt: now + 120_000 },
+    }),
     remark: null,
     createdBy: 'alice',
     createTime: now,
@@ -132,9 +134,9 @@ void test('NopAuth tables carry Nop physical names/columns; admin role seeds onc
     (c) => c.name,
   );
   for (const column of USER_COLUMNS) assert.ok(columns.includes(column), `nop_auth_user.${column}`);
-  const deptColumns = (registry.handle.prepare('PRAGMA table_info(nop_auth_dept)').all() as any[]).map(
-    (c) => c.name,
-  );
+  const deptColumns = (
+    registry.handle.prepare('PRAGMA table_info(nop_auth_dept)').all() as any[]
+  ).map((c) => c.name);
   assert.deepEqual(deptColumns.sort(), ['dept_id', 'dept_name']);
   assert.deepEqual(
     (registry.handle.prepare('SELECT role_id, role_name FROM nop_auth_role').all() as any[]).map(
@@ -146,8 +148,13 @@ void test('NopAuth tables carry Nop physical names/columns; admin role seeds onc
   await registry.insertUser(userRow());
   registry.close();
   registry = new RegistryDb(file);
-  t.after(() => { registry.close(); });
-  assert.equal((registry.handle.prepare('SELECT count(*) AS n FROM nop_auth_role').get() as any).n, 1);
+  t.after(() => {
+    registry.close();
+  });
+  assert.equal(
+    (registry.handle.prepare('SELECT count(*) AS n FROM nop_auth_role').get() as any).n,
+    1,
+  );
   assert.equal((await registry.getUser('u1'))?.userName, 'alice');
 });
 
@@ -166,7 +173,9 @@ void test('legacy registry tables are exported to <db>.pre-nop-backup.json befor
   legacy.close();
 
   const registry = new RegistryDb(file);
-  t.after(() => { registry.close(); });
+  t.after(() => {
+    registry.close();
+  });
   const backupFile = `${file}.pre-nop-backup.json`;
   assert.ok(existsSync(backupFile), 'backup written');
   const backup = JSON.parse(readFileSync(backupFile, 'utf8'));
@@ -179,20 +188,24 @@ void test('legacy registry tables are exported to <db>.pre-nop-backup.json befor
     assert.equal(row.n, 0, `${table} dropped after the export`);
   }
   // The Nop tables exist in the same file.
-  assert.equal((registry.handle.prepare('SELECT count(*) AS n FROM nop_auth_role').get() as any).n, 1);
+  assert.equal(
+    (registry.handle.prepare('SELECT count(*) AS n FROM nop_auth_role').get() as any).n,
+    1,
+  );
 });
 
 void test('user CRUD: unique userName, logical delete, sanitized projection', async (t) => {
   const registry = tempRegistry(t);
-  t.after(() => { registry.close(); });
+  t.after(() => {
+    registry.close();
+  });
   await registry.insertUser(userRow());
   assert.equal((await registry.getUserByUserName('alice'))?.userId, 'u1');
   assert.equal(await registry.getUser('missing'), null);
 
   await assert.rejects(
     () => registry.insertUser(userRow({ userId: 'u2', openId: 'open-2' })),
-    (e: any) =>
-      e.code === 'nop.err.kq.search.invalid-parameter' && e.detail?.param === 'userName',
+    (e: any) => e.code === 'nop.err.kq.search.invalid-parameter' && e.detail?.param === 'userName',
   );
 
   const bean = toUserBean(await registry.getUser('u1'))!;
@@ -213,16 +226,23 @@ void test('user CRUD: unique userName, logical delete, sanitized projection', as
 
 void test('findPage supports the QueryBean subset and rejects unknown fields', async (t) => {
   const registry = tempRegistry(t);
-  t.after(() => { registry.close(); });
+  t.after(() => {
+    registry.close();
+  });
   for (const [id, name, status] of [
     ['u1', 'alice', 1],
     ['u2', 'bob', 0],
     ['u3', 'carol', 1],
   ] as const) {
-    await registry.insertUser(userRow({ userId: id, userName: name, openId: `open-${id}`, status }));
+    await registry.insertUser(
+      userRow({ userId: id, userName: name, openId: `open-${id}`, status }),
+    );
   }
   const page = await registry.findUserPage({ limit: 2, offset: 0, orderBy: 'userName desc' });
-  assert.deepEqual(page.items.map((u) => u.userName), ['carol', 'bob']);
+  assert.deepEqual(
+    page.items.map((u) => u.userName),
+    ['carol', 'bob'],
+  );
   assert.equal(page.total, 3);
   assert.equal(page.limit, 2);
   assert.equal(page.offset, 0);
@@ -230,10 +250,15 @@ void test('findPage supports the QueryBean subset and rejects unknown fields', a
   const filtered = await registry.findUserPage({
     filter: { operator: 'AND', conditions: [{ field: 'status', operator: '=', value: 1 }] },
   });
-  assert.deepEqual(filtered.items.map((u) => u.userName), ['alice', 'carol']);
+  assert.deepEqual(
+    filtered.items.map((u) => u.userName),
+    ['alice', 'carol'],
+  );
 
   // Nop QueryBean shape {op,name,value} compiles to the same condition.
-  const nopShape = await registry.findUserPage({ filter: { op: 'eq', name: 'userName', value: 'bob' } });
+  const nopShape = await registry.findUserPage({
+    filter: { op: 'eq', name: 'userName', value: 'bob' },
+  });
   assert.equal(nopShape.total, 1);
 
   await assert.rejects(
@@ -248,7 +273,9 @@ void test('findPage supports the QueryBean subset and rejects unknown fields', a
 
 void test('role grants and dept lookup', async (t) => {
   const registry = tempRegistry(t);
-  t.after(() => { registry.close(); });
+  t.after(() => {
+    registry.close();
+  });
   await registry.insertUser(userRow());
   assert.deepEqual(await registry.listRoleIdsForUser('u1'), []);
   await registry.saveUserRole('u1', 'admin');
@@ -265,16 +292,25 @@ void test('role grants and dept lookup', async (t) => {
 
 void test('sessions: tokens stored hashed, lookup by hash, rotation and logout marking', async (t) => {
   const registry = tempRegistry(t);
-  t.after(() => { registry.close(); });
+  t.after(() => {
+    registry.close();
+  });
   await registry.insertUser(userRow());
   await registry.insertSession(sessionRow());
 
-  assert.equal(await registry.findSessionByAccessToken('plain-access'), null, 'raw token never matches');
+  assert.equal(
+    await registry.findSessionByAccessToken('plain-access'),
+    null,
+    'raw token never matches',
+  );
   const found = await registry.findSessionByAccessToken(hashToken('plain-access'));
   assert.ok(found);
   assert.equal(found.sessionId, 's1');
   assert.equal(found.accessToken, hashToken('plain-access'));
-  assert.equal((await registry.findSessionByRefreshToken(hashToken('plain-refresh')))?.sessionId, 's1');
+  assert.equal(
+    (await registry.findSessionByRefreshToken(hashToken('plain-refresh')))?.sessionId,
+    's1',
+  );
 
   await registry.updateSession('s1', {
     accessToken: hashToken('rotated-access'),
@@ -286,7 +322,9 @@ void test('sessions: tokens stored hashed, lookup by hash, rotation and logout m
     's1',
   );
 
-  await registry.insertSession(sessionRow({ sessionId: 's2', accessToken: hashToken('a2'), refreshToken: hashToken('r2') }));
+  await registry.insertSession(
+    sessionRow({ sessionId: 's2', accessToken: hashToken('a2'), refreshToken: hashToken('r2') }),
+  );
   assert.equal(
     await registry.markUserSessionsLogout('u1', {
       logoutTime: Date.now(),
@@ -299,7 +337,11 @@ void test('sessions: tokens stored hashed, lookup by hash, rotation and logout m
   assert.equal((await registry.getSession('s1'))?.logoutTime, null, 'current session survives');
   assert.notEqual((await registry.getSession('s2'))?.logoutTime, null);
   assert.equal(
-    await registry.markUserSessionsLogout('u1', { logoutTime: Date.now(), logoutType: 3, logoutBy: 'admin' }),
+    await registry.markUserSessionsLogout('u1', {
+      logoutTime: Date.now(),
+      logoutType: 3,
+      logoutBy: 'admin',
+    }),
     1,
     'only the still-open session is counted',
   );
@@ -307,14 +349,20 @@ void test('sessions: tokens stored hashed, lookup by hash, rotation and logout m
 
 void test('login attempts: atomic increment, fixed window, post-expiry reset', async (t) => {
   const registry = tempRegistry(t);
-  t.after(() => { registry.close(); });
+  t.after(() => {
+    registry.close();
+  });
   const now = 1_000_000;
   const window = 300_000;
   assert.equal(await registry.recordLoginFailure('un:alice', now, window), 1);
   assert.equal(await registry.recordLoginFailure('un:alice', now + 1000, window), 2);
   const attempt = await registry.getLoginAttempt('un:alice');
   assert.equal(attempt?.expireAt, now + window, 'expireAt does not slide');
-  assert.equal(await registry.recordLoginFailure('un:alice', now + window + 1, window), 1, 'expired window restarts at one');
+  assert.equal(
+    await registry.recordLoginFailure('un:alice', now + window + 1, window),
+    1,
+    'expired window restarts at one',
+  );
   assert.equal((await registry.getLoginAttempt('un:alice'))?.expireAt, now + window + 1 + window);
   await registry.clearLoginAttempt('un:alice');
   assert.equal(await registry.getLoginAttempt('un:alice'), null);
@@ -360,7 +408,9 @@ function apiTokenRow(overrides: Partial<NopKmsApiTokenRow> = {}): NopKmsApiToken
 
 void test('NopKms tables carry the Nop physical names, PK pairs and unique token hash', (t) => {
   const registry = tempRegistry(t);
-  t.after(() => { registry.close(); });
+  t.after(() => {
+    registry.close();
+  });
   for (const table of ['nop_kms_library', 'nop_kms_library_member', 'nop_kms_api_token']) {
     const row = registry.handle
       .prepare(`SELECT count(*) AS n FROM sqlite_master WHERE type='table' AND name=?`)
@@ -386,7 +436,9 @@ void test('NopKms tables carry the Nop physical names, PK pairs and unique token
     'updated_by',
     'version',
   ]);
-  const memberPk = (registry.handle.prepare('PRAGMA table_info(nop_kms_library_member)').all() as any[])
+  const memberPk = (
+    registry.handle.prepare('PRAGMA table_info(nop_kms_library_member)').all() as any[]
+  )
     .filter((c) => c.pk > 0)
     .map((c) => c.name)
     .sort();
@@ -406,7 +458,9 @@ void test('NopKms tables carry the Nop physical names, PK pairs and unique token
 
 void test('NopKms library/member/token CRUD: upsert, cascade delete, paging whitelist', async (t) => {
   const registry = tempRegistry(t);
-  t.after(() => { registry.close(); });
+  t.after(() => {
+    registry.close();
+  });
   await registry.insertLibrary(libraryRow());
   assert.equal((await registry.getLibrary('lib-1'))?.name, 'Library One');
   assert.equal(registry.getLibrarySync('lib-1')?.accessDefault, 'allow');
@@ -437,7 +491,11 @@ void test('NopKms library/member/token CRUD: upsert, cascade delete, paging whit
   await registry.insertApiToken(
     apiTokenRow({ tokenId: 'tok-expired', tokenHash: hashToken('expired'), expireAt: 1 }),
   );
-  assert.equal(await registry.resolveApiToken(hashToken('expired'), 2), null, 'expired never resolves');
+  assert.equal(
+    await registry.resolveApiToken(hashToken('expired'), 2),
+    null,
+    'expired never resolves',
+  );
   await registry.insertApiToken(
     apiTokenRow({ tokenId: 'tok-revoked', tokenHash: hashToken('revoked') }),
   );

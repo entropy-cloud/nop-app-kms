@@ -100,7 +100,10 @@ function isNopCodeRef(ref: string): boolean {
   return typeof ref === 'string' && ref.startsWith('nop-code:');
 }
 
-async function resolveNopCodeAnchor(anchor: ObjectAnchor, resolver: NopCodeResolver | null): Promise<AnchorResolution> {
+async function resolveNopCodeAnchor(
+  anchor: ObjectAnchor,
+  resolver: NopCodeResolver | null,
+): Promise<AnchorResolution> {
   const base = { ref: anchor.ref, kind: anchor.kind };
   if (!resolver) {
     // degraded absent mode (design §2.3): the anchor keeps working as a weak reference,
@@ -194,7 +197,10 @@ function aggregate(states: GraphFingerprintState[]): GraphFingerprintState {
  * result. Unknown ko ids and unresolvable anchors surface through the unresolved
  * channel with truthful reasons; the module never fabricates a resolved symbol.
  */
-export async function resolveObjectAnchors(koId: string, deps: CodeAnchorDeps = {}): Promise<CodeAnchorResult> {
+export async function resolveObjectAnchors(
+  koId: string,
+  deps: CodeAnchorDeps = {},
+): Promise<CodeAnchorResult> {
   const objectStore = deps.objectStore ?? null;
   const resolver = deps.resolver ?? null;
   const obj = objectStore ? objectStore.get(koId) : null;

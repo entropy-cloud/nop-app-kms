@@ -591,7 +591,10 @@ void test('shipped pack: nop-platform entries load bilingual with unique ids and
 void test('shipped pack: nop queries understand terms in both language directions', () => {
   const g = loadGlossary(SHIPPED_GLOSSARY)!;
   const en = understandQuery(g, 'how does xmeta mapping work', 3);
-  assert.deepEqual(en.terms.map((t) => t.surface), ['xmeta']);
+  assert.deepEqual(
+    en.terms.map((t) => t.surface),
+    ['xmeta'],
+  );
   assert.equal(en.terms[0].canonical, 'nop-xmeta');
   assert.ok(en.expansions.includes('nop 元数据模型（xmeta）'), 'en query gains the zh counterpart');
   assert.ok(en.expansions.length <= 3, 'maxExpansions respected');

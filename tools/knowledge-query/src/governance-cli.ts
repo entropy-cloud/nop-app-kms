@@ -56,7 +56,15 @@ export async function main(argv: string[]): Promise<number> {
   }
   const command = args._[0];
   const dbPath = typeof args.db === 'string' ? args.db : undefined;
-  const db = dbPath ?? path.join(defaultRepoRoot(), 'tools', 'knowledge-query', 'index-data', 'knowledge-objects.sqlite');
+  const db =
+    dbPath ??
+    path.join(
+      defaultRepoRoot(),
+      'tools',
+      'knowledge-query',
+      'index-data',
+      'knowledge-objects.sqlite',
+    );
   const blobRoot =
     typeof args['blob-root'] === 'string'
       ? args['blob-root']
@@ -92,8 +100,16 @@ function runTransition(store: KnowledgeStore, args: Record<string, unknown>): nu
   if (!object) throw new ConfigError(`knowledge object not found: ${koId}\n\n${USAGE}`);
   const from = typeof args.from === 'string' ? args.from : object.status;
   if (to === 'superseded' && !successorId)
-    throw new ConfigError('--successor <koId> is required for a → superseded transition\n\n' + USAGE);
-  const result = transitionObject(store, { koId, from: from as ObjectStatus, to: to as ObjectStatus, reason, successorId });
+    throw new ConfigError(
+      '--successor <koId> is required for a → superseded transition\n\n' + USAGE,
+    );
+  const result = transitionObject(store, {
+    koId,
+    from: from as ObjectStatus,
+    to: to as ObjectStatus,
+    reason,
+    successorId,
+  });
   const out: TransitionCliResult = {
     koId: result.object.id,
     status: result.object.status,
@@ -106,7 +122,8 @@ function runTransition(store: KnowledgeStore, args: Record<string, unknown>): nu
 }
 
 function runCheckDrift(store: KnowledgeStore, args: Record<string, unknown>): number {
-  const fingerprint = typeof args.fingerprint === 'string' && args.fingerprint !== '' ? args.fingerprint : undefined;
+  const fingerprint =
+    typeof args.fingerprint === 'string' && args.fingerprint !== '' ? args.fingerprint : undefined;
   const env = checkDrift(store, { currentFingerprint: fingerprint });
   const exitCode = env.actionable.length > 0 ? 1 : 0;
   const out: DriftCliResult = { ...env, exitCode };

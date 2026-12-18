@@ -106,7 +106,8 @@ function keywordCoverage(item: any, terms: string[]): number {
   if (!terms.length) return 0;
   // breadcrumb carries [chapter title, sub-section heading] (see chunk.ts). Including it
   // lets composite rerank match section-title queries such as "Level-numbers (01 and 77)".
-  const hay = `${item.title || ''} ${(item.breadcrumb || []).join(' ')} ${(item.keywords || []).join(' ')}`.toLowerCase();
+  const hay =
+    `${item.title || ''} ${(item.breadcrumb || []).join(' ')} ${(item.keywords || []).join(' ')}`.toLowerCase();
   let hits = 0;
   for (const t of terms) if (hay.includes(t.toLowerCase())) hits += 1;
   return hits / terms.length;
@@ -567,9 +568,7 @@ export async function search(
       if (a.chapter_file === b.chapter_file)
         // kind order only (text -> structure -> image); within a kind keep relevance —
         // ord order would push a later definition behind earlier incidental mentions.
-        return (
-          kindRank(a.kind) - kindRank(b.kind) || b.rerank - a.rerank || b.fusion - a.fusion
-        );
+        return kindRank(a.kind) - kindRank(b.kind) || b.rerank - a.rerank || b.fusion - a.fusion;
       return b.rerank - a.rerank || b.fusion - a.fusion;
     });
   }

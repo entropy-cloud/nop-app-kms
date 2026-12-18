@@ -36,7 +36,9 @@ function sidecar(hash: string): string {
 
 async function fixture(t: any) {
   const root = mkdtempSync(path.join(tmpdir(), 'kqs-fingerprint-'));
-  t.after(() => { rmSync(root, { recursive: true, force: true }); });
+  t.after(() => {
+    rmSync(root, { recursive: true, force: true });
+  });
   const corpus = path.join(root, 'corpus');
   const doc = path.join(corpus, ...TARGET.split('/'));
   const chapters = path.join(doc, 'split', 'chapters');
@@ -68,7 +70,9 @@ async function fixture(t: any) {
   config.server.port = 0;
   const dbPath = path.join(root, 'index-data', 'kb.sqlite');
   const store = openStore(dbPath);
-  t.after(() => { store.close(); });
+  t.after(() => {
+    store.close();
+  });
   const state = await ServiceState.open({
     config,
     root,
@@ -77,7 +81,9 @@ async function fixture(t: any) {
   });
   const server = await startHttpServer(state, { port: 0 });
   t.after(() => server.close());
-  t.after(() => { state.close(); });
+  t.after(() => {
+    state.close();
+  });
   const address = server.address() as any;
   return {
     root,
@@ -97,7 +103,7 @@ async function rpc(base: string, payload: any) {
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify(payload),
   });
-  return { status: r.status, body: (await r.json()) };
+  return { status: r.status, body: await r.json() };
 }
 
 test('index records compile meta; __compileStatus reports baseline and named drift', async (t) => {
@@ -160,9 +166,13 @@ test('index records compile meta; __compileStatus reports baseline and named dri
   assert.equal(badLibrary.body.code, 'nop.err.kq.search.invalid-parameter');
 
   const emptyDir = mkdtempSync(path.join(tmpdir(), 'kqs-fingerprint-empty-'));
-  t.after(() => { rmSync(emptyDir, { recursive: true, force: true }); });
+  t.after(() => {
+    rmSync(emptyDir, { recursive: true, force: true });
+  });
   const emptyStore = openStore(path.join(emptyDir, 'kb.sqlite'));
-  t.after(() => { emptyStore.close(); });
+  t.after(() => {
+    emptyStore.close();
+  });
   const current = await computeCompileInputs(config, corpus, PACKAGE_ROOT);
   const status = compileStatus(emptyStore, current, corpus);
   assert.equal(status.verdict, 'incomplete');
@@ -228,9 +238,7 @@ test('chapter hash diff reports edited / added / removed sidecars deterministica
     `seq: 2\nfile: 002-new.md\ntitle: New\nsource: { sha256: '111122223333' }\n`,
   );
   const afterAdd = await chapterHashDiff(store, corpus);
-  assert.deepEqual(afterAdd.added, [
-    { doc: TARGET, chapter: '002-new.md', new: '111122223333' },
-  ]);
+  assert.deepEqual(afterAdd.added, [{ doc: TARGET, chapter: '002-new.md', new: '111122223333' }]);
   assert.deepEqual(afterAdd.changed, []);
 
   rmSync(addedPath);
@@ -242,9 +250,7 @@ test('chapter hash diff reports edited / added / removed sidecars deterministica
 
   rmSync(sidecarPath);
   const afterRemove = await chapterHashDiff(store, corpus);
-  assert.deepEqual(afterRemove.removed, [
-    { doc: TARGET, chapter: '001-fee.md', old: HASH_A },
-  ]);
+  assert.deepEqual(afterRemove.removed, [{ doc: TARGET, chapter: '001-fee.md', old: HASH_A }]);
   assert.deepEqual(afterRemove.changed, []);
   assert.deepEqual(afterRemove.added, []);
 });

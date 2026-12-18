@@ -47,7 +47,10 @@ void test('compileFilter: org/system/doc/class/kind/keywords/pages compile with 
   );
   assert.deepEqual(p2, ['%/specs/%']);
   const p3: any[] = [];
-  assert.equal(compileFilter({ field: 'doc', operator: '=', value: 'org-a/specs/x' }, p3), 'doc = ?');
+  assert.equal(
+    compileFilter({ field: 'doc', operator: '=', value: 'org-a/specs/x' }, p3),
+    'doc = ?',
+  );
   const p4: any[] = [];
   const sql = compileFilter(
     {

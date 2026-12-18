@@ -33,7 +33,9 @@ async function run(args: string[]): Promise<RunResult> {
 
 function tmpDir(t: any, prefix: string): string {
   const dir = mkdtempSync(path.join(tmpdir(), prefix));
-  t.after(() => { rmSync(dir, { recursive: true, force: true }); });
+  t.after(() => {
+    rmSync(dir, { recursive: true, force: true });
+  });
   return dir;
 }
 
@@ -65,7 +67,12 @@ void test('missing or unknown --source is a usage error (exit 1)', async (t) => 
   const missing = await run([]);
   assert.equal(missing.code, 1);
   assert.match(missing.stderr, /Usage:/);
-  const unknown = await run(['--source', 'bogus', '--db', path.join(tmpDir(t as any, 'kqs-x-'), 'x.sqlite')]);
+  const unknown = await run([
+    '--source',
+    'bogus',
+    '--db',
+    path.join(tmpDir(t as any, 'kqs-x-'), 'x.sqlite'),
+  ]);
   assert.equal(unknown.code, 1);
   assert.match(unknown.stderr, /unknown source family/);
 });

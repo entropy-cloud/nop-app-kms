@@ -51,7 +51,15 @@ export async function main(argv: string[]): Promise<number> {
       `unknown source family '${source}' (expected one of ${CAPTURE_SOURCES.join(', ')})\n\n${USAGE}`,
     );
   const dbPath = typeof args.db === 'string' ? args.db : undefined;
-  const db = dbPath ?? path.join(defaultRepoRoot(), 'tools', 'knowledge-query', 'index-data', 'knowledge-objects.sqlite');
+  const db =
+    dbPath ??
+    path.join(
+      defaultRepoRoot(),
+      'tools',
+      'knowledge-query',
+      'index-data',
+      'knowledge-objects.sqlite',
+    );
   const blobRoot =
     typeof args['blob-root'] === 'string'
       ? args['blob-root']
@@ -64,7 +72,8 @@ export async function main(argv: string[]): Promise<number> {
       repoRoot: typeof args['repo-root'] === 'string' ? args['repo-root'] : undefined,
       requirementRoot:
         source === 'requirement' && typeof args.path === 'string' ? args.path : undefined,
-      decisionsRoot: source === 'decisions' && typeof args.path === 'string' ? args.path : undefined,
+      decisionsRoot:
+        source === 'decisions' && typeof args.path === 'string' ? args.path : undefined,
       testResultsRoot:
         (source === 'test-results' || source === 'all') && typeof args.path === 'string'
           ? args.path

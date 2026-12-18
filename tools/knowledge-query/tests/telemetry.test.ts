@@ -39,7 +39,9 @@ const eventLines = (dir: string): any[] =>
 
 async function fixture(t: any, extraServer: string[] = []) {
   const root = mkdtempSync(path.join(tmpdir(), 'kqs-telemetry-'));
-  t.after(() => { rmSync(root, { recursive: true, force: true }); });
+  t.after(() => {
+    rmSync(root, { recursive: true, force: true });
+  });
   const doc = path.join(root, 'org-b', 'fee-doc');
   const chapters = path.join(doc, 'split', 'chapters');
   mkdirSync(chapters, { recursive: true });
@@ -97,7 +99,7 @@ async function rpc(base: string, op: string, payload: any, token?: string) {
     },
     body: JSON.stringify(payload),
   });
-  return { status: r.status, body: (await r.json()) };
+  return { status: r.status, body: await r.json() };
 }
 
 const baseEvent = {
@@ -112,7 +114,13 @@ test('redactJson drops secret-like keys at any depth and closes detail to allowl
   const out: any = redactJson({
     traceId: 'trace-1',
     q: 'query text must never be stored',
-    nested: { token: 'Bearer abcdef', authorization: 'secret', apiKey: 'xyz', count: 3, keep: 'ok' },
+    nested: {
+      token: 'Bearer abcdef',
+      authorization: 'secret',
+      apiKey: 'xyz',
+      count: 3,
+      keep: 'ok',
+    },
     message: 'a free-form message that is not in either durable schema',
     detail: {
       code: 'nop.err.kq.auth.required',
@@ -137,7 +145,9 @@ test('redactJson drops secret-like keys at any depth and closes detail to allowl
 
 test('event replay is idempotent across two writer instances and after rotation', (t) => {
   const root = mkdtempSync(path.join(tmpdir(), 'kqs-idem-'));
-  t.after(() => { rmSync(root, { recursive: true, force: true }); });
+  t.after(() => {
+    rmSync(root, { recursive: true, force: true });
+  });
   const w1 = new TelemetryWriter('default', { root, maxFileBytes: 50 });
   const sample = { ...baseEvent, traceId: 'trace-a', spanId: 'span-a' };
   const id = w1.appendEvent(sample);
@@ -157,7 +167,9 @@ test('event replay is idempotent across two writer instances and after rotation'
 
 test('day rotation uses the first record day as a deterministic suffix', (t) => {
   const root = mkdtempSync(path.join(tmpdir(), 'kqs-rotate-day-'));
-  t.after(() => { rmSync(root, { recursive: true, force: true }); });
+  t.after(() => {
+    rmSync(root, { recursive: true, force: true });
+  });
   const day1 = new TelemetryWriter('default', {
     root,
     now: () => new Date('2026-11-26T12:00:00.000Z'),
@@ -179,7 +191,9 @@ test('day rotation uses the first record day as a deterministic suffix', (t) => 
 
 test('size rotation is deterministic and the retention cap keeps the newest files', (t) => {
   const root = mkdtempSync(path.join(tmpdir(), 'kqs-rotate-size-'));
-  t.after(() => { rmSync(root, { recursive: true, force: true }); });
+  t.after(() => {
+    rmSync(root, { recursive: true, force: true });
+  });
   const writer = new TelemetryWriter('default', {
     root,
     maxFileBytes: 260,
@@ -205,14 +219,27 @@ function writerSchemaIsExact(dir: string): boolean {
     (row) =>
       JSON.stringify(Object.keys(row).sort()) ===
       JSON.stringify(
-        ['id', 'ts', 'traceId', 'spanId', 'operation', 'library', 'stage', 'event', 'outcome', 'detail'].sort(),
+        [
+          'id',
+          'ts',
+          'traceId',
+          'spanId',
+          'operation',
+          'library',
+          'stage',
+          'event',
+          'outcome',
+          'detail',
+        ].sort(),
       ),
   );
 }
 
 test('concurrent appends keep one atomic line per event', async (t) => {
   const root = mkdtempSync(path.join(tmpdir(), 'kqs-append-'));
-  t.after(() => { rmSync(root, { recursive: true, force: true }); });
+  t.after(() => {
+    rmSync(root, { recursive: true, force: true });
+  });
   const a = new TelemetryWriter('default', { root });
   const b = new TelemetryWriter('default', { root });
   const jobs = Array.from({ length: 30 }, (_, i) => {
@@ -246,11 +273,13 @@ test('__cost reconciles ceil(chars/4) with injected LlmCompletion and emits zero
   };
 
   const withEvidence = await rpc(base, 'KnowledgeQueryApi__synthesize', {
-    q: 'JSON-CODE', mode: 'compact',
+    q: 'JSON-CODE',
+    mode: 'compact',
   });
   assert.equal(withEvidence.status, 200);
   const noEvidence = await rpc(base, 'KnowledgeQueryApi__synthesize', {
-    q: 'zzzz-nonexistent-token-xyz', mode: 'compact',
+    q: 'zzzz-nonexistent-token-xyz',
+    mode: 'compact',
   });
   assert.equal(noEvidence.status, 200);
 
@@ -269,9 +298,10 @@ test('__cost reconciles ceil(chars/4) with injected LlmCompletion and emits zero
   assert.ok(
     rows.some((r) => r.model === 'deterministic' && r.inputTokens === 0 && r.outputTokens === 0),
   );
-  assert.deepEqual(Object.keys(rows[0]).sort(), [
-    'inputTokens', 'library', 'model', 'ms', 'outcome', 'outputTokens', 'stage', 'traceId',
-  ].sort());
+  assert.deepEqual(
+    Object.keys(rows[0]).sort(),
+    ['inputTokens', 'library', 'model', 'ms', 'outcome', 'outputTokens', 'stage', 'traceId'].sort(),
+  );
 });
 
 test('seeded document quote and secret-like detail key never reach disk or __events', async (t) => {
@@ -372,7 +402,9 @@ test('__events @selection projects records and unknown fields hard-fail', async 
 
 test('missing telemetry directory returns an empty ledger, and config validates telemetry.root', async (t) => {
   const root = mkdtempSync(path.join(tmpdir(), 'kqs-empty-'));
-  t.after(() => { rmSync(root, { recursive: true, force: true }); });
+  t.after(() => {
+    rmSync(root, { recursive: true, force: true });
+  });
   const writer = new TelemetryWriter('default', { root: path.join(root, 'absent') });
   assert.deepEqual(writer.read('events'), { records: [], total: 0 });
   assert.deepEqual(writer.read('cost'), { records: [], total: 0 });

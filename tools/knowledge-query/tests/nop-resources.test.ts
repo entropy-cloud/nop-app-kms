@@ -13,10 +13,7 @@ import {
   collectPathListResources,
   ingestNopResources,
 } from '../src/nop-resources.ts';
-import {
-  ensureKnowledgeObjectTables,
-  ensureNopResourceTables,
-} from '../src/tables.ts';
+import { ensureKnowledgeObjectTables, ensureNopResourceTables } from '../src/tables.ts';
 import { openStore } from '../src/store.ts';
 
 // sentinel that must NEVER appear in any stored row: DSL fixture files carry it and
@@ -105,7 +102,9 @@ void test('NOP_RESOURCE_SCHEMA coexists with KNOWLEDGE_OBJECT_SCHEMA without col
   assert.equal(resCount, 1);
   // default granularity is the labeled path-list mode
   const gran = (
-    db.prepare('SELECT granularity FROM nop_resources WHERE id = ?').get('nop-resource:a.view.xml') as any
+    db
+      .prepare('SELECT granularity FROM nop_resources WHERE id = ?')
+      .get('nop-resource:a.view.xml') as any
   ).granularity;
   assert.equal(gran, 'path-list');
   db.close();
@@ -144,7 +143,9 @@ void test('collector emits module nodes, module-dep/delta-override edges, and pa
     ),
   );
   // containment edges make module nodes navigable to their resources
-  assert.ok(edgeSet.has('nop-module:nop/core->nop-resource:nop/core/User.orm.xml(nop-resource-of)'));
+  assert.ok(
+    edgeSet.has('nop-module:nop/core->nop-resource:nop/core/User.orm.xml(nop-resource-of)'),
+  );
   // every edge is labeled path-list
   assert.ok(got.edges.every((e) => e.granularity === 'path-list'));
 });

@@ -96,11 +96,20 @@ void test('report over a covered store carries implemented+verified rows and a n
     anchors: [CODE_ANCHOR],
     links: [{ type: 'implements', to: 'nop-code:svc:order' }],
   });
-  seed(store, { type: 'test-result', title: 'TR1 order tests', links: [{ type: 'verifies', to: req.id }] });
+  seed(store, {
+    type: 'test-result',
+    title: 'TR1 order tests',
+    links: [{ type: 'verifies', to: req.id }],
+  });
   const report = await buildTraceabilityReport(store);
   assert.equal(report.scope, DEFAULT_REPORT_SCOPE);
   assert.equal(report.generatedFrom.requirementCount, 1);
-  assert.deepEqual(report.generatedFrom.kinds, ['unimplemented', 'untested', 'unresolved-link', 'degraded-anchor']);
+  assert.deepEqual(report.generatedFrom.kinds, [
+    'unimplemented',
+    'untested',
+    'unresolved-link',
+    'degraded-anchor',
+  ]);
   assert.deepEqual(report.coverage, { requirements: 1, implemented: 1, verified: 1, withGaps: 1 });
   assert.equal(report.requirements[0].requirementId, req.id);
   assert.equal(report.requirements[0].coverage.implemented, true);
@@ -154,13 +163,24 @@ void test('empty store yields the honest empty report — minted like any other,
 // ---- publish gate -----------------------------------------------------------------
 
 void test('gate rejects a missing or non-array gaps field (rule a)', () => {
-  const withGaps = { gaps: [], coverage: { withGaps: 0 }, requirements: [], summary: 'fine.' } as Record<string, unknown>;
-  const verdict = validateReportEnvelope({ coverage: { withGaps: 0 }, requirements: [], summary: 'fine.' });
+  const withGaps = {
+    gaps: [],
+    coverage: { withGaps: 0 },
+    requirements: [],
+    summary: 'fine.',
+  } as Record<string, unknown>;
+  const verdict = validateReportEnvelope({
+    coverage: { withGaps: 0 },
+    requirements: [],
+    summary: 'fine.',
+  });
   assert.equal(verdict.ok, false);
-  assert.ok(verdict.ok ? [] : verdict.violations.some((v) => v.includes("rule (a)")));
+  assert.ok(verdict.ok ? [] : verdict.violations.some((v) => v.includes('rule (a)')));
   const nonArray = validateReportEnvelope({ ...withGaps, gaps: 'none' });
   assert.equal(nonArray.ok, false);
-  assert.ok(nonArray.ok ? [] : nonArray.violations.some((v) => v.includes("'gaps' must be an array")));
+  assert.ok(
+    nonArray.ok ? [] : nonArray.violations.some((v) => v.includes("'gaps' must be an array")),
+  );
 });
 
 void test('gate rejects every forbidden conclusion token in a summary sentence (rule b)', () => {
@@ -179,9 +199,23 @@ void test('gate rejects every forbidden conclusion token in a summary sentence (
 
 void test('gate is sentence-scoped: a bare "complete" inside a gap reason does NOT trip it', () => {
   const report = {
-    gaps: [{ kind: 'unimplemented', leg: 'implements', expectedTarget: 'code-symbol-anchor', reason: 'chain incomplete for ko_1' }],
+    gaps: [
+      {
+        kind: 'unimplemented',
+        leg: 'implements',
+        expectedTarget: 'code-symbol-anchor',
+        reason: 'chain incomplete for ko_1',
+      },
+    ],
     coverage: { withGaps: 1 },
-    requirements: [{ requirementId: 'ko_1', coverage: { implemented: false, verified: false }, gapCount: 1, fingerprintState: 'absent' }],
+    requirements: [
+      {
+        requirementId: 'ko_1',
+        coverage: { implemented: false, verified: false },
+        gapCount: 1,
+        fingerprintState: 'absent',
+      },
+    ],
     summary: 'One requirement carries an open gap item.',
   };
   assert.equal(validateReportEnvelope(report).ok, true);
@@ -189,9 +223,23 @@ void test('gate is sentence-scoped: a bare "complete" inside a gap reason does N
 
 void test('gate rejects the withGaps=0 / non-empty gaps inconsistency (rule c)', () => {
   const report = {
-    gaps: [{ kind: 'untested', leg: 'verifies', expectedTarget: 'test-result-object', reason: 'no test' }],
+    gaps: [
+      {
+        kind: 'untested',
+        leg: 'verifies',
+        expectedTarget: 'test-result-object',
+        reason: 'no test',
+      },
+    ],
     coverage: { withGaps: 0 },
-    requirements: [{ requirementId: 'ko_1', coverage: { implemented: true, verified: false }, gapCount: 1, fingerprintState: 'absent' }],
+    requirements: [
+      {
+        requirementId: 'ko_1',
+        coverage: { implemented: true, verified: false },
+        gapCount: 1,
+        fingerprintState: 'absent',
+      },
+    ],
     summary: 'Open items exist and are listed.',
   };
   const verdict = validateReportEnvelope(report);
@@ -218,7 +266,11 @@ void test('mint path: gate pass → stored governance-state object with honest p
     anchors: [CODE_ANCHOR],
     links: [{ type: 'implements', to: 'nop-code:svc:order' }],
   });
-  seed(store, { type: 'test-result', title: 'TR5 verifies R5', links: [{ type: 'verifies', to: req.id }] });
+  seed(store, {
+    type: 'test-result',
+    title: 'TR5 verifies R5',
+    links: [{ type: 'verifies', to: req.id }],
+  });
   const result = await generateGovernanceReport(store, { capturedAt: CAPTURED_AT });
   assert.equal(result.gate, 'pass');
   assert.equal(result.created, true);
@@ -275,7 +327,11 @@ void test('changed store state mints a NEW id chained to the previous report via
   const first = await generateGovernanceReport(store, { capturedAt: '2026-12-18T00:00:00.000Z' });
   assert.equal(first.created, true);
   // change the derived inputs: the requirement gains a verifying test-result
-  seed(store, { type: 'test-result', title: 'TR8 verifies R8', links: [{ type: 'verifies', to: req.id }] });
+  seed(store, {
+    type: 'test-result',
+    title: 'TR8 verifies R8',
+    links: [{ type: 'verifies', to: req.id }],
+  });
   const second = await generateGovernanceReport(store, { capturedAt: '2026-12-18T01:00:00.000Z' });
   assert.equal(second.created, true);
   assert.notEqual(second.objectId, first.objectId);
@@ -297,7 +353,12 @@ void test('changed store state mints a NEW id chained to the previous report via
 
 void test('CLI generate on a seeded store exits 0 and prints the pass envelope; re-run dedupes (exit 0)', async (t) => {
   const store = fixtureStore(t);
-  seed(store, { type: 'requirement', title: 'R9 cli', anchors: [CODE_ANCHOR], links: [{ type: 'implements', to: 'nop-code:svc:order' }] });
+  seed(store, {
+    type: 'requirement',
+    title: 'R9 cli',
+    anchors: [CODE_ANCHOR],
+    links: [{ type: 'implements', to: 'nop-code:svc:order' }],
+  });
   const code1 = await main(['generate'], { store });
   assert.equal(code1, 0);
   assert.equal(reportObjects(store).length, 1);

@@ -57,11 +57,19 @@ function userRow(overrides: Partial<NopAuthUserRow> = {}): NopAuthUserRow {
 
 function setup(t: TestContext) {
   const dir = mkdtempSync(path.join(tmpdir(), 'kms-user-'));
-  t.after(() => { rmSync(dir, { recursive: true, force: true }); });
+  t.after(() => {
+    rmSync(dir, { recursive: true, force: true });
+  });
   const db = new RegistryDb(path.join(dir, 'registry.sqlite'));
-  t.after(() => { db.close(); });
+  t.after(() => {
+    db.close();
+  });
   let clock = 1_700_000_000_000;
-  const ops = new RegistryOps(db, { server: { 'session-ttl-seconds': 3600 } }, { now: () => clock });
+  const ops = new RegistryOps(
+    db,
+    { server: { 'session-ttl-seconds': 3600 } },
+    { now: () => clock },
+  );
   return {
     db,
     ops,
@@ -94,11 +102,7 @@ void test('save/get/update/delete round-trip with the Nop bean shape', async (t)
 
   const got: any = await ops.get(saved.userId, ADMIN);
   assert.equal(got.userName, 'alice');
-  const updated: any = await ops.update(
-    saved.userId,
-    { nickName: 'Alice B', status: 0 },
-    ADMIN,
-  );
+  const updated: any = await ops.update(saved.userId, { nickName: 'Alice B', status: 0 }, ADMIN);
   assert.equal(updated.nickName, 'Alice B');
   assert.equal(updated.status, 0);
   assert.equal(updated.version, 1);
@@ -132,7 +136,10 @@ void test('save validates duplicates and the password policy', async (t) => {
     ops.save({ userName: 'alice', password: PASSWORD }, ADMIN),
     'nop.err.kq.search.invalid-parameter',
   );
-  await rejects(ops.save({ userName: 'short', password: 'short' }, ADMIN), 'nop.err.auth.password-length-too-short');
+  await rejects(
+    ops.save({ userName: 'short', password: 'short' }, ADMIN),
+    'nop.err.auth.password-length-too-short',
+  );
   await rejects(ops.save({ password: PASSWORD }, ADMIN), 'nop.err.kq.search.invalid-parameter');
 });
 
@@ -157,10 +164,16 @@ void test('non-admin authenticated users cannot use management operations', asyn
   const { ops } = await setup(t);
   const saved: any = await ops.save({ userName: 'alice', password: PASSWORD }, ADMIN);
   await rejects(ops.findPage({}, READER), 'nop.err.auth.no-permission');
-  await rejects(ops.save({ userName: 'x', password: PASSWORD }, READER), 'nop.err.auth.no-permission');
+  await rejects(
+    ops.save({ userName: 'x', password: PASSWORD }, READER),
+    'nop.err.auth.no-permission',
+  );
   await rejects(ops.update(saved.userId, { nickName: 'x' }, READER), 'nop.err.auth.no-permission');
   await rejects(ops.delete(saved.userId, READER), 'nop.err.auth.no-permission');
-  await rejects(ops.resetUserPassword(saved.userId, PASSWORD, READER), 'nop.err.auth.no-permission');
+  await rejects(
+    ops.resetUserPassword(saved.userId, PASSWORD, READER),
+    'nop.err.auth.no-permission',
+  );
   await rejects(ops.saveUserRole(saved.userId, 'admin', READER), 'nop.err.auth.no-permission');
   await rejects(ops.deleteUserRole(saved.userId, 'admin', READER), 'nop.err.auth.no-permission');
   // `get` allows self but not another user.
@@ -205,8 +218,13 @@ void test('changeSelfPassword keeps the current session and clears the others', 
   await ops.getLoginUserInfo(first.accessToken);
   await rejects(ops.getLoginUserInfo(second.accessToken), 'nop.err.auth.session-expired');
   // The old password no longer logs in; the new one does.
-  await rejects(ops.login({ principalId: 'alice', principalSecret: PASSWORD }), 'nop.err.auth.login-check-fail');
-  assert.ok((await ops.login({ principalId: 'alice', principalSecret: 'new-password-1' })).accessToken);
+  await rejects(
+    ops.login({ principalId: 'alice', principalSecret: PASSWORD }),
+    'nop.err.auth.login-check-fail',
+  );
+  assert.ok(
+    (await ops.login({ principalId: 'alice', principalSecret: 'new-password-1' })).accessToken,
+  );
 });
 
 void test('admin reset clears every session and applies the policy', async (t) => {
@@ -214,11 +232,16 @@ void test('admin reset clears every session and applies the policy', async (t) =
   await db.insertUser(userRow());
   const first: any = await ops.login({ principalId: 'alice', principalSecret: PASSWORD });
   const second: any = await ops.login({ principalId: 'alice', principalSecret: PASSWORD });
-  await rejects(ops.resetUserPassword('u1', 'short', ADMIN), 'nop.err.auth.password-length-too-short');
+  await rejects(
+    ops.resetUserPassword('u1', 'short', ADMIN),
+    'nop.err.auth.password-length-too-short',
+  );
   await ops.resetUserPassword('u1', 'admin-reset-1', ADMIN);
   await rejects(ops.getLoginUserInfo(first.accessToken), 'nop.err.auth.session-expired');
   await rejects(ops.getLoginUserInfo(second.accessToken), 'nop.err.auth.session-expired');
-  assert.ok((await ops.login({ principalId: 'alice', principalSecret: 'admin-reset-1' })).accessToken);
+  assert.ok(
+    (await ops.login({ principalId: 'alice', principalSecret: 'admin-reset-1' })).accessToken,
+  );
 });
 
 void test('role grants drive scopes: admin role adds admin, base scopes otherwise', async (t) => {
@@ -229,11 +252,13 @@ void test('role grants drive scopes: admin role adds admin, base scopes otherwis
   await ops.saveUserRole('u1', 'admin', ADMIN);
   const adminLogin: any = await ops.login({ principalId: 'alice', principalSecret: PASSWORD });
   assert.equal(adminLogin.scope, `${BASE_SCOPES.join(' ')} admin`);
-  assert.deepEqual(
-    adminLogin.userInfo.roleInfos,
-    [{ roleId: 'admin', roleName: 'admin', primary: true }],
+  assert.deepEqual(adminLogin.userInfo.roleInfos, [
+    { roleId: 'admin', roleName: 'admin', primary: true },
+  ]);
+  await rejects(
+    ops.saveUserRole('u1', 'missing-role', ADMIN),
+    'nop.err.kq.search.invalid-parameter',
   );
-  await rejects(ops.saveUserRole('u1', 'missing-role', ADMIN), 'nop.err.kq.search.invalid-parameter');
   await rejects(ops.saveUserRole('missing', 'admin', ADMIN), 'nop.err.kq.user-not-found');
   assert.equal(await ops.deleteUserRole('u1', 'admin', ADMIN), null);
   const readerLogin: any = await ops.login({ principalId: 'alice', principalSecret: PASSWORD });

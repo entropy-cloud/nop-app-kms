@@ -21,12 +21,16 @@ const T2 = '2026-12-18T02:00:00.000Z';
 
 function fixture(t: any): { store: KnowledgeObjectStore } {
   const root = mkdtempSync(path.join(tmpdir(), 'kqs-gov-'));
-  t.after(() => { rmSync(root, { recursive: true, force: true }); });
+  t.after(() => {
+    rmSync(root, { recursive: true, force: true });
+  });
   const store = new KnowledgeObjectStore(
     path.join(root, '_state', 'ko.sqlite'),
     path.join(root, '_state', 'blobs'),
   );
-  t.after(() => { store.close(); });
+  t.after(() => {
+    store.close();
+  });
   return { store };
 }
 
@@ -80,12 +84,24 @@ void test('illegal transitions are rejected with a clear error and write nothing
   const obj = seed(store, 'illegal', 'deprecated');
   assert.deepEqual(ALLOWED_TRANSITIONS.deprecated, []);
   assert.throws(
-    () => transitionObject(store, { koId: obj.id, from: 'deprecated', to: 'draft', reason: 'resurrect' }),
+    () =>
+      transitionObject(store, {
+        koId: obj.id,
+        from: 'deprecated',
+        to: 'draft',
+        reason: 'resurrect',
+      }),
     /not an allowed transition/,
   );
   // draft→... table check via a fresh object: draft→accepted is legal, accepted→draft is not
   const obj2 = seed(store, 'illegal-2');
-  transitionObject(store, { koId: obj2.id, from: 'draft', to: 'accepted', reason: 'ok', capturedAt: T1 });
+  transitionObject(store, {
+    koId: obj2.id,
+    from: 'draft',
+    to: 'accepted',
+    reason: 'ok',
+    capturedAt: T1,
+  });
   assert.throws(
     () => transitionObject(store, { koId: obj2.id, from: 'accepted', to: 'draft', reason: 'nope' }),
     /not an allowed transition/,
@@ -103,10 +119,20 @@ void test('from mismatch with the current status is rejected before any write', 
   const { store } = fixture(t);
   const obj = seed(store, 'mismatch'); // status draft
   assert.throws(
-    () => transitionObject(store, { koId: obj.id, from: 'accepted', to: 'deprecated', reason: 'wrong from' }),
+    () =>
+      transitionObject(store, {
+        koId: obj.id,
+        from: 'accepted',
+        to: 'deprecated',
+        reason: 'wrong from',
+      }),
     /is currently 'draft', caller declared 'accepted'/,
   );
-  assert.equal(store.list({ type: 'decision' }).filter((r) => r.provenance.producer === 'wi3-governance').length, 0);
+  assert.equal(
+    store.list({ type: 'decision' }).filter((r) => r.provenance.producer === 'wi3-governance')
+      .length,
+    0,
+  );
 });
 
 void test('missing reason is rejected', (t) => {
@@ -150,43 +176,72 @@ void test('supersede writes the supersedes back-link new→old and retains the o
   assert.equal(oldAfter.provenance.sourcePath, 'docs/old-doc.md');
   assert.equal(oldAfter.links.length, 0);
   // visible via the linkTarget query
-  assert.deepEqual(store.list({ linkTarget: oldObj.id }).map((o) => o.id), [successor.id]);
+  assert.deepEqual(
+    store.list({ linkTarget: oldObj.id }).map((o) => o.id),
+    [successor.id],
+  );
 });
 
 void test('supersede without a successor (or with a missing one) is rejected', (t) => {
   const { store } = fixture(t);
   const obj = seed(store, 'solo', 'accepted');
   assert.throws(
-    () => transitionObject(store, { koId: obj.id, from: 'accepted', to: 'superseded', reason: 'no successor' }),
+    () =>
+      transitionObject(store, {
+        koId: obj.id,
+        from: 'accepted',
+        to: 'superseded',
+        reason: 'no successor',
+      }),
     /requires a successorId/,
   );
   assert.throws(
-    () => transitionObject(store, {
-      koId: obj.id,
-      from: 'accepted',
-      to: 'superseded',
-      reason: 'ghost successor',
-      successorId: 'ko_' + '0'.repeat(32),
-    }),
+    () =>
+      transitionObject(store, {
+        koId: obj.id,
+        from: 'accepted',
+        to: 'superseded',
+        reason: 'ghost successor',
+        successorId: 'ko_' + '0'.repeat(32),
+      }),
     /successor object not found/,
   );
   assert.equal(store.get(obj.id)!.status, 'accepted');
-  assert.equal(store.list({ type: 'decision' }).filter((r) => r.provenance.producer === 'wi3-governance').length, 0);
+  assert.equal(
+    store.list({ type: 'decision' }).filter((r) => r.provenance.producer === 'wi3-governance')
+      .length,
+    0,
+  );
 });
 
 void test('transitionHistory reads back sorted by body capturedAt, not list() id order', (t) => {
   const { store } = fixture(t);
   const obj = seed(store, 'history');
   // append deliberately out of chronological order
-  transitionObject(store, { koId: obj.id, from: 'draft', to: 'accepted', reason: 'second timestamp', capturedAt: T2 });
-  transitionObject(store, { koId: obj.id, from: 'accepted', to: 'deprecated', reason: 'third timestamp', capturedAt: T0 });
+  transitionObject(store, {
+    koId: obj.id,
+    from: 'draft',
+    to: 'accepted',
+    reason: 'second timestamp',
+    capturedAt: T2,
+  });
+  transitionObject(store, {
+    koId: obj.id,
+    from: 'accepted',
+    to: 'deprecated',
+    reason: 'third timestamp',
+    capturedAt: T0,
+  });
   const history = transitionHistory(store, obj.id);
   assert.equal(history.length, 2);
   assert.deepEqual(
     history.map((h) => h.capturedAt),
     [...history.map((h) => h.capturedAt)].sort(),
   );
-  assert.deepEqual(history.map((h) => h.reason), ['third timestamp', 'second timestamp']);
+  assert.deepEqual(
+    history.map((h) => h.reason),
+    ['third timestamp', 'second timestamp'],
+  );
   // history of an object with no transitions is empty
   const other = seed(store, 'quiet');
   assert.deepEqual(transitionHistory(store, other.id), []);
@@ -228,7 +283,11 @@ void test('record bodies are immutable: identical record content dedups to the s
   });
   assert.equal(replay.created, false);
   assert.equal(replay.object.id, first.record.recordId);
-  assert.equal(store.list({ type: 'decision' }).filter((r) => r.provenance.producer === 'wi3-governance').length, 1);
+  assert.equal(
+    store.list({ type: 'decision' }).filter((r) => r.provenance.producer === 'wi3-governance')
+      .length,
+    1,
+  );
   // a different reason mints a distinct record (append-only, no rewrite of the first)
   const otherObj = seed(store, 'immutable-two');
   const third = transitionObject(store, {
@@ -245,7 +304,13 @@ void test('record bodies are immutable: identical record content dedups to the s
 void test('nonexistent object id is rejected', (t) => {
   const { store } = fixture(t);
   assert.throws(
-    () => transitionObject(store, { koId: 'ko_' + 'e'.repeat(32), from: 'draft', to: 'accepted', reason: 'ghost' }),
+    () =>
+      transitionObject(store, {
+        koId: 'ko_' + 'e'.repeat(32),
+        from: 'draft',
+        to: 'accepted',
+        reason: 'ghost',
+      }),
     /not found/,
   );
 });

@@ -38,17 +38,9 @@ export function redact(text: string, secrets: string[] = []): string {
 // single gate every event/cost row passes through before it reaches disk or an API reply.
 
 const SECRET_KEY_SET = new Set(
-  [
-    'token',
-    'api-key',
-    'authorization',
-    'secret',
-    'password',
-    'q',
-    'query',
-    'text',
-    'fullText',
-  ].map((k) => k.toLowerCase().replace(/[-_\s]/g, '')),
+  ['token', 'api-key', 'authorization', 'secret', 'password', 'q', 'query', 'text', 'fullText'].map(
+    (k) => k.toLowerCase().replace(/[-_\s]/g, ''),
+  ),
 );
 
 function isSecretKey(key: string): boolean {
@@ -163,8 +155,7 @@ export function redactJson(value: unknown): unknown {
   if (value === null || value === undefined) return value;
   if (typeof value === 'number' || typeof value === 'boolean') return value;
   if (typeof value === 'string') return redact(value);
-  if (Array.isArray(value))
-    return value.map((v) => redactJson(v)).filter((v) => v !== undefined);
+  if (Array.isArray(value)) return value.map((v) => redactJson(v)).filter((v) => v !== undefined);
   if (typeof value === 'object') {
     const out: Record<string, unknown> = {};
     for (const [key, raw] of Object.entries(value as Record<string, unknown>)) {

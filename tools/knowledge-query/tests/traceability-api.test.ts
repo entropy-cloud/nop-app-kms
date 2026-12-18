@@ -12,14 +12,20 @@ import path from 'node:path';
 import { main as indexMain } from '../index.ts';
 import { ServiceState, startHttpServer } from '../src/http.ts';
 import { loadConfig, PACKAGE_ROOT } from '../src/config.ts';
-import { KnowledgeObjectStore, type KnowledgeObject, type ObjectAnchor } from '../src/knowledge-objects.ts';
+import {
+  KnowledgeObjectStore,
+  type KnowledgeObject,
+  type ObjectAnchor,
+} from '../src/knowledge-objects.ts';
 import { TRACEABILITY_GAP_KINDS } from '../src/traceability.ts';
 
 const CAPTURED_AT = '2026-12-18T00:00:00.000Z';
 
 async function buildFixture(t: any) {
   const root = mkdtempSync(path.join(tmpdir(), 'kqs-traceapi-'));
-  t.after(() => { rmSync(root, { recursive: true, force: true }); });
+  t.after(() => {
+    rmSync(root, { recursive: true, force: true });
+  });
   const doc = path.join(root, 'org-b', 'fee-doc');
   const ch = path.join(doc, 'split', 'chapters');
   mkdirSync(ch, { recursive: true });
@@ -38,7 +44,13 @@ async function buildFixture(t: any) {
   const cfgPath = path.join(root, 'config.yaml');
   writeFileSync(
     cfgPath,
-    [`corpus: ${root}`, 'index:', `  root: ${path.join(root, 'index-data')}`, 'embedding:', '  adapter: none'].join('\n'),
+    [
+      `corpus: ${root}`,
+      'index:',
+      `  root: ${path.join(root, 'index-data')}`,
+      'embedding:',
+      '  adapter: none',
+    ].join('\n'),
   );
   assert.equal(await indexMain(['--root', root, '--config', cfgPath, '--json']), 0);
   return { root, cfgPath };
@@ -74,17 +86,18 @@ function seed(
 /** Seed: R1 fully covered (anchor + implements + verifies), R2 untested (anchor + link,
  *  no test-result), R3 with an unresolved implements link. */
 function seedStore(root: string): KnowledgeObjectStore {
-  const store = new KnowledgeObjectStore(
-    path.join(root, 'ko.sqlite'),
-    path.join(root, 'ko-blobs'),
-  );
+  const store = new KnowledgeObjectStore(path.join(root, 'ko.sqlite'), path.join(root, 'ko-blobs'));
   const r1 = seed(store, {
     type: 'requirement',
     title: 'R1 order flow',
     anchors: [{ kind: 'code-symbol', ref: 'nop-code:svc:order', confidence: 'heuristic' }],
     links: [{ type: 'implements', to: 'nop-code:svc:order' }],
   });
-  seed(store, { type: 'test-result', title: 'TR1 order tests', links: [{ type: 'verifies', to: r1.id }] });
+  seed(store, {
+    type: 'test-result',
+    title: 'TR1 order tests',
+    links: [{ type: 'verifies', to: r1.id }],
+  });
   seed(store, {
     type: 'requirement',
     title: 'R2 no tests yet',
@@ -128,10 +141,13 @@ async function startSeededService(t: any) {
 const rpc = async (base: string, op: string, payload: any, token?: string) => {
   const r = await fetch(`${base}/r/${op}`, {
     method: 'POST',
-    headers: { 'content-type': 'application/json', ...(token ? { authorization: `Bearer ${token}` } : {}) },
+    headers: {
+      'content-type': 'application/json',
+      ...(token ? { authorization: `Bearer ${token}` } : {}),
+    },
     body: JSON.stringify(payload),
   });
-  return { status: r.status, body: (await r.json()) };
+  return { status: r.status, body: await r.json() };
 };
 
 void test('traceability returns the WI7 honest envelope through the canonical operation', async (t) => {
@@ -146,7 +162,11 @@ void test('traceability returns the WI7 honest envelope through the canonical op
   assert.equal(res.body.status, 0);
   const d = res.body.data;
   assert.deepEqual(Object.keys(d).sort(), [
-    'chain', 'coverage', 'fingerprintState', 'gaps', 'requirementId',
+    'chain',
+    'coverage',
+    'fingerprintState',
+    'gaps',
+    'requirementId',
   ]);
   assert.equal(d.requirementId, req1.id);
   assert.deepEqual(d.coverage, { implemented: true, verified: true });
@@ -215,7 +235,10 @@ void test('traceabilityGaps reports every requirement and filters by the closed 
   assert.equal(all.body.data.requirements.length, 3);
   for (const row of all.body.data.requirements) {
     assert.deepEqual(Object.keys(row).sort(), [
-      'coverage', 'fingerprintState', 'gaps', 'requirementId',
+      'coverage',
+      'fingerprintState',
+      'gaps',
+      'requirementId',
     ]);
     assert.ok(Array.isArray(row.gaps)); // gaps always present, possibly empty
   }
@@ -224,9 +247,14 @@ void test('traceabilityGaps reports every requirement and filters by the closed 
   assert.ok(r2.gaps.some((g: any) => g.kind === 'untested'));
   const untested = await rpc(base, 'KnowledgeQueryApi__traceabilityGaps', { kind: 'untested' });
   assert.equal(untested.body.data.total, 2); // R2 + R3 (R3's broken link leaves it untested too)
-  assert.ok(untested.body.data.requirements.every((r: any) =>
-    r.gaps.every((g: any) => g.kind === 'untested')));
-  const unimplemented = await rpc(base, 'KnowledgeQueryApi__traceabilityGaps', { kind: 'unimplemented' });
+  assert.ok(
+    untested.body.data.requirements.every((r: any) =>
+      r.gaps.every((g: any) => g.kind === 'untested'),
+    ),
+  );
+  const unimplemented = await rpc(base, 'KnowledgeQueryApi__traceabilityGaps', {
+    kind: 'unimplemented',
+  });
   assert.equal(unimplemented.body.data.total, 1); // R3's unresolved implements leg
 });
 
@@ -249,14 +277,26 @@ void test('symbolTrace reverse-reports linking and anchoring objects; empty is a
   const ref = 'nop-code:svc:order';
   const res = await rpc(base, 'KnowledgeQueryApi__symbolTrace', { ref });
   assert.equal(res.status, 200);
-  assert.deepEqual(Object.keys(res.body.data).sort(), ['fingerprintState', 'objects', 'ref', 'total']);
+  assert.deepEqual(Object.keys(res.body.data).sort(), [
+    'fingerprintState',
+    'objects',
+    'ref',
+    'total',
+  ]);
   assert.equal(res.body.data.ref, ref);
   // R1 carries BOTH a stored anchor and an implements link to this ref — two honest legs
   assert.equal(res.body.data.total, 2);
   const anchorHit = res.body.data.objects.find((o: any) => o.leg === 'code-symbol-anchor');
   const linkHit = res.body.data.objects.find((o: any) => o.leg === 'implements');
   assert.ok(anchorHit && linkHit);
-  assert.deepEqual(Object.keys(anchorHit).sort(), ['direction', 'id', 'leg', 'resolved', 'title', 'type']);
+  assert.deepEqual(Object.keys(anchorHit).sort(), [
+    'direction',
+    'id',
+    'leg',
+    'resolved',
+    'title',
+    'type',
+  ]);
   assert.equal(anchorHit.id, req1.id);
   assert.equal(anchorHit.direction, 'stored-anchor');
   assert.equal(anchorHit.type, 'requirement');
@@ -283,10 +323,16 @@ void test('no-scope token gets nop.err.kq.auth.no-permission on the /r/ face', a
   // a scoped token WITHOUT the search scope: the /r/ traceability operations require it
   (config as any).server['auth-tokens'] = [{ token: 'graph-only-tok', scopes: ['graph'] }];
   const state = await ServiceState.open({
-    config, root, indexRoot: path.join(root, 'index-data'), log: () => {},
+    config,
+    root,
+    indexRoot: path.join(root, 'index-data'),
+    log: () => {},
   });
   const server = await startHttpServer(state, { port: 0 });
-  t.after(() => { server.close(); state.close(); });
+  t.after(() => {
+    server.close();
+    state.close();
+  });
   const addr = server.address() as { port: number };
   const base = `http://127.0.0.1:${addr.port}`;
   const res = await rpc(base, 'KnowledgeQueryApi__traceabilityGaps', {}, 'graph-only-tok');
@@ -302,22 +348,34 @@ void test('absent ko store answers honest empty envelopes, never a 500', async (
   // explicit disable (knowledge-objects.db: null): configured=false, present=false
   config['knowledge-objects'] = { db: null };
   const state = await ServiceState.open({
-    config, root, indexRoot: path.join(root, 'index-data'), log: () => {},
+    config,
+    root,
+    indexRoot: path.join(root, 'index-data'),
+    log: () => {},
   });
   const server = await startHttpServer(state, { port: 0 });
-  t.after(() => { server.close(); state.close(); });
+  t.after(() => {
+    server.close();
+    state.close();
+  });
   const addr = server.address() as { port: number };
   const base = `http://127.0.0.1:${addr.port}`;
   const health = await (await fetch(`${base}/health`)).json();
   assert.deepEqual(health.knowledgeObjects, { configured: false, present: false });
   const gaps = await rpc(base, 'KnowledgeQueryApi__traceabilityGaps', {});
   assert.equal(gaps.status, 200);
-  assert.deepEqual(gaps.body.data, { requirements: [], total: 0, kinds: [...TRACEABILITY_GAP_KINDS] });
+  assert.deepEqual(gaps.body.data, {
+    requirements: [],
+    total: 0,
+    kinds: [...TRACEABILITY_GAP_KINDS],
+  });
   const symbols = await rpc(base, 'KnowledgeQueryApi__symbolTrace', { ref: 'nop-code:x' });
   assert.equal(symbols.status, 200);
   assert.deepEqual(symbols.body.data.objects, []);
   // a truly unknown id stays the one error case even without a store
-  const chain = await rpc(base, 'KnowledgeQueryApi__traceability', { requirementId: 'ko_' + '0'.repeat(32) });
+  const chain = await rpc(base, 'KnowledgeQueryApi__traceability', {
+    requirementId: 'ko_' + '0'.repeat(32),
+  });
   assert.equal(chain.status, 404);
   assert.equal(chain.body.code, 'nop.err.kq.doc.not-found');
 });

@@ -81,7 +81,10 @@ function deps(base: {
   };
 }
 
-async function runEngine(engine: 'sequential' | 'langgraph', d: KernelDeps): Promise<DeepsearchState> {
+async function runEngine(
+  engine: 'sequential' | 'langgraph',
+  d: KernelDeps,
+): Promise<DeepsearchState> {
   const input = { question: 'sync window assessment and settlement' };
   return engine === 'sequential' ? runSequential(input, d) : runLanggraph(input, d);
 }
@@ -105,13 +108,16 @@ void test('node runs in the sequential engine; gaps pass through verbatim', asyn
     assess: JSON.stringify(ASSESS_MORE),
     synthesize: JSON.stringify(GOOD_SYNTHESIS),
   });
-  const state = await runEngine('sequential', deps({
-    store,
-    config,
-    llm,
-    objectStore: objectStoreStub(),
-    codeAnchorResolver: missResolver,
-  }));
+  const state = await runEngine(
+    'sequential',
+    deps({
+      store,
+      config,
+      llm,
+      objectStore: objectStoreStub(),
+      codeAnchorResolver: missResolver,
+    }),
+  );
   assert.equal(state.stats.stopReason, 'enough');
   const gap = state.codeGraphGaps.find((g) => g.ref === MISSING_REF);
   assert.ok(gap, 'gap present in the envelope');
@@ -143,7 +149,10 @@ void test('node runs in the langgraph engine: absent mode visible without an inj
     assess: JSON.stringify(ASSESS_MORE),
     synthesize: JSON.stringify(GOOD_SYNTHESIS),
   });
-  const state = await runEngine('langgraph', deps({ store, config, llm, objectStore: objectStoreStub() }));
+  const state = await runEngine(
+    'langgraph',
+    deps({ store, config, llm, objectStore: objectStoreStub() }),
+  );
   assert.equal(state.stats.stopReason, 'enough');
   assert.ok(state.degraded.includes('code-graph-absent'));
 });
@@ -151,17 +160,23 @@ void test('node runs in the langgraph engine: absent mode visible without an inj
 void test('deterministic skip: no object store, or no anchor candidates, is a clean no-op', async (t) => {
   const store = storeWithKoDoc(t);
   const config = await fixtureConfig();
-  const llm = scriptedLlm({ plan: JSON.stringify(PLAN_JSON), synthesize: JSON.stringify(GOOD_SYNTHESIS) });
+  const llm = scriptedLlm({
+    plan: JSON.stringify(PLAN_JSON),
+    synthesize: JSON.stringify(GOOD_SYNTHESIS),
+  });
   const noObjectStore = await runEngine('sequential', deps({ store, config, llm }));
   assert.equal(noObjectStore.codeGraphGaps.length, 0);
   assert.equal(noObjectStore.degraded.includes('code-graph-absent'), false);
 
-  const noCandidates = await runEngine('sequential', deps({
-    store: fixtureStore(t),
-    config: await fixtureConfig(),
-    llm,
-    objectStore: objectStoreStub(),
-  }));
+  const noCandidates = await runEngine(
+    'sequential',
+    deps({
+      store: fixtureStore(t),
+      config: await fixtureConfig(),
+      llm,
+      objectStore: objectStoreStub(),
+    }),
+  );
   assert.equal(noCandidates.codeGraphGaps.length, 0);
 });
 
@@ -181,7 +196,13 @@ void test('budget exhaustion before the work skips the node without failing the 
     codeGraphGaps: [],
     evidence: [{ doc: `ko/requirement/${KO_ID}` }],
   } as unknown as DeepsearchState;
-  const d = deps({ store: null, config, llm: null, objectStore: objectStoreStub(), codeAnchorResolver: missResolver });
+  const d = deps({
+    store: null,
+    config,
+    llm: null,
+    objectStore: objectStoreStub(),
+    codeAnchorResolver: missResolver,
+  });
   const partial = await crossCodeGraphNode(state, d);
   assert.deepEqual(partial, {}, 'exhausted llm budget skips the node cleanly');
 
@@ -202,13 +223,24 @@ void test('gaps reach the projected result envelope untouched (stateProjection p
     answer: null,
     citations: [],
     unsupported: [],
-    stats: { llmCalls: 0, inputChars: 0, outputChars: 0, round: 1, startedAt: 0, stopReason: 'complete' },
+    stats: {
+      llmCalls: 0,
+      inputChars: 0,
+      outputChars: 0,
+      round: 1,
+      startedAt: 0,
+      stopReason: 'complete',
+    },
     flags: [],
     degraded: [],
     reason: null,
-    codeGraphGaps: [{ ref: MISSING_REF, reason: 'nop-code symbol not found in the external graph' }],
+    codeGraphGaps: [
+      { ref: MISSING_REF, reason: 'nop-code symbol not found in the external graph' },
+    ],
   } as unknown as DeepsearchState;
-  const projection = stateProjection(state) as { code_graph_gaps?: { ref: string; reason: string }[] };
+  const projection = stateProjection(state) as {
+    code_graph_gaps?: { ref: string; reason: string }[];
+  };
   assert.deepEqual(projection.code_graph_gaps, [
     { ref: MISSING_REF, reason: 'nop-code symbol not found in the external graph' },
   ]);

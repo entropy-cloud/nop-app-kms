@@ -85,8 +85,7 @@ export function stableJson(value: unknown): string {
     if (Array.isArray(v)) return v.map(norm);
     if (v && typeof v === 'object') {
       const out: Record<string, unknown> = {};
-      for (const key of Object.keys(v).sort())
-        out[key] = norm((v as Record<string, unknown>)[key]);
+      for (const key of Object.keys(v).sort()) out[key] = norm((v as Record<string, unknown>)[key]);
       return out;
     }
     return v;
@@ -148,7 +147,9 @@ async function collectCorpus(corpusRoot: string): Promise<CorpusSources> {
     const chaptersDir = path.join(dir, 'split', 'chapters');
     let files: string[] = [];
     try {
-      files = readdirSync(chaptersDir).filter((f) => f.endsWith('.yaml')).sort();
+      files = readdirSync(chaptersDir)
+        .filter((f) => f.endsWith('.yaml'))
+        .sort();
     } catch {
       // a doc without sidecars still contributes its state version
     }
@@ -198,7 +199,9 @@ export function computePromptHashes(packageRoot: string): string {
   if (!existsSync(dir)) return '';
   let files: string[];
   try {
-    files = readdirSync(dir).filter((f) => f.endsWith('.md')).sort();
+    files = readdirSync(dir)
+      .filter((f) => f.endsWith('.md'))
+      .sort();
   } catch {
     return '';
   }
@@ -262,7 +265,12 @@ export async function recordCompileFingerprint(
   config: any,
   corpusRoot: string,
   packageRoot: string,
-): Promise<{ fingerprint: string; buildId: string; inputs: CompileInputs; chapterHashes: Record<string, string> }> {
+): Promise<{
+  fingerprint: string;
+  buildId: string;
+  inputs: CompileInputs;
+  chapterHashes: Record<string, string>;
+}> {
   const inputs = await computeCompileInputs(config, corpusRoot, packageRoot);
   const chapterHashes = await chapterHashMap(corpusRoot);
   const fingerprint = compileFingerprint(inputs);
@@ -290,9 +298,7 @@ function readStoredInputs(raw: string | null): CompileInputs | null {
 
 function splitKey(key: string): { doc: string; chapter: string } {
   const at = key.lastIndexOf('/');
-  return at < 0
-    ? { doc: '', chapter: key }
-    : { doc: key.slice(0, at), chapter: key.slice(at + 1) };
+  return at < 0 ? { doc: '', chapter: key } : { doc: key.slice(0, at), chapter: key.slice(at + 1) };
 }
 
 /** Compare recorded chapter hashes with live sidecars. Read-only; writes no artifact. */

@@ -139,9 +139,7 @@ function normalizeRecord(
   if (!access || typeof access !== 'object' || Array.isArray(access))
     throw new Error(`library ${id}: access must be a mapping`);
   const accessDefault: LibraryAccess['default'] =
-    access.default === 'allow' ||
-    access.default === 'deny' ||
-    access.default === 'require-approval'
+    access.default === 'allow' || access.default === 'deny' || access.default === 'require-approval'
       ? access.default
       : Boolean(access.default);
   const record: LibraryRecord = {
@@ -279,16 +277,16 @@ export function checkVisibility(
 
   const user = String(identity?.user ?? '');
   const departments = new Set(
-    [
-      identity?.department,
-      ...(Array.isArray(identity?.departments) ? identity.departments : []),
-    ]
+    [identity?.department, ...(Array.isArray(identity?.departments) ? identity.departments : [])]
       .filter((d): d is string => typeof d === 'string' && d.length > 0)
       .map(String),
   );
-  if (user && Array.isArray(lib.access.readers) && lib.access.readers.includes(user)) return 'allow';
+  if (user && Array.isArray(lib.access.readers) && lib.access.readers.includes(user))
+    return 'allow';
   if (
-    [...departments].some((d) => Array.isArray(lib.access.departments) && lib.access.departments.includes(d))
+    [...departments].some(
+      (d) => Array.isArray(lib.access.departments) && lib.access.departments.includes(d),
+    )
   )
     return 'allow';
   // An admin-scoped token is the operator override for a denied/approval-gated library.
@@ -347,12 +345,7 @@ export function recordApprovalWorkitem(
 ): string | null {
   const lib = findLibrary(registry, String(libraryId ?? ''));
   if (!lib) return null;
-  return recordLibraryApprovalWorkitem(
-    lib.id,
-    corpusPathFor(lib, repoRoot),
-    operation,
-    identity,
-  );
+  return recordLibraryApprovalWorkitem(lib.id, corpusPathFor(lib, repoRoot), operation, identity);
 }
 
 export function indexPathFor(record: LibraryRecord, packageRoot: string = PACKAGE_ROOT): string {

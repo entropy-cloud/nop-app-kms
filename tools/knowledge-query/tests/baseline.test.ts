@@ -90,9 +90,7 @@ if (LIVE) {
   // against a real corpus and has nothing to assert; skip with guidance until the
   // first ingest run populates <project-root>/analyzed/.
   void test('setup: no corpus ingested yet — baseline suite skipped', () => {
-    console.log(
-      '# SKIP baseline: no analyzed/ corpus at project root — ingest documents first',
-    );
+    console.log('# SKIP baseline: no analyzed/ corpus at project root — ingest documents first');
   });
 } else {
   // shared fixture: one full index build for all baseline queries

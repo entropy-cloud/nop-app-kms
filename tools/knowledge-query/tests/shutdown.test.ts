@@ -31,10 +31,7 @@ async function startServe(t: any, env: Record<string, string> = {}) {
     'pipeline: analyzed-pipeline-v1\ntarget: org-b/fee-doc\nstages:\n  S5-fidelity-review:\n    status: done\n',
   );
   writeFileSync(path.join(doc, 'classify.yaml'), 'doc-class: B\n');
-  writeFileSync(
-    path.join(ch, '001-fee.md'),
-    'The sync window table lists rates per program tier.',
-  );
+  writeFileSync(path.join(ch, '001-fee.md'), 'The sync window table lists rates per program tier.');
   writeFileSync(
     path.join(ch, '001-fee.yaml'),
     'seq: 1\nfile: 001-fee.md\ntitle: Sync Window Table\nsummary: fee rates\nkeywords: [fee]\nsource: { pages: [4] }\n',

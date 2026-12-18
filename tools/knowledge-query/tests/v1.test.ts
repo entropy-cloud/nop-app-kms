@@ -347,17 +347,22 @@ void test('naturally empty /v1/search results carry the honest_empty marker', as
 
 async function buildKoFixture(t: any) {
   const root = mkdtempSync(path.join(tmpdir(), 'kqs-v1trace-'));
-  t.after(() => { rmSync(root, { recursive: true, force: true }); });
+  t.after(() => {
+    rmSync(root, { recursive: true, force: true });
+  });
   const cfgPath = path.join(root, 'config.yaml');
   writeFileSync(
     cfgPath,
-    [`corpus: ${root}`, 'index:', `  root: ${path.join(root, 'index-data')}`, 'embedding:', '  adapter: none'].join('\n'),
+    [
+      `corpus: ${root}`,
+      'index:',
+      `  root: ${path.join(root, 'index-data')}`,
+      'embedding:',
+      '  adapter: none',
+    ].join('\n'),
   );
   const { KnowledgeObjectStore } = await import('../src/knowledge-objects.ts');
-  const ko = new KnowledgeObjectStore(
-    path.join(root, 'ko.sqlite'),
-    path.join(root, 'ko-blobs'),
-  );
+  const ko = new KnowledgeObjectStore(path.join(root, 'ko.sqlite'), path.join(root, 'ko-blobs'));
   const req = ko.put({
     type: 'requirement',
     title: 'R1 adapter flow',
@@ -388,12 +393,21 @@ async function buildKoFixture(t: any) {
   ko.close();
   const config = await loadConfig({ userConfig: cfgPath });
   config.server.port = 0;
-  config['knowledge-objects'] = { db: path.join(root, 'ko.sqlite'), 'blob-root': path.join(root, 'ko-blobs') };
+  config['knowledge-objects'] = {
+    db: path.join(root, 'ko.sqlite'),
+    'blob-root': path.join(root, 'ko-blobs'),
+  };
   const state = await ServiceState.open({
-    config, root, indexRoot: path.join(root, 'index-data'), log: () => {},
+    config,
+    root,
+    indexRoot: path.join(root, 'index-data'),
+    log: () => {},
   });
   const server = await startHttpServer(state, { port: 0 });
-  t.after(() => { server.close(); state.close(); });
+  t.after(() => {
+    server.close();
+    state.close();
+  });
   const addr = server.address() as { port: number };
   return { url: `http://127.0.0.1:${addr.port}`, requirementId: req.id };
 }
@@ -429,12 +443,19 @@ void test('GET /v1/traceability/gaps forwards kind filtering and translates unkn
   const canonical = await rpcPost(url, 'KnowledgeQueryApi__traceabilityGaps', {});
   assert.deepEqual(v1.body, { usage: v1.body.usage, ...canonical.body.data });
   assert.equal(v1.body.total, 1);
-  assert.deepEqual(v1.body.kinds, ['unimplemented', 'untested', 'unresolved-link', 'degraded-anchor']);
+  assert.deepEqual(v1.body.kinds, [
+    'unimplemented',
+    'untested',
+    'unresolved-link',
+    'degraded-anchor',
+  ]);
   // the fixture requirement is anchor-covered absent-mode (degraded-anchor gaps only),
   // so untested filters to an honest empty report — equivalence still holds
   const filtered = await getJson(`${url}/v1/traceability/gaps?kind=untested`);
   assert.equal(filtered.status, 200);
-  const canonicalFiltered = await rpcPost(url, 'KnowledgeQueryApi__traceabilityGaps', { kind: 'untested' });
+  const canonicalFiltered = await rpcPost(url, 'KnowledgeQueryApi__traceabilityGaps', {
+    kind: 'untested',
+  });
   assert.deepEqual(filtered.body, { usage: filtered.body.usage, ...canonicalFiltered.body.data });
   assert.equal(filtered.body.total, 0);
   assert.deepEqual(filtered.body.requirements, []);
@@ -453,13 +474,17 @@ void test('GET /v1/traceability/symbol/{ref} forwards the reverse trace and keep
     `${url}/v1/traceability/symbol/${encodeURIComponent('nop-code:svc:order')}`,
   );
   assert.equal(v1.status, 200);
-  const canonical = await rpcPost(url, 'KnowledgeQueryApi__symbolTrace', { ref: 'nop-code:svc:order' });
+  const canonical = await rpcPost(url, 'KnowledgeQueryApi__symbolTrace', {
+    ref: 'nop-code:svc:order',
+  });
   assert.deepEqual(v1.body, { usage: v1.body.usage, ...canonical.body.data });
   // the requirement carries BOTH the stored anchor and an implements link to the ref —
   // two honest legs (anchor + incoming-type link report)
   assert.equal(v1.body.total, 2);
   const koId = await getJson(`${url}/v1/traceability/symbol/${requirementId}`);
-  const canonicalById = await rpcPost(url, 'KnowledgeQueryApi__symbolTrace', { ref: requirementId });
+  const canonicalById = await rpcPost(url, 'KnowledgeQueryApi__symbolTrace', {
+    ref: requirementId,
+  });
   assert.deepEqual(koId.body, { usage: koId.body.usage, ...canonicalById.body.data });
   assert.equal(koId.body.objects[0].leg, 'verifies');
   const none = await getJson(`${url}/v1/traceability/symbol/nop-code%3Anever-stored`);

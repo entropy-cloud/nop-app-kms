@@ -4,14 +4,7 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import {
-  existsSync,
-  mkdirSync,
-  mkdtempSync,
-  readFileSync,
-  rmSync,
-  writeFileSync,
-} from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { main as indexMain } from '../index.ts';
@@ -43,7 +36,9 @@ function eventLines(root: string, library: string): any[] {
 
 async function fixture(t: any) {
   const root = mkdtempSync(path.join(tmpdir(), 'kqs-router-'));
-  t.after(() => { rmSync(root, { recursive: true, force: true }); });
+  t.after(() => {
+    rmSync(root, { recursive: true, force: true });
+  });
   const corpus = path.join(root, 'corpus');
   const doc = path.join(corpus, 'org-a', 'finance-doc');
   const chapters = path.join(doc, 'split', 'chapters');
@@ -133,10 +128,10 @@ async function fixture(t: any) {
   // Count every store binding. A route must make zero; a real search must make >= 1.
   const calls = { storeFor: 0 };
   const rawStoreFor = state.storeFor.bind(state);
-  state.storeFor = ((id: string) => {
+  state.storeFor = (id: string) => {
     calls.storeFor += 1;
     return rawStoreFor(id);
-  });
+  };
   return { base: `http://127.0.0.1:${addr!.port}`, root, state, calls };
 }
 
@@ -146,7 +141,7 @@ async function rpc(base: string, op: string, payload: any) {
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify(payload),
   });
-  return { status: r.status, body: (await r.json()) };
+  return { status: r.status, body: await r.json() };
 }
 
 test('deterministic router picks one winner with a clear token lead', () => {
@@ -185,11 +180,11 @@ test('a throwing injected decision falls back deterministically with method=fall
   assert.equal(fallback.library, 'finance');
   assert.equal(fallback.scope, 'needs-retrieval');
 
-  const good = decide(
-    'What is the refund policy for expenses?',
-    LIBRARIES,
-    () => ({ library: 'finance', scope: 'in-scope', reason: 'provider' }),
-  );
+  const good = decide('What is the refund policy for expenses?', LIBRARIES, () => ({
+    library: 'finance',
+    scope: 'in-scope',
+    reason: 'provider',
+  }));
   assert.equal(good.method, 'decision');
   assert.equal(good.scope, 'in-scope');
 });

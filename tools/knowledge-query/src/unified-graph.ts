@@ -50,10 +50,7 @@ export const UNIFIED_GRAPH_ABSENT_TAG = 'code-graph-absent';
 
 /** typed gap kinds — the honest channel; a gap is a query result, never an error. */
 export type UnifiedGapKind =
-  | 'unresolved-anchor'
-  | 'degraded-anchor'
-  | 'absent-resolver'
-  | 'graph-node-miss';
+  'unresolved-anchor' | 'degraded-anchor' | 'absent-resolver' | 'graph-node-miss';
 
 export interface UnifiedGap {
   kind: UnifiedGapKind;
@@ -186,7 +183,9 @@ function codeGraphSideFor(
 
 // ---- the unified query -----------------------------------------------------------
 
-export async function unifiedGraphQuery(input: UnifiedGraphQueryInput): Promise<UnifiedGraphEnvelope> {
+export async function unifiedGraphQuery(
+  input: UnifiedGraphQueryInput,
+): Promise<UnifiedGraphEnvelope> {
   const resolver = input.resolver ?? null;
   const objectStore = input.objectStore ?? null;
   const gaps: UnifiedGap[] = [];
@@ -250,7 +249,9 @@ export async function unifiedGraphQuery(input: UnifiedGraphQueryInput): Promise<
   // observed one identical fingerprint; stale keeps BOTH values per-resolution above.
   const matchedValues = new Set(
     resolutions
-      .filter((r) => r.fingerprintState === 'matched' && r.provenance.graphFingerprint !== undefined)
+      .filter(
+        (r) => r.fingerprintState === 'matched' && r.provenance.graphFingerprint !== undefined,
+      )
       .map((r) => r.provenance.graphFingerprint as string),
   );
   let envelopeProvenance: FingerprintProvenance;

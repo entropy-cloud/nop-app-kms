@@ -27,11 +27,15 @@ const T0 = '2026-12-18T00:00:00.000Z';
 
 function fixture(t: any): { store: KnowledgeObjectStore; dbPath: string; blobRoot: string } {
   const root = mkdtempSync(path.join(tmpdir(), 'kqs-drift-'));
-  t.after(() => { rmSync(root, { recursive: true, force: true }); });
+  t.after(() => {
+    rmSync(root, { recursive: true, force: true });
+  });
   const dbPath = path.join(root, '_state', 'ko.sqlite');
   const blobRoot = path.join(root, '_state', 'blobs');
   const store = new KnowledgeObjectStore(dbPath, blobRoot);
-  t.after(() => { store.close(); });
+  t.after(() => {
+    store.close();
+  });
   return { store, dbPath, blobRoot };
 }
 
@@ -59,7 +63,14 @@ void test('stale and absent-fingerprint anchors produce the exact finding kinds'
     status: 'draft',
     provenance: PROV,
     body: 'good anchor',
-    anchors: [{ kind: 'code-symbol', ref: 'nop-code:Demo.Symbol', graphFingerprint: 'fp-1', confidence: 'exact' }],
+    anchors: [
+      {
+        kind: 'code-symbol',
+        ref: 'nop-code:Demo.Symbol',
+        graphFingerprint: 'fp-1',
+        confidence: 'exact',
+      },
+    ],
   }).object;
   const stale = store.put({
     type: 'requirement',
@@ -67,7 +78,14 @@ void test('stale and absent-fingerprint anchors produce the exact finding kinds'
     status: 'draft',
     provenance: PROV,
     body: 'stale anchor',
-    anchors: [{ kind: 'code-symbol', ref: 'nop-code:Demo.Old', graphFingerprint: 'fp-old', confidence: 'exact' }],
+    anchors: [
+      {
+        kind: 'code-symbol',
+        ref: 'nop-code:Demo.Old',
+        graphFingerprint: 'fp-old',
+        confidence: 'exact',
+      },
+    ],
   }).object;
   const absent = store.put({
     type: 'requirement',
@@ -85,12 +103,17 @@ void test('stale and absent-fingerprint anchors produce the exact finding kinds'
   assert.equal(env.deduped, 0);
   assert.deepEqual(env.byKind, { 'stale-anchor': 1, 'absent-fingerprint': 1, 'broken-link': 0 });
   // actionable = stale-anchor only; absent-fingerprint is degraded-mode visibility
-  assert.deepEqual(env.actionable.map((f) => f.kind), ['stale-anchor']);
+  assert.deepEqual(
+    env.actionable.map((f) => f.kind),
+    ['stale-anchor'],
+  );
 
   // findings are objects retrievable by type filter, with observed-vs-expected in body
   const findings = store.list({ type: 'analysis-finding' });
   assert.equal(findings.length, 2);
-  const staleFinding = findings.find((f) => f.provenance.producer === 'wi3-drift' && f.body.includes('stale-anchor'))!;
+  const staleFinding = findings.find(
+    (f) => f.provenance.producer === 'wi3-drift' && f.body.includes('stale-anchor'),
+  )!;
   assert.ok(staleFinding);
   const body = JSON.parse(staleFinding.body);
   assert.equal(body.observed, 'fp-old');
@@ -135,7 +158,9 @@ void test('broken links (unresolved, self-link, vanished target) become broken-l
   const noFp = checkDrift(store, { capturedAt: T0 });
   const brokenKinds = noFp.findings.filter((f) => f.kind === 'broken-link');
   assert.equal(brokenKinds.length, 2); // missing-target link + self-link
-  const findings = store.list({ type: 'analysis-finding' }).filter((f) => f.body.includes('broken-link'));
+  const findings = store
+    .list({ type: 'analysis-finding' })
+    .filter((f) => f.body.includes('broken-link'));
   assert.equal(findings.length, 2);
   const reasons = findings.map((f) => JSON.parse(f.body).reason).sort();
   assert.deepEqual(reasons, ['self-link', 'target-no-longer-exists']);
@@ -157,10 +182,7 @@ void test('findings dedup on re-run over an unchanged store (identical ids)', (t
   assert.equal(first.minted, 1);
   assert.equal(second.minted, 0);
   assert.equal(second.deduped, first.findings.length);
-  assert.deepEqual(
-    second.findings.map((f) => f.id).sort(),
-    first.findings.map((f) => f.id).sort(),
-  );
+  assert.deepEqual(second.findings.map((f) => f.id).sort(), first.findings.map((f) => f.id).sort());
   assert.equal(store.list({ type: 'analysis-finding' }).length, 1);
   // a fingerprint comparison against an anchor without one never produces a stale
   // finding — the absent finding keeps deduping regardless of the supplied fingerprint
@@ -176,7 +198,14 @@ void test('findings dedup on re-run over an unchanged store (identical ids)', (t
     status: 'draft',
     provenance: PROV,
     body: 'anchor with fingerprint',
-    anchors: [{ kind: 'code-symbol', ref: 'nop-code:Demo.Change', graphFingerprint: 'fp-a', confidence: 'exact' }],
+    anchors: [
+      {
+        kind: 'code-symbol',
+        ref: 'nop-code:Demo.Change',
+        graphFingerprint: 'fp-a',
+        confidence: 'exact',
+      },
+    ],
   });
   const fourth = checkDrift(store, { currentFingerprint: 'fp-a', capturedAt: T0 });
   assert.equal(fourth.byKind['stale-anchor'], 0);
@@ -203,7 +232,14 @@ void test('clean store yields zero findings and no actionable ones', (t) => {
     status: 'draft',
     provenance: PROV,
     body: 'resolved link, matching fingerprint',
-    anchors: [{ kind: 'code-symbol', ref: 'nop-code:Demo.Clean', graphFingerprint: 'fp-1', confidence: 'exact' }],
+    anchors: [
+      {
+        kind: 'code-symbol',
+        ref: 'nop-code:Demo.Clean',
+        graphFingerprint: 'fp-1',
+        confidence: 'exact',
+      },
+    ],
     links: [{ type: 'cites', to: target.id }],
   });
   const env = checkDrift(store, { currentFingerprint: 'fp-1', capturedAt: T0 });
@@ -223,11 +259,16 @@ void test('CLI transition: success exits 0 with JSON, illegal transition exits n
   }).object;
   const ok = await runCli([
     'transition',
-    '--id', obj.id,
-    '--to', 'accepted',
-    '--reason', 'reviewed',
-    '--db', dbPath,
-    '--blob-root', blobRoot,
+    '--id',
+    obj.id,
+    '--to',
+    'accepted',
+    '--reason',
+    'reviewed',
+    '--db',
+    dbPath,
+    '--blob-root',
+    blobRoot,
   ]);
   assert.equal(ok.code, 0);
   const out = JSON.parse(ok.stdout);
@@ -238,11 +279,16 @@ void test('CLI transition: success exits 0 with JSON, illegal transition exits n
 
   const bad = await runCli([
     'transition',
-    '--id', obj.id,
-    '--to', 'draft',
-    '--reason', 'illegal',
-    '--db', dbPath,
-    '--blob-root', blobRoot,
+    '--id',
+    obj.id,
+    '--to',
+    'draft',
+    '--reason',
+    'illegal',
+    '--db',
+    dbPath,
+    '--blob-root',
+    blobRoot,
   ]);
   assert.equal(bad.code, 1);
   assert.match(bad.stderr, /not an allowed transition/);
@@ -250,10 +296,14 @@ void test('CLI transition: success exits 0 with JSON, illegal transition exits n
 
   const noReason = await runCli([
     'transition',
-    '--id', obj.id,
-    '--to', 'deprecated',
-    '--db', dbPath,
-    '--blob-root', blobRoot,
+    '--id',
+    obj.id,
+    '--to',
+    'deprecated',
+    '--db',
+    dbPath,
+    '--blob-root',
+    blobRoot,
   ]);
   assert.equal(noReason.code, 1);
   assert.match(noReason.stderr, /missing required --reason/);
@@ -274,17 +324,37 @@ void test('CLI check-drift: exit 0 clean / degraded-only, exit 1 on actionable f
     status: 'draft',
     provenance: PROV,
     body: 'clean',
-    anchors: [{ kind: 'code-symbol', ref: 'nop-code:Demo.Cli', graphFingerprint: 'fp-1', confidence: 'exact' }],
+    anchors: [
+      {
+        kind: 'code-symbol',
+        ref: 'nop-code:Demo.Cli',
+        graphFingerprint: 'fp-1',
+        confidence: 'exact',
+      },
+    ],
     links: [{ type: 'cites', to: target.id }],
   });
-  const clean = await runCli(['check-drift', '--fingerprint', 'fp-1', '--db', dbPath, '--blob-root', blobRoot]);
+  const clean = await runCli([
+    'check-drift',
+    '--fingerprint',
+    'fp-1',
+    '--db',
+    dbPath,
+    '--blob-root',
+    blobRoot,
+  ]);
   assert.equal(clean.code, 0);
   assert.equal(JSON.parse(clean.stdout).actionable.length, 0);
 
   // degraded mode only (no fingerprint supplied; anchor lacks one) still exits 0
   const degradedDb = path.join(path.dirname(dbPath), 'degraded.sqlite');
-  const degStore = new KnowledgeObjectStore(degradedDb, path.join(path.dirname(dbPath), 'degraded-blobs'));
-  t.after(() => { degStore.close(); });
+  const degStore = new KnowledgeObjectStore(
+    degradedDb,
+    path.join(path.dirname(dbPath), 'degraded-blobs'),
+  );
+  t.after(() => {
+    degStore.close();
+  });
   degStore.put({
     type: 'requirement',
     title: 'cli-degraded',
@@ -294,7 +364,11 @@ void test('CLI check-drift: exit 0 clean / degraded-only, exit 1 on actionable f
     anchors: [{ kind: 'code-symbol', ref: 'nop-code:Demo.Absent', confidence: 'heuristic' }],
   });
   const degraded = await runCli([
-    'check-drift', '--db', degradedDb, '--blob-root', path.join(path.dirname(dbPath), 'degraded-blobs'),
+    'check-drift',
+    '--db',
+    degradedDb,
+    '--blob-root',
+    path.join(path.dirname(dbPath), 'degraded-blobs'),
   ]);
   assert.equal(degraded.code, 0);
   const degEnv = JSON.parse(degraded.stdout);
@@ -303,8 +377,13 @@ void test('CLI check-drift: exit 0 clean / degraded-only, exit 1 on actionable f
 
   // actionable finding (broken link) exits 1
   const dirtyDb = path.join(path.dirname(dbPath), 'dirty.sqlite');
-  const dirtyStore = new KnowledgeObjectStore(dirtyDb, path.join(path.dirname(dbPath), 'dirty-blobs'));
-  t.after(() => { dirtyStore.close(); });
+  const dirtyStore = new KnowledgeObjectStore(
+    dirtyDb,
+    path.join(path.dirname(dbPath), 'dirty-blobs'),
+  );
+  t.after(() => {
+    dirtyStore.close();
+  });
   dirtyStore.put({
     type: 'requirement',
     title: 'cli-dirty',
@@ -314,7 +393,11 @@ void test('CLI check-drift: exit 0 clean / degraded-only, exit 1 on actionable f
     links: [{ type: 'derived-from', to: 'ko_' + '2'.repeat(32) }],
   });
   const dirty = await runCli([
-    'check-drift', '--db', dirtyDb, '--blob-root', path.join(path.dirname(dbPath), 'dirty-blobs'),
+    'check-drift',
+    '--db',
+    dirtyDb,
+    '--blob-root',
+    path.join(path.dirname(dbPath), 'dirty-blobs'),
   ]);
   assert.equal(dirty.code, 1);
   const dirtyEnv = JSON.parse(dirty.stdout);

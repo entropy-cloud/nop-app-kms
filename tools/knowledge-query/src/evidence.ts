@@ -107,7 +107,8 @@ export function parseEvidenceUri(uri: string): EvidenceUri {
   if (!rangeMatch) invalid('malformed chars range');
   const start = Number(rangeMatch[1]);
   const end = Number(rangeMatch[2]);
-  if (!Number.isSafeInteger(start) || !Number.isSafeInteger(end)) invalid('non-integer chars range');
+  if (!Number.isSafeInteger(start) || !Number.isSafeInteger(end))
+    invalid('non-integer chars range');
   if (start >= end) invalid('reversed or empty chars range');
 
   if (!target || path.isAbsolute(target) || target.startsWith('\\') || target.includes('\\')) {
@@ -192,6 +193,9 @@ export function resolveEvidenceUri(
 }
 
 /** The shared exact -> normalized -> fuzzy(0.8) + number-guard ladder, one implementation. */
-export function matchEvidence(quote: string, evidenceText: string): { mode: MatchMode; ratio: number } {
+export function matchEvidence(
+  quote: string,
+  evidenceText: string,
+): { mode: MatchMode; ratio: number } {
   return matchQuote(quote, evidenceText);
 }

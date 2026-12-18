@@ -268,7 +268,9 @@ void test('openReadOnly: a read handle keeps working while a writer commits', ()
 
 void test('/v1/traceability routes require the search scope (403 without it)', async (t) => {
   const root = mkdtempSync(path.join(tmpdir(), 'kqs-http-tracescope-'));
-  t.after(() => { rmSync(root, { recursive: true, force: true }); });
+  t.after(() => {
+    rmSync(root, { recursive: true, force: true });
+  });
   const cfgPath = path.join(root, 'config.yaml');
   writeFileSync(
     cfgPath,
@@ -287,10 +289,16 @@ void test('/v1/traceability routes require the search scope (403 without it)', a
   const config = await loadConfig({ userConfig: cfgPath });
   config.server.port = 0;
   const state = await ServiceState.open({
-    config, root, indexRoot: path.join(root, 'index-data'), log: () => {},
+    config,
+    root,
+    indexRoot: path.join(root, 'index-data'),
+    log: () => {},
   });
   const server = await startHttpServer(state, { port: 0 });
-  t.after(() => { server.close(); state.close(); });
+  t.after(() => {
+    server.close();
+    state.close();
+  });
   const addr = server.address() as { port: number };
   const base = `http://127.0.0.1:${addr.port}`;
   const res = await fetch(`${base}/v1/traceability/gaps`, {
@@ -315,7 +323,10 @@ void test('openapi.json describes the /v1/traceability surface with resolvable r
   }
   // every local $ref resolves inside components/schemas
   const walk = (node: any): void => {
-    if (Array.isArray(node)) { node.forEach(walk); return; }
+    if (Array.isArray(node)) {
+      node.forEach(walk);
+      return;
+    }
     if (!node || typeof node !== 'object') return;
     if (typeof node.$ref === 'string') {
       assert.match(node.$ref, /^#\/components\/schemas\/(.+)$/);

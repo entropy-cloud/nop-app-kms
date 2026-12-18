@@ -70,10 +70,7 @@ void test('buildExpansions: no usable vocabulary yields no query (no wasted embe
 });
 
 void test('buildExpansions: snippets mode reaches into the body, titles mode does not', () => {
-  const titles = buildExpansions(
-    SEEDS,
-    deepConfig({}, { expansion: 'titles', 'max-terms': 16 }),
-  );
+  const titles = buildExpansions(SEEDS, deepConfig({}, { expansion: 'titles', 'max-terms': 16 }));
   const snippets = buildExpansions(
     SEEDS,
     deepConfig({}, { expansion: 'snippets', 'max-terms': 16 }),

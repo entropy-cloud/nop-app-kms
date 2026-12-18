@@ -13,7 +13,9 @@ import { loadConfig } from '../src/config.ts';
 
 async function fixture(t: any) {
   const root = mkdtempSync(path.join(tmpdir(), 'kqs-rpc-'));
-  t.after(() => { rmSync(root, { recursive: true, force: true }); });
+  t.after(() => {
+    rmSync(root, { recursive: true, force: true });
+  });
   const doc = path.join(root, 'org-b', 'fee-doc');
   const ch = path.join(doc, 'split', 'chapters');
   mkdirSync(ch, { recursive: true });
@@ -32,12 +34,23 @@ async function fixture(t: any) {
   const cfgPath = path.join(root, 'config.yaml');
   writeFileSync(
     cfgPath,
-    [`corpus: ${root}`, 'index:', `  root: ${path.join(root, 'index-data')}`, 'embedding:', '  adapter: none'].join('\n'),
+    [
+      `corpus: ${root}`,
+      'index:',
+      `  root: ${path.join(root, 'index-data')}`,
+      'embedding:',
+      '  adapter: none',
+    ].join('\n'),
   );
   assert.equal(await indexMain(['--root', root, '--config', cfgPath, '--json']), 0);
   const config = await loadConfig({ userConfig: cfgPath });
   config.server.port = 0;
-  const state = await ServiceState.open({ config, root, indexRoot: path.join(root, 'index-data'), log: () => {} });
+  const state = await ServiceState.open({
+    config,
+    root,
+    indexRoot: path.join(root, 'index-data'),
+    log: () => {},
+  });
   const server = await startHttpServer(state, { port: 0 });
   t.after(() => server.close());
   const address = server.address() as any;
@@ -58,7 +71,8 @@ test('canonical search returns ApiResponse with selected structural attributes',
   const res = await rpc(base, 'KnowledgeQueryApi__search', {
     q: 'JSON-CODE',
     limit: 2,
-    '@selection': 'results{doc,chapterFile,pageNumbers,textSnippet,text,chapterText,summary,keywords,source},total,returned',
+    '@selection':
+      'results{doc,chapterFile,pageNumbers,textSnippet,text,chapterText,summary,keywords,source},total,returned',
   });
   assert.equal(res.status, 200);
   assert.equal(res.body.status, 0);
@@ -67,9 +81,20 @@ test('canonical search returns ApiResponse with selected structural attributes',
   assert.equal(typeof data.total, 'number');
   assert.equal(data.results.length, 1);
   const hit = data.results[0];
-  assert.deepEqual(Object.keys(hit).sort(), [
-    'chapterFile', 'chapterText', 'doc', 'keywords', 'pageNumbers', 'source', 'summary', 'text', 'textSnippet',
-  ].sort());
+  assert.deepEqual(
+    Object.keys(hit).sort(),
+    [
+      'chapterFile',
+      'chapterText',
+      'doc',
+      'keywords',
+      'pageNumbers',
+      'source',
+      'summary',
+      'text',
+      'textSnippet',
+    ].sort(),
+  );
   assert.deepEqual(hit.pageNumbers, [47]);
   assert.match(hit.text, /01 JSON-CODE PICTURE S9\(9\)/);
   assert.match(hit.chapterText, /01 JSON-CODE PICTURE S9\(9\)/);
@@ -78,7 +103,10 @@ test('canonical search returns ApiResponse with selected structural attributes',
 
 test('unknown @selection field is a nop-style hard failure', async (t) => {
   const { base } = await fixture(t);
-  const res = await rpc(base, 'KnowledgeQueryApi__search', { q: 'JSON-CODE', '@selection': 'results{bogus}' });
+  const res = await rpc(base, 'KnowledgeQueryApi__search', {
+    q: 'JSON-CODE',
+    '@selection': 'results{bogus}',
+  });
   assert.equal(res.status, 400);
   assert.equal(res.body.status, -1);
   assert.equal(res.body.code, 'nop.err.kq.search.invalid-selection');
@@ -111,7 +139,10 @@ test('synthesize validates mode and reports an unavailable LLM with nop error co
   assert.equal(bad.status, 400);
   assert.equal(bad.body.status, -1);
   assert.equal(bad.body.code, 'nop.err.kq.search.invalid-parameter');
-  const noLlm = await rpc(base, 'KnowledgeQueryApi__synthesize', { q: 'JSON-CODE', mode: 'compact' });
+  const noLlm = await rpc(base, 'KnowledgeQueryApi__synthesize', {
+    q: 'JSON-CODE',
+    mode: 'compact',
+  });
   assert.equal(noLlm.status, 503);
   assert.equal(noLlm.body.code, 'nop.err.kq.analysis.llm-unavailable');
 });
@@ -132,7 +163,13 @@ test('evaluate returns nop-style metrics for gold pages and answer anchors', asy
   assert.equal(data.cases.length, 1);
   assert.equal(data.cases[0].answer_anchor_coverage, 1);
   assert.deepEqual(Object.keys(data.aggregate).sort(), [
-    'answer_anchor_coverage', 'ap', 'hit_rate', 'mrr', 'ndcg', 'precision', 'recall',
+    'answer_anchor_coverage',
+    'ap',
+    'hit_rate',
+    'mrr',
+    'ndcg',
+    'precision',
+    'recall',
   ]);
   assert.equal(data.aggregate.hit_rate, 1);
 });
@@ -164,6 +201,9 @@ test('canonical traceabilityGaps rejects an unknown kind with the allowed closed
   assert.equal(res.body.code, 'nop.err.kq.search.invalid-parameter');
   // detail-carrying failures may carry the optional `errors` key on the envelope
   assert.deepEqual(res.body.errors.allowed, [
-    'unimplemented', 'untested', 'unresolved-link', 'degraded-anchor',
+    'unimplemented',
+    'untested',
+    'unresolved-link',
+    'degraded-anchor',
   ]);
 });

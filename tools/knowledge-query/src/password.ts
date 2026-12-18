@@ -35,7 +35,8 @@ export function hashPassword(plaintext: string): string {
 }
 
 export function verifyPassword(plaintext: unknown, hash: unknown): boolean {
-  if (typeof plaintext !== 'string' || !plaintext || typeof hash !== 'string' || !hash) return false;
+  if (typeof plaintext !== 'string' || !plaintext || typeof hash !== 'string' || !hash)
+    return false;
   try {
     return bcrypt.compareSync(plaintext, hash);
   } catch {

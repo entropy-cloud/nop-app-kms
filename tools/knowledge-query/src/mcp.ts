@@ -169,7 +169,10 @@ const TOOL_DEFINITIONS = [
     inputSchema: {
       type: 'object',
       properties: {
-        library: { type: 'string', description: 'registered library id (default: registry default)' },
+        library: {
+          type: 'string',
+          description: 'registered library id (default: registry default)',
+        },
         key: { type: 'string', description: 'stable wiki page key' },
         target: { type: 'string', description: 'wiki target, e.g. org-a/handbook' },
         page: { type: 'string', description: 'locked page path, e.g. pages/overview.md' },
@@ -185,7 +188,10 @@ const TOOL_DEFINITIONS = [
     inputSchema: {
       type: 'object',
       properties: {
-        library: { type: 'string', description: 'registered library id (default: registry default)' },
+        library: {
+          type: 'string',
+          description: 'registered library id (default: registry default)',
+        },
         claimKey: { type: 'string', description: 'optional stable claim key' },
       },
     },
@@ -199,7 +205,10 @@ const TOOL_DEFINITIONS = [
     inputSchema: {
       type: 'object',
       properties: {
-        library: { type: 'string', description: 'registered library id (default: registry default)' },
+        library: {
+          type: 'string',
+          description: 'registered library id (default: registry default)',
+        },
       },
     },
   },
@@ -457,11 +466,9 @@ function callWikiPage(state: any, args: any) {
   const key = String(args.key ?? '');
   const pagePath = String(args.page ?? '');
   const target = String(args.target ?? '');
-  if (!key && (!target || !pagePath))
-    throw new FilterError('key or target+page is required');
+  if (!key && (!target || !pagePath)) throw new FilterError('key or target+page is required');
   const found = key ? lookupWikiKey(corpus, key) : lookupWikiPage(corpus, target, pagePath);
-  if (found.status !== 'ok')
-    throw new Error(`wiki page ${found.status}: ${found.reason}`);
+  if (found.status !== 'ok') throw new Error(`wiki page ${found.status}: ${found.reason}`);
   return { library: lib.id, page: found.page };
 }
 

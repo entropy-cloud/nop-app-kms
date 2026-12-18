@@ -241,7 +241,10 @@ export class TelemetryWriter {
     } catch {
       /* dir checked by caller */
     }
-    renameSync(active, path.join(this.dir, `${prefix}${day}-${String(counter + 1).padStart(4, '0')}`));
+    renameSync(
+      active,
+      path.join(this.dir, `${prefix}${day}-${String(counter + 1).padStart(4, '0')}`),
+    );
     // Retention cap: oldest rotated suffix first; the active file is never removed.
     // List rotated files directly — at this point the active file does not exist yet.
     const rotated = readdirSync(this.dir)
@@ -256,7 +259,12 @@ export class TelemetryWriter {
     }
   }
 
-  private append(kind: TelemetryStream, record: unknown, dedupe: string, lineLength: number): boolean {
+  private append(
+    kind: TelemetryStream,
+    record: unknown,
+    dedupe: string,
+    lineLength: number,
+  ): boolean {
     mkdirSync(this.dir, { recursive: true });
     if (this.dedupeKeys(kind).has(dedupe)) return false;
     const active = this.file(kind);
@@ -289,7 +297,7 @@ export class TelemetryWriter {
       stage: String(input.stage ?? ''),
       event: String(input.event ?? ''),
       outcome: input.outcome === 'error' ? 'error' : 'ok',
-      detail: (input.detail ?? {}),
+      detail: input.detail ?? {},
     };
     const clean = redactJson(row) as TelemetryEvent;
     this.append('events', clean, clean.id, JSON.stringify(clean).length + 1);

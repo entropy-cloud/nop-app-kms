@@ -64,19 +64,27 @@ interface WikiStateFile {
 }
 
 function lockedPagePath(value: unknown): value is string {
-  if (typeof value !== 'string' || !value.endsWith('.md') || path.isAbsolute(value) || value.includes('\\'))
+  if (
+    typeof value !== 'string' ||
+    !value.endsWith('.md') ||
+    path.isAbsolute(value) ||
+    value.includes('\\')
+  )
     return false;
   return value.split('/').every((segment) => segment && segment !== '.' && segment !== '..');
 }
 
 function lockedTargetPath(value: unknown): value is string {
-  if (typeof value !== 'string' || !value || path.isAbsolute(value) || value.includes('\\')) return false;
+  if (typeof value !== 'string' || !value || path.isAbsolute(value) || value.includes('\\'))
+    return false;
   return value.split('/').every((segment) => segment && segment !== '.' && segment !== '..');
 }
 
 /** Lexical, deterministic key: the identity of one locked page inside one target. */
 export function wikiKey(target: string, pagePath: string): string {
-  return createHash('sha256').update(`${String(target)}\u0000${String(pagePath)}`, 'utf8').digest('hex');
+  return createHash('sha256')
+    .update(`${String(target)}\u0000${String(pagePath)}`, 'utf8')
+    .digest('hex');
 }
 
 /** Resolve `<corpusRoot>/wiki` recursively, refusing symlinks and paths that escape it. */
@@ -98,7 +106,8 @@ function wikiStateFiles(corpusRoot: string): WikiStateFile[] {
       } else if (entry.isFile() && entry.name === WIKI_STATE_FILE) {
         const wikiDir = path.dirname(full);
         const rel = path.relative(wikiRoot, wikiDir);
-        if (!rel || rel.startsWith('..') || path.isAbsolute(rel) || !lockedTargetPath(rel)) continue;
+        if (!rel || rel.startsWith('..') || path.isAbsolute(rel) || !lockedTargetPath(rel))
+          continue;
         out.push({ file: full, target: rel.split(path.sep).join('/'), wikiDir });
       }
     }
@@ -165,8 +174,7 @@ export function loadWikiPages(
     if (!state) continue;
     for (const record of stateRecords(state)) {
       const page = String(record?.path ?? '');
-      const refuse = (reason: string) =>
-        onSkip?.({ target: stateFile.target, page, reason });
+      const refuse = (reason: string) => onSkip?.({ target: stateFile.target, page, reason });
       if (record?.trust !== WIKI_PUBLISHED) {
         refuse('unpublished');
         continue;
@@ -205,7 +213,13 @@ export function loadWikiPages(
 
 export type WikiLookup =
   | { status: 'ok'; page: WikiPageBean }
-  | { status: 'not-found' | 'unpublished'; reason: string; target: string; page: string; trust?: string };
+  | {
+      status: 'not-found' | 'unpublished';
+      reason: string;
+      target: string;
+      page: string;
+      trust?: string;
+    };
 
 /** Deterministic lookup by stable key. A draft with the same key is explicitly
  *  `unpublished` — the caller can tell "hidden page" from "no such page". */
@@ -220,10 +234,17 @@ export function lookupWikiKey(corpusRoot: string, key: string): WikiLookup {
       const page = String(record?.path ?? '');
       if (wikiKey(stateFile.target, page) !== wanted) continue;
       if (record?.trust === WIKI_PUBLISHED) {
-        const found = loadWikiPages(corpusRoot, { target: stateFile.target })
-          .find((p) => p.page === page);
+        const found = loadWikiPages(corpusRoot, { target: stateFile.target }).find(
+          (p) => p.page === page,
+        );
         if (found) return { status: 'ok', page: found };
-        return { status: 'unpublished', reason: 'published record has no readable page', target: stateFile.target, page, trust: WIKI_PUBLISHED };
+        return {
+          status: 'unpublished',
+          reason: 'published record has no readable page',
+          target: stateFile.target,
+          page,
+          trust: WIKI_PUBLISHED,
+        };
       }
       return {
         status: 'unpublished',
@@ -250,21 +271,40 @@ export function lookupWikiPage(corpusRoot: string, target: string, pagePath: str
     for (const record of stateRecords(state)) {
       if (String(record?.path ?? '') !== page) continue;
       if (record?.trust !== WIKI_PUBLISHED)
-        return { status: 'unpublished', reason: 'page is not published', target: targetId, page, trust: String(record?.trust ?? '') };
+        return {
+          status: 'unpublished',
+          reason: 'page is not published',
+          target: targetId,
+          page,
+          trust: String(record?.trust ?? ''),
+        };
       const found = loadWikiPages(corpusRoot, { target: targetId }).find((p) => p.page === page);
       return found
         ? { status: 'ok', page: found }
-        : { status: 'unpublished', reason: 'published record has no readable page', target: targetId, page, trust: WIKI_PUBLISHED };
+        : {
+            status: 'unpublished',
+            reason: 'published record has no readable page',
+            target: targetId,
+            page,
+            trust: WIKI_PUBLISHED,
+          };
     }
   }
-  return { status: 'not-found', reason: 'no such wiki page in this library', target: targetId, page };
+  return {
+    status: 'not-found',
+    reason: 'no such wiki page in this library',
+    target: targetId,
+    page,
+  };
 }
 
 function indexedWikiChunks(store: unknown): number | null {
   const prepare = (store as any)?.db?.prepare;
   if (typeof prepare !== 'function') return null;
   try {
-    const row = (store as any).db.prepare("SELECT COUNT(*) AS n FROM chunks WHERE kind = 'wiki'").get();
+    const row = (store as any).db
+      .prepare("SELECT COUNT(*) AS n FROM chunks WHERE kind = 'wiki'")
+      .get();
     return Number(row?.n ?? 0);
   } catch {
     return null;
@@ -297,7 +337,12 @@ export function wikiStatus(corpusRoot: string, store?: unknown): WikiStatus {
     const kernel = String(state?.sourceKernel ?? '');
     if (!compileKey && key) compileKey = key;
     if (!sourceKernel && kernel) sourceKernel = kernel;
-    targetDetails.push({ target: stateFile.target, compileKey: key, sourceKernel: kernel, pageCount: published });
+    targetDetails.push({
+      target: stateFile.target,
+      compileKey: key,
+      sourceKernel: kernel,
+      pageCount: published,
+    });
   }
   return {
     pageCount: loadWikiPages(corpusRoot).length,

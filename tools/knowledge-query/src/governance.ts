@@ -127,13 +127,13 @@ function parseTransitionBody(obj: KnowledgeObject): TransitionRecord {
  *  `decision`-type record (`producer=wi3-governance`, `sourcePath=ko:<id>`), and on
  *  `→ superseded` write the `supersedes` typed link on the successor (new→old). The old
  *  object is retained, never deleted. All validation happens before any write. */
-export function transitionObject(
-  store: KnowledgeStore,
-  input: TransitionInput,
-): TransitionResult {
+export function transitionObject(store: KnowledgeStore, input: TransitionInput): TransitionResult {
   if (typeof input.reason !== 'string' || input.reason.trim() === '')
     throw new Error('transition rejected: a non-empty reason is required on every call');
-  if (!KNOWLEDGE_OBJECT_STATUSES.includes(input.from) || !KNOWLEDGE_OBJECT_STATUSES.includes(input.to))
+  if (
+    !KNOWLEDGE_OBJECT_STATUSES.includes(input.from) ||
+    !KNOWLEDGE_OBJECT_STATUSES.includes(input.to)
+  )
     throw new Error(
       `transition rejected: unknown status (expected one of ${KNOWLEDGE_OBJECT_STATUSES.join(', ')})`,
     );
@@ -150,7 +150,9 @@ export function transitionObject(
     );
   if (input.to === 'superseded') {
     if (!input.successorId)
-      throw new Error('transition rejected: → superseded requires a successorId (the successor object)');
+      throw new Error(
+        'transition rejected: → superseded requires a successorId (the successor object)',
+      );
     if (!isKoId(input.successorId))
       throw new Error(`transition rejected: successorId '${input.successorId}' is not a ko_ id`);
     if (!store.has(input.successorId))
@@ -275,7 +277,11 @@ function mintFinding(
   capturedAt: string,
   finding: DriftFinding,
 ): DriftFindingRef {
-  const body = JSON.stringify({ kind: finding.kind, ...finding.detail, objectIds: finding.objectIds }, null, 2);
+  const body = JSON.stringify(
+    { kind: finding.kind, ...finding.detail, objectIds: finding.objectIds },
+    null,
+    2,
+  );
   const put = store.put({
     type: 'analysis-finding',
     title: `drift: ${finding.kind} ${finding.objectIds.join(',')}`,
@@ -316,7 +322,10 @@ export function checkDrift(store: KnowledgeStore, input: DriftCheckInput = {}): 
           objectIds: [obj.id],
           detail: { anchorRef: anchor.ref, anchorKind: anchor.kind },
         });
-      } else if (input.currentFingerprint !== undefined && anchor.graphFingerprint !== input.currentFingerprint) {
+      } else if (
+        input.currentFingerprint !== undefined &&
+        anchor.graphFingerprint !== input.currentFingerprint
+      ) {
         findings.push({
           kind: 'stale-anchor',
           objectIds: [obj.id],

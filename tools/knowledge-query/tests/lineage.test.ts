@@ -46,32 +46,57 @@ function fixture(t: any): string {
       {
         claims: [
           {
-            id: 'c-sync', claimKey: 'sync-window', statement: 'sync window fact',
+            id: 'c-sync',
+            claimKey: 'sync-window',
+            statement: 'sync window fact',
             evidence: [{ uri: URI13, quote: '0123456789', textHash: hash(BODY13) }],
-            status: 'confirmed', label: 'EXTRACTED', source: 'alpha-doc/chapter.md', compileKey: 'cp-1',
+            status: 'confirmed',
+            label: 'EXTRACTED',
+            source: 'alpha-doc/chapter.md',
+            compileKey: 'cp-1',
           },
           {
-            id: 'c-dual', claimKey: 'dual', statement: 'two-span fact',
+            id: 'c-dual',
+            claimKey: 'dual',
+            statement: 'two-span fact',
             evidence: [
               { uri: URI13, quote: '0123456789', textHash: hash(BODY13) },
               { uri: URI14, quote: 'Beta body', textHash: hash(BODY14) },
             ],
-            status: 'confirmed', label: 'EXTRACTED', source: 'alpha-doc/chapter.md', compileKey: 'cp-2',
+            status: 'confirmed',
+            label: 'EXTRACTED',
+            source: 'alpha-doc/chapter.md',
+            compileKey: 'cp-2',
           },
           {
-            id: 'c-missing', claimKey: 'missing-anchor', statement: 'unresolvable fact',
+            id: 'c-missing',
+            claimKey: 'missing-anchor',
+            statement: 'unresolvable fact',
             evidence: [{ uri: URI99, quote: 'nothing' }],
-            status: 'confirmed', label: 'EXTRACTED', source: 'alpha-doc/chapter.md', compileKey: 'cp-3',
+            status: 'confirmed',
+            label: 'EXTRACTED',
+            source: 'alpha-doc/chapter.md',
+            compileKey: 'cp-3',
           },
           {
-            id: 'c-stale', claimKey: 'stale-status', statement: 'withdrawn fact',
+            id: 'c-stale',
+            claimKey: 'stale-status',
+            statement: 'withdrawn fact',
             evidence: [{ uri: URI14, quote: 'Beta body', textHash: hash(BODY14) }],
-            status: 'stale', label: 'EXTRACTED', source: 'alpha-doc/chapter.md', compileKey: 'cp-4',
+            status: 'stale',
+            label: 'EXTRACTED',
+            source: 'alpha-doc/chapter.md',
+            compileKey: 'cp-4',
           },
           {
-            id: 'c-drift', claimKey: 'hash-drift', statement: 'changed fact',
+            id: 'c-drift',
+            claimKey: 'hash-drift',
+            statement: 'changed fact',
             evidence: [{ uri: URI13, quote: '0123456789', textHash: '0'.repeat(64) }],
-            status: 'confirmed', label: 'EXTRACTED', source: 'alpha-doc/chapter.md', compileKey: 'cp-5',
+            status: 'confirmed',
+            label: 'EXTRACTED',
+            source: 'alpha-doc/chapter.md',
+            compileKey: 'cp-5',
           },
         ],
       },
@@ -118,7 +143,9 @@ function fixture(t: any): string {
       '    index: { path: index-data/beta/kb.sqlite }',
     ].join('\n'),
   );
-  t.after(() => { rmSync(root, { recursive: true, force: true }); });
+  t.after(() => {
+    rmSync(root, { recursive: true, force: true });
+  });
   return root;
 }
 
@@ -127,7 +154,10 @@ async function serve(t: any): Promise<string> {
   const config = await loadConfig({ userConfig: path.join(root, 'config.yaml') });
   config.server.port = 0;
   const state = await ServiceState.open({
-    config, root, indexRoot: path.join(root, 'index-data'), log: () => {},
+    config,
+    root,
+    indexRoot: path.join(root, 'index-data'),
+    log: () => {},
   });
   const server = await startHttpServer(state, { port: 0 });
   t.after(() => {
@@ -146,7 +176,7 @@ async function rpc(base: string, payload: any, token = 'lineage-search') {
     },
     body: JSON.stringify(payload),
   });
-  return { status: r.status, body: (await r.json()) };
+  return { status: r.status, body: await r.json() };
 }
 
 void test('__lineage claimKey selector resolves the pinned page span', async (t) => {
@@ -154,7 +184,8 @@ void test('__lineage claimKey selector resolves the pinned page span', async (t)
   const res = await rpc(base, {
     library: 'alpha',
     claimKey: 'sync-window',
-    '@selection': 'library,chains{claim{claimKey,status},uri,page,span{start,end},text,status},missing,stale',
+    '@selection':
+      'library,chains{claim{claimKey,status},uri,page,span{start,end},text,status},missing,stale',
   });
   assert.equal(res.status, 200);
   assert.equal(res.body.status, 0);
@@ -250,7 +281,9 @@ void test('__lineage requires a selector and rejects @selection and scope failur
     assert.match(res.body.msg, /claimKey or uri/);
   }
   const badSelection = await rpc(base, {
-    library: 'alpha', claimKey: 'sync-window', '@selection': 'chains{bogus}',
+    library: 'alpha',
+    claimKey: 'sync-window',
+    '@selection': 'chains{bogus}',
   });
   assert.equal(badSelection.status, 400);
   assert.equal(badSelection.body.code, 'nop.err.kq.search.invalid-selection');

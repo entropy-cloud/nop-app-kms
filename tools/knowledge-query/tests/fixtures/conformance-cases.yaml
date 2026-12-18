@@ -346,7 +346,8 @@ cases:
     expectStatus: 0
     expectCode: null
     expectHttpStatus: 200
-    expectKeys: [library, pageCount, trustDistribution, compileKey, sourceKernel, targets, indexedChunks]
+    expectKeys:
+      [library, pageCount, trustDistribution, compileKey, sourceKernel, targets, indexedChunks]
 
   # ---- WI8 traceability: honest envelopes over an absent knowledge-object store ----
   # The conformance fixture configures no knowledge-objects store, so these pin the
@@ -403,7 +404,17 @@ cases:
     expectStatus: 0
     expectCode: null
     expectHttpStatus: 200
-    expectKeys: [accessToken, expiresIn, refreshToken, refreshExpiresIn, scope, tokenType, sessionState, userInfo]
+    expectKeys:
+      [
+        accessToken,
+        expiresIn,
+        refreshToken,
+        refreshExpiresIn,
+        scope,
+        tokenType,
+        sessionState,
+        userInfo,
+      ]
     expectShape:
       - path: data.userInfo
         keys: [userId, userName, nickName, openId, tenantId]
@@ -481,7 +492,8 @@ cases:
     expectStatus: 0
     expectCode: null
     expectHttpStatus: 200
-    expectKeys: [accessToken, expiresIn, refreshToken, refreshExpiresIn, scope, tokenType, sessionState]
+    expectKeys:
+      [accessToken, expiresIn, refreshToken, refreshExpiresIn, scope, tokenType, sessionState]
 
   - name: logout.success
     operation: LoginApi__logout
@@ -713,7 +725,18 @@ cases:
     expectStatus: 0
     expectCode: null
     expectHttpStatus: 200
-    expectKeys: [libraryId, name, rootPath, corpusPath, indexPath, telemetryPath, accessDefault, status, version]
+    expectKeys:
+      [
+        libraryId,
+        name,
+        rootPath,
+        corpusPath,
+        indexPath,
+        telemetryPath,
+        accessDefault,
+        status,
+        version,
+      ]
 
   - name: kmsLibrary.update
     operation: NopKmsLibrary__update

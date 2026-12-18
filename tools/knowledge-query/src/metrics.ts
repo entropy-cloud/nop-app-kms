@@ -31,12 +31,22 @@ export function precision(ranked: RankedItem[], relevant: Relevance, k = 10): nu
   return head.filter((item, i) => relevant(item, i + 1)).length / head.length;
 }
 
-export function recall(ranked: RankedItem[], relevant: Relevance, totalRelevant: number, k = 10): number {
+export function recall(
+  ranked: RankedItem[],
+  relevant: Relevance,
+  totalRelevant: number,
+  k = 10,
+): number {
   if (totalRelevant <= 0) return 0;
   return top(ranked, k).filter((item, i) => relevant(item, i + 1)).length / totalRelevant;
 }
 
-export function averagePrecision(ranked: RankedItem[], relevant: Relevance, totalRelevant: number, k = 10): number {
+export function averagePrecision(
+  ranked: RankedItem[],
+  relevant: Relevance,
+  totalRelevant: number,
+  k = 10,
+): number {
   if (totalRelevant <= 0) return 0;
   const head = top(ranked, k);
   let hits = 0;

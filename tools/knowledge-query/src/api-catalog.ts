@@ -112,13 +112,16 @@ export function apiCatalog(): ApiCatalog {
         p: '/v1/traceability/requirement/{id}',
         d: 'WI8 traceability chain for one requirement (implements/verifies/derived-from legs + typed gaps + coverage); thin adapter over KnowledgeQueryApi__traceability',
         params: { id: 'knowledge-object requirement id (required, str)' },
-        returns: '{requirementId,chain:[{leg,direction,to,resolved,anchor?,evidence?}],gaps:[{kind,leg,expectedTarget,reason,ref?}],coverage:{implemented,verified},fingerprintState}',
+        returns:
+          '{requirementId,chain:[{leg,direction,to,resolved,anchor?,evidence?}],gaps:[{kind,leg,expectedTarget,reason,ref?}],coverage:{implemented,verified},fingerprintState}',
       },
       {
         m: 'GET',
         p: '/v1/traceability/gaps',
         d: 'WI8 per-requirement gap report — "which requirements lack tests" = ?kind=untested; thin adapter over KnowledgeQueryApi__traceabilityGaps; empty lists are answers, never errors',
-        params: { kind: 'optional gap filter: unimplemented|untested|unresolved-link|degraded-anchor' },
+        params: {
+          kind: 'optional gap filter: unimplemented|untested|unresolved-link|degraded-anchor',
+        },
         returns: '{requirements:[{requirementId,coverage,gaps,fingerprintState}],total,kinds}',
         ex: '/v1/traceability/gaps?kind=untested',
       },
@@ -127,7 +130,8 @@ export function apiCatalog(): ApiCatalog {
         p: '/v1/traceability/symbol/{ref}',
         d: 'WI8 reverse trace: objects anchoring or linking to a code-symbol/vfs ref ("which code has no requirement" = the empty-object answer); thin adapter over KnowledgeQueryApi__symbolTrace',
         params: { ref: 'nop-code:/vfs: anchor ref or ko id (required, URL-encoded str)' },
-        returns: '{ref,objects:[{id,type,title,leg,direction,resolved,evidence?}],total,fingerprintState}',
+        returns:
+          '{ref,objects:[{id,type,title,leg,direction,resolved,evidence?}],total,fingerprintState}',
         ex: '/v1/traceability/symbol/nop-code%3Asvc%3Aorder',
       },
       {
@@ -150,8 +154,7 @@ export function apiCatalog(): ApiCatalog {
         p: '/docs/{target}',
         d: 'chapter map of one document: every chapter with title, summary, pages, keywords, chunk count. Same data at /doc-structure?doc=.',
         params: {
-          target:
-            'doc path in URL (e.g. /docs/org-a/handbook/user-guide) or ?doc= query param',
+          target: 'doc path in URL (e.g. /docs/org-a/handbook/user-guide) or ?doc= query param',
         },
         returns:
           '{doc,class,chapter_count,chapters:[{file,seq,title,summary,pages,keywords,chunks}]}',
@@ -217,7 +220,8 @@ export function apiCatalog(): ApiCatalog {
           library: 'registered library id (default: registry default)',
           target: 'optional wiki target (e.g. org-a/handbook) within this library',
         },
-        returns: '{library,pages:[{key,target,page,title,text,trust,sourceKernel,compileKey,publishRunId,sourceUri}],total}',
+        returns:
+          '{library,pages:[{key,target,page,title,text,trust,sourceKernel,compileKey,publishRunId,sourceUri}],total}',
       },
       {
         m: 'GET,POST',
@@ -229,14 +233,16 @@ export function apiCatalog(): ApiCatalog {
           target: 'wiki target — required when key is absent',
           page: 'locked page path — required when key is absent',
         },
-        returns: '{library,page:{key,target,page,title,text,trust,sourceKernel,compileKey,publishRunId,sourceUri}}',
+        returns:
+          '{library,page:{key,target,page,title,text,trust,sourceKernel,compileKey,publishRunId,sourceUri}}',
       },
       {
         m: 'GET,POST',
         p: '/r/KnowledgeWikiApi__wikiStatus',
         d: 'published wiki status: page count, trust distribution, compileKey, sourceKernel and optional index chunk count; requires the search scope; supports @selection',
         params: { library: 'registered library id (default: registry default)' },
-        returns: '{library,pageCount,trustDistribution,compileKey,sourceKernel,targets,indexedChunks}',
+        returns:
+          '{library,pageCount,trustDistribution,compileKey,sourceKernel,targets,indexedChunks}',
       },
       {
         m: 'GET,POST',

@@ -204,7 +204,9 @@ void test('verify: declared page inside evidence pages -> supported', () => {
 });
 
 void test('verify: no page data never contradicts (absence is not evidence)', () => {
-  const verdict = verifyOne({ n: 1, claim: 'see page 77', quote: 'transaction' }, [{ ...EV, pages: [] }]);
+  const verdict = verifyOne({ n: 1, claim: 'see page 77', quote: 'transaction' }, [
+    { ...EV, pages: [] },
+  ]);
   assert.equal(verdict, 'supported');
 });
 

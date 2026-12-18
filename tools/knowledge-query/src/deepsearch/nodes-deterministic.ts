@@ -38,7 +38,10 @@ export async function crossCodeGraphNode(
   if (state.haltReason) return {};
   // budget before: an exhausted llm/wall-clock budget skips the node without failing
   // the chain (nothing downstream depends on it)
-  if (Date.now() > state.stats.startedAt + Number(deps.config.deepsearch.budget['wall-clock-ms'] || 120000))
+  if (
+    Date.now() >
+    state.stats.startedAt + Number(deps.config.deepsearch.budget['wall-clock-ms'] || 120000)
+  )
     return {};
   if (state.stats.llmCalls >= Number(deps.config.deepsearch.budget['max-llm-calls'])) return {};
   const objectStore = deps.objectStore ?? null;
@@ -50,7 +53,10 @@ export async function crossCodeGraphNode(
   let degradedAbsent = false;
   let anyAnchorResolution = false;
   for (const koId of koIds) {
-    if (Date.now() > state.stats.startedAt + Number(deps.config.deepsearch.budget['wall-clock-ms'] || 120000))
+    if (
+      Date.now() >
+      state.stats.startedAt + Number(deps.config.deepsearch.budget['wall-clock-ms'] || 120000)
+    )
       break;
     const result = await resolveObjectAnchors(koId, {
       objectStore,
@@ -82,7 +88,10 @@ export async function crossCodeGraphNode(
   }
   // budget after: a wall-clock overrun mid-node still keeps what was gathered, reported
   // as a soft budget stop (the synthesis tail follows, design §9)
-  if (Date.now() > state.stats.startedAt + Number(deps.config.deepsearch.budget['wall-clock-ms'] || 120000))
+  if (
+    Date.now() >
+    state.stats.startedAt + Number(deps.config.deepsearch.budget['wall-clock-ms'] || 120000)
+  )
     partial.haltReason = 'budget';
   return partial;
 }

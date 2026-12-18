@@ -358,7 +358,8 @@ function compileOrderBy(
     items
       .map(({ field, dir }) => {
         const column = columns[field];
-        if (!column) throw invalidParameter(`unsupported orderBy field: ${field}`, { param: 'orderBy' });
+        if (!column)
+          throw invalidParameter(`unsupported orderBy field: ${field}`, { param: 'orderBy' });
         return `${column} ${dir}`;
       })
       .join(', ') + (tiebreak ? `, ${tiebreak}` : '')
@@ -456,11 +457,8 @@ export class RegistryDb {
 
   async getUserByUserName(userName: string): Promise<NopAuthUserRow | null> {
     return (
-      (await this.db
-        .select()
-        .from(nopAuthUser)
-        .where(eq(nopAuthUser.userName, userName))
-        .get()) ?? null
+      (await this.db.select().from(nopAuthUser).where(eq(nopAuthUser.userName, userName)).get()) ??
+      null
     );
   }
 
@@ -514,12 +512,12 @@ export class RegistryDb {
   // ---- NopAuthRole / NopAuthUserRole / NopAuthDept ----
 
   async getRole(roleId: string): Promise<NopAuthRoleRow | null> {
-    return (await this.db.select().from(nopAuthRole).where(eq(nopAuthRole.roleId, roleId)).get()) ?? null;
+    return (
+      (await this.db.select().from(nopAuthRole).where(eq(nopAuthRole.roleId, roleId)).get()) ?? null
+    );
   }
 
-  async listRolesForUser(
-    userId: string,
-  ): Promise<Array<{ roleId: string; roleName: string }>> {
+  async listRolesForUser(userId: string): Promise<Array<{ roleId: string; roleName: string }>> {
     return this.db
       .select({ roleId: nopAuthRole.roleId, roleName: nopAuthRole.roleName })
       .from(nopAuthUserRole)
@@ -552,7 +550,9 @@ export class RegistryDb {
   }
 
   async getDept(deptId: string): Promise<NopAuthDeptRow | null> {
-    return (await this.db.select().from(nopAuthDept).where(eq(nopAuthDept.deptId, deptId)).get()) ?? null;
+    return (
+      (await this.db.select().from(nopAuthDept).where(eq(nopAuthDept.deptId, deptId)).get()) ?? null
+    );
   }
 
   // ---- NopAuthSession ----
@@ -606,14 +606,23 @@ export class RegistryDb {
   /** Nop logout marking: rows are retained as session logs. Returns the affected count. */
   async markUserSessionsLogout(
     userId: string,
-    input: { logoutTime: number; logoutType: number; logoutBy: string; exceptSessionId?: string | null },
+    input: {
+      logoutTime: number;
+      logoutType: number;
+      logoutBy: string;
+      exceptSessionId?: string | null;
+    },
   ): Promise<number> {
     const condition = and(
       eq(nopAuthSession.userId, userId),
       isNull(nopAuthSession.logoutTime),
       input.exceptSessionId ? ne(nopAuthSession.sessionId, input.exceptSessionId) : undefined,
     );
-    const open = await this.db.select({ sessionId: nopAuthSession.sessionId }).from(nopAuthSession).where(condition).all();
+    const open = await this.db
+      .select({ sessionId: nopAuthSession.sessionId })
+      .from(nopAuthSession)
+      .where(condition)
+      .all();
     if (!open.length) return 0;
     await this.db
       .update(nopAuthSession)
@@ -643,7 +652,8 @@ export class RegistryDb {
              ELSE nop_auth_login_attempt.expire_at END
          RETURNING fail_count`,
       )
-      .get(attemptKey, freshExpireAt, now, now, freshExpireAt) as { fail_count: number } | undefined;
+      .get(attemptKey, freshExpireAt, now, now, freshExpireAt) as
+      { fail_count: number } | undefined;
     return Number(row?.fail_count ?? 1);
   }
 
@@ -748,10 +758,7 @@ export class RegistryDb {
         .select()
         .from(nopKmsLibraryMember)
         .where(
-          and(
-            eq(nopKmsLibraryMember.libraryId, libraryId),
-            eq(nopKmsLibraryMember.userId, userId),
-          ),
+          and(eq(nopKmsLibraryMember.libraryId, libraryId), eq(nopKmsLibraryMember.userId, userId)),
         )
         .get()) ?? null
     );
@@ -898,7 +905,9 @@ function mapUserConstraint(error: unknown, userName: string): unknown {
     String((error as Error)?.message ?? error),
     String((error as { cause?: Error })?.cause?.message ?? ''),
   ];
-  if (messages.some((m) => /UNIQUE constraint failed: nop_auth_user\.(user_name|USER_NAME)/i.test(m))) {
+  if (
+    messages.some((m) => /UNIQUE constraint failed: nop_auth_user\.(user_name|USER_NAME)/i.test(m))
+  ) {
     return invalidParameter(`duplicate userName: ${userName}`, { param: 'userName' });
   }
   return error;
@@ -974,7 +983,11 @@ function mapLibraryConstraint(error: unknown, libraryId: string): unknown {
     String((error as Error)?.message ?? error),
     String((error as { cause?: Error })?.cause?.message ?? ''),
   ];
-  if (messages.some((m) => /UNIQUE constraint failed: nop_kms_library\.(library_id|LIBRARY_ID)/i.test(m))) {
+  if (
+    messages.some((m) =>
+      /UNIQUE constraint failed: nop_kms_library\.(library_id|LIBRARY_ID)/i.test(m),
+    )
+  ) {
     return invalidParameter(`duplicate libraryId: ${libraryId}`, { param: 'libraryId' });
   }
   return error;
@@ -985,7 +998,11 @@ function mapTokenConstraint(error: unknown): unknown {
     String((error as Error)?.message ?? error),
     String((error as { cause?: Error })?.cause?.message ?? ''),
   ];
-  if (messages.some((m) => /UNIQUE constraint failed: nop_kms_api_token\.(token_hash|TOKEN_HASH)/i.test(m))) {
+  if (
+    messages.some((m) =>
+      /UNIQUE constraint failed: nop_kms_api_token\.(token_hash|TOKEN_HASH)/i.test(m),
+    )
+  ) {
     return invalidParameter('duplicate token hash', { param: 'tokenHash' });
   }
   return error;

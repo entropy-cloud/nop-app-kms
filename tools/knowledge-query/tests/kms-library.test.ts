@@ -28,7 +28,11 @@ const ADMIN: CallerContext = {
   sessionId: 'session-admin',
   scopes: [...BASE_SCOPES, 'admin'],
 };
-const READER: CallerContext = { userId: 'u1', sessionId: 'session-reader', scopes: [...BASE_SCOPES] };
+const READER: CallerContext = {
+  userId: 'u1',
+  sessionId: 'session-reader',
+  scopes: [...BASE_SCOPES],
+};
 
 function userRow(overrides: Partial<NopAuthUserRow> = {}): NopAuthUserRow {
   const now = Date.now();
@@ -88,9 +92,13 @@ function fixtureRegistry(): LibraryRegistry {
 
 function setup(t: TestContext, registry: LibraryRegistry | null = fixtureRegistry()) {
   const dir = mkdtempSync(path.join(tmpdir(), 'kms-library-'));
-  t.after(() => { rmSync(dir, { recursive: true, force: true }); });
+  t.after(() => {
+    rmSync(dir, { recursive: true, force: true });
+  });
   const db = new RegistryDb(path.join(dir, 'registry.sqlite'));
-  t.after(() => { db.close(); });
+  t.after(() => {
+    db.close();
+  });
   let clock = 1_700_000_000_000;
   const ops = new RegistryOps(
     db,
@@ -129,7 +137,12 @@ void test('library save/get/update/delete round-trip creates the root directorie
   assert.equal(saved.status, 1);
   assert.equal(saved.version, 0);
   assert.equal(saved.createdBy, 'admin');
-  for (const p of [root, path.join(root, 'corpus'), path.join(root, 'index'), path.join(root, 'telemetry')])
+  for (const p of [
+    root,
+    path.join(root, 'corpus'),
+    path.join(root, 'index'),
+    path.join(root, 'telemetry'),
+  ])
     assert.ok(existsSync(p), `${p} created`);
 
   const got: any = await ops.getKmsLibrary('lib-a', ADMIN);
@@ -183,7 +196,10 @@ void test('library save/update validation: required fields, id rule, duplicates,
     'libraryId',
   );
   await rejects(
-    ops.saveKmsLibrary({ libraryId: 'lib-b', name: 'x', rootPath: root, accessDefault: 'sometimes' }, ADMIN),
+    ops.saveKmsLibrary(
+      { libraryId: 'lib-b', name: 'x', rootPath: root, accessDefault: 'sometimes' },
+      ADMIN,
+    ),
     KMS_ERRORS.invalidParameter,
     'accessDefault',
   );
@@ -211,7 +227,10 @@ void test('findPage is admin-only and accepts only the whitelisted columns', asy
   assert.equal(page.total, 2);
   assert.equal(page.items[0].libraryId, 'b-lib');
   await rejects(
-    ops.findKmsLibraryPage({ filter: { field: 'accessDefault', operator: '=', value: 'allow' } }, ADMIN),
+    ops.findKmsLibraryPage(
+      { filter: { field: 'accessDefault', operator: '=', value: 'allow' } },
+      ADMIN,
+    ),
     KMS_ERRORS.invalidParameter,
   );
   await rejects(ops.findKmsLibraryPage({}, READER), 'nop.err.auth.no-permission');
@@ -229,7 +248,8 @@ void test('member save upserts and validates the referenced library and user', a
   assert.equal(second.accessLevel, 'deny');
   assert.equal(second.createTime, first.createTime, 'createTime survives the upsert');
   assert.equal(
-    (await db.findLibraryPage({ filter: { field: 'libraryId', operator: '=', value: 'lib-a' } })).total,
+    (await db.findLibraryPage({ filter: { field: 'libraryId', operator: '=', value: 'lib-a' } }))
+      .total,
     1,
   );
 
@@ -323,9 +343,28 @@ void test('import validates library ids defensively', async (t) => {
 void test('libraryAccessVerdict matrix: member, YAML, default, admin and disabled precedence', async (t) => {
   const { db, dir, ops } = setup(t);
   await db.insertUser(userRow());
-  await ops.saveKmsLibrary({ libraryId: 'open', name: 'Open', rootPath: path.join(dir, 'open') }, ADMIN);
-  await ops.saveKmsLibrary({ libraryId: 'closed', name: 'Closed', rootPath: path.join(dir, 'closed'), accessDefault: 'deny' }, ADMIN);
-  await ops.saveKmsLibrary({ libraryId: 'approval', name: 'Approval', rootPath: path.join(dir, 'approval'), accessDefault: 'require-approval' }, ADMIN);
+  await ops.saveKmsLibrary(
+    { libraryId: 'open', name: 'Open', rootPath: path.join(dir, 'open') },
+    ADMIN,
+  );
+  await ops.saveKmsLibrary(
+    {
+      libraryId: 'closed',
+      name: 'Closed',
+      rootPath: path.join(dir, 'closed'),
+      accessDefault: 'deny',
+    },
+    ADMIN,
+  );
+  await ops.saveKmsLibrary(
+    {
+      libraryId: 'approval',
+      name: 'Approval',
+      rootPath: path.join(dir, 'approval'),
+      accessDefault: 'require-approval',
+    },
+    ADMIN,
+  );
   await ops.saveKmsLibraryMember('closed', 'u1', 'allow', ADMIN);
   await ops.saveKmsLibraryMember('open', 'u1', 'deny', ADMIN);
   const open = await db.getLibrary('open');
@@ -333,16 +372,29 @@ void test('libraryAccessVerdict matrix: member, YAML, default, admin and disable
   const approval = await db.getLibrary('approval');
 
   assert.equal(
-    libraryAccessVerdict({ libraryId: 'open', libraryRow: open, memberRow: await db.getLibraryMember('open', 'u1'), userId: 'u1' }),
+    libraryAccessVerdict({
+      libraryId: 'open',
+      libraryRow: open,
+      memberRow: await db.getLibraryMember('open', 'u1'),
+      userId: 'u1',
+    }),
     'deny',
     'member row overrides the default',
   );
   assert.equal(
-    libraryAccessVerdict({ libraryId: 'closed', libraryRow: closed, memberRow: await db.getLibraryMember('closed', 'u1'), userId: 'u1' }),
+    libraryAccessVerdict({
+      libraryId: 'closed',
+      libraryRow: closed,
+      memberRow: await db.getLibraryMember('closed', 'u1'),
+      userId: 'u1',
+    }),
     'allow',
   );
   assert.equal(libraryAccessVerdict({ libraryId: 'closed', libraryRow: closed }), 'deny');
-  assert.equal(libraryAccessVerdict({ libraryId: 'approval', libraryRow: approval }), 'require-approval');
+  assert.equal(
+    libraryAccessVerdict({ libraryId: 'approval', libraryRow: approval }),
+    'require-approval',
+  );
   assert.equal(
     libraryAccessVerdict({ libraryId: 'closed', libraryRow: closed, scopes: ['admin'] }),
     'allow',
@@ -368,7 +420,7 @@ void test('libraryAccessVerdict matrix: member, YAML, default, admin and disable
     'allow',
   );
   // status=0 denies before any admin allow (owner doc §Library Access Resolution).
-  const disabled = await ops.updateKmsLibrary('closed', { status: 0 }, ADMIN) as any;
+  const disabled = (await ops.updateKmsLibrary('closed', { status: 0 }, ADMIN)) as any;
   assert.equal(
     libraryAccessVerdict({ libraryId: 'closed', libraryRow: disabled, scopes: ['admin'] }),
     'deny',
@@ -379,7 +431,10 @@ void test('libraryAccessVerdict matrix: member, YAML, default, admin and disable
     'allow',
   );
   assert.equal(
-    libraryAccessVerdict({ libraryId: 'yaml-gated', yamlEntry: { access: { default: 'require-approval' } } }),
+    libraryAccessVerdict({
+      libraryId: 'yaml-gated',
+      yamlEntry: { access: { default: 'require-approval' } },
+    }),
     'require-approval',
   );
   assert.equal(
@@ -395,16 +450,30 @@ void test('libraryAccessVerdict matrix: member, YAML, default, admin and disable
 
 void test('recordLibraryApprovalWorkitem writes one stable-key YAML workitem', (t) => {
   const dir = mkdtempSync(path.join(tmpdir(), 'kms-approval-'));
-  t.after(() => { rmSync(dir, { recursive: true, force: true }); });
+  t.after(() => {
+    rmSync(dir, { recursive: true, force: true });
+  });
   const identity = { user: 'alice' };
-  const first = recordLibraryApprovalWorkitem('db-only', dir, 'KnowledgeQueryApi__search', identity);
-  const second = recordLibraryApprovalWorkitem('db-only', dir, 'KnowledgeQueryApi__search', identity);
+  const first = recordLibraryApprovalWorkitem(
+    'db-only',
+    dir,
+    'KnowledgeQueryApi__search',
+    identity,
+  );
+  const second = recordLibraryApprovalWorkitem(
+    'db-only',
+    dir,
+    'KnowledgeQueryApi__search',
+    identity,
+  );
   assert.ok(first);
   assert.equal(first, second, 'retries keep one key');
   const file = path.join(dir, 'workitems', `${first}.yaml`);
   assert.ok(existsSync(file));
   assert.match(readFileSync(file, 'utf8'), /reason: require-approval/);
-  const other = recordLibraryApprovalWorkitem('db-only', dir, 'KnowledgeQueryApi__search', { user: 'bob' });
+  const other = recordLibraryApprovalWorkitem('db-only', dir, 'KnowledgeQueryApi__search', {
+    user: 'bob',
+  });
   assert.notEqual(other, first, 'the key includes the caller');
   assert.equal(recordLibraryApprovalWorkitem('', dir, 'op', identity), null);
 });

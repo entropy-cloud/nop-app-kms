@@ -65,7 +65,12 @@ import { sha256Hex } from './blobs.ts';
 import type { GraphFingerprintState } from './codeAnchor.ts';
 import type { ObjectProvenance, PutObjectResult } from './knowledge-objects.ts';
 import { openKnowledgeStore, type KnowledgeStore } from './knowledge-store.ts';
-import { TRACEABILITY_GAP_KINDS, traceabilityChain, type TraceabilityGap, type TraceabilityGapKind } from './traceability.ts';
+import {
+  TRACEABILITY_GAP_KINDS,
+  traceabilityChain,
+  type TraceabilityGap,
+  type TraceabilityGapKind,
+} from './traceability.ts';
 import { defaultRepoRoot } from './producers.ts';
 
 export const REPORT_PRODUCER = 'wi9-governance-report';
@@ -220,7 +225,9 @@ export function validateReportEnvelope(report: unknown): ReportEnvelopeVerdict {
   // (c) withGaps=0 over a non-empty store requires an empty gaps array
   const coverage = r.coverage;
   const withGaps =
-    coverage !== null && typeof coverage === 'object' ? (coverage as Record<string, unknown>).withGaps : undefined;
+    coverage !== null && typeof coverage === 'object'
+      ? (coverage as Record<string, unknown>).withGaps
+      : undefined;
   if (
     withGaps === 0 &&
     Array.isArray(r.requirements) &&
@@ -328,7 +335,10 @@ export async function generateGovernanceReport(
     // latest same-scope prior report (producer + title match, newest capturedAt wins)
     const priors = store
       .list({ type: 'governance-state' })
-      .filter((o) => o.id !== put.object.id && o.provenance.producer === REPORT_PRODUCER && o.title === title)
+      .filter(
+        (o) =>
+          o.id !== put.object.id && o.provenance.producer === REPORT_PRODUCER && o.title === title,
+      )
       .sort((a, b) => a.provenance.capturedAt.localeCompare(b.provenance.capturedAt));
     const previous = priors[priors.length - 1];
     if (previous) {
@@ -375,7 +385,8 @@ export async function main(
     return 0;
   }
   if (args._[0] !== 'generate') throw new ConfigError(USAGE);
-  const scope = typeof args.scope === 'string' && args.scope !== '' ? args.scope : DEFAULT_REPORT_SCOPE;
+  const scope =
+    typeof args.scope === 'string' && args.scope !== '' ? args.scope : DEFAULT_REPORT_SCOPE;
   const dbPath = typeof args.db === 'string' ? args.db : undefined;
   const db =
     dbPath ??
@@ -387,7 +398,9 @@ export async function main(
       'knowledge-objects.sqlite',
     );
   const blobRoot =
-    typeof args['blob-root'] === 'string' ? args['blob-root'] : path.join(path.dirname(db), 'blobs');
+    typeof args['blob-root'] === 'string'
+      ? args['blob-root']
+      : path.join(path.dirname(db), 'blobs');
   const owned = !deps.store;
   const store = deps.store ?? openKnowledgeStore(db, blobRoot);
   try {

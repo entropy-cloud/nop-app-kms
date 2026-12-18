@@ -21,14 +21,7 @@ const yaml = require('js-yaml');
 // '' reproduces the source byte-for-byte. English relies on whitespace after the stop;
 // CJK stops can be followed directly by the next sentence.
 const SENTENCE_BOUNDARY = /(?<=[.!?。！？；;])(?=\s|$)|(?<=[。！？；;])(?=[^\s])/g;
-const SEPARATORS: (string | RegExp)[] = [
-  '\n## ',
-  '\n\n',
-  '\n',
-  SENTENCE_BOUNDARY,
-  ', ',
-  ' ',
-];
+const SEPARATORS: (string | RegExp)[] = ['\n## ', '\n\n', '\n', SENTENCE_BOUNDARY, ', ', ' '];
 
 export interface MarkdownSection {
   text: string;
@@ -43,7 +36,8 @@ export function markdownSections(body: string, chapterTitle?: string): MarkdownS
   let current: string[] = [];
   let path: string[] = [];
   const flush = () => {
-    if (current.join('\n').trim() !== '') sections.push({ text: current.join('\n'), path: [...path] });
+    if (current.join('\n').trim() !== '')
+      sections.push({ text: current.join('\n'), path: [...path] });
     current = [];
   };
   for (const line of lines) {
@@ -171,7 +165,8 @@ export function splitLongText(text: string, maxChars: number, overlapRatio: numb
   for (let s = 0; s < SEPARATORS.length; s++) {
     const sep = SEPARATORS[s];
     const glue = typeof sep === 'string' ? sep : '';
-    const present = typeof sep === 'string' ? text.includes(sep) : new RegExp(sep.source).test(text);
+    const present =
+      typeof sep === 'string' ? text.includes(sep) : new RegExp(sep.source).test(text);
     if (!present) continue;
     const pieces = typeof sep === 'string' ? text.split(sep) : text.split(sep);
     if (pieces.length < 2) continue;
@@ -211,7 +206,12 @@ const WIKI_ORD_BASE = 7000;
 
 /** Locked relative .md paths only; no absolute/escaping paths enter the index. */
 function isWikiPagePath(value: unknown): value is string {
-  if (typeof value !== 'string' || !value.endsWith('.md') || path.isAbsolute(value) || value.includes('\\'))
+  if (
+    typeof value !== 'string' ||
+    !value.endsWith('.md') ||
+    path.isAbsolute(value) ||
+    value.includes('\\')
+  )
     return false;
   return value.split('/').every((segment) => segment && segment !== '.' && segment !== '..');
 }
@@ -242,8 +242,7 @@ export function resolveWikiAnchor(
     } catch {
       continue; // malformed anchors are workitems in the generator, never chunks here
     }
-    if (!('target' in parsed) || parsed.target !== target)
-      continue; // one library must not cross into another doc (nop-code URIs never match)
+    if (!('target' in parsed) || parsed.target !== target) continue; // one library must not cross into another doc (nop-code URIs never match)
     const resolved = resolveEvidenceUri(uri, corpusRoot);
     if (resolved.status !== 'resolved') continue;
     const chapter = chapters.find((ch) =>
@@ -283,7 +282,10 @@ export async function wikiChunksForDoc({
   try {
     state = yaml.load(await readFile(stateFile, 'utf8'));
   } catch (e) {
-    onSkip?.({ file: path.relative(corpusRoot, stateFile), reason: `unreadable wiki-state.yaml: ${(e as Error).message}` });
+    onSkip?.({
+      file: path.relative(corpusRoot, stateFile),
+      reason: `unreadable wiki-state.yaml: ${(e as Error).message}`,
+    });
     return [];
   }
   const records = Array.isArray(state?.pages) ? state.pages : [];
@@ -309,12 +311,18 @@ export async function wikiChunksForDoc({
     try {
       markdown = await readFile(file, 'utf8');
     } catch (e) {
-      onSkip?.({ file: pagePath, reason: `unpublished or unreadable wiki page: ${(e as Error).message}` });
+      onSkip?.({
+        file: pagePath,
+        reason: `unpublished or unreadable wiki page: ${(e as Error).message}`,
+      });
       continue;
     }
     const anchor = resolveWikiAnchor(markdown, target, corpusRoot, chapters);
     if (!anchor) {
-      onSkip?.({ file: pagePath, reason: 'no resolvable evidence anchor; chapterFile not hydrated' });
+      onSkip?.({
+        file: pagePath,
+        reason: 'no resolvable evidence anchor; chapterFile not hydrated',
+      });
       continue;
     }
     const publishedBy = lineage.find((entry: any) => entry?.page === pagePath);
@@ -437,8 +445,7 @@ export async function chunkDoc(
       } catch {
         continue; // malformed URIs are workitems in lintClaims, never chunks here
       }
-      if (!('target' in parsed) || parsed.target !== target)
-        continue; // one library must not cross into another doc (nop-code URIs never match)
+      if (!('target' in parsed) || parsed.target !== target) continue; // one library must not cross into another doc (nop-code URIs never match)
       const chapter = chapters.find((ch) =>
         (Array.isArray(ch.pages) ? ch.pages.map(Number) : []).includes(parsed.page),
       );
@@ -465,12 +472,14 @@ export async function chunkDoc(
   if (wiki) {
     // Published pages only; `under_review/` is never on this path. With no opt-in
     // this block is skipped entirely, so non-wiki chunks stay byte-identical.
-    chunks.push(...await wikiChunksForDoc({
-      target,
-      corpusRoot: corpus,
-      chapters,
-      onSkip: onChapterSkip,
-    }));
+    chunks.push(
+      ...(await wikiChunksForDoc({
+        target,
+        corpusRoot: corpus,
+        chapters,
+        onSkip: onChapterSkip,
+      })),
+    );
   }
   return { target, docClass, chunks };
 }

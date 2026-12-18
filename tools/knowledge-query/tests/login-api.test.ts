@@ -7,17 +7,9 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import {
-  hashToken,
-  RegistryDb,
-  type NopAuthUserRow,
-} from '../src/registry-db.ts';
+import { hashToken, RegistryDb, type NopAuthUserRow } from '../src/registry-db.ts';
 import { hashPassword } from '../src/password.ts';
-import {
-  LOGIN_ATTEMPT_WINDOW_MS,
-  RegistryOps,
-  sessionTtlSeconds,
-} from '../src/registry-ops.ts';
+import { LOGIN_ATTEMPT_WINDOW_MS, RegistryOps, sessionTtlSeconds } from '../src/registry-ops.ts';
 
 const PASSWORD = 'password-123';
 
@@ -51,9 +43,13 @@ function userRow(overrides: Partial<NopAuthUserRow> = {}): NopAuthUserRow {
 
 function setup(t: TestContext, { ttl = 3600 }: { ttl?: number } = {}) {
   const dir = mkdtempSync(path.join(tmpdir(), 'kms-login-'));
-  t.after(() => { rmSync(dir, { recursive: true, force: true }); });
+  t.after(() => {
+    rmSync(dir, { recursive: true, force: true });
+  });
   const db = new RegistryDb(path.join(dir, 'registry.sqlite'));
-  t.after(() => { db.close(); });
+  t.after(() => {
+    db.close();
+  });
   let clock = 1_700_000_000_000;
   const ops = new RegistryOps(db, { server: { 'session-ttl-seconds': ttl } }, { now: () => clock });
   return {
@@ -131,7 +127,10 @@ void test('login error codes: unknown user, bad password, locked, not-allowed', 
   // Five failures lock the account; the window is fixed and does not slide.
   for (let i = 0; i < 4; i++)
     await rejects(login(ops, 'alice', 'wrong-password'), 'nop.err.auth.login-check-fail');
-  await rejects(login(ops, 'alice', 'wrong-password'), 'nop.err.auth.login-check-fail-too-many-times');
+  await rejects(
+    login(ops, 'alice', 'wrong-password'),
+    'nop.err.auth.login-check-fail-too-many-times',
+  );
   await rejects(login(ops, 'alice', PASSWORD), 'nop.err.auth.login-check-fail-too-many-times');
   advance(LOGIN_ATTEMPT_WINDOW_MS + 1);
   // Post-expiry: a fresh window starts from one, so a correct login succeeds.
@@ -147,7 +146,10 @@ void test('login error codes: unknown user, bad password, locked, not-allowed', 
     await db.insertUser(row);
     await rejects(login(ops, row.userName, PASSWORD), 'nop.err.auth.user-not-allow-login');
   }
-  await rejects(login(ops, 'alice', PASSWORD, { loginType: 5 }), 'nop.err.auth.invalid-login-request');
+  await rejects(
+    login(ops, 'alice', PASSWORD, { loginType: 5 }),
+    'nop.err.auth.invalid-login-request',
+  );
   await rejects(login(ops, '', PASSWORD), 'nop.err.auth.invalid-login-request');
 });
 

@@ -47,11 +47,7 @@ export type DslKind = (typeof DSL_KINDS)[number];
 /** `other` = kind not inferable from the path (kept queryable, never dropped). */
 export type ResourceKind = DslKind | 'other' | 'module';
 
-export const NOP_EDGE_KINDS = [
-  'nop-module-dep',
-  'nop-delta-override',
-  'nop-resource-of',
-] as const;
+export const NOP_EDGE_KINDS = ['nop-module-dep', 'nop-delta-override', 'nop-resource-of'] as const;
 
 export type NopEdgeKind = (typeof NOP_EDGE_KINDS)[number];
 
@@ -166,8 +162,7 @@ export function collectPathListResources(vfsRoot: string): PathListCollection {
   };
   const addEdge = (fromId: string, toId: string, edgeKind: NopEdgeKind): void => {
     const key = `${fromId}\u0000${toId}\u0000${edgeKind}`;
-    if (!edges.has(key))
-      edges.set(key, { fromId, toId, edgeKind, granularity: 'path-list' });
+    if (!edges.has(key)) edges.set(key, { fromId, toId, edgeKind, granularity: 'path-list' });
   };
 
   const stack = [vfsRoot];
@@ -232,12 +227,12 @@ export function collectPathListResources(vfsRoot: string): PathListCollection {
   for (const row of [...resources.values()].sort((a, b) => a.id.localeCompare(b.id))) {
     if (row.dslKind === 'module') continue;
     const cls = classes.get(row.id);
-    if (cls?.deltaLayer && cls.basePath && resources.has(`${RESOURCE_NODE_PREFIX}${cls.basePath}`)) {
-      addEdge(
-        row.id,
-        `${RESOURCE_NODE_PREFIX}${cls.basePath}`,
-        'nop-delta-override',
-      );
+    if (
+      cls?.deltaLayer &&
+      cls.basePath &&
+      resources.has(`${RESOURCE_NODE_PREFIX}${cls.basePath}`)
+    ) {
+      addEdge(row.id, `${RESOURCE_NODE_PREFIX}${cls.basePath}`, 'nop-delta-override');
     }
     const moduleId = moduleIdOf(row);
     if (moduleId) addEdge(ensureModule(moduleId).id, row.id, 'nop-resource-of');

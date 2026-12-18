@@ -11,18 +11,30 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { KnowledgeObjectStore, type KnowledgeObject, type ObjectAnchor } from '../src/knowledge-objects.ts';
+import {
+  KnowledgeObjectStore,
+  type KnowledgeObject,
+  type ObjectAnchor,
+} from '../src/knowledge-objects.ts';
 import { ABSENT_RESOLVER_REASON, type NopCodeResolver } from '../src/codeAnchor.ts';
-import { TRACEABILITY_GAP_KINDS, traceabilityChain, writeEvidenceBackedLink } from '../src/traceability.ts';
+import {
+  TRACEABILITY_GAP_KINDS,
+  traceabilityChain,
+  writeEvidenceBackedLink,
+} from '../src/traceability.ts';
 
 function fixtureStore(t: any): KnowledgeObjectStore {
   const root = mkdtempSync(path.join(tmpdir(), 'kqs-trace-'));
-  t.after(() => { rmSync(root, { recursive: true, force: true }); });
+  t.after(() => {
+    rmSync(root, { recursive: true, force: true });
+  });
   const store = new KnowledgeObjectStore(
     path.join(root, '_state', 'ko.sqlite'),
     path.join(root, '_state', 'blobs'),
   );
-  t.after(() => { store.close(); });
+  t.after(() => {
+    store.close();
+  });
   return store;
 }
 
@@ -71,10 +83,17 @@ const stubResolver: NopCodeResolver = {
   },
 };
 
-const CODE_ANCHOR: ObjectAnchor = { kind: 'code-symbol', ref: 'nop-code:svc:order', confidence: 'heuristic' };
+const CODE_ANCHOR: ObjectAnchor = {
+  kind: 'code-symbol',
+  ref: 'nop-code:svc:order',
+  confidence: 'heuristic',
+};
 
 void test('gap taxonomy is the closed four-kind union', () => {
-  assert.deepEqual([...TRACEABILITY_GAP_KINDS], ['unimplemented', 'untested', 'unresolved-link', 'degraded-anchor']);
+  assert.deepEqual(
+    [...TRACEABILITY_GAP_KINDS],
+    ['unimplemented', 'untested', 'unresolved-link', 'degraded-anchor'],
+  );
 });
 
 void test('full chain with a seam stub derives coverage implemented+verified, matched only via the live seam', async (t) => {
@@ -86,7 +105,11 @@ void test('full chain with a seam stub derives coverage implemented+verified, ma
     anchors: [{ ...CODE_ANCHOR, graphFingerprint: STUB_FINGERPRINT }],
     links: [{ type: 'implements', to: 'nop-code:svc:order' }],
   });
-  seed(store, { type: 'test-result', title: 'TR1 order tests', links: [{ type: 'verifies', to: req.id }] });
+  seed(store, {
+    type: 'test-result',
+    title: 'TR1 order tests',
+    links: [{ type: 'verifies', to: req.id }],
+  });
   const result = await traceabilityChain(store, req.id, { resolver: stubResolver });
   assert.equal(result.coverage.implemented, true);
   assert.equal(result.coverage.verified, true);
@@ -132,10 +155,11 @@ void test('missing test leg yields the untested gap with zero errors thrown', as
   const result = await traceabilityChain(store, req.id);
   assert.equal(result.coverage.verified, false);
   assert.equal(result.coverage.implemented, true);
-  assert.deepEqual(
-    result.gaps.map((g) => g.kind).sort(),
-    ['degraded-anchor', 'degraded-anchor', 'untested'],
-  );
+  assert.deepEqual(result.gaps.map((g) => g.kind).sort(), [
+    'degraded-anchor',
+    'degraded-anchor',
+    'untested',
+  ]);
   const untested = result.gaps.find((g) => g.kind === 'untested')!;
   assert.equal(untested.leg, 'verifies');
   assert.equal(untested.expectedTarget, 'test-result-object');
@@ -145,7 +169,11 @@ void test('missing test leg yields the untested gap with zero errors thrown', as
 void test('missing implements leg yields the unimplemented gap', async (t) => {
   const store = fixtureStore(t);
   const req = seed(store, { type: 'requirement', title: 'R4 unimplemented' });
-  seed(store, { type: 'test-result', title: 'TR4 verifies R4', links: [{ type: 'verifies', to: req.id }] });
+  seed(store, {
+    type: 'test-result',
+    title: 'TR4 verifies R4',
+    links: [{ type: 'verifies', to: req.id }],
+  });
   const result = await traceabilityChain(store, req.id);
   assert.equal(result.coverage.implemented, false);
   assert.equal(result.coverage.verified, true);
@@ -185,10 +213,7 @@ void test('unrelated link types are ignored by the chain, not misclassified', as
   });
   const result = await traceabilityChain(store, req.id);
   assert.deepEqual(result.chain, []);
-  assert.deepEqual(
-    result.gaps.map((g) => g.kind).sort(),
-    ['unimplemented', 'untested'],
-  );
+  assert.deepEqual(result.gaps.map((g) => g.kind).sort(), ['unimplemented', 'untested']);
 });
 
 void test('derived-from legs from design/plan objects appear in the chain', async (t) => {
@@ -219,14 +244,24 @@ void test('evidence-backed links round-trip through the blob store and dedupe', 
   const store = fixtureStore(t);
   const target = seed(store, { type: 'design', title: 'D8 evidence target' });
   const req = seed(store, { type: 'requirement', title: 'R8 evidence source' });
-  const first = writeEvidenceBackedLink(store, req.id, { type: 'derived-from', to: target.id }, 'evidence: plan §2');
+  const first = writeEvidenceBackedLink(
+    store,
+    req.id,
+    { type: 'derived-from', to: target.id },
+    'evidence: plan §2',
+  );
   assert.equal(first.link.resolved, true);
   assert.equal(first.link.evidence, first.evidence.hash);
   assert.equal(store.blobs.getText(first.evidence.hash), 'evidence: plan §2');
   const stored = store.get(req.id)!;
   assert.equal(stored.links.find((l) => l.type === 'derived-from')!.evidence, first.evidence.hash);
   // identical evidence content → same hash, addLink no-op
-  const second = writeEvidenceBackedLink(store, req.id, { type: 'derived-from', to: target.id }, 'evidence: plan §2');
+  const second = writeEvidenceBackedLink(
+    store,
+    req.id,
+    { type: 'derived-from', to: target.id },
+    'evidence: plan §2',
+  );
   assert.equal(second.evidence.hash, first.evidence.hash);
   assert.equal(second.evidence.created, false);
   assert.equal(second.created, false);
@@ -243,7 +278,11 @@ void test('chain query over mixed WI2-shaped fixtures: verified, unverified, mis
     anchors: [CODE_ANCHOR],
     links: [{ type: 'implements', to: 'nop-code:svc:order' }],
   });
-  seed(store, { type: 'test-result', title: 'TR-A verifies R-A', links: [{ type: 'verifies', to: verified.id }] });
+  seed(store, {
+    type: 'test-result',
+    title: 'TR-A verifies R-A',
+    links: [{ type: 'verifies', to: verified.id }],
+  });
   // unverified requirement: implements exists, no test leg
   const unverified = seed(store, {
     type: 'requirement',
@@ -266,23 +305,20 @@ void test('chain query over mixed WI2-shaped fixtures: verified, unverified, mis
     ],
   );
   // stored-anchor leg AND implements leg both degrade in absent mode
-  assert.deepEqual(a.gaps.map((g) => g.kind), ['degraded-anchor', 'degraded-anchor']);
+  assert.deepEqual(
+    a.gaps.map((g) => g.kind),
+    ['degraded-anchor', 'degraded-anchor'],
+  );
   for (const gap of a.gaps) assert.equal(gap.reason, ABSENT_RESOLVER_REASON);
 
   const b = await traceabilityChain(store, unverified.id);
   assert.deepEqual(b.coverage, { implemented: true, verified: false });
   // implements → anchor ref absent-mode: degraded-anchor legs + untested
   // implements → link-level anchor ref (no stored anchor): one degraded leg + untested
-  assert.deepEqual(
-    b.gaps.map((g) => g.kind).sort(),
-    ['degraded-anchor', 'untested'],
-  );
+  assert.deepEqual(b.gaps.map((g) => g.kind).sort(), ['degraded-anchor', 'untested']);
 
   const c = await traceabilityChain(store, bare.id);
   assert.deepEqual(c.coverage, { implemented: false, verified: false });
-  assert.deepEqual(
-    c.gaps.map((g) => g.kind).sort(),
-    ['unimplemented', 'untested'],
-  );
+  assert.deepEqual(c.gaps.map((g) => g.kind).sort(), ['unimplemented', 'untested']);
   assert.equal(c.chain.length, 0);
 });

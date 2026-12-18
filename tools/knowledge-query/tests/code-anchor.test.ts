@@ -45,7 +45,12 @@ const stubResolver = (hit: boolean, fingerprint = 'f'.repeat(64)): NopCodeResolv
   lookupSymbol: () =>
     Promise.resolve(
       hit
-        ? { found: true, symbolId: 'nop.NabcService.findPage', path: 'biz/NabcService.findPage', graphFingerprint: fingerprint }
+        ? {
+            found: true,
+            symbolId: 'nop.NabcService.findPage',
+            path: 'biz/NabcService.findPage',
+            graphFingerprint: fingerprint,
+          }
         : { found: false },
     ),
 });
@@ -79,9 +84,17 @@ void test('injected seam (ONLY at the boundary): fingerprint match -> matched/ex
   const store = fixtureStore(t);
   const fp = 'c'.repeat(64);
   const id = putKo(store, [
-    { kind: 'code-symbol', ref: 'nop-code:nop.NabcService.findPage', graphFingerprint: fp, confidence: 'exact' },
+    {
+      kind: 'code-symbol',
+      ref: 'nop-code:nop.NabcService.findPage',
+      graphFingerprint: fp,
+      confidence: 'exact',
+    },
   ]);
-  const result = await resolveObjectAnchors(id, { objectStore: store, resolver: stubResolver(true, fp) });
+  const result = await resolveObjectAnchors(id, {
+    objectStore: store,
+    resolver: stubResolver(true, fp),
+  });
   const r = result.resolutions[0];
   assert.equal(r.status, 'matched');
   assert.equal(r.fingerprintState, 'matched');
@@ -94,9 +107,17 @@ void test('injected seam (ONLY at the boundary): fingerprint match -> matched/ex
 void test('injected seam: fingerprint mismatch -> stale, surfaced honestly', async (t) => {
   const store = fixtureStore(t);
   const id = putKo(store, [
-    { kind: 'code-symbol', ref: 'nop-code:nop.NabcService.findPage', graphFingerprint: 'a'.repeat(64), confidence: 'exact' },
+    {
+      kind: 'code-symbol',
+      ref: 'nop-code:nop.NabcService.findPage',
+      graphFingerprint: 'a'.repeat(64),
+      confidence: 'exact',
+    },
   ]);
-  const result = await resolveObjectAnchors(id, { objectStore: store, resolver: stubResolver(true, 'b'.repeat(64)) });
+  const result = await resolveObjectAnchors(id, {
+    objectStore: store,
+    resolver: stubResolver(true, 'b'.repeat(64)),
+  });
   const r = result.resolutions[0];
   assert.equal(r.status, 'stale');
   assert.equal(r.fingerprintState, 'stale');
@@ -109,7 +130,10 @@ void test('live-seam miss and unknown ko surface through the unresolved channel'
   const id = putKo(store, [
     { kind: 'code-symbol', ref: 'nop-code:nop.Missing.symbol', confidence: 'exact' },
   ]);
-  const miss = await resolveObjectAnchors(id, { objectStore: store, resolver: stubResolver(false) });
+  const miss = await resolveObjectAnchors(id, {
+    objectStore: store,
+    resolver: stubResolver(false),
+  });
   assert.equal(miss.resolutions[0].status, 'unresolved');
   assert.match(miss.unresolved[0].reason, /symbol not found/);
   assert.equal(miss.unresolved[0].status, 'unresolved');
@@ -121,8 +145,13 @@ void test('live-seam miss and unknown ko surface through the unresolved channel'
 
 void test('vfs anchors stay outside the seam and are reported unresolved, behavior unchanged', async (t) => {
   const store = fixtureStore(t);
-  const id = putKo(store, [{ kind: 'resource-path', ref: 'vfs:/a/b/view.xml', confidence: 'heuristic' }]);
-  const result = await resolveObjectAnchors(id, { objectStore: store, resolver: stubResolver(true) });
+  const id = putKo(store, [
+    { kind: 'resource-path', ref: 'vfs:/a/b/view.xml', confidence: 'heuristic' },
+  ]);
+  const result = await resolveObjectAnchors(id, {
+    objectStore: store,
+    resolver: stubResolver(true),
+  });
   const r = result.resolutions[0];
   assert.equal(r.status, 'unresolved');
   assert.match(r.reason, /outside the nop-code GraphQL seam/);
@@ -131,7 +160,10 @@ void test('vfs anchors stay outside the seam and are reported unresolved, behavi
 
 void test('no object store configured: honest unresolved, never a fake result', async () => {
   const result = await resolveObjectAnchors(`ko_${'1'.repeat(32)}`, {});
-  assert.equal(result.unresolved[0].reason, 'no knowledge-object store configured for anchor resolution');
+  assert.equal(
+    result.unresolved[0].reason,
+    'no knowledge-object store configured for anchor resolution',
+  );
   assert.equal(result.fingerprintState, 'absent');
 });
 

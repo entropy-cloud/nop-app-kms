@@ -21,7 +21,9 @@ import {
 
 function tmpDir(t: any, prefix: string): string {
   const dir = mkdtempSync(path.join(tmpdir(), prefix));
-  t.after(() => { rmSync(dir, { recursive: true, force: true }); });
+  t.after(() => {
+    rmSync(dir, { recursive: true, force: true });
+  });
   return dir;
 }
 
@@ -35,7 +37,9 @@ function fixtureRepo(t: any): FixtureRepo {
   const root = tmpDir(t, 'kqs-prod-');
   const dbPath = path.join(root, '_state', 'ko.sqlite');
   const store = new KnowledgeObjectStore(dbPath, path.join(root, '_state', 'blobs'));
-  t.after(() => { store.close(); });
+  t.after(() => {
+    store.close();
+  });
   return { root, store, dbPath };
 }
 
@@ -125,9 +129,7 @@ void test('capture mints all four families with correct types, titles, provenanc
 
   // provenance: real path, sha256 of file bytes, shared capturedAt, producer prefix
   const roadmapFile = path.join(root, 'docs', 'roadmaps', 'demo-roadmap.md');
-  const wi2Obj = store
-    .list({ type: 'workitem' })
-    .find((o) => o.title.startsWith('WI2'))!;
+  const wi2Obj = store.list({ type: 'workitem' }).find((o) => o.title.startsWith('WI2'))!;
   assert.equal(wi2Obj.provenance.sourcePath, 'docs/roadmaps/demo-roadmap.md');
   assert.equal(wi2Obj.provenance.contentHash, sha256Hex('- [ ] WI2 Not yet done (deps: WI1)'));
   assert.equal(wi2Obj.provenance.capturedAt, CAPTURED_AT);
@@ -152,10 +154,7 @@ void test('re-capture over identical fixtures mints zero and deduped comes from 
   assert.equal(second.deduped, first.minted);
   assert.ok(second.objects.every((o) => !o.created));
   // ids identical across runs
-  assert.deepEqual(
-    second.objects.map((o) => o.id).sort(),
-    first.objects.map((o) => o.id).sort(),
-  );
+  assert.deepEqual(second.objects.map((o) => o.id).sort(), first.objects.map((o) => o.id).sort());
   // observable at the write path: putting the same artifact again returns created=false
   const again = store.put({
     type: 'decision',
@@ -222,7 +221,10 @@ void test('malformed frontmatter is a rejected capture, not a silent fallback', 
   const { root, store } = fixtureRepo(t);
   const planDir = path.join(root, 'docs', 'plans', 'bad');
   mkdirSync(planDir, { recursive: true });
-  writeFileSync(path.join(planDir, '2026-01-01-bad-plan.md'), '---\nstatus: active\nno closing fence\n');
+  writeFileSync(
+    path.join(planDir, '2026-01-01-bad-plan.md'),
+    '---\nstatus: active\nno closing fence\n',
+  );
   assert.throws(
     () => captureBatch('plans', { store, repoRoot: root, capturedAt: CAPTURED_AT }),
     /malformed frontmatter/,
@@ -263,7 +265,11 @@ void test('WI7 enrichment: minted plan/workitem objects carry exactly one vfs: r
   assert.equal(env.minted, 8);
   const plan = store.list({ type: 'plan' })[0];
   assert.deepEqual(plan.anchors, [
-    { kind: 'resource-path', ref: 'vfs:docs/plans/demo/2026-01-01-demo-plan.md', confidence: 'heuristic' },
+    {
+      kind: 'resource-path',
+      ref: 'vfs:docs/plans/demo/2026-01-01-demo-plan.md',
+      confidence: 'heuristic',
+    },
   ]);
   for (const wi of store.list({ type: 'workitem' })) {
     assert.deepEqual(wi.anchors, [
@@ -285,10 +291,7 @@ void test('WI7 enrichment regression gate: re-capture preserves dedup identity, 
   // identity untouched: canonicalIdentity excludes anchors — same ids, zero minted
   assert.equal(second.minted, 0);
   assert.equal(second.deduped, first.minted);
-  assert.deepEqual(
-    second.objects.map((o) => o.id).sort(),
-    first.objects.map((o) => o.id).sort(),
-  );
+  assert.deepEqual(second.objects.map((o) => o.id).sort(), first.objects.map((o) => o.id).sort());
   const planAfter = store.list({ type: 'plan' })[0];
   assert.equal(planAfter.id, planBefore.id);
   assert.equal(planAfter.anchors.length, 1); // exactly one, not duplicated
@@ -321,6 +324,10 @@ void test('WI7 enrichment: pre-enrichment stored rows gain anchors via addAnchor
   const enriched = store.list({ type: 'plan' })[0];
   assert.equal(enriched.id, seeded.object.id);
   assert.deepEqual(enriched.anchors, [
-    { kind: 'resource-path', ref: 'vfs:docs/plans/demo/2026-01-01-demo-plan.md', confidence: 'heuristic' },
+    {
+      kind: 'resource-path',
+      ref: 'vfs:docs/plans/demo/2026-01-01-demo-plan.md',
+      confidence: 'heuristic',
+    },
   ]);
 });

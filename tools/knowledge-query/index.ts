@@ -332,8 +332,8 @@ export async function main(argv: string[] = process.argv.slice(2)) {
             : null;
           if (region || effective) {
             for (const c of chunks) {
-              (c).region = region;
-              (c).effective = effective;
+              c.region = region;
+              c.effective = effective;
             }
           }
         } catch {

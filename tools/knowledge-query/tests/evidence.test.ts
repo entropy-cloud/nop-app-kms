@@ -48,12 +48,14 @@ function fixture(t: any): string {
 }
 
 function expectResolved(resolution: EvidenceResolution) {
-  if (resolution.status !== 'resolved') assert.fail(`expected resolved, got ${JSON.stringify(resolution)}`);
+  if (resolution.status !== 'resolved')
+    assert.fail(`expected resolved, got ${JSON.stringify(resolution)}`);
   return resolution;
 }
 
 function expectUnresolved(resolution: EvidenceResolution) {
-  if (resolution.status !== 'unresolved') assert.fail(`expected unresolved, got ${JSON.stringify(resolution)}`);
+  if (resolution.status !== 'unresolved')
+    assert.fail(`expected unresolved, got ${JSON.stringify(resolution)}`);
   return resolution;
 }
 
@@ -102,7 +104,9 @@ void test('parseEvidenceUri: rejects malformed or unsafe nop-code refs', () => {
 });
 
 void test('resolveEvidenceUri: nop-code resolves honestly unresolved while the external resolver is absent', () => {
-  const out = expectUnresolved(resolveEvidenceUri('nop-code:nop.NabcService.findPage', '/tmp/nonexistent-corpus'));
+  const out = expectUnresolved(
+    resolveEvidenceUri('nop-code:nop.NabcService.findPage', '/tmp/nonexistent-corpus'),
+  );
   assert.match(out.reason, /nop-code resolver absent/);
   assert.match(out.reason, /nop\.NabcService\.findPage/);
   assert.equal('text' in out, false, 'no fabricated resolution');
@@ -166,7 +170,9 @@ void test('resolveEvidenceUri: without a textHash it still returns the body-deri
   assert.equal(resolved.textHash, BODY13_HASH);
   assert.equal(resolved.verified, false);
   // 0-indexed, inclusive start: the raw leading newline is not trimmed away.
-  const rawStart = expectResolved(resolveEvidenceUri('analyzed://org-b/fee-doc/pdf-page-13#chars=0-1', root));
+  const rawStart = expectResolved(
+    resolveEvidenceUri('analyzed://org-b/fee-doc/pdf-page-13#chars=0-1', root),
+  );
   assert.equal(rawStart.text, '\n');
   assert.equal(rawStart.verified, false);
 });
@@ -191,7 +197,9 @@ void test('resolveEvidenceUri: a wrong textHash is unresolved', (t) => {
 
 void test('resolveEvidenceUri: missing file, missing anchor, and out-of-range offsets are unresolved', (t) => {
   const root = fixture(t);
-  const missingFile = expectUnresolved(resolveEvidenceUri('analyzed://org-b/no-doc/pdf-page-13#chars=0-1', root));
+  const missingFile = expectUnresolved(
+    resolveEvidenceUri('analyzed://org-b/no-doc/pdf-page-13#chars=0-1', root),
+  );
   assert.match(missingFile.reason, /full\.md/);
 
   const missingAnchor = expectUnresolved(
@@ -208,7 +216,13 @@ void test('resolveEvidenceUri: missing file, missing anchor, and out-of-range of
 
 void test('resolveEvidenceUri: encoded traversal and resolved-path escape are unresolved', (t) => {
   const root = fixture(t);
-  for (const target of ['..%2f..%2fetc', '%2e%2e', 'org-b%2Ffee-doc', 'org-b%5cfee-doc', '%252e%252e']) {
+  for (const target of [
+    '..%2f..%2fetc',
+    '%2e%2e',
+    'org-b%2Ffee-doc',
+    'org-b%5cfee-doc',
+    '%252e%252e',
+  ]) {
     const uri = `analyzed://${target}/pdf-page-13#chars=0-1`;
     const bad = expectUnresolved(resolveEvidenceUri(uri, root));
     assert.match(bad.reason, /invalid evidence URI/, uri);
@@ -220,7 +234,9 @@ void test('resolveEvidenceUri: encoded traversal and resolved-path escape are un
 
 void test('resolveEvidenceUri: never falls back to a neighboring page or target', (t) => {
   const root = fixture(t);
-  const bad = expectUnresolved(resolveEvidenceUri('analyzed://org-b/fee-doc/pdf-page-99#chars=0-1', root));
+  const bad = expectUnresolved(
+    resolveEvidenceUri('analyzed://org-b/fee-doc/pdf-page-99#chars=0-1', root),
+  );
   assert.equal(bad.status, 'unresolved');
   assert.equal('text' in bad, false);
 });
@@ -232,6 +248,10 @@ void test('matchEvidence: pinned quote-fidelity corpus modes', () => {
   );
   for (const c of QUOTE_FIDELITY_CORPUS) {
     assert.equal(matchEvidence(c.quote, c.evidenceText).mode, c.mode, c.id);
-    assert.deepEqual(matchEvidence(c.quote, c.evidenceText), matchQuote(c.quote, c.evidenceText), c.id);
+    assert.deepEqual(
+      matchEvidence(c.quote, c.evidenceText),
+      matchQuote(c.quote, c.evidenceText),
+      c.id,
+    );
   }
 });

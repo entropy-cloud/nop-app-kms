@@ -28,7 +28,9 @@ const PAGE = 13;
 
 function corpus(t: any, body: string): { root: string; docDir: string } {
   const root = mkdtempSync(path.join(tmpdir(), 'kqs-claims-'));
-  t.after(() => { rmSync(root, { recursive: true, force: true }); });
+  t.after(() => {
+    rmSync(root, { recursive: true, force: true });
+  });
   const docDir = path.join(root, ...TARGET.split('/'));
   mkdirSync(path.join(docDir, 'conversion'), { recursive: true });
   writeFileSync(
@@ -90,7 +92,8 @@ void test('locateBeforeWrite: corpus exact and normalized-only quotes are confir
 
 void test('locateBeforeWrite: fuzzy-only and number-guard failures are workitems, never confirmed', (t) => {
   const fuzzy = caseById('fuzzy-accepted');
-  const body = 'Regional rates are published per program tier; the consumer rate is 0.50 % for domestic transactions.';
+  const body =
+    'Regional rates are published per program tier; the consumer rate is 0.50 % for domestic transactions.';
   const { root } = corpus(t, body);
   const verdict = locateBeforeWrite(claim(body, fuzzy.quote), root);
   assert.equal(verdict.decision, 'workitem');
@@ -106,7 +109,10 @@ void test('locateBeforeWrite: fuzzy-only and number-guard failures are workitems
     root,
   );
   assert.deepEqual(linted.accepted, []);
-  assert.deepEqual(linted.workitems.map((w) => w.kind), ['fuzzy-only-match', 'numeric-guard']);
+  assert.deepEqual(
+    linted.workitems.map((w) => w.kind),
+    ['fuzzy-only-match', 'numeric-guard'],
+  );
 });
 
 void test('summary-sourced claims are rejected: summary.md, *-summary*, sidecar summary, state summary-md', (t) => {
@@ -129,14 +135,20 @@ void test('summary-sourced claims are rejected: summary.md, *-summary*, sidecar 
     assert.equal(verdict.kind, 'summary-source', source);
     const linted = lintClaims([item], root);
     assert.deepEqual(linted.accepted, [], source);
-    assert.deepEqual(linted.workitems.map((w) => w.kind), ['summary-source'], source);
+    assert.deepEqual(
+      linted.workitems.map((w) => w.kind),
+      ['summary-source'],
+      source,
+    );
   }
   assert.equal(isSummarySource(`${TARGET}/split/chapters/001-fee.md`), false);
 });
 
 void test('loadClaims: missing file is empty; duplicate keys fail fast; labelScore is derived', (t) => {
   const root = mkdtempSync(path.join(tmpdir(), 'kqs-claims-load-'));
-  t.after(() => { rmSync(root, { recursive: true, force: true }); });
+  t.after(() => {
+    rmSync(root, { recursive: true, force: true });
+  });
   assert.deepEqual(loadClaims(root), []);
 
   const body = 'assessed per transaction on the provider side';
@@ -147,7 +159,10 @@ void test('loadClaims: missing file is empty; duplicate keys fail fast; labelSco
   assert.equal(loaded[0].labelScore, LABEL_SCORES.EXTRACTED);
   assert.deepEqual(loaded[0].evidence, record.evidence);
 
-  for (const [field, value] of [['claimKey', 'sync-window'], ['id', 'c-1']] as const) {
+  for (const [field, value] of [
+    ['claimKey', 'sync-window'],
+    ['id', 'c-1'],
+  ] as const) {
     // Give the second record a different claimKey when testing duplicate ids, so the
     // key check cannot fire first.
     const duplicate = { ...record, claimKey: 'other-key', [field]: value };
@@ -155,7 +170,10 @@ void test('loadClaims: missing file is empty; duplicate keys fail fast; labelSco
       path.join(root, 'claims.yaml'),
       JSON.stringify({ claims: [record, duplicate] }, null, 2),
     );
-    assert.throws(() => loadClaims(root), new RegExp(`duplicate claim ${field === 'id' ? 'id' : 'key'}`));
+    assert.throws(
+      () => loadClaims(root),
+      new RegExp(`duplicate claim ${field === 'id' ? 'id' : 'key'}`),
+    );
   }
 });
 
@@ -164,14 +182,23 @@ void test('lintClaims: mechanical tier blocks; judgment tier records non-blockin
   const { root } = corpus(t, body);
   const exact = claim(body, 'rate is 0.50 %');
   const badStatus = claim(body, 'rate is 0.50 %', {
-    id: 'c-2', claimKey: 'bad-status', status: 'approved' as any,
+    id: 'c-2',
+    claimKey: 'bad-status',
+    status: 'approved' as any,
   });
   const badLabel = claim(body, 'rate is 0.50 %', {
-    id: 'c-3', claimKey: 'bad-label', label: 'GUESSED' as any,
+    id: 'c-3',
+    claimKey: 'bad-label',
+    label: 'GUESSED' as any,
   });
-  const noEvidence = claim(body, 'rate is 0.50 %', { id: 'c-4', claimKey: 'no-evidence', evidence: [] });
+  const noEvidence = claim(body, 'rate is 0.50 %', {
+    id: 'c-4',
+    claimKey: 'no-evidence',
+    evidence: [],
+  });
   const unresolved = claim(body, 'rate is 0.50 %', {
-    id: 'c-5', claimKey: 'unresolved',
+    id: 'c-5',
+    claimKey: 'unresolved',
     evidence: [{ uri: 'analyzed://org-b/fee-doc/pdf-page-99#chars=0-1', quote: 'rate is 0.50 %' }],
   });
   const judged = claim(body, 'rate is 0.50 %', {
@@ -186,16 +213,22 @@ void test('lintClaims: mechanical tier blocks; judgment tier records non-blockin
     ],
   });
   const result = lintClaims([badStatus, badLabel, noEvidence, unresolved, judged], root);
-  assert.deepEqual(result.accepted.map((c) => c.claimKey), ['judged']);
-  assert.deepEqual(result.workitems.map((w) => `${w.key}:${w.kind}`), [
-    'bad-status:unknown-status',
-    'bad-label:unknown-label',
-    'no-evidence:missing-evidence',
-    'unresolved:unresolved-uri',
-    'judged:conflicting-evidence',
-    'judged:ambiguous-statement',
-    'judged:inferred-normative',
-  ]);
+  assert.deepEqual(
+    result.accepted.map((c) => c.claimKey),
+    ['judged'],
+  );
+  assert.deepEqual(
+    result.workitems.map((w) => `${w.key}:${w.kind}`),
+    [
+      'bad-status:unknown-status',
+      'bad-label:unknown-label',
+      'no-evidence:missing-evidence',
+      'unresolved:unresolved-uri',
+      'judged:conflicting-evidence',
+      'judged:ambiguous-statement',
+      'judged:inferred-normative',
+    ],
+  );
 
   // Re-running is stable, and every accepted claim passes the gate again.
   const again = lintClaims([badStatus, badLabel, noEvidence, unresolved, judged], root);
@@ -217,15 +250,25 @@ void test('chunkDoc: claim chunks appear only with the opt-in; non-claim chunks 
   );
   writeFileSync(
     path.join(docDir, 'claims.yaml'),
-    JSON.stringify({ claims: [claim(body, 'assessed per transaction on the provider side')] }, null, 2),
+    JSON.stringify(
+      { claims: [claim(body, 'assessed per transaction on the provider side')] },
+      null,
+      2,
+    ),
   );
 
   const plain = await chunkDoc(docDir, { target: TARGET, docClass: null, corpusRoot: root });
   const opted = await chunkDoc(docDir, {
-    target: TARGET, docClass: null, corpusRoot: root, claims: true,
+    target: TARGET,
+    docClass: null,
+    corpusRoot: root,
+    claims: true,
   });
   assert.ok(CHUNK_KINDS.includes('claim'));
-  assert.equal(plain.chunks.some((c) => c.kind === 'claim'), false);
+  assert.equal(
+    plain.chunks.some((c) => c.kind === 'claim'),
+    false,
+  );
   assert.deepEqual(
     opted.chunks.filter((c) => c.kind !== 'claim'),
     plain.chunks,
@@ -279,12 +322,24 @@ void test('chunkDoc: wiki chunks appear only with the opt-in; published pages ca
   );
 
   const skips: Array<{ file: string; reason: string }> = [];
-  const plain = await chunkDoc(docDir, { target: TARGET, docClass: null, corpusRoot: root, onChapterSkip: (s) => skips.push(s) });
+  const plain = await chunkDoc(docDir, {
+    target: TARGET,
+    docClass: null,
+    corpusRoot: root,
+    onChapterSkip: (s) => skips.push(s),
+  });
   const opted = await chunkDoc(docDir, {
-    target: TARGET, docClass: null, corpusRoot: root, wiki: true, onChapterSkip: (s) => skips.push(s),
+    target: TARGET,
+    docClass: null,
+    corpusRoot: root,
+    wiki: true,
+    onChapterSkip: (s) => skips.push(s),
   });
   assert.ok(CHUNK_KINDS.includes('wiki'));
-  assert.equal(plain.chunks.some((c) => c.kind === 'wiki'), false);
+  assert.equal(
+    plain.chunks.some((c) => c.kind === 'wiki'),
+    false,
+  );
   assert.deepEqual(
     opted.chunks.filter((c) => c.kind !== 'wiki'),
     plain.chunks,
@@ -303,7 +358,10 @@ void test('chunkDoc: wiki chunks appear only with the opt-in; published pages ca
   assert.equal(chunk.publishRunId, 'run-wiki-1');
   assert.match(chunk.text, /Published narrative\./);
   assert.ok(skips.some((s) => /no resolvable evidence anchor/.test(s.reason)));
-  assert.ok(skips.some((s) => /escapes pages/.test(s.reason)), 'quarantined drafts never enter the index');
+  assert.ok(
+    skips.some((s) => /escapes pages/.test(s.reason)),
+    'quarantined drafts never enter the index',
+  );
 });
 
 async function rpc(base: string, op: string, payload: any, token?: string) {
@@ -315,12 +373,14 @@ async function rpc(base: string, op: string, payload: any, token?: string) {
     },
     body: JSON.stringify(payload),
   });
-  return { status: r.status, body: (await r.json()) };
+  return { status: r.status, body: await r.json() };
 }
 
 void test('__claims projects with @selection and is library-scoped with the search scope', async (t) => {
   const root = mkdtempSync(path.join(tmpdir(), 'kqs-claims-rpc-'));
-  t.after(() => { rmSync(root, { recursive: true, force: true }); });
+  t.after(() => {
+    rmSync(root, { recursive: true, force: true });
+  });
   const configPath = path.join(root, 'config.yaml');
   const registryPath = path.join(root, 'libraries.yaml');
   writeFileSync(
@@ -373,21 +433,39 @@ void test('__claims projects with @selection and is library-scoped with the sear
     mkdirSync(path.join(root, `${lib}-corpus`), { recursive: true });
     writeFileSync(
       path.join(root, `${lib}-corpus`, 'claims.yaml'),
-      JSON.stringify({
-        claims: [
-          {
-            id: `${lib}-1`, claimKey: `${lib}-key`, statement: `${lib} claim`,
-            evidence: [{ uri: `analyzed://${lib}-doc/pdf-page-3#chars=1-4`, quote: 'verb', textHash: 'a'.repeat(64) }],
-            status: 'proposed', label: 'EXTRACTED', source: `${lib}-doc/chapter.md`, compileKey: `${lib}-cp`,
-          },
-        ],
-      }, null, 2),
+      JSON.stringify(
+        {
+          claims: [
+            {
+              id: `${lib}-1`,
+              claimKey: `${lib}-key`,
+              statement: `${lib} claim`,
+              evidence: [
+                {
+                  uri: `analyzed://${lib}-doc/pdf-page-3#chars=1-4`,
+                  quote: 'verb',
+                  textHash: 'a'.repeat(64),
+                },
+              ],
+              status: 'proposed',
+              label: 'EXTRACTED',
+              source: `${lib}-doc/chapter.md`,
+              compileKey: `${lib}-cp`,
+            },
+          ],
+        },
+        null,
+        2,
+      ),
     );
   }
   const config = await loadConfig({ userConfig: configPath });
   config.server.port = 0;
   const state = await ServiceState.open({
-    config, root, indexRoot: path.join(root, 'index-data'), log: () => {},
+    config,
+    root,
+    indexRoot: path.join(root, 'index-data'),
+    log: () => {},
   });
   const server = await startHttpServer(state, { port: 0 });
   t.after(() => {
@@ -395,113 +473,163 @@ void test('__claims projects with @selection and is library-scoped with the sear
     state.close();
   });
   const base = `http://127.0.0.1:${(server.address() as any).port}`;
-  const selection = 'library,claims{id,claimKey,statement,evidence,status,label,source,compileKey},total';
+  const selection =
+    'library,claims{id,claimKey,statement,evidence,status,label,source,compileKey},total';
 
-  const alpha = await rpc(base, 'KnowledgeQueryApi__claims', {
-    library: 'alpha', '@selection': selection,
-  }, 'claims-search');
+  const alpha = await rpc(
+    base,
+    'KnowledgeQueryApi__claims',
+    {
+      library: 'alpha',
+      '@selection': selection,
+    },
+    'claims-search',
+  );
   assert.equal(alpha.status, 200);
   assert.equal(alpha.body.status, 0);
   assert.deepEqual(Object.keys(alpha.body.data).sort(), ['claims', 'library', 'total']);
   assert.equal(alpha.body.data.library, 'alpha');
   assert.equal(alpha.body.data.total, 1);
-  assert.deepEqual(Object.keys(alpha.body.data.claims[0]).sort(), [
-    'claimKey', 'compileKey', 'evidence', 'id', 'label', 'source', 'statement', 'status',
-  ].sort());
+  assert.deepEqual(
+    Object.keys(alpha.body.data.claims[0]).sort(),
+    ['claimKey', 'compileKey', 'evidence', 'id', 'label', 'source', 'statement', 'status'].sort(),
+  );
   assert.deepEqual(alpha.body.data.claims[0].evidence[0], {
-    uri: 'analyzed://alpha-doc/pdf-page-3#chars=1-4', quote: 'verb', textHash: 'a'.repeat(64),
+    uri: 'analyzed://alpha-doc/pdf-page-3#chars=1-4',
+    quote: 'verb',
+    textHash: 'a'.repeat(64),
   });
 
-  const beta = await rpc(base, 'KnowledgeQueryApi__claims', {
-    library: 'beta', '@selection': selection,
-  }, 'claims-search');
+  const beta = await rpc(
+    base,
+    'KnowledgeQueryApi__claims',
+    {
+      library: 'beta',
+      '@selection': selection,
+    },
+    'claims-search',
+  );
   assert.equal(beta.body.data.library, 'beta');
   assert.equal(beta.body.data.claims[0].claimKey, 'beta-key');
 
-  const gamma = await rpc(base, 'KnowledgeQueryApi__claims', {
-    library: 'gamma', '@selection': selection,
-  }, 'claims-search');
+  const gamma = await rpc(
+    base,
+    'KnowledgeQueryApi__claims',
+    {
+      library: 'gamma',
+      '@selection': selection,
+    },
+    'claims-search',
+  );
   assert.equal(gamma.body.data.total, 0);
   assert.deepEqual(gamma.body.data.claims, []);
 
-  const denied = await rpc(base, 'KnowledgeQueryApi__claims', {
-    library: 'alpha', '@selection': 'library',
-  }, 'claims-graph');
+  const denied = await rpc(
+    base,
+    'KnowledgeQueryApi__claims',
+    {
+      library: 'alpha',
+      '@selection': 'library',
+    },
+    'claims-graph',
+  );
   assert.equal(denied.status, 403);
 
-  const badSelection = await rpc(base, 'KnowledgeQueryApi__claims', {
-    library: 'alpha', '@selection': 'claims{bogus}',
-  }, 'claims-search');
+  const badSelection = await rpc(
+    base,
+    'KnowledgeQueryApi__claims',
+    {
+      library: 'alpha',
+      '@selection': 'claims{bogus}',
+    },
+    'claims-search',
+  );
   assert.equal(badSelection.status, 400);
   assert.equal(badSelection.body.code, 'nop.err.kq.search.invalid-selection');
 
-  const unknown = await rpc(base, 'KnowledgeQueryApi__claims', {
-    library: 'not-registered',
-  }, 'claims-search');
+  const unknown = await rpc(
+    base,
+    'KnowledgeQueryApi__claims',
+    {
+      library: 'not-registered',
+    },
+    'claims-search',
+  );
   assert.equal(unknown.status, 400);
   assert.equal(unknown.body.code, 'nop.err.kq.search.invalid-parameter');
 });
 
 void test('lintClaims: every workitem has a stable kind from the declared set', () => {
-  assert.deepEqual(
-    lintClaims([], '/nonexistent'),
-    { accepted: [], workitems: [] } satisfies { accepted: ClaimRecord[]; workitems: ClaimWorkitem[] },
-  );
+  assert.deepEqual(lintClaims([], '/nonexistent'), { accepted: [], workitems: [] } satisfies {
+    accepted: ClaimRecord[];
+    workitems: ClaimWorkitem[];
+  });
 });
 
 void test('KnowledgeWikiApi ops are library-scoped, selected and use nop error codes', async (t) => {
   const root = mkdtempSync(path.join(tmpdir(), 'kqs-wiki-rpc-'));
-  t.after(() => { rmSync(root, { recursive: true, force: true }); });
+  t.after(() => {
+    rmSync(root, { recursive: true, force: true });
+  });
   const configPath = path.join(root, 'config.yaml');
   const registryPath = path.join(root, 'libraries.yaml');
-  writeFileSync(configPath, [
-    `corpus: ${root}`,
-    'index:',
-    `  root: ${path.join(root, 'index-data')}`,
-    'embedding:',
-    '  adapter: none',
-    `libraries: ${registryPath}`,
-    'server:',
-    '  auth-tokens:',
-    '    - token: wiki-search',
-    '      scopes: [search]',
-    '    - token: wiki-graph',
-    '      scopes: [graph]',
-  ].join('\n'));
-  writeFileSync(registryPath, [
-    'version: 1',
-    'defaultLibrary: alpha',
-    'libraries:',
-    '  - id: alpha',
-    '    name: Alpha',
-    '    storage: { provider: filesystem, location: alpha-corpus }',
-    '    layout: analyzed-pipeline-v1',
-    '    profile: default',
-    '    access: { default: true }',
-    '    index: { path: index-data/alpha/kb.sqlite }',
-    '  - id: beta',
-    '    name: Beta',
-    '    storage: { provider: filesystem, location: beta-corpus }',
-    '    layout: analyzed-pipeline-v1',
-    '    profile: default',
-    '    access: { default: true }',
-    '    index: { path: index-data/beta/kb.sqlite }',
-  ].join('\n'));
+  writeFileSync(
+    configPath,
+    [
+      `corpus: ${root}`,
+      'index:',
+      `  root: ${path.join(root, 'index-data')}`,
+      'embedding:',
+      '  adapter: none',
+      `libraries: ${registryPath}`,
+      'server:',
+      '  auth-tokens:',
+      '    - token: wiki-search',
+      '      scopes: [search]',
+      '    - token: wiki-graph',
+      '      scopes: [graph]',
+    ].join('\n'),
+  );
+  writeFileSync(
+    registryPath,
+    [
+      'version: 1',
+      'defaultLibrary: alpha',
+      'libraries:',
+      '  - id: alpha',
+      '    name: Alpha',
+      '    storage: { provider: filesystem, location: alpha-corpus }',
+      '    layout: analyzed-pipeline-v1',
+      '    profile: default',
+      '    access: { default: true }',
+      '    index: { path: index-data/alpha/kb.sqlite }',
+      '  - id: beta',
+      '    name: Beta',
+      '    storage: { provider: filesystem, location: beta-corpus }',
+      '    layout: analyzed-pipeline-v1',
+      '    profile: default',
+      '    access: { default: true }',
+      '    index: { path: index-data/beta/kb.sqlite }',
+    ].join('\n'),
+  );
   const corpusFor = (library: string, marker: string, key: string, kernel: string) => {
     const wikiDir = path.join(root, `${library}-corpus`, 'wiki', 'org-b', 'fee-doc');
     mkdirSync(path.join(wikiDir, 'pages'), { recursive: true });
     writeFileSync(path.join(wikiDir, 'pages', 'published.md'), `# Pub\n\n${marker}\n`);
     writeFileSync(path.join(wikiDir, 'pages', 'draft.md'), `# Draft\n\n${library}-draft-marker\n`);
-    writeFileSync(path.join(wikiDir, 'wiki-state.yaml'), [
-      'version: 1',
-      `sourceKernel: ${kernel}`,
-      `compileKey: ${key}`,
-      'pages:',
-      '  - { path: pages/published.md, trust: published }',
-      '  - { path: pages/draft.md, trust: draft }',
-      'lineage:',
-      `  - { page: pages/published.md, sourceKernel: ${kernel}, compileKey: ${key}, publishRunId: run-${library} }`,
-    ].join('\n'));
+    writeFileSync(
+      path.join(wikiDir, 'wiki-state.yaml'),
+      [
+        'version: 1',
+        `sourceKernel: ${kernel}`,
+        `compileKey: ${key}`,
+        'pages:',
+        '  - { path: pages/published.md, trust: published }',
+        '  - { path: pages/draft.md, trust: draft }',
+        'lineage:',
+        `  - { page: pages/published.md, sourceKernel: ${kernel}, compileKey: ${key}, publishRunId: run-${library} }`,
+      ].join('\n'),
+    );
   };
   corpusFor('alpha', 'alpha-published-marker', 'cp-alpha', 'sk-alpha');
   corpusFor('beta', 'beta-published-marker', 'cp-beta', 'sk-beta');
@@ -509,7 +637,10 @@ void test('KnowledgeWikiApi ops are library-scoped, selected and use nop error c
   const config = await loadConfig({ userConfig: configPath });
   config.server.port = 0;
   const state = await ServiceState.open({
-    config, root, indexRoot: path.join(root, 'index-data'), log: () => {},
+    config,
+    root,
+    indexRoot: path.join(root, 'index-data'),
+    log: () => {},
   });
   const server = await startHttpServer(state, { port: 0 });
   t.after(() => {
@@ -521,7 +652,8 @@ void test('KnowledgeWikiApi ops are library-scoped, selected and use nop error c
     rpc(base, op, payload, token);
 
   const pages = await wikiRpc('KnowledgeWikiApi__pages', {
-    library: 'alpha', '@selection': 'library,pages{key,page,text},total',
+    library: 'alpha',
+    '@selection': 'library,pages{key,page,text},total',
   });
   assert.equal(pages.status, 200);
   assert.equal(pages.body.status, 0);
@@ -531,10 +663,15 @@ void test('KnowledgeWikiApi ops are library-scoped, selected and use nop error c
   assert.deepEqual(Object.keys(pages.body.data.pages[0]).sort(), ['key', 'page', 'text']);
   assert.equal(pages.body.data.pages[0].page, 'pages/published.md');
   assert.match(pages.body.data.pages[0].text, /alpha-published-marker/);
-  assert.equal(JSON.stringify(pages.body).includes('alpha-draft-marker'), false, 'draft never leaks');
+  assert.equal(
+    JSON.stringify(pages.body).includes('alpha-draft-marker'),
+    false,
+    'draft never leaks',
+  );
 
   const badSelection = await wikiRpc('KnowledgeWikiApi__pages', {
-    library: 'alpha', '@selection': 'pages{bogus}',
+    library: 'alpha',
+    '@selection': 'pages{bogus}',
   });
   assert.equal(badSelection.status, 400);
   assert.equal(badSelection.body.code, 'nop.err.kq.search.invalid-selection');
@@ -544,14 +681,18 @@ void test('KnowledgeWikiApi ops are library-scoped, selected and use nop error c
   assert.equal(byKey.status, 200);
   assert.equal(byKey.body.data.page.key, key);
   const byPath = await wikiRpc('KnowledgeWikiApi__page', {
-    library: 'alpha', target: 'org-b/fee-doc', page: 'pages/published.md',
+    library: 'alpha',
+    target: 'org-b/fee-doc',
+    page: 'pages/published.md',
     '@selection': 'library,page{key,page}',
   });
   assert.equal(byPath.status, 200);
   assert.deepEqual(Object.keys(byPath.body.data.page).sort(), ['key', 'page']);
 
   const draft = await wikiRpc('KnowledgeWikiApi__page', {
-    library: 'alpha', target: 'org-b/fee-doc', page: 'pages/draft.md',
+    library: 'alpha',
+    target: 'org-b/fee-doc',
+    page: 'pages/draft.md',
   });
   assert.equal(draft.status, 404);
   assert.equal(draft.body.code, 'nop.err.kq.doc.not-found');
@@ -574,12 +715,20 @@ void test('KnowledgeWikiApi ops are library-scoped, selected and use nop error c
   assert.equal(beta.body.data.total, 1);
   assert.match(beta.body.data.pages[0].text, /beta-published-marker/);
   const defaultLib = await wikiRpc('KnowledgeWikiApi__pages', {});
-  assert.match(defaultLib.body.data.pages[0].text, /alpha-published-marker/, 'omitted library = default');
+  assert.match(
+    defaultLib.body.data.pages[0].text,
+    /alpha-published-marker/,
+    'omitted library = default',
+  );
   const unknown = await wikiRpc('KnowledgeWikiApi__pages', { library: 'not-registered' });
   assert.equal(unknown.status, 400);
   assert.equal(unknown.body.code, 'nop.err.kq.search.invalid-parameter');
 
-  for (const op of ['KnowledgeWikiApi__pages', 'KnowledgeWikiApi__page', 'KnowledgeWikiApi__wikiStatus']) {
+  for (const op of [
+    'KnowledgeWikiApi__pages',
+    'KnowledgeWikiApi__page',
+    'KnowledgeWikiApi__wikiStatus',
+  ]) {
     const denied = await wikiRpc(op, { library: 'alpha', key }, 'wiki-graph');
     assert.equal(denied.status, 403, `${op} requires search scope`);
     // canonical /r/ scope denial uses the nop-auth code (Nop's AuthApiErrors)

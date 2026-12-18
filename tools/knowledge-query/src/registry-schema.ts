@@ -10,7 +10,14 @@
 // NopKmsApiToken/nop_kms_api_token (design §NopKms Library Entities).
 // The DDL in registry-db.ts must mirror these definitions.
 
-import { index, integer, primaryKey, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core';
+import {
+  index,
+  integer,
+  primaryKey,
+  sqliteTable,
+  text,
+  uniqueIndex,
+} from 'drizzle-orm/sqlite-core';
 
 export const nopAuthUser = sqliteTable(
   'nop_auth_user',

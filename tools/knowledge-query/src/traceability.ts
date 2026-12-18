@@ -64,7 +64,8 @@ export const TRACEABILITY_GAP_KINDS = [
 export type TraceabilityGapKind = (typeof TRACEABILITY_GAP_KINDS)[number];
 
 /** Expected target class of a chain leg (what the missing/degraded leg should point at). */
-export type TraceabilityLegTarget = 'code-symbol-anchor' | 'ko-id' | 'test-result-object' | 'source-object';
+export type TraceabilityLegTarget =
+  'code-symbol-anchor' | 'ko-id' | 'test-result-object' | 'source-object';
 
 export interface TraceabilityGap {
   kind: TraceabilityGapKind;
@@ -108,7 +109,11 @@ export interface TraceabilityChainResult {
   fingerprintState: GraphFingerprintState;
 }
 
-const CHAIN_LINK_TYPES: ReadonlySet<TypedLinkType> = new Set(['implements', 'verifies', 'derived-from']);
+const CHAIN_LINK_TYPES: ReadonlySet<TypedLinkType> = new Set([
+  'implements',
+  'verifies',
+  'derived-from',
+]);
 
 // ---- anchor-ref composition ----------------------------------------------------
 
@@ -158,7 +163,8 @@ async function resolveAnchorRef(
     fingerprintState: 'absent',
     confidence: 'heuristic',
     symbolPath: found.path,
-    reason: 'link-level anchor ref carries no stored graphFingerprint to compare against the live graph',
+    reason:
+      'link-level anchor ref carries no stored graphFingerprint to compare against the live graph',
   };
 }
 

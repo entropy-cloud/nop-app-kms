@@ -7,11 +7,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
-import {
-  matchEvidence,
-  resolveEvidenceUri,
-  type EvidenceResolution,
-} from './evidence.ts';
+import { matchEvidence, resolveEvidenceUri, type EvidenceResolution } from './evidence.ts';
 import type { MatchMode } from './deepsearch/verify.ts';
 
 const require = createRequire(import.meta.url);
@@ -119,10 +115,10 @@ export function loadClaims(workdir: string): ClaimRecord[] {
   }
   const entries: unknown[] = Array.isArray(doc)
     ? doc
-    : doc && typeof doc === 'object' && Array.isArray((doc).claims)
-      ? (doc).claims
+    : doc && typeof doc === 'object' && Array.isArray(doc.claims)
+      ? doc.claims
       : [];
-  if (!entries.length && doc != null && !Array.isArray(doc) && (doc).claims === undefined)
+  if (!entries.length && doc != null && !Array.isArray(doc) && doc.claims === undefined)
     throw new Error(`claims file ${file} must define a claims array`);
   const keys = new Set<string>();
   const ids = new Set<string>();
@@ -205,8 +201,12 @@ export function locateBeforeWrite(claim: ClaimRecord, corpusRoot: string): Locat
     const { mode, ratio } = matchEvidence(item.quote, resolved.text);
     if (mode !== 'exact' && mode !== 'normalized') {
       const missing = missingNumbers(item.quote, resolved.text);
-      const kind: WorkitemKind = mode === 'fuzzy' ? 'fuzzy-only-match' :
-        missing.length ? 'numeric-guard' : 'non-verbatim-quote';
+      const kind: WorkitemKind =
+        mode === 'fuzzy'
+          ? 'fuzzy-only-match'
+          : missing.length
+            ? 'numeric-guard'
+            : 'non-verbatim-quote';
       const detail =
         kind === 'fuzzy-only-match'
           ? `${item.uri}: fuzzy-only match (${mode}, ratio=${ratio.toFixed(3)})`
@@ -220,8 +220,10 @@ export function locateBeforeWrite(claim: ClaimRecord, corpusRoot: string): Locat
   return { decision: 'confirmed', kind: 'ok', detail: 'all evidence located verbatim', matches };
 }
 
-const AMBIGUOUS_STATEMENT = /\b(?:may|might|maybe|possibly|probably|unclear|ambiguous|appears? to|seems? to)\b/i;
-const NORMATIVE_STATEMENT = /\b(?:must|shall|required|prohibited|compliance|policy|regulation|should)\b/i;
+const AMBIGUOUS_STATEMENT =
+  /\b(?:may|might|maybe|possibly|probably|unclear|ambiguous|appears? to|seems? to)\b/i;
+const NORMATIVE_STATEMENT =
+  /\b(?:must|shall|required|prohibited|compliance|policy|regulation|should)\b/i;
 
 function numericSequence(text: string): string {
   return (text.match(/\d+(?:\.\d+)?/g) ?? []).join('|');
@@ -243,11 +245,19 @@ export function lintClaims(
     const key = claim.claimKey || claim.id;
     let mechanicallyBlocked = false;
     if (!(CLAIM_STATUSES as readonly string[]).includes(String(claim.status))) {
-      workitems.push({ key, kind: 'unknown-status', detail: `unknown status: ${String(claim.status)}` });
+      workitems.push({
+        key,
+        kind: 'unknown-status',
+        detail: `unknown status: ${String(claim.status)}`,
+      });
       mechanicallyBlocked = true;
     }
     if (!(CLAIM_LABELS as readonly string[]).includes(String(claim.label))) {
-      workitems.push({ key, kind: 'unknown-label', detail: `unknown label: ${String(claim.label)}` });
+      workitems.push({
+        key,
+        kind: 'unknown-label',
+        detail: `unknown label: ${String(claim.label)}`,
+      });
       mechanicallyBlocked = true;
     }
 
@@ -268,7 +278,11 @@ export function lintClaims(
         detail: `evidence carries differing numbers: ${[...sequences].join(' / ')}`,
       });
     if (AMBIGUOUS_STATEMENT.test(claim.statement))
-      workitems.push({ key, kind: 'ambiguous-statement', detail: 'statement uses hedging language' });
+      workitems.push({
+        key,
+        kind: 'ambiguous-statement',
+        detail: 'statement uses hedging language',
+      });
     if (claim.label === 'INFERRED' && NORMATIVE_STATEMENT.test(claim.statement))
       workitems.push({
         key,

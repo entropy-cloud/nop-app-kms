@@ -11,10 +11,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { KnowledgeObjectStore } from '../src/knowledge-objects.ts';
 import type { LoadedGraph, GraphEdge, GraphNode } from '../src/graph.ts';
-import {
-  ABSENT_RESOLVER_REASON,
-  type NopCodeResolver,
-} from '../src/codeAnchor.ts';
+import { ABSENT_RESOLVER_REASON, type NopCodeResolver } from '../src/codeAnchor.ts';
 import {
   UNIFIED_GRAPH_ABSENT_TAG,
   unifiedGraphQuery,
@@ -78,7 +75,12 @@ const stubResolver: NopCodeResolver = {
   lookupSymbol: (ref: string) =>
     ref.endsWith('.missing')
       ? Promise.resolve({ found: false })
-      : Promise.resolve({ found: true, symbolId: ref.slice('nop-code:'.length), path: SYMBOL_PATH, graphFingerprint: LIVE_FP }),
+      : Promise.resolve({
+          found: true,
+          symbolId: ref.slice('nop-code:'.length),
+          path: SYMBOL_PATH,
+          graphFingerprint: LIVE_FP,
+        }),
 };
 
 /** every fingerprint value the envelope carries anywhere. */
@@ -102,7 +104,9 @@ function fingerprintValues(envelope: UnifiedGraphEnvelope): string[] {
 
 void test('joined end-to-end: KMS graph + stubbed code-graph side in ONE envelope with live provenance', async (t) => {
   const store = fixtureStore(t);
-  const id = putKo(store, [{ ref: 'nop-code:nop.NabcService.findPage', graphFingerprint: LIVE_FP }]);
+  const id = putKo(store, [
+    { ref: 'nop-code:nop.NabcService.findPage', graphFingerprint: LIVE_FP },
+  ]);
   const envelope = await unifiedGraphQuery({
     koId: id,
     graph: fixtureGraph(id),
@@ -146,8 +150,14 @@ void test('joined end-to-end: KMS graph + stubbed code-graph side in ONE envelop
 
 void test('absent mode is the shipped default: same query, resolver null, truthful degraded envelope', async (t) => {
   const store = fixtureStore(t);
-  const id = putKo(store, [{ ref: 'nop-code:nop.NabcService.findPage', graphFingerprint: LIVE_FP }]);
-  const envelope = await unifiedGraphQuery({ koId: id, graph: fixtureGraph(id), objectStore: store });
+  const id = putKo(store, [
+    { ref: 'nop-code:nop.NabcService.findPage', graphFingerprint: LIVE_FP },
+  ]);
+  const envelope = await unifiedGraphQuery({
+    koId: id,
+    graph: fixtureGraph(id),
+    objectStore: store,
+  });
 
   assert.equal(envelope.anchors.fingerprintState, 'absent');
   const res = envelope.anchors.resolutions[0];
@@ -162,15 +172,23 @@ void test('absent mode is the shipped default: same query, resolver null, truthf
   // NO fingerprint value anywhere — absent mode carries state and reasons, never values
   assert.deepEqual(fingerprintValues(envelope), []);
   // honest gaps channel + degradation tag, never an error
-  assert.ok(envelope.gaps.some((g) => g.kind === 'absent-resolver' && g.reason === ABSENT_RESOLVER_REASON));
+  assert.ok(
+    envelope.gaps.some((g) => g.kind === 'absent-resolver' && g.reason === ABSENT_RESOLVER_REASON),
+  );
   assert.ok(envelope.gaps.some((g) => g.kind === 'degraded-anchor'));
   assert.deepEqual(envelope.degraded, [UNIFIED_GRAPH_ABSENT_TAG]);
 });
 
 void test('invariant: stored fingerprint without a resolver yields absent provenance, never matched', async (t) => {
   const store = fixtureStore(t);
-  const id = putKo(store, [{ ref: 'nop-code:nop.NabcService.findPage', graphFingerprint: STORED_FP }]);
-  const envelope = await unifiedGraphQuery({ koId: id, graph: fixtureGraph(id), objectStore: store });
+  const id = putKo(store, [
+    { ref: 'nop-code:nop.NabcService.findPage', graphFingerprint: STORED_FP },
+  ]);
+  const envelope = await unifiedGraphQuery({
+    koId: id,
+    graph: fixtureGraph(id),
+    objectStore: store,
+  });
 
   assert.equal(envelope.anchors.fingerprintState, 'absent');
   assert.equal(envelope.fingerprintProvenance.fingerprintState, 'absent');
@@ -183,7 +201,9 @@ void test('invariant: stored fingerprint without a resolver yields absent proven
 
 void test('invariant: resolver fingerprint mismatch surfaces stale provenance with BOTH values visible', async (t) => {
   const store = fixtureStore(t);
-  const id = putKo(store, [{ ref: 'nop-code:nop.NabcService.findPage', graphFingerprint: STORED_FP }]);
+  const id = putKo(store, [
+    { ref: 'nop-code:nop.NabcService.findPage', graphFingerprint: STORED_FP },
+  ]);
   const envelope = await unifiedGraphQuery({
     koId: id,
     graph: fixtureGraph(id),
@@ -207,7 +227,11 @@ void test('invariant: resolver fingerprint mismatch surfaces stale provenance wi
 
 void test('invariant: unknown ko id and unresolvable anchors surface through the unresolved channel, never fabricated hits', async (t) => {
   const store = fixtureStore(t);
-  const missing = await unifiedGraphQuery({ koId: 'ko_does_not_exist', graph: fixtureGraph('ko_does_not_exist'), objectStore: store });
+  const missing = await unifiedGraphQuery({
+    koId: 'ko_does_not_exist',
+    graph: fixtureGraph('ko_does_not_exist'),
+    objectStore: store,
+  });
   assert.equal(missing.anchors.fingerprintState, 'absent');
   assert.deepEqual(missing.anchors.resolutions, []);
   assert.equal(missing.anchors.unresolved.length, 1);
@@ -215,8 +239,15 @@ void test('invariant: unknown ko id and unresolvable anchors surface through the
   assert.deepEqual(fingerprintValues(missing), []);
 
   // a live resolver MISS also stays honest: unresolved, no fabricated symbolPath
-  const id = putKo(store, [{ ref: 'nop-code:nop.NabcService.findPage.missing', graphFingerprint: LIVE_FP }]);
-  const missed = await unifiedGraphQuery({ koId: id, graph: fixtureGraph(id), objectStore: store, resolver: stubResolver });
+  const id = putKo(store, [
+    { ref: 'nop-code:nop.NabcService.findPage.missing', graphFingerprint: LIVE_FP },
+  ]);
+  const missed = await unifiedGraphQuery({
+    koId: id,
+    graph: fixtureGraph(id),
+    objectStore: store,
+    resolver: stubResolver,
+  });
   const res = missed.anchors.resolutions[0];
   assert.equal(res.status, 'unresolved');
   assert.equal(res.codeGraph, undefined);
@@ -224,14 +255,21 @@ void test('invariant: unknown ko id and unresolvable anchors surface through the
   assert.deepEqual(fingerprintValues(missed), []);
 
   // KMS-side miss: graph-node-miss gap, no fabricated subgraph
-  const noNode = await unifiedGraphQuery({ koId: 'ko_does_not_exist', nodeId: 'g:absent', graph: fixtureGraph(id), objectStore: store });
+  const noNode = await unifiedGraphQuery({
+    koId: 'ko_does_not_exist',
+    nodeId: 'g:absent',
+    graph: fixtureGraph(id),
+    objectStore: store,
+  });
   assert.equal(noNode.kmsGraph, null);
   assert.ok(noNode.gaps.some((g) => g.kind === 'graph-node-miss'));
 });
 
 void test('contract-parity pin: envelope shape matches the WI15 owner-doc section field-for-field', async (t) => {
   const store = fixtureStore(t);
-  const id = putKo(store, [{ ref: 'nop-code:nop.NabcService.findPage', graphFingerprint: LIVE_FP }]);
+  const id = putKo(store, [
+    { ref: 'nop-code:nop.NabcService.findPage', graphFingerprint: LIVE_FP },
+  ]);
   const envelope = await unifiedGraphQuery({
     koId: id,
     graph: fixtureGraph(id),
@@ -257,18 +295,30 @@ void test('contract-parity pin: envelope shape matches the WI15 owner-doc sectio
   assert.deepEqual(Object.keys(envelope.kmsGraph!), ['node', 'nodes', 'edges', 'truncated']);
   assert.deepEqual(
     Object.keys(envelope.anchors.resolutions[0]).sort(),
-    ['codeGraph', 'confidence', 'fingerprintState', 'graphFingerprint', 'kind', 'provenance', 'reason', 'ref', 'status', 'symbolPath'].sort(),
+    [
+      'codeGraph',
+      'confidence',
+      'fingerprintState',
+      'graphFingerprint',
+      'kind',
+      'provenance',
+      'reason',
+      'ref',
+      'status',
+      'symbolPath',
+    ].sort(),
   );
-  assert.deepEqual(Object.keys(envelope.fingerprintProvenance).sort(), [
-    'fingerprintState',
-    'graphFingerprint',
-    'reason',
-    'source',
-  ].sort());
+  assert.deepEqual(
+    Object.keys(envelope.fingerprintProvenance).sort(),
+    ['fingerprintState', 'graphFingerprint', 'reason', 'source'].sort(),
+  );
 
   // doc shape: the WI15 owner-doc section names the same contract fields
   let dir = path.resolve(import.meta.dirname);
-  while (!existsSync(path.join(dir, 'docs/architecture/knowledge-query.md')) && dir !== path.dirname(dir)) {
+  while (
+    !existsSync(path.join(dir, 'docs/architecture/knowledge-query.md')) &&
+    dir !== path.dirname(dir)
+  ) {
     dir = path.dirname(dir);
   }
   const doc = readFileSync(path.join(dir, 'docs/architecture/knowledge-query.md'), 'utf8');
@@ -276,12 +326,27 @@ void test('contract-parity pin: envelope shape matches the WI15 owner-doc sectio
   const end = doc.indexOf('## Query Pipeline');
   assert.ok(start !== -1 && end > start, 'WI15 section present in the owner doc');
   const section = doc.slice(start, end);
-  for (const field of ['kmsGraph', 'anchors', 'codeGraph', 'fingerprintProvenance', 'gaps', 'degraded', 'unified-graph.ts', 'unifiedGraphQuery', 'ABSENT_RESOLVER_REASON', 'code-graph-absent', 'NopCodeResolver']) {
+  for (const field of [
+    'kmsGraph',
+    'anchors',
+    'codeGraph',
+    'fingerprintProvenance',
+    'gaps',
+    'degraded',
+    'unified-graph.ts',
+    'unifiedGraphQuery',
+    'ABSENT_RESOLVER_REASON',
+    'code-graph-absent',
+    'NopCodeResolver',
+  ]) {
     assert.ok(section.includes(field), `WI15 doc section pins '${field}'`);
   }
   assert.ok(section.includes('never physically merged'), 'no-physical-merge rule pinned');
   assert.ok(section.includes('WI8'), 'WI8 reopen trigger pinned');
   assert.ok(section.includes('WI10'), 'WI10 reopen trigger pinned');
-  assert.ok(section.includes('shipped default is degraded absent mode'), 'absent-mode default pinned');
+  assert.ok(
+    section.includes('shipped default is degraded absent mode'),
+    'absent-mode default pinned',
+  );
   assert.match(section, /without a live resolver/);
 });

@@ -23,7 +23,11 @@ const ADMIN: CallerContext = {
   sessionId: 'session-admin',
   scopes: [...BASE_SCOPES, 'admin'],
 };
-const READER: CallerContext = { userId: 'u1', sessionId: 'session-reader', scopes: [...BASE_SCOPES] };
+const READER: CallerContext = {
+  userId: 'u1',
+  sessionId: 'session-reader',
+  scopes: [...BASE_SCOPES],
+};
 
 function userRow(overrides: Partial<NopAuthUserRow> = {}): NopAuthUserRow {
   const now = Date.now();
@@ -55,9 +59,13 @@ function userRow(overrides: Partial<NopAuthUserRow> = {}): NopAuthUserRow {
 
 function setup(t: TestContext) {
   const dir = mkdtempSync(path.join(tmpdir(), 'kms-token-'));
-  t.after(() => { rmSync(dir, { recursive: true, force: true }); });
+  t.after(() => {
+    rmSync(dir, { recursive: true, force: true });
+  });
   const db = new RegistryDb(path.join(dir, 'registry.sqlite'));
-  t.after(() => { db.close(); });
+  t.after(() => {
+    db.close();
+  });
   let clock = 1_700_000_000_000;
   const ops = new RegistryOps(db, {}, { now: () => clock });
   return {
@@ -107,14 +115,42 @@ void test('mint validates label, user, roles and expireAt', async (t) => {
   const { db, ops } = setup(t);
   await db.insertUser(userRow());
   await db.insertUser(userRow({ userId: 'u2', userName: 'bob', openId: 'open-2', status: 0 }));
-  await rejects(ops.mintKmsApiToken('', 'u1', [], null, ADMIN), KMS_ERRORS.invalidParameter, 'label');
+  await rejects(
+    ops.mintKmsApiToken('', 'u1', [], null, ADMIN),
+    KMS_ERRORS.invalidParameter,
+    'label',
+  );
   await rejects(ops.mintKmsApiToken('x', 'missing', [], null, ADMIN), KMS_ERRORS.userNotFound);
-  await rejects(ops.mintKmsApiToken('x', 'u2', [], null, ADMIN), KMS_ERRORS.invalidParameter, 'userId');
-  await rejects(ops.mintKmsApiToken('x', null, 'admin', null, ADMIN), KMS_ERRORS.invalidParameter, 'roleIds');
-  await rejects(ops.mintKmsApiToken('x', null, [1], null, ADMIN), KMS_ERRORS.invalidParameter, 'roleIds');
-  await rejects(ops.mintKmsApiToken('x', null, ['missing-role'], null, ADMIN), KMS_ERRORS.invalidParameter, 'roleIds');
-  await rejects(ops.mintKmsApiToken('x', null, [], 'soon', ADMIN), KMS_ERRORS.invalidParameter, 'expireAt');
-  await rejects(ops.mintKmsApiToken('x', null, [], 0, ADMIN), KMS_ERRORS.invalidParameter, 'expireAt');
+  await rejects(
+    ops.mintKmsApiToken('x', 'u2', [], null, ADMIN),
+    KMS_ERRORS.invalidParameter,
+    'userId',
+  );
+  await rejects(
+    ops.mintKmsApiToken('x', null, 'admin', null, ADMIN),
+    KMS_ERRORS.invalidParameter,
+    'roleIds',
+  );
+  await rejects(
+    ops.mintKmsApiToken('x', null, [1], null, ADMIN),
+    KMS_ERRORS.invalidParameter,
+    'roleIds',
+  );
+  await rejects(
+    ops.mintKmsApiToken('x', null, ['missing-role'], null, ADMIN),
+    KMS_ERRORS.invalidParameter,
+    'roleIds',
+  );
+  await rejects(
+    ops.mintKmsApiToken('x', null, [], 'soon', ADMIN),
+    KMS_ERRORS.invalidParameter,
+    'expireAt',
+  );
+  await rejects(
+    ops.mintKmsApiToken('x', null, [], 0, ADMIN),
+    KMS_ERRORS.invalidParameter,
+    'expireAt',
+  );
   await rejects(ops.mintKmsApiToken('x', null, [], null, READER), 'nop.err.auth.no-permission');
   const expiring: any = await ops.mintKmsApiToken('x', null, [], 1_800_000_000_000, ADMIN);
   assert.equal(expiring.apiToken.expireAt, 1_800_000_000_000);
@@ -126,7 +162,10 @@ void test('findPage is admin-only and only whitelisted filter/orderBy columns', 
   await ops.mintKmsApiToken('two', null, ['admin'], null, ADMIN);
   const page: any = await ops.findKmsApiTokenPage({ limit: 10, orderBy: 'label desc' }, ADMIN);
   assert.equal(page.total, 2);
-  assert.deepEqual(page.items.map((i: any) => i.label), ['two', 'one']);
+  assert.deepEqual(
+    page.items.map((i: any) => i.label),
+    ['two', 'one'],
+  );
   for (const item of page.items) assert.equal('tokenHash' in item, false);
   const filtered: any = await ops.findKmsApiTokenPage(
     { filter: { field: 'label', operator: '=', value: 'two' } },

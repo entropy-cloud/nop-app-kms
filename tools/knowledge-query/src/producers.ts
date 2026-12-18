@@ -48,7 +48,13 @@ export function defaultRepoRoot(): string {
   return path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
 }
 
-export const CAPTURE_SOURCES = ['requirement', 'plans', 'test-results', 'decisions', 'all'] as const;
+export const CAPTURE_SOURCES = [
+  'requirement',
+  'plans',
+  'test-results',
+  'decisions',
+  'all',
+] as const;
 export type CaptureSource = (typeof CAPTURE_SOURCES)[number];
 
 export interface SkippedSource {
@@ -139,7 +145,11 @@ export interface Frontmatter {
  *  validation; a dead path is a gap finding downstream, not a crash. Requirement
  *  objects stay anchor-free (their external sources provide no refs — fabricating refs
  *  would violate the honest envelope). */
-function resourcePathAnchor(ref: string): { kind: 'resource-path'; ref: string; confidence: 'heuristic' } {
+function resourcePathAnchor(ref: string): {
+  kind: 'resource-path';
+  ref: string;
+  confidence: 'heuristic';
+} {
   return { kind: 'resource-path', ref: `vfs:${ref}`, confidence: 'heuristic' };
 }
 
@@ -158,7 +168,9 @@ export function parseFrontmatter(text: string, sourcePath: string): Frontmatter 
     if (line.trim() === '') continue;
     const idx = line.indexOf(':');
     if (idx <= 0)
-      throw new Error(`malformed frontmatter in ${sourcePath}: expected 'key: value', got '${line}'`);
+      throw new Error(
+        `malformed frontmatter in ${sourcePath}: expected 'key: value', got '${line}'`,
+      );
     data[line.slice(0, idx).trim()] = line.slice(idx + 1).trim();
   }
   const rest = text.slice(end + 4).replace(/^\r?\n+/, '');
@@ -166,11 +178,7 @@ export function parseFrontmatter(text: string, sourcePath: string): Frontmatter 
 }
 
 /** title resolution: frontmatter `title` → first `# ` heading → file basename. */
-export function resolveTitle(
-  text: string,
-  frontmatter: Frontmatter | null,
-  file: string,
-): string {
+export function resolveTitle(text: string, frontmatter: Frontmatter | null, file: string): string {
   const fmTitle = frontmatter?.data.title?.trim();
   if (fmTitle) return fmTitle;
   const heading = text.split('\n').find((l) => /^#\s+\S/.test(l));
@@ -240,7 +248,8 @@ function envelope(
   capturedAt: string,
   tally: PutTally,
   skipped: SkippedSource[],
-): CaptureEnvelope {  const minted = tally.refs.filter((r) => r.created).length;
+): CaptureEnvelope {
+  const minted = tally.refs.filter((r) => r.created).length;
   return {
     capturedAt,
     source,
@@ -262,8 +271,7 @@ export function captureRequirements(
   capturedAt: string,
   tally: PutTally,
 ): SkippedSource | null {
-  if (!existsSync(root))
-    return { source: 'requirement', reason: 'source-root-absent', path: root };
+  if (!existsSync(root)) return { source: 'requirement', reason: 'source-root-absent', path: root };
   for (const file of walkFiles(root).filter(isMarkdown)) {
     const bytes = readFileSync(file);
     const text = bytes.toString('utf8');
@@ -439,8 +447,7 @@ export function captureDecisions(
   capturedAt: string,
   tally: PutTally,
 ): SkippedSource | null {
-  if (!existsSync(root))
-    return { source: 'decisions', reason: 'source-root-absent', path: root };
+  if (!existsSync(root)) return { source: 'decisions', reason: 'source-root-absent', path: root };
   for (const file of walkFiles(root).filter(isMarkdown)) {
     const bytes = readFileSync(file);
     const text = bytes.toString('utf8');
@@ -462,11 +469,17 @@ export function captureDecisions(
 // ---- batch entry ----------------------------------------------------------------
 
 /** Resolve the concrete root for one family from options (CLI `--path` passthrough). */
-export function resolveSourceRoot(source: Exclude<CaptureSource, 'all'>, opts: CaptureBatchOptions): string {
+export function resolveSourceRoot(
+  source: Exclude<CaptureSource, 'all'>,
+  opts: CaptureBatchOptions,
+): string {
   const repoRoot = opts.repoRoot ?? defaultRepoRoot();
   switch (source) {
     case 'requirement':
-      return opts.requirementRoot ?? path.join(os.homedir(), 'app', 'nop-entropy', 'docs', 'requirements');
+      return (
+        opts.requirementRoot ??
+        path.join(os.homedir(), 'app', 'nop-entropy', 'docs', 'requirements')
+      );
     case 'decisions':
       return opts.decisionsRoot ?? path.join(repoRoot, 'docs', 'decisions');
     case 'test-results':

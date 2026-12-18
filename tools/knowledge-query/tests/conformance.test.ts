@@ -209,7 +209,9 @@ async function seedRegistry(file: string): Promise<void> {
 /** Same temp-corpus / index.ts / ServiceState.open / startHttpServer pattern as rpc.test.ts. */
 async function referenceServer(t: any): Promise<{ base: string; root: string }> {
   const root = mkdtempSync(path.join(tmpdir(), 'kqs-conformance-'));
-  t.after(() => { rmSync(root, { recursive: true, force: true }); });
+  t.after(() => {
+    rmSync(root, { recursive: true, force: true });
+  });
   const doc = path.join(root, 'org-b', 'fee-doc');
   const ch = path.join(doc, 'split', 'chapters');
   mkdirSync(ch, { recursive: true });
@@ -268,7 +270,9 @@ async function referenceServer(t: any): Promise<{ base: string; root: string }> 
   state.registryDb = new RegistryDb(registryFile);
   const server = await startHttpServer(state, { port: 0 });
   t.after(() => server.close());
-  t.after(() => { state.close(); });
+  t.after(() => {
+    state.close();
+  });
   const address = server.address() as any;
   return { base: `http://127.0.0.1:${address.port}`, root };
 }
@@ -310,9 +314,7 @@ function substitute(value: any, vars: Record<string, string>): any {
   }
   if (Array.isArray(value)) return value.map((v) => substitute(v, vars));
   if (value && typeof value === 'object') {
-    return Object.fromEntries(
-      Object.entries(value).map(([k, v]) => [k, substitute(v, vars)]),
-    );
+    return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, substitute(v, vars)]));
   }
   return value;
 }
@@ -343,7 +345,11 @@ void test('coverage gate: every serveRpc operation has an implemented case', (t)
       c.expectKeys?.length || c.expectData !== undefined,
       `${c.name}: implemented case must declare expectKeys or expectData`,
     );
-    assert.notEqual(c.expectStatus, undefined, `${c.name}: implemented case must declare expectStatus`);
+    assert.notEqual(
+      c.expectStatus,
+      undefined,
+      `${c.name}: implemented case must declare expectStatus`,
+    );
   }
 
   const pending = cases.filter((c) => c.status === 'planned').map((c) => c.operation);
@@ -390,10 +396,18 @@ void test('wire conformance cases pass against the canonical /r contract', async
           body: JSON.stringify(payload),
         });
       }
-      const body = (await r.json());
+      const body = await r.json();
 
-      assert.equal(r.status, c.expectHttpStatus ?? 200, `${c.name}: HTTP status: ${JSON.stringify(body)}`);
-      assert.equal(body.status, c.expectStatus, `${c.name}: envelope status: ${JSON.stringify(body)}`);
+      assert.equal(
+        r.status,
+        c.expectHttpStatus ?? 200,
+        `${c.name}: HTTP status: ${JSON.stringify(body)}`,
+      );
+      assert.equal(
+        body.status,
+        c.expectStatus,
+        `${c.name}: envelope status: ${JSON.stringify(body)}`,
+      );
       if (c.expectCode == null) {
         assert.equal(body.code, undefined, `${c.name}: code must be absent on success`);
       } else {

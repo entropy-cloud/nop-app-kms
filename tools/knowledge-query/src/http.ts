@@ -301,8 +301,7 @@ export class ServiceState {
     if (this.koTried) return this.koStore;
     this.koTried = true;
     const cfg = this.config?.['knowledge-objects'];
-    const dbRaw =
-      cfg && typeof cfg === 'object' && typeof cfg.db === 'string' ? cfg.db : undefined;
+    const dbRaw = cfg && typeof cfg === 'object' && typeof cfg.db === 'string' ? cfg.db : undefined;
     const disabled = cfg != null && typeof cfg === 'object' && (cfg.db === null || cfg.db === '');
     // `configured` = a knowledge-objects config section is actually in effect — an
     // unconfigured service reports configured:false, not a vacuous true.
@@ -866,7 +865,11 @@ function rpcHttpStatus(code: string): number {
     code === RPC_ERRORS.policyApprovalRequired
   )
     return 403;
-  if (code === RPC_ERRORS.notFound || code === RPC_ERRORS.userNotFound || code === RPC_ERRORS.libraryNotFound)
+  if (
+    code === RPC_ERRORS.notFound ||
+    code === RPC_ERRORS.userNotFound ||
+    code === RPC_ERRORS.libraryNotFound
+  )
     return 404;
   if (
     code === RPC_ERRORS.indexNotReady ||
@@ -913,7 +916,9 @@ function emitTelemetryEvent(state: any, library: string, input: EventEmitInput):
   try {
     state.telemetry?.writer(library).appendEvent(input);
   } catch (e) {
-    stderrLine(`telemetry: event write failed: ${String((e as Error)?.message ?? e).slice(0, 200)}`);
+    stderrLine(
+      `telemetry: event write failed: ${String((e as Error)?.message ?? e).slice(0, 200)}`,
+    );
   }
 }
 
@@ -1036,7 +1041,12 @@ async function rpcChapterText(
   lib: LibraryRecord,
 ): Promise<string | null> {
   const docDir = await rpcDocDir(state, doc, lib);
-  if (!docDir || chapterFile.includes('/') || chapterFile.includes('..') || !chapterFile.endsWith('.md'))
+  if (
+    !docDir ||
+    chapterFile.includes('/') ||
+    chapterFile.includes('..') ||
+    !chapterFile.endsWith('.md')
+  )
     return null;
   const file = path.join(docDir, 'split', 'chapters', chapterFile);
   if (!file.startsWith(path.join(docDir, 'split', 'chapters') + path.sep) || !existsSync(file))
@@ -1196,7 +1206,8 @@ function resolveLineage(
   const missing: any[] = [];
   const stale: any[] = [];
   const selected = claims.filter(
-    (c) => (!claimKey || c.claimKey === claimKey) && (!uri || c.evidence.some((e) => e.uri === uri)),
+    (c) =>
+      (!claimKey || c.claimKey === claimKey) && (!uri || c.evidence.some((e) => e.uri === uri)),
   );
   if (!selected.length) {
     missing.push({ claimKey, uri, reason: 'claim-not-found' });
@@ -1322,10 +1333,7 @@ async function serveRpc(state: any, req: any, res: any, url: URL): Promise<void>
       // NopKms-backed libraries report the nop-auth code (design §Library Access
       // Resolution); require-approval additionally records one stable-key workitem.
       if (verdict === 'deny')
-        throw new RpcError(
-          RPC_ERRORS.noPermission,
-          `library '${lib.id}' denied for ${operation}`,
-        );
+        throw new RpcError(RPC_ERRORS.noPermission, `library '${lib.id}' denied for ${operation}`);
       let workitemKey: string | null = null;
       try {
         workitemKey = recordLibraryApprovalWorkitem(
@@ -1346,10 +1354,7 @@ async function serveRpc(state: any, req: any, res: any, url: URL): Promise<void>
       );
     }
     if (verdict === 'deny')
-      throw new RpcError(
-        RPC_ERRORS.policyDenied,
-        `library '${lib.id}' denied for ${operation}`,
-      );
+      throw new RpcError(RPC_ERRORS.policyDenied, `library '${lib.id}' denied for ${operation}`);
     let workitemKey: string | null = null;
     try {
       workitemKey = recordApprovalWorkitem(
@@ -1393,9 +1398,13 @@ async function serveRpc(state: any, req: any, res: any, url: URL): Promise<void>
     delete query['@selection'];
     const selection = parseSelection(rawSelection);
     const wantDebug =
-      body.debug === true || String(query.debug) === 'true' || !!(selection && 'debug' in selection);
+      body.debug === true ||
+      String(query.debug) === 'true' ||
+      !!(selection && 'debug' in selection);
     const project = (data: unknown) => {
-      state.log(`rpc: ${operation} trace=${traceId} span=${spanId} done in ${Date.now() - rpcStarted}ms`);
+      state.log(
+        `rpc: ${operation} trace=${traceId} span=${spanId} done in ${Date.now() - rpcStarted}ms`,
+      );
       return applySelection(
         wantDebug
           ? {
@@ -1500,11 +1509,7 @@ async function serveRpc(state: any, req: any, res: any, url: URL): Promise<void>
         return;
       }
       if (operation === 'NopAuthUser__changeSelfPassword') {
-        ok(
-          project(
-            await ops.changeSelfPassword(arg('oldPassword'), arg('newPassword'), caller()),
-          ),
-        );
+        ok(project(await ops.changeSelfPassword(arg('oldPassword'), arg('newPassword'), caller())));
         return;
       }
       if (operation === 'NopAuthUser__resetUserPassword') {
@@ -1612,14 +1617,16 @@ async function serveRpc(state: any, req: any, res: any, url: URL): Promise<void>
       };
       const data = {
         default: reg.defaultLibrary,
-        libraries: visibleLibraries(reg).filter(isVisible).map((lib: LibraryRecord) => ({
-          id: lib.id,
-          name: lib.name,
-          description: lib.description ?? null,
-          profile: lib.profile,
-          access: effectiveAccess(lib),
-          indexReady: !!state.storeFor(lib.id),
-        })),
+        libraries: visibleLibraries(reg)
+          .filter(isVisible)
+          .map((lib: LibraryRecord) => ({
+            id: lib.id,
+            name: lib.name,
+            description: lib.description ?? null,
+            profile: lib.profile,
+            access: effectiveAccess(lib),
+            indexReady: !!state.storeFor(lib.id),
+          })),
       };
       ok(project(data));
       return;
@@ -1703,7 +1710,8 @@ async function serveRpc(state: any, req: any, res: any, url: URL): Promise<void>
       const lib = libFor(query, body);
       const doc = String(query.doc ?? body.doc ?? '');
       const file = String(query.file ?? body.file ?? '');
-      if (!doc || !file) throw new RpcError(RPC_ERRORS.invalidParameter, 'doc and file are required');
+      if (!doc || !file)
+        throw new RpcError(RPC_ERRORS.invalidParameter, 'doc and file are required');
       const text = await rpcChapterText(state, doc, file, lib);
       if (text == null) throw new RpcError(RPC_ERRORS.notFound, `chapter not found: ${file}`);
       ok(project({ doc, chapterFile: file, title: null, summary: null, pages: null, text }));
@@ -1726,8 +1734,10 @@ async function serveRpc(state: any, req: any, res: any, url: URL): Promise<void>
       const status = compileStatus(store, current, corpus);
       const include = String(body.include ?? query.include ?? '');
       const wantsChapterDiff =
-        include.split(',').map((s) => s.trim()).includes('chapterDiff') ||
-        !!(selection && 'chapterDiff' in selection);
+        include
+          .split(',')
+          .map((s) => s.trim())
+          .includes('chapterDiff') || !!(selection && 'chapterDiff' in selection);
       const data: any = {
         library: lib.id,
         ...status,
@@ -1744,20 +1754,22 @@ async function serveRpc(state: any, req: any, res: any, url: URL): Promise<void>
       enforceVisibility(lib);
       selectedLibrary = lib.id;
       const claims = loadClaims(corpusPathFor(lib, state.root));
-      ok(project({
-        library: lib.id,
-        claims: claims.map((c) => ({
-          id: c.id,
-          claimKey: c.claimKey,
-          statement: c.statement,
-          evidence: c.evidence,
-          status: c.status,
-          label: c.label,
-          source: c.source,
-          compileKey: c.compileKey,
-        })),
-        total: claims.length,
-      }));
+      ok(
+        project({
+          library: lib.id,
+          claims: claims.map((c) => ({
+            id: c.id,
+            claimKey: c.claimKey,
+            statement: c.statement,
+            evidence: c.evidence,
+            status: c.status,
+            label: c.label,
+            source: c.source,
+            compileKey: c.compileKey,
+          })),
+          total: claims.length,
+        }),
+      );
       return;
     }
     if (operation === 'KnowledgeQueryApi__lineage') {
@@ -1869,7 +1881,17 @@ async function serveRpc(state: any, req: any, res: any, url: URL): Promise<void>
       namedLibrary(query, body);
       const g = rpcGraph(state, query, body);
       if (!g) throw new RpcError(RPC_ERRORS.notFound, 'concept map not available');
-      ok(project(graphPath(g, String(query.from ?? body.from ?? ''), String(query.to ?? body.to ?? ''), Number(query.maxHops ?? 4), Number(query.limit ?? 5))));
+      ok(
+        project(
+          graphPath(
+            g,
+            String(query.from ?? body.from ?? ''),
+            String(query.to ?? body.to ?? ''),
+            Number(query.maxHops ?? 4),
+            Number(query.limit ?? 5),
+          ),
+        ),
+      );
       return;
     }
     if (operation === 'KnowledgeQueryApi__domain') {
@@ -1877,9 +1899,14 @@ async function serveRpc(state: any, req: any, res: any, url: URL): Promise<void>
       const domain = state.config.domain ?? {};
       let data: any = null;
       if (kind === 'glossary' && domain.glossary?.enabled) {
-        data = { terms: loadGlossary(resolveGlossaryPath(String(domain.glossary.path || '')))?.terms ?? [] };
+        data = {
+          terms: loadGlossary(resolveGlossaryPath(String(domain.glossary.path || '')))?.terms ?? [],
+        };
       } else if (kind === 'terms' && domain.bilingual?.enabled) {
-        data = { terms: loadBilingual(resolveGlossaryPath(String(domain.bilingual.path || '')))?.pairs ?? [] };
+        data = {
+          terms:
+            loadBilingual(resolveGlossaryPath(String(domain.bilingual.path || '')))?.pairs ?? [],
+        };
       } else if (kind === 'concepts' && domain.conceptMap?.enabled) {
         const cm = loadConceptMap(resolveGlossaryPath(String(domain.conceptMap.path || '')));
         data = { concepts: cm ? [...cm.neighbors.keys()] : [] };
@@ -1905,26 +1932,35 @@ async function serveRpc(state: any, req: any, res: any, url: URL): Promise<void>
       const opts = parseSearchRequest(query, body, state.config);
       opts.limit = limit;
       const result: any = await search(store, state.embedder, state.config, opts, {
-        vectors: state.vectors || undefined, log: state.log, llm: llm,
+        vectors: state.vectors || undefined,
+        log: state.log,
+        llm: llm,
       });
       const hits = await Promise.all(
         (result.results || []).map((h: any) => rpcHydrateHit(state, h, store, lib.id)),
       );
-      const evidence = hits.map((h: any, i: number) => ({
-        n: i + 1,
-        doc: String(h.doc || ''),
-        chapter: String(h.chapterFile || ''),
-        pages: Array.isArray(h.pageNumbers) ? h.pageNumbers : [],
-        title: String(h.title || ''),
-        fullText: String(h[sourceMode] || h.text || ''),
-      })).filter((e: any) => e.fullText.trim());
+      const evidence = hits
+        .map((h: any, i: number) => ({
+          n: i + 1,
+          doc: String(h.doc || ''),
+          chapter: String(h.chapterFile || ''),
+          pages: Array.isArray(h.pageNumbers) ? h.pageNumbers : [],
+          title: String(h.title || ''),
+          fullText: String(h[sourceMode] || h.text || ''),
+        }))
+        .filter((e: any) => e.fullText.trim());
       const maxInputChars = Number(state.config.deepsearch?.budget?.['max-input-chars'] || 120000);
-      const maxTokens = Math.min(2048, Number(state.config.deepsearch?.budget?.['max-output-chars'] || 2048));
+      const maxTokens = Math.min(
+        2048,
+        Number(state.config.deepsearch?.budget?.['max-output-chars'] || 2048),
+      );
       const startedAt = Date.now();
       let answer = '';
       let calls = 0;
       const controller = new AbortController();
-      res.on('close', () => { controller.abort(); });
+      res.on('close', () => {
+        controller.abort();
+      });
       // Every actual LLM call gets one cost row, derived from LlmCompletion char counts.
       const countedComplete = async (messages: any[], opts: any) => {
         const out = await llm.complete(messages, opts);
@@ -1934,7 +1970,9 @@ async function serveRpc(state: any, req: any, res: any, url: URL): Promise<void>
       const complete = async (messages: any[]) => {
         calls += 1;
         const out = await countedComplete(messages, {
-          maxTokens, temperature: 0.2, signal: controller.signal,
+          maxTokens,
+          temperature: 0.2,
+          signal: controller.signal,
         });
         const text = String(out.text || '').trim();
         // synthesizeMessages asks for a JSON {answer,citations} envelope; surface the
@@ -1964,7 +2002,8 @@ async function serveRpc(state: any, req: any, res: any, url: URL): Promise<void>
           m.role === 'system'
             ? {
                 role: 'system',
-                content: 'Answer in at most two sentences using only the evidence. Output the answer text only — no analysis, no JSON, no preamble.',
+                content:
+                  'Answer in at most two sentences using only the evidence. Output the answer text only — no analysis, no JSON, no preamble.',
               }
             : m,
         );
@@ -1978,10 +2017,7 @@ async function serveRpc(state: any, req: any, res: any, url: URL): Promise<void>
       };
       if (mode === 'compact') {
         if (evidence.length) {
-          const { messages } = synthesizeMessages(
-            { question, evidence },
-            { maxInputChars },
-          );
+          const { messages } = synthesizeMessages({ question, evidence }, { maxInputChars });
           answer = await complete(messages);
         }
       } else if (mode === 'refine') {
@@ -1989,11 +2025,22 @@ async function serveRpc(state: any, req: any, res: any, url: URL): Promise<void>
           const block = `[${e.n}] doc=${e.doc} chapter=${e.chapter} pages=${e.pages.join(',')}\n${e.fullText.slice(0, 6000)}`;
           const messages = answer
             ? [
-                { role: 'system', content: 'Refine the answer using the new evidence. Keep only supported claims. Cite as [n]. Return the full refined answer.' },
-                { role: 'user', content: `Question: ${question}\n\nCurrent answer:\n${answer}\n\nNew evidence:\n${block}` },
+                {
+                  role: 'system',
+                  content:
+                    'Refine the answer using the new evidence. Keep only supported claims. Cite as [n]. Return the full refined answer.',
+                },
+                {
+                  role: 'user',
+                  content: `Question: ${question}\n\nCurrent answer:\n${answer}\n\nNew evidence:\n${block}`,
+                },
               ]
             : [
-                { role: 'system', content: 'Answer the question using ONLY the evidence. Cite claims as [n]. If absent say NOT IN CONTEXT.' },
+                {
+                  role: 'system',
+                  content:
+                    'Answer the question using ONLY the evidence. Cite claims as [n]. If absent say NOT IN CONTEXT.',
+                },
                 { role: 'user', content: `Question: ${question}\n\nEvidence:\n${block}` },
               ];
           answer = await complete(messages);
@@ -2003,13 +2050,23 @@ async function serveRpc(state: any, req: any, res: any, url: URL): Promise<void>
         const summaries = [];
         for (const e of evidence.slice(0, 8)) {
           const text = await complete([
-            { role: 'system', content: 'Summarize the evidence for the question in <=300 chars. Keep numbers and identifiers verbatim.' },
-            { role: 'user', content: `Question: ${question}\nEvidence [${e.n}] ${e.doc}/${e.chapter}:\n${e.fullText.slice(0, 6000)}` },
+            {
+              role: 'system',
+              content:
+                'Summarize the evidence for the question in <=300 chars. Keep numbers and identifiers verbatim.',
+            },
+            {
+              role: 'user',
+              content: `Question: ${question}\nEvidence [${e.n}] ${e.doc}/${e.chapter}:\n${e.fullText.slice(0, 6000)}`,
+            },
           ]);
           summaries.push({ ...e, fullText: text });
         }
         if (summaries.length) {
-          const { messages } = synthesizeMessages({ question, evidence: summaries }, { maxInputChars });
+          const { messages } = synthesizeMessages(
+            { question, evidence: summaries },
+            { maxInputChars },
+          );
           answer = await complete(messages);
         }
       }
@@ -2030,20 +2087,37 @@ async function serveRpc(state: any, req: any, res: any, url: URL): Promise<void>
           outcome: 'ok',
         });
       }
-      ok(project({
-        question,
-        answer,
-        mode,
-        model: llm.model,
-        calls,
-        citations: evidence.filter((e) => used.has(e.n)).map((e) => ({
-          n: e.n, doc: e.doc, chapterFile: e.chapter, pages: e.pages,
-        })),
-        unsupported,
-        evidence: evidence.map((e) => ({ n: e.n, doc: e.doc, chapterFile: e.chapter, pages: e.pages, text: e.fullText })),
-        degraded: { noEvidence: evidence.length === 0, uncited: used.size === 0, unsupported: unsupported.length > 0 },
-        timings: { totalMs: Date.now() - startedAt },
-      }));
+      ok(
+        project({
+          question,
+          answer,
+          mode,
+          model: llm.model,
+          calls,
+          citations: evidence
+            .filter((e) => used.has(e.n))
+            .map((e) => ({
+              n: e.n,
+              doc: e.doc,
+              chapterFile: e.chapter,
+              pages: e.pages,
+            })),
+          unsupported,
+          evidence: evidence.map((e) => ({
+            n: e.n,
+            doc: e.doc,
+            chapterFile: e.chapter,
+            pages: e.pages,
+            text: e.fullText,
+          })),
+          degraded: {
+            noEvidence: evidence.length === 0,
+            uncited: used.size === 0,
+            unsupported: unsupported.length > 0,
+          },
+          timings: { totalMs: Date.now() - startedAt },
+        }),
+      );
       return;
     }
     if (operation === 'KnowledgeQueryApi__evaluate') {
@@ -2058,9 +2132,17 @@ async function serveRpc(state: any, req: any, res: any, url: URL): Promise<void>
       for (const c of casesIn) {
         const q = String(c.q || '');
         if (!q) continue;
-        const raw: any = await search(store, state.embedder, state.config,
+        const raw: any = await search(
+          store,
+          state.embedder,
+          state.config,
           parseSearchRequest({ q, limit: String(limit) }, {}, state.config),
-          { vectors: state.vectors || undefined, log: state.log, llm: state.deepsearch?.llm || null });
+          {
+            vectors: state.vectors || undefined,
+            log: state.log,
+            llm: state.deepsearch?.llm || null,
+          },
+        );
         const hits = await Promise.all(
           (raw.results || []).map((h: any) => rpcHydrateHit(state, h, store, lib.id)),
         );
@@ -2074,11 +2156,15 @@ async function serveRpc(state: any, req: any, res: any, url: URL): Promise<void>
           const hit = hits.find((h: any) => String(h.source?.text_hash) === item.id);
           if (!hit) return false;
           if (goldPages.length) {
-            const pages: number[] = Array.isArray(hit.pageNumbers) && hit.pageNumbers.length
-              ? hit.pageNumbers
-              : Array.isArray(hit.pages) ? hit.pages : [];
-            return goldPages.some((p) => pages.includes(p) ||
-              (pages.length === 2 && p >= pages[0] && p <= pages[1]));
+            const pages: number[] =
+              Array.isArray(hit.pageNumbers) && hit.pageNumbers.length
+                ? hit.pageNumbers
+                : Array.isArray(hit.pages)
+                  ? hit.pages
+                  : [];
+            return goldPages.some(
+              (p) => pages.includes(p) || (pages.length === 2 && p >= pages[0] && p <= pages[1]),
+            );
           }
           if (anchors.length) {
             const blob = String(hit.text || '').replace(/\s+/g, ' ');
@@ -2095,10 +2181,14 @@ async function serveRpc(state: any, req: any, res: any, url: URL): Promise<void>
           q,
           metrics,
           answer_anchor_coverage: answerAnchorCoverage(
-            hits.slice(0, k).map((h: any) => String(h.text || '')), anchors),
+            hits.slice(0, k).map((h: any) => String(h.text || '')),
+            anchors,
+          ),
           hits: hits.slice(0, k).map((h: any) => ({
-            id: String(h.source?.text_hash || ''), chapterFile: h.chapterFile,
-            pageNumbers: h.pageNumbers, score: h.score,
+            id: String(h.source?.text_hash || ''),
+            chapterFile: h.chapterFile,
+            pageNumbers: h.pageNumbers,
+            score: h.score,
           })),
         });
       }
@@ -2106,8 +2196,8 @@ async function serveRpc(state: any, req: any, res: any, url: URL): Promise<void>
       const aggregate: Record<string, number> = {};
       for (const key of keys)
         aggregate[key] = casesOut.reduce((s, c) => s + c.metrics[key], 0) / casesOut.length;
-      aggregate.answer_anchor_coverage = casesOut.reduce(
-        (s, c) => s + c.answer_anchor_coverage, 0) / casesOut.length;
+      aggregate.answer_anchor_coverage =
+        casesOut.reduce((s, c) => s + c.answer_anchor_coverage, 0) / casesOut.length;
       ok(project({ cases: casesOut, aggregate, k }));
       return;
     }
@@ -2130,7 +2220,12 @@ async function serveRpc(state: any, req: any, res: any, url: URL): Promise<void>
           }
         : null;
       const result = await runDeepsearch(
-        state, parsed, new AbortController().signal, true, store, countedLlm,
+        state,
+        parsed,
+        new AbortController().signal,
+        true,
+        store,
+        countedLlm,
       );
       if (llmCalls === 0) {
         // Deterministic completion must be visible as an explicit zero-cost row.
@@ -2191,7 +2286,9 @@ async function serveRpc(state: any, req: any, res: any, url: URL): Promise<void>
       fail(RPC_ERRORS.invalidParameter, e.message);
       return;
     }
-    state.log(`rpc: 500 on ${operation} trace=${traceId} span=${spanId}: ${(e as Error).stack || String(e)}`);
+    state.log(
+      `rpc: 500 on ${operation} trace=${traceId} span=${spanId}: ${(e as Error).stack || String(e)}`,
+    );
     fail(RPC_ERRORS.internal, 'internal error');
   } finally {
     // Covers a throw before any ok/fail (e.g. an invalid JSON body). ok()/fail() set the
@@ -2703,15 +2800,25 @@ function requiredRpcScope(operation: string): string | null {
   // In-operation self/admin checks instead of a blanket scope.
   if (operation === 'NopAuthUser__get' || operation === 'NopAuthUser__changeSelfPassword')
     return null;
-  if (operation.endsWith('__search') || operation.endsWith('__readChapter') ||
-      operation.endsWith('__stats') || operation.endsWith('__evaluate') ||
-      operation.endsWith('__libraries') || operation.endsWith('__compileStatus') ||
-      operation.endsWith('__events') || operation.endsWith('__cost') ||
-      operation.endsWith('__claims') || operation.endsWith('__lineage') ||
-      operation.endsWith('__route') || operation.endsWith('__pages') ||
-      operation.endsWith('__page') || operation.endsWith('__wikiStatus') ||
-      operation.endsWith('__traceability') || operation.endsWith('__traceabilityGaps') ||
-      operation.endsWith('__symbolTrace'))
+  if (
+    operation.endsWith('__search') ||
+    operation.endsWith('__readChapter') ||
+    operation.endsWith('__stats') ||
+    operation.endsWith('__evaluate') ||
+    operation.endsWith('__libraries') ||
+    operation.endsWith('__compileStatus') ||
+    operation.endsWith('__events') ||
+    operation.endsWith('__cost') ||
+    operation.endsWith('__claims') ||
+    operation.endsWith('__lineage') ||
+    operation.endsWith('__route') ||
+    operation.endsWith('__pages') ||
+    operation.endsWith('__page') ||
+    operation.endsWith('__wikiStatus') ||
+    operation.endsWith('__traceability') ||
+    operation.endsWith('__traceabilityGaps') ||
+    operation.endsWith('__symbolTrace')
+  )
     return 'search';
   if (operation.endsWith('__deepsearch') || operation.endsWith('__synthesize')) return 'deepsearch';
   if (operation.includes('__graph')) return 'graph';
@@ -3831,8 +3938,12 @@ function serveTraceabilityRequirementAdapter(state: any, id: string, res: any): 
     return;
   }
   traceabilityRequirementData(state, id.trim()).then(
-    (data) => { send(res, 200, { usage: USAGE.traceability, ...data }); },
-    (e) => { sendTraceabilityV1Error(res, e); },
+    (data) => {
+      send(res, 200, { usage: USAGE.traceability, ...data });
+    },
+    (e) => {
+      sendTraceabilityV1Error(res, e);
+    },
   );
 }
 
@@ -3840,8 +3951,12 @@ function serveTraceabilityGapsAdapter(state: any, params: URLSearchParams, res: 
   try {
     const kind = validateGapKind(params.get('kind'));
     traceabilityGapsData(state, kind).then(
-      (data) => { send(res, 200, { usage: USAGE.traceability, ...data }); },
-      (e) => { sendTraceabilityV1Error(res, e); },
+      (data) => {
+        send(res, 200, { usage: USAGE.traceability, ...data });
+      },
+      (e) => {
+        sendTraceabilityV1Error(res, e);
+      },
     );
   } catch (e) {
     sendTraceabilityV1Error(res, e);

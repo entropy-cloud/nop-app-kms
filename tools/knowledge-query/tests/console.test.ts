@@ -4,7 +4,15 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, mkdtempSync, mkdirSync, readFileSync, symlinkSync, writeFileSync, rmSync } from 'node:fs';
+import {
+  existsSync,
+  mkdtempSync,
+  mkdirSync,
+  readFileSync,
+  symlinkSync,
+  writeFileSync,
+  rmSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -13,14 +21,12 @@ import { ServiceState, startHttpServer, parseSearchRequest } from '../src/http.t
 import { loadConfig } from '../src/config.ts';
 import { loadRegistry } from '../src/library.ts';
 import { createMcpHandler } from '../src/mcp.ts';
+import { loadWikiPages, lookupWikiKey, lookupWikiPage, wikiKey, wikiStatus } from '../src/wiki.ts';
 import {
-  loadWikiPages,
-  lookupWikiKey,
-  lookupWikiPage,
-  wikiKey,
-  wikiStatus,
-} from '../src/wiki.ts';
-import { KnowledgeObjectStore, type KnowledgeObject, type ObjectAnchor } from '../src/knowledge-objects.ts';
+  KnowledgeObjectStore,
+  type KnowledgeObject,
+  type ObjectAnchor,
+} from '../src/knowledge-objects.ts';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const PKG = path.resolve(HERE, '..');
@@ -263,29 +269,33 @@ void test('/search kinds whitelist is the CHUNK_KINDS single source (audit P2-8)
 
 void test('registry feature keys are closed: features.wiki is typed, unknown keys rejected', (t) => {
   const root = mkdtempSync(path.join(tmpdir(), 'kqs-wiki-registry-'));
-  t.after(() => { rmSync(root, { recursive: true, force: true }); });
+  t.after(() => {
+    rmSync(root, { recursive: true, force: true });
+  });
   const registryPath = path.join(root, 'libraries.yaml');
   const config = {
     corpus: root,
     index: { root: path.join(root, 'index-data') },
     libraries: registryPath,
   };
-  const write = (features: string) => { writeFileSync(
-    registryPath,
-    [
-      'version: 1',
-      'defaultLibrary: default',
-      'libraries:',
-      '  - id: default',
-      '    name: Default',
-      `    storage: { provider: filesystem, location: ${root} }`,
-      '    layout: analyzed-pipeline-v1',
-      '    profile: default',
-      '    access: { default: true }',
-      '    index: { path: index-data/default/kb.sqlite }',
-      features,
-    ].join('\n'),
-  ); };
+  const write = (features: string) => {
+    writeFileSync(
+      registryPath,
+      [
+        'version: 1',
+        'defaultLibrary: default',
+        'libraries:',
+        '  - id: default',
+        '    name: Default',
+        `    storage: { provider: filesystem, location: ${root} }`,
+        '    layout: analyzed-pipeline-v1',
+        '    profile: default',
+        '    access: { default: true }',
+        '    index: { path: index-data/default/kb.sqlite }',
+        features,
+      ].join('\n'),
+    );
+  };
 
   write('    features: { wiki: true, entryCondition: published-after-human-ruling }');
   const enabled = loadRegistry(config, root);
@@ -298,15 +308,23 @@ void test('registry feature keys are closed: features.wiki is typed, unknown key
 
 void test('features.wiki plumbs through index: only published anchored pages are searchable as kind=wiki', async (t) => {
   const root = mkdtempSync(path.join(tmpdir(), 'kqs-wiki-index-'));
-  t.after(() => { rmSync(root, { recursive: true, force: true }); });
+  t.after(() => {
+    rmSync(root, { recursive: true, force: true });
+  });
   const target = 'org-b/fee-doc';
   const doc = path.join(root, ...target.split('/'));
   const ch = path.join(doc, 'split', 'chapters');
   mkdirSync(ch, { recursive: true });
   const body = 'The sync window table lists rates per program tier and region.';
   mkdirSync(path.join(doc, 'conversion'), { recursive: true });
-  writeFileSync(path.join(doc, 'conversion', 'full.md'), `<a id="pdf-page-13"></a>${body}<a id="pdf-page-14"></a>\nnext\n`);
-  writeFileSync(path.join(doc, 'state.yaml'), 'pipeline: analyzed-pipeline-v1\ntarget: org-b/fee-doc\nstages:\n  S5-fidelity-review:\n    status: done\n');
+  writeFileSync(
+    path.join(doc, 'conversion', 'full.md'),
+    `<a id="pdf-page-13"></a>${body}<a id="pdf-page-14"></a>\nnext\n`,
+  );
+  writeFileSync(
+    path.join(doc, 'state.yaml'),
+    'pipeline: analyzed-pipeline-v1\ntarget: org-b/fee-doc\nstages:\n  S5-fidelity-review:\n    status: done\n',
+  );
   writeFileSync(path.join(doc, 'classify.yaml'), 'doc-class: B\n');
   writeFileSync(path.join(ch, '001-fee.md'), 'chapter body');
   writeFileSync(
@@ -380,8 +398,10 @@ void test('features.wiki plumbs through index: only published anchored pages are
   const hit = await get(`http://127.0.0.1:${addr!.port}/search?q=synced&kinds=wiki`);
   assert.equal(hit.status, 200, 'wiki passes the /search kinds whitelist');
 
-  const rows = state.store!.db
-    .prepare("SELECT kind, chapter_file, pages, title, summary, keywords, text FROM chunks WHERE kind = 'wiki'")
+  const rows = state
+    .store!.db.prepare(
+      "SELECT kind, chapter_file, pages, title, summary, keywords, text FROM chunks WHERE kind = 'wiki'",
+    )
     .all() as any[];
   assert.equal(rows.length, 1, 'the published page produced exactly one wiki chunk');
   const row = rows[0];
@@ -393,13 +413,20 @@ void test('features.wiki plumbs through index: only published anchored pages are
   assert.ok(JSON.parse(row.keywords).includes('wiki'));
   assert.match(row.text, /published narrative/);
   assert.equal(
-    (state.store!.db.prepare("SELECT COUNT(*) n FROM chunks WHERE text LIKE '%draft-leak-only%'").get() as { n: number }).n,
+    (
+      state
+        .store!.db.prepare("SELECT COUNT(*) n FROM chunks WHERE text LIKE '%draft-leak-only%'")
+        .get() as { n: number }
+    ).n,
     0,
     'under_review/ drafts never enter the index',
   );
 
   // Same corpus, no opt-in: the index has no wiki chunks at all.
-  writeFileSync(registryPath, readFileSync(registryPath, 'utf8').replace(/^ {4}features: .*$/m, ''));
+  writeFileSync(
+    registryPath,
+    readFileSync(registryPath, 'utf8').replace(/^ {4}features: .*$/m, ''),
+  );
   writeFileSync(cfgPath, readFileSync(cfgPath, 'utf8').replace('index-data', 'index-data-off'));
   assert.equal(await indexMain(['--root', root, '--config', cfgPath, '--json']), 0);
   const offState = await ServiceState.open({
@@ -408,9 +435,15 @@ void test('features.wiki plumbs through index: only published anchored pages are
     indexRoot: path.join(root, 'index-data-off'),
     log: () => {},
   });
-  t.after(() => { offState.close(); });
+  t.after(() => {
+    offState.close();
+  });
   assert.equal(
-    (offState.store!.db.prepare("SELECT COUNT(*) n FROM chunks WHERE kind = 'wiki'").get() as { n: number }).n,
+    (
+      offState.store!.db.prepare("SELECT COUNT(*) n FROM chunks WHERE kind = 'wiki'").get() as {
+        n: number;
+      }
+    ).n,
     0,
     'without features.wiki the index is byte-identical to the pre-wiki build',
   );
@@ -803,7 +836,9 @@ void test('page: light is the default theme and the toggle is wired', async () =
 
 void test('wiki read module: published only; draft, traversal and cross-library refusal', (t) => {
   const root = mkdtempSync(path.join(tmpdir(), 'kqs-wiki-read-'));
-  t.after(() => { rmSync(root, { recursive: true, force: true }); });
+  t.after(() => {
+    rmSync(root, { recursive: true, force: true });
+  });
   const target = 'org-b/fee-doc';
   const wikiDir = path.join(root, 'wiki', ...target.split('/'));
   mkdirSync(path.join(wikiDir, 'pages'), { recursive: true });
@@ -812,7 +847,9 @@ void test('wiki read module: published only; draft, traversal and cross-library 
   writeFileSync(path.join(wikiDir, 'outside.md'), '# Outside\n');
   // symlink out of this library must not be followed (no cross-library read)
   const foreign = mkdtempSync(path.join(tmpdir(), 'kqs-wiki-foreign-'));
-  t.after(() => { rmSync(foreign, { recursive: true, force: true }); });
+  t.after(() => {
+    rmSync(foreign, { recursive: true, force: true });
+  });
   writeFileSync(path.join(foreign, 'secret.md'), '# Foreign\n');
   symlinkSync(path.join(foreign, 'secret.md'), path.join(wikiDir, 'pages', 'linked.md'));
   writeFileSync(
@@ -846,7 +883,12 @@ void test('wiki read module: published only; draft, traversal and cross-library 
 
   const status = wikiStatus(root);
   assert.deepEqual(Object.keys(status).sort(), [
-    'compileKey', 'indexedChunks', 'pageCount', 'sourceKernel', 'targets', 'trustDistribution',
+    'compileKey',
+    'indexedChunks',
+    'pageCount',
+    'sourceKernel',
+    'targets',
+    'trustDistribution',
   ]);
   assert.equal(status.pageCount, 1);
   assert.equal(status.compileKey, 'cp-read');
@@ -1099,7 +1141,10 @@ void test('WI10 console HTTP: seeded store answers the report and chain shapes t
   const kindsSeen = new Set(
     gaps.body.requirements.flatMap((r: any) => r.gaps.map((g: any) => g.kind)),
   );
-  assert.ok(kindsSeen.size >= 2, `the seeded store carries >= 2 gap kinds: ${[...kindsSeen].join(',')}`);
+  assert.ok(
+    kindsSeen.size >= 2,
+    `the seeded store carries >= 2 gap kinds: ${[...kindsSeen].join(',')}`,
+  );
   assert.ok(kindsSeen.has('untested'), 'R2 is untested');
 
   const chain = await get(`${base}/v1/traceability/requirement/${encodeURIComponent(r1.id)}`);

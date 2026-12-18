@@ -13,7 +13,8 @@ import type {
   NopKmsApiTokenRow,
   NopKmsLibraryMemberRow,
   NopKmsLibraryRow,
-  RegistryDb} from './registry-db.ts';
+  RegistryDb,
+} from './registry-db.ts';
 import {
   ADMIN_ROLE_ID,
   generateNopId,
@@ -319,11 +320,7 @@ export class RegistryOps {
       input?.loginType === undefined || input?.loginType === null ? 0 : Number(input.loginType);
     if (!principalId || !principalSecret) {
       const param = !principalId ? 'principalId' : 'principalSecret';
-      throw new RegistryError(
-        AUTH_ERRORS.invalidLoginRequest,
-        `${param} is required`,
-        { param },
-      );
+      throw new RegistryError(AUTH_ERRORS.invalidLoginRequest, `${param} is required`, { param });
     }
     if (loginType !== 0 && loginType !== LOGIN_TYPE_USERNAME_PASSWORD) {
       throw new RegistryError(
@@ -366,11 +363,7 @@ export class RegistryOps {
       );
     }
     if (!verifyPassword(principalSecret, user.password)) {
-      const failCount = await this.db.recordLoginFailure(
-        attemptKey,
-        now,
-        LOGIN_ATTEMPT_WINDOW_MS,
-      );
+      const failCount = await this.db.recordLoginFailure(attemptKey, now, LOGIN_ATTEMPT_WINDOW_MS);
       if (failCount >= MAX_LOGIN_FAILURES) {
         throw new RegistryError(
           AUTH_ERRORS.loginCheckFailTooManyTimes,
@@ -450,7 +443,8 @@ export class RegistryOps {
         : await this.db.findSessionByRefreshToken(hash);
     if (!session) throw sessionExpired('unknown or rotated token');
     const now = this.now();
-    if (!this.sessionUsable(session, now, kind)) throw sessionExpired('session is logged out or expired');
+    if (!this.sessionUsable(session, now, kind))
+      throw sessionExpired('session is logged out or expired');
     const user = await this.db.getUser(session.userId);
     if (!user || !accountUsable(user, now)) throw sessionExpired('session user is not allowed');
     return { session, user, now };
@@ -581,7 +575,8 @@ export class RegistryOps {
 
   async get(id: unknown, caller?: CallerContext): Promise<Record<string, unknown>> {
     const userId = String(id ?? '');
-    if (!userId) throw new RegistryError(KMS_ERRORS.invalidParameter, 'id is required', { param: 'id' });
+    if (!userId)
+      throw new RegistryError(KMS_ERRORS.invalidParameter, 'id is required', { param: 'id' });
     const user = await this.requireUserRow(userId);
     const isAdmin = caller?.scopes?.includes('admin');
     if (!isAdmin && caller?.userId !== user.userId)
@@ -780,11 +775,7 @@ export class RegistryOps {
     return this.db.saveUserRole(user.userId, role);
   }
 
-  async deleteUserRole(
-    userId: unknown,
-    roleId: unknown,
-    caller?: CallerContext,
-  ): Promise<null> {
+  async deleteUserRole(userId: unknown, roleId: unknown, caller?: CallerContext): Promise<null> {
     this.requireAdmin(caller);
     const user = await this.requireUserRow(String(userId ?? ''));
     await this.db.deleteUserRole(user.userId, String(roleId ?? ''));
@@ -855,11 +846,9 @@ export class RegistryOps {
         param: 'rootPath',
       });
     if (await this.db.getLibrary(libraryId))
-      throw new RegistryError(
-        KMS_ERRORS.invalidParameter,
-        `duplicate libraryId: ${libraryId}`,
-        { param: 'libraryId' },
-      );
+      throw new RegistryError(KMS_ERRORS.invalidParameter, `duplicate libraryId: ${libraryId}`, {
+        param: 'libraryId',
+      });
     const now = this.now();
     const actor = caller?.userId ?? 'system';
     const paths = deriveLibraryPaths(rootPath, data);
@@ -877,7 +866,12 @@ export class RegistryOps {
       });
     // Library roots are created only for libraries saved through this operation,
     // never for imported repo libraries (design §Registry Migration).
-    for (const dir of [rootPath, paths.corpusPath, path.dirname(paths.indexPath), paths.telemetryPath])
+    for (const dir of [
+      rootPath,
+      paths.corpusPath,
+      path.dirname(paths.indexPath),
+      paths.telemetryPath,
+    ])
       mkdirSync(dir, { recursive: true });
     const row: NopKmsLibraryRow = {
       libraryId,
@@ -994,10 +988,7 @@ export class RegistryOps {
   async importLibraries(caller?: CallerContext): Promise<Record<string, unknown>> {
     this.requireAdmin(caller);
     if (!this.registry)
-      throw new RegistryError(
-        KMS_ERRORS.registryNotConfigured,
-        'library registry is not loaded',
-      );
+      throw new RegistryError(KMS_ERRORS.registryNotConfigured, 'library registry is not loaded');
     let imported = 0;
     let skipped = 0;
     const warnings: string[] = [];
@@ -1167,11 +1158,9 @@ export class RegistryOps {
     if (uid) await this.requireEnabledUser(uid);
     const roles = roleIds === undefined || roleIds === null ? [] : roleIds;
     if (!Array.isArray(roles) || !roles.every((r) => typeof r === 'string')) {
-      throw new RegistryError(
-        KMS_ERRORS.invalidParameter,
-        'roleIds must be an array of strings',
-        { param: 'roleIds' },
-      );
+      throw new RegistryError(KMS_ERRORS.invalidParameter, 'roleIds must be an array of strings', {
+        param: 'roleIds',
+      });
     }
     for (const role of roles)
       if (!(await this.db.getRole(role)))
@@ -1179,9 +1168,7 @@ export class RegistryOps {
           param: 'roleIds',
         });
     const expires =
-      expireAt === undefined || expireAt === null || expireAt === ''
-        ? null
-        : Number(expireAt);
+      expireAt === undefined || expireAt === null || expireAt === '' ? null : Number(expireAt);
     if (expires !== null && (!Number.isInteger(expires) || expires <= 0))
       throw new RegistryError(
         KMS_ERRORS.invalidParameter,

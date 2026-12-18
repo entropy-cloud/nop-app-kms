@@ -8,8 +8,7 @@ queries:
       value: org-b
     expect:
       top_doc: org-b/mips/sync/EUR-INC-Customer-en-us-2026-01-06
-      note:
-        're-baselined 2026-10-18: corpus grew the EUR sync customer guide (parallel ingest);
+      note: 're-baselined 2026-10-18: corpus grew the EUR sync customer guide (parallel ingest);
         it now tops the fee-table query and is the more authoritative hit'
       live:
         top_doc: org-b/mips/authorization/real-time-session-b-external-presentationglobaljun26

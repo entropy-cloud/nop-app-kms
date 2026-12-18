@@ -218,7 +218,8 @@ function readNopResourceDb(dbPath: string): LoadedGraph | null {
     }>;
     for (const row of resourceRows) {
       if (nodes.has(row.id)) continue;
-      const label = row.dsl_kind === 'module' ? row.vfs_path : (row.vfs_path.split('/').pop() ?? row.vfs_path);
+      const label =
+        row.dsl_kind === 'module' ? row.vfs_path : (row.vfs_path.split('/').pop() ?? row.vfs_path);
       nodes.set(row.id, {
         id: row.id,
         label,

@@ -75,7 +75,9 @@ async function startService(
 
 async function fixture(t: TestContext) {
   const root = mkdtempSync(path.join(tmpdir(), 'kqs-auth-gate-'));
-  t.after(() => { rmSync(root, { recursive: true, force: true }); });
+  t.after(() => {
+    rmSync(root, { recursive: true, force: true });
+  });
   const doc = path.join(root, 'org-a', 'core-doc');
   const ch = path.join(doc, 'split', 'chapters');
   mkdirSync(ch, { recursive: true });
@@ -117,7 +119,12 @@ async function fixture(t: TestContext) {
     updatedBy: 'system',
     updateTime: now,
   });
-  const tokenRow = (tokenId: string, userId: string | null, plaintext: string, extra: any = {}) => ({
+  const tokenRow = (
+    tokenId: string,
+    userId: string | null,
+    plaintext: string,
+    extra: any = {},
+  ) => ({
     tokenId,
     userId,
     tokenHash: hashToken(plaintext),
@@ -206,7 +213,7 @@ async function rpc(base: string, op: string, payload: any, token?: string) {
     },
     body: JSON.stringify(payload),
   });
-  return { status: r.status, body: (await r.json()) };
+  return { status: r.status, body: await r.json() };
 }
 
 async function login(base: string, principalId: string, principalSecret = PASSWORD) {
@@ -238,9 +245,7 @@ void test('admin session reaches me and management; non-admin cannot grant itsel
   const me = await rpc(base, 'LoginApi__getLoginUserInfo', { accessToken: admin.accessToken });
   assert.equal(me.status, 200);
   assert.equal(me.body.data.userId, 'admin-user');
-  assert.deepEqual(me.body.data.roleInfos, [
-    { roleId: 'admin', roleName: 'admin', primary: true },
-  ]);
+  assert.deepEqual(me.body.data.roleInfos, [{ roleId: 'admin', roleName: 'admin', primary: true }]);
 
   const page = await rpc(base, 'NopAuthUser__findPage', { query: { limit: 2 } }, admin.accessToken);
   assert.equal(page.status, 200, JSON.stringify(page.body));
@@ -426,7 +431,12 @@ void test('library membership decides access; __libraries reports the effective 
     const adminDenied = await search(admin.accessToken);
     assert.equal(adminDenied.status, 403);
     assert.equal(adminDenied.body.code, 'nop.err.auth.no-permission');
-    const adminLibsDisabled = await rpc(base, 'KnowledgeQueryApi__libraries', {}, admin.accessToken);
+    const adminLibsDisabled = await rpc(
+      base,
+      'KnowledgeQueryApi__libraries',
+      {},
+      admin.accessToken,
+    );
     assert.ok(!adminLibsDisabled.body.data.libraries.some((l: any) => l.id === 'default'));
   } finally {
     await registry.deleteLibraryMember('default', 'normal-user');
