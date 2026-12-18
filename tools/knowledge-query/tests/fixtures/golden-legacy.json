@@ -195,7 +195,7 @@
      }
     ]
    },
-   "index_bytes": 61440,
+   "index_bytes": 98304,
    "build": {
     "fts_tokenizer": "trigram",
     "embed_model": null,

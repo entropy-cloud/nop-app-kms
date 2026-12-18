@@ -8,8 +8,10 @@
 // is a silent null (domain-layer degradation), never a throw.
 
 import { existsSync, readFileSync, statSync } from 'node:fs';
+import { DatabaseSync } from 'node:sqlite';
 import { createRequire } from 'node:module';
 import path from 'node:path';
+import { PACKAGE_ROOT, resolvePath } from './config.ts';
 import { loadGlossary, normalizeKey, resolveGlossaryPath, understandQuery } from './glossary.ts';
 
 const require = createRequire(import.meta.url);
@@ -47,6 +49,13 @@ export const EDGE_KINDS = [
   'uses-message',
   'parent-of',
   'key-field-of',
+  // WI4 (design §2.5): nop-entropy platform structure edges. Corpus-level (never
+  // library-tagged — see src/nop-resources.ts header); `nop-resource-of` is the module
+  // containment edge added so module nodes are not unreachable islands (decision
+  // recorded there).
+  'nop-module-dep',
+  'nop-delta-override',
+  'nop-resource-of',
 ] as const;
 
 export interface GraphQuery {
@@ -150,6 +159,110 @@ export function loadPublishedGraph(libraryCorpusRoot: string): LoadedGraph | nul
   const file = path.join(libraryCorpusRoot, 'graph-published.yaml');
   if (!existsSync(file)) return null;
   return readGraphFile(file, true);
+}
+
+// ---- nop-resource graph source (WI4, design §2.5) ------------------------------
+//
+// KMS-owned `nop-module` / `nop-resource` nodes built from the nop_resources /
+// nop_resource_edges tables inside the disposable index db (kb.sqlite). Read-only,
+// mtime-keyed cache, silent null on any absence or breakage — the same degradation
+// contract as the curated loader. Node ids: `nop-module:<moduleId>`,
+// `nop-resource:<vfsPath>`. Edges carry no `library` tag: the nop graph is
+// corpus-level platform structure, visible through every library filter.
+
+const nopGraphCache = new Map<string, { key: string; graph: LoadedGraph | null }>();
+
+/** Index db path implied by a config tree (mirrors index.ts: `index.root` + kb.sqlite). */
+function nopIndexDbPath(config: any): string {
+  const root = config?.index?.root
+    ? resolvePath(String(config.index.root), PACKAGE_ROOT)
+    : path.join(PACKAGE_ROOT, 'index-data');
+  return path.join(root, 'kb.sqlite');
+}
+
+export function loadNopResourceGraph(dbPath: string): LoadedGraph | null {
+  if (!dbPath || !existsSync(dbPath)) return null;
+  let st: { mtimeMs: number; size: number };
+  try {
+    st = statSync(dbPath);
+  } catch {
+    return null;
+  }
+  const key = `${st.mtimeMs}:${st.size}`;
+  const hit = nopGraphCache.get(dbPath);
+  if (hit && hit.key === key) return hit.graph;
+  const graph = readNopResourceDb(dbPath);
+  nopGraphCache.set(dbPath, { key, graph });
+  return graph;
+}
+
+function readNopResourceDb(dbPath: string): LoadedGraph | null {
+  let db: DatabaseSync | undefined;
+  try {
+    db = new DatabaseSync(dbPath, { readOnly: true });
+    const tables = db
+      .prepare("SELECT name FROM sqlite_master WHERE type='table' AND name IN (?,?)")
+      .all('nop_resources', 'nop_resource_edges') as unknown as { name: string }[];
+    if (tables.length < 2) return null;
+    const nodes = new Map<string, GraphNode>();
+    const resourceRows = db
+      .prepare(
+        'SELECT id, vfs_path, dsl_kind, module_id, delta_layer FROM nop_resources ORDER BY id',
+      )
+      .all() as unknown as Array<{
+      id: string;
+      vfs_path: string;
+      dsl_kind: string;
+      module_id: string | null;
+      delta_layer: string | null;
+    }>;
+    for (const row of resourceRows) {
+      if (nodes.has(row.id)) continue;
+      const label = row.dsl_kind === 'module' ? row.vfs_path : (row.vfs_path.split('/').pop() ?? row.vfs_path);
+      nodes.set(row.id, {
+        id: row.id,
+        label,
+        kind: row.dsl_kind === 'module' ? 'nop-module' : 'nop-resource',
+      });
+    }
+    if (!nodes.size) return null;
+    const adj = new Map<string, GraphEdge[]>();
+    const add = (a: string, e: GraphEdge) => {
+      const list = adj.get(a) ?? [];
+      list.push(e);
+      adj.set(a, list);
+    };
+    const edgeRows = db
+      .prepare(
+        'SELECT from_id, to_id, edge_kind FROM nop_resource_edges ORDER BY from_id, to_id, edge_kind',
+      )
+      .all() as unknown as Array<{ from_id: string; to_id: string; edge_kind: string }>;
+    for (const row of edgeRows) {
+      if (row.from_id === row.to_id) continue;
+      const edge: GraphEdge = { from: row.from_id, to: row.to_id, kind: row.edge_kind };
+      add(row.from_id, edge);
+      add(row.to_id, { ...edge, from: row.to_id, to: row.from_id });
+      // an edge whose module endpoint has no resource row (dependsOn to an absent
+      // module dir) still navigates: synthesize the node like the published loader does
+      for (const id of [row.from_id, row.to_id]) {
+        if (!nodes.has(id)) nodes.set(id, { id, label: id, kind: 'section' });
+      }
+    }
+    return { file: dbPath, nodes, adj };
+  } catch {
+    return null;
+  } finally {
+    try {
+      db?.close();
+    } catch {
+      /* ignore */
+    }
+  }
+}
+
+// test hook: reset the nop-graph mtime-keyed cache
+export function resetNopGraphCache(): void {
+  nopGraphCache.clear();
 }
 
 /** Merge graphs without mutating the inputs. Edge identity includes the library tag so
@@ -341,7 +454,13 @@ const SEED_EDGE_KINDS = ['uses-message', 'field-of', 'key-field-of', 'enumerates
 export function loadConfigGraph(config: any): LoadedGraph | null {
   const cfg = config?.domain?.conceptMap;
   if (!cfg?.enabled) return null;
-  return loadFullGraph(resolveGlossaryPath(String(cfg.path || '')));
+  // WI4: the KMS-owned nop-resource graph merges into the served graph so
+  // graphNeighbors/graphPath/resolveNodeId navigate platform structure without
+  // special-casing. Absent nop data degrades to the curated map unchanged.
+  return mergeGraphs(
+    loadFullGraph(resolveGlossaryPath(String(cfg.path || ''))),
+    loadNopResourceGraph(nopIndexDbPath(config)),
+  );
 }
 
 // shared query-side context: match the query against structure-node LABELS (label grip:

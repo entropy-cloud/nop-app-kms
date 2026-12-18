@@ -28,7 +28,7 @@ Source docs:
 
 ### M2 — nop Platform Specialization
 
-- [ ] WI4 nop resource-aware indexing: index nop-entropy VFS paths, module structure, Delta layers, and key DSL kinds (view.xml/xbiz/xmeta/orm.xml/flux.json) as navigable graph nodes with delta-layer attribution (Owner: `docs/design/library-registry-and-access-design.md`; deps: none)
+- [x] WI4 nop resource-aware indexing: index nop-entropy VFS paths, module structure, Delta layers, and key DSL kinds (view.xml/xbiz/xmeta/orm.xml/flux.json) as navigable graph nodes with delta-layer attribution (Owner: `docs/design/library-registry-and-access-design.md`; deps: none)
 - [ ] WI5 nop terminology pack: extend `extracted/domain/glossary.yaml` with nop platform terms (XDSL, Delta, BizModel, Flux, xmeta, orm, VFS) for query understanding (deps: WI4)
 - [ ] WI6 Deepsearch integration with the code graph: doc/requirement concepts anchor to nop-code `CodeSymbol` ids, so deepsearch chains can traverse document → requirement → implementation → test (deps: WI1, WI4)
 

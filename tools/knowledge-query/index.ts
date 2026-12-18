@@ -18,6 +18,7 @@ import { corpusPathFor, loadRegistry } from './src/library.ts';
 import { createEmbedder, probeEmbedder, embedTextFor, persistVectors } from './src/embed.ts';
 import { parseSystemSpec, structureDoc, walkStructures } from './src/structures.ts';
 import { tableDoc, walkTables } from './src/tables.ts';
+import { ingestNopResources } from './src/nop-resources.ts';
 import { mapPool } from './src/pool.ts';
 import { recordCompileFingerprint } from './src/fingerprint.ts';
 
@@ -466,6 +467,21 @@ export async function main(argv: string[] = process.argv.slice(2)) {
     // Compile governance (design §4): this runs inside build(), so the incremental path and
     // the atomic --force rebuild both record the same four keys in the swapped-in index.
     await recordCompileFingerprint(store, config, corpus, PACKAGE_ROOT);
+    // WI4 (design §2.5): nop-entropy path-list resources are derived index data and
+    // rebuild with the corpus. Configured via `nop-resources.vfs-root`; unset keeps the
+    // nop tables empty (the graph loader degrades silently). The path-list collector
+    // never reads XDSL content — paths and app.module.yaml manifests only.
+    const nopVfsRoot = (config as any)['nop-resources']?.['vfs-root'];
+    if (nopVfsRoot) {
+      const collected = ingestNopResources({
+        source: 'path-list',
+        vfsRoot: String(nopVfsRoot),
+        sink: store,
+      });
+      log(
+        `nop-resources: ${collected.resources} node(s), ${collected.edges} edge(s) (granularity=path-list)`,
+      );
+    }
     return summary;
   };
 

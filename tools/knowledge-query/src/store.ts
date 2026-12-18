@@ -21,6 +21,8 @@ import { mkdirSync, readdirSync, renameSync, rmSync } from 'node:fs';
 import path from 'node:path';
 import type { ChunkInput, DocRow } from './types.ts';
 import { embedCacheKeyForChunk } from './embed.ts';
+import { ensureNopResourceTables } from './tables.ts';
+import type { NopResource, NopResourceEdge } from './nop-resources.ts';
 import { stderrLine } from './log.ts';
 
 export const TOKENIZER_SQL: Record<string, string> = {
@@ -132,6 +134,10 @@ export function openStore(
     db.exec('PRAGMA busy_timeout = 5000');
   } else {
     db.exec(SCHEMA(tokenizer));
+    // WI4: nop-resource tables are derived index data carried by the same disposable
+    // index file; a writable open (including the rebuild tmp db) ensures them so the
+    // atomic swap always ships the schema the graph loader expects.
+    ensureNopResourceTables(db);
     if (bulkFts) {
       // Bulk-load mode (full rebuild): without the row triggers each chunk insert pays FTS5
       // tokenization plus a pending-list flush per doc commit. The triggers are dropped and
@@ -294,6 +300,27 @@ export class Store implements StorePort {
   }
 
   // ---- doc freshness ----
+
+  // WI4: wholesale replacement of the nop-resource projection (derived index data —
+  // safe to drop and re-collect, unlike knowledge objects). One transaction keeps the
+  // two tables consistent; re-running with the same rows is idempotent by construction.
+  replaceNopResources(resources: NopResource[], edges: NopResourceEdge[]): void {
+    this.transaction(() => {
+      this.db.exec('DELETE FROM nop_resource_edges');
+      this.db.exec('DELETE FROM nop_resources');
+      const resStmt = this.db.prepare(
+        `INSERT INTO nop_resources(id, vfs_path, dsl_kind, module_id, delta_layer, granularity)
+         VALUES (?,?,?,?,?,?)`,
+      );
+      for (const r of resources)
+        resStmt.run(r.id, r.vfsPath, r.dslKind, r.moduleId, r.deltaLayer, r.granularity);
+      const edgeStmt = this.db.prepare(
+        `INSERT INTO nop_resource_edges(from_id, to_id, edge_kind, granularity)
+         VALUES (?,?,?,?)`,
+      );
+      for (const e of edges) edgeStmt.run(e.fromId, e.toId, e.edgeKind, e.granularity);
+    });
+  }
 
   getDoc(target: string): DocRow | null {
     return (

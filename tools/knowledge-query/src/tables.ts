@@ -71,6 +71,51 @@ export function ensureKnowledgeObjectTables(db: DatabaseSync): void {
   ).run('schema_version', KNOWLEDGE_OBJECT_SCHEMA_VERSION);
 }
 
+// ---- nop-resource tables (WI4, design §2.5) ---------------------------------
+//
+// KMS-owned navigable nop-entropy VFS resources, physically separate from the
+// knowledge_object_* tables above (disjoint owners: WI1 vs WI4) with no cross-table
+// foreign keys. These rows are corpus-derived graph data: path-keyed, rebuildable,
+// and replaced wholesale by the collector (src/nop-resources.ts) on every index
+// build, unlike knowledge objects which survive corpus rebuilds. Resource metadata
+// comes from paths and plain `app.module.yaml` manifests only — never from XDSL
+// content (hard contract, sentinel-tested in tests/nop-resources.test.ts).
+export const NOP_RESOURCE_SCHEMA = `
+CREATE TABLE IF NOT EXISTS nop_resources (
+  id TEXT PRIMARY KEY,
+  vfs_path TEXT NOT NULL UNIQUE,
+  dsl_kind TEXT NOT NULL DEFAULT 'other',
+  module_id TEXT,
+  delta_layer TEXT,
+  granularity TEXT NOT NULL DEFAULT 'path-list'
+);
+CREATE INDEX IF NOT EXISTS idx_nop_resources_module ON nop_resources(module_id);
+
+CREATE TABLE IF NOT EXISTS nop_resource_edges (
+  from_id TEXT NOT NULL,
+  to_id TEXT NOT NULL,
+  edge_kind TEXT NOT NULL,
+  granularity TEXT NOT NULL DEFAULT 'path-list'
+);
+CREATE INDEX IF NOT EXISTS idx_nop_resource_edges_from ON nop_resource_edges(from_id);
+CREATE INDEX IF NOT EXISTS idx_nop_resource_edges_to ON nop_resource_edges(to_id);
+
+CREATE TABLE IF NOT EXISTS nop_resource_meta (
+  key TEXT PRIMARY KEY,
+  value TEXT
+);
+`;
+
+export const NOP_RESOURCE_SCHEMA_VERSION = '1';
+
+/** Idempotent: safe to run on every open; never migrates or drops existing rows. */
+export function ensureNopResourceTables(db: DatabaseSync): void {
+  db.exec(NOP_RESOURCE_SCHEMA);
+  db.prepare(
+    'INSERT INTO nop_resource_meta(key, value) VALUES (?, ?) ON CONFLICT(key) DO NOTHING',
+  ).run('schema_version', NOP_RESOURCE_SCHEMA_VERSION);
+}
+
 export interface TableDoc {
   target: string;
   chunks: ChunkInput[];

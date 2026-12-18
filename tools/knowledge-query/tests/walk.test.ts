@@ -81,3 +81,56 @@ void test('walkDocs: root itself carrying state.yaml is yielded directly', async
     rmSync(root, { recursive: true, force: true });
   }
 });
+
+// WI4 (design §2.5): cold graph traversal over the nop-resource fixture data — a module
+// node reaches a delta resource and its base across the two §2.5 edge kinds, using only
+// the existing graphPath mechanics (no special-casing).
+void test('nop-resource graph: module -> delta resource -> base across the new edge kinds', async (t) => {
+  const { mkdtempSync, mkdirSync, writeFileSync, rmSync } = await import('node:fs');
+  const { tmpdir } = await import('node:os');
+  const { openStore } = await import('../src/store.ts');
+  const { ingestNopResources } = await import('../src/nop-resources.ts');
+  const { loadNopResourceGraph, graphPath, resetNopGraphCache } = await import('../src/graph.ts');
+  const vfs = mkdtempSync(path.join(tmpdir(), 'kqs-walk-nop-'));
+  const dbDir = mkdtempSync(path.join(tmpdir(), 'kqs-walk-nopdb-'));
+  t.after(() => {
+    rmSync(vfs, { recursive: true, force: true });
+    rmSync(dbDir, { recursive: true, force: true });
+  });
+  const auth = path.join(vfs, 'nop', 'auth');
+  const authDelta = path.join(auth, '_delta', 'cus');
+  const core = path.join(vfs, 'nop', 'core');
+  mkdirSync(auth, { recursive: true });
+  mkdirSync(authDelta, { recursive: true });
+  mkdirSync(core, { recursive: true });
+  writeFileSync(path.join(auth, 'app.module.yaml'), 'dependsOn:\n  - nop/core\n');
+  writeFileSync(path.join(core, 'app.module.yaml'), 'dependsOn: []\n');
+  writeFileSync(path.join(auth, 'LoginAction.view.xml'), '<!-- not parsed -->');
+  writeFileSync(path.join(authDelta, 'LoginAction.view.xml'), '<!-- not parsed -->');
+  const store = openStore(path.join(dbDir, 'kb.sqlite'));
+  ingestNopResources({ source: 'path-list', vfsRoot: vfs, sink: store });
+  store.close();
+  resetNopGraphCache();
+  const g = loadNopResourceGraph(path.join(dbDir, 'kb.sqlite'))!;
+  assert.ok(g);
+  const toDelta = graphPath(
+    g,
+    'nop-module:nop/auth',
+    'nop-resource:nop/auth/_delta/cus/LoginAction.view.xml',
+    3,
+    5,
+  );
+  assert.equal(toDelta.found, true);
+  assert.equal(toDelta.hops, 1);
+  assert.ok(toDelta.paths[0].edges.some((e) => e.kind === 'nop-resource-of'));
+  const toBase = graphPath(
+    g,
+    'nop-resource:nop/auth/_delta/cus/LoginAction.view.xml',
+    'nop-resource:nop/auth/LoginAction.view.xml',
+    3,
+    5,
+  );
+  assert.equal(toBase.found, true);
+  assert.equal(toBase.hops, 1);
+  assert.ok(toBase.paths[0].edges.some((e) => e.kind === 'nop-delta-override'));
+});

@@ -10,6 +10,8 @@ import path from 'node:path';
 import { main as indexMain } from '../index.ts';
 import { ServiceState, startHttpServer } from '../src/http.ts';
 import { loadConfig } from '../src/config.ts';
+import { openStore } from '../src/store.ts';
+import { ingestNopResources } from '../src/nop-resources.ts';
 import {
   loadFullGraph,
   graphNeighbors,
@@ -19,6 +21,10 @@ import {
   graphSeedDocs,
   resolveNodeId,
   resetGraphCache,
+  loadConfigGraph,
+  loadNopResourceGraph,
+  filterEdgesForLibrary,
+  resetNopGraphCache,
 } from '../src/graph.ts';
 
 // small deterministic graph: code-table --enumerates--> field --field-of--> message,
@@ -446,4 +452,100 @@ void test('conceptMap.enabled alone must NOT change search results (search-expan
     (g2.guidance?.dig_deeper ?? []).some((d: any) => d.doc === 'org-a/x/structure/message/m-0100'),
     `expected graph dig candidate, got ${JSON.stringify(g2.guidance?.dig_deeper)}`,
   );
+});
+
+// ---- WI4 (design §2.5): nop-resource graph merged into the served graph ----
+
+function makeNopVfs(t: any) {
+  const root = mkdtempSync(path.join(tmpdir(), 'kqs-nopgraph-'));
+  t.after(() => {
+    rmSync(root, { recursive: true, force: true });
+  });
+  const auth = path.join(root, 'nop', 'auth');
+  const authDelta = path.join(auth, '_delta', 'cus');
+  const core = path.join(root, 'nop', 'core');
+  mkdirSync(auth, { recursive: true });
+  mkdirSync(authDelta, { recursive: true });
+  mkdirSync(core, { recursive: true });
+  writeFileSync(path.join(auth, 'app.module.yaml'), 'dependsOn:\n  - nop/core\n');
+  writeFileSync(path.join(core, 'app.module.yaml'), 'dependsOn: []\n');
+  writeFileSync(path.join(auth, 'LoginAction.view.xml'), '<!-- KMS must not read this -->');
+  writeFileSync(path.join(authDelta, 'LoginAction.view.xml'), '<!-- KMS must not read this -->');
+  writeFileSync(path.join(core, 'User.orm.xml'), '<!-- KMS must not read this -->');
+  return root;
+}
+
+async function buildNopStoreFixture(t: any) {
+  const vfsRoot = makeNopVfs(t);
+  const dir = mkdtempSync(path.join(tmpdir(), 'kqs-nopgraphdb-'));
+  t.after(() => {
+    rmSync(dir, { recursive: true, force: true });
+  });
+  const store = openStore(path.join(dir, 'kb.sqlite'));
+  ingestNopResources({ source: 'path-list', vfsRoot, sink: store });
+  store.close();
+  return path.join(dir, 'kb.sqlite');
+}
+
+void test('loadConfigGraph merges nop-resource nodes; navigation crosses both new edge kinds', async (t) => {
+  const { graphFile } = await buildFixture(t);
+  const nopDb = await buildNopStoreFixture(t);
+  resetGraphCache();
+  resetNopGraphCache();
+  const config = {
+    index: { root: path.dirname(nopDb) },
+    domain: { conceptMap: { enabled: true, path: graphFile } },
+  };
+  const g = loadConfigGraph(config)!;
+  assert.ok(g);
+  assert.equal(g.nodes.get('nop-module:nop/auth')?.kind, 'nop-module');
+  assert.equal(g.nodes.get('nop-resource:nop/auth/LoginAction.view.xml')?.kind, 'nop-resource');
+
+  // neighbors: module node -> its resource across nop-resource-of
+  const nb = graphNeighbors(g, 'nop-module:nop/auth', { depth: 1, kinds: null, limit: 20 })!;
+  assert.ok(nb.nodes.some((n) => n.id === 'nop-resource:nop/auth/LoginAction.view.xml'));
+
+  // path: module -> delta resource across nop-resource-of, then delta -> base across
+  // nop-delta-override (the cold traversal the plan's exit criterion names)
+  const toDelta = graphPath(
+    g,
+    'nop-module:nop/auth',
+    'nop-resource:nop/auth/_delta/cus/LoginAction.view.xml',
+    3,
+    5,
+  );
+  assert.equal(toDelta.found, true);
+  assert.equal(toDelta.hops, 1);
+  assert.ok(toDelta.paths[0].edges.some((e) => e.kind === 'nop-resource-of'));
+
+  const deltaToBase = graphPath(
+    g,
+    'nop-resource:nop/auth/_delta/cus/LoginAction.view.xml',
+    'nop-resource:nop/auth/LoginAction.view.xml',
+    3,
+    5,
+  );
+  assert.equal(deltaToBase.found, true);
+  assert.equal(deltaToBase.hops, 1);
+  assert.ok(deltaToBase.paths[0].edges.some((e) => e.kind === 'nop-delta-override'));
+});
+
+void test('filterEdgesForLibrary keeps nop-resource edges (untagged, corpus-level)', async (t) => {
+  const nopDb = await buildNopStoreFixture(t);
+  resetGraphCache();
+  resetNopGraphCache();
+  const g = loadNopResourceGraph(nopDb)!;
+  assert.ok(g);
+  assert.ok(g.adj.get('nop-module:nop/auth')!.every((e) => e.library === undefined));
+  // Decision (Phase 3): the nop graph is corpus-level platform structure, not
+  // per-library data — it stays visible under EVERY library filter.
+  for (const lib of ['lib-a', 'lib-b']) {
+    const filtered = filterEdgesForLibrary(g, lib);
+    assert.ok(filtered.adj.get('nop-module:nop/auth')!.length > 0, `lost nop edges in ${lib}`);
+    assert.ok(
+      filtered.adj
+        .get('nop-module:nop/auth')!
+        .every((e) => e.kind === 'nop-module-dep' || e.kind === 'nop-resource-of'),
+    );
+  }
 });
