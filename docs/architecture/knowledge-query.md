@@ -265,6 +265,48 @@ traceability tools are read-only: the `search`-scope requirement remains an HTTP
 property and no MCP-side auth argument exists. Any future network-facing MCP transport
 inherits this decision and must re-open it before exposing these tools beyond local stdio.
 
+## Governance Reports (WI9)
+
+A coverage/gap report is itself a first-class knowledge object of `type=governance-state`,
+minted by `tools/knowledge-query/src/governance-report.ts` (design §4). The generator runs
+the frozen WI8 `traceabilityChain` derivation over every stored requirement object and
+assembles the report payload `{scope, generatedFrom, coverage: {requirements, implemented,
+verified, withGaps}, requirements: [...], gaps, fingerprintState, summary, evidence}`. The
+`gaps` array is ALWAYS present — an empty array is the honest answer for a fully-covered
+store, never an omitted field — and every open item (unimplemented / untested /
+unresolved-link / degraded-anchor) is listed with its owning `requirementId`. An empty
+store yields the honest empty report and is minted like any other.
+
+The evidence-citation gate (`validateReportEnvelope`) is a pure publish gate that runs
+BEFORE `store.put()` — a rejection mints nothing. Its mechanical rule set: (a) `gaps` must
+exist and be an array; (b) forbidden conclusion phrasing — case-insensitive matches of
+`complete coverage`, `full coverage`, `no gaps`, `no missing`, `proven complete`,
+`coverage is complete` — is rejected, sentence-scoped to the report's `summary` (and
+`conclusion`) surfaces only, so a bare word like "complete" inside a per-gap reason cannot
+trip the gate; (c) `coverage.withGaps === 0` over a non-empty requirement set requires an
+empty `gaps` array, else the envelope is inconsistent and rejected. The token list is
+extensible and pinned by `tools/knowledge-query/tests/governance-report.test.ts`.
+
+Identity and superseding are content-addressed: report bodies are timestamp-free, so
+identical store state re-derives the identical object id and dedupes (`created=false`);
+changed inputs mint a new object carrying a `supersedes` typed link to the previous
+same-scope report (matched by producer + deterministic title
+`governance-state: traceability-report <scope>`), which stays stored and back-linked. The
+graph fingerprint value (design §7 risk 4) is pinned at generation time: the value itself
+— truthfully `absent` today, matching the WI8 envelope — lives in the body's
+`evidence: { graphFingerprint }` block and is hashed into `provenance.contentHash` together
+with the body, so identity changes if the pinned value ever changes; the pin timepoint is
+`provenance.capturedAt`, which is excluded from canonical identity.
+
+Invocation: `node src/governance-report.ts generate [--scope <s>] [--db <path>]
+[--blob-root <dir>] [--repo-root <dir>] [--help]` prints the JSON envelope
+`{objectId, created, deduped, gate, violations?}` and exits 0 on mint or dedupe, 1 on
+usage error, 2 on a gate rejection (violations printed, nothing minted) or derivation
+error. Unlike the WI11 feed there is no merge window: generation is derived-state
+recomputation and content addressing already makes repeated invocations dedupe. Reports
+are queryable through the existing object index (`store.list({ type: 'governance-state' })`);
+no new HTTP or MCP surface exists for them.
+
 ## Query Pipeline
 
 A query is executed as an ordered pipeline of replaceable stages:
