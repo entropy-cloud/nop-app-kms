@@ -1,0 +1,26 @@
+# Roadmap：结构化模型知识摄取（ORM / xmeta / view / API）
+
+> **Status**: active
+> **背景**：nop-app-erp `docs/roadmaps/feature-traceability-model-governance-roadmap.md` WI-F5/WI-F6 的 KMS 侧承接。
+> 本仓现有 ingest-pipeline 面向文档（书籍手册）；本 roadmap 将摄取面扩展到 **Nop 结构化模型工件**。
+
+## 设计原则
+
+- **ORM 是数据模型唯一事实源**：KMS 不抄录模型，而是把 ORM 规范化为可查询/可校验的知识包，任何结论可回链 ORM 具体位置。
+- **同构字段清单**：orm/xmeta/view.xml/xbiz(API) 全部规范化为同构 JSON（字段+类型+约束），交叉一致性分析（view⊆meta⊆orm、API⊆meta、dict 引用存在性等）按"源对+映射规则"可插拔扩展（分析器编号 MC-NN）。
+- **工具可分析 + AI 注解**：结构正确性归工具（校验器），语义内容归 AI 注解（带 ID 锚定、可回链）——两通道在本仓 knowledge-query 检索面汇合。
+
+## Work Items
+
+- [ ] M-K1 ORM 摄取器：orm.xml → 实体/字段/关系/字典绑定规范化 JSON（复用 ingest-pipeline 框架）
+- [ ] M-K2 ORM 完备性审计：实体清单全量、字段类型/默认值/字典、I*Biz 关联、acctSchemaId/posted 等业务轴——缺口登记
+- [ ] M-K3 xmeta/view.xml/xbiz 摄取器（同构字段清单）
+- [ ] M-K4 交叉一致性分析器家族（MC-01 view⊆meta、MC-02 meta⊆orm、MC-03 API⊆meta、MC-04 dict 引用、…可插拔）
+- [ ] M-K5 AI 注解摄取通道：带 ID 锚定的 AI 注记进 knowledge-query，回链校验
+- [ ] M-K6 与 nop-app-erp check 工具链的接口对齐（check-state-machine-proofs / check-model-consistency 输出进 KMS）
+
+## 验收
+
+- `analyzed/erp-orm/` 知识包 + 完备性报告
+- 分析器家族 ≥4 个、self-test 全过
+- knowledge-query 可按实体/字段/特性 ID 检索
