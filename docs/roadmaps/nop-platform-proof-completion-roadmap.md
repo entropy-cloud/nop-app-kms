@@ -25,7 +25,7 @@ audit-rounds: 0
 
 ### M2 — 普查驱动（先量后证，决定 M3–M5 的范围）
 
-- [ ] WI6 `tools/census.mjs` 普查账本（schema = 设计权威 §7）：双层口径 × Delta 层枚举 × 每计数双口径（含/不含排除）；复用 nop-entropy 日志已有状态轴普查（150 轴 → 105 Bean、"三轴分离"）作业务面输入；按普查结果重排 M3–M5 的 WI 顺序或写明理由（deps: WI1；Owner: `docs/design/fsm-proof-toolchain.md` §7）
+- [x] WI6 `tools/census.mjs` 普查账本（schema = 设计权威 §7）：双层口径 × Delta 层枚举 × 每计数双口径（含/不含排除）；复用 nop-entropy 日志已有状态轴普查（150 轴 → 105 Bean、"三轴分离"）作业务面输入；按普查结果重排 M3–M5 的 WI 顺序或写明理由（deps: WI1；Owner: `docs/design/fsm-proof-toolchain.md` §7）
 
 ### M3 — 与 nop-fsm 运行时语义对齐
 

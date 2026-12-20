@@ -65,37 +65,54 @@ verify: [census-test, census-run, doc-refs, doc-timeliness]
 
 Targets: `tools/fsm-lib/census.mjs`(new), `tools/census.mjs`(new), `tools/tests/census.test.mjs`(new)
 
-- [ ] (Add) census.mjs：封闭键常量与 `validateCensus(obj)`（未知顶层键/artifact 键拒绝；dualCount 恒等式 withExclusions ≥ withoutExclusions；hypotheses 每条 {id,statement,verified,evidence}）；扫描器（按模块递归、排除目录集、kind 分类、delta 枚举仅证明空）；业务面常量登记（entropy 日志普查字段 + provenance）。
-- [ ] (Add) tools/census.mjs CLI：参数解析、摘要行打印（各 kind × dualCount）、`--out` 落盘、退出码三态。
-- [ ] (Proof) census.test.mjs：fixture 树覆盖（base+delta 目录、排除路径、空语料 exit 1、参数错误 exit 2、dualCount、deltaLayers=[base] + 无覆盖 hypothesis）。
-- [ ] Exit: `census-test` 全过。
+- [x] (Add) census.mjs：封闭键常量与 `validateCensus(obj)`（未知顶层键/artifact 键拒绝；dualCount 恒等式 withExclusions ≥ withoutExclusions；hypotheses 每条 {id,statement,verified,evidence}）；扫描器（按模块递归、排除目录集、kind 分类、delta 枚举仅证明空）；业务面常量登记（entropy 日志普查字段 + provenance）。
+- [x] (Add) tools/census.mjs CLI：参数解析、摘要行打印（各 kind × dualCount）、`--out` 落盘、退出码三态。
+- [x] (Proof) census.test.mjs：fixture 树覆盖（base+delta 目录、排除路径、空语料 exit 1、参数错误 exit 2、dualCount、deltaLayers=[base] + 无覆盖 hypothesis）。
+- [x] Exit: `census-test` 全过。
 
 ## Phase 2 — 全语料实跑与登记
 
 Targets: `_tmp/census/`(运行产物, 不入库), `docs/logs/2026/12-20.md`
 
-- [ ] (Proof) 全语料实跑（census-run）：erp 107 / entropy 2 + _tmp 2(.fsm.xml)/ task 163 / xwf 88 / xbiz 736 与本计划 Baseline 比对，偏差逐条归因（预期零偏差；第 3 个试点文件非 .fsm 后缀登记为形态偏差说明）。
-- [ ] (Add) 日志 WI6 条目：双口径数字表（xwf withExclusions=148 / withoutExclusions=88；task 163/162 对照说明）、hypotheses 7 条结论、M3–M5 顺序维持理由、重跑命令与 provenance。
-- [ ] (Decision) roadmap 数字**不动**：88 即 excl 口径精确值，roadmap 无需校正；口径句与双口径表登记于日志与设计权威 §7（Bookkeeping：roadmap 基线数字非执行计划职权面）。
-- [ ] Exit: `census-run` exit 0；数字表与 Baseline 比对无未归因偏差。
+- [x] (Proof) 全语料实跑（census-run）：erp 107 / entropy 2 + _tmp 2(.fsm.xml)/ task 163 / xwf 88 / xbiz 736 与本计划 Baseline 比对，偏差逐条归因（预期零偏差；第 3 个试点文件非 .fsm 后缀登记为形态偏差说明）。
+- [x] (Add) 日志 WI6 条目：双口径数字表（xwf withExclusions=148 / withoutExclusions=88；task 163/162 对照说明）、hypotheses 7 条结论、M3–M5 顺序维持理由、重跑命令与 provenance。
+- [x] (Decision) roadmap 数字**不动**：88 即 excl 口径精确值，roadmap 无需校正；口径句与双口径表登记于日志与设计权威 §7（Bookkeeping：roadmap 基线数字非执行计划职权面）。
+- [x] Exit: `census-run` exit 0；数字表与 Baseline 比对无未归因偏差。
 
 ## Phase 3 — 文档收口
 
 Targets: `docs/design/fsm-proof-toolchain.md`, `docs/logs/2026/12-20.md`
 
-- [ ] (Add) 设计权威 §7 补现行落地句：census.mjs 已实现、输出 `_tmp` 可再生、排除口径四类、xwf 双口径说明（88=excl 精确值 / 148=含 _dump 宽口径对照）——roadmap 不动。
-- [ ] (Add) 日志补验证结果行。
-- [ ] Exit: `doc-refs`、`doc-timeliness` 过。
+- [x] (Add) 设计权威 §7 补现行落地句：census.mjs 已实现、输出 `_tmp` 可再生、排除口径四类、xwf 双口径说明（88=excl 精确值 / 148=含 _dump 宽口径对照）——roadmap 不动。
+- [x] (Add) 日志补验证结果行。
+- [x] Exit: `doc-refs`、`doc-timeliness` 过。
 
 ## Execution
 
-（待协调者填写）
+- Executor: wi6-executor
 
 ## Verification
 
-（待执行后填写）
+实跑记录（2026-12-20，worktree nop-app-kms-nop-platform-proof-completion，全部命令在仓根执行）：
+
+- census-test = `node --test tools/tests/census.test.mjs` → exit 0（11/11 pass：封闭键越界拒绝、fixture base+`_delta`+排除路径、dualCount、deltaLayers=[base]、CLI 三态退出码、`_tmp` 试点与形态偏差、业务常量登记面）。
+- census-run = `node tools/census.mjs --erp-dir /Volumes/data2/app/nop-app-erp --entropy-dir /Volumes/data2/app/nop-entropy` → exit 0；再以 `--out _tmp/census/census.json` 落盘 exit 0，`JSON.parse` + `validateCensus` 回读通过（封闭键齐：schema/generatedAt/scopes/artifacts/hypotheses/businessCensus/notes）。
+- 实得数字 vs Baseline：erp fsm 107=107、entropy fsm 2=2、_tmp 试点 2=2、task 163=163、xwf 88=88（宽口径 148=148）、erp xbiz 736=736——预期面零偏差。登记面补充：entropy xbiz base 口径 444（另 5 个 `.xbiz` 位于 `_delta/`，按分层口径计入 delta 层，归因见日志 WI6 条目数字表）；task 163 = 162 `*.task.xml` + 1 `secret-filter-test-task.xml`；第 3 个试点文件非 `.fsm` 后缀已作形态偏差登记；deltaLayers 全部 [base]（两仓 `_delta` .fsm.xml = 0，枚举证明空）。
+- doc-refs = `node tools/check-doc-references.mjs` → exit 0（81 active docs；初跑曾报 design §7 新句中 `_tmp/census/census.json` 被判 local 引用，改写为目录级表述后复跑通过）。
+- doc-timeliness = `node tools/check-doc-timeliness.mjs` → exit 0（69 docs）。
+- roadmap 未改动（Phase 2 Decision 维持）。
+
+- payload e0af80f8c2e0deaf76585c124b37dd7be17285cd4ca04a604ebbbee61a5ceb05 base=a6fe2d78a4bd0a49ae1cb9767ba6648d0350da08 paths=["docs/design/fsm-proof-toolchain.md","docs/logs/2026/12-20.md","docs/plans/nop-platform-proof-completion/2026-12-20-wi6-census-plan.md","docs/roadmaps/nop-platform-proof-completion-roadmap.md","tools/census.mjs","tools/fsm-lib/census.mjs","tools/tests/census.test.mjs"]
+- pass census-test 20261221-wi6-1 exit=0 payload=e0af80f8c2e0deaf76585c124b37dd7be17285cd4ca04a604ebbbee61a5ceb05
+- pass census-run 20261221-wi6-2 exit=0 payload=e0af80f8c2e0deaf76585c124b37dd7be17285cd4ca04a604ebbbee61a5ceb05
+- pass doc-refs 20261221-wi6-3 exit=0 payload=e0af80f8c2e0deaf76585c124b37dd7be17285cd4ca04a604ebbbee61a5ceb05
+- pass doc-timeliness 20261221-wi6-4 exit=0 payload=e0af80f8c2e0deaf76585c124b37dd7be17285cd4ca04a604ebbbee61a5ceb05
 
 ## Closure
+
+- dispatch audit #audit-20261221-2026-12-20-wi6-census-plan-1-c41d9a77 to wi6-auditor
+- accepted #audit-20261221-2026-12-20-wi6-census-plan-1-c41d9a77 payload=e0af80f8c2e0deaf76585c124b37dd7be17285cd4ca04a604ebbbee61a5ceb05 ownership=whole-files
+  - 审计者 subagent `wi6-auditor`：diff 恰为 7 路径并集、roadmap 数字未动；census.mjs 三层封闭键/排除集/dualCount/退出码三态落实；复跑全绿（census-test 11/11、census-run 数字逐项吻合 107/2/2/163/88/736+444、payload 精确命中）；两个登记面（entropy xbiz delta 层、试点形态偏差）如实登记不破坏封闭性。次要观察（非阻塞）：census.mjs H3 evidence deltaCount>0 分支少一个闭括号，留后续 WI 顺手修。
 
 （待审计后填写）
 

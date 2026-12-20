@@ -80,6 +80,8 @@ hypotheses: []   # 封闭世界假设清单：{ id, statement, verified: bool, e
 
 复用 nop-entropy 日志已有的业务普查（150 状态轴 → 105 Bean、"三轴分离"）作为业务面输入，不重复普查。凡"0 / 全部 / 无任何"断言必须由全量机械扫描背书。
 
+现行落地（WI6）：`tools/fsm-lib/census.mjs` 已实现 nop-census-v1 封闭键（`validateCensus`：顶层封闭键含 `businessCensus`/`notes` 两个登记面键，kind/repo 枚举、dualCount 恒等式 withExclusions ≥ withoutExclusions、hypothesis 封闭键 `{ id, statement, verified, evidence }`），CLI 入口 `tools/census.mjs`（`--erp-dir`/`--entropy-dir` 必填，`--out` 缺省落 `_tmp/census/` 运行产物目录（可再生、不入库）；退出码 0=成功非空 / 1=语料为 0 或 schema 校验失败 / 2=参数 IO 错误）。排除口径四类：a 生成投影（target/）/ b `_tmp` 试点 / c 测试资源（保留计数）/ d `_dump` 副本——base 层计数无条件排除 `target/`、`_dump/`、`_tmp/`，且 `_delta/` 目录内容计入 delta 层不计 base（`enumerateDelta` 仅枚举证明空/非空，合并语义归 WI7）；宽口径 `withExclusions` 另含 `_dump`，仅作对照。xwf 双口径：withoutExclusions=88（erp 4 + entropy 84，检查器语料面精确值）/ withExclusions=148（另含 `_dump` 副本，对照口径）；entropy `_tmp` 试点 2 个 `.fsm.xml` 以 repo=`_tmp` 独立登记（未纳管，重跑数字可能变化），第 3 个试点文件 `creditcard-lifecycle.xml` 非 `.fsm` 后缀，登记为形态偏差。业务面常量（18 域 / 495 实体 / 150 轴 / 105 Bean / erp 退化 2 Bean）登记于 `businessCensus`，provenance 指向 nop-entropy 日志路径。roadmap 基线数字不动（88 即 excl 口径精确值）。
+
 ## 8. 判定报告 schema v2（封闭键）
 
 ```text
