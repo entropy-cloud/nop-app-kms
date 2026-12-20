@@ -21,7 +21,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 
-export const TOOL = { name: 'ingest-orm', version: '1.0.0' };
+export const TOOL = { name: 'ingest-orm', version: '1.1.0' };
 export const DEFAULT_INPUT = '/Volumes/data2/app/nop-app-erp';
 export const DEFAULT_OUTPUT = 'analyzed/erp-orm';
 
@@ -205,6 +205,11 @@ export function buildPackage(modules, inputRoot, ingestedAt) {
       dicts: sum(modules, (m) => m.dicts.length),
       relations: sum(modules, (m) => m.entities.reduce((a, e) => a + e.relations.length, 0)),
     },
+    // mk5b: model-package-v1 manifest face (additive; appended after the existing keys,
+    // construction order preserved). chunkEstimate = one orm-entity chunk per entity.
+    pipeline: 'model-package-v1',
+    packageKind: 'orm',
+    chunkEstimate: sum(modules, (m) => m.entities.length),
   };
 
   // indexes

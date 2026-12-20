@@ -62,3 +62,23 @@ and the M-K5 delivery
 - Regenerate: `node tools/ingest-annotations.mjs --input /Volumes/data2/app/nop-app-erp
   --output analyzed/erp-annotations --fixtures`, then
   `node tools/knowledge-query/index.ts --corpus analyzed --json --allow-no-embeddings`.
+
+## M-K5b acceptance (2026-12-20, plan `docs/plans/model-knowledge-ingestion/2026-12-20-2300-1-mk5b-model-package-manifests-plan.md`)
+
+- `ingest-orm.mjs` / `ingest-model.mjs` 1.0.0 → 1.1.0: manifests additively carry
+  `pipeline: model-package-v1` + `packageKind` (`orm` / `model`) + honest `chunkEstimate`
+  (481 orm entities / 368 model entityArtifacts); existing manifest keys byte-stable
+  (re-run diff: only `tool.version`, `ingestedAt` and the three appended fields changed).
+- knowledge-query `index.ts` dispatches per `manifest.packageKind ?? 'annotations'`:
+  one orm entity = one `orm-entity` chunk; one entityArtifact (meta/view/biz triple) =
+  one `model-artifact` chunk with the per-entity MC aggregate from
+  `consistency-report.json` riding in the chunk text (MC findings are not chunked
+  individually). Annotation path byte-unchanged.
+- Acceptance run: `node tools/knowledge-query/index.ts --corpus analyzed --json
+  --allow-no-embeddings` → `packages walked=3 indexed=3 failed=0 records=849`,
+  `indexComplete=true`. FTS hits: `ErpFinVoucher` → `erp-orm` orm-entity chunks;
+  `"label-mismatch"` (MC aggregate) → `erp-model` model-artifact chunks.
+- `gap-registry.json` (this committed copy): `tool.version` refreshed 1.0.0 → 1.1.0;
+  `GAP-retrieval` and `GAP-model-package-retrieval-orm` → `status: resolved` with
+  `resolvedBy` backlinks to the mk5b plan; first `GAP-model-package-retrieval` entry
+  notes the orm/model face is closed (see `_generatedArtifact.note`).

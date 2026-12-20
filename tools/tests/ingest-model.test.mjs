@@ -6,6 +6,23 @@ import path from 'node:path';
 import { parseLayoutTokens, resolveExtends, mergeTrees, collectFiles, buildPackage, bizObjOf, IngestError } from '../ingest-model.mjs';
 import { parseXmlLoose } from '../xml-loose.mjs';
 
+test('mk5b manifest face: model-package-v1 + packageKind model + chunkEstimate, version 1.1.0', () => {
+  const rootDir = tmp();
+  const d = path.join(rootDir, 'module-t/erp-t-meta/src/main/resources/_vfs/erp/t/model/T');
+  fs.mkdirSync(d, { recursive: true });
+  fs.writeFileSync(path.join(d, '_T.xmeta'), META_BASE);
+  const pkg = buildPackage(collectFiles(rootDir), rootDir, 't');
+  const { manifest, indexes } = pkg;
+  assert.equal(manifest.tool.version, '1.1.0');
+  assert.equal(manifest.pipeline, 'model-package-v1');
+  assert.equal(manifest.packageKind, 'model');
+  assert.equal(manifest.chunkEstimate, Object.keys(indexes.entityArtifacts).length);
+  assert.deepEqual(
+    Object.keys(manifest),
+    ['tool', 'inputRoot', 'ingestedAt', 'totals', 'diagnostics', 'files', 'layerByFile', 'pipeline', 'packageKind', 'chunkEstimate'],
+  );
+});
+
 const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'im-test-'));
 
 test('layout token parsing: fields, labels with spaces, group markers, readonly markers, spans', () => {

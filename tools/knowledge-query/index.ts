@@ -11,7 +11,7 @@ import { createHash } from 'node:crypto';
 import { readFile, readdir, stat } from 'node:fs/promises';
 import { loadConfig, REPO_ROOT, PACKAGE_ROOT, resolvePath, readYamlFile } from './src/config.ts';
 import { parseArgs, isEntrypoint, runMain } from './src/cli.ts';
-import { walkDocs, walkPackages, annotationChunk } from './src/walk.ts';
+import { walkDocs, walkPackages, annotationChunk, ormPackageChunks, modelPackageChunks } from './src/walk.ts';
 import { openStore, rebuildAtomically } from './src/store.ts';
 import { chunkDoc } from './src/chunk.ts';
 import { corpusPathFor, loadRegistry } from './src/library.ts';
@@ -223,21 +223,38 @@ export async function main(argv: string[] = process.argv.slice(2)) {
     // document target, so the package sweep is skipped there.
     if (!onlyTarget) {
       const seenPackages = new Set<string>();
-      for await (const { dir } of walkPackages(corpus)) {
+      for await (const { dir, manifest } of walkPackages(corpus)) {
         const target = path.relative(corpus, dir);
         if (seenTargets.has(target)) continue; // never both a doc root and a package root
         summary.packages.walked += 1;
         seenPackages.add(target);
         try {
-          const raw = await readFile(path.join(dir, 'annotations.json'), 'utf8');
-          const parsed = JSON.parse(raw);
-          const records = parsed?.records;
-          if (!Array.isArray(records)) throw new Error('annotations.json has no records[]');
-          const contentVersion = createHash('sha256').update(raw).digest('hex').slice(0, 16);
-          const chunks = records.map((rec: any, i: number) => annotationChunk(rec, i));
+          // mk5b: packageKind dispatch. 'annotations' (default, M-K5 byte-compat) reads
+          // annotations.json records; 'orm'/'model' read per-module JSONs via the walk.ts
+          // chunkers; anything else is a failure like a corrupt annotations.json.
+          const packageKind = String(manifest.packageKind ?? 'annotations');
+          let chunks: any[];
+          let contentVersion: string;
+          if (packageKind === 'annotations') {
+            const raw = await readFile(path.join(dir, 'annotations.json'), 'utf8');
+            const parsed = JSON.parse(raw);
+            const records = parsed?.records;
+            if (!Array.isArray(records)) throw new Error('annotations.json has no records[]');
+            contentVersion = createHash('sha256').update(raw).digest('hex').slice(0, 16);
+            chunks = records.map((rec: any, i: number) => annotationChunk(rec, i));
+          } else if (packageKind === 'orm' || packageKind === 'model') {
+            const chunksBuilt =
+              packageKind === 'orm'
+                ? await ormPackageChunks(dir, manifest)
+                : await modelPackageChunks(dir, manifest);
+            contentVersion = createHash('sha256').update(JSON.stringify(chunksBuilt)).digest('hex').slice(0, 16);
+            chunks = chunksBuilt;
+          } else {
+            throw new Error(`unknown manifest.packageKind "${packageKind}"`);
+          }
           const up = store.upsertDoc({
             target,
-            docClass: 'annotation',
+            docClass: packageKind === 'annotations' ? 'annotation' : packageKind,
             s5At: null,
             chunks,
             contentVersion,
@@ -251,7 +268,7 @@ export async function main(argv: string[] = process.argv.slice(2)) {
           if (embedder) {
             summary.chunks.embedded += await embedPending(store, embedder, target, log);
           }
-          log(`package ${target}: ${chunks.length} annotation chunk(s), +${up.inserted} ~${up.updated} =${up.unchanged} -${up.deleted}`);
+          log(`package ${target}: ${chunks.length} ${packageKind} chunk(s), +${up.inserted} ~${up.updated} =${up.unchanged} -${up.deleted}`);
         } catch (e) {
           summary.packages.failed += 1;
           log(`error: package ${target}: ${(e as Error).stack || String(e)}`);
@@ -259,7 +276,7 @@ export async function main(argv: string[] = process.argv.slice(2)) {
       }
       // stale package targets (package dir vanished or lost its manifest) drop like docs do
       for (const d of store.listDocs()) {
-        if (d.class === 'annotation' && !seenPackages.has(d.target)) {
+        if (['annotation', 'orm', 'model'].includes(String(d.class)) && !seenPackages.has(d.target)) {
           store.dropDoc(d.target);
           summary.packages.dropped += 1;
           log(`package ${d.target}: dropped (no longer a model-package-v1 corpus entry)`);

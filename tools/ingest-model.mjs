@@ -26,7 +26,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 
-export const TOOL = { name: 'ingest-model', version: '1.0.0' };
+export const TOOL = { name: 'ingest-model', version: '1.1.0' };
 export const DEFAULT_INPUT = '/Volumes/data2/app/nop-app-erp';
 export const DEFAULT_OUTPUT = 'analyzed/erp-model';
 
@@ -503,7 +503,15 @@ export function buildPackage(files, inputRoot, ingestedAt) {
   };
 
   return {
-    manifest: { tool: TOOL, inputRoot, ingestedAt, totals, diagnostics, files: shaByFile, layerByFile: layersByFile },
+    // mk5b: model-package-v1 manifest face (additive; appended after the existing keys,
+    // construction order preserved). chunkEstimate = one model-artifact chunk per
+    // entityArtifact (meta/view/biz triple, MC findings aggregated per entity).
+    manifest: {
+      tool: TOOL, inputRoot, ingestedAt, totals, diagnostics, files: shaByFile, layerByFile: layersByFile,
+      pipeline: 'model-package-v1',
+      packageKind: 'model',
+      chunkEstimate: Object.keys(entityArtifacts).length,
+    },
     modules,
     indexes: { entityToModule, bizObjToEntity, entityArtifacts, metaFieldNames, viewFieldNames },
   };

@@ -114,6 +114,17 @@ Indexing the `analyzed/` corpus runs two walkers side by side (dual-walker confl
 
 Confluence semantics: each annotation record in a package's `annotations.json` becomes exactly one FTS5 chunk (`kind: 'annotation'`, projection in `tools/knowledge-query/src/walk.ts` (annotationChunk)) — text body = content + anchors + provenance; anchors stay machine-filterable in `keywords` (`featureId=X` / `entity=X` / `stateId=X` / `review:<status>` tokens), `breadcrumb` carries `[erp-annotations, source.file]`. A package whose `annotations.json` is missing or corrupt increments the `packages.failed` counter and forces `indexComplete: false` (same convention as a failed document); a `--target` run names a document target and skips the package sweep. Package targets whose dir vanishes or loses its manifest are dropped like stale docs. The retrieval, rerank, and governance chains are untouched.
 
+#### packageKind dispatch (M-K5b)
+
+The chunk projection is no longer annotation-specific. `index.ts` dispatches on the new additive manifest field `packageKind` (missing → `'annotations'`, so the M-K5 annotation package is byte-compat):
+
+- `annotations` — the M-K5 path above, byte-unchanged (`docClass: 'annotation'`).
+- `orm` (`analyzed/erp-orm`, `tools/ingest-orm.mjs` 1.1.0+) — one orm entity = one chunk (`kind: 'orm-entity'`, `ormEntityChunk`); text carries field/dict-binding/relation summaries; keywords carry entity full/short name + module + table; `breadcrumb` `[erp-orm, <module>.json]`.
+- `model` (`analyzed/erp-model`, `tools/ingest-model.mjs` 1.1.0+) — one entityArtifact (meta/view/biz triple) = one chunk (`kind: 'model-artifact'`, `modelArtifactChunk`); MC findings are NOT one-chunk-each — they are aggregated per entity (`mcAggregateByEntity` over `consistency-report.json`) and ride inside the artifact chunk text as a `model-consistency: N finding(s), top codes: ...` line. Chunk counts: ≈481 orm-entity + 368 model-artifact.
+- Missing/corrupt per-module JSONs → `packages.failed` (same incomplete semantics); a missing `consistency-report.json` degrades to empty aggregates; an unknown `packageKind` fails the package.
+
+Both ingest manifests also carry an honest package-level `chunkEstimate` (orm: entity count; model: entityArtifact count) — informational, not consumed by the walker.
+
 ## Index Projection
 
 Each subdomain owns one SQLite index, a projection of that library's documents. Core tables:

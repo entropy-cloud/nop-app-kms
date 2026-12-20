@@ -2,6 +2,20 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { parseOrmModule, validateCrossRefs, buildPackage, TOOL } from '../ingest-orm.mjs';
 
+test('mk5b manifest face: model-package-v1 + packageKind orm + chunkEstimate, version 1.1.0', () => {
+  assert.equal(TOOL.version, '1.1.0');
+  const m = parseOrmModule('x', relFile, FIX);
+  const { manifest } = buildPackage([m], '/tmp/in', 't');
+  assert.equal(manifest.pipeline, 'model-package-v1');
+  assert.equal(manifest.packageKind, 'orm');
+  assert.equal(manifest.chunkEstimate, manifest.totals.entities);
+  // additive fields ride at the tail of the construction order; existing keys unchanged
+  assert.deepEqual(
+    Object.keys(manifest),
+    ['tool', 'input', 'ingestedAt', 'files', 'totals', 'pipeline', 'packageKind', 'chunkEstimate'],
+  );
+});
+
 const FIX = `<?xml version="1.0" encoding="UTF-8" ?>
 <orm ext:appName="t-app" ext:entityPackageName="t.dao.entity" ext:dialect="mysql">
   <dicts>

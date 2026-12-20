@@ -1,14 +1,14 @@
 {
   "_generatedArtifact": {
     "copyOf": "analyzed/erp-orm/gap-registry.json",
-    "note": "committed evidence copy; analyzed/ is a gitignored regenerable data plane. GAP-model-package-retrieval is a delivery-layer entry added by f6-executor (M-K3+M-K4 plan) — it lives in this committed copy; regenerating analyzed/erp-orm/gap-registry.json from ingest-orm.mjs will not include it. GAP-model-package-retrieval split into resolved-for-annotations + residual GAP-model-package-retrieval-orm by f8-executor-kms (M-K5, 2026-12-20); the annotation face is closed, the orm/model retrieval face stays open.",
+    "note": "committed evidence copy; analyzed/ is a gitignored regenerable data plane. GAP-model-package-retrieval is a delivery-layer entry added by f6-executor (M-K3+M-K4 plan) — it lives in this committed copy; regenerating analyzed/erp-orm/gap-registry.json from ingest-orm.mjs will not include it. GAP-model-package-retrieval split into resolved-for-annotations + residual GAP-model-package-retrieval-orm by f8-executor-kms (M-K5, 2026-12-20); the annotation face is closed, the orm/model retrieval face stays open. mk5b refresh (2026-12-20, plan docs/plans/model-knowledge-ingestion/2026-12-20-2300-1-mk5b-model-package-manifests-plan.md): committed copy tool.version refreshed 1.0.0 -> 1.1.0 after the ingest-orm/ingest-model manifest upgrade (additive pipeline/packageKind/chunkEstimate fields); GAP-retrieval and GAP-model-package-retrieval-orm closed by the mk5b packageKind dispatch delivery.",
     "regenerate": "node tools/ingest-orm.mjs --input /Volumes/data2/app/nop-app-erp --output analyzed/erp-orm",
     "copiedAt": "2026-12-20",
     "copiedBy": "f5-auditor (closure audit #audit-f5-closure-1-b7729b75)"
   },
   "tool": {
     "name": "ingest-orm",
-    "version": "1.0.0"
+    "version": "1.1.0"
   },
   "generatedFrom": "analyzed/erp-orm",
   "gaps": [
@@ -16,7 +16,7 @@
       "id": "GAP-model-package-retrieval",
       "dimension": "retrieval",
       "knownAxis": false,
-      "description": "RESOLVED-FOR-ANNOTATIONS (split 2026-12-20 by M-K5, plan docs/plans/model-knowledge-ingestion/2026-12-20-2200-1-mk5-annotation-channel-plan.md): knowledge-query now indexes model-package-v1 packages via walkPackages() (tools/knowledge-query/src/walk.ts) with dual-walker confluence in index.ts; the annotation package analyzed/erp-annotations/ (tools/ingest-annotations.mjs) is retrievable and acceptance-verified. RESIDUAL retrieval face for analyzed/erp-model/ and analyzed/erp-orm/ moved to GAP-model-package-retrieval-orm.",
+      "description": "RESOLVED-FOR-ANNOTATIONS (split 2026-12-20 by M-K5, plan docs/plans/model-knowledge-ingestion/2026-12-20-2200-1-mk5-annotation-channel-plan.md): knowledge-query now indexes model-package-v1 packages via walkPackages() (tools/knowledge-query/src/walk.ts) with dual-walker confluence in index.ts; the annotation package analyzed/erp-annotations/ (tools/ingest-annotations.mjs) is retrievable and acceptance-verified. RESIDUAL retrieval face for analyzed/erp-model/ and analyzed/erp-orm/ moved to GAP-model-package-retrieval-orm. CLOSED 2026-12-20 by mk5b (plan docs/plans/model-knowledge-ingestion/2026-12-20-2300-1-mk5b-model-package-manifests-plan.md): the orm/model residual face is closed, this entry is fully resolved.",
       "reopeningEvent": "N/A for the annotation face (resolved). The orm/model face reopened as GAP-model-package-retrieval-orm.",
       "ormBacklinks": [
         {
@@ -39,12 +39,14 @@
       "id": "GAP-retrieval",
       "dimension": "retrieval",
       "knownAxis": false,
-      "description": "knowledge-query cannot yet search analyzed/erp-orm/ by entity/field/dict id (roadmap acceptance item, M-K3+ surface). Coverage here stops at normalization + indexes.json.",
+      "description": "knowledge-query cannot yet search analyzed/erp-orm/ by entity/field/dict id (roadmap acceptance item, M-K3+ surface). Coverage here stops at normalization + indexes.json. RESOLVED 2026-12-20 by mk5b (plan docs/plans/model-knowledge-ingestion/2026-12-20-2300-1-mk5b-model-package-manifests-plan.md): analyzed/erp-orm/ (and analyzed/erp-model/) now carry model-package-v1 manifests and are indexed by knowledge-query (packages walked=3 indexed=3 failed=0; FTS hit ErpFinVoucher -> orm-entity chunk).",
       "ormBacklinks": [
         {
           "file": "analyzed/erp-orm/indexes.json"
         }
-      ]
+      ],
+      "status": "resolved",
+      "resolvedBy": "M-K5b (plan docs/plans/model-knowledge-ingestion/2026-12-20-2300-1-mk5b-model-package-manifests-plan.md)"
     },
     {
       "id": "GAP-cross-consistency",
@@ -1549,7 +1551,7 @@
       "id": "GAP-model-package-retrieval-orm",
       "dimension": "retrieval",
       "knownAxis": false,
-      "description": "Residual of the M-K3/M-K4 GAP-model-package-retrieval split (M-K5, 2026-12-20): the walker (walkPackages, model-package-v1) is delivered, but analyzed/erp-model/ and analyzed/erp-orm/ carry no model-package-v1 manifest, so the model/orm packages themselves are still not retrievable through knowledge-query. Honest residual — not silently closed with the annotation face.",
+      "description": "Residual of the M-K3/M-K4 GAP-model-package-retrieval split (M-K5, 2026-12-20): the walker (walkPackages, model-package-v1) is delivered, but analyzed/erp-model/ and analyzed/erp-orm/ carry no model-package-v1 manifest, so the model/orm packages themselves are still not retrievable through knowledge-query. Honest residual — not silently closed with the annotation face. RESOLVED 2026-12-20 by mk5b: ingest-orm.mjs / ingest-model.mjs now emit pipeline model-package-v1 + packageKind orm/model + chunkEstimate; index.ts dispatches per packageKind (orm-entity / model-artifact chunks, MC findings aggregated per entity). Acceptance: packages walked=3 indexed=3 failed=0; FTS hits ErpFinVoucher -> erp-orm orm-entity, label-mismatch MC aggregate -> erp-model model-artifact.",
       "reopeningEvent": "A corpus-extension slice that upgrades both packages with model-package-v1 manifests + retrieval acceptance (per-record chunks like erp-annotations).",
       "ormBacklinks": [
         {
@@ -1564,7 +1566,9 @@
         {
           "file": "docs/plans/model-knowledge-ingestion/2026-12-20-2200-1-mk5-annotation-channel-plan.md"
         }
-      ]
+      ],
+      "status": "resolved",
+      "resolvedBy": "M-K5b (plan docs/plans/model-knowledge-ingestion/2026-12-20-2300-1-mk5b-model-package-manifests-plan.md)"
     }
   ]
 }
