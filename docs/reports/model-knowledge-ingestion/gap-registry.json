@@ -1,0 +1,1526 @@
+{
+  "_generatedArtifact": {
+    "copyOf": "analyzed/erp-orm/gap-registry.json",
+    "note": "committed evidence copy; analyzed/ is a gitignored regenerable data plane",
+    "regenerate": "node tools/ingest-orm.mjs --input /Volumes/data2/app/nop-app-erp --output analyzed/erp-orm",
+    "copiedAt": "2026-12-20",
+    "copiedBy": "f5-auditor (closure audit #audit-f5-closure-1-b7729b75)"
+  },
+  "tool": {
+    "name": "ingest-orm",
+    "version": "1.0.0"
+  },
+  "generatedFrom": "analyzed/erp-orm",
+  "gaps": [
+    {
+      "id": "GAP-retrieval",
+      "dimension": "retrieval",
+      "knownAxis": false,
+      "description": "knowledge-query cannot yet search analyzed/erp-orm/ by entity/field/dict id (roadmap acceptance item, M-K3+ surface). Coverage here stops at normalization + indexes.json.",
+      "ormBacklinks": [
+        {
+          "file": "analyzed/erp-orm/indexes.json"
+        }
+      ]
+    },
+    {
+      "id": "GAP-cross-consistency",
+      "dimension": "cross-consistency",
+      "knownAxis": false,
+      "description": "no MC-NN checker family yet (view⊆meta⊆orm, API⊆meta, dict-reference existence) over the ingested ORM package (M-K3/M-K4 surface).",
+      "ormBacklinks": [
+        {
+          "file": "analyzed/erp-orm/manifest.json"
+        }
+      ]
+    },
+    {
+      "id": "GAP-dimension-xmeta-view-api",
+      "dimension": "artifact-coverage",
+      "knownAxis": false,
+      "description": "xmeta / view.xml / xbiz(API) artifacts are not ingested; only the ORM layer of the model is normalized.",
+      "ormBacklinks": [
+        {
+          "file": "module-aps/model/app-erp-aps.orm.xml"
+        },
+        {
+          "file": "module-assets/model/app-erp-assets.orm.xml"
+        },
+        {
+          "file": "module-b2b/model/app-erp-b2b.orm.xml"
+        },
+        {
+          "file": "module-contract/model/app-erp-contract.orm.xml"
+        },
+        {
+          "file": "module-crm/model/app-erp-crm.orm.xml"
+        },
+        {
+          "file": "module-cs/model/app-erp-cs.orm.xml"
+        },
+        {
+          "file": "module-drp/model/app-erp-drp.orm.xml"
+        },
+        {
+          "file": "module-finance/model/app-erp-finance.orm.xml"
+        },
+        {
+          "file": "module-hr/model/app-erp-hr.orm.xml"
+        },
+        {
+          "file": "module-inventory/model/app-erp-inventory.orm.xml"
+        },
+        {
+          "file": "module-logistics/model/app-erp-logistics.orm.xml"
+        },
+        {
+          "file": "module-maintenance/model/app-erp-maintenance.orm.xml"
+        },
+        {
+          "file": "module-manufacturing/model/app-erp-manufacturing.orm.xml"
+        },
+        {
+          "file": "module-master-data/model/app-erp-master-data.orm.xml"
+        },
+        {
+          "file": "module-notify/model/app-erp-notify.orm.xml"
+        },
+        {
+          "file": "module-projects/model/app-erp-projects.orm.xml"
+        },
+        {
+          "file": "module-purchase/model/app-erp-purchase.orm.xml"
+        },
+        {
+          "file": "module-quality/model/app-erp-quality.orm.xml"
+        },
+        {
+          "file": "module-sales/model/app-erp-sales.orm.xml"
+        }
+      ]
+    },
+    {
+      "id": "GAP-axis-acctSchemaId",
+      "dimension": "business-axis",
+      "knownAxis": true,
+      "description": "multi-ledger axis: mandatory acctSchemaId column + to-one acctSchema ref per voucher/ledger table",
+      "ormBacklinks": [
+        {
+          "file": "module-finance/model/app-erp-finance.orm.xml",
+          "entity": "app.erp.fin.dao.entity.ErpFinVoucher",
+          "field": "acctSchemaId"
+        },
+        {
+          "file": "module-finance/model/app-erp-finance.orm.xml",
+          "entity": "app.erp.fin.dao.entity.ErpFinVoucherLine",
+          "field": "acctSchemaId"
+        },
+        {
+          "file": "module-finance/model/app-erp-finance.orm.xml",
+          "entity": "app.erp.fin.dao.entity.ErpFinVoucherTemplate",
+          "field": "acctSchemaId"
+        },
+        {
+          "file": "module-finance/model/app-erp-finance.orm.xml",
+          "entity": "app.erp.fin.dao.entity.ErpFinAccountingPeriodStatus",
+          "field": "acctSchemaId"
+        },
+        {
+          "file": "module-finance/model/app-erp-finance.orm.xml",
+          "entity": "app.erp.fin.dao.entity.ErpFinArApItem",
+          "field": "acctSchemaId"
+        },
+        {
+          "file": "module-finance/model/app-erp-finance.orm.xml",
+          "entity": "app.erp.fin.dao.entity.ErpFinReconciliation",
+          "field": "acctSchemaId"
+        },
+        {
+          "file": "module-finance/model/app-erp-finance.orm.xml",
+          "entity": "app.erp.fin.dao.entity.ErpFinGlBalance",
+          "field": "acctSchemaId"
+        },
+        {
+          "file": "module-finance/model/app-erp-finance.orm.xml",
+          "entity": "app.erp.fin.dao.entity.ErpFinTrialBalance",
+          "field": "acctSchemaId"
+        },
+        {
+          "file": "module-finance/model/app-erp-finance.orm.xml",
+          "entity": "app.erp.fin.dao.entity.ErpFinPostingException",
+          "field": "acctSchemaId"
+        },
+        {
+          "file": "module-finance/model/app-erp-finance.orm.xml",
+          "entity": "app.erp.fin.dao.entity.ErpFinBadDebt",
+          "field": "acctSchemaId"
+        },
+        {
+          "file": "module-finance/model/app-erp-finance.orm.xml",
+          "entity": "app.erp.fin.dao.entity.ErpFinBudgetScenario",
+          "field": "acctSchemaId"
+        },
+        {
+          "file": "module-finance/model/app-erp-finance.orm.xml",
+          "entity": "app.erp.fin.dao.entity.ErpFinBudgetLine",
+          "field": "acctSchemaId"
+        },
+        {
+          "file": "module-finance/model/app-erp-finance.orm.xml",
+          "entity": "app.erp.fin.dao.entity.ErpFinGlMappingRule",
+          "field": "acctSchemaId"
+        },
+        {
+          "file": "module-inventory/model/app-erp-inventory.orm.xml",
+          "entity": "app.erp.inv.dao.entity.ErpInvStockLedger",
+          "field": "acctSchemaId"
+        },
+        {
+          "file": "module-inventory/model/app-erp-inventory.orm.xml",
+          "entity": "app.erp.inv.dao.entity.ErpInvCostLayer",
+          "field": "acctSchemaId"
+        },
+        {
+          "file": "module-master-data/model/app-erp-master-data.orm.xml",
+          "entity": "app.erp.md.dao.entity.ErpMdAcctSchemaCoa",
+          "field": "acctSchemaId"
+        }
+      ]
+    },
+    {
+      "id": "GAP-axis-posted",
+      "dimension": "business-axis",
+      "knownAxis": true,
+      "description": "posting axis: posted flag + postedBy/postedAt (stdDomain=userId / tagSet=clock)",
+      "ormBacklinks": [
+        {
+          "file": "module-assets/model/app-erp-assets.orm.xml",
+          "entity": "app.erp.ast.dao.entity.ErpAstDepreciationSchedule",
+          "field": "posted"
+        },
+        {
+          "file": "module-assets/model/app-erp-assets.orm.xml",
+          "entity": "app.erp.ast.dao.entity.ErpAstDepreciationSchedule",
+          "field": "postedAt"
+        },
+        {
+          "file": "module-assets/model/app-erp-assets.orm.xml",
+          "entity": "app.erp.ast.dao.entity.ErpAstDepreciationSchedule",
+          "field": "postedBy"
+        },
+        {
+          "file": "module-assets/model/app-erp-assets.orm.xml",
+          "entity": "app.erp.ast.dao.entity.ErpAstMovement",
+          "field": "posted"
+        },
+        {
+          "file": "module-assets/model/app-erp-assets.orm.xml",
+          "entity": "app.erp.ast.dao.entity.ErpAstMovement",
+          "field": "postedAt"
+        },
+        {
+          "file": "module-assets/model/app-erp-assets.orm.xml",
+          "entity": "app.erp.ast.dao.entity.ErpAstMovement",
+          "field": "postedBy"
+        },
+        {
+          "file": "module-assets/model/app-erp-assets.orm.xml",
+          "entity": "app.erp.ast.dao.entity.ErpAstValueAdjustment",
+          "field": "posted"
+        },
+        {
+          "file": "module-assets/model/app-erp-assets.orm.xml",
+          "entity": "app.erp.ast.dao.entity.ErpAstValueAdjustment",
+          "field": "postedAt"
+        },
+        {
+          "file": "module-assets/model/app-erp-assets.orm.xml",
+          "entity": "app.erp.ast.dao.entity.ErpAstValueAdjustment",
+          "field": "postedBy"
+        },
+        {
+          "file": "module-assets/model/app-erp-assets.orm.xml",
+          "entity": "app.erp.ast.dao.entity.ErpAstDisposal",
+          "field": "posted"
+        },
+        {
+          "file": "module-assets/model/app-erp-assets.orm.xml",
+          "entity": "app.erp.ast.dao.entity.ErpAstDisposal",
+          "field": "postedAt"
+        },
+        {
+          "file": "module-assets/model/app-erp-assets.orm.xml",
+          "entity": "app.erp.ast.dao.entity.ErpAstDisposal",
+          "field": "postedBy"
+        },
+        {
+          "file": "module-assets/model/app-erp-assets.orm.xml",
+          "entity": "app.erp.ast.dao.entity.ErpAstAssetCapitalization",
+          "field": "posted"
+        },
+        {
+          "file": "module-assets/model/app-erp-assets.orm.xml",
+          "entity": "app.erp.ast.dao.entity.ErpAstAssetCapitalization",
+          "field": "postedAt"
+        },
+        {
+          "file": "module-assets/model/app-erp-assets.orm.xml",
+          "entity": "app.erp.ast.dao.entity.ErpAstAssetCapitalization",
+          "field": "postedBy"
+        },
+        {
+          "file": "module-assets/model/app-erp-assets.orm.xml",
+          "entity": "app.erp.ast.dao.entity.ErpAstCip",
+          "field": "posted"
+        },
+        {
+          "file": "module-assets/model/app-erp-assets.orm.xml",
+          "entity": "app.erp.ast.dao.entity.ErpAstCip",
+          "field": "postedAt"
+        },
+        {
+          "file": "module-assets/model/app-erp-assets.orm.xml",
+          "entity": "app.erp.ast.dao.entity.ErpAstCip",
+          "field": "postedBy"
+        },
+        {
+          "file": "module-assets/model/app-erp-assets.orm.xml",
+          "entity": "app.erp.ast.dao.entity.ErpAstSplit",
+          "field": "posted"
+        },
+        {
+          "file": "module-assets/model/app-erp-assets.orm.xml",
+          "entity": "app.erp.ast.dao.entity.ErpAstSplit",
+          "field": "postedAt"
+        },
+        {
+          "file": "module-assets/model/app-erp-assets.orm.xml",
+          "entity": "app.erp.ast.dao.entity.ErpAstSplit",
+          "field": "postedBy"
+        },
+        {
+          "file": "module-assets/model/app-erp-assets.orm.xml",
+          "entity": "app.erp.ast.dao.entity.ErpAstMerge",
+          "field": "posted"
+        },
+        {
+          "file": "module-assets/model/app-erp-assets.orm.xml",
+          "entity": "app.erp.ast.dao.entity.ErpAstMerge",
+          "field": "postedAt"
+        },
+        {
+          "file": "module-assets/model/app-erp-assets.orm.xml",
+          "entity": "app.erp.ast.dao.entity.ErpAstMerge",
+          "field": "postedBy"
+        },
+        {
+          "file": "module-assets/model/app-erp-assets.orm.xml",
+          "entity": "app.erp.ast.dao.entity.ErpAstInventory",
+          "field": "posted"
+        },
+        {
+          "file": "module-assets/model/app-erp-assets.orm.xml",
+          "entity": "app.erp.ast.dao.entity.ErpAstInventory",
+          "field": "postedAt"
+        },
+        {
+          "file": "module-assets/model/app-erp-assets.orm.xml",
+          "entity": "app.erp.ast.dao.entity.ErpAstInventory",
+          "field": "postedBy"
+        },
+        {
+          "file": "module-assets/model/app-erp-assets.orm.xml",
+          "entity": "app.erp.ast.dao.entity.ErpAstMaintenance",
+          "field": "posted"
+        },
+        {
+          "file": "module-assets/model/app-erp-assets.orm.xml",
+          "entity": "app.erp.ast.dao.entity.ErpAstMaintenance",
+          "field": "postedAt"
+        },
+        {
+          "file": "module-assets/model/app-erp-assets.orm.xml",
+          "entity": "app.erp.ast.dao.entity.ErpAstMaintenance",
+          "field": "postedBy"
+        },
+        {
+          "file": "module-contract/model/app-erp-contract.orm.xml",
+          "entity": "app.erp.contract.dao.entity.ErpCtRebateSettlement",
+          "field": "postedAt"
+        },
+        {
+          "file": "module-contract/model/app-erp-contract.orm.xml",
+          "entity": "app.erp.contract.dao.entity.ErpCtRebateSettlement",
+          "field": "postedBy"
+        },
+        {
+          "file": "module-contract/model/app-erp-contract.orm.xml",
+          "entity": "app.erp.contract.dao.entity.ErpCtRebateSettlement",
+          "field": "posted"
+        },
+        {
+          "file": "module-finance/model/app-erp-finance.orm.xml",
+          "entity": "app.erp.fin.dao.entity.ErpFinVoucher",
+          "field": "postedBy"
+        },
+        {
+          "file": "module-finance/model/app-erp-finance.orm.xml",
+          "entity": "app.erp.fin.dao.entity.ErpFinVoucher",
+          "field": "postedAt"
+        },
+        {
+          "file": "module-finance/model/app-erp-finance.orm.xml",
+          "entity": "app.erp.fin.dao.entity.ErpFinReconciliation",
+          "field": "postedBy"
+        },
+        {
+          "file": "module-finance/model/app-erp-finance.orm.xml",
+          "entity": "app.erp.fin.dao.entity.ErpFinReconciliation",
+          "field": "postedAt"
+        },
+        {
+          "file": "module-finance/model/app-erp-finance.orm.xml",
+          "entity": "app.erp.fin.dao.entity.ErpFinExpenseClaim",
+          "field": "posted"
+        },
+        {
+          "file": "module-finance/model/app-erp-finance.orm.xml",
+          "entity": "app.erp.fin.dao.entity.ErpFinExpenseClaim",
+          "field": "postedBy"
+        },
+        {
+          "file": "module-finance/model/app-erp-finance.orm.xml",
+          "entity": "app.erp.fin.dao.entity.ErpFinExpenseClaim",
+          "field": "postedAt"
+        },
+        {
+          "file": "module-finance/model/app-erp-finance.orm.xml",
+          "entity": "app.erp.fin.dao.entity.ErpFinEmployeeAdvance",
+          "field": "postedBy"
+        },
+        {
+          "file": "module-finance/model/app-erp-finance.orm.xml",
+          "entity": "app.erp.fin.dao.entity.ErpFinEmployeeAdvance",
+          "field": "posted"
+        },
+        {
+          "file": "module-finance/model/app-erp-finance.orm.xml",
+          "entity": "app.erp.fin.dao.entity.ErpFinEmployeeAdvance",
+          "field": "postedAt"
+        },
+        {
+          "file": "module-finance/model/app-erp-finance.orm.xml",
+          "entity": "app.erp.fin.dao.entity.ErpFinNotesReceivable",
+          "field": "posted"
+        },
+        {
+          "file": "module-finance/model/app-erp-finance.orm.xml",
+          "entity": "app.erp.fin.dao.entity.ErpFinNotesReceivable",
+          "field": "postedBy"
+        },
+        {
+          "file": "module-finance/model/app-erp-finance.orm.xml",
+          "entity": "app.erp.fin.dao.entity.ErpFinNotesReceivable",
+          "field": "postedAt"
+        },
+        {
+          "file": "module-finance/model/app-erp-finance.orm.xml",
+          "entity": "app.erp.fin.dao.entity.ErpFinNotesPayable",
+          "field": "posted"
+        },
+        {
+          "file": "module-finance/model/app-erp-finance.orm.xml",
+          "entity": "app.erp.fin.dao.entity.ErpFinNotesPayable",
+          "field": "postedBy"
+        },
+        {
+          "file": "module-finance/model/app-erp-finance.orm.xml",
+          "entity": "app.erp.fin.dao.entity.ErpFinNotesPayable",
+          "field": "postedAt"
+        },
+        {
+          "file": "module-finance/model/app-erp-finance.orm.xml",
+          "entity": "app.erp.fin.dao.entity.ErpFinNotesDiscount",
+          "field": "posted"
+        },
+        {
+          "file": "module-finance/model/app-erp-finance.orm.xml",
+          "entity": "app.erp.fin.dao.entity.ErpFinNotesDiscount",
+          "field": "postedBy"
+        },
+        {
+          "file": "module-finance/model/app-erp-finance.orm.xml",
+          "entity": "app.erp.fin.dao.entity.ErpFinNotesDiscount",
+          "field": "postedAt"
+        },
+        {
+          "file": "module-hr/model/app-erp-hr.orm.xml",
+          "entity": "app.erp.hr.dao.entity.ErpHrSalary",
+          "field": "posted"
+        },
+        {
+          "file": "module-inventory/model/app-erp-inventory.orm.xml",
+          "entity": "app.erp.inv.dao.entity.ErpInvStockMove",
+          "field": "posted"
+        },
+        {
+          "file": "module-inventory/model/app-erp-inventory.orm.xml",
+          "entity": "app.erp.inv.dao.entity.ErpInvStockMove",
+          "field": "postedAt"
+        },
+        {
+          "file": "module-inventory/model/app-erp-inventory.orm.xml",
+          "entity": "app.erp.inv.dao.entity.ErpInvStockMove",
+          "field": "postedBy"
+        },
+        {
+          "file": "module-inventory/model/app-erp-inventory.orm.xml",
+          "entity": "app.erp.inv.dao.entity.ErpInvTransferOrder",
+          "field": "posted"
+        },
+        {
+          "file": "module-inventory/model/app-erp-inventory.orm.xml",
+          "entity": "app.erp.inv.dao.entity.ErpInvTransferOrder",
+          "field": "postedAt"
+        },
+        {
+          "file": "module-inventory/model/app-erp-inventory.orm.xml",
+          "entity": "app.erp.inv.dao.entity.ErpInvTransferOrder",
+          "field": "postedBy"
+        },
+        {
+          "file": "module-inventory/model/app-erp-inventory.orm.xml",
+          "entity": "app.erp.inv.dao.entity.ErpInvStockTake",
+          "field": "posted"
+        },
+        {
+          "file": "module-inventory/model/app-erp-inventory.orm.xml",
+          "entity": "app.erp.inv.dao.entity.ErpInvStockTake",
+          "field": "postedAt"
+        },
+        {
+          "file": "module-inventory/model/app-erp-inventory.orm.xml",
+          "entity": "app.erp.inv.dao.entity.ErpInvStockTake",
+          "field": "postedBy"
+        },
+        {
+          "file": "module-inventory/model/app-erp-inventory.orm.xml",
+          "entity": "app.erp.inv.dao.entity.ErpInvOwnershipTransfer",
+          "field": "posted"
+        },
+        {
+          "file": "module-inventory/model/app-erp-inventory.orm.xml",
+          "entity": "app.erp.inv.dao.entity.ErpInvOwnershipTransfer",
+          "field": "postedAt"
+        },
+        {
+          "file": "module-inventory/model/app-erp-inventory.orm.xml",
+          "entity": "app.erp.inv.dao.entity.ErpInvOwnershipTransfer",
+          "field": "postedBy"
+        },
+        {
+          "file": "module-inventory/model/app-erp-inventory.orm.xml",
+          "entity": "app.erp.inv.dao.entity.ErpInvCostAdjust",
+          "field": "posted"
+        },
+        {
+          "file": "module-inventory/model/app-erp-inventory.orm.xml",
+          "entity": "app.erp.inv.dao.entity.ErpInvCostAdjust",
+          "field": "postedAt"
+        },
+        {
+          "file": "module-inventory/model/app-erp-inventory.orm.xml",
+          "entity": "app.erp.inv.dao.entity.ErpInvCostAdjust",
+          "field": "postedBy"
+        },
+        {
+          "file": "module-inventory/model/app-erp-inventory.orm.xml",
+          "entity": "app.erp.inv.dao.entity.ErpInvLandedCost",
+          "field": "posted"
+        },
+        {
+          "file": "module-inventory/model/app-erp-inventory.orm.xml",
+          "entity": "app.erp.inv.dao.entity.ErpInvLandedCost",
+          "field": "postedAt"
+        },
+        {
+          "file": "module-inventory/model/app-erp-inventory.orm.xml",
+          "entity": "app.erp.inv.dao.entity.ErpInvLandedCost",
+          "field": "postedBy"
+        },
+        {
+          "file": "module-logistics/model/app-erp-logistics.orm.xml",
+          "entity": "app.erp.log.dao.entity.ErpLogShipment",
+          "field": "posted"
+        },
+        {
+          "file": "module-maintenance/model/app-erp-maintenance.orm.xml",
+          "entity": "app.erp.mnt.dao.entity.ErpMntVisit",
+          "field": "posted"
+        },
+        {
+          "file": "module-maintenance/model/app-erp-maintenance.orm.xml",
+          "entity": "app.erp.mnt.dao.entity.ErpMntVisit",
+          "field": "postedAt"
+        },
+        {
+          "file": "module-maintenance/model/app-erp-maintenance.orm.xml",
+          "entity": "app.erp.mnt.dao.entity.ErpMntVisit",
+          "field": "postedBy"
+        },
+        {
+          "file": "module-maintenance/model/app-erp-maintenance.orm.xml",
+          "entity": "app.erp.mnt.dao.entity.ErpMntSparePartUsage",
+          "field": "posted"
+        },
+        {
+          "file": "module-maintenance/model/app-erp-maintenance.orm.xml",
+          "entity": "app.erp.mnt.dao.entity.ErpMntSparePartUsage",
+          "field": "postedAt"
+        },
+        {
+          "file": "module-maintenance/model/app-erp-maintenance.orm.xml",
+          "entity": "app.erp.mnt.dao.entity.ErpMntSparePartUsage",
+          "field": "postedBy"
+        },
+        {
+          "file": "module-manufacturing/model/app-erp-manufacturing.orm.xml",
+          "entity": "app.erp.mfg.dao.entity.ErpMfgWorkOrder",
+          "field": "posted"
+        },
+        {
+          "file": "module-manufacturing/model/app-erp-manufacturing.orm.xml",
+          "entity": "app.erp.mfg.dao.entity.ErpMfgWorkOrder",
+          "field": "postedAt"
+        },
+        {
+          "file": "module-manufacturing/model/app-erp-manufacturing.orm.xml",
+          "entity": "app.erp.mfg.dao.entity.ErpMfgWorkOrder",
+          "field": "postedBy"
+        },
+        {
+          "file": "module-manufacturing/model/app-erp-manufacturing.orm.xml",
+          "entity": "app.erp.mfg.dao.entity.ErpMfgMaterialIssue",
+          "field": "posted"
+        },
+        {
+          "file": "module-manufacturing/model/app-erp-manufacturing.orm.xml",
+          "entity": "app.erp.mfg.dao.entity.ErpMfgMaterialIssue",
+          "field": "postedAt"
+        },
+        {
+          "file": "module-manufacturing/model/app-erp-manufacturing.orm.xml",
+          "entity": "app.erp.mfg.dao.entity.ErpMfgMaterialIssue",
+          "field": "postedBy"
+        },
+        {
+          "file": "module-manufacturing/model/app-erp-manufacturing.orm.xml",
+          "entity": "app.erp.mfg.dao.entity.ErpMfgSubcontractOrder",
+          "field": "posted"
+        },
+        {
+          "file": "module-manufacturing/model/app-erp-manufacturing.orm.xml",
+          "entity": "app.erp.mfg.dao.entity.ErpMfgSubcontractOrder",
+          "field": "postedAt"
+        },
+        {
+          "file": "module-manufacturing/model/app-erp-manufacturing.orm.xml",
+          "entity": "app.erp.mfg.dao.entity.ErpMfgSubcontractOrder",
+          "field": "postedBy"
+        },
+        {
+          "file": "module-manufacturing/model/app-erp-manufacturing.orm.xml",
+          "entity": "app.erp.mfg.dao.entity.ErpMfgCostVariance",
+          "field": "posted"
+        },
+        {
+          "file": "module-projects/model/app-erp-projects.orm.xml",
+          "entity": "app.erp.prj.dao.entity.ErpPrjTimesheet",
+          "field": "posted"
+        },
+        {
+          "file": "module-projects/model/app-erp-projects.orm.xml",
+          "entity": "app.erp.prj.dao.entity.ErpPrjTimesheet",
+          "field": "postedAt"
+        },
+        {
+          "file": "module-projects/model/app-erp-projects.orm.xml",
+          "entity": "app.erp.prj.dao.entity.ErpPrjTimesheet",
+          "field": "postedBy"
+        },
+        {
+          "file": "module-projects/model/app-erp-projects.orm.xml",
+          "entity": "app.erp.prj.dao.entity.ErpPrjCostCollection",
+          "field": "posted"
+        },
+        {
+          "file": "module-projects/model/app-erp-projects.orm.xml",
+          "entity": "app.erp.prj.dao.entity.ErpPrjCostCollection",
+          "field": "postedAt"
+        },
+        {
+          "file": "module-projects/model/app-erp-projects.orm.xml",
+          "entity": "app.erp.prj.dao.entity.ErpPrjCostCollection",
+          "field": "postedBy"
+        },
+        {
+          "file": "module-projects/model/app-erp-projects.orm.xml",
+          "entity": "app.erp.prj.dao.entity.ErpPrjBilling",
+          "field": "posted"
+        },
+        {
+          "file": "module-projects/model/app-erp-projects.orm.xml",
+          "entity": "app.erp.prj.dao.entity.ErpPrjBilling",
+          "field": "postedAt"
+        },
+        {
+          "file": "module-projects/model/app-erp-projects.orm.xml",
+          "entity": "app.erp.prj.dao.entity.ErpPrjBilling",
+          "field": "postedBy"
+        },
+        {
+          "file": "module-projects/model/app-erp-projects.orm.xml",
+          "entity": "app.erp.prj.dao.entity.ErpPrjProjectPnl",
+          "field": "posted"
+        },
+        {
+          "file": "module-projects/model/app-erp-projects.orm.xml",
+          "entity": "app.erp.prj.dao.entity.ErpPrjProjectPnl",
+          "field": "postedAt"
+        },
+        {
+          "file": "module-projects/model/app-erp-projects.orm.xml",
+          "entity": "app.erp.prj.dao.entity.ErpPrjProjectPnl",
+          "field": "postedBy"
+        },
+        {
+          "file": "module-projects/model/app-erp-projects.orm.xml",
+          "entity": "app.erp.prj.dao.entity.ErpPrjProjectSettlement",
+          "field": "posted"
+        },
+        {
+          "file": "module-projects/model/app-erp-projects.orm.xml",
+          "entity": "app.erp.prj.dao.entity.ErpPrjProjectSettlement",
+          "field": "postedAt"
+        },
+        {
+          "file": "module-projects/model/app-erp-projects.orm.xml",
+          "entity": "app.erp.prj.dao.entity.ErpPrjProjectSettlement",
+          "field": "postedBy"
+        },
+        {
+          "file": "module-purchase/model/app-erp-purchase.orm.xml",
+          "entity": "app.erp.pur.dao.entity.ErpPurOrder",
+          "field": "posted"
+        },
+        {
+          "file": "module-purchase/model/app-erp-purchase.orm.xml",
+          "entity": "app.erp.pur.dao.entity.ErpPurOrder",
+          "field": "postedAt"
+        },
+        {
+          "file": "module-purchase/model/app-erp-purchase.orm.xml",
+          "entity": "app.erp.pur.dao.entity.ErpPurOrder",
+          "field": "postedBy"
+        },
+        {
+          "file": "module-purchase/model/app-erp-purchase.orm.xml",
+          "entity": "app.erp.pur.dao.entity.ErpPurReceive",
+          "field": "posted"
+        },
+        {
+          "file": "module-purchase/model/app-erp-purchase.orm.xml",
+          "entity": "app.erp.pur.dao.entity.ErpPurReceive",
+          "field": "postedAt"
+        },
+        {
+          "file": "module-purchase/model/app-erp-purchase.orm.xml",
+          "entity": "app.erp.pur.dao.entity.ErpPurReceive",
+          "field": "postedBy"
+        },
+        {
+          "file": "module-purchase/model/app-erp-purchase.orm.xml",
+          "entity": "app.erp.pur.dao.entity.ErpPurInvoice",
+          "field": "posted"
+        },
+        {
+          "file": "module-purchase/model/app-erp-purchase.orm.xml",
+          "entity": "app.erp.pur.dao.entity.ErpPurInvoice",
+          "field": "postedAt"
+        },
+        {
+          "file": "module-purchase/model/app-erp-purchase.orm.xml",
+          "entity": "app.erp.pur.dao.entity.ErpPurInvoice",
+          "field": "postedBy"
+        },
+        {
+          "file": "module-purchase/model/app-erp-purchase.orm.xml",
+          "entity": "app.erp.pur.dao.entity.ErpPurPayment",
+          "field": "posted"
+        },
+        {
+          "file": "module-purchase/model/app-erp-purchase.orm.xml",
+          "entity": "app.erp.pur.dao.entity.ErpPurPayment",
+          "field": "postedAt"
+        },
+        {
+          "file": "module-purchase/model/app-erp-purchase.orm.xml",
+          "entity": "app.erp.pur.dao.entity.ErpPurPayment",
+          "field": "postedBy"
+        },
+        {
+          "file": "module-purchase/model/app-erp-purchase.orm.xml",
+          "entity": "app.erp.pur.dao.entity.ErpPurReturn",
+          "field": "posted"
+        },
+        {
+          "file": "module-purchase/model/app-erp-purchase.orm.xml",
+          "entity": "app.erp.pur.dao.entity.ErpPurReturn",
+          "field": "postedAt"
+        },
+        {
+          "file": "module-purchase/model/app-erp-purchase.orm.xml",
+          "entity": "app.erp.pur.dao.entity.ErpPurReturn",
+          "field": "postedBy"
+        },
+        {
+          "file": "module-quality/model/app-erp-quality.orm.xml",
+          "entity": "app.erp.qa.dao.entity.ErpQaInspection",
+          "field": "posted"
+        },
+        {
+          "file": "module-quality/model/app-erp-quality.orm.xml",
+          "entity": "app.erp.qa.dao.entity.ErpQaInspection",
+          "field": "postedAt"
+        },
+        {
+          "file": "module-quality/model/app-erp-quality.orm.xml",
+          "entity": "app.erp.qa.dao.entity.ErpQaInspection",
+          "field": "postedBy"
+        },
+        {
+          "file": "module-quality/model/app-erp-quality.orm.xml",
+          "entity": "app.erp.qa.dao.entity.ErpQaNonConformance",
+          "field": "posted"
+        },
+        {
+          "file": "module-quality/model/app-erp-quality.orm.xml",
+          "entity": "app.erp.qa.dao.entity.ErpQaNonConformance",
+          "field": "postedAt"
+        },
+        {
+          "file": "module-quality/model/app-erp-quality.orm.xml",
+          "entity": "app.erp.qa.dao.entity.ErpQaNonConformance",
+          "field": "postedBy"
+        },
+        {
+          "file": "module-sales/model/app-erp-sales.orm.xml",
+          "entity": "app.erp.sal.dao.entity.ErpSalOrder",
+          "field": "posted"
+        },
+        {
+          "file": "module-sales/model/app-erp-sales.orm.xml",
+          "entity": "app.erp.sal.dao.entity.ErpSalOrder",
+          "field": "postedAt"
+        },
+        {
+          "file": "module-sales/model/app-erp-sales.orm.xml",
+          "entity": "app.erp.sal.dao.entity.ErpSalOrder",
+          "field": "postedBy"
+        },
+        {
+          "file": "module-sales/model/app-erp-sales.orm.xml",
+          "entity": "app.erp.sal.dao.entity.ErpSalDelivery",
+          "field": "posted"
+        },
+        {
+          "file": "module-sales/model/app-erp-sales.orm.xml",
+          "entity": "app.erp.sal.dao.entity.ErpSalDelivery",
+          "field": "postedAt"
+        },
+        {
+          "file": "module-sales/model/app-erp-sales.orm.xml",
+          "entity": "app.erp.sal.dao.entity.ErpSalDelivery",
+          "field": "postedBy"
+        },
+        {
+          "file": "module-sales/model/app-erp-sales.orm.xml",
+          "entity": "app.erp.sal.dao.entity.ErpSalInvoice",
+          "field": "posted"
+        },
+        {
+          "file": "module-sales/model/app-erp-sales.orm.xml",
+          "entity": "app.erp.sal.dao.entity.ErpSalInvoice",
+          "field": "postedAt"
+        },
+        {
+          "file": "module-sales/model/app-erp-sales.orm.xml",
+          "entity": "app.erp.sal.dao.entity.ErpSalInvoice",
+          "field": "postedBy"
+        },
+        {
+          "file": "module-sales/model/app-erp-sales.orm.xml",
+          "entity": "app.erp.sal.dao.entity.ErpSalReceipt",
+          "field": "posted"
+        },
+        {
+          "file": "module-sales/model/app-erp-sales.orm.xml",
+          "entity": "app.erp.sal.dao.entity.ErpSalReceipt",
+          "field": "postedAt"
+        },
+        {
+          "file": "module-sales/model/app-erp-sales.orm.xml",
+          "entity": "app.erp.sal.dao.entity.ErpSalReceipt",
+          "field": "postedBy"
+        },
+        {
+          "file": "module-sales/model/app-erp-sales.orm.xml",
+          "entity": "app.erp.sal.dao.entity.ErpSalReturn",
+          "field": "posted"
+        },
+        {
+          "file": "module-sales/model/app-erp-sales.orm.xml",
+          "entity": "app.erp.sal.dao.entity.ErpSalReturn",
+          "field": "postedAt"
+        },
+        {
+          "file": "module-sales/model/app-erp-sales.orm.xml",
+          "entity": "app.erp.sal.dao.entity.ErpSalReturn",
+          "field": "postedBy"
+        }
+      ]
+    },
+    {
+      "id": "GAP-axis-ui-visibility",
+      "dimension": "business-axis",
+      "knownAxis": false,
+      "description": "ui:show=\"R\" read-only visibility tags and tagSet=\"pub\" cross-entity markers are normalized but not interpreted by any KMS capability.",
+      "ormBacklinks": [
+        {
+          "file": "module-aps/model/app-erp-aps.orm.xml",
+          "entity": "app.erp.aps.dao.entity.ErpApsOperationOrder",
+          "field": "delVersion"
+        },
+        {
+          "file": "module-aps/model/app-erp-aps.orm.xml",
+          "entity": "app.erp.aps.dao.entity.ErpApsSchedule",
+          "field": "delVersion"
+        },
+        {
+          "file": "module-aps/model/app-erp-aps.orm.xml",
+          "entity": "app.erp.aps.dao.entity.ErpApsConstraint",
+          "field": "delVersion"
+        },
+        {
+          "file": "module-aps/model/app-erp-aps.orm.xml",
+          "entity": "app.erp.aps.dao.entity.ErpApsOpRouting",
+          "field": "delVersion"
+        },
+        {
+          "file": "module-aps/model/app-erp-aps.orm.xml",
+          "entity": "app.erp.aps.dao.entity.ErpApsDispatchRule",
+          "field": "delVersion"
+        },
+        {
+          "file": "module-aps/model/app-erp-aps.orm.xml",
+          "entity": "app.erp.aps.dao.entity.ErpApsDispatchLog",
+          "field": "delVersion"
+        },
+        {
+          "file": "module-assets/model/app-erp-assets.orm.xml",
+          "entity": "app.erp.ast.dao.entity.ErpAstAsset",
+          "field": "delVersion"
+        },
+        {
+          "file": "module-assets/model/app-erp-assets.orm.xml",
+          "entity": "app.erp.ast.dao.entity.ErpAstAssetCategory",
+          "field": "delVersion"
+        },
+        {
+          "file": "module-assets/model/app-erp-assets.orm.xml",
+          "entity": "app.erp.ast.dao.entity.ErpAstAssetModel",
+          "field": "delVersion"
+        },
+        {
+          "file": "module-assets/model/app-erp-assets.orm.xml",
+          "entity": "app.erp.ast.dao.entity.ErpAstAssetActionLog",
+          "field": "delVersion"
+        },
+        {
+          "file": "module-assets/model/app-erp-assets.orm.xml",
+          "entity": "app.erp.ast.dao.entity.ErpAstDepreciationSchedule",
+          "field": "posted"
+        },
+        {
+          "file": "module-assets/model/app-erp-assets.orm.xml",
+          "entity": "app.erp.ast.dao.entity.ErpAstDepreciationSchedule",
+          "field": "postedAt"
+        },
+        {
+          "file": "module-assets/model/app-erp-assets.orm.xml",
+          "entity": "app.erp.ast.dao.entity.ErpAstDepreciationSchedule",
+          "field": "postedBy"
+        },
+        {
+          "file": "module-assets/model/app-erp-assets.orm.xml",
+          "entity": "app.erp.ast.dao.entity.ErpAstDepreciationSchedule",
+          "field": "delVersion"
+        },
+        {
+          "file": "module-assets/model/app-erp-assets.orm.xml",
+          "entity": "app.erp.ast.dao.entity.ErpAstMovement",
+          "field": "approvedBy"
+        },
+        {
+          "file": "module-assets/model/app-erp-assets.orm.xml",
+          "entity": "app.erp.ast.dao.entity.ErpAstMovement",
+          "field": "approvedAt"
+        },
+        {
+          "file": "module-assets/model/app-erp-assets.orm.xml",
+          "entity": "app.erp.ast.dao.entity.ErpAstMovement",
+          "field": "posted"
+        },
+        {
+          "file": "module-assets/model/app-erp-assets.orm.xml",
+          "entity": "app.erp.ast.dao.entity.ErpAstMovement",
+          "field": "postedAt"
+        },
+        {
+          "file": "module-assets/model/app-erp-assets.orm.xml",
+          "entity": "app.erp.ast.dao.entity.ErpAstMovement",
+          "field": "postedBy"
+        },
+        {
+          "file": "module-assets/model/app-erp-assets.orm.xml",
+          "entity": "app.erp.ast.dao.entity.ErpAstMovement",
+          "field": "delVersion"
+        }
+      ],
+      "omittedBacklinkCount": 585
+    },
+    {
+      "id": "GAP-axis-tenant",
+      "dimension": "tenant-audit",
+      "knownAxis": false,
+      "description": "No tenant discriminator column exists in the ORM sources (confirmed live); if tenant isolation is later introduced at the model level it will be a new gap. Current audit-column coverage is recorded in completeness-report.json tenantAudit.",
+      "ormBacklinks": [
+        {
+          "file": "module-aps/model/app-erp-aps.orm.xml"
+        }
+      ]
+    },
+    {
+      "id": "GAP-dangling-dict-refs",
+      "dimension": "dict-binding",
+      "knownAxis": false,
+      "description": "84 ext:dict references resolve to no dict defined in any ingested orm.xml (includes comment placeholder artifacts); recorded verbatim, no capability interprets them.",
+      "ormBacklinks": [
+        {
+          "file": "module-assets/model/app-erp-assets.orm.xml",
+          "entity": "app.erp.ast.dao.entity.ErpAstMovement",
+          "field": "docStatus",
+          "dict": "erp/doc-status"
+        },
+        {
+          "file": "module-assets/model/app-erp-assets.orm.xml",
+          "entity": "app.erp.ast.dao.entity.ErpAstMovement",
+          "field": "approveStatus",
+          "dict": "wf/approve-status"
+        },
+        {
+          "file": "module-assets/model/app-erp-assets.orm.xml",
+          "entity": "app.erp.ast.dao.entity.ErpAstValueAdjustment",
+          "field": "docStatus",
+          "dict": "erp/doc-status"
+        },
+        {
+          "file": "module-assets/model/app-erp-assets.orm.xml",
+          "entity": "app.erp.ast.dao.entity.ErpAstValueAdjustment",
+          "field": "approveStatus",
+          "dict": "wf/approve-status"
+        },
+        {
+          "file": "module-assets/model/app-erp-assets.orm.xml",
+          "entity": "app.erp.ast.dao.entity.ErpAstDisposal",
+          "field": "docStatus",
+          "dict": "erp/doc-status"
+        },
+        {
+          "file": "module-assets/model/app-erp-assets.orm.xml",
+          "entity": "app.erp.ast.dao.entity.ErpAstDisposal",
+          "field": "approveStatus",
+          "dict": "wf/approve-status"
+        },
+        {
+          "file": "module-assets/model/app-erp-assets.orm.xml",
+          "entity": "app.erp.ast.dao.entity.ErpAstAssetCapitalization",
+          "field": "docStatus",
+          "dict": "erp/doc-status"
+        },
+        {
+          "file": "module-assets/model/app-erp-assets.orm.xml",
+          "entity": "app.erp.ast.dao.entity.ErpAstAssetCapitalization",
+          "field": "approveStatus",
+          "dict": "wf/approve-status"
+        },
+        {
+          "file": "module-assets/model/app-erp-assets.orm.xml",
+          "entity": "app.erp.ast.dao.entity.ErpAstSplit",
+          "field": "docStatus",
+          "dict": "erp/doc-status"
+        },
+        {
+          "file": "module-assets/model/app-erp-assets.orm.xml",
+          "entity": "app.erp.ast.dao.entity.ErpAstSplit",
+          "field": "approveStatus",
+          "dict": "wf/approve-status"
+        },
+        {
+          "file": "module-assets/model/app-erp-assets.orm.xml",
+          "entity": "app.erp.ast.dao.entity.ErpAstMerge",
+          "field": "docStatus",
+          "dict": "erp/doc-status"
+        },
+        {
+          "file": "module-assets/model/app-erp-assets.orm.xml",
+          "entity": "app.erp.ast.dao.entity.ErpAstMerge",
+          "field": "approveStatus",
+          "dict": "wf/approve-status"
+        },
+        {
+          "file": "module-cs/model/app-erp-cs.orm.xml",
+          "entity": "app.erp.cs.dao.entity.ErpCsTicket",
+          "field": "docStatus",
+          "dict": "erp/doc-status"
+        },
+        {
+          "file": "module-cs/model/app-erp-cs.orm.xml",
+          "entity": "app.erp.cs.dao.entity.ErpCsTicket",
+          "field": "approveStatus",
+          "dict": "wf/approve-status"
+        },
+        {
+          "file": "module-drp/model/app-erp-drp.orm.xml",
+          "entity": "app.erp.drp.dao.entity.ErpDrpScenario",
+          "field": "status",
+          "dict": "erp-drp/simulation-status"
+        },
+        {
+          "file": "module-drp/model/app-erp-drp.orm.xml",
+          "entity": "app.erp.drp.dao.entity.ErpDrpScenarioVersion",
+          "field": "status",
+          "dict": "erp-drp/simulation-status"
+        },
+        {
+          "file": "module-drp/model/app-erp-drp.orm.xml",
+          "entity": "app.erp.drp.dao.entity.ErpDrpScenarioParam",
+          "field": "paramType",
+          "dict": "erp-drp/simulation-param-type"
+        },
+        {
+          "file": "module-finance/model/app-erp-finance.orm.xml",
+          "entity": "app.erp.fin.dao.entity.ErpFinExpenseClaim",
+          "field": "approveStatus",
+          "dict": "wf/approve-status"
+        },
+        {
+          "file": "module-finance/model/app-erp-finance.orm.xml",
+          "entity": "app.erp.fin.dao.entity.ErpFinEmployeeAdvance",
+          "field": "approveStatus",
+          "dict": "wf/approve-status"
+        },
+        {
+          "file": "module-finance/model/app-erp-finance.orm.xml",
+          "entity": "app.erp.fin.dao.entity.ErpFinBadDebt",
+          "field": "approvalStatus",
+          "dict": "wf/approve-status"
+        },
+        {
+          "file": "module-finance/model/app-erp-finance.orm.xml",
+          "entity": "app.erp.fin.dao.entity.ErpFinBudgetScenario",
+          "field": "approveStatus",
+          "dict": "wf/approve-status"
+        },
+        {
+          "file": "module-hr/model/app-erp-hr.orm.xml",
+          "entity": "app.erp.hr.dao.entity.ErpHrSalary",
+          "field": "approveStatus",
+          "dict": "wf/approve-status"
+        },
+        {
+          "file": "module-inventory/model/app-erp-inventory.orm.xml",
+          "entity": "app.erp.inv.dao.entity.ErpInvStockMove",
+          "field": "approveStatus",
+          "dict": "wf/approve-status"
+        },
+        {
+          "file": "module-inventory/model/app-erp-inventory.orm.xml",
+          "entity": "app.erp.inv.dao.entity.ErpInvTransferOrder",
+          "field": "approveStatus",
+          "dict": "wf/approve-status"
+        },
+        {
+          "file": "module-inventory/model/app-erp-inventory.orm.xml",
+          "entity": "app.erp.inv.dao.entity.ErpInvStockTake",
+          "field": "approveStatus",
+          "dict": "wf/approve-status"
+        },
+        {
+          "file": "module-inventory/model/app-erp-inventory.orm.xml",
+          "entity": "app.erp.inv.dao.entity.ErpInvCostAdjust",
+          "field": "approveStatus",
+          "dict": "wf/approve-status"
+        },
+        {
+          "file": "module-inventory/model/app-erp-inventory.orm.xml",
+          "entity": "app.erp.inv.dao.entity.ErpInvLandedCost",
+          "field": "approveStatus",
+          "dict": "wf/approve-status"
+        },
+        {
+          "file": "module-maintenance/model/app-erp-maintenance.orm.xml",
+          "entity": "app.erp.mnt.dao.entity.ErpMntSparePartUsage",
+          "field": "docStatus",
+          "dict": "erp/doc-status"
+        },
+        {
+          "file": "module-maintenance/model/app-erp-maintenance.orm.xml",
+          "entity": "app.erp.mnt.dao.entity.ErpMntSparePartUsage",
+          "field": "approveStatus",
+          "dict": "wf/approve-status"
+        },
+        {
+          "file": "module-maintenance/model/app-erp-maintenance.orm.xml",
+          "entity": "app.erp.mnt.dao.entity.ErpMntCalibration",
+          "field": "docStatus",
+          "dict": "erp/doc-status"
+        },
+        {
+          "file": "module-maintenance/model/app-erp-maintenance.orm.xml",
+          "entity": "app.erp.mnt.dao.entity.ErpMntCalibration",
+          "field": "approveStatus",
+          "dict": "wf/approve-status"
+        },
+        {
+          "file": "module-manufacturing/model/app-erp-manufacturing.orm.xml",
+          "entity": "app.erp.mfg.dao.entity.ErpMfgWorkOrder",
+          "field": "approveStatus",
+          "dict": "wf/approve-status"
+        },
+        {
+          "file": "module-manufacturing/model/app-erp-manufacturing.orm.xml",
+          "entity": "app.erp.mfg.dao.entity.ErpMfgMaterialIssue",
+          "field": "approveStatus",
+          "dict": "wf/approve-status"
+        },
+        {
+          "file": "module-manufacturing/model/app-erp-manufacturing.orm.xml",
+          "entity": "app.erp.mfg.dao.entity.ErpMfgSubcontractOrder",
+          "field": "approveStatus",
+          "dict": "wf/approve-status"
+        },
+        {
+          "file": "module-manufacturing/model/app-erp-manufacturing.orm.xml",
+          "entity": "app.erp.mfg.dao.entity.ErpMfgSubcontractOrder",
+          "field": "postedStatus",
+          "dict": "erp-md/posted-status"
+        },
+        {
+          "file": "module-manufacturing/model/app-erp-manufacturing.orm.xml",
+          "entity": "app.erp.mfg.dao.entity.ErpMfgMrpScenario",
+          "field": "status",
+          "dict": "erp-mfg/simulation-status"
+        },
+        {
+          "file": "module-manufacturing/model/app-erp-manufacturing.orm.xml",
+          "entity": "app.erp.mfg.dao.entity.ErpMfgMrpScenarioVersion",
+          "field": "status",
+          "dict": "erp-mfg/simulation-status"
+        },
+        {
+          "file": "module-manufacturing/model/app-erp-manufacturing.orm.xml",
+          "entity": "app.erp.mfg.dao.entity.ErpMfgMrpScenarioParam",
+          "field": "paramType",
+          "dict": "erp-mfg/simulation-param-type"
+        },
+        {
+          "file": "module-master-data/model/app-erp-master-data.orm.xml",
+          "entity": "app.erp.md.dao.entity.ErpMdSubject",
+          "field": "cashFlowType",
+          "dict": "erp-md/cash-flow-type"
+        },
+        {
+          "file": "module-projects/model/app-erp-projects.orm.xml",
+          "entity": "app.erp.prj.dao.entity.ErpPrjTimesheet",
+          "field": "status",
+          "dict": "wf/approve-status"
+        },
+        {
+          "file": "module-projects/model/app-erp-projects.orm.xml",
+          "entity": "app.erp.prj.dao.entity.ErpPrjBudget",
+          "field": "approveStatus",
+          "dict": "wf/approve-status"
+        },
+        {
+          "file": "module-projects/model/app-erp-projects.orm.xml",
+          "entity": "app.erp.prj.dao.entity.ErpPrjCostCollection",
+          "field": "approveStatus",
+          "dict": "wf/approve-status"
+        },
+        {
+          "file": "module-projects/model/app-erp-projects.orm.xml",
+          "entity": "app.erp.prj.dao.entity.ErpPrjBilling",
+          "field": "approveStatus",
+          "dict": "wf/approve-status"
+        },
+        {
+          "file": "module-projects/model/app-erp-projects.orm.xml",
+          "entity": "app.erp.prj.dao.entity.ErpPrjProjectPnl",
+          "field": "approveStatus",
+          "dict": "wf/approve-status"
+        },
+        {
+          "file": "module-projects/model/app-erp-projects.orm.xml",
+          "entity": "app.erp.prj.dao.entity.ErpPrjProjectSettlement",
+          "field": "approveStatus",
+          "dict": "wf/approve-status"
+        },
+        {
+          "file": "module-purchase/model/app-erp-purchase.orm.xml",
+          "entity": "app.erp.pur.dao.entity.ErpPurRequisition",
+          "field": "docStatus",
+          "dict": "erp/doc-status"
+        },
+        {
+          "file": "module-purchase/model/app-erp-purchase.orm.xml",
+          "entity": "app.erp.pur.dao.entity.ErpPurRequisition",
+          "field": "approveStatus",
+          "dict": "wf/approve-status"
+        },
+        {
+          "file": "module-purchase/model/app-erp-purchase.orm.xml",
+          "entity": "app.erp.pur.dao.entity.ErpPurRfq",
+          "field": "docStatus",
+          "dict": "erp/doc-status"
+        },
+        {
+          "file": "module-purchase/model/app-erp-purchase.orm.xml",
+          "entity": "app.erp.pur.dao.entity.ErpPurRfq",
+          "field": "approveStatus",
+          "dict": "wf/approve-status"
+        },
+        {
+          "file": "module-purchase/model/app-erp-purchase.orm.xml",
+          "entity": "app.erp.pur.dao.entity.ErpPurQuotation",
+          "field": "docStatus",
+          "dict": "erp/doc-status"
+        },
+        {
+          "file": "module-purchase/model/app-erp-purchase.orm.xml",
+          "entity": "app.erp.pur.dao.entity.ErpPurQuotation",
+          "field": "approveStatus",
+          "dict": "wf/approve-status"
+        },
+        {
+          "file": "module-purchase/model/app-erp-purchase.orm.xml",
+          "entity": "app.erp.pur.dao.entity.ErpPurOrder",
+          "field": "docStatus",
+          "dict": "erp/doc-status"
+        },
+        {
+          "file": "module-purchase/model/app-erp-purchase.orm.xml",
+          "entity": "app.erp.pur.dao.entity.ErpPurOrder",
+          "field": "approveStatus",
+          "dict": "wf/approve-status"
+        },
+        {
+          "file": "module-purchase/model/app-erp-purchase.orm.xml",
+          "entity": "app.erp.pur.dao.entity.ErpPurReceive",
+          "field": "docStatus",
+          "dict": "erp/doc-status"
+        },
+        {
+          "file": "module-purchase/model/app-erp-purchase.orm.xml",
+          "entity": "app.erp.pur.dao.entity.ErpPurReceive",
+          "field": "approveStatus",
+          "dict": "wf/approve-status"
+        },
+        {
+          "file": "module-purchase/model/app-erp-purchase.orm.xml",
+          "entity": "app.erp.pur.dao.entity.ErpPurInvoice",
+          "field": "docStatus",
+          "dict": "erp/doc-status"
+        },
+        {
+          "file": "module-purchase/model/app-erp-purchase.orm.xml",
+          "entity": "app.erp.pur.dao.entity.ErpPurInvoice",
+          "field": "approveStatus",
+          "dict": "wf/approve-status"
+        },
+        {
+          "file": "module-purchase/model/app-erp-purchase.orm.xml",
+          "entity": "app.erp.pur.dao.entity.ErpPurPayment",
+          "field": "docStatus",
+          "dict": "erp/doc-status"
+        },
+        {
+          "file": "module-purchase/model/app-erp-purchase.orm.xml",
+          "entity": "app.erp.pur.dao.entity.ErpPurPayment",
+          "field": "approveStatus",
+          "dict": "wf/approve-status"
+        },
+        {
+          "file": "module-purchase/model/app-erp-purchase.orm.xml",
+          "entity": "app.erp.pur.dao.entity.ErpPurReturn",
+          "field": "docStatus",
+          "dict": "erp/doc-status"
+        },
+        {
+          "file": "module-purchase/model/app-erp-purchase.orm.xml",
+          "entity": "app.erp.pur.dao.entity.ErpPurReturn",
+          "field": "approveStatus",
+          "dict": "wf/approve-status"
+        },
+        {
+          "file": "module-quality/model/app-erp-quality.orm.xml",
+          "entity": "app.erp.qa.dao.entity.ErpQaInspection",
+          "field": "docStatus",
+          "dict": "erp/doc-status"
+        },
+        {
+          "file": "module-quality/model/app-erp-quality.orm.xml",
+          "entity": "app.erp.qa.dao.entity.ErpQaInspection",
+          "field": "approveStatus",
+          "dict": "wf/approve-status"
+        },
+        {
+          "file": "module-quality/model/app-erp-quality.orm.xml",
+          "entity": "app.erp.qa.dao.entity.ErpQaReview",
+          "field": "docStatus",
+          "dict": "erp/doc-status"
+        },
+        {
+          "file": "module-quality/model/app-erp-quality.orm.xml",
+          "entity": "app.erp.qa.dao.entity.ErpQaReview",
+          "field": "approveStatus",
+          "dict": "wf/approve-status"
+        },
+        {
+          "file": "module-quality/model/app-erp-quality.orm.xml",
+          "entity": "app.erp.qa.dao.entity.ErpQaCalibration",
+          "field": "docStatus",
+          "dict": "erp/doc-status"
+        },
+        {
+          "file": "module-quality/model/app-erp-quality.orm.xml",
+          "entity": "app.erp.qa.dao.entity.ErpQaCalibration",
+          "field": "approveStatus",
+          "dict": "wf/approve-status"
+        },
+        {
+          "file": "module-quality/model/app-erp-quality.orm.xml",
+          "entity": "app.erp.qa.dao.entity.ErpQaRecall",
+          "field": "approveStatus",
+          "dict": "wf/approve-status"
+        },
+        {
+          "file": "module-quality/model/app-erp-quality.orm.xml",
+          "entity": "app.erp.qa.dao.entity.ErpQaSpcChart",
+          "field": "docStatus",
+          "dict": "erp/doc-status"
+        },
+        {
+          "file": "module-quality/model/app-erp-quality.orm.xml",
+          "entity": "app.erp.qa.dao.entity.ErpQaSpcChart",
+          "field": "approveStatus",
+          "dict": "wf/approve-status"
+        },
+        {
+          "file": "module-sales/model/app-erp-sales.orm.xml",
+          "entity": "app.erp.sal.dao.entity.ErpSalQuotation",
+          "field": "docStatus",
+          "dict": "erp/doc-status"
+        },
+        {
+          "file": "module-sales/model/app-erp-sales.orm.xml",
+          "entity": "app.erp.sal.dao.entity.ErpSalQuotation",
+          "field": "approveStatus",
+          "dict": "wf/approve-status"
+        },
+        {
+          "file": "module-sales/model/app-erp-sales.orm.xml",
+          "entity": "app.erp.sal.dao.entity.ErpSalContract",
+          "field": "docStatus",
+          "dict": "erp/doc-status"
+        },
+        {
+          "file": "module-sales/model/app-erp-sales.orm.xml",
+          "entity": "app.erp.sal.dao.entity.ErpSalContract",
+          "field": "approveStatus",
+          "dict": "wf/approve-status"
+        },
+        {
+          "file": "module-sales/model/app-erp-sales.orm.xml",
+          "entity": "app.erp.sal.dao.entity.ErpSalOrder",
+          "field": "docStatus",
+          "dict": "erp/doc-status"
+        },
+        {
+          "file": "module-sales/model/app-erp-sales.orm.xml",
+          "entity": "app.erp.sal.dao.entity.ErpSalOrder",
+          "field": "approveStatus",
+          "dict": "wf/approve-status"
+        },
+        {
+          "file": "module-sales/model/app-erp-sales.orm.xml",
+          "entity": "app.erp.sal.dao.entity.ErpSalDelivery",
+          "field": "docStatus",
+          "dict": "erp/doc-status"
+        },
+        {
+          "file": "module-sales/model/app-erp-sales.orm.xml",
+          "entity": "app.erp.sal.dao.entity.ErpSalDelivery",
+          "field": "approveStatus",
+          "dict": "wf/approve-status"
+        },
+        {
+          "file": "module-sales/model/app-erp-sales.orm.xml",
+          "entity": "app.erp.sal.dao.entity.ErpSalInvoice",
+          "field": "docStatus",
+          "dict": "erp/doc-status"
+        },
+        {
+          "file": "module-sales/model/app-erp-sales.orm.xml",
+          "entity": "app.erp.sal.dao.entity.ErpSalInvoice",
+          "field": "approveStatus",
+          "dict": "wf/approve-status"
+        },
+        {
+          "file": "module-sales/model/app-erp-sales.orm.xml",
+          "entity": "app.erp.sal.dao.entity.ErpSalReceipt",
+          "field": "docStatus",
+          "dict": "erp/doc-status"
+        },
+        {
+          "file": "module-sales/model/app-erp-sales.orm.xml",
+          "entity": "app.erp.sal.dao.entity.ErpSalReceipt",
+          "field": "approveStatus",
+          "dict": "wf/approve-status"
+        },
+        {
+          "file": "module-sales/model/app-erp-sales.orm.xml",
+          "entity": "app.erp.sal.dao.entity.ErpSalReturn",
+          "field": "docStatus",
+          "dict": "erp/doc-status"
+        },
+        {
+          "file": "module-sales/model/app-erp-sales.orm.xml",
+          "entity": "app.erp.sal.dao.entity.ErpSalReturn",
+          "field": "approveStatus",
+          "dict": "wf/approve-status"
+        }
+      ]
+    }
+  ]
+}

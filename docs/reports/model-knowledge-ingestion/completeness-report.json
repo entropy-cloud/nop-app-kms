@@ -1,0 +1,173 @@
+{
+  "_generatedArtifact": {
+    "copyOf": "analyzed/erp-orm/completeness-report.json",
+    "note": "committed evidence copy; analyzed/ is a gitignored regenerable data plane",
+    "regenerate": "node tools/ingest-orm.mjs --input /Volumes/data2/app/nop-app-erp --output analyzed/erp-orm",
+    "copiedAt": "2026-12-20",
+    "copiedBy": "f5-auditor (closure audit #audit-f5-closure-1-b7729b75)"
+  },
+  "scope": "KMS ERP analysis inventory was empty before this plan; \"covered\" = normalized by this ingester and indexed in indexes.json. Anything beyond (retrieval, cross-checkers) is registered as a gap in gap-registry.json.",
+  "entityInventory": {
+    "modulesExpected": 19,
+    "modulesIngested": 19,
+    "complete": true,
+    "perModule": [
+      {
+        "module": "aps",
+        "entities": 8,
+        "fields": 141,
+        "dicts": 6,
+        "relations": 7
+      },
+      {
+        "module": "assets",
+        "entities": 26,
+        "fields": 505,
+        "dicts": 17,
+        "relations": 81
+      },
+      {
+        "module": "b2b",
+        "entities": 16,
+        "fields": 260,
+        "dicts": 13,
+        "relations": 25
+      },
+      {
+        "module": "contract",
+        "entities": 19,
+        "fields": 275,
+        "dicts": 14,
+        "relations": 33
+      },
+      {
+        "module": "crm",
+        "entities": 40,
+        "fields": 636,
+        "dicts": 23,
+        "relations": 87
+      },
+      {
+        "module": "cs",
+        "entities": 20,
+        "fields": 323,
+        "dicts": 17,
+        "relations": 43
+      },
+      {
+        "module": "drp",
+        "entities": 17,
+        "fields": 228,
+        "dicts": 11,
+        "relations": 41
+      },
+      {
+        "module": "finance",
+        "entities": 50,
+        "fields": 870,
+        "dicts": 41,
+        "relations": 161
+      },
+      {
+        "module": "hr",
+        "entities": 42,
+        "fields": 673,
+        "dicts": 38,
+        "relations": 102
+      },
+      {
+        "module": "inventory",
+        "entities": 31,
+        "fields": 465,
+        "dicts": 14,
+        "relations": 106
+      },
+      {
+        "module": "logistics",
+        "entities": 13,
+        "fields": 176,
+        "dicts": 6,
+        "relations": 23
+      },
+      {
+        "module": "maintenance",
+        "entities": 23,
+        "fields": 298,
+        "dicts": 12,
+        "relations": 43
+      },
+      {
+        "module": "manufacturing",
+        "entities": 44,
+        "fields": 664,
+        "dicts": 18,
+        "relations": 137
+      },
+      {
+        "module": "master-data",
+        "entities": 25,
+        "fields": 390,
+        "dicts": 19,
+        "relations": 52
+      },
+      {
+        "module": "notify",
+        "entities": 3,
+        "fields": 49,
+        "dicts": 5,
+        "relations": 2
+      },
+      {
+        "module": "projects",
+        "entities": 22,
+        "fields": 359,
+        "dicts": 5,
+        "relations": 61
+      },
+      {
+        "module": "purchase",
+        "entities": 33,
+        "fields": 480,
+        "dicts": 8,
+        "relations": 90
+      },
+      {
+        "module": "quality",
+        "entities": 21,
+        "fields": 377,
+        "dicts": 18,
+        "relations": 34
+      },
+      {
+        "module": "sales",
+        "entities": 28,
+        "fields": 450,
+        "dicts": 8,
+        "relations": 80
+      }
+    ]
+  },
+  "fieldDimensions": {
+    "total": 7619,
+    "withType": 7619,
+    "withDefault": 1356,
+    "mandatory": 4118,
+    "withDictBinding": 443,
+    "withDisplayName": 7105,
+    "withCode": 7619
+  },
+  "relations": {
+    "total": 1208,
+    "toOne": 1096,
+    "toMany": 112,
+    "fkToOne": 1096,
+    "nonFkRefs": 112,
+    "pkEntities": 481
+  },
+  "tenantAudit": {
+    "convention": "Confirmed from live data: NO tenant discriminator column exists in any orm.xml (grep name=\"tenant*\" across all 19 files: 0 hits). Audit convention = entity-level props (createTimeProp/createrProp/updateTimeProp/updaterProp/versionProp/useLogicalDelete) + per-entity columns createdBy/createTime/updatedBy/updateTime/version/delVersion; user references use stdDomain=\"userId\".",
+    "entitiesWithAuditProps": 368,
+    "tenantColumns": 0,
+    "userIdDomainFields": 120
+  }
+}
