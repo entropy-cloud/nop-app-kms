@@ -9,7 +9,7 @@ knowledge-governance layer for the nop platform (`~/app/nop-entropy`). Beyond
 documents, all artifacts produced across the platform lifecycle — requirements,
 tests, design decisions, plans, analysis findings — become first-class knowledge
 objects in one graph, linked to code symbols in nop-code's deep-analysis graph
-(see `nop-entropy/docs/roadmaps/deep-analysis-roadmap.md`).
+(see `nop-entropy/ai-dev/backlog/deep-analysis-roadmap.md`).
 
 Source docs:
 

@@ -29,4 +29,5 @@ When a feature depends on both business design and technical design, keep the tw
 
 ## Domain Design Sets
 
+- `fsm-proof-toolchain.md` — nop 声明式 DSL 证明校验工具链设计权威（语义模型 / 普查 / 求值 / 判定报告 schema v2）；执行面见 `docs/roadmaps/nop-platform-proof-completion-roadmap.md`。
 - Template source workspace only: `source:docs/design/age-autonomy/00-overview.md` — AGE Ledger · Law · Supervisor · Efficiency owner docs; not part of the installed consumer baseline.

@@ -1,0 +1,118 @@
+# nop 声明式 DSL 证明校验工具链（设计权威）
+
+> **定位**：本文是 kms 内 nop 平台声明式 DSL（state-machine / task / wf）证明校验工具链的**技术设计权威**，覆盖语义模型、普查、求值与判定报告四个面。配套执行计划见 `docs/roadmaps/nop-platform-proof-completion-roadmap.md`；本文变更先于工具实现（同一事实一面）。
+> **背景**：工具层现状（`tools/fsm-check.mjs`、`tools/graph-proofs.mjs`、`tools/xdsl-loader.mjs`、`tools/xml-loose.mjs`、`tools/xlang-expr-parser.mjs`，自 AGE 移交）与本设计的差距由两轮独立审查确立，记录于本仓分析文档（2026-12-20 完成能力对比与改进共识）与 nop-entropy 仓 2026-12-20 开发日志（TLC 试点全绿、实体状态轴普查、"80–90% XLang 子集可表达"范围裁决、L1/L2 方案定案）。
+> **认知边界（钉死）**：判定对象是 DSL 的形式语义与声明模型，不是 Java 运行时。凡与运行时相关的结论必须经第 5 节的差分通道背书；未差分的语义陈述一律标注"语义模型下"。
+
+## 1. 证明对象与双层口径
+
+- **xdef 原生模型文件**：文件内容绑定 `state-machine.xdef` 的模型（erp 仓 107 个 = 4 手写含 3 守卫 + 103 机械抽取生成；nop-entropy 仓 2 个测试资源 + 3 个草稿试点）。
+- **运行时装载的业务模型**：被 nop-fsm 运行时加载的模型（现状 0 个业务实例）。与上一口径是**不同的量**，普查同时报告。
+- **Delta 层**：nop 定制机制使有效模型 = base + 层集合合并（解析顺序 tenant → `/_delta/{layer}/…` → base）。**一切判定与差分的对象是合并后的有效模型**；普查按 (base, 层集合) 枚举；客户 Delta 覆盖基线迁移矩阵时，基线 Bean 的关系不等于有效关系。
+
+## 2. 托管边界（权威）
+
+| 仓 | 承载 |
+| --- | --- |
+| kms | JS 侧证明工具链全部：普查、语义模型、求值器、判定报告、fsm/task/wf 检查器、通用原语（`graph-proofs` / `xlang-expr-parser` / `xml-loose` / `xdsl-loader`） |
+| nop-entropy | 运行时差分 harness（nop-fsm test scope）；xdef schema 增强 |
+| nop-app-erp | Bean 守卫穷举 harness（JUnit）；业务模型、证书、人工签认 |
+| AGE | 仅 DSL 无关通用原语；任何 Nop 特定代码不回流 |
+
+治理设计"不在 KMS 内实现代码解析/索引"非目标的范围裁定（仅约束知识服务还是全仓）是开放决策（roadmap WI1，人工裁决）；本文工具链按"独立离线工具链、不属于知识服务"起草，裁决结论回写本文。
+
+## 3. `tools/fsm-lib/` 布局
+
+| 模块 | 职责 |
+| --- | --- |
+| `semantics.mjs` | nop-fsm 运行时语义模型（第 4 节）；复合状态展开；输入为 Delta 合并后的有效模型 |
+| `evaluator.mjs` | XLang 受限子集求值器（第 6 节）；语义表以差分真值表钉死 |
+| `census.mjs` | 普查账本（第 7 节） |
+| `report.mjs` | 判定报告 schema v2（第 8 节）与四态汇总 |
+| 既有入口 | `fsm-check.mjs` / `task-check.mjs` / `wf-check.mjs` 消费上述模块；`graph-proofs.mjs` 只承担 control 层图性质 |
+
+## 4. 运行时语义模型（从 `StateMachine.java` 推导，权威）
+
+以下每条均有运行时探针证据（2026-12-20，对本地 nop-fsm jar 执行）：
+
+1. **首匹配**：按声明序取第一条事件匹配且守卫为真的迁移。
+2. **事件等价类**：通配仅首/尾 `*`（`*`、`x*`、`*x`、`*x*`；`bl*k` 不匹配 `block`）；空事件匹配一切；候选迁移按模式诱导的事件类分组。
+3. **无事件冒泡**：`getTransition` 只遍历"当前持有状态值的状态"的迁移；复合状态上声明的迁移对子状态内事件不可见——此类迁移是结构性死迁移，报告 finding。
+4. **目标在当前状态的父容器内解析**：跨容器迁移运行时抛 `undefined-state`——报告为运行时错误边。
+5. **`in=` 守卫与 `internal=true` 不被运行时求值**（无调用方）——报告"声明未求值"finding，不据此剪边或折叠迁移。
+6. **`guard-error` 独立结果类**：守卫求值异常不被捕获、向上抛、实体操作失败；与"无匹配迁移"的吞没（`ignoreUnknownTransition`）或异常**不同路径**。
+7. **`onDone` 从终态叶子读取**并在叶子的兄弟容器内解析；复合状态上的 `onDone` 被忽略。进入复合状态沿 `initial` 下降。
+8. **无匹配**：`ignoreUnknownTransition` 为真静默吞没，否则抛异常——"守卫完全"义务的裁决依据。
+9. `stateValue` 初始化查重；`always` 是普通事件串、无自动触发实现——语义模型标 `unsupported(always-semantics-unconfirmed)`，不 PASS。
+
+## 5. 差分验收（三层，逐层比差分对象更早）
+
+1. **装载一致性**：`xml-loose`（仿 `XNodeParser` loose 模式）与 `xdsl-loader` 的规范化结果对运行时逐文件一致；语料 = erp 107 + entropy 2 + 试点 3。
+2. **求值语义差分**：XLang 语义与 JS/Java 不同（`==`/`===` 均走 `xlangEq`；`"1" == 1` 为 false、`1 == 1L == 1.0 == BigDecimal(1.00)` 为 true、`0 == false` 为 true、`1/2 = 0.5`、整数溢出回绕、`&&`/`||` 按 JS 式真值返回操作数）。求值器实现前先把这张语义表钉死为本节权威。另：nop-fsm 不初始化也不更新 `<var>`（变量来自调用方 IEvalScope），故变量按"域内任意值"处理是过近似——可达性结论标注 `may-reachable`，不称"精确可达"。
+3. **执行一致性**：Java harness（entropy / erp 侧）对每个模型执行事件序列记录 `(状态, 事件) → 迁移 / 吞没 / 异常`，JS 语义模型逐项预测一致；差异逐条归因（检查器缺陷 / 语义模型缺陷 / 平台行为待确认）。
+
+Java 侧 harness 的归属与依赖登记见 roadmap WI8 / WI12；kms 侧只登记结论指针。
+
+## 6. 求值与判定分层
+
+- **control 层**：`graph-proofs.mjs` 五个图性质（可达、无死锁（无汇）、终态封闭、可终结、迁移 id 唯一），对**给定图**精确；图构造必须经第 4 节归一化，否则无方向保证（嵌套迁移不进图时"不可达"不可信）。
+- **extended 层**：变量均为有限域（boolean / 枚举 / 显式值集）时，施加守卫完全（析取永真或显式拒绝；**含死迁移与首匹配遮蔽**两种 finding）、终态吸收（对全部边含开边）、may-reachable；判定方式为有限域显式枚举，此时对相同性质与显式状态判定一致。
+- **其余**：`unprovable(nondomain:<var>)` 等封闭分型，不冒充 PASS。量恒等式 / 线性不变量证书、时序与活性义务、多实体与编排健全性属后续扩展面，登记于 roadmap，不在本轮封闭集内。
+- **公开声明口径**（对三处旧表述的替代）："control 层五图性质，对图精确；extended 层在变量均为有限域时与显式状态判定一致；其余 unprovable。"不出现无限定的"与 TLC 等价（完备判定）"。
+
+## 7. 普查账本（`census.mjs` 输出，封闭键）
+
+```yaml example
+schema: nop-census-v1
+generatedAt: <命令重算即变，不人工维护>
+scopes: [xdef-native-files, runtime-loaded-business-models]
+artifacts:
+  - kind: state-machine | task | wf | xbiz | xmeta
+    repo: nop-app-erp | nop-entropy
+    count: <n>
+    deltaLayers: [base, "<layer>..."]
+    dualCount: { withExclusions: <n>, withoutExclusions: <n> }
+    provenance: <命令与排除口径>
+hypotheses: []   # 封闭世界假设清单：{ id, statement, verified: bool, evidence }
+```
+
+复用 nop-entropy 日志已有的业务普查（150 状态轴 → 105 Bean、"三轴分离"）作为业务面输入，不重复普查。凡"0 / 全部 / 无任何"断言必须由全量机械扫描背书。
+
+## 8. 判定报告 schema v2（封闭键）
+
+```text
+check-report-v1 顶层: { schema, domain, models[], summary }
+models[] 每模型:      { model, checks[], summary }
+checks[] 每检查:      { id, verdict, reason?, approx?, polarity?, witness?, message }
+verdict 封闭四态:     PASS | FAIL | NOT-APPLICABLE(reason) | VACUOUS-BY-CONSTRUCTION(reason)
+summary 满足:         applicable = pass + fail；not-applicable 与 vacuous 分别计数
+approx 封闭三值:      exact（须列出所依赖封闭世界假设条目） | over | under
+polarity 封闭二值:    safety（坏性质违例可靠的方向取决于 approx） | reach
+witness:              仅 FAIL 且 polarity=reach 时为 candidate-counterexample（过近似下伪报可能），文本标注
+```
+
+- **非空性**：判定对象为空（如守恒矩阵全零、无终态）时 `VACUOUS-BY-CONSTRUCTION` 或 `NOT-APPLICABLE`，不记 PASS。
+- **零输出即失败**：被检模型数为 0 时退出码非 0。
+- 与旧 PASS/FAIL 文本输出的映射：`PASS→PASS`、`FAIL→FAIL`、`not-applicable→NOT-APPLICABLE`、结构推断属性依赖的检查→`VACUOUS-BY-CONSTRUCTION`。
+
+## 9. 纪律（跨工作项）
+
+1. **独立第二路径**：门与被检对象不得共用唯一实现；生成器兼任判据时保留独立通道至差分为零。
+2. **判定完备性由测试背书**：判定器每个分支被自己的变异类证明会失败（恒假守卫、先声明的永真守卫遮蔽、嵌套状态、悬空引用）。
+3. **vendor 纪律**：AGE 移交文件头注记录来源提交；上游更新走对照而非覆盖。
+4. **义务充分性**：义务集对模型单元的覆盖有账可查（单位 × 是否得到 exact 非空判定）；义务登记权在人，工具只核算与建议。
+
+## 10. 不重建清单
+
+- 不重建 nop-fsm 运行时语义的权威（从 `StateMachine.java` 推导并差分，不另立口径）；不重建 nop-code 代码索引（锚点引用走治理链路）；不重建 TLC 差分通道（tla2tools 已打通，试点全绿，常态角色是差分验证）；Lean 语义证明按 entropy 日志定案"按需"启动，本文不排期；`after` 时间迁移实现归 fsm 运行时配套，本文只要求其语义被钉死后检查器标 `unsupported` 或纳入判定。
+
+## 11. 开放决策（登记于 roadmap，人工裁决）
+
+- 治理非目标"不解析代码"的范围（WI1）——裁决结论回写本文 §2。
+- 统一遍历工具按实际误报放行（WI2，nop-app-erp M5.2）。
+- `.fsm.xml → TLA+` 翻译器归属与排期（WI17）。
+- `always` 自动触发是否实现（WI16 附带）——决定其进判定还是维持 `unsupported`。
+
+## 验收口径
+
+逐工作项验收见 `docs/roadmaps/nop-platform-proof-completion-roadmap.md`（WI3–WI17）；本文 §5–§8 的封闭集即各 WI 的判定依据，实现不得私改口径，口径变更先改本文。
