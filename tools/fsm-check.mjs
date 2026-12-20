@@ -11,15 +11,16 @@
 //      S3 方法白名单：方法调用必须在白名单内
 //      S4 赋值目标：assign 的 target 首段必须是声明 var
 //      S5 状态字面量：`statusVar == 'X'` 形式的字符串字面量 ∈ 声明状态 id（打错状态名即报错）
-//   5. 结构性质（有限状态空间穷举，完备判定）：
+//   5. 结构性质（control 层五图性质，对图精确；extended 层见 --extended 与设计权威 §6）：
 //      P1 可达性 / P2 无死锁 / P3 终态封闭 / P4 无困局 / P5 确定性（守卫遮蔽）
 //      P6 AST 完整解析（任何 when/invoke 解析失败即 FAIL）
 //
 // 用法: node fsm-check.mjs <xdef-file> <model.fsm.xml> [more.fsm.xml ...]
 // 退出码: 0 全部通过；1 存在 FAIL；2 用法/IO 错误。
 //
-// 说明：对有限状态机，P1–P5 的穷举与 TLC 的 model checking 在这些性质上等价（完备判定），
-// 不依赖外部证明工具；TLC/Lean 是可选的进阶验证通道，不是本检查的依赖。
+// 说明（公开声明口径，权威：docs/design/fsm-proof-toolchain.md §6）：control 层五图性质，对图精确；
+// extended 层在变量均为有限域时与显式状态判定一致，其余 unprovable；不依赖外部证明工具；
+// TLC/Lean 是可选的进阶验证通道（差分验证角色），不是本检查的依赖。
 
 import { readFile } from 'fs/promises';
 import { realpathSync } from 'node:fs';

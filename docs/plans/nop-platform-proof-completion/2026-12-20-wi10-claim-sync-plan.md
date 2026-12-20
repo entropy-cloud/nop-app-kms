@@ -51,30 +51,50 @@ verify: [claim-grep, failset-eq, doc-refs, doc-timeliness]
 
 Targets: `docs/roadmaps/nop-platform-proof-completion-roadmap.md`, `tools/graph-proofs.mjs`, `tools/fsm-check.mjs`, `tools/tests/claim-hygiene.test.mjs`(new), erp `docs/architecture/state-machine-proof-check.md`, erp `tools/vendor/proof-kernel/graph-proofs.mjs`, AGE `tools/graph-proofs.mjs`(头注)
 
-- [ ] (Fix) kms graph-proofs.mjs L5 头注 → §6 三层口径;fsm-check.mjs L14+L21-22 → 同口径(保留 TLC/Lean 可选通道事实句)。
-- [ ] (Fix) erp `tools/vendor/proof-kernel/graph-proofs.mjs` 头注与 kms 同步改（字节一致）;`check-proof-kernel-sync` 实跑 exit 0。
-- [ ] (Fix) AGE 模板仓 `tools/graph-proofs.mjs` 头注 → §6 三层口径(仅注释,注明来源 kms roadmap WI10;零行为)。
-- [ ] (Fix) erp proof-check doc L7 标题 + L25 段 → §6 三层口径(跨仓,注明 kms roadmap WI10 来源;仓限定路径写法避免 doc-refs 误判)。
-- [ ] (Fix) roadmap §Current Baseline 现行能力句更新(保留 L1/L2 定案为历史裁决引用)。
-- [ ] (Add) claim-hygiene.test:旧短语族 absence 断言(absence 短语集:"等价（完备判定）"、"完备判定"族——fsm-check L14 变体一并覆盖;豁免清单:设计权威 §6 自身引用性表述、本测试文件、日志历史条目)+ 三层口径关键句 presence 断言(kms 2 文件 + roadmap + erp doc + erp vendor + AGE 文件;erp/AGE 面经 ERP_DIR/AGE_DIR env,缺席 skip 记号同 WI7 先例)。
-- [ ] Exit: `claim-grep`、`failset-eq`、`doc-refs`、`doc-timeliness` 全过;erp `node tools/check-proof-kernel-sync.mjs`（KMS_TOOLS_DIR=worktree）exit 0。
+- [x] (Fix) kms graph-proofs.mjs L5 头注 → §6 三层口径;fsm-check.mjs L14+L21-22 → 同口径(保留 TLC/Lean 可选通道事实句)。
+- [x] (Fix) erp `tools/vendor/proof-kernel/graph-proofs.mjs` 头注与 kms 同步改（字节一致）;`check-proof-kernel-sync` 实跑 exit 0。
+- [x] (Fix) AGE 模板仓 `tools/graph-proofs.mjs` 头注 → §6 三层口径(仅注释,注明来源 kms roadmap WI10;零行为)。
+- [x] (Fix) erp proof-check doc L7 标题 + L25 段 → §6 三层口径(跨仓,注明 kms roadmap WI10 来源;仓限定路径写法避免 doc-refs 误判)。
+- [x] (Fix) roadmap §Current Baseline 现行能力句更新(保留 L1/L2 定案为历史裁决引用)。
+- [x] (Add) claim-hygiene.test:旧短语族 absence 断言(absence 短语集:"等价（完备判定）"、"完备判定"族——fsm-check L14 变体一并覆盖;豁免清单:设计权威 §6 自身引用性表述、本测试文件、日志历史条目)+ 三层口径关键句 presence 断言(kms 2 文件 + roadmap + erp doc + erp vendor + AGE 文件;erp/AGE 面经 ERP_DIR/AGE_DIR env,缺席 skip 记号同 WI7 先例)。
+- [x] Exit: `claim-grep`、`failset-eq`、`doc-refs`、`doc-timeliness` 全过;erp `node tools/check-proof-kernel-sync.mjs`（KMS_TOOLS_DIR=worktree）exit 0。
 
 ## Phase 2 — 日志收口
 
 Targets: `docs/logs/2026/12-20.md`, erp `docs/logs/2026/12-20.md`(指针条目)
 
-- [ ] (Add) kms 日志 WI10 条目;erp 日志按 WI4 先例落指针条目(若 erp 日志仍为共享脏文件则按 known-diff 延后裁决登记)。
-- [ ] Exit: `doc-refs`、`doc-timeliness` 过。
+- [x] (Add) kms 日志 WI10 条目;erp 日志按 WI4 先例落指针条目(执行时实测 erp `docs/logs/2026/12-20.md` 非共享脏文件,已落指针条目)。
+- [x] Exit: `doc-refs`、`doc-timeliness` 过。
 
 ## Execution
 
-（待协调者填写）
+- Executor: wi10-executor
 
 ## Verification
 
-（待执行后填写）
+执行时点 2026-12-20（worktree nop-app-kms-nop-platform-proof-completion，实跑）：
+
+| 键 | 命令 | 结果 |
+|---|---|---|
+| claim-grep | `node --test tools/tests/claim-hygiene.test.mjs` | exit 0（2 pass / 0 fail / 0 skip——erp/AGE 缺省路径在位，absence + presence 断言全绿） |
+| failset-eq | `node tools/tests/failset-equality.mjs` | exit 0（两侧 FAIL 集一致，命中基线 6 条：3×P4 + 3×P5——零行为漂移） |
+| doc-refs | `node tools/check-doc-references.mjs` | exit 0（81 active docs） |
+| doc-timeliness | `node tools/check-doc-timeliness.mjs` | exit 0（69 docs） |
+| kernel-sync | erp `KMS_TOOLS_DIR=<本 worktree>/tools node tools/check-proof-kernel-sync.mjs` | exit 0（5/5 字节一致） |
+
+Phase 2 后复跑 doc-refs / doc-timeliness exit 0。偏差：无（erp 日志执行时非脏，指针条目已落；AGE 改动仅头注注释级）。
+
+- payload 7971138eae34bf26527910a6e28e35e1df0823ec0fa641e4a1cea30401bf4508 base=cb5cc007b1c9f74e55dbe1fe60251a0a2a4ae912 paths=["docs/logs/2026/12-20.md","docs/plans/nop-platform-proof-completion/2026-12-20-wi10-claim-sync-plan.md","docs/roadmaps/nop-platform-proof-completion-roadmap.md","tools/fsm-check.mjs","tools/graph-proofs.mjs","tools/tests/claim-hygiene.test.mjs"]
+- pass claim-grep 20261221-wi10-1 exit=0 payload=7971138eae34bf26527910a6e28e35e1df0823ec0fa641e4a1cea30401bf4508
+- pass failset-eq 20261221-wi10-2 exit=0 payload=7971138eae34bf26527910a6e28e35e1df0823ec0fa641e4a1cea30401bf4508
+- pass doc-refs 20261221-wi10-3 exit=0 payload=7971138eae34bf26527910a6e28e35e1df0823ec0fa641e4a1cea30401bf4508
+- pass doc-timeliness 20261221-wi10-4 exit=0 payload=7971138eae34bf26527910a6e28e35e1df0823ec0fa641e4a1cea30401bf4508
 
 ## Closure
+
+- dispatch audit #audit-20261221-2026-12-20-wi10-claim-sync-plan-1-509b6e34 to wi10-auditor
+- accepted #audit-20261221-2026-12-20-wi10-claim-sync-plan-1-509b6e34 payload=7971138eae34bf26527910a6e28e35e1df0823ec0fa641e4a1cea30401bf4508 ownership=whole-files
+  - 审计者 subagent `wi10-auditor`：六处逐处核对均为 §6 逐字三层口径,全树旧短语族仅命中 guard 豁免面；三仓 diff 注释/文档级零行为;erp vendor 副本的历史漂移补齐（WI9 基线字节）裁决为字节一致门强制、行为基线以 kms HEAD 为准（failset-eq 零漂移作证）；复跑全绿（claim-grep 2/0/0、failset-eq=基线 6 条、doc 两键、erp sync 门 5/5）；payload 复算一致；erp 日志非脏分支如实落指针,自洽。
 
 （待审计后填写）
 
