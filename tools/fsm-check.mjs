@@ -28,6 +28,7 @@ import { parseExpression, parseProgram, walk } from './xlang-expr-parser.mjs';
 import { exhaustiveGraphChecks } from './graph-proofs.mjs';
 import { parseXmlLoose } from './xml-loose.mjs';
 import { loadXdsl } from './xdsl-loader.mjs';
+import { buildReport, renderReport } from './fsm-lib/report.mjs';
 
 const BUILTIN_SCOPE_VARS = new Set(['ctx', 'this', 'entity', 'msg', 'err']);
 const WHITELIST_METHODS = new Set([
@@ -93,8 +94,17 @@ export function verifyModel(data, modelName, opts = {}) {
     ? (opts.methodWhitelist instanceof Set ? opts.methodWhitelist : new Set(opts.methodWhitelist))
     : null;
   const structural = { checks: [], failed: 0, passed: 0 };
-  const check = (name, ok, detail = '') => {
-    structural.checks.push({ name, ok, detail, model: modelName });
+  // 判定面（check-report-v1）：四态显式判定，structural 由其派生（兼容旧 {checks,failed,passed}）
+  const reportChecks = [];
+  const pushCheck = (c) => {
+    reportChecks.push(c);
+    const ok = c.verdict === 'PASS' || c.verdict === 'NOT-APPLICABLE' || c.verdict === 'VACUOUS-BY-CONSTRUCTION';
+    structural.checks.push({
+      name: c.id,
+      ok,
+      detail: c.witness ?? c.reason ?? c.message ?? '',
+      model: modelName,
+    });
     ok ? structural.passed++ : structural.failed++;
   };
 
@@ -106,8 +116,16 @@ export function verifyModel(data, modelName, opts = {}) {
   if (Array.isArray(rawVars)) rawVars.forEach((v) => scopeVars.add(v.name));
   else for (const [name, v] of Object.entries(rawVars)) scopeVars.add(v?.name ?? name);
 
-  check('C0 initial 指向已声明状态', stateIds.has(initial), `initial=${initial}`);
-  check('C0s stateValueType 已声明', !!data.stateValueType, data.stateValueType ?? '');
+  // C0 / C0b / P 组统一由 graph-proofs 显式四态判定产出（见下方 exhaustiveGraphChecks）
+  const c0sId = 'C0s stateValueType 已声明';
+  reportChecks.push({
+    id: c0sId,
+    verdict: data.stateValueType ? 'PASS' : 'FAIL',
+    approx: 'exact',
+    polarity: 'safety',
+    message: data.stateValueType ?? '',
+    assumptions: ['stateValueType 由调用方 xdef 声明钉死'],
+  });
 
   // ---- 表达式解析 + 语义检查（S 组）----
   const exprFields = [];
@@ -131,7 +149,25 @@ export function verifyModel(data, modelName, opts = {}) {
       findings.push(`${where}: 表达式解析失败 — ${e.message}`);
     }
   }
-  check('S 表达式解析+语义（AST 级）', findings.length === 0, findings.slice(0, 6).join('; '));
+  // S 组：无表达式 → NOT-APPLICABLE(no-expressions)，不记 PASS
+  if (!exprFields.length) {
+    reportChecks.push({
+      id: 'S 表达式解析+语义（AST 级）',
+      verdict: 'NOT-APPLICABLE',
+      reason: 'no-expressions',
+      polarity: 'safety',
+      message: '',
+    });
+  } else {
+    reportChecks.push({
+      id: 'S 表达式解析+语义（AST 级）',
+      verdict: findings.length === 0 ? 'PASS' : 'FAIL',
+      approx: 'exact',
+      polarity: 'safety',
+      message: findings.slice(0, 6).join('; '),
+      assumptions: ['表达式经 xlang-expr-parser 真实 AST 解析（受限子集）', '方法白名单由调用方配置钉死'],
+    });
+  }
 
   const finals = [...stateIds].filter((s) => states[s].final === true);
   const edges = [];
@@ -140,8 +176,8 @@ export function verifyModel(data, modelName, opts = {}) {
       edges.push({ from: sid, id: t.id, event: t.event, target: t.target });
     }
   }
-  // ---- 结构性质（P 组，穷举）——委托通用 graph-proofs ----
-  const graphFindings = exhaustiveGraphChecks({
+  // ---- 结构性质（P 组，穷举）——委托通用 graph-proofs 显式四态判定 ----
+  const graphJudgments = exhaustiveGraphChecks({
     id: modelName,
     states: stateIds,
     initial,
@@ -153,12 +189,32 @@ export function verifyModel(data, modelName, opts = {}) {
       return !!(t && t.when !== undefined);
     },
   });
-  for (const f of graphFindings) {
-    const ok = false;
-    structural.checks.push({ name: f.check, ok, detail: f.detail, model: modelName });
-    structural.failed++;
+  // 模型带 `<!-- final: inferred -->` 注释（extractor 对推断 final 打标）时：
+  // P2/P3/P4 的 PASS 改标 VACUOUS-BY-CONSTRUCTION(inferred-final)（approx=under）。
+  // 真实 FAIL 保持 FAIL——基线判定是真实结构结论，不因四态化消失（WI4 计划钉死）。
+  const converted = graphJudgments.map((j) => {
+    if (opts.inferredFinal && ['P2 无死锁', 'P3 终态封闭', 'P4 无困局（可终结）'].includes(j.id)
+        && j.verdict === 'PASS') {
+      return {
+        ...j,
+        verdict: 'VACUOUS-BY-CONSTRUCTION',
+        reason: 'inferred-final',
+        approx: 'under',
+        message: 'PASS 依赖推断 final（无出边），降为 under 近似；推断依赖已标注',
+      };
+    }
+    return j;
+  });
+  for (const j of converted) {
+    pushCheck(j);
   }
-  return { findings, warns, structural, stats: { states: stateIds.size, transitions: edges.length } };
+  return {
+    findings,
+    warns,
+    structural,
+    checks: reportChecks,
+    stats: { states: stateIds.size, transitions: edges.length },
+  };
 }
 
 // ---------------- CLI ----------------
@@ -207,6 +263,8 @@ if (__is_main) {
     process.exit(2);
   }
   const xdef = await readFile(rest[0], 'utf8');
+  const modelReports = [];
+  let loadFailures = 0;
   let totalFailed = 0;
   for (const modelFile of rest.slice(1)) {
     const xml = await readFile(modelFile, 'utf8');
@@ -216,25 +274,35 @@ if (__is_main) {
       if (r.report.errors.length) {
         console.error(`[${modelFile}] xdef 装载失败:`);
         for (const e of r.report.errors) console.error(`  ${e}`);
-        totalFailed += r.report.errors.length;
+        loadFailures += r.report.errors.length;
         continue;
       }
       data = r.data;
     } catch (e) {
       console.error(`[${modelFile}] 解析失败: ${e.message}`);
-      totalFailed++;
+      loadFailures++;
       continue;
     }
-    const { findings, warns, structural, stats } = verifyModel(data, modelFile, { methodWhitelist });
-    console.log(`\n== ${modelFile} — states=${stats.states} transitions=${stats.transitions}`);
-    for (const c of structural.checks) {
-      console.log(`${c.ok ? 'PASS' : 'FAIL'}  ${c.name}${c.detail ? '  [' + c.detail + ']' : ''}`);
-    }
-    for (const f of findings) console.log(`FAIL  ${f}`);
-    for (const w of warns) console.log(`WARN  ${w}`);
-    if (warns.length) console.log(`warns=${warns.length}`);
-    totalFailed += structural.failed + findings.length;
+    const inferredFinal = xml.includes('<!-- final: inferred -->');
+    const { warns, checks, stats } = verifyModel(data, modelFile, { methodWhitelist, inferredFinal });
+    const report = buildReport({ domain: 'fsm-check', models: [{ model: modelFile, checks }] });
+    modelReports.push({ report, warns });
+    totalFailed += report.summary.fail;
   }
-  console.log(`\n总计失败项: ${totalFailed}`);
-  process.exit(totalFailed ? 1 : 0);
+  for (const { report, warns } of modelReports) {
+    console.log(renderReport(report, {
+      totalLine: false,
+      extraLines: (m) => {
+        void m;
+        const lines = warns.map((w) => `WARN  ${w}`);
+        if (warns.length) lines.push(`warns=${warns.length}`);
+        return lines;
+      },
+    }));
+  }
+  const zeroModels = modelReports.length === 0;
+  if (zeroModels) console.error('\n[fsm-check] 被检模型数为 0 —— 判定对象为空，按失败退出');
+  const code = zeroModels || totalFailed + loadFailures > 0 ? 1 : 0;
+  console.log(`\n总计失败项: ${totalFailed + loadFailures}`);
+  process.exit(code);
 }

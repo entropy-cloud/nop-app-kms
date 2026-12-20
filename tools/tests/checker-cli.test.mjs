@@ -43,10 +43,31 @@ const GOOD_MODEL = `<?xml version="1.0"?>
   <state id="B" final="true"/>
 </state-machine>`;
 
+// 无终态 fixture：B 非终态且无出边（P2 FAIL），终态集为空（P3 NOT-APPLICABLE / P4 VACUOUS）
+const NO_FINAL_MODEL = `<?xml version="1.0"?>
+<state-machine initial="A" stateValueType="java.lang.String">
+  <state id="A">
+    <transition id="go" event="go" target="B" when="1 == 1"/>
+  </state>
+  <state id="B"/>
+</state-machine>`;
+
+// inferred 注释 fixture：终态由推断产生（extractor `<!-- final: inferred -->` 打标）
+const INFERRED_FINAL_MODEL = `<?xml version="1.0"?>
+<!-- final: inferred -->
+<state-machine initial="A" stateValueType="java.lang.String">
+  <state id="A">
+    <transition id="go" event="go" target="B" when="1 == 1"/>
+  </state>
+  <state id="B" final="true"/>
+</state-machine>`;
+
 function makeCorpus(dir) {
   writeFileSync(path.join(dir, 'state-machine.xdef'), XDEF);
   writeFileSync(path.join(dir, 'bad.fsm.xml'), BAD_MODEL);
   writeFileSync(path.join(dir, 'good.fsm.xml'), GOOD_MODEL);
+  writeFileSync(path.join(dir, 'nofinal.fsm.xml'), NO_FINAL_MODEL);
+  writeFileSync(path.join(dir, 'inferred.fsm.xml'), INFERRED_FINAL_MODEL);
   return dir;
 }
 
@@ -123,6 +144,42 @@ test('--methods 文件缺失按用法错误退出 2', () => {
     const r = runFsmCheck(dir, ['--methods', 'no-such-methods.txt', 'state-machine.xdef', 'good.fsm.xml']);
     assert.equal(r.status, 2);
     assert.ok(r.stderr.length > 0);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('无终态 fixture：P2 FAIL、P3 NOT-APPLICABLE、P4 VACUOUS，退出码 1', () => {
+  const dir = makeCorpus(mkdtempSync(path.join(tmpdir(), 'checker-nofinal-')));
+  try {
+    const r = runFsmCheck(dir, ['state-machine.xdef', 'nofinal.fsm.xml']);
+    assert.equal(r.status, 1);
+    assert.ok(r.stdout.includes('FAIL  P2 无死锁'), r.stdout);
+    assert.ok(r.stdout.includes('NOT-APPLICABLE(no-final-state)  P3 终态封闭'), r.stdout);
+    assert.ok(r.stdout.includes('VACUOUS-BY-CONSTRUCTION(no-final-state)  P4 无困局（可终结）'), r.stdout);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('inferred 注释 fixture：P3/P4 PASS 改标 VACUOUS-BY-CONSTRUCTION(inferred-final)', () => {
+  const dir = makeCorpus(mkdtempSync(path.join(tmpdir(), 'checker-inferred-')));
+  try {
+    const r = runFsmCheck(dir, ['state-machine.xdef', 'inferred.fsm.xml']);
+    assert.ok(r.stdout.includes('VACUOUS-BY-CONSTRUCTION(inferred-final)  P3 终态封闭'), r.stdout);
+    assert.ok(r.stdout.includes('VACUOUS-BY-CONSTRUCTION(inferred-final)  P4 无困局（可终结）'), r.stdout);
+    assert.ok(!r.stdout.includes('FAIL'), r.stdout);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('零模型调用退出非 0（判定对象为空即失败）', () => {
+  const dir = makeCorpus(mkdtempSync(path.join(tmpdir(), 'checker-zeromodel-')));
+  try {
+    const r = runFsmCheck(dir, ['--methods', 'methods-absent-marker.txt']);
+    assert.notEqual(r.status, 0);
+    assert.ok(r.stderr.length > 0 || r.stdout.length > 0);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

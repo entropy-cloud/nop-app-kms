@@ -96,6 +96,7 @@ witness:              仅 FAIL 且 polarity=reach 时为 candidate-counterexampl
 - **非空性**：判定对象为空（如守恒矩阵全零、无终态）时 `VACUOUS-BY-CONSTRUCTION` 或 `NOT-APPLICABLE`，不记 PASS。
 - **零输出即失败**：被检模型数为 0 时退出码非 0。
 - 与旧 PASS/FAIL 文本输出的映射：`PASS→PASS`、`FAIL→FAIL`、`not-applicable→NOT-APPLICABLE`、结构推断属性依赖的检查→`VACUOUS-BY-CONSTRUCTION`。
+- **现行口径（WI4 落地）**：check-report-v1 已随 `fsm-check` 落地（`tools/fsm-lib/report.mjs` 承担封闭键校验、summary 恒等式与文本渲染），`graph-proofs` 五图性质输出显式四态判定；机械抽取模型的推断 final 以生成文件头部 `<!-- final: inferred -->` XML 注释为约定（xml-loose 保留注释、装载忽略），检查器对带该标记的模型把依赖推断 final 的 P2/P3/P4 PASS 改标 `VACUOUS-BY-CONSTRUCTION(inferred-final)`（approx=under），真实 FAIL 不因四态化消失。
 
 ## 9. 纪律（跨工作项）
 

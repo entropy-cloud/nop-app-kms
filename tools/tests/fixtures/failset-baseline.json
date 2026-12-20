@@ -1,0 +1,11 @@
+{
+  "comment": "WI4 failset 基线：erp 107 模型全量的 6 条 FAIL（3×P4 + 3×P5），(model, checkId) 有序对。failset-equality 归一化规则：模型取 basename，checkId 取 FAIL 行双空格后的检查名（detail 自由文本不参与比较）。",
+  "expectedPairs": [
+    { "model": "ErpAstInventoryStateMachine.fsm.xml", "checkId": "P4 无困局（可终结）" },
+    { "model": "ErpAstMaintenanceStateMachine.fsm.xml", "checkId": "P4 无困局（可终结）" },
+    { "model": "ErpQaNonConformanceStateMachine.fsm.xml", "checkId": "P4 无困局（可终结）" },
+    { "model": "ErpB2bEdiDocStateMachine.fsm.xml", "checkId": "P5 确定性（守卫遮蔽）" },
+    { "model": "ErpMfgWorkOrderDocumentStateMachine.fsm.xml", "checkId": "P5 确定性（守卫遮蔽）" },
+    { "model": "ErpQaInspectionResultStateMachine.fsm.xml", "checkId": "P5 确定性（守卫遮蔽）" }
+  ]
+}
