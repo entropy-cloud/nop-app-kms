@@ -3,6 +3,7 @@
 > **Status**: active
 > **背景**：nop-app-erp `docs/roadmaps/feature-traceability-model-governance-roadmap.md` WI-F5/WI-F6 的 KMS 侧承接。
 > 本仓现有 ingest-pipeline 面向文档（书籍手册）；本 roadmap 将摄取面扩展到 **Nop 结构化模型工件**。
+> **归属**：本 roadmap 是 `nop-platform-knowledge-governance-roadmap.md` M2（nop 平台专门化）下聚焦**结构化模型工件**（ORM/xmeta/view/API）的细化，知识对象模型与生命周期治理沿用 umbrella 的 M1 产物，不重复建面。
 
 ## 设计原则
 
