@@ -171,7 +171,7 @@ witness:              仅 FAIL 且 polarity=reach 时为 candidate-counterexampl
 
 - 治理非目标"不解析代码"的范围（WI1）——已裁决：仅约束知识服务，见 §2。
 - 统一遍历工具按实际误报放行（WI2，nop-app-erp M5.2）——已裁决：接受 nop-app-erp 侧结论，kms 只登记指针。
-- `.fsm.xml → TLA+` 翻译器归属与排期（WI17）——方向已定：先盘点自有工具链不可判定/不可高效判定的义务清单，再据清单决定归属；归属决定仍待人工确认。
+- `.fsm.xml → TLA+` 翻译器归属与排期（WI17）——已裁决：归 nop-entropy 后续立项（与 nop-fsm/tla2tools/WI16 同仓），本仓消费其产物做差分；当前维持 fsm-check 与 TLC 人工互证。义务盘点（不可判定/未判定义务清单）登记于 2026-12-20 日志 WI17 条目。
 - `always` 自动触发是否实现（WI16 附带）——决定其进判定还是维持 `unsupported`。
 
 ## 验收口径
