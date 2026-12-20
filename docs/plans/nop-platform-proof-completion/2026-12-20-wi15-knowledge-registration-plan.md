@@ -63,35 +63,51 @@ verify: [ingest-test, chain-e2e, regression-cli, doc-refs, doc-timeliness]
 Targets: `tools/knowledge-query/config.default.yaml`, `tools/knowledge-query/scripts/ingest-state-machine-chain.mjs`(new), `tools/knowledge-query/tests/state-machine-chain.test.mjs`(new)
 Skill: none
 
-- [ ] (Add) config knowledge-objects 段。(Add) 登记脚本（105 组 × 4 类对象 + 手写 4 + degenerate/回退核对补登;content-hash 去重幂等）。(Proof) 单元测试（临时库全链 schema/去重/sha）。
-- [ ] Exit: `ingest-test` 过。
+- [x] (Add) config knowledge-objects 段。(Add) 登记脚本（105 组 × 4 类对象 + 手写 4 + degenerate/回退核对补登;content-hash 去重幂等）。(Proof) 单元测试（临时库全链 schema/去重/sha）。
+- [x] Exit: `ingest-test` 过。
 
 ## Phase 2 — 验收执行与 gaps 报告
 
 Targets: `tools/knowledge-query/scripts/verify-state-machine-chain.mjs`(new), `docs/logs/2026/12-20.md`, owner doc 指针
 Skill: none
 
-- [ ] (Proof) chain-e2e 实跑：105/105 断言 + gaps 报告（分类计数 + Bean 清单）入日志;锚点映射约定与"非 nop-code 指纹"声明写入报告。
-- [ ] (Add) owner doc（knowledge-query.md 或 governance design）指针条目。
-- [ ] Exit: `chain-e2e` 过（105/105）;gaps 报告登记。
+- [x] (Proof) chain-e2e 实跑：105/105 断言 + gaps 报告（分类计数 + Bean 清单）入日志;锚点映射约定与"非 nop-code 指纹"声明写入报告。
+- [x] (Add) owner doc（knowledge-query.md 或 governance design）指针条目。
+- [x] Exit: `chain-e2e` 过（105/105）;gaps 报告登记。
 
 ## Phase 3 — 收口
 
 Targets: `docs/logs/2026/12-20.md`, `docs/architecture/knowledge-query.md`
 Skill: none
 
-- [ ] (Add) 日志 WI15 条目（登记量级、验收结果、gaps、Deferred 流程面）;architecture doc 补一行登记脚本入口。
-- [ ] Exit: `regression-cli`、`doc-refs`、`doc-timeliness` 全过。
+- [x] (Add) 日志 WI15 条目（登记量级、验收结果、gaps、Deferred 流程面）;architecture doc 补一行登记脚本入口。
+- [x] Exit: `regression-cli`、`doc-refs`、`doc-timeliness` 全过。
 
 ## Execution
 
-（待协调者填写）
+- Executor: wi15-executor
 
 ## Verification
 
-（待执行后填写）
+- ingest-test = `node --test tools/knowledge-query/tests/state-machine-chain.test.mjs` exit 0（4 pass：临时库全链 schema/去重/sha/D-漂移拒登/宿主映射表）。
+- chain-e2e = `node tools/knowledge-query/scripts/verify-state-machine-chain.mjs --fresh` exit 0——离线登记 385 对象（requirement 105 / design 107 / test-result 105 / analysis-finding 68；2 degenerate Bean 无模型如实登记）→ 专用端口 18912 + `embedding.adapter: none` → /health `configured=true`+`present=true` → 逐 requirement chain 断言 **implements 腿 + implemented=true + verified=true = 105/105** → gaps 端点响应全量原文（98998 字节）入 `docs/logs/2026/12-20-wi15-gaps-verbatim.json`。gaps 分类计数（端点原文数字）：`degraded-anchor: 210`（每 requirement 2：存储锚点腿 + implements 锚点腿，absent-resolver 模式）、`unimplemented: 0`、`untested: 0`、`unresolved-link: 0`；全部行 `fingerprintState=absent`。幂等复跑登记 minted=0 / deduped=385。
+- regression-cli = `node --test tools/tests/checker-cli.test.mjs` exit 0（10 pass）。
+- doc-refs = `node tools/check-doc-references.mjs` exit 0（81 active docs）。
+- doc-timeliness = `node tools/check-doc-timeliness.mjs` exit 0（69 docs）。
+- 偏差说明：① `requirement` 对象 type 采用 WI1 封闭集既有类型（模型对象按评审裁决落 `design`，非新增 type）；② erp Java 源路径解析不能由 D.json module 字段机械推导（module-aps 但 module-assets），脚本按文件名索引解析（basename 全路径 endsWith 匹配），105/105 命中；③ gaps 原文落盘为 `docs/logs/2026/12-20-wi15-gaps-verbatim.json` 独立文件、日志条目以原文数字附注引用（响应 98998 字节，不宜整块内嵌 md）；④ e2e 专用端口取 18912（计划只钉"非默认"，脚本 `--port` 可覆盖）。
+
+- payload 46af00fb5416d528e852b31a8811187eff864611090a479d531986c5bc8001ac base=5157c2e8a1a166004ea605e0c4a6bbfd2c136214 paths=["docs/architecture/knowledge-query.md","docs/logs/2026/12-20-wi15-gaps-verbatim.json","docs/logs/2026/12-20.md","docs/plans/nop-platform-proof-completion/2026-12-20-wi15-knowledge-registration-plan.md","docs/roadmaps/nop-platform-proof-completion-roadmap.md","tools/knowledge-query/config.default.yaml","tools/knowledge-query/scripts/ingest-state-machine-chain.mjs","tools/knowledge-query/scripts/verify-state-machine-chain.mjs","tools/knowledge-query/tests/state-machine-chain.test.mjs"]
+- pass ingest-test 20261221-wi15-1 exit=0 payload=46af00fb5416d528e852b31a8811187eff864611090a479d531986c5bc8001ac
+- pass chain-e2e 20261221-wi15-2 exit=0 payload=46af00fb5416d528e852b31a8811187eff864611090a479d531986c5bc8001ac
+- pass regression-cli 20261221-wi15-3 exit=0 payload=46af00fb5416d528e852b31a8811187eff864611090a479d531986c5bc8001ac
+- pass doc-refs 20261221-wi15-4 exit=0 payload=46af00fb5416d528e852b31a8811187eff864611090a479d531986c5bc8001ac
+- pass doc-timeliness 20261221-wi15-5 exit=0 payload=46af00fb5416d528e852b31a8811187eff864611090a479d531986c5bc8001ac
 
 ## Closure
+
+- dispatch audit #audit-20261221-2026-12-20-wi15-knowledge-registration-plan-1-9cdfca46 to wi15-auditor
+- accepted #audit-20261221-2026-12-20-wi15-knowledge-registration-plan-1-9cdfca46 payload=46af00fb5416d528e852b31a8811187eff864611090a479d531986c5bc8001ac ownership=whole-files
+  - 审计者 subagent `wi15-auditor`：9 路径 whole-file、knowledge-query src/*.ts 零改动；代码审查通过（双 verifies/derived-from/宿主映射/去重/漂移拒登/离线写库/e2e 起停纪律）；复跑全绿（ingest-test 4 pass、chain-e2e 105/105 implemented+verified、gaps JSON sha 字节级稳定 210 degraded-anchor 全量 absent、regression-cli 10 pass、doc 两键）；库面 sqlite 只读核验（requirement 105/design 107/test-result 105/analysis-finding 68,links implements 105+derived-from 107+verifies 210+affects 120 全 resolved）；payload 复算一致；四项偏差裁决核验成立。
 
 （待审计后填写）
 

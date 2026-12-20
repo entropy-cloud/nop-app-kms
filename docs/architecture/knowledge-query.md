@@ -457,6 +457,33 @@ WI10 `getGraphFingerprint` land, the live client plugs into the existing `NopCod
 and `matched`/`stale` activate without reshaping this contract; the unified surface stays an
 internal typed module until then (canonical `/r/` exposure is successor scope).
 
+## State-Machine Proof-Surface Registration (proof-completion WI15)
+
+The state-machine proof surface is registered as knowledge objects through the standard WI1
+write path, offline, by `tools/knowledge-query/scripts/ingest-state-machine-chain.mjs`
+(registration contract: `docs/plans/nop-platform-proof-completion/2026-12-20-wi15-knowledge-registration-plan.md`). Per erp guard-table Bean (105) it registers four object classes:
+`requirement` (title = Bean FQCN, Java-source sha256 provenance, a self-assigned
+`nop-code:bean:<FQCN>` code-symbol anchor — absent fingerprint + heuristic confidence, NOT
+a nop-code fingerprint — and the `implements` link onto that anchor), the model artifacts as
+`design` objects (103 D-driven generated `.fsm.xml` + 4 handwritten models mapped through the
+explicit host-Bean table inside the script; `derived-from` → the requirement), one
+`test-result` per Bean carrying TWO `verifies` links (→ the requirement ko id — the leg
+`traceabilityChain` counts for `coverage.verified` — and → the anchor ref for reverse
+symbol-trace lookup), and `analysis-finding` objects for the 64 proof-FAIL verdict entries
+(WI13 failset baseline) plus the four guard-table reconcile summaries, each `affects` → the
+mapped requirement. Object ids are content-addressed, so a re-run over unchanged inputs
+dedupes to zero mints. Registration order is requirements-first (ko links resolve only
+against ids that exist at write time), and the store is written only while the serve process
+is offline. Acceptance runs `tools/knowledge-query/scripts/verify-state-machine-chain.mjs`:
+offline write → serve on the dedicated non-default port with `embedding.adapter: none` →
+`/health` `knowledgeObjects.present=true` → per-requirement chain assertions (implements leg
+present, `implemented` and `verified` true for 105/105) → the full `/v1/traceability/gaps`
+response written verbatim into `docs/logs/2026/12-20-wi15-gaps-verbatim.json` (the shipped
+absent-resolver mode reports the expected 210 `degraded-anchor` gaps, two per requirement).
+The self-assigned `nop-code:bean:<FQCN>` symbolIds must be aligned against real nop-code
+CodeSymbol ids when the nop-code export work item lands (roadmap WI17 candidate); until then
+every anchor is honestly `absent` + `heuristic` and `fingerprintState` stays `absent`.
+
 ## Query Pipeline
 
 A query is executed as an ordered pipeline of replaceable stages:

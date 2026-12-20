@@ -173,6 +173,19 @@ deepsearch:
     verify: exact-then-fuzzy # exact -> normalized -> fuzzy >= 0.8 (design §5)
     rework-on-unsupported: 1 # verify->synthesize repair loops before keeping unsupported[]
 
+# ---- knowledge-object store (WI1/WI8/WI15) ----
+# /health reports knowledgeObjects.configured=true when this section is in effect and
+# present=true when the db file exists. The traceability surface answers honest empty
+# envelopes when either fails; `db: null` disables the feature explicitly.
+knowledge-objects:
+  db:
+    index-data/knowledge-objects.sqlite # relative paths resolve against the package dir,
+    # like server.registry-db (src/http.ts koStoreFor); WI15 registers the state-machine
+    # proof surface into this store offline via
+    # scripts/ingest-state-machine-chain.mjs (write-then-verify: the store is written
+    # with the serve process offline).
+  # blob-root defaults to <db dir>/blobs; unset here to keep that default.
+
 server:
   port: 8120
   mcp: false # optional MCP exposure, default off (roadmap WI-4b)

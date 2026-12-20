@@ -49,7 +49,7 @@ audit-rounds: 0
 
 ### M7 — 知识治理数据面（机制 → 数据）
 
-- [ ] WI15 状态机/流程模型、证据、判定报告登记为知识对象，走 `requirement —implements→ anchor ←verifies— test-result` 链（复用 `tools/knowledge-query` 既有链路）；依赖策略文档后续项 WI17（nop-code 导出摄入）/ WI18（XDSL 语料与 Delta 索引）；指纹缺席期用本地内容哈希并明示非 nop-code 指纹；验收 = `traceabilityChain` 对 N/105 Bean 非空（`absent` 模式锚点）+ 真实 gaps 报告（deps: WI1 WI13；**依赖对方 roadmap**）
+- [x] WI15 状态机/流程模型、证据、判定报告登记为知识对象，走 `requirement —implements→ anchor ←verifies— test-result` 链（复用 `tools/knowledge-query` 既有链路）；依赖策略文档后续项 WI17（nop-code 导出摄入）/ WI18（XDSL 语料与 Delta 索引）；指纹缺席期用本地内容哈希并明示非 nop-code 指纹；验收 = `traceabilityChain` 对 N/105 Bean 非空（`absent` 模式锚点）+ 真实 gaps 报告（deps: WI1 WI13；**依赖对方 roadmap**）
 
 ### M8 — 平台侧（nop-entropy，Protected Area plan-first）与未决点
 
