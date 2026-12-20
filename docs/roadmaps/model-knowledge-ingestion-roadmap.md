@@ -18,7 +18,7 @@
 - [x] M-K3 xmeta/view.xml/xbiz 摄取器（同构字段清单）
 - [x] M-K4 交叉一致性分析器家族（MC-01 view⊆meta、MC-02 meta⊆orm、MC-03 API⊆meta、MC-04 dict 引用、…可插拔）
 - [x] M-K5 AI 注解摄取通道：带 ID 锚定的 AI 注记进 knowledge-query，回链校验（2026-12-20，plan `docs/plans/model-knowledge-ingestion/2026-12-20-2200-1-mk5-annotation-channel-plan.md`；注记包 `analyzed/erp-annotations/` pipeline model-package-v1，knowledge-query 双 walker 检索验收在案；GAP-model-package-retrieval 拆分为 resolved-for-annotations + 残余 GAP-model-package-retrieval-orm）（补记 2026-12-20 mk5b：erp-orm/erp-model 包补 model-package-v1 manifest，残余 GAP-model-package-retrieval-orm 与 GAP-retrieval 关闭，packages walked=3 验收在案，plan `docs/plans/model-knowledge-ingestion/2026-12-20-2300-1-mk5b-model-package-manifests-plan.md`）
-- [ ] M-K6 与 nop-app-erp check 工具链的接口对齐（check-state-machine-proofs / check-model-consistency 输出进 KMS）
+- [x] M-K6 与 nop-app-erp check 工具链的接口对齐（check-state-machine-proofs / check-model-consistency 输出进 KMS）
 
 ## 验收
 

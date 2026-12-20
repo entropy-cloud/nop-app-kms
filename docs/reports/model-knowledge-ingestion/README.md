@@ -63,6 +63,26 @@ and the M-K5 delivery
   --output analyzed/erp-annotations --fixtures`, then
   `node tools/knowledge-query/index.ts --corpus analyzed --json --allow-no-embeddings`.
 
+## M-K6 check-result channel (2026-12-21, exec-mk6p)
+
+- `check-results-report.json` — summary snapshot of the `model-check-result` knowledge
+  objects ingested per the contract `docs/design/model-check-ingestion.md`
+  (plan `docs/plans/model-knowledge-ingestion/2026-12-21-mk6p-check-results-port-plan.md`):
+  erp `--report` projection 107 models → 1070 check objects (PASS 787 / FAIL 64 /
+  NOT-APPLICABLE 213 / VACUOUS-BY-CONSTRUCTION 6, verbatim four-state) + main
+  consistency-report findings 2912 rows → 1912 distinct objects (error 229 / warn 1683);
+  store total 2982 after within-artifact content dedup. Idempotent rerun mints 0.
+  The authoritative live store is
+  `tools/knowledge-query/index-data/knowledge-objects.sqlite`; the gitignored input
+  artifacts are `analyzed/erp-orm/check-reports/state-machine-proofs.json` and
+  `analyzed/erp-model/consistency-report.json`.
+- Regenerate: `cd /Volumes/data2/app/nop-app-erp && npm run check:state-machine-proofs --
+  --report <repo>/analyzed/erp-orm/check-reports/state-machine-proofs.json` (exit=1 with
+  FAIL is the tool's expected baseline), then `node tools/check-model-consistency.mjs
+  --model analyzed/erp-model --orm analyzed/erp-orm --report
+  analyzed/erp-model/consistency-report.json`, then
+  `node tools/knowledge-query/src/ingest-check-results.ts`, and re-copy the counts.
+
 ## M-K5b acceptance (2026-12-20, plan `docs/plans/model-knowledge-ingestion/2026-12-20-2300-1-mk5b-model-package-manifests-plan.md`)
 
 - `ingest-orm.mjs` / `ingest-model.mjs` 1.0.0 → 1.1.0: manifests additively carry

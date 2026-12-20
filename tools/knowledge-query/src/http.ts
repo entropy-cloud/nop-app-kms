@@ -75,6 +75,7 @@ import {
   type TraceabilityChainResult,
   type TraceabilityGapKind,
 } from './traceability.ts';
+import { modelChecksFor, type ModelCheckFilters } from './check-results.ts';
 import { bearerFrom, corsHeadersFor, RateLimiter } from './auth.ts';
 import type { RegistryDb } from './registry-db.ts';
 import { RegistryError } from './registry-db.ts';
@@ -1864,6 +1865,15 @@ async function serveRpc(state: any, req: any, res: any, url: URL): Promise<void>
       ok(project(symbolTraceData(state, ref)));
       return;
     }
+    if (operation === 'KnowledgeQueryApi__modelChecks') {
+      // M-K6: check-result retrieval over the knowledge-object store — by tool, by
+      // result status (§8 four-state or MC severity, verbatim), and/or by anchored
+      // model. Reads the ko store, not the FTS index, so like __traceability it needs
+      // no ready index; an absent store / un-ingested tool / unknown status is the
+      // honest empty envelope. Flat args only; @selection projects normally.
+      ok(project(modelChecksData(state, parseModelCheckArgs(query, body))));
+      return;
+    }
     if (operation === 'KnowledgeQueryApi__graphNeighbors') {
       namedLibrary(query, body);
       const g = rpcGraph(state, query, body);
@@ -2817,7 +2827,8 @@ function requiredRpcScope(operation: string): string | null {
     operation.endsWith('__wikiStatus') ||
     operation.endsWith('__traceability') ||
     operation.endsWith('__traceabilityGaps') ||
-    operation.endsWith('__symbolTrace')
+    operation.endsWith('__symbolTrace') ||
+    operation.endsWith('__modelChecks')
   )
     return 'search';
   if (operation.endsWith('__deepsearch') || operation.endsWith('__synthesize')) return 'deepsearch';
@@ -2832,6 +2843,7 @@ function requiredScope(pathname: string): string | null {
   if (pathname.startsWith('/v1/deepsearch')) return 'deepsearch';
   if (pathname.startsWith('/v1/graph')) return 'graph';
   if (pathname.startsWith('/v1/traceability/')) return 'search';
+  if (pathname.startsWith('/v1/model/')) return 'search';
   if (pathname.startsWith('/v1/domain')) return 'domain';
   if (pathname === '/v1/stats' || pathname === '/v1/chapter') return 'search';
   return null;
@@ -3602,6 +3614,12 @@ async function serveV1(
       );
       return;
     }
+    // M-K6 compatibility adapter over the same internals as the canonical
+    // KnowledgeQueryApi__modelChecks operation (flat query args).
+    if (sub === '/model/checks' && req.method === 'GET') {
+      serveModelChecksAdapter(state, url.searchParams, res);
+      return;
+    }
     const legacyGet = sub === '/stats' || sub === '/chapter' || sub.startsWith('/domain/');
     if (legacyGet && req.method !== 'GET') {
       sendV1Error(res, 404, 'not-found', `no route: ${req.method} ${url.pathname}`);
@@ -3969,6 +3987,39 @@ function serveTraceabilitySymbolAdapter(state: any, ref: string, res: any): void
     return;
   }
   send(res, 200, { usage: USAGE.traceability, ...symbolTraceData(state, ref.trim()) });
+}
+
+// ---- M-K6 model checks (canonical + /v1 adapter internals) ----
+//
+// Derivation lives in src/check-results.ts; the transport faces only parse flat filters
+// (tool/status/model). An absent ko store, an un-ingested tool, or a status nothing holds
+// is the honest empty envelope (checks: [], total: 0), never an error (contract:
+// docs/design/model-check-ingestion.md — no enum gate on `status` at query time).
+
+export function parseModelCheckArgs(query: any, body: any): ModelCheckFilters {
+  const pick = (k: string) => {
+    const v = body?.[k] ?? query?.[k];
+    const s = v === undefined || v === null ? '' : String(v).trim();
+    return s === '' ? undefined : s;
+  };
+  const filters: ModelCheckFilters = {};
+  const tool = pick('tool');
+  const status = pick('status');
+  const model = pick('model');
+  if (tool) filters.tool = tool;
+  if (status) filters.status = status;
+  if (model) filters.model = model;
+  return filters;
+}
+
+export function modelChecksData(state: any, filters: ModelCheckFilters = {}) {
+  return modelChecksFor(state.koStoreFor(), filters);
+}
+
+function serveModelChecksAdapter(state: any, params: URLSearchParams, res: any): void {
+  const q: Record<string, string> = {};
+  for (const [k, v] of params) q[k] = v;
+  send(res, 200, { usage: USAGE.modelChecks, ...modelChecksData(state, parseModelCheckArgs(q, null)) });
 }
 
 // sanitized effective-config summary for the console service card (§9.2): adapter/model

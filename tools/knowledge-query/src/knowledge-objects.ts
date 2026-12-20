@@ -51,6 +51,10 @@ export const KNOWLEDGE_OBJECT_TYPES = [
   'analysis-finding',
   'decision',
   'governance-state',
+  // M-K6 check-result channel (src/check-results.ts; contract:
+  // docs/design/model-check-ingestion.md) — one object per check-tool result / MC
+  // finding, same WI1 envelope.
+  'model-check-result',
 ] as const;
 
 export const KNOWLEDGE_OBJECT_STATUSES = ['draft', 'accepted', 'superseded', 'deprecated'] as const;

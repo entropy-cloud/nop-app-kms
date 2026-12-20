@@ -136,6 +136,19 @@ export function apiCatalog(): ApiCatalog {
       },
       {
         m: 'GET',
+        p: '/v1/model/checks',
+        d: 'M-K6 model-check-result retrieval over the knowledge-object store: state-machine proof checks (four-state) + consistency findings (error|warn), honest FAIL/error results included as-is; thin adapter over KnowledgeQueryApi__modelChecks; empty answers are answers, never errors',
+        params: {
+          tool: 'producer name filter, e.g. nop-app-erp:check-state-machine-proofs (str)',
+          status: 'result status filter: PASS|FAIL|NOT-APPLICABLE|VACUOUS-BY-CONSTRUCTION or error|warn (str, native scale verbatim)',
+          model: 'anchored model filter: state-machine bean or finding entity (str)',
+        },
+        returns:
+          '{filters:{tool,status,model},checks:[{objectId,tool,model,checkId,status,sourceFormat,modelFile,detail,anchors}],counts:{<status>:n},total}',
+        ex: '/v1/model/checks?status=VACUOUS-BY-CONSTRUCTION',
+      },
+      {
+        m: 'GET',
         p: '/docs',
         d: 'list indexed documents',
         params: {
@@ -265,6 +278,17 @@ export function apiCatalog(): ApiCatalog {
         params: { ref: 'anchor ref or ko id (required)' },
         returns: '{ref,objects,total,fingerprintState}',
       },
+      {
+        m: 'GET,POST',
+        p: '/r/KnowledgeQueryApi__modelChecks',
+        d: 'M-K6 canonical check-result retrieval over the knowledge-object store: §8 four-state proof verdicts and native error|warn finding severities, never folded into each other; an un-ingested tool or unknown status is an honest empty envelope, not an error; requires the search scope; supports @selection',
+        params: {
+          tool: 'producer name filter (optional)',
+          status: 'result status filter, native scale verbatim (optional)',
+          model: 'anchored model filter: bean or entity (optional)',
+        },
+        returns: '{filters:{tool,status,model},checks:[{objectId,tool,model,checkId,status,sourceFormat,modelFile,detail,anchors}],counts,total}',
+      },
     ],
   };
 }
@@ -283,4 +307,6 @@ export const USAGE = {
     'Deterministic structure graph over glossary terms and extracted structures. Node ids are graph node ids (term:<id> or <org>/<system>/structure/<type>/<fileId>); structure targets double as search docs. Next: /v1/search?q= for content, /v1/chapter for text.',
   traceability:
     'WI8 coverage questions over the knowledge-object store (absent store = honest empty answer). requirement/{id} = one chain; gaps?kind= = per-requirement gap report; symbol/{ref} = reverse trace from an anchor ref. Canonical forms: /r/KnowledgeQueryApi__traceability(-Gaps), /r/KnowledgeQueryApi__symbolTrace.',
+  modelChecks:
+    'M-K6 check-result retrieval over the knowledge-object store (absent store / un-ingested tool / unknown status = honest empty answer): proof four-state + consistency error|warn results with tool provenance and model anchors. Filters: tool, status, model. Canonical form: /r/KnowledgeQueryApi__modelChecks.',
 } as const;

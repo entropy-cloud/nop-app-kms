@@ -66,6 +66,7 @@ Alien to ad-hoc wrappers; match the nop-entropy `io.nop.api.core.beans.ApiRespon
 | `KnowledgeQueryApi__traceability` | `GET /v1/traceability/requirement/{id}` | WI8 chain query for one requirement: legs + typed gaps + real-leg coverage |
 | `KnowledgeQueryApi__traceabilityGaps` | `GET /v1/traceability/gaps?kind=...` | WI8 per-requirement gap report; optional `kind` filter over the closed gap union |
 | `KnowledgeQueryApi__symbolTrace` | `GET /v1/traceability/symbol/{ref}` | WI8 reverse trace: objects anchoring or linking to a `nop-code:`/`vfs:` ref or ko id |
+| `KnowledgeQueryApi__modelChecks` | `GET /v1/model/checks?tool=&status=&model=` | M-K6 check-result retrieval over the knowledge-object store: optional flat `tool` / `status` / `model` filters; returns `{filters, checks[], counts, total}` |
 
 `__libraries` is delivered: it returns the registry's `default` id and the visible library beans
 with read-only `indexReady` derived from the bound index file, requires the `search` scope, and
@@ -170,6 +171,22 @@ remains the single registry authority.
 No standalone `__trace` operation: trace context stays in the `debug` DTO. `__libraries` and
 `__route` are library-selection operations and are exempt from the `library` argument; every
 other operation — including all three wiki operations — must be library-scoped.
+
+`KnowledgeQueryApi__modelChecks` is delivered (M-K6): it is a read-only,
+knowledge-object-store operation that requires the `search` scope. It retrieves ingested
+check-tool results — state-machine proof checks (the §8 four-state
+`PASS | FAIL | NOT-APPLICABLE | VACUOUS-BY-CONSTRUCTION`, verbatim) and consistency
+findings (severity `error | warn`, verbatim; the two scales are never folded into each
+other) — with optional flat filters `tool` (producer name), `status`, and `model`
+(state-machine bean or finding entity). Results enter the store only through the ingest
+CLI (`analyzed/erp-orm/check-reports/` and `analyzed/erp-model/consistency-report.json`
+artifacts; contract `docs/design/model-check-ingestion.md`), with content-derived
+identity that excludes report-level run metadata, so re-ingesting a re-generated report
+is a dedup no-op. Unfavorable results are indexed as-is: FAIL checks and error findings
+are honest query answers, never beautified or dropped. An absent knowledge-object store,
+an un-ingested tool, or a status nothing holds is the honest empty envelope
+(`checks: []`, `counts: {}`, `total: 0`) with the per-status `counts` of the filtered
+set — never an error; there is no enum gate on `status` at query time.
 
 
 Adapters translate legacy parameter names into `SearchRequestBean` / etc. and project the result back to the legacy shape. A legacy client that sends no `@selection` keeps receiving the historical snippet-only payload; an opt-in client can request richer attributes without a version bump.

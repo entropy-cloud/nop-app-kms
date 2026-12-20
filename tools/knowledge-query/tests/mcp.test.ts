@@ -136,6 +136,7 @@ void test('MCP handshake: initialize -> tools/list -> tools/call runs a real sea
       'traceability_requirement',
       'traceability_gaps',
       'symbol_trace',
+      'model_checks',
     ],
   );
   assert.equal(tools.result.tools[0].inputSchema.required[0], 'q');

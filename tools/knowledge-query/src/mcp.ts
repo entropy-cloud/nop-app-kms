@@ -26,6 +26,7 @@ import {
 } from './http.ts';
 import { runDeepsearch } from './http.ts';
 import { traceabilityToolSchemas } from './openapi.ts';
+import { modelChecksFor, type ModelCheckFilters } from './check-results.ts';
 import { buildGuidance } from './v1.ts';
 import {
   loadGlossary,
@@ -243,6 +244,39 @@ const TOOL_DEFINITIONS = [
       'total: 0, never an error. ref is required (nop-code:/vfs: ref or ko id). Optional ' +
       '@selection projects the report (unknown fields are a hard error).',
     inputSchema: TRACEABILITY_TOOL_SCHEMAS['symbol_trace'].inputSchema,
+  },
+  {
+    name: 'model_checks',
+    description:
+      'READ-ONLY model-check-result retrieval (M-K6) over the knowledge-object store: ' +
+      'state-machine proof checks (PASS|FAIL|NOT-APPLICABLE|VACUOUS-BY-CONSTRUCTION) and ' +
+      'consistency findings (error|warn) ingested from check-tool reports, each with its ' +
+      'tool provenance and model anchors. Filters (all optional): tool, status (native ' +
+      'scale verbatim — severities are never folded into proof verdicts), model ' +
+      '(state-machine bean or finding entity). An un-ingested tool or unknown status is ' +
+      'the honest empty answer (checks: [], total: 0), never an error. Returns ' +
+      '{filters, checks, counts, total}. Optional @selection projects the envelope ' +
+      '(unknown fields are a hard error).',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        tool: { type: 'string', description: 'producer name filter, e.g. nop-app-erp:check-state-machine-proofs' },
+        status: {
+          type: 'string',
+          description:
+            'result status filter: PASS|FAIL|NOT-APPLICABLE|VACUOUS-BY-CONSTRUCTION (proof checks) or error|warn (consistency findings)',
+        },
+        model: {
+          type: 'string',
+          description: 'anchored model filter: state-machine bean name or finding entity name',
+        },
+        '@selection': {
+          type: 'string',
+          description:
+            'optional nop-style field projection over the envelope, e.g. "checks{model,status},counts,total"; an unknown field is a hard -32602 error',
+        },
+      },
+    },
   },
 ];
 
@@ -537,6 +571,16 @@ function callSymbolTrace(state: any, args: any) {
   return mcpProjection(symbolTraceData(state, ref), args['@selection']);
 }
 
+// M-K6: forward to the shared check-results helper (same zero-logic-here rule); filters
+// are plain strings — an unknown status just filters to the honest empty set.
+function callModelChecks(state: any, args: any) {
+  const filters: ModelCheckFilters = {};
+  if (args.tool !== undefined) filters.tool = String(args.tool);
+  if (args.status !== undefined) filters.status = String(args.status);
+  if (args.model !== undefined) filters.model = String(args.model);
+  return mcpProjection(modelChecksFor(state.koStoreFor(), filters), args['@selection']);
+}
+
 export function createMcpHandler({
   getState,
   log = () => {},
@@ -624,6 +668,8 @@ export function createMcpHandler({
               return textResult(id, await callTraceabilityGaps(state, args));
             case 'symbol_trace':
               return textResult(id, callSymbolTrace(state, args));
+            case 'model_checks':
+              return textResult(id, callModelChecks(state, args));
             default:
               return fail(id, -32602, `unknown tool: ${name}`);
           }
