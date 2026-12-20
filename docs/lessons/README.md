@@ -10,6 +10,7 @@ Recommended filenames:
 - `02-prototype-fidelity-did-not-cover-business-rules.md`
 - `03-plan-closure-claimed-too-early.md`
 - `04-plan-delivery-receipt-gotchas-recurring-across-closures.md`
+- `05-corpus-facts-override-doc-wording.md`
 
 When a bug, retrospective, or audit reveals a repeatable pattern, consider promoting it into `docs/lessons/`.
 
