@@ -51,29 +51,81 @@ verify: [inventory-test, failset-eq, doc-refs, doc-timeliness]
 
 Targets: `docs/plans/.../2026-12-20-wi11-corpus-inventory-plan.md`(Verification 段), `docs/logs/2026/12-20.md`
 
-- [ ] (Proof) 逐模型实跑：erp 4 手写（`--methods` erp 白名单）+ 试点 2，`fsm-check` 默认与 `--extended` 各一次；产出清单表（模型 × P0–P5 × E1–E5 verdict + unprovable 分型 + 空检查计数 + 白名单配置列）记入 plan Verification 与日志。
-- [ ] (Decision) 与预期偏差逐条归因（如 control 层 FAIL 的真实结构缺陷 vs 配置差异）；不调配置凑通过。
-- [ ] Exit: 清单表完整 6 模型；偏差全部归因。
+- [x] (Proof) 逐模型实跑：erp 4 手写（`--methods` erp 白名单）+ 试点 2，`fsm-check` 默认与 `--extended` 各一次；产出清单表（模型 × P0–P5 × E1–E5 verdict + unprovable 分型 + 空检查计数 + 白名单配置列）记入 plan Verification 与日志。
+- [x] (Decision) 与预期偏差逐条归因（如 control 层 FAIL 的真实结构缺陷 vs 配置差异）；不调配置凑通过。
+- [x] Exit: 清单表完整 6 模型；偏差全部归因。
 
 ## Phase 2 — 清单固化 guard 与收口
 
 Targets: `tools/tests/corpus-inventory.test.mjs`(new), `docs/logs/2026/12-20.md`, `docs/design/fsm-proof-toolchain.md`(§6 实现状态句补 WI11 验收结果一行)
 
-- [ ] (Add) inventory-test：Phase 1 清单固化为 fixture（逐模型逐检查 verdict 表），重跑比对漂移即 FAIL；语料缺席 skip 记号。
-- [ ] (Add) 设计权威 §6 补一行 WI11 验收结果（以实测为准：control 层 4/4 手写通过;extended 可判定面 = ct-contract 空守卫平凡 PASS,其余全 unprovable(nondomain)）;日志补验证行。
-- [ ] Exit: `inventory-test`、`failset-eq`、`doc-refs`、`doc-timeliness` 全过。
+- [x] (Add) inventory-test：Phase 1 清单固化为 fixture（逐模型逐检查 verdict 表），重跑比对漂移即 FAIL；语料缺席 skip 记号。
+- [x] (Add) 设计权威 §6 补一行 WI11 验收结果（以实测为准：control 层 4/4 手写通过;extended 可判定面 = ct-contract 空守卫平凡 PASS,其余全 unprovable(nondomain)）;日志补验证行。
+- [x] Exit: `inventory-test`、`failset-eq`、`doc-refs`、`doc-timeliness` 全过。
 
 ## Execution
 
-（待协调者填写）
+- Executor: wi11-executor
 
 ## Verification
 
-（待执行后填写）
+### Phase 1 — 逐模型实跑清单（2026-12-20，实跑口径）
+
+白名单：erp `tools/state-machine-methods.whitelist` 经 `--methods` 消费，sha256 = `a98153fb59b36f3524c02dd0a9ce279b94b92c4fc42dbb0d17732bd44284ff46`（fixture 固化，防改文件内容绕过）。xdef 经 failset-equality 同款 XDEF_TEXT 物化机制（erp 单体正则提取 → mktemp）。下表 control 列 = `fsm-check` 默认运行；extended 列 = 同白名单 `--extended` 运行；NA = NOT-APPLICABLE，VAC = VACUOUS-BY-CONSTRUCTION；空检数 = NA+VAC。
+
+| 模型 | 层 | 逐检查 verdict | WARN 行 | 空检数 | exit |
+| --- | --- | --- | --- | --- | --- |
+| ct-contract | control | C0s PASS; S NA(no-expressions); C0/C0b/P0–P4 PASS; P5 NA(no-shadow-candidates) | 0 | 2 NA | 0 |
+| ct-contract | extended | E1–E5 全 PASS（无表达式无守卫，空守卫平凡满足） | 0 | 0 | 0 |
+| fin-voucher | control | C0s/S/C0/C0b/P0–P4 PASS; P5 NA(no-shadow-candidates) | 0 | 1 NA | 0 |
+| fin-voucher | extended | E1–E5 全 NA(nondomain:ctx) | 5（E1–E5 逐检查 nondomain:ctx → declared PostingContext） | 6 NA（E1–E5 5 + control P5 1，与 fixture extendedEmpty=[6,0] 同口径） | 0 |
+| inv-move | control | 同 fin-voucher control | 0 | 1 NA | 0 |
+| inv-move | extended | E1–E5 全 NA（逐 var: ctx, entity） | 10（E1–E5 × nondomain:ctx/entity） | 6 NA（E1–E5 5 + control P5 1，与 fixture extendedEmpty 同口径） | 0 |
+| sal-approval | control | C0s/S/C0/C0b/P0–P2 PASS; P3 NA(no-final-state); P4 VAC(no-final-state); P5 NA(no-shadow-candidates) | 1（`UNSUBMITTED#submit_SUBMITTED.invoke: 非白名单方法 .submit()`，warns=1） | 3（2 NA + 1 VAC） | 0 |
+| sal-approval | extended | 同上 control 面 + E1–E5 全 NA（逐 var: ctx, entity） | 11（submit 1 + E1–E5 × ctx/entity 10） | 8（5 NA extended + 3 control） | 0 |
+| approval-axis（试点） | control | C0s/C0/C0b/P0–P2 PASS; S FAIL（`audit` 宿主与标识符未声明）; P3 NA(no-final-state); P4 VAC(no-final-state); P5 NA(no-shadow-candidates) | 1（同 submit WARN） | 3（2 NA + 1 VAC） | 1 |
+| approval-axis（试点） | extended | 同上 control 面 + E1–E5 全 NA（逐 var: ctx, entity） | 11 | 8 | 1 |
+| creditcard-lifecycle.validated（试点） | control | C0s/C0/C0b/P0/P3/P5 PASS; S FAIL（.setReviewer()/.setCreditLimit() 非白名单 → FAIL、`audit`/`ify` 未声明）; P1 FAIL（unreachable 7: active/suspended/delinquent/frozen/chargedOff/settled/closed）; P2 FAIL（deadlocked: [rejected]）; P4 FAIL（[rejected]） | 0 | 0 | 1 |
+| creditcard-lifecycle.validated（试点） | extended | 同上 control 面 + E1–E5 全 NA（逐 var: account, ctx, risk） | 15（E1–E5 × 3 var） | 5 NA | 1 |
+
+汇总：control 层 erp 4 手写全 PASS（exit 0）——sal-approval 在 erp 白名单 + `--methods` 下 submit() 走 WARN 通道（不在 kms 内置白名单，warns=1 不进失败计数），roadmap 旧口径"3/4 通过"按预期被现行配置取代；extended 可判定面 = ct-contract 空守卫平凡 PASS，其余 5 模型 E1–E5 全量 `unprovable(nondomain:…)` → NA，不冒充可判定。试点 2 control 层 FAIL（exit 1）为真实语料缺陷结论，非判定器偏差（见下）。
+
+### 与实测预期的偏差登记（Decision，逐条归因）
+
+1. **试点 extended 逐 var 分型比计划 §Current Baseline 旧句（"E1–E5 对试点全 `NOT-APPLICABLE(nondomain:account)`"）更宽**：approval-axis 实为 nondomain:ctx+entity（该文件是 sal-approval 裁剪副本，var 仅 entity/ctx，无 account），creditcard-lifecycle 实为 nondomain:account+ctx+risk（3 var）。归因：计划 §Current Baseline 第 27 行为 WI9 冒烟时单模型（creditcard）旧记录，已被第 28 行评审者校准句"逐 var `NOT-APPLICABLE(nondomain:…)`"取代；实测与第 28 行（权威）一致，非偏差。
+2. **approval-axis S 表达式语义 FAIL（计划未预测）**：`audit.submit(entity)` 的宿主 `audit` 未声明（对照 sal-approval 声明了 `<var name="audit" type="AuditService"/>`）。归因：试点语料真实表达式缺陷（裁剪副本缺 var 声明），S 组 FAIL 属配置无关的真实判定；不调语料凑通过，按实测登记。failset-equality 语料 = erp 107，不含试点，故该 FAIL 不与 WI4 基线冲突。
+3. **creditcard-lifecycle S FAIL 含方法白名单面**：`.setReviewer()` / `.setCreditLimit()` 不在 erp 白名单 → 配置白名单后 FAIL（非 WARN）；`audit`/`ify` 宿主未声明。归因：试点语料表达式缺陷 × 白名单配置口径（本 WI 按计划钉死 `--methods` erp 白名单消费全部 6 模型）；为真实判定，不调配置。
+4. **creditcard-lifecycle P1/P2/P4 结构 FAIL**：与计划预测一致（P1 unreachable 7 为试点真实结构结论，WI9 已逐边复核）；P2 deadlocked [rejected] 与 P4 trapped [rejected] 同源（rejected 无出边且为唯一非困局候选失败点）。
+5. 其余判定（erp 4 手写 control 全 PASS、sal-approval P3/P4 空态、submit WARN、ct-contract extended 平凡 PASS）与计划 §Current Baseline 权威句逐项一致，无偏差。
+
+### Phase 2 — 固化 guard 与收口
+
+- `tools/tests/corpus-inventory.test.mjs`（new）+ `tools/tests/fixtures/corpus-inventory.json`（new）：逐模型逐行 verdict 表（control/extended 全量输出行 + 退出码 + 空检查计数 + 白名单 sha256）固化为 fixture；重跑 fsm-check 输出逐行比对，漂移即红（已实证：篡改 fixture 一行 → 该模型用例 FAIL，还原 → 复绿）；ERP_DIR/ENTROPY_TMP_DIR 缺省现值，语料缺席 `t.skip` 记号（`skip: corpus-…-skipped`，同 WI7/claim-hygiene 先例）；xdef 经 failset-equality 同款 XDEF_TEXT 物化机制。
+- 设计权威 `docs/design/fsm-proof-toolchain.md` §6 补"现行验收（WI11 实测口径）"一行；`docs/logs/2026/12-20.md` 补 WI11 条目。
+
+### Verification（实跑结果）
+
+| 键 | 命令 | 结果 |
+| --- | --- | --- |
+| inventory-test | `node --test tools/tests/corpus-inventory.test.mjs` | exit 0（7 pass / 0 skip：sha 门 + 6 模型 × control+extended 逐行比对） |
+| failset-eq | `node tools/tests/failset-equality.mjs` | exit 0（models=107，两侧 FAIL 集一致且命中基线 6 条：3×P4 + 3×P5——本 WI 零判定器改动回归门） |
+| doc-refs | `node tools/check-doc-references.mjs` | exit 0 |
+| doc-timeliness | `node tools/check-doc-timeliness.mjs` | exit 0 |
+
+漂移即红实证：篡改 fixture ct-contract control 一行 → inventory-test 1 fail；还原 → 7 pass。全程未调任何配置/语料凑通过（erp/entropy 只读；_tmp/wi11 仅 kms 仓内临时物化产物）。
+
+- payload 9409752ec341f8d72ba8ca1ebb914ff5fef6589a5ac95039a3a3b418e2f44d85 base=6c7b117568dde016253363d9b03e7fece1530342 paths=["docs/design/fsm-proof-toolchain.md","docs/logs/2026/12-20.md","docs/plans/nop-platform-proof-completion/2026-12-20-wi11-corpus-inventory-plan.md","docs/roadmaps/nop-platform-proof-completion-roadmap.md","tools/tests/corpus-inventory.test.mjs","tools/tests/fixtures/corpus-inventory.json"]
+- pass inventory-test 20261221-wi11-1 exit=0 payload=9409752ec341f8d72ba8ca1ebb914ff5fef6589a5ac95039a3a3b418e2f44d85
+- pass failset-eq 20261221-wi11-2 exit=0 payload=9409752ec341f8d72ba8ca1ebb914ff5fef6589a5ac95039a3a3b418e2f44d85
+- pass doc-refs 20261221-wi11-3 exit=0 payload=9409752ec341f8d72ba8ca1ebb914ff5fef6589a5ac95039a3a3b418e2f44d85
+- pass doc-timeliness 20261221-wi11-4 exit=0 payload=9409752ec341f8d72ba8ca1ebb914ff5fef6589a5ac95039a3a3b418e2f44d85
 
 ## Closure
 
-（待审计后填写）
+- dispatch audit #audit-20261221-2026-12-20-wi11-corpus-inventory-plan-1-588412bf to wi11-auditor
+- accepted #audit-20261221-2026-12-20-wi11-corpus-inventory-plan-1-588412bf payload=9409752ec341f8d72ba8ca1ebb914ff5fef6589a5ac95039a3a3b418e2f44d85 ownership=whole-files
+  - 审计者 subagent `wi11-auditor`：6 路径恰为 diff 面；清单独立实跑逐格 deepEqual 全真（白名单 sha 复算一致、XDEF_TEXT 物化机制审读确认）；漂移即红实证（篡改→1 fail→还原字节一致复绿）；四键复跑全绿（failset-eq=基线 6 条）；payload 复算一致；验收口径"清单完整+归因,非全 PASS"成立,试点 FAIL 为语料真实缺陷非判定器偏差。备注（已处理）：fin-voucher extended 空检数列口径统一为含 control NA 的 6（与 fixture extendedEmpty=[6,0] 同口径）。
+
 
 ## Deferred But Adjudicated
 

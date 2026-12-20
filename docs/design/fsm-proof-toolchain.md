@@ -115,6 +115,7 @@ Java 侧 harness 的归属与依赖登记见 roadmap WI8 / WI12；kms 侧只登�
 - **unprovable 分型映射（§8 同步）**：extended 层的 `unprovable(nondomain:<var>)` 与 `unprovable(domain-too-large)` 在判定报告中输出为 `NOT-APPLICABLE(reason)`（reason = `nondomain:<var>` / `domain-too-large`），不计入 pass，不冒充可判定。
 - **公开声明口径**（对三处旧表述的替代）："control 层五图性质，对图精确；extended 层在变量均为有限域时与显式状态判定一致；其余 unprovable。"不出现无限定的"与 TLC 等价（完备判定）"。
 - **现行落地（WI9，收窄版）**：extended 判定随 `fsm-check --extended` 落地（E1–E5，判定单位 = (叶子状态, 事件等价类) 域积枚举；恒假守卫死迁移与首匹配遮蔽两种 finding 补 control P5"同组全无守卫"判定的漏检面）；显式 `ignoreUnknownTransition` 吞没时 E1 记 `NOT-APPLICABLE(guard-completeness-swallowed)` 不冒充完全、E2 死迁移降级 WARN；变异类判据见 `tools/tests/extended.test.mjs`（§9.2）。
+- **现行验收（WI11 实测口径）**：真实语料清单（erp 4 手写 + `_tmp` 试点 2，erp 白名单 `--methods`）落地于 `tools/tests/corpus-inventory.test.mjs`（fixture 固化 + 漂移即红）：control 层 4 手写全 PASS（sal-approval P3/P4 空态、submit() 走 WARN）；extended 可判定面 = ct-contract 空守卫平凡 PASS，其余逐 var `NOT-APPLICABLE(nondomain:…)`；试点 2 为真实语料缺陷结论（approval-axis S FAIL 未声明 `audit`、creditcard-lifecycle P1/P2/P4 结构 FAIL），非判定器偏差。
 
 ## 7. 普查账本（`census.mjs` 输出，封闭键）
 

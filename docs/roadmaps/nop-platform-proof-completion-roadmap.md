@@ -36,7 +36,7 @@ audit-rounds: 0
 
 - [x] WI9 求值器与 extended 层（收窄版）：设计权威 §6；变量为 boolean/枚举有限域时施加守卫完全（含死迁移与首匹配遮蔽——现恒假守卫与被永真守卫遮蔽的死迁移均漏检，已由故障注入实验证实）、终态吸收、may-reachable；`unprovable(nondomain:<var>)` 不冒充 PASS（deps: WI7 WI8 WI16；WI16 交付前本 WI 限 boolean/枚举字面域与 control 层；Owner: `docs/design/fsm-proof-toolchain.md` §6）
 - [x] WI10 声明修订同步：本文 §Current Baseline、nop-app-erp `state-machine-proof-check.md` 的"与 TLC 等价"段、AGE 通用原语头注（若仍含旧表述）统一替换为设计权威 §6 的三层公开声明口径（deps: WI9；**跨仓文档修订**）
-- [ ] WI11 真实语料验收：nop-app-erp 4 个手写模型（现 3/4 通过 `fsm-check`，`sal-approval` invoke 非白名单 FAIL）+ 3 个试点模型逐个列出可判定 / `unprovable(nondomain)` / 空检查清单与计数入 plan；仅合成 fixture 不算通过（deps: WI9）
+- [x] WI11 真实语料验收：nop-app-erp 4 个手写模型（现 3/4 通过 `fsm-check`，`sal-approval` invoke 非白名单 FAIL）+ 3 个试点模型逐个列出可判定 / `unprovable(nondomain)` / 空检查清单与计数入 plan；仅合成 fixture 不算通过（deps: WI9）
 
 ### M5 — erp Bean 守卫 ↔ 模型对账（Java 侧为主）
 
