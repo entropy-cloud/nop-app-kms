@@ -8,7 +8,7 @@
 
 - **xdef 原生模型文件**：文件内容绑定 `state-machine.xdef` 的模型（erp 仓 107 个 = 4 手写含 3 守卫 + 103 机械抽取生成；nop-entropy 仓 2 个测试资源 + 3 个草稿试点）。
 - **运行时装载的业务模型**：被 nop-fsm 运行时加载的模型（现状 0 个业务实例）。与上一口径是**不同的量**，普查同时报告。
-- **Delta 层**：nop 定制机制使有效模型 = base + 层集合合并（解析顺序 tenant → `/_delta/{layer}/…` → base）。**一切判定与差分的对象是合并后的有效模型**；普查按 (base, 层集合) 枚举；客户 Delta 覆盖基线迁移矩阵时，基线 Bean 的关系不等于有效关系。
+- **Delta 层**：nop 定制机制的代码事实是**文件级 first-hit 替换**（`DeltaResourceStore.getResource` L124-153：tenant → `/_delta/{layer}/` 按层声明序 → base，取第一个命中的文件，不做文件叠加）；节点级合并仅在所选文件根带 `x:extends` 时走 XDslExtender/DeltaMerger（`xdef:unique-attr` 对齐 + `x:override` 封闭操作符，`xdef:final` 禁覆盖）。**一切判定与差分的对象是合并后的有效模型**；普查按 (base, 层集合) 枚举；客户 Delta 覆盖基线迁移矩阵时，基线 Bean 的关系不等于有效关系。
 
 ## 2. 托管边界（权威）
 
@@ -33,12 +33,33 @@
 
 现行口径（WI4 之前的行为基线）：五检查器（`fsm-check` / `task-check` / `wf-check` / `xdsl-loader` / `xml-loose`）主入口判定统一为 `process.argv[1]` 经 `realpathSync` 后与 `import.meta.url` 比较，符号链接/相对路径调用行为不变；`fsm-check` 的方法白名单为调用方配置（`--methods <file>`，经 `verifyModel(data, name, { methodWhitelist })`），未配置时非白名单方法降为 WARN（不进入失败计数与退出码），配置后保持 FAIL。工程接线位置：上述检查器的自包含自检以 `npm run check:proofs` 为统一入口（仓库根 `package.json`），并接入 `.githooks/pre-commit` 的 `[pre-commit][proofs]` 段与 `.github/workflows/proof-checks.yml`（Node 25）；跨仓对账为本地命令 `npm run check:proofs:erp`，不进 hook/CI。
 
+现行口径（WI7 落地）：`semantics.mjs` 为行为接口库（不是判定器，不产出 verdict 四态），三个入口与封闭集如下，实现与测试共用：
+
+```text
+normalizeModel(loadXdslData) → { stateValueType, ignoreUnknownTransition, states[], byId,
+    stateValueIndex, edges[], findings[], unsupported[], stats }
+  边模型统一键: { id, from, container, event, when?, target, kind }，
+    kind ∈ sibling | onDone | onError | dead（复合迁移 target ∈ 自身子容器 → dead）
+  findings 封闭码: duplicate-state-value | state-value-convert-error | unknown-stateValueType
+                 | composite-transition-invisible
+  unsupported 封闭码: always-semantics-unconfirmed
+step(model, stateValue, event, opts) → 六类封闭结果集:
+  { kind: 'transition' | 'ignored' | 'guard-error' | 'error:no-transition-for-event'
+         | 'error:undefined-state' | 'error:unknown-state-value', from, to?, transitionId? }
+  opts: { guardEval?(when, ctx), ignoreUnknownTransition? }（求值器归 WI9，本面只注入）
+mergeDelta({ tenant, layers, base }) → { root: XNode, source, usedXextends, findings[], operators[] }
+  文件级 first-hit 选层（tenant → layers 声明序 → base）；x:extends 单层节点合并；
+  x:override 封闭操作符子集 MERGE/REPLACE/REMOVE/APPEND/PREPEND/MERGE_REPLACE（缺省 MERGE），
+  其余操作符（含 MERGE_SUPER/BOUNDED_MERGE）抛 unimplemented-override；
+  无 defNode 的 delta 节点缺省追加；xdef:final 被覆盖 → finding 'xdef-final-override'
+```
+
 ## 4. 运行时语义模型（从 `StateMachine.java` 推导，权威）
 
 以下每条均有运行时探针证据（2026-12-20，对本地 nop-fsm jar 执行）：
 
 1. **首匹配**：按声明序取第一条事件匹配且守卫为真的迁移。
-2. **事件等价类**：通配仅首/尾 `*`（`*`、`x*`、`*x`、`*x*`；`bl*k` 不匹配 `block`）；空事件匹配一切；候选迁移按模式诱导的事件类分组。
+2. **事件等价类**：通配仅首/尾 `*`（`*`、`**` 全匹配；`*x*` 为 contains、`*x` 后缀、`x*` 前缀；`bl*k` 不匹配 `block`），其余字面 equals（`StringHelper.matchSimplePattern`：str/pattern 为 null → false）。**空字符串事件不匹配一切**：仅命中 `*`/`**` 模式与同字面迁移；迁移**无 event 属性**才是通配。
 3. **无事件冒泡**：`getTransition` 只遍历"当前持有状态值的状态"的迁移；复合状态上声明的迁移对子状态内事件不可见——此类迁移是结构性死迁移，报告 finding。
 4. **目标在当前状态的父容器内解析**：跨容器迁移运行时抛 `undefined-state`——报告为运行时错误边。
 5. **`in=` 守卫与 `internal=true` 不被运行时求值**（无调用方）——报告"声明未求值"finding，不据此剪边或折叠迁移。
@@ -50,7 +71,7 @@
 ## 5. 差分验收（三层，逐层比差分对象更早）
 
 1. **装载一致性**：`xml-loose`（仿 `XNodeParser` loose 模式）与 `xdsl-loader` 的规范化结果对运行时逐文件一致；语料 = erp 107 + entropy 2 + 试点 3。
-2. **求值语义差分**：XLang 语义与 JS/Java 不同（`==`/`===` 均走 `xlangEq`；`"1" == 1` 为 false、`1 == 1L == 1.0 == BigDecimal(1.00)` 为 true、`0 == false` 为 true、`1/2 = 0.5`、整数溢出回绕、`&&`/`||` 按 JS 式真值返回操作数）。求值器实现前先把这张语义表钉死为本节权威。另：nop-fsm 不初始化也不更新 `<var>`（变量来自调用方 IEvalScope），故变量按"域内任意值"处理是过近似——可达性结论标注 `may-reachable`，不称"精确可达"。
+2. **求值语义差分**：XLang 语义与 JS/Java 不同（`==`/`===` 均走 `xlangEq`；`"1" == 1` 为 false、`1 == 1L == 1.0 == BigDecimal(1.00)` 为 true、`0 == false` 为 true、`1/2 = 0.5`、整数溢出回绕、`&&`/`||` 按 JS 式真值返回操作数）。求值器实现前先把这张语义表钉死为本节权威。另：nop-fsm 不初始化也不更新 `<var>`（变量来自调用方 IEvalScope），故变量按"域内任意值"处理是过近似——可达性结论标注 `may-reachable`，不称"精确可达"。事件驱动口径：语义模型与差分按**字符串事件**驱动（`messageTypeProp` 对象→事件名派生不做，报告如需注明）；守卫真值判定按 JS 式真值（本 WI 语义模型只传递守卫求值的布尔结果，不求值表达式——求值器归 WI9）。
 3. **执行一致性**：Java harness（entropy / erp 侧）对每个模型执行事件序列记录 `(状态, 事件) → 迁移 / 吞没 / 异常`，JS 语义模型逐项预测一致；差异逐条归因（检查器缺陷 / 语义模型缺陷 / 平台行为待确认）。
 
 Java 侧 harness 的归属与依赖登记见 roadmap WI8 / WI12；kms 侧只登记结论指针。

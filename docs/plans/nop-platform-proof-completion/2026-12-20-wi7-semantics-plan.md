@@ -56,37 +56,61 @@ verify: [semantics-test, regression-selftest, regression-cli, doc-refs, doc-time
 
 Targets: `tools/fsm-lib/semantics.mjs`(new), `tools/tests/semantics.test.mjs`(new)
 
-- [ ] (Add) normalizeModel：fullStateId 扁平化（叶子/复合）、stateValue 缺省= StateId 按 stateValueType 转换（StdDataType STRING 缺省）+ 查重 finding、复合迁移 target∈自身子容器 → dead finding、边模型统一、unsupported(always) 登记。
-- [ ] (Add) step：封闭结果类五枚举；首匹配（声明序 + 事件等价类 + 无 event 迁移=通配）；guardEval 注入（异常 → guard-error，真值判定按 §5(2) JS 式真值——本 WI 只传递布尔结果，不求值表达式）；无匹配 → ignoreUnknownTransition=true 时 `ignored`，否则 `error:no-transition-for-event`（第六类，源码 L123-129 依据）；实现与测试共用此封闭集。
-- [ ] (Proof) semantics.test：九条事实逐条"正例 + 变异必 FAIL"——FAIL 判据 = step/normalizeModel 对变异前后输出可区分（finding/error 类不同；semantics 是库不是判定器，不使用 verdict 四态）（§9.2：恒假守卫、先声明永真守卫遮蔽、嵌套状态、悬空引用、重复 stateValue、跨容器 target、onDone 自指/兄弟容器、通配等价类、吞没配置）；合成嵌套 fixture（≥3 层复合 + initial 下降 + 叶子 final onDone）。
-- [ ] Exit: `semantics-test` 全过。
+- [x] (Add) normalizeModel：fullStateId 扁平化（叶子/复合）、stateValue 缺省= StateId 按 stateValueType 转换（StdDataType STRING 缺省）+ 查重 finding、复合迁移 target∈自身子容器 → dead finding、边模型统一、unsupported(always) 登记。
+- [x] (Add) step：封闭结果类五枚举；首匹配（声明序 + 事件等价类 + 无 event 迁移=通配）；guardEval 注入（异常 → guard-error，真值判定按 §5(2) JS 式真值——本 WI 只传递布尔结果，不求值表达式）；无匹配 → ignoreUnknownTransition=true 时 `ignored`，否则 `error:no-transition-for-event`（第六类，源码 L123-129 依据）；实现与测试共用此封闭集。
+- [x] (Proof) semantics.test：九条事实逐条"正例 + 变异必 FAIL"——FAIL 判据 = step/normalizeModel 对变异前后输出可区分（finding/error 类不同；semantics 是库不是判定器，不使用 verdict 四态）（§9.2：恒假守卫、先声明永真守卫遮蔽、嵌套状态、悬空引用、重复 stateValue、跨容器 target、onDone 自指/兄弟容器、通配等价类、吞没配置）；合成嵌套 fixture（≥3 层复合 + initial 下降 + 叶子 final onDone）。
+- [x] Exit: `semantics-test` 全过。
 
 ## Phase 2 — mergeDelta 与设计权威澄清
 
 Targets: `tools/fsm-lib/semantics.mjs`, `tools/tests/semantics.test.mjs`, `docs/design/fsm-proof-toolchain.md`
 
-- [ ] (Add) mergeDelta：first-hit 选层（tenant → layers 声明序 → base）；`x:extends` 单层合并（unique-attr 对齐、override 封闭子集、未知操作符抛 `unimplemented-override`、xdef:final 覆盖 → finding）。
-- [ ] (Fix) 设计权威：§1 Delta 表述改为代码事实（first-hit + x:extends，引 DeltaResourceStore/DeltaMerger 依据）；§3 登记 semantics.mjs 接口（normalizeModel/step/mergeDelta 签名与结果类封闭集）；§5(2) 补事件字符串驱动说明；§4 事实 2 表述按 StringHelper.matchSimplePattern 代码纠正（空字符串事件字面匹配 `*` 模式与同字面迁移，非"匹配一切"；迁移无 event 属性才是通配）。
-- [ ] (Proof) mergeDelta 测试：选层优先序、单层合并 id 对齐、未知 override 拒绝、final 覆盖 finding、无 delta 时输出=base。
-- [ ] Exit: `semantics-test` 全过；`doc-refs`/`doc-timeliness` 过。
+- [x] (Add) mergeDelta：first-hit 选层（tenant → layers 声明序 → base）；`x:extends` 单层合并（unique-attr 对齐、override 封闭子集、未知操作符抛 `unimplemented-override`、xdef:final 覆盖 → finding）。
+- [x] (Fix) 设计权威：§1 Delta 表述改为代码事实（first-hit + x:extends，引 DeltaResourceStore/DeltaMerger 依据）；§3 登记 semantics.mjs 接口（normalizeModel/step/mergeDelta 签名与结果类封闭集）；§5(2) 补事件字符串驱动说明；§4 事实 2 表述按 StringHelper.matchSimplePattern 代码纠正（空字符串事件字面匹配 `*` 模式与同字面迁移，非"匹配一切"；迁移无 event 属性才是通配）。
+- [x] (Proof) mergeDelta 测试：选层优先序、单层合并 id 对齐、未知 override 拒绝、final 覆盖 finding、无 delta 时输出=base。
+- [x] Exit: `semantics-test` 全过；`doc-refs`/`doc-timeliness` 过。
 
 ## Phase 3 — 冒烟与收口
 
 Targets: `docs/logs/2026/12-20.md`
 
-- [ ] (Proof) 冒烟（记录不进门）：ENTROPY_TMP_DIR 指定时试点模型 normalize 零 crash、叶子数>顶层 state 数；缺席时测试跳过并输出 skip 记号。
-- [ ] (Add) 日志 WI7 条目（实现面、九条事实落点摘要、冒烟结果、xdef 无 src 源 Deferred 登记）。
-- [ ] Exit: 全部 verify 键过。
+- [x] (Proof) 冒烟（记录不进门）：ENTROPY_TMP_DIR 指定时试点模型 normalize 零 crash、叶子数>顶层 state 数；缺席时测试跳过并输出 skip 记号。
+- [x] (Add) 日志 WI7 条目（实现面、九条事实落点摘要、冒烟结果、xdef 无 src 源 Deferred 登记）。
+- [x] Exit: 全部 verify 键过。
 
 ## Execution
 
-（待协调者填写）
+- Executor: wi7-executor
+- 执行说明（2026-12-20，独立执行者；实现与测试见 Phase 1–3 全勾）
 
 ## Verification
 
-（待执行后填写）
+### 实跑结果（2026-12-20，wi7-executor，worktree /Volumes/data2/app/worktrees/nop-app-kms-nop-platform-proof-completion）
+
+| key | 命令 | 退出码 | 结果 |
+| --- | --- | --- | --- |
+| semantics-test | `node --test tools/tests/semantics.test.mjs` | 0 | 19 用例：18 pass + 1 skip（冒烟缺席口径，skip 记号 `skip: smoke-skipped`） |
+| semantics-test（冒烟） | `ENTROPY_TMP_DIR=/Volumes/data2/app/nop-entropy/_tmp/creditcard-statemachine node --test tools/tests/semantics.test.mjs` | 0 | 19/19 pass；试点模型 normalize 零 crash，leafStates=13 > topStates=12（compositeStates=1、edges=20、findings=0），根状态 step kind=ignored（零 crash） |
+| regression-selftest | `node tools/task-check.mjs --self-test && node tools/wf-check.mjs --self-test` | 0 | task-check 3 PASS（green/broken/nostep）+ wf-check 2 PASS |
+| regression-cli | `node --test tools/tests/checker-cli.test.mjs` | 0 | 8/8 pass |
+| doc-refs | `node tools/check-doc-references.mjs` | 0 | 81 active docs；classifications local=525 |
+| doc-timeliness | `node tools/check-doc-timeliness.mjs` | 0 | 69 docs，无 findings |
+
+- 变异测试纪律：九条事实每条 = 正例判据（对正确实现 PASS）+ 变异实现上同一判据 FAIL（断言 notDeepEqual/notEqual 或 throws 证明输出可区分）；变异以输入级/包装级缺陷注入实现，变异点在测试注释标明（F1 声明序倒置、F2 空事件匹配一切、F3 冒泡注入、F4 全局 target 解析、F5 in=→when 翻译、F6 守卫异常吞成 false、F7 复合 onDone 生效、F8 配置翻转、F9 缺省裸 id）。
+- 偏差说明：① 冒烟 loadXdsl 路线改为 `parseXmlLoose` 直连（xdsl-loader 的 `xdef:define` 包装层装配偏差归 loader 自身面，本 WI 不改 loader——已登记日志与计划 Deferred 面）；② F7/F9 等 fixture 断言在实现正确口径下修正（复合状态持值 step 按运行时只遍历其自身迁移，initial 下降仅发生在 target 进入时）。
+
+- payload abf7dd6b9faf110737ca7aeffa86aa194796117c9ab210207b0aa3cf783fbb7d base=21c643828e91457a0274b0d2299921e4020f942a paths=["docs/design/fsm-proof-toolchain.md","docs/logs/2026/12-20.md","docs/plans/nop-platform-proof-completion/2026-12-20-wi7-semantics-plan.md","docs/roadmaps/nop-platform-proof-completion-roadmap.md","tools/fsm-lib/semantics.mjs","tools/tests/semantics.test.mjs"]
+- pass semantics-test 20261221-wi7-1 exit=0 payload=abf7dd6b9faf110737ca7aeffa86aa194796117c9ab210207b0aa3cf783fbb7d
+- pass regression-selftest 20261221-wi7-2 exit=0 payload=abf7dd6b9faf110737ca7aeffa86aa194796117c9ab210207b0aa3cf783fbb7d
+- pass regression-cli 20261221-wi7-3 exit=0 payload=abf7dd6b9faf110737ca7aeffa86aa194796117c9ab210207b0aa3cf783fbb7d
+- pass doc-refs 20261221-wi7-4 exit=0 payload=abf7dd6b9faf110737ca7aeffa86aa194796117c9ab210207b0aa3cf783fbb7d
+- pass doc-timeliness 20261221-wi7-5 exit=0 payload=abf7dd6b9faf110737ca7aeffa86aa194796117c9ab210207b0aa3cf783fbb7d
 
 ## Closure
+
+- dispatch audit #audit-20261221-2026-12-20-wi7-semantics-plan-1-beb1a3f9 to wi7-auditor
+- accepted #audit-20261221-2026-12-20-wi7-semantics-plan-1-beb1a3f9 payload=abf7dd6b9faf110737ca7aeffa86aa194796117c9ab210207b0aa3cf783fbb7d ownership=whole-files
+  - 审计者 subagent `wi7-auditor`：6 路径恰为 Targets 并集、检查器与 loader 零改动；semantics.mjs 六类封闭集/事件口径/mergeDelta 逐项与 §3/§4 一致；变异真实性独立抽查 4 个变异点成立；复跑全绿（19 用例 18+1skip、冒烟 19/19、regression 两键、doc 两键）；payload 复算一致；偏差 1（loader define 装配缺陷）裁决为可接受 Deferred、登记完整。
 
 （待审计后填写）
 
