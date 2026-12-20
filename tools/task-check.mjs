@@ -14,6 +14,7 @@
 //   node tools/task-check.mjs --self-test                  # 故障注入自检
 // 退出码：0 全过；1 有 FAIL；2 用法/IO 错误。
 
+import { realpathSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { readFileSync } from 'node:fs';
 import { parseProgram } from './xlang-expr-parser.mjs';
@@ -184,7 +185,14 @@ function selfTest() {
 }
 
 // ---------------- CLI ----------------
-const __is_main = process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href;
+const __is_main = (() => {
+  if (!process.argv[1]) return false;
+  try {
+    return import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href;
+  } catch {
+    return false;
+  }
+})();
 if (__is_main) {
   const args = process.argv.slice(2);
   if (args.includes('--self-test')) { selfTest(); }

@@ -19,7 +19,7 @@ audit-rounds: 0
 
 ### M1 — 能跑且不假绿（小改动，先行）
 
-- [ ] WI3 task/wf 检查器补全：括号修复使既有 `--self-test` 可运行（`node --check` 现失败于两文件末尾）；W1 步骤唯一在收集期记录重名（现步骤入 Map 后重名不可触发）；主入口判定统一为 realpath 后比较（`fsm-check.mjs` 现经符号链接仓库根调用时零输出、退出码 0）；白名单外置为调用方配置、未配置降 warn（deps: 无；Owner: `docs/design/fsm-proof-toolchain.md` §3）
+- [x] WI3 task/wf 检查器补全：括号修复使既有 `--self-test` 可运行（`node --check` 现失败于两文件末尾）；W1 步骤唯一在收集期记录重名（现步骤入 Map 后重名不可触发）；主入口判定统一为 realpath 后比较（`fsm-check.mjs` 现经符号链接仓库根调用时零输出、退出码 0）；白名单外置为调用方配置、未配置降 warn（deps: 无；Owner: `docs/design/fsm-proof-toolchain.md` §3）
 - [ ] WI4 判定报告四态化：按设计权威 §8 落地 `PASS / FAIL / NOT-APPLICABLE(reason) / VACUOUS-BY-CONSTRUCTION(reason)`，汇总满足 `applicable = pass + fail`；抽取器对推断属性打标（`final: inferred`、`initial: inferred`——现 31/103 生成模型无 final 而 P4 记 PASS）；nop-app-erp 检查器改为消费共享判定内核（消除 1,189 行单体的内核复制，同模型两侧 FAIL 集必须一致）（deps: WI3；Owner: `docs/design/fsm-proof-toolchain.md` §8）
 - [ ] WI5 工程接线：三检查器进 `package.json` scripts、pre-commit、CI，并登记进 `docs/context/project-context.md` Verification Commands（kms Hard Rule 8 的真实命令唯一来源）；`docs/design/flow-overview.md`（现为未填模板）写入"状态机 / task / wf 证明面"一节（deps: WI3 WI4）
 

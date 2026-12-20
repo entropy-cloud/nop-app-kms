@@ -22,6 +22,8 @@
 // 不依赖外部证明工具；TLC/Lean 是可选的进阶验证通道，不是本检查的依赖。
 
 import { readFile } from 'fs/promises';
+import { realpathSync } from 'node:fs';
+import { pathToFileURL } from 'node:url';
 import { parseExpression, parseProgram, walk } from './xlang-expr-parser.mjs';
 import { exhaustiveGraphChecks } from './graph-proofs.mjs';
 import { parseXmlLoose } from './xml-loose.mjs';
@@ -44,7 +46,7 @@ function isBoolTyped(node) {
   return false; // 裸算术/字符串/数字不是合法守卫
 }
 
-function checkExpressionSemantics(node, where, scopeVars, stateIds, findings) {
+function checkExpressionSemantics(node, where, scopeVars, stateIds, findings, warns, whitelist) {
   walk(node, (n) => {
     if (n.type === 'ident' && !scopeVars.has(n.name)) {
       findings.push(`${where}: 未声明标识符 "${n.name}"`);
@@ -61,10 +63,12 @@ function checkExpressionSemantics(node, where, scopeVars, stateIds, findings) {
           findings.push(`${where}: 方法调用的宿主 "${hostName}" 未声明`);
         }
         if (methodName && !WHITELIST_METHODS.has(methodName)) {
-          findings.push(`${where}: 非白名单方法 .${methodName}()`);
+          const msg = `${where}: 非白名单方法 .${methodName}()`;
+          (whitelist && !whitelist.has(methodName) ? findings : warns).push(msg);
         }
       } else if (base.type === 'ident' && !WHITELIST_METHODS.has(base.name)) {
-        findings.push(`${where}: 非白名单全局函数 ${base.name}()`);
+        const msg = `${where}: 非白名单全局函数 ${base.name}()`;
+        (whitelist && !whitelist.has(base.name) ? findings : warns).push(msg);
       }
     }
     if (n.type === 'assign') {
@@ -81,8 +85,13 @@ function checkExpressionSemantics(node, where, scopeVars, stateIds, findings) {
   });
 }
 
-export function verifyModel(data, modelName) {
+export function verifyModel(data, modelName, opts = {}) {
   const findings = [];
+  const warns = [];
+  // methodWhitelist 未配置（缺省）= 未配置模式：非白名单方法降为 WARN
+  const whitelist = opts.methodWhitelist
+    ? (opts.methodWhitelist instanceof Set ? opts.methodWhitelist : new Set(opts.methodWhitelist))
+    : null;
   const structural = { checks: [], failed: 0, passed: 0 };
   const check = (name, ok, detail = '') => {
     structural.checks.push({ name, ok, detail, model: modelName });
@@ -114,7 +123,7 @@ export function verifyModel(data, modelName) {
   for (const { where, expr, kind } of exprFields) {
     try {
       const ast = kind === 'predicate' ? parseExpression(String(expr)) : parseProgram(String(expr));
-      checkExpressionSemantics(ast, where, scopeVars, stateIds, findings);
+      checkExpressionSemantics(ast, where, scopeVars, stateIds, findings, warns, whitelist);
       if (kind === 'predicate' && !isBoolTyped(ast)) {
         findings.push(`${where}: 守卫必须是布尔型表达式（比较/逻辑运算），得到 ${ast.type}`);
       }
@@ -149,19 +158,57 @@ export function verifyModel(data, modelName) {
     structural.checks.push({ name: f.check, ok, detail: f.detail, model: modelName });
     structural.failed++;
   }
-  return { findings, structural, stats: { states: stateIds.size, transitions: edges.length } };
+  return { findings, warns, structural, stats: { states: stateIds.size, transitions: edges.length } };
 }
 
 // ---------------- CLI ----------------
-if (import.meta.url === `file://${process.argv[1]}`) {
+// 主入口判定：argv[1] 经 realpath 后比较，符号链接/相对路径调用行为一致
+const __is_main = (() => {
+  if (!process.argv[1]) return false;
+  try {
+    return import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href;
+  } catch {
+    return false;
+  }
+})();
+if (__is_main) {
   const args = process.argv.slice(2);
-  if (args.length < 2) {
-    console.error('用法: node fsm-check.mjs <xdef-file> <model.fsm.xml> [...]');
+  if (args.length < 2 && !args.includes('--methods')) {
+    console.error('用法: node fsm-check.mjs [--methods <file>] <xdef-file> <model.fsm.xml> [...]');
     process.exit(2);
   }
-  const xdef = await readFile(args[0], 'utf8');
+  // --methods <file>：方法白名单外置（一行一个方法名，空行与 # 注释忽略）
+  let methodWhitelist = null;
+  const rest = [];
+  for (let i = 0; i < args.length; i++) {
+    if (args[i] === '--methods') {
+      const file = args[i + 1];
+      if (!file) {
+        console.error('用法错误: --methods 需要一个文件参数');
+        process.exit(2);
+      }
+      let text;
+      try {
+        text = await readFile(file, 'utf8');
+      } catch {
+        console.error(`用法错误: 无法读取方法白名单文件 ${file}`);
+        process.exit(2);
+      }
+      methodWhitelist = new Set(
+        text.split(/\r?\n/).map((l) => l.replace(/#.*$/, '').trim()).filter(Boolean),
+      );
+      i++;
+    } else {
+      rest.push(args[i]);
+    }
+  }
+  if (rest.length < 2) {
+    console.error('用法: node fsm-check.mjs [--methods <file>] <xdef-file> <model.fsm.xml> [...]');
+    process.exit(2);
+  }
+  const xdef = await readFile(rest[0], 'utf8');
   let totalFailed = 0;
-  for (const modelFile of args.slice(1)) {
+  for (const modelFile of rest.slice(1)) {
     const xml = await readFile(modelFile, 'utf8');
     let data;
     try {
@@ -178,12 +225,14 @@ if (import.meta.url === `file://${process.argv[1]}`) {
       totalFailed++;
       continue;
     }
-    const { findings, structural, stats } = verifyModel(data, modelFile);
+    const { findings, warns, structural, stats } = verifyModel(data, modelFile, { methodWhitelist });
     console.log(`\n== ${modelFile} — states=${stats.states} transitions=${stats.transitions}`);
     for (const c of structural.checks) {
       console.log(`${c.ok ? 'PASS' : 'FAIL'}  ${c.name}${c.detail ? '  [' + c.detail + ']' : ''}`);
     }
     for (const f of findings) console.log(`FAIL  ${f}`);
+    for (const w of warns) console.log(`WARN  ${w}`);
+    if (warns.length) console.log(`warns=${warns.length}`);
     totalFailed += structural.failed + findings.length;
   }
   console.log(`\n总计失败项: ${totalFailed}`);
