@@ -105,6 +105,15 @@ interface CorpusLayout {
 
 The query service never assumes a physical path layout. It reads through the provider and enumerates through the layout.
 
+### Model Package Walker (M-K5)
+
+Indexing the `analyzed/` corpus runs two walkers side by side (dual-walker confluence in `index.ts`):
+
+- `walkDocs(root)` — unchanged contract: yields directories carrying a `state.yaml` with pipeline `analyzed-pipeline-v1` and S5 done/skipped; never descends into a document root; half-built dirs skip naturally.
+- `walkPackages(root)` (M-K5, `tools/knowledge-query/src/walk.ts`) — yields directories carrying a `manifest.json` with `pipeline: "model-package-v1"` (e.g. `analyzed/erp-annotations`, produced by `tools/ingest-annotations.mjs`). Recognition and descent rules mirror the document walker: a package root is never descended into; a manifest-less half-built dir (or invalid JSON) skips naturally. A `manifest.json` without the `model-package-v1` pipeline id is not a package root.
+
+Confluence semantics: each annotation record in a package's `annotations.json` becomes exactly one FTS5 chunk (`kind: 'annotation'`, projection in `tools/knowledge-query/src/walk.ts` (annotationChunk)) — text body = content + anchors + provenance; anchors stay machine-filterable in `keywords` (`featureId=X` / `entity=X` / `stateId=X` / `review:<status>` tokens), `breadcrumb` carries `[erp-annotations, source.file]`. A package whose `annotations.json` is missing or corrupt increments the `packages.failed` counter and forces `indexComplete: false` (same convention as a failed document); a `--target` run names a document target and skips the package sweep. Package targets whose dir vanishes or loses its manifest are dropped like stale docs. The retrieval, rerank, and governance chains are untouched.
+
 ## Index Projection
 
 Each subdomain owns one SQLite index, a projection of that library's documents. Core tables:

@@ -3,7 +3,9 @@
 Generated-artifact snapshots for the M-K1+M-K2 delivery
 (plan `docs/plans/model-knowledge-ingestion/2026-12-20-2030-mk1-mk2-orm-ingest-audit-plan.md`)
 and the M-K3+M-K4 delivery
-(plan `docs/plans/model-knowledge-ingestion/2026-12-20-2100-mk3-mk4-model-artifact-ingest-consistency-plan.md`).
+(plan `docs/plans/model-knowledge-ingestion/2026-12-20-2100-mk3-mk4-model-artifact-ingest-consistency-plan.md`)
+and the M-K5 delivery
+(plan `docs/plans/model-knowledge-ingestion/2026-12-20-2200-1-mk5-annotation-channel-plan.md`).
 
 - **Why committed here**: `analyzed/` is a gitignored, regenerable data plane
   (`.gitignore` line 5); the two book packages there are likewise uncommitted.
@@ -39,3 +41,24 @@ and the M-K3+M-K4 delivery
   blocks), so some MC-05 add-form insertable contradictions reflect generated
   layout reuse rather than hand-written drift; findings still carry file+field
   back-links for adjudication.
+
+## M-K5 annotation channel (2026-12-20, f8-executor-kms)
+
+- `annotations-report.json` — snapshot of the `analyzed/erp-annotations/`
+  knowledge package (pipeline `model-package-v1`, produced by
+  `node tools/ingest-annotations.mjs --fixtures --input /Volumes/data2/app/nop-app-erp`).
+  **inputMode is fixtures, honestly**: erp `docs/annotations/` seeds are not
+  delivered yet, so the three snapshot records are embedded fixture annotations —
+  but their anchors are real (erp features registry 26 ids / orm entity union
+  481 records → 368 distinct / 107 fsm models → 88 state ids / source files that
+  exist), so all four back-link registries were validated live with 0 dangling
+  and 0 error findings; pending share 2/3 is report-only. No fabricated
+  real-face counts: the run against erp seeds remains a reopen condition.
+- `gap-registry.json` — `GAP-model-package-retrieval` split per M-K5 Decision 5:
+  `status: resolved-for-annotations` (walker delivered + annotation package
+  retrieval acceptance: 3 chunks in FTS5, featureId/entity/kind keyword filters
+  and FTS queries verified) + new residual entry `GAP-model-package-retrieval-orm`
+  (erp-model/erp-orm manifest upgrade + retrieval acceptance, explicitly open).
+- Regenerate: `node tools/ingest-annotations.mjs --input /Volumes/data2/app/nop-app-erp
+  --output analyzed/erp-annotations --fixtures`, then
+  `node tools/knowledge-query/index.ts --corpus analyzed --json --allow-no-embeddings`.

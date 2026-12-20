@@ -37,6 +37,17 @@ A halt (exit 2) is a designed stop, not an error: the run parks the decision, re
 - **ASCII chapter slugs**: chapter files are `<NNN>-<english-slug>.md`; titles stay verbatim. Naming happens inside S3 (the split wipes `chapters/`, so post-hoc renames would be erased). Degradation: invalid name -> one retry with the rejection reason -> mechanical ASCII slug + workitem; a non-ASCII path is never silently accepted.
 - **Retrieval handoff**: when a workdir reaches S5, an optional post-hook refreshes that document's query index (config `retrieval:`; failure warns, never fails the pipeline).
 
+## Sibling analyzed/ Data Planes (M-K1..M-K5)
+
+`analyzed/` also hosts machine-normalized model-knowledge packages that are NOT document workdirs — they carry no `state.yaml` and are never claimed by this pipeline's stages:
+
+| Package | Producer | Pipeline id |
+| --- | --- | --- |
+| `analyzed/erp-orm/`, `analyzed/erp-model/`, `analyzed/erp-runtime/` | `tools/ingest-orm.mjs` / `tools/ingest-model.mjs` / `tools/ingest-runtime.mjs` | — (plain JSON data planes, gitignored) |
+| `analyzed/erp-annotations/` | `tools/ingest-annotations.mjs` (M-K5) | `model-package-v1` (declared in its `manifest.json`) |
+
+Only packages declaring `pipeline: model-package-v1` in `manifest.json` are recognized by the knowledge-query `walkPackages()` retriever (see `docs/architecture/knowledge-query.md` §Model Package Walker). Snapshot copies of delivery conclusions live under `docs/reports/model-knowledge-ingestion/` with `_generatedArtifact` provenance headers.
+
 ## Configuration
 
 `config.default.yaml` ships defaults; user configs deep-merge over it (lists replace wholesale). Batch runs use `config.batch.yaml`-style overrides for per-target classification rulings and split parameters. LLM endpoints come from env vars with `${VAR:-fallback}` syntax.

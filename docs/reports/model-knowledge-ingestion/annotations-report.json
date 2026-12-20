@@ -1,0 +1,122 @@
+{
+  "_generatedArtifact": {
+    "copyOf": "analyzed/erp-annotations/{manifest,annotations,indexes}.json",
+    "note": "committed evidence copy; analyzed/ is a gitignored regenerable data plane. inputMode=fixtures: erp docs/annotations/ seeds are NOT delivered yet (erp plan 2026-12-20-6-wi-f8-ai-annotation-protocol.md still draft); the fixture annotations carry real erp anchors (features registry / orm entity union / fsm state ids / real source files), so all four anchor registries are validated live. No fabricated real-face counts.",
+    "regenerate": "node tools/ingest-annotations.mjs --input /Volumes/data2/app/nop-app-erp --output analyzed/erp-annotations --fixtures",
+    "copiedAt": "2026-12-20",
+    "copiedBy": "f8-executor-kms (M-K5 plan 2026-12-20-2200-1-mk5-annotation-channel-plan.md)"
+  },
+  "manifest": {
+    "anchorRegistries": {
+      "entities": 368,
+      "featureFiles": 19,
+      "featureIds": 26,
+      "fsmModels": 107,
+      "ormModules": 19,
+      "stateIds": 88
+    },
+    "entityAnchorScope": "union of per-module erp-orm JSONs: 481 entity records -> 368 distinct (indexes.json.entityToModule audit subset = 368); full union used, not the subset",
+    "files": [
+      {
+        "file": "docs/annotations/_fixtures.annotations.yaml",
+        "records": 3
+      }
+    ],
+    "input": "/Volumes/data2/app/nop-app-erp",
+    "inputMode": "fixtures",
+    "pendingShare": 0.6667,
+    "pipeline": "model-package-v1",
+    "status": "clean",
+    "tool": {
+      "name": "ingest-annotations",
+      "version": "1.0.0"
+    },
+    "totals": {
+      "danglingFindings": 0,
+      "errorFindings": 0,
+      "records": 3
+    },
+    "ingestedAt": "2026-12-20T13:43:51.738Z"
+  },
+  "recordIds": [
+    {
+      "id": "ANN-FIN-001",
+      "kind": "rationale",
+      "anchors": {
+        "entity": "app.erp.fin.dao.entity.ErpFinVoucher",
+        "featureId": "FIN-VOUCHER-001",
+        "stateId": "DRAFT"
+      },
+      "review": "pending",
+      "dangling": [],
+      "findings": []
+    },
+    {
+      "id": "ANN-SAL-001",
+      "kind": "risk",
+      "anchors": {
+        "entity": "app.erp.sal.dao.entity.ErpSalOrder",
+        "stateId": "SUBMITTED"
+      },
+      "review": "pending",
+      "dangling": [],
+      "findings": []
+    },
+    {
+      "id": "ANN-SAL-002",
+      "kind": "derived",
+      "anchors": {
+        "featureId": "SAL-ORDER-002"
+      },
+      "review": "approved",
+      "dangling": [],
+      "findings": []
+    }
+  ],
+  "indexes": {
+    "kindHistogram": {
+      "derived": 1,
+      "rationale": 1,
+      "risk": 1
+    },
+    "reviewHistogram": {
+      "approved": 1,
+      "pending": 2
+    },
+    "featureIdToIds": {
+      "FIN-VOUCHER-001": [
+        "ANN-FIN-001"
+      ],
+      "SAL-ORDER-002": [
+        "ANN-SAL-002"
+      ]
+    },
+    "entityToIds": {
+      "app.erp.fin.dao.entity.ErpFinVoucher": [
+        "ANN-FIN-001"
+      ],
+      "app.erp.sal.dao.entity.ErpSalOrder": [
+        "ANN-SAL-001"
+      ]
+    },
+    "stateIdToIds": {
+      "DRAFT": [
+        "ANN-FIN-001"
+      ],
+      "SUBMITTED": [
+        "ANN-SAL-001"
+      ]
+    }
+  },
+  "retrievalAcceptance": {
+    "command": "node tools/knowledge-query/index.ts --corpus analyzed --json --allow-no-embeddings",
+    "result": "packages walked=1 indexed=1 failed=0 records=3; indexComplete=true; 3 annotation chunks in FTS5 (kb.sqlite)",
+    "searchEvidence": [
+      "FTS '凭证 OR voucher' -> ANN-FIN-001",
+      "FTS '审批快照' -> ANN-SAL-001 (trigram tokenizer needs >=3 chars)",
+      "keywords filter featureId=FIN-VOUCHER-001 -> ANN-FIN-001",
+      "keywords filter entity app.erp.sal.dao.entity.ErpSalOrder -> ANN-SAL-001",
+      "keywords filter review:approved -> ANN-SAL-002"
+    ]
+  }
+}

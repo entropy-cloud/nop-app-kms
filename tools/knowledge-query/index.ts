@@ -8,10 +8,10 @@
 
 import path from 'node:path';
 import { createHash } from 'node:crypto';
-import { readdir, stat } from 'node:fs/promises';
+import { readFile, readdir, stat } from 'node:fs/promises';
 import { loadConfig, REPO_ROOT, PACKAGE_ROOT, resolvePath, readYamlFile } from './src/config.ts';
 import { parseArgs, isEntrypoint, runMain } from './src/cli.ts';
-import { walkDocs } from './src/walk.ts';
+import { walkDocs, walkPackages, annotationChunk } from './src/walk.ts';
 import { openStore, rebuildAtomically } from './src/store.ts';
 import { chunkDoc } from './src/chunk.ts';
 import { corpusPathFor, loadRegistry } from './src/library.ts';
@@ -121,6 +121,7 @@ export async function main(argv: string[] = process.argv.slice(2)) {
     docsIndexed: 0,
     docsUnchanged: 0,
     docsFailed: 0,
+    packages: { walked: 0, indexed: 0, failed: 0, records: 0, dropped: 0 },
     chunks: { inserted: 0, updated: 0, unchanged: 0, deleted: 0, embedded: 0, poison: 0 },
     stale: [],
     indexComplete: false,
@@ -212,6 +213,57 @@ export async function main(argv: string[] = process.argv.slice(2)) {
         log(`done (tables-only): ${JSON.stringify(summary.chunks)}`);
         if (args.json) process.stdout.write(JSON.stringify(summary, null, 1) + '\n');
         return 0;
+      }
+    }
+
+    // ---- model packages (M-K5): manifest.json + pipeline 'model-package-v1' corpus
+    // entries (e.g. analyzed/erp-annotations). One annotation record = one chunk;
+    // a package whose annotations.json is missing/corrupt counts as failed and makes
+    // the run incomplete (same convention as a failed doc). A --target run names a
+    // document target, so the package sweep is skipped there.
+    if (!onlyTarget) {
+      const seenPackages = new Set<string>();
+      for await (const { dir } of walkPackages(corpus)) {
+        const target = path.relative(corpus, dir);
+        if (seenTargets.has(target)) continue; // never both a doc root and a package root
+        summary.packages.walked += 1;
+        seenPackages.add(target);
+        try {
+          const raw = await readFile(path.join(dir, 'annotations.json'), 'utf8');
+          const parsed = JSON.parse(raw);
+          const records = parsed?.records;
+          if (!Array.isArray(records)) throw new Error('annotations.json has no records[]');
+          const contentVersion = createHash('sha256').update(raw).digest('hex').slice(0, 16);
+          const chunks = records.map((rec: any, i: number) => annotationChunk(rec, i));
+          const up = store.upsertDoc({
+            target,
+            docClass: 'annotation',
+            s5At: null,
+            chunks,
+            contentVersion,
+          });
+          summary.chunks.inserted += up.inserted;
+          summary.chunks.updated += up.updated;
+          summary.chunks.unchanged += up.unchanged;
+          summary.chunks.deleted += up.deleted;
+          summary.packages.records += chunks.length;
+          summary.packages.indexed += 1;
+          if (embedder) {
+            summary.chunks.embedded += await embedPending(store, embedder, target, log);
+          }
+          log(`package ${target}: ${chunks.length} annotation chunk(s), +${up.inserted} ~${up.updated} =${up.unchanged} -${up.deleted}`);
+        } catch (e) {
+          summary.packages.failed += 1;
+          log(`error: package ${target}: ${(e as Error).stack || String(e)}`);
+        }
+      }
+      // stale package targets (package dir vanished or lost its manifest) drop like docs do
+      for (const d of store.listDocs()) {
+        if (d.class === 'annotation' && !seenPackages.has(d.target)) {
+          store.dropDoc(d.target);
+          summary.packages.dropped += 1;
+          log(`package ${d.target}: dropped (no longer a model-package-v1 corpus entry)`);
+        }
       }
     }
 
@@ -429,8 +481,8 @@ export async function main(argv: string[] = process.argv.slice(2)) {
       );
     } else {
       summary.indexComplete = embedder
-        ? pending === 0 && vectorTotal === chunkTotal && summary.docsFailed === 0
-        : summary.docsFailed === 0 && (!probeFailed || !!args['allow-no-embeddings']);
+        ? pending === 0 && vectorTotal === chunkTotal && summary.docsFailed === 0 && summary.packages.failed === 0
+        : summary.docsFailed === 0 && summary.packages.failed === 0 && (!probeFailed || !!args['allow-no-embeddings']);
     }
     summary.chunks.poison = pending;
     summary.coverage = { chunks: chunkTotal, vectors: vectorTotal, pending };
@@ -501,6 +553,7 @@ export async function main(argv: string[] = process.argv.slice(2)) {
   summary.indexPath = dbPath;
   log(
     `done: docs walked=${summary.docsWalked} indexed=${summary.docsIndexed} unchanged=${summary.docsUnchanged} failed=${summary.docsFailed}; ` +
+      `packages walked=${summary.packages.walked} indexed=${summary.packages.indexed} failed=${summary.packages.failed} records=${summary.packages.records} dropped=${summary.packages.dropped}; ` +
       `chunks ${JSON.stringify(summary.chunks)}; complete=${summary.indexComplete}` +
       (summary.coverage
         ? ` (vectors ${summary.coverage.vectors}/${summary.coverage.chunks}, pending ${summary.coverage.pending})`

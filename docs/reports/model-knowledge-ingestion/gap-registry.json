@@ -1,7 +1,7 @@
 {
   "_generatedArtifact": {
     "copyOf": "analyzed/erp-orm/gap-registry.json",
-    "note": "committed evidence copy; analyzed/ is a gitignored regenerable data plane. GAP-model-package-retrieval is a delivery-layer entry added by f6-executor (M-K3+M-K4 plan) — it lives in this committed copy; regenerating analyzed/erp-orm/gap-registry.json from ingest-orm.mjs will not include it.",
+    "note": "committed evidence copy; analyzed/ is a gitignored regenerable data plane. GAP-model-package-retrieval is a delivery-layer entry added by f6-executor (M-K3+M-K4 plan) — it lives in this committed copy; regenerating analyzed/erp-orm/gap-registry.json from ingest-orm.mjs will not include it. GAP-model-package-retrieval split into resolved-for-annotations + residual GAP-model-package-retrieval-orm by f8-executor-kms (M-K5, 2026-12-20); the annotation face is closed, the orm/model retrieval face stays open.",
     "regenerate": "node tools/ingest-orm.mjs --input /Volumes/data2/app/nop-app-erp --output analyzed/erp-orm",
     "copiedAt": "2026-12-20",
     "copiedBy": "f5-auditor (closure audit #audit-f5-closure-1-b7729b75)"
@@ -16,8 +16,8 @@
       "id": "GAP-model-package-retrieval",
       "dimension": "retrieval",
       "knownAxis": false,
-      "description": "knowledge-query (tools/knowledge-query/src/walk.ts) indexes only analyzed-pipeline-v1 state.yaml S5-done docs; the model knowledge packages analyzed/erp-model/ and analyzed/erp-orm/ are not retrievable through knowledge-query. Adjudicated in plan 2026-12-20-2100-mk3-mk4: report snapshots enter git (greppable in-repo), retrieval wiring is deferred, not faked.",
-      "reopeningEvent": "M-K5 AI-annotation channel, or a knowledge-query corpus-extension plan that indexes analyzed/ model packages",
+      "description": "RESOLVED-FOR-ANNOTATIONS (split 2026-12-20 by M-K5, plan docs/plans/model-knowledge-ingestion/2026-12-20-2200-1-mk5-annotation-channel-plan.md): knowledge-query now indexes model-package-v1 packages via walkPackages() (tools/knowledge-query/src/walk.ts) with dual-walker confluence in index.ts; the annotation package analyzed/erp-annotations/ (tools/ingest-annotations.mjs) is retrievable and acceptance-verified. RESIDUAL retrieval face for analyzed/erp-model/ and analyzed/erp-orm/ moved to GAP-model-package-retrieval-orm.",
+      "reopeningEvent": "N/A for the annotation face (resolved). The orm/model face reopened as GAP-model-package-retrieval-orm.",
       "ormBacklinks": [
         {
           "file": "analyzed/erp-model/indexes.json"
@@ -31,7 +31,9 @@
         {
           "file": "docs/reports/model-knowledge-ingestion/consistency-report.json"
         }
-      ]
+      ],
+      "status": "resolved-for-annotations",
+      "resolvedBy": "M-K5 (plan 2026-12-20-2200-1-mk5-annotation-channel-plan.md)"
     },
     {
       "id": "GAP-retrieval",
@@ -1540,6 +1542,27 @@
           "entity": "app.erp.sal.dao.entity.ErpSalReturn",
           "field": "approveStatus",
           "dict": "wf/approve-status"
+        }
+      ]
+    },
+    {
+      "id": "GAP-model-package-retrieval-orm",
+      "dimension": "retrieval",
+      "knownAxis": false,
+      "description": "Residual of the M-K3/M-K4 GAP-model-package-retrieval split (M-K5, 2026-12-20): the walker (walkPackages, model-package-v1) is delivered, but analyzed/erp-model/ and analyzed/erp-orm/ carry no model-package-v1 manifest, so the model/orm packages themselves are still not retrievable through knowledge-query. Honest residual — not silently closed with the annotation face.",
+      "reopeningEvent": "A corpus-extension slice that upgrades both packages with model-package-v1 manifests + retrieval acceptance (per-record chunks like erp-annotations).",
+      "ormBacklinks": [
+        {
+          "file": "analyzed/erp-model/manifest.json"
+        },
+        {
+          "file": "analyzed/erp-orm/manifest.json"
+        },
+        {
+          "file": "tools/knowledge-query/src/walk.ts"
+        },
+        {
+          "file": "docs/plans/model-knowledge-ingestion/2026-12-20-2200-1-mk5-annotation-channel-plan.md"
         }
       ]
     }
