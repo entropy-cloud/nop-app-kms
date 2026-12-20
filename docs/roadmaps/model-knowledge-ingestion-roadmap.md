@@ -1,6 +1,6 @@
 # Roadmap：结构化模型知识摄取（ORM / xmeta / view / API）
 
-> **Status**: active
+> **Status**: done（6/6 work items 交付：M-K1..K5 由 main 侧实现承载，M-K6 由适配移植 b24ba719 承载；收敛裁决见 `docs/analysis/2026-12-20-model-knowledge-ingestion-convergence.md`）
 > **背景**：nop-app-erp `docs/roadmaps/feature-traceability-model-governance-roadmap.md` WI-F5/WI-F6 的 KMS 侧承接。
 > 本仓现有 ingest-pipeline 面向文档（书籍手册）；本 roadmap 将摄取面扩展到 **Nop 结构化模型工件**。
 > **归属**：本 roadmap 是 `nop-platform-knowledge-governance-roadmap.md` M2（nop 平台专门化）下聚焦**结构化模型工件**（ORM/xmeta/view/API）的细化，知识对象模型与生命周期治理沿用 umbrella 的 M1 产物，不重复建面。
