@@ -16,6 +16,7 @@ Related: `docs/design/library-registry-and-access-design.md`,
 非目标：
 
 - 不在 KMS 内实现代码解析/索引——代码图权威在 nop-code 的 deep-analysis 服务（`nop-entropy/ai-dev/design/nop-deep-analysis/deep-nop-analysis-design.md`，时序与交付权威见其 roadmap `nop-entropy/ai-dev/backlog/deep-analysis-roadmap.md`），KMS 只做锚点引用。<!-- doc-ref: external reason="both paths live in the external nop-entropy / nop-code repositories, not in this checkout" -->
+  - 范围裁定（WI1，人工裁决）：该非目标约束 KMS 知识服务——nop-code 已提供的代码解析/索引/代码图能力，知识服务一律经锚点引用复用，不重复建设；本仓 `tools/` 下的独立离线证明工具链对声明式 DSL 模型（xdef / xdsl / xml）的轻量解析不属于知识服务，不在本非目标约束内，但不得重建 nop-code 的代码图能力（见 `docs/design/fsm-proof-toolchain.md` §2）。
 - 不新建独立存储引擎；复用内容寻址 blob + SQLite 索引，通过存储 seam（WI14）保留迁移余地。
 
 ## 2. 知识对象模型

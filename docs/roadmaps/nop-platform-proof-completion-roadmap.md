@@ -14,8 +14,8 @@ audit-rounds: 0
 
 ### M0 — 裁决与前置（决定后续全部排序）
 
-- [ ] WI1 裁决：治理设计非目标"不在 KMS 内实现代码解析/索引"的范围——仅约束知识服务，还是约束全仓（两案并列；结论回写 `docs/design/nop-platform-knowledge-governance-design.md` 修订说明与 `docs/design/fsm-proof-toolchain.md` §2；deps: 无；**ask-first**）
-- [ ] WI2 裁决：nop-app-erp `entity-state-machine-bean.md` §4 M5.2——统一遍历工具（守卫穷举候选形态）按实际误报放行（erp 侧人工裁决，本 WI 只登记结论与指针；deps: 无；**ask-first**）
+- [x] WI1 裁决：治理设计非目标"不在 KMS 内实现代码解析/索引"的范围——仅约束知识服务，还是约束全仓（两案并列；结论回写 `docs/design/nop-platform-knowledge-governance-design.md` 修订说明与 `docs/design/fsm-proof-toolchain.md` §2；deps: 无；**ask-first**）——已裁决：仅约束知识服务，nop-code 能力一律锚点复用；见设计权威 §2 与 2026-12-20 日志。
+- [x] WI2 裁决：nop-app-erp `entity-state-machine-bean.md` §4 M5.2——统一遍历工具（守卫穷举候选形态）按实际误报放行（erp 侧人工裁决，本 WI 只登记结论与指针；deps: 无；**ask-first**）——已接受并登记于设计权威 §11 与 2026-12-20 日志。
 
 ### M1 — 能跑且不假绿（小改动，先行）
 
@@ -54,7 +54,7 @@ audit-rounds: 0
 ### M8 — 平台侧（nop-entropy，Protected Area plan-first）与未决点
 
 - [ ] WI16 xdef 增强：`<var>` 有限值集声明（WI9 extended 层可判定的前提，现 `type="generic-type"` 无法表达）；`<invariant>` 登记面（或等价 sidecar 约定）；`after` 语义定义（实现归 fsm 运行时配套，另行立项）；`ignoreUnknownTransition` 语义（吞没 vs 异常）写入检查器文档（deps: 无；Owner: nop-entropy `state-machine.xdef`；**plan-first**）
-- [ ] WI17 裁决：`.fsm.xml → TLA+` 翻译器的归属与排期（entropy 日志列为后续工具项，当前人工对照；TLC 试点与 `fsm-check` 互证已全绿，本 WI 只补自动化通道的决定）（**ask-first**）
+- [ ] WI17 裁决：`.fsm.xml → TLA+` 翻译器的归属与排期（entropy 日志列为后续工具项，当前人工对照；TLC 试点与 `fsm-check` 互证已全绿，本 WI 只补自动化通道的决定）（**ask-first**）——方向已定（2026-12-20）：先盘点自有工具链不可判定/不可高效判定的义务清单，再据清单决定归属；归属决定仍待人工确认。
 
 ## Framework / Platform Reuse
 
