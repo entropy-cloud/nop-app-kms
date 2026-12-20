@@ -29,6 +29,8 @@ import { exhaustiveGraphChecks } from './graph-proofs.mjs';
 import { parseXmlLoose } from './xml-loose.mjs';
 import { loadXdsl } from './xdsl-loader.mjs';
 import { buildReport, renderReport } from './fsm-lib/report.mjs';
+import { normalizeModel } from './fsm-lib/semantics.mjs';
+import { extendedChecks } from './fsm-lib/evaluator.mjs';
 
 const BUILTIN_SCOPE_VARS = new Set(['ctx', 'this', 'entity', 'msg', 'err']);
 const WHITELIST_METHODS = new Set([
@@ -110,7 +112,6 @@ export function verifyModel(data, modelName, opts = {}) {
 
   const states = data.state ?? {};
   const stateIds = new Set(Object.keys(states));
-  const initial = data.initial;
   const scopeVars = new Set(['ctx', 'this', 'entity', 'msg', 'err']);
   const rawVars = data.var ?? data.vars ?? {};
   if (Array.isArray(rawVars)) rawVars.forEach((v) => scopeVars.add(v.name));
@@ -169,26 +170,24 @@ export function verifyModel(data, modelName, opts = {}) {
     });
   }
 
-  const finals = [...stateIds].filter((s) => states[s].final === true);
-  const edges = [];
-  for (const [sid, st] of Object.entries(states)) {
-    for (const t of Object.values(st.transition ?? {})) {
-      edges.push({ from: sid, id: t.id, event: t.event, target: t.target });
-    }
-  }
+  // ---- 建图改接 normalizeModel（WI9）：P1–P5 输入经 §4 归一化，嵌套复合迁移不遗漏 ----
+  const model = normalizeModel(data);
+  const graph = buildControlGraph(model, data.initial);
   // ---- 结构性质（P 组，穷举）——委托通用 graph-proofs 显式四态判定 ----
   const graphJudgments = exhaustiveGraphChecks({
     id: modelName,
-    states: stateIds,
-    initial,
-    finals: new Set(finals),
-    edges: edges.map((e) => ({ ...e, id: e.id })),
-    hasGuard: (e) => {
-      const st = states[e.from];
-      const t = Object.values(st?.transition ?? {}).find((x) => x.id === e.id);
-      return !!(t && t.when !== undefined);
-    },
+    states: graph.states,
+    initial: graph.initial,
+    finals: graph.finals,
+    edges: graph.edges,
+    hasGuard: (e) => e.when !== undefined,
   });
+  // ---- extended 判定（--extended 旗标启用；§6 收窄版：显式 boolean 域 only）----
+  if (opts.extended) {
+    const ext = extendedChecks(model, data);
+    for (const c of ext.checks) pushCheck(c);
+    warns.push(...ext.warns);
+  }
   // 模型带 `<!-- final: inferred -->` 注释（extractor 对推断 final 打标）时：
   // P2/P3/P4 的 PASS 改标 VACUOUS-BY-CONSTRUCTION(inferred-final)（approx=under）。
   // 真实 FAIL 保持 FAIL——基线判定是真实结构结论，不因四态化消失（WI4 计划钉死）。
@@ -213,8 +212,46 @@ export function verifyModel(data, modelName, opts = {}) {
     warns,
     structural,
     checks: reportChecks,
-    stats: { states: stateIds.size, transitions: edges.length },
+    stats: { states: stateIds.size, transitions: graph.edges.length },
   };
+}
+
+/**
+ * buildControlGraph(model, rootInitial) — normalizeModel 产物 → graph-proofs 输入图。
+ * - 状态集 = 非"带 initial 的复合状态"的 fullStateId（该类复合状态运行时沿 initial
+ *   下降、不驻留，§4 事实 7；其上声明的事件迁移运行时不可见，不入图）。
+ * - 边 = normalizeModel kind='sibling' 的事件驱动边；onDone/onError 是完成/异常通道、
+ *   dead 是复合迁移不可见（§4 事实 3，已由 normalizeModel findings 登记），均不入 control 图。
+ * - target 在发起方父容器内解析（§4 事实 4），命中复合状态沿 initial 下降到驻留态。
+ * - 解析失败的 target 原样保留（C0b 判 FAIL，与既有口径一致）。
+ */
+function buildControlGraph(model, rootInitial) {
+  const resting = (s) => !(s.isComposite && s.initial != null);
+  const resolveIn = (containerKey, id) => model.states.find(
+    (s) => s.parentFullStateId === containerKey && s.id === String(id),
+  ) ?? null;
+  const descend = (s, depth = 0) => {
+    if (depth > 64 || !s.isComposite || s.initial == null) return s;
+    const sub = resolveIn(s.fullStateId, s.initial);
+    return sub ? descend(sub, depth + 1) : s;
+  };
+  const states = new Set(model.states.filter(resting).map((s) => s.fullStateId));
+  const rootEntry = resolveIn(null, rootInitial);
+  const initial = rootEntry ? descend(rootEntry).fullStateId : String(rootInitial ?? '');
+  const finals = new Set(model.states.filter((s) => s.isLeaf && s.final).map((s) => s.fullStateId));
+  const edges = [];
+  for (const e of model.edges) {
+    if (e.kind !== 'sibling') continue;
+    const fromState = model.byId.get(e.from);
+    if (!fromState || !resting(fromState)) continue;
+    let target = e.target;
+    if (target != null) {
+      const t0 = resolveIn(e.container, target);
+      if (t0) target = descend(t0).fullStateId;
+    }
+    edges.push({ from: e.from, id: e.id, event: e.event, target, when: e.when });
+  }
+  return { states, initial, finals, edges };
 }
 
 // ---------------- CLI ----------------
@@ -229,14 +266,19 @@ const __is_main = (() => {
 })();
 if (__is_main) {
   const args = process.argv.slice(2);
-  if (args.length < 2 && !args.includes('--methods')) {
-    console.error('用法: node fsm-check.mjs [--methods <file>] <xdef-file> <model.fsm.xml> [...]');
+  if (args.length < 2 && !args.includes('--methods') && !args.includes('--extended')) {
+    console.error('用法: node fsm-check.mjs [--methods <file>] [--extended] <xdef-file> <model.fsm.xml> [...]');
     process.exit(2);
   }
   // --methods <file>：方法白名单外置（一行一个方法名，空行与 # 注释忽略）
   let methodWhitelist = null;
+  let extended = false;
   const rest = [];
   for (let i = 0; i < args.length; i++) {
+    if (args[i] === '--extended') {
+      extended = true;
+      continue;
+    }
     if (args[i] === '--methods') {
       const file = args[i + 1];
       if (!file) {
@@ -259,7 +301,7 @@ if (__is_main) {
     }
   }
   if (rest.length < 2) {
-    console.error('用法: node fsm-check.mjs [--methods <file>] <xdef-file> <model.fsm.xml> [...]');
+    console.error('用法: node fsm-check.mjs [--methods <file>] [--extended] <xdef-file> <model.fsm.xml> [...]');
     process.exit(2);
   }
   const xdef = await readFile(rest[0], 'utf8');
@@ -284,7 +326,7 @@ if (__is_main) {
       continue;
     }
     const inferredFinal = xml.includes('<!-- final: inferred -->');
-    const { warns, checks, stats } = verifyModel(data, modelFile, { methodWhitelist, inferredFinal });
+    const { warns, checks, stats } = verifyModel(data, modelFile, { methodWhitelist, inferredFinal, extended });
     const report = buildReport({ domain: 'fsm-check', models: [{ model: modelFile, checks }] });
     modelReports.push({ report, warns });
     totalFailed += report.summary.fail;

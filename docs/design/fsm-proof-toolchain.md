@@ -31,6 +31,8 @@
 | `report.mjs` | 判定报告 schema v2（第 8 节）与四态汇总 |
 | 既有入口 | `fsm-check.mjs` / `task-check.mjs` / `wf-check.mjs` 消费上述模块；`graph-proofs.mjs` 只承担 control 层图性质 |
 
+现行口径（WI9 落地）：`evaluator.mjs` 提供 `xlangEq` / `evalExpr` / `evalBool`（§5(2) 语义表逐行通过；§5(2) 整数溢出行按 §6 open 登记以"已知偏差"显式标注）与 `NondomainError`（守卫位置方法调用与不可解析标识符/成员 → nondomain，§6 方向 (a)）；domain-resolver（`resolveDomains`）按 §6 契约仅识别显式 boolean 声明域；extended 判定面（`extendedChecks`，E1 守卫完全 / E2 死迁移 / E3 首匹配遮蔽 / E4 may-reachable(over) / E5 终态吸收含开边）由 `fsm-check --extended` 接线消费，`unprovable` 分型按 §8 映射 NOT-APPLICABLE。`fsm-check` 的 P1–P5 输入图改接 `normalizeModel`（嵌套复合迁移不遗漏；带 `initial` 的复合状态运行时沿 initial 下降不驻留——不入图、其迁移不可见；`onDone`/`onError`/`dead` 不入 control 图，分别属完成/异常通道与复合迁移不可见 finding 面）。
+
 现行口径（WI4 之前的行为基线）：五检查器（`fsm-check` / `task-check` / `wf-check` / `xdsl-loader` / `xml-loose`）主入口判定统一为 `process.argv[1]` 经 `realpathSync` 后与 `import.meta.url` 比较，符号链接/相对路径调用行为不变；`fsm-check` 的方法白名单为调用方配置（`--methods <file>`，经 `verifyModel(data, name, { methodWhitelist })`），未配置时非白名单方法降为 WARN（不进入失败计数与退出码），配置后保持 FAIL。工程接线位置：上述检查器的自包含自检以 `npm run check:proofs` 为统一入口（仓库根 `package.json`），并接入 `.githooks/pre-commit` 的 `[pre-commit][proofs]` 段与 `.github/workflows/proof-checks.yml`（Node 25）；跨仓对账为本地命令 `npm run check:proofs:erp`，不进 hook/CI。
 
 现行口径（WI7 落地）：`semantics.mjs` 为行为接口库（不是判定器，不产出 verdict 四态），三个入口与封闭集如下，实现与测试共用：
@@ -104,9 +106,15 @@ Java 侧 harness 的归属与依赖登记见 roadmap WI8 / WI12；kms 侧只登�
 ## 6. 求值与判定分层
 
 - **control 层**：`graph-proofs.mjs` 五个图性质（可达、无死锁（无汇）、终态封闭、可终结、迁移 id 唯一），对**给定图**精确；图构造必须经第 4 节归一化，否则无方向保证（嵌套迁移不进图时"不可达"不可信）。
-- **extended 层**：变量均为有限域（boolean / 枚举 / 显式值集）时，施加守卫完全（析取永真或显式拒绝；**含死迁移与首匹配遮蔽**两种 finding）、终态吸收（对全部边含开边）、may-reachable；判定方式为有限域显式枚举，此时对相同性质与显式状态判定一致。
+- **control 层 P1 may-reachable 口径（钉死）**：图中存在带守卫边时，守卫真值不可静态判定——可达性 PASS/FAIL 统一标 `approx=over`（may-reachable：PASS 只保证"域内任意值下可能可达"，FAIL witness 同样只是 candidate-counterexample）。witness 文本与 approx 一致化：凡 witness 声明"守卫按域内任意值处理"，approx 必须为 over，不得标 exact；图中无守卫边时 P1 仍为 exact。
+- **extended 层**：变量均为有限域（boolean / 枚举 / 显式值集）时，施加守卫完全（析取永真或显式拒绝；**含死迁移与首匹配遮蔽**两种 finding）、终态吸收（对全部边含开边）、may-reachable（approx=over：守卫在显式域上枚举，结论仍是"域内存在使迁移可走的环境值"方向的过近似）；判定方式为有限域显式枚举，此时对相同性质与显式状态判定一致。
+- **domain-resolver 契约（钉死）**：WI16 交付前仅接受 var 声明中**显式 `boolean` 域**（`boolean` / `java.lang.Boolean`）；守卫字面量反推域不权威，禁用；枚举字面域插槽留 WI16 xdef 有限值集声明。非显式 boolean 域的 var 一律 `nondomain:<var>`。域积上限：枚举环境数超过工具上限（1024）时 `unprovable(domain-too-large)`，不截断枚举。
+- **守卫位置白名单方法近似方向（钉死）**：守卫（when）中的方法调用返回值未知 → 该守卫 `nondomain`（保守方向 (a)：不可判定即不判定，不冒充 PASS）。(b) 方向（白名单方法布尔域变量化近似）不做，留 WI8 差分背书后的后续裁决。
+- **EQ-05 open 登记**：§5(2) 整数溢出行的回绕位宽为 open——求值器按 JS Number 语义实现（无固定位宽回绕），wrap 模拟待 WI8 差分确认位宽后补；差分结论回填前，求值器对该行按"已登记 open 的已知偏差"显式标注，不伪装通过。
 - **其余**：`unprovable(nondomain:<var>)` 等封闭分型，不冒充 PASS。量恒等式 / 线性不变量证书、时序与活性义务、多实体与编排健全性属后续扩展面，登记于 roadmap，不在本轮封闭集内。
+- **unprovable 分型映射（§8 同步）**：extended 层的 `unprovable(nondomain:<var>)` 与 `unprovable(domain-too-large)` 在判定报告中输出为 `NOT-APPLICABLE(reason)`（reason = `nondomain:<var>` / `domain-too-large`），不计入 pass，不冒充可判定。
 - **公开声明口径**（对三处旧表述的替代）："control 层五图性质，对图精确；extended 层在变量均为有限域时与显式状态判定一致；其余 unprovable。"不出现无限定的"与 TLC 等价（完备判定）"。
+- **现行落地（WI9，收窄版）**：extended 判定随 `fsm-check --extended` 落地（E1–E5，判定单位 = (叶子状态, 事件等价类) 域积枚举；恒假守卫死迁移与首匹配遮蔽两种 finding 补 control P5"同组全无守卫"判定的漏检面）；显式 `ignoreUnknownTransition` 吞没时 E1 记 `NOT-APPLICABLE(guard-completeness-swallowed)` 不冒充完全、E2 死迁移降级 WARN；变异类判据见 `tools/tests/extended.test.mjs`（§9.2）。
 
 ## 7. 普查账本（`census.mjs` 输出，封闭键）
 
@@ -144,6 +152,7 @@ witness:              仅 FAIL 且 polarity=reach 时为 candidate-counterexampl
 - **非空性**：判定对象为空（如守恒矩阵全零、无终态）时 `VACUOUS-BY-CONSTRUCTION` 或 `NOT-APPLICABLE`，不记 PASS。
 - **零输出即失败**：被检模型数为 0 时退出码非 0。
 - 与旧 PASS/FAIL 文本输出的映射：`PASS→PASS`、`FAIL→FAIL`、`not-applicable→NOT-APPLICABLE`、结构推断属性依赖的检查→`VACUOUS-BY-CONSTRUCTION`。
+- **unprovable 分型映射（WI9）**：`unprovable(nondomain:<var>)` / `unprovable(domain-too-large)` → `NOT-APPLICABLE(reason)`（reason 取分型本体），不计入 pass。
 - **现行口径（WI4 落地）**：check-report-v1 已随 `fsm-check` 落地（`tools/fsm-lib/report.mjs` 承担封闭键校验、summary 恒等式与文本渲染），`graph-proofs` 五图性质输出显式四态判定；机械抽取模型的推断 final 以生成文件头部 `<!-- final: inferred -->` XML 注释为约定（xml-loose 保留注释、装载忽略），检查器对带该标记的模型把依赖推断 final 的 P2/P3/P4 PASS 改标 `VACUOUS-BY-CONSTRUCTION(inferred-final)`（approx=under），真实 FAIL 不因四态化消失。
 
 ## 9. 纪律（跨工作项）

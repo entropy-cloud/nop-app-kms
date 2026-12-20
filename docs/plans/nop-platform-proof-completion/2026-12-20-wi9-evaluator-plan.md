@@ -57,43 +57,68 @@ verify: [evaluator-test, extended-test, failset-eq, regression-cli, report-test,
 
 Targets: `docs/design/fsm-proof-toolchain.md`
 
-- [ ] (Fix) §6：may-reachable approx=over；control P1 守卫盲区 witness/approx 一致化；白名单方法 nondomain 方向钉死；domain-resolver 契约（显式 boolean only、WI16 插槽）；EQ-05 open 登记（指称用"§5(2) 整数溢出行"等描述性方式,**不重复字面行 id XLANG-EQ-05**,避免触发 WI8 fixture 逐 id 恰好一次守卫）;unprovable→NOT-APPLICABLE 映射（§8 同步一行）。
-- [ ] Exit: `doc-refs`、`doc-timeliness` 过;`node --test tools/tests/xlang-semantics-table.test.mjs` 过（WI8 守卫不红的门）。
+- [x] (Fix) §6：may-reachable approx=over；control P1 守卫盲区 witness/approx 一致化；白名单方法 nondomain 方向钉死；domain-resolver 契约（显式 boolean only、WI16 插槽）；EQ-05 open 登记（指称用"§5(2) 整数溢出行"等描述性方式,**不重复字面行 id XLANG-EQ-05**,避免触发 WI8 fixture 逐 id 恰好一次守卫）;unprovable→NOT-APPLICABLE 映射（§8 同步一行）。
+- [x] Exit: `doc-refs`、`doc-timeliness` 过;`node --test tools/tests/xlang-semantics-table.test.mjs` 过（WI8 守卫不红的门）。
 
 ## Phase 2 — evaluator.mjs 与 XLANG 表通过
 
 Targets: `tools/fsm-lib/evaluator.mjs`(new), `tools/tests/evaluator.test.mjs`(new)
 
-- [ ] (Add) evaluator：AST 解释执行（封闭节点集 switch）、xlangEq、短路返回操作数值、EQ-04 精确除、EQ-05 按 JS Number（open 登记,不实现回绕）;白名单方法调用 → 抛 `NondomainError(method)`。注意:EQ-02 的 `1L` 后缀与 `BigDecimal(...)` 超出现解析器词法——该行在 evaluator.test 按**值/AST 层**断言(直接构造 AST 或以等价数值表达式),不改 xlang-expr-parser;EQ-05 行的断言形态 = "已登记 open 的已知偏差"显式标注(标记 skip + 引用 §6 open 登记),不伪装通过钉死行。
-- [ ] (Proof) evaluator.test：XLANG-EQ-01…07 逐行断言（复用/引用 WI8 fixture 行 id;EQ-02/EQ-05 按上述形态）+ 子集单元 + NondomainError。
-- [ ] Exit: `evaluator-test` 全过。
+- [x] (Add) evaluator：AST 解释执行（封闭节点集 switch）、xlangEq、短路返回操作数值、EQ-04 精确除、EQ-05 按 JS Number（open 登记,不实现回绕）;白名单方法调用 → 抛 `NondomainError(method)`。注意:EQ-02 的 `1L` 后缀与 `BigDecimal(...)` 超出现解析器词法——该行在 evaluator.test 按**值/AST 层**断言(直接构造 AST 或以等价数值表达式),不改 xlang-expr-parser;EQ-05 行的断言形态 = "已登记 open 的已知偏差"显式标注(标记 skip + 引用 §6 open 登记),不伪装通过钉死行。
+- [x] (Proof) evaluator.test：XLANG-EQ-01…07 逐行断言（复用/引用 WI8 fixture 行 id;EQ-02/EQ-05 按上述形态）+ 子集单元 + NondomainError。
+- [x] Exit: `evaluator-test` 全过。
 
 ## Phase 3 — fsm-check 建图改接 + extended 判定
 
 Targets: `tools/fsm-check.mjs`, `tools/fsm-lib/evaluator.mjs`, `tools/tests/extended.test.mjs`(new), `tools/tests/checker-cli.test.mjs`(扩展)
 
-- [ ] (Fix) fsm-check 建图改接 `semantics.normalizeModel`（P1–P5 输入经归一化；erp 语料输出零变化由 failset-eq 背书；checker-cli 增嵌套 fixture 用例）。
-- [ ] (Add) extended 判定（`--extended`）：domain-resolver（显式 boolean only）+ 域积枚举 + dead-transition/shadowed-transition/守卫完全(析取恒真或吞没 WARN)/may-reachable(over)/终态吸收含开边 + unprovable→NOT-APPLICABLE 分型。
-- [ ] (Proof) extended.test 变异类五组 + 域积上限；checker-cli 嵌套建图用例。
-- [ ] Exit: `extended-test`、`failset-eq`（=基线 6 条）、`regression-cli`、`report-test` 全过；_tmp 试点冒烟（env 门）登记嵌套输出修正。
+- [x] (Fix) fsm-check 建图改接 `semantics.normalizeModel`（P1–P5 输入经归一化；erp 语料输出零变化由 failset-eq 背书；checker-cli 增嵌套 fixture 用例）。
+- [x] (Add) extended 判定（`--extended`）：domain-resolver（显式 boolean only）+ 域积枚举 + dead-transition/shadowed-transition/守卫完全(析取恒真或吞没 WARN)/may-reachable(over)/终态吸收含开边 + unprovable→NOT-APPLICABLE 分型。
+- [x] (Proof) extended.test 变异类五组 + 域积上限；checker-cli 嵌套建图用例。
+- [x] Exit: `extended-test`、`failset-eq`（=基线 6 条）、`regression-cli`、`report-test` 全过；_tmp 试点冒烟（env 门）登记嵌套输出修正。
 
 ## Phase 4 — 文档收口
 
 Targets: `docs/design/fsm-proof-toolchain.md`, `docs/logs/2026/12-20.md`
 
-- [ ] (Add) 设计权威 §3 evaluator.mjs 行补实现状态句；§6 声明口径按新能力更新（extended 收窄版已落地）。
-- [ ] (Add) 日志 WI9 条目（实现面、变异类结果、erp 回归零变化证据、试点嵌套修正、EQ-05 open）。
-- [ ] Exit: `doc-refs`、`doc-timeliness` 过。
+- [x] (Add) 设计权威 §3 evaluator.mjs 行补实现状态句；§6 声明口径按新能力更新（extended 收窄版已落地）。
+- [x] (Add) 日志 WI9 条目（实现面、变异类结果、erp 回归零变化证据、试点嵌套修正、EQ-05 open）。
+- [x] Exit: `doc-refs`、`doc-timeliness` 过。
 
 ## Execution
 
-（待协调者填写）
+- Executor: wi9-executor
+- 执行说明：独立执行者会话，2026-12-20，worktree nop-app-kms-nop-platform-proof-completion，未 commit。
 
 ## Verification
 
-（待执行后填写）
+实跑（2026-12-20，worktree nop-app-kms-nop-platform-proof-completion，全部退出码 0；命令与计划 Verification Commands 一致）：
+
+- `evaluator-test`：`node --test tools/tests/evaluator.test.mjs` — 12 用例（11 pass + 1 显式 skip）：§5(2) 语义表逐行（EQ-01/03/04/06/07 表达式直断言；EQ-02 按值/AST 层断言，不改解析器；EQ-05 显式 skip + 引用 §6 open 登记）+ 求值子集单元 + NondomainError（白名单与否一致 nondomain）。
+- `extended-test`：`node --test tools/tests/extended.test.mjs` — 18 用例全过；六组变异类判据=输出可区分：M1 恒假守卫→E2 dead-transition FAIL / 恒真变异→PASS、M2 永真遮蔽→E3 FAIL(witness=env) / 互斥变异→PASS、M3 nondomain→E 组全 NOT-APPLICABLE(nondomain:<var>) 不计 applicable、M4 boolean 域析取恒真 PASS 边界对（互补 PASS ↔ 缺一侧 FAIL）、M5 通配迁移反例（恒假守卫组 + 通配 → PASS）、M6 域积超限（11 变量 → domain-too-large；10 变量=1024 边界不触）+ E4 may-reachable(over) / E5 终态吸收含开边 + domain-resolver 单元。
+- `failset-eq`：`node tools/tests/failset-equality.mjs` — exit 0，models=107，erp/kms FAIL 集一致且=基线 6 条（3×P4+3×P5）；建图改接后 erp 语料零漂移。
+- `regression-cli`：`node --test tools/tests/checker-cli.test.mjs` — 10 用例全过（既有 8 + 新增嵌套 fixture P1/P2 无假 FAIL + `--extended` E 组接线/nondomain 分型）。
+- `report-test`：`node --test tools/tests/report-schema.test.mjs` — exit 0（NOT-APPLICABLE 分型映射未破坏 §8 恒等式，extended.test 内另有 applicable=0 断言）。
+- `doc-refs` / `doc-timeliness`：exit 0。WI8 守卫门 `node --test tools/tests/xlang-semantics-table.test.mjs` exit 0（Phase 1 修订后实跑）。
+- 附带实跑防回归：semantics-test / census-test / plan-status-test / `npm run check:proofs` 全 exit 0（P1 approx=over 一致化与建图改接未破坏既有面）。
+- 试点冒烟（env 门，不进门）：`creditcard-lifecycle.validated.fsm.xml` 改接前后对照——P2 deadlocked [rejected,issued]→[rejected]、P4 trapped [rejected,issued]→[rejected]（issued 假 FAIL 消失）；P1 unreachable 7 个不变（逐边复核为试点模型真实结构结论：无进入 active 的激活路径）；`--extended`：E1–E5 全 `NOT-APPLICABLE(nondomain:account)`（预期形态，WI11 输入）。明细见 `docs/logs/2026/12-20.md` WI9 条目。
+
+偏差说明：无口径偏差。实现细节两处补充登记——① E 组判定单位为 (叶子状态, 事件等价类)，未守卫迁移进入 records 使无 `when` 模型的守卫完全平凡成立记 PASS（checker-cli 嵌套 fixture 断言面）；② control 图排除 onDone/onError/dead 边与带 initial 的复合状态节点（口径句已入设计权威 §3）。
+
+- payload 32f3a69e523105e63130f673b19837cc91982e4f7231687e9d58ab5868288053 base=7a0fe641dd83dc113a89b304fdfc3e07ad5cec7e paths=["docs/design/fsm-proof-toolchain.md","docs/logs/2026/12-20.md","docs/plans/nop-platform-proof-completion/2026-12-20-wi9-evaluator-plan.md","docs/roadmaps/nop-platform-proof-completion-roadmap.md","tools/fsm-check.mjs","tools/fsm-lib/evaluator.mjs","tools/graph-proofs.mjs","tools/tests/checker-cli.test.mjs","tools/tests/evaluator.test.mjs","tools/tests/extended.test.mjs"]
+- pass evaluator-test 20261221-wi9-1 exit=0 payload=32f3a69e523105e63130f673b19837cc91982e4f7231687e9d58ab5868288053
+- pass extended-test 20261221-wi9-2 exit=0 payload=32f3a69e523105e63130f673b19837cc91982e4f7231687e9d58ab5868288053
+- pass failset-eq 20261221-wi9-3 exit=0 payload=32f3a69e523105e63130f673b19837cc91982e4f7231687e9d58ab5868288053
+- pass regression-cli 20261221-wi9-4 exit=0 payload=32f3a69e523105e63130f673b19837cc91982e4f7231687e9d58ab5868288053
+- pass report-test 20261221-wi9-5 exit=0 payload=32f3a69e523105e63130f673b19837cc91982e4f7231687e9d58ab5868288053
+- pass doc-refs 20261221-wi9-6 exit=0 payload=32f3a69e523105e63130f673b19837cc91982e4f7231687e9d58ab5868288053
+- pass doc-timeliness 20261221-wi9-7 exit=0 payload=32f3a69e523105e63130f673b19837cc91982e4f7231687e9d58ab5868288053
 
 ## Closure
+
+- dispatch audit #audit-20261221-2026-12-20-wi9-evaluator-plan-1-597064fa to wi9-auditor
+- accepted #audit-20261221-2026-12-20-wi9-evaluator-plan-1-597064fa payload=32f3a69e523105e63130f673b19837cc91982e4f7231687e9d58ab5868288053 ownership=whole-files
+  - 审计者 subagent `wi9-auditor`：10 路径恰为 diff 面、task/wf/census 零改动；设计权威五项口径修订逐项落地（EQ-05 描述性指称，WI8 守卫门绿实证）；变异真实性独立复核 3 变异点成立（M1/M4/M6）；七键复跑全绿（failset-eq=基线 6 条零漂移）；试点冒烟数字逐项一致（issued 假 FAIL 消失、P1 unreachable 7 个为真实结构结论）；非阻塞备注：EQ-05 skip 用例出现在 failing tests 展示区但 fail=0 exit=0。
 
 （待审计后填写）
 

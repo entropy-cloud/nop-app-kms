@@ -75,6 +75,61 @@ function runFsmCheck(cwd, args, tool = FSM_CHECK) {
   return spawnSync(process.execPath, [tool, ...args], { cwd, encoding: 'utf8' });
 }
 
+// 嵌套 fixture（WI9 建图改接回归）：复合状态 B（initial=B1）+ 子状态迁移 B1→B2。
+// 顶层收边旧实现漏收 B1 的迁移 → P2 假 FAIL（B 无出边）+ B1/B2 不可达假象。
+// 递归 xdef：state 内允许嵌套 state（与 erp 单体 XDEF 同构的最小子集）。
+const NESTED_XDEF = `<state-machine initial="!name" stateValueType="!std-data-type">
+  <state id="!name" xdef:unique-attr="id" initial="string" final="boolean=false">
+    <transition id="!name" xdef:unique-attr="id" event="!" target="!" when="xpl-predicate"/>
+    <state id="!name" xdef:unique-attr="id" initial="string" final="boolean=false">
+      <transition id="!name" xdef:unique-attr="id" event="!" target="!" when="xpl-predicate"/>
+    </state>
+  </state>
+</state-machine>`;
+
+const NESTED_MODEL = `<?xml version="1.0"?>
+<state-machine initial="A" stateValueType="java.lang.String">
+  <state id="A">
+    <transition id="open" event="open" target="B"/>
+  </state>
+  <state id="B" initial="B1">
+    <state id="B1">
+      <transition id="go" event="go" target="B2"/>
+    </state>
+    <state id="B2" final="true"/>
+  </state>
+</state-machine>`;
+
+test('嵌套 fixture：建图经 normalizeModel，B1→B2 进入图，P1/P2 无假 FAIL', () => {
+  const dir = mkdtempSync(path.join(tmpdir(), 'checker-nested-'));
+  try {
+    writeFileSync(path.join(dir, 'state-machine.xdef'), NESTED_XDEF);
+    writeFileSync(path.join(dir, 'nested.fsm.xml'), NESTED_MODEL);
+    const r = runFsmCheck(dir, ['state-machine.xdef', 'nested.fsm.xml']);
+    assert.equal(r.status, 0, `嵌套模型应全绿，实际输出:\n${r.stdout}`);
+    assert.ok(!r.stdout.includes('FAIL'), r.stdout);
+    assert.ok(r.stdout.includes('PASS  P1 可达性'), r.stdout);
+    assert.ok(r.stdout.includes('PASS  P2 无死锁'), r.stdout);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('--extended 旗标：E 组 extended 判定进入报告（nondomain 分型不冒充 PASS）', () => {
+  const dir = mkdtempSync(path.join(tmpdir(), 'checker-extended-'));
+  try {
+    writeFileSync(path.join(dir, 'state-machine.xdef'), NESTED_XDEF);
+    writeFileSync(path.join(dir, 'nested.fsm.xml'), NESTED_MODEL);
+    const off = runFsmCheck(dir, ['state-machine.xdef', 'nested.fsm.xml']);
+    const on = runFsmCheck(dir, ['--extended', 'state-machine.xdef', 'nested.fsm.xml']);
+    assert.ok(!off.stdout.includes('E1 守卫完全'), '未开旗标不应有 E 组');
+    // 嵌套 fixture 无 when 守卫：无条件迁移使守卫完全平凡成立（E1 PASS，带 exact 假设）
+    assert.ok(on.stdout.includes('PASS  E1 守卫完全'), on.stdout);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test('符号链接路径调用 fsm-check：输出含 总计失败项，与直连一致', () => {
   const dir = makeCorpus(mkdtempSync(path.join(tmpdir(), 'checker-cli-')));
   try {
