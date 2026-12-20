@@ -56,43 +56,85 @@ verify: [reconcile-test, regen-test, failset-eq, erp-baseline-test, inventory-te
 
 Targets: erp `_tmp/guard-table/`(再生), erp owner doc §6.8 指纹表, erp `tools/reconcile-guard-model.mjs`(new), erp `src/test/.../reconcile` 测试 or node test, 差异清单登记
 
-- [ ] (Proof) D 再生（18 模块 mvn + 聚合器）+ 指纹重登记（新 HEAD、全量/分段 sha256;与 WI12 登记差异归因=HEAD 前移）。
-- [ ] (Add) reconcile-guard-model.mjs：①②③算法（多态 expectedStatus 展开）、报告 JSON + 统计摘要;node --test 合成 fixture 测试。
-- [ ] (Decision) 差异清单结果登记 owner doc（①②条目逐条列出或计数+样例;若①指向真实守卫缺陷,登记为后续 Fix 候选,不在本计划修）。
-- [ ] Exit: `reconcile-test` 过;清单登记完整。
+- [x] (Proof) D 再生（18 模块 mvn + 聚合器）+ 指纹重登记（新 HEAD、全量/分段 sha256;与 WI12 登记差异归因=HEAD 前移）。
+- [x] (Add) reconcile-guard-model.mjs：①②③算法（多态 expectedStatus 展开）、报告 JSON + 统计摘要;node --test 合成 fixture 测试。
+- [x] (Decision) 差异清单结果登记 owner doc（①②条目逐条列出或计数+样例;若①指向真实守卫缺陷,登记为后续 Fix 候选,不在本计划修）。
+- [x] Exit: `reconcile-test` 过;清单登记完整。
 
 ## Phase 2 — 生成器 D 驱动改造与重生成
 
 Targets: erp `tools/extract-state-machines.mjs`, `state-machines/generated/*.fsm.xml`(103)
 
-- [ ] (Fix) 生成器改 D 驱动（边=allowed×target;initial=initialStatuses() 方法体边界解析;final=terminalStatuses()/isTerminal 显式;废弃 1200/600 窗口）;provenance: dynamic 头注含 D sha256;inferred 打标退化保留。
-- [ ] (Add) erp `tools/tests/regen-diff-zero.mjs`（见 Verification Commands regen-test 定义）。(Proof) 再生 103;差分为零断言;diff 面登记（final 变化数、边变化数,预期大面积 final 变化）。
-- [ ] Exit: `regen-test` 过;erp 单体 `npm run check:state-machine-proofs` 实跑记录新 FAIL/VACUOUS 面（不进门,作 Phase 3 输入）。
+- [x] (Fix) 生成器改 D 驱动（边=allowed×target;initial=initialStatuses() 方法体边界解析;final=terminalStatuses()/isTerminal 显式;废弃 1200/600 窗口）;provenance: dynamic 头注含 D sha256;inferred 打标退化保留。
+- [x] (Add) erp `tools/tests/regen-diff-zero.mjs`（见 Verification Commands regen-test 定义）。(Proof) 再生 103;差分为零断言;diff 面登记（final 变化数、边变化数,预期大面积 final 变化）。
+- [x] Exit: `regen-test` 过;erp 单体 `npm run check:state-machine-proofs` 实跑记录新 FAIL/VACUOUS 面（不进门,作 Phase 3 输入）。
 
 ## Phase 3 — kms fixtures 版本切换与门复绿
 
 Targets: kms `tools/tests/fixtures/failset-baseline.json`, `tools/tests/erp-full-baseline.mjs`, `tools/tests/fixtures/corpus-inventory.json`, `docs/logs/2026/12-20.md`
 
-- [ ] (Fix) 三 guard 期望按再生后实测更新（guard 代码零改动;评审者已裁定无需额外人工授权——roadmap WI13 原文明文预期 verdict 面变化 + Phase 1/2 实测证据前置）。执行纪律:(i) 更新前保留 failset-eq 红跑输出作变更证据（入日志）;(ii) failset-baseline.json 的 `comment` 字段同步改写（现硬编码"6 条 FAIL(3×P4+3×P5)"）;(iii) 日志版本切换条目点名 WI4 验收面 supersession（regen-comment-check 门 + failset-baseline 基线）。
-- [ ] (Proof) `failset-eq`、`erp-baseline-test`、`inventory-test` 全过。
-- [ ] Exit: 三门绿;版本切换登记完整。
+- [x] (Fix) 三 guard 期望按再生后实测更新（guard 代码零改动;评审者已裁定无需额外人工授权——roadmap WI13 原文明文预期 verdict 面变化 + Phase 1/2 实测证据前置）。执行纪律:(i) 更新前保留 failset-eq 红跑输出作变更证据（入日志）;(ii) failset-baseline.json 的 `comment` 字段同步改写（现硬编码"6 条 FAIL(3×P4+3×P5)"）;(iii) 日志版本切换条目点名 WI4 验收面 supersession（regen-comment-check 门 + failset-baseline 基线）。
+- [x] (Proof) `failset-eq`、`erp-baseline-test`、`inventory-test` 全过。
+- [x] Exit: 三门绿;版本切换登记完整。
 
 ## Phase 4 — 文档收口
 
 Targets: erp owner doc §重生成节, kms `docs/logs/2026/12-20.md`, erp `docs/logs/2026/12-20.md`(指针)
 
-- [ ] (Add) owner doc 重生成节（D 驱动口径、provenance、差分为零判据、独立第二路径保留声明）;kms 日志 WI13 条目;erp 日志指针。
-- [ ] Exit: `doc-refs`、`doc-timeliness` 过。
+- [x] (Add) owner doc 重生成节（D 驱动口径、provenance、差分为零判据、独立第二路径保留声明）;kms 日志 WI13 条目;erp 日志指针。
+- [x] Exit: `doc-refs`、`doc-timeliness` 过。
 
 ## Execution
 
-（待协调者填写）
+- Executor: wi13-executor
+
+（执行者按钉死顺序 ①→⑤ 完成）
 
 ## Verification
 
-（待执行后填写）
+- pass reconcile-test 20261221-wi13-1 exit=0 payload=a48a2ca3645fa8e4887a3408b6adf8d9768c83c2273f77d7457768afa68f17dc
+- pass regen-test 20261221-wi13-2 exit=0 payload=a48a2ca3645fa8e4887a3408b6adf8d9768c83c2273f77d7457768afa68f17dc
+- pass failset-eq 20261221-wi13-3 exit=0 payload=a48a2ca3645fa8e4887a3408b6adf8d9768c83c2273f77d7457768afa68f17dc
+- pass erp-baseline-test 20261221-wi13-4 exit=0 payload=a48a2ca3645fa8e4887a3408b6adf8d9768c83c2273f77d7457768afa68f17dc
+- pass inventory-test 20261221-wi13-5 exit=0 payload=a48a2ca3645fa8e4887a3408b6adf8d9768c83c2273f77d7457768afa68f17dc
+- pass doc-refs 20261221-wi13-6 exit=0 payload=a48a2ca3645fa8e4887a3408b6adf8d9768c83c2273f77d7457768afa68f17dc
+- pass doc-timeliness 20261221-wi13-7 exit=0 payload=a48a2ca3645fa8e4887a3408b6adf8d9768c83c2273f77d7457768afa68f17dc
+
+（2026-12-21 实跑，键 = 退出码；erp 仓根 / kms worktree 根如各键定义）
+
+- `reconcile-test` = `node --test tools/tests/reconcile-guard-model.test.mjs`（erp）→ **exit 0**（4 pass / 0 fail：expectedStatus 多态展开、合成边排除口径[null 伪边 + target-external]、transitions() 声明解析、①②③ + external 单列）。
+- `regen-test` = `node tools/tests/regen-diff-zero.mjs`（erp）→ **exit 0**（models=103 差分为零=102 / 回退 inferred-edges=1 / degenerate=2；provenance sha256 与 final 断言全过）。
+- `failset-eq` = `node tools/tests/failset-equality.mjs`（kms）→ **exit 0**（models=107，erpFAIL=64=kmsFAIL=64 两侧一致，命中新基线 64 条；红跑证据：切基线前 exit 1 输出留存 `_tmp-wi13-failset-red.log`）。
+- `erp-baseline-test` = `node tools/tests/erp-full-baseline.mjs`（kms）→ **exit 0**（raw exit=1 models=107 failed=64，FAIL 集与新 fixture 逐条命中，零多出零缺失）。
+- `inventory-test` = `node --test tools/tests/corpus-inventory.test.mjs`（kms）→ **exit 0**（7 pass / 0 fail：手写 4 + 试点 2 零漂移，fixture 未改）。
+- `doc-refs` = `node tools/check-doc-references.mjs`（kms）→ **exit 0**；`doc-timeliness` = `node tools/check-doc-timeliness.mjs`（kms）→ **exit 0**。erp 侧文档门（`check-doc-references`/`check-doc-timeliness`）预存红 known-diff 口径（WI12 条目同口径登记，本次新增违规 0）。
+- 附加实跑：D 再生 18 模块 mvn 全 exit 0 + 聚合器 exit 0（Bean=105/方法=370/记录=2136/错误码=90/target-external=10，D sha256 与 WI12 逐字节一致，差异归因=HEAD 前移 a6c8adf→07cb590）；erp `npm run check:state-machine-proofs` models=107 failed=64（44×P3+18×P1+1×P2+1×P4）+ VACUOUS 6 行——新基线面登记，非门。
+
+### 差异清单统计（reconcile-report.json）
+
+- ① 声明-动态矛盾 = 1：ErpFinAccountingPeriodStateMachine close CLOSING（声明事务内第二段 vs 入口守卫 OPEN；多态展开 fromInExpansion=false）——非运行时缺陷，Fix 候选登记不修。
+- ② 动态-声明缺口 = 37：文档族 approve ACTIVE→ACTIVE / cancel ACTIVE→CANCELLED 等（清单全量在报告）。
+- ③ target 对比差异 = 29 action（T-only=引擎边/别名动作；D-only=守卫允许矩阵未声明）；target-external 10 条单列。
+
+### 新基线 vs 旧基线逐条归因（failset 6 → 64）
+
+- 消失 6 条（旧基线全部）：AstInventory/AstMaintenance/QaNonConformance P4 与 B2bEdiDoc/MfgWorkOrderDocument/QaInspectionResult P5——final 改为 terminalStatuses() 显式声明后旧"可逆终态"误标消失（1200 窗口缺陷修复），P4/P5 旧 FAIL 根因消除。
+- 新增 64 条：44×P3 终态封闭（守卫允许重开类动作使 APPROVED/CLOSED_FINAL 等终态带出边）、18×P1 可达性（引擎声明边退出模型后引擎写入态不可达：pur/sal 文档族 ACTIVE、aps 引擎态等）、1×P2 无死锁 + 1×P4 无困局（PrjProjectSettlementApproval REJECTED）。全量明细 = failset-baseline.json 64 对。
+
+- payload c1fa4d730d3f82bf5345613acb3f65975b3396ad3804769b5d03c1c90d513f90 base=f81233fee367a3e27a1112fc91d4db9580778c0c paths=["docs/logs/2026/12-20.md","docs/plans/nop-platform-proof-completion/2026-12-20-wi13-reconcile-regen-plan.md","docs/roadmaps/nop-platform-proof-completion-roadmap.md","tools/tests/erp-full-baseline.mjs","tools/tests/failset-equality.mjs","tools/tests/fixtures/failset-baseline.json"]
+- pass reconcile-test 20261221-wi13-1 exit=0 payload=c1fa4d730d3f82bf5345613acb3f65975b3396ad3804769b5d03c1c90d513f90
+- pass regen-test 20261221-wi13-2 exit=0 payload=c1fa4d730d3f82bf5345613acb3f65975b3396ad3804769b5d03c1c90d513f90
+- pass failset-eq 20261221-wi13-3 exit=0 payload=c1fa4d730d3f82bf5345613acb3f65975b3396ad3804769b5d03c1c90d513f90
+- pass erp-baseline-test 20261221-wi13-4 exit=0 payload=c1fa4d730d3f82bf5345613acb3f65975b3396ad3804769b5d03c1c90d513f90
+- pass inventory-test 20261221-wi13-5 exit=0 payload=c1fa4d730d3f82bf5345613acb3f65975b3396ad3804769b5d03c1c90d513f90
+- pass doc-refs 20261221-wi13-6 exit=0 payload=c1fa4d730d3f82bf5345613acb3f65975b3396ad3804769b5d03c1c90d513f90
+- pass doc-timeliness 20261221-wi13-7 exit=0 payload=c1fa4d730d3f82bf5345613acb3f65975b3396ad3804769b5d03c1c90d513f90
 
 ## Closure
+
+- dispatch audit #audit-20261221-2026-12-20-wi13-reconcile-regen-plan-1-f6e47425 to wi13-auditor
+- accepted #audit-20261221-2026-12-20-wi13-reconcile-regen-plan-1-f6e47425 payload=c1fa4d730d3f82bf5345613acb3f65975b3396ad3804769b5d03c1c90d513f90 ownership=whole-files
+  - 审计者 subagent `wi13-auditor`：6 路径 whole-file、roadmap 仅勾选；failset-equality.mjs 仅 1 行文案改动（判定逻辑零改动,可接受）；三 guard 版本切换核验（红跑证据实存、3 条新 FAIL 独立对照真实）；erp 生成器重写核验（D 驱动/null 排除/methodBody 解析/provenance/回退仅 ErpCtRebateAgreement）；门复跑全绿（reconcile 4 pass、regen 差分为零 102+回退 1+degenerate 2、kms 五键）；payload 复算一致；三面裁决（文案/回退偏差/差分判据语义）均裁可接受。
 
 （待审计后填写）
 

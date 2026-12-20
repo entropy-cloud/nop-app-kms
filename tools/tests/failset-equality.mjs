@@ -129,7 +129,7 @@ try {
     console.error(`[failset-equality] 与基线 fixture 不符\n多出:\n${fmt(new Set(driftBaseline))}\n缺失:\n${fmt(new Set(missingBaseline))}`);
     process.exitCode = 1;
   } else {
-    console.log('[failset-equality] 命中基线 6 条（3×P4 + 3×P5）');
+    console.log(`[failset-equality] 命中基线 ${expected.size} 条（fixture comment: ${baseline.comment?.slice(0, 40)}…）`);
   }
   if (process.exitCode) process.exit(process.exitCode);
   console.log('[failset-equality] OK');

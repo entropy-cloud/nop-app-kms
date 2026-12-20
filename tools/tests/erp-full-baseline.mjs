@@ -2,9 +2,9 @@
 // erp-full-baseline.mjs — erp-full 键的机械包装（WI4 交付门修复）。
 //
 // `npm run check:state-machine-proofs` 的 raw exit 1 是计划钉死的基线预期（真实结构判定
-// failed=6 不消失），无法产生 exit=0 pass 行。本 wrapper 把"基线不回归"机械化：
+// failed=64（WI13 D 驱动重生成后基线，原 WI4 基线为 6）不消失），无法产生 exit=0 pass 行。本 wrapper 把"基线不回归"机械化：
 //   1. spawn `npm run check:state-machine-proofs`（cwd=erp 仓）
-//   2. 解析输出 models=107、failed=6
+//   2. 解析输出 models=107、failed=64
 //   3. FAIL 集按 (modelBasename, checkId) 规则（复用 failset-equality 的解析）与
 //      tools/tests/fixtures/failset-baseline.json 比对
 // 全部命中 → exit 0；任何不符 → exit 1 并打印差异。
@@ -46,11 +46,11 @@ console.log(`[erp-full-baseline] raw exit=${r.status} models=${models} failed=${
 
 let bad = 0;
 if (models !== '107') { console.error(`[erp-full-baseline] models 预期 107，实得 ${models}`); bad++; }
-if (failed !== '6') { console.error(`[erp-full-baseline] failed 预期 6（基线），实得 ${failed}`); bad++; }
+if (failed !== '64') { console.error(`[erp-full-baseline] failed 预期 64（WI13 基线），实得 ${failed}`); bad++; }
 const extra = [...pairs].filter((p) => !expected.has(p));
 const missing = [...expected].filter((p) => !pairs.has(p));
 if (extra.length) { console.error(`[erp-full-baseline] 多出基线之外的 FAIL:\n${extra.map((s) => `  ${s}`).join('\n')}`); bad++; }
 if (missing.length) { console.error(`[erp-full-baseline] 缺失基线 FAIL:\n${missing.map((s) => `  ${s}`).join('\n')}`); bad++; }
 
 if (bad) process.exit(1);
-console.log('[erp-full-baseline] OK: failed=6 基线不回归，FAIL 集与 fixture 逐条命中');
+console.log('[erp-full-baseline] OK: failed=64 基线不回归（WI13 版本切换），FAIL 集与 fixture 逐条命中');
