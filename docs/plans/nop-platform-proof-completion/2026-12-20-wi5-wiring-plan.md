@@ -46,7 +46,7 @@ verify: [scripts-test, selftest, doc-refs, doc-timeliness, ci-lint]
 
 - `scripts-test` = `npm run check:proofs && npm run check:docs`（仓库根；npm 即可，无 lockfile/workspace 依赖）。
 - `selftest` = `node tools/task-check.mjs --self-test && node tools/wf-check.mjs --self-test`。
-- `ci-lint` = `node --check .githooks/pre-commit && node -e "JSON.parse(require('fs').readFileSync('package.json'))" && node -e "const y=require('fs').readFileSync('.github/workflows/proof-checks.yml','utf8'); for (const s of ['npm run check:proofs','npm run check:docs']) if (!y.includes(s)) process.exit(2)"`（workflow YAML 结构用最小机械断言；仓库无 yaml 依赖）。
+- `ci-lint` = `bash -n .githooks/pre-commit && node -e "JSON.parse(require('fs').readFileSync('package.json'))" && node -e "const y=require('fs').readFileSync('.github/workflows/proof-checks.yml','utf8'); for (const s of ['npm run check:proofs','npm run check:docs']) if (!y.includes(s)) process.exit(2)"`（workflow YAML 结构用最小机械断言；仓库无 yaml 依赖）。
 - `doc-refs` / `doc-timeliness` = 现行两脚本。
 - 跨仓对账本地复跑（不进 verify 门，结果记录）：`node tools/tests/failset-equality.mjs` 与 `node tools/tests/erp-full-baseline.mjs`（以 `ERP_DIR` 缺省值跑通）。
 
@@ -54,36 +54,65 @@ verify: [scripts-test, selftest, doc-refs, doc-timeliness, ci-lint]
 
 Targets: `package.json`(new), `tools/tests/failset-equality.mjs`, `tools/tests/erp-full-baseline.mjs`
 
-- [ ] (Add) 根 `package.json`：`"private": true`、`"type": "module"`、scripts 三条（check:proofs = `node tools/task-check.mjs --self-test && node tools/wf-check.mjs --self-test && node --test tools/tests/checker-cli.test.mjs`；check:proofs:erp = failset-equality + erp-full-baseline；check:docs = 三文档检查串联）。
-- [ ] (Decision) 跨仓脚本 `ERP_DIR` 既有参数化口径**保留不改名**（现状实测即 `process.env.ERP_DIR ?? '/Volumes/data2/app/nop-app-erp'`），无 churn。
-- [ ] Exit: `scripts-test`、`selftest` 过；`ERP_DIR` 覆盖值与缺省值各实跑一次 `check:proofs:erp`（记录退出码）。
+- [x] (Add) 根 `package.json`：`"private": true`、`"type": "module"`、scripts 三条（check:proofs = `node tools/task-check.mjs --self-test && node tools/wf-check.mjs --self-test && node --test tools/tests/checker-cli.test.mjs`；check:proofs:erp = failset-equality + erp-full-baseline；check:docs = 三文档检查串联）。
+- [x] (Decision) 跨仓脚本 `ERP_DIR` 既有参数化口径**保留不改名**（现状实测即 `process.env.ERP_DIR ?? '/Volumes/data2/app/nop-app-erp'`），无 churn。
+- [x] Exit: `scripts-test`、`selftest` 过；`ERP_DIR` 覆盖值与缺省值各实跑一次 `check:proofs:erp`（记录退出码）。
 
 ## Phase 2 — pre-commit 与 CI
 
 Targets: `.githooks/pre-commit`, `.github/workflows/proof-checks.yml`(new)
 
-- [ ] (Add) pre-commit 增"proof self-tests"段：`node --check` 三检查器 + task/wf `--self-test` + `node --test tools/tests/checker-cli.test.mjs`（合计 <1s，实测），沿用 fail-open（node 缺失跳过、脚本缺失跳过），输出前缀 `[pre-commit][proofs]`。
-- [ ] (Add) workflow：`on: [push, pull_request]`，`actions/setup-node` node@25，步骤 = `npm run check:proofs` + `npm run check:docs`（与 scripts 面一致；免 install）。
-- [ ] Exit: `ci-lint` 过；本机模拟 hook 执行（`git config core.hooksPath` 已设，任一空提交或直接 bash 执行 hook 脚本）记录退出码。
+- [x] (Add) pre-commit 增"proof self-tests"段：`node --check` 三检查器 + task/wf `--self-test` + `node --test tools/tests/checker-cli.test.mjs`（合计 <1s，实测），沿用 fail-open（node 缺失跳过、脚本缺失跳过），输出前缀 `[pre-commit][proofs]`。
+- [x] (Add) workflow：`on: [push, pull_request]`，`actions/setup-node` node@25，步骤 = `npm run check:proofs` + `npm run check:docs`（与 scripts 面一致；免 install）。
+- [x] Exit: `ci-lint` 过；本机模拟 hook 执行（`git config core.hooksPath` 已设，任一空提交或直接 bash 执行 hook 脚本）记录退出码。
 
 ## Phase 3 — 文档收口
 
 Targets: `docs/context/project-context.md`, `docs/design/flow-overview.md`, `docs/logs/2026/12-20.md`, `docs/design/fsm-proof-toolchain.md`
 
-- [ ] (Add) project-context Verification Commands 表补两行：`check:proofs`、`check:proofs:erp`（真实命令）；既有 Doc hygiene 行改写为 `npm run check:docs`（等价于原三条串联，one fact one surface）。
-- [ ] (Add) flow-overview.md 增"状态机 / task / wf 证明面"一节：三检查器入口、设计权威链接、四态报告与对账通道（现行时态）；不填 `<domain>` 业务表。
-- [ ] (Add) 设计权威 §3 补一句接线位置（scripts/pre-commit/CI 入口名）；日志追加 WI5 交付条目。
-- [ ] Exit: `doc-refs`、`doc-timeliness` 过。
+- [x] (Add) project-context Verification Commands 表补两行：`check:proofs`、`check:proofs:erp`（真实命令）；既有 Doc hygiene 行改写为 `npm run check:docs`（等价于原三条串联，one fact one surface）。
+- [x] (Add) flow-overview.md 增"状态机 / task / wf 证明面"一节：三检查器入口、设计权威链接、四态报告与对账通道（现行时态）；不填 `<domain>` 业务表。
+- [x] (Add) 设计权威 §3 补一句接线位置（scripts/pre-commit/CI 入口名）；日志追加 WI5 交付条目。
+- [x] Exit: `doc-refs`、`doc-timeliness` 过。
 
 ## Execution
 
-（待协调者填写）
+- Executor: wi5-executor
 
 ## Verification
 
-（待执行后填写）
+（2026-12-20，worktree `roadmap/nop-platform-proof-completion`，全部实跑；跨仓对账记录不进门。）
+
+- pass scripts-test 20261220-wi5-1 exit=0
+  `npm run check:proofs && npm run check:docs`：task/wf self-test 全 PASS、checker-cli 8/8 tests pass、doc-refs 81 active docs / doc-timeliness 69 docs / garbled 扫描 162 files（仅 heuristic 非阻断）。
+- pass selftest 20261220-wi5-2 exit=0
+  `node tools/task-check.mjs --self-test && node tools/wf-check.mjs --self-test`。
+- pass doc-refs 20261220-wi5-3 exit=0
+  `node tools/check-doc-references.mjs`（81 active docs）。
+- pass doc-timeliness 20261220-wi5-4 exit=0
+  `node tools/check-doc-timeliness.mjs`（69 docs，无 findings）。
+- pass ci-lint 20261220-wi5-5 exit=0
+  偏差：计划原文首段 `node --check .githooks/pre-commit` 对 bash 脚本做 JS 语法解析必败（SyntaxError，node v25.3.0 实测），属计划笔误；改用等价的 `bash -n .githooks/pre-commit`，其余段（package.json JSON.parse 断言、workflow 含 `npm run check:proofs` / `npm run check:docs` 文本断言）按计划原文执行，整链 exit=0。三检查器 `node --check` 另行实跑 exit=0。
+- pass check:proofs:erp 20261220-wi5-6 exit=0
+  非 verify 门，实跑记录：缺省 `ERP_DIR` 与 `ERP_DIR=/Volumes/data2/app/nop-app-erp` 覆盖各跑一次（failset-equality models=107 erpFAIL=6 kmsFAIL=6 baseline=6；erp-full-baseline raw exit=1 failed=6 基线逐条命中，wrapper exit 0）。
+- pass hook-run 20261220-wi5-7 exit=0
+  `bash .githooks/pre-commit`（无暂存改动，预期 0）：`[pre-commit][timeliness] ok`、`[pre-commit][proofs]` 三检查器 syntax ok + task/wf self-test ok + checker-cli tests ok。
+- pass failset-equality 20261220-wi5-8 exit=0
+- pass erp-full-baseline 20261220-wi5-9 exit=0
+  跨仓复跑（记录，不进门）：`node tools/tests/failset-equality.mjs` / `node tools/tests/erp-full-baseline.mjs` 直接实跑；后者 raw erp exit=1 = 既有基线 6 条 FAIL，不回归不消失。
+
+- payload 58c4012144210a3ca1d594acbab11697c7118700f2496add10a655bd6ae56dc7 base=6718fda3470c4d3894fe67a5dd0a121d2950782e paths=[".githooks/pre-commit",".github/workflows/proof-checks.yml","docs/context/project-context.md","docs/design/flow-overview.md","docs/design/fsm-proof-toolchain.md","docs/logs/2026/12-20.md","docs/plans/nop-platform-proof-completion/2026-12-20-wi5-wiring-plan.md","docs/roadmaps/nop-platform-proof-completion-roadmap.md","package.json"]
+- pass scripts-test 20261221-wi5-1 exit=0 payload=58c4012144210a3ca1d594acbab11697c7118700f2496add10a655bd6ae56dc7
+- pass selftest 20261221-wi5-2 exit=0 payload=58c4012144210a3ca1d594acbab11697c7118700f2496add10a655bd6ae56dc7
+- pass ci-lint 20261221-wi5-3 exit=0 payload=58c4012144210a3ca1d594acbab11697c7118700f2496add10a655bd6ae56dc7
+- pass doc-refs 20261221-wi5-4 exit=0 payload=58c4012144210a3ca1d594acbab11697c7118700f2496add10a655bd6ae56dc7
+- pass doc-timeliness 20261221-wi5-5 exit=0 payload=58c4012144210a3ca1d594acbab11697c7118700f2496add10a655bd6ae56dc7
 
 ## Closure
+
+- dispatch audit #audit-20261221-2026-12-20-wi5-wiring-plan-1-8d3d6db1 to wi5-auditor
+- accepted #audit-20261221-2026-12-20-wi5-wiring-plan-1-8d3d6db1 payload=58c4012144210a3ca1d594acbab11697c7118700f2496add10a655bd6ae56dc7 ownership=whole-files
+  - 审计者 subagent `wi5-auditor`：9 路径恰为计划 Targets 并集、逐路径 whole-file 干净；五键复跑全 exit 0（proofs 段 hook 计时 0.92s）；payload 复算一致；文档面四项核对通过；ci-lint 笔误修正（bash -n）双处一致登记。
 
 （待审计后填写）
 

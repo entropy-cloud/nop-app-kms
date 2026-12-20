@@ -31,7 +31,7 @@
 | `report.mjs` | 判定报告 schema v2（第 8 节）与四态汇总 |
 | 既有入口 | `fsm-check.mjs` / `task-check.mjs` / `wf-check.mjs` 消费上述模块；`graph-proofs.mjs` 只承担 control 层图性质 |
 
-现行口径（WI4 之前的行为基线）：五检查器（`fsm-check` / `task-check` / `wf-check` / `xdsl-loader` / `xml-loose`）主入口判定统一为 `process.argv[1]` 经 `realpathSync` 后与 `import.meta.url` 比较，符号链接/相对路径调用行为不变；`fsm-check` 的方法白名单为调用方配置（`--methods <file>`，经 `verifyModel(data, name, { methodWhitelist })`），未配置时非白名单方法降为 WARN（不进入失败计数与退出码），配置后保持 FAIL。
+现行口径（WI4 之前的行为基线）：五检查器（`fsm-check` / `task-check` / `wf-check` / `xdsl-loader` / `xml-loose`）主入口判定统一为 `process.argv[1]` 经 `realpathSync` 后与 `import.meta.url` 比较，符号链接/相对路径调用行为不变；`fsm-check` 的方法白名单为调用方配置（`--methods <file>`，经 `verifyModel(data, name, { methodWhitelist })`），未配置时非白名单方法降为 WARN（不进入失败计数与退出码），配置后保持 FAIL。工程接线位置：上述检查器的自包含自检以 `npm run check:proofs` 为统一入口（仓库根 `package.json`），并接入 `.githooks/pre-commit` 的 `[pre-commit][proofs]` 段与 `.github/workflows/proof-checks.yml`（Node 25）；跨仓对账为本地命令 `npm run check:proofs:erp`，不进 hook/CI。
 
 ## 4. 运行时语义模型（从 `StateMachine.java` 推导，权威）
 
