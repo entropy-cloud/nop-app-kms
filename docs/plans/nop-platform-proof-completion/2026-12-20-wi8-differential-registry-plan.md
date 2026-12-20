@@ -49,28 +49,43 @@ verify: [table-test, doc-refs, doc-timeliness]
 
 Targets: `docs/design/fsm-proof-toolchain.md`
 
-- [ ] (Add) §5 末增"差分验收登记"小节：三层归属/判据/指针格式/状态枚举封闭集;①③ = harness-pending（entropy nop-fsm test scope 路径、erp 侧衔接 WI12 的指针占位）;② = 表钉死 pinned + 完整差分待 WI9;语料口径对齐 census（试点 2+形态偏差）。
-- [ ] Exit: `doc-refs`、`doc-timeliness` 过。
+- [x] (Add) §5 末增"差分验收登记"小节：三层归属/判据/指针格式/状态枚举封闭集;①③ = harness-pending（entropy nop-fsm test scope 路径、erp 侧衔接 WI12 的指针占位）;② 拆两条目 =「语义表钉死」registered（evidence=table-test）+「② 完整差分」harness-pending;语料口径对齐 census（试点 2+形态偏差）。
+- [x] Exit: `doc-refs`、`doc-timeliness` 过。
 
 ## Phase 2 — 语义表钉死测试
 
 Targets: `tools/tests/xlang-semantics-table.test.mjs`(new), `docs/logs/2026/12-20.md`
 
-- [ ] (Add) Phase 1 改写 §5(2) 时为每行语义分配稳定行 id（`XLANG-EQ-01`…`XLANG-EQ-07`）。(Add) table-test：§5(2) 语义逐行 fixture（`"1" == 1`→false、`1 == 1L == 1.0 == BigDecimal("1.00")`→true、`0 == false`→true、`1/2`→0.5、整数溢出回绕、`&&`/`||` 返回操作数值、`==`/`===` 同走 xlangEq）,每行携带对应行 id 常量;测试对设计文档做**逐 id 存在性检查**（每个 id 恰好出现一次,grep 式;不解析表结构）——选定方案 a,不采用行数常量方案。
-- [ ] (Add) 日志 WI8 条目（三层登记状态、指针、table-test 说明）。
-- [ ] Exit: `table-test`、`doc-refs`、`doc-timeliness` 过。
+- [x] (Add) Phase 1 改写 §5(2) 时为每行语义分配稳定行 id（`XLANG-EQ-01`…`XLANG-EQ-07`）。(Add) table-test：§5(2) 语义逐行 fixture（`"1" == 1`→false、`1 == 1L == 1.0 == BigDecimal("1.00")`→true、`0 == false`→true、`1/2`→0.5、整数溢出回绕、`&&`/`||` 返回操作数值、`==`/`===` 同走 xlangEq）,每行携带对应行 id 常量;测试对设计文档做**逐 id 存在性检查**（每个 id 恰好出现一次,grep 式;不解析表结构）——选定方案 a,不采用行数常量方案。
+- [x] (Add) 日志 WI8 条目（三层登记状态、指针、table-test 说明）。
+- [x] Exit: `table-test`、`doc-refs`、`doc-timeliness` 过。
 
 ## Execution
 
-（待协调者填写）
+- Executor: wi8-executor
+- 执行说明：独立执行者会话，2026-12-20，worktree nop-app-kms-nop-platform-proof-completion（仅 kms 侧）。
 
 ## Verification
 
-（待执行后填写）
+实跑（worktree nop-app-kms-nop-platform-proof-completion，2026-12-20）：
+
+- `table-test` = `node --test tools/tests/xlang-semantics-table.test.mjs` — exit 0（4/4 pass：行 id 封闭集、逐行绑定非空、设计权威逐 id 存在性恰好一次、fixture 表达式/预期值与承载行共存）。
+- `doc-refs` = `node tools/check-doc-references.mjs` — exit 0（81 active docs；local 527 / external 22 / example 98 / source 1）。
+- `doc-timeliness` = `node tools/check-doc-timeliness.mjs` — exit 0（69 docs）。
+
+过程修正（不改变口径）：① 设计文档 ③ 行 owner 指针初写为带 `docs/architecture/` 前缀路径，被 doc-refs 按 kms 本地路径解析判缺——改为仓限定写法 `nop-app-erp 仓 state-machine-proof-check.md`（与 roadmap 同式），doc-refs 转绿；② table-test 逐行绑定断言对承载行做去反引号归一（EQ-07 预期值含代码 span）后通过。无其他偏差。
+
+- payload 00c1dc13a152bf94808c20c2b3b8978a386d7f39e0d4e976370e50b711beaef8 base=b37e9f4695b4c9eecf494b9287dc166d77ad47e2 paths=["docs/design/fsm-proof-toolchain.md","docs/logs/2026/12-20.md","docs/plans/nop-platform-proof-completion/2026-12-20-wi8-differential-registry-plan.md","docs/roadmaps/nop-platform-proof-completion-roadmap.md","tools/tests/xlang-semantics-table.test.mjs"]
+- pass table-test 20261221-wi8-1 exit=0 payload=00c1dc13a152bf94808c20c2b3b8978a386d7f39e0d4e976370e50b711beaef8
+- pass doc-refs 20261221-wi8-2 exit=0 payload=00c1dc13a152bf94808c20c2b3b8978a386d7f39e0d4e976370e50b711beaef8
+- pass doc-timeliness 20261221-wi8-3 exit=0 payload=00c1dc13a152bf94808c20c2b3b8978a386d7f39e0d4e976370e50b711beaef8
 
 ## Closure
 
-（待审计后填写）
+- dispatch audit #audit-20261221-2026-12-20-wi8-differential-registry-plan-1-d94e6b20 to wi8-auditor
+- accepted #audit-20261221-2026-12-20-wi8-differential-registry-plan-1-d94e6b20 payload=00c1dc13a152bf94808c20c2b3b8978a386d7f39e0d4e976370e50b711beaef8 ownership=whole-files
+  - 审计者 subagent `wi8-auditor`：5 路径恰为 diff 面、roadmap 仅勾选数字未动；§5(2) 七行 id 化语义零漂移、登记小节四条目/封闭集/转移纪律在文、试点 3 映射行在文；table-test 存在性检查恰一次、无求值器越界；复跑三键全 exit 0；payload 复算一致。备注（已处理）：Phase 1 checkbox 残留 "pinned" 旧表述已订正为 registered/harness-pending 口径。
+
 
 ## Deferred But Adjudicated
 

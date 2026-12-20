@@ -30,7 +30,7 @@ audit-rounds: 0
 ### M3 — 与 nop-fsm 运行时语义对齐
 
 - [x] WI7 `tools/fsm-lib/semantics.mjs` 语义模型：按设计权威 §4 九条运行时事实推导归一化（含复合状态展开、`guard-error` 独立结果类、`always` = unsupported）；输入为 Delta 合并后的有效模型（deps: WI3 WI6；Owner: `docs/design/fsm-proof-toolchain.md` §4）
-- [ ] WI8 三层差分验收（设计权威 §5）：① 装载一致性（语料 = nop-app-erp 107 + nop-entropy 2 + 试点 3）；② 求值语义差分（§5 语义表钉死为权威）；③ 执行一致性。Java 侧 harness 归 nop-entropy（nop-fsm test scope）与 nop-app-erp，本 WI 在 kms 登记依赖与结论指针（deps: WI7；**跨仓协调**）
+- [x] WI8 三层差分验收（设计权威 §5）：① 装载一致性（语料 = nop-app-erp 107 + nop-entropy 2 + 试点 3）；② 求值语义差分（§5 语义表钉死为权威）；③ 执行一致性。Java 侧 harness 归 nop-entropy（nop-fsm test scope）与 nop-app-erp，本 WI 在 kms 登记依赖与结论指针（deps: WI7；**跨仓协调**）
 
 ### M4 — 判定升级（受 M8 约束）
 

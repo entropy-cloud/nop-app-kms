@@ -71,10 +71,35 @@ mergeDelta({ tenant, layers, base }) → { root: XNode, source, usedXextends, fi
 ## 5. 差分验收（三层，逐层比差分对象更早）
 
 1. **装载一致性**：`xml-loose`（仿 `XNodeParser` loose 模式）与 `xdsl-loader` 的规范化结果对运行时逐文件一致；语料 = erp 107 + entropy 2 + 试点 3。
-2. **求值语义差分**：XLang 语义与 JS/Java 不同（`==`/`===` 均走 `xlangEq`；`"1" == 1` 为 false、`1 == 1L == 1.0 == BigDecimal(1.00)` 为 true、`0 == false` 为 true、`1/2 = 0.5`、整数溢出回绕、`&&`/`||` 按 JS 式真值返回操作数）。求值器实现前先把这张语义表钉死为本节权威。另：nop-fsm 不初始化也不更新 `<var>`（变量来自调用方 IEvalScope），故变量按"域内任意值"处理是过近似——可达性结论标注 `may-reachable`，不称"精确可达"。事件驱动口径：语义模型与差分按**字符串事件**驱动（`messageTypeProp` 对象→事件名派生不做，报告如需注明）；守卫真值判定按 JS 式真值（本 WI 语义模型只传递守卫求值的布尔结果，不求值表达式——求值器归 WI9）。
+2. **求值语义差分**：XLang 语义与 JS/Java 不同（`==`/`===` 均走 `xlangEq`）。求值器实现前先把这张语义表钉死为本节权威，逐行携带稳定行 id（求值器与差分 harness 必须逐行通过此表；行的机械化数据化见 `tools/tests/xlang-semantics-table.test.mjs`）：
+
+    | 行 id | 语义表达式/规则 | 预期结果 |
+    | --- | --- | --- |
+    | XLANG-EQ-01 | `"1" == 1` | false |
+    | XLANG-EQ-02 | `1 == 1L == 1.0 == BigDecimal("1.00")` | true |
+    | XLANG-EQ-03 | `0 == false` | true |
+    | XLANG-EQ-04 | `1/2` | 0.5 |
+    | XLANG-EQ-05 | 整数算术溢出 | 回绕（wrap-around） |
+    | XLANG-EQ-06 | `&&` / `\|\|` | 按 JS 式真值返回操作数值 |
+    | XLANG-EQ-07 | `==` 与 `===` | 同走 `xlangEq` |
+
+    另：nop-fsm 不初始化也不更新 `<var>`（变量来自调用方 IEvalScope），故变量按"域内任意值"处理是过近似——可达性结论标注 `may-reachable`，不称"精确可达"。事件驱动口径：语义模型与差分按**字符串事件**驱动（`messageTypeProp` 对象→事件名派生不做，报告如需注明）；守卫真值判定按 JS 式真值（本 WI 语义模型只传递守卫求值的布尔结果，不求值表达式——求值器归 WI9）。
 3. **执行一致性**：Java harness（entropy / erp 侧）对每个模型执行事件序列记录 `(状态, 事件) → 迁移 / 吞没 / 异常`，JS 语义模型逐项预测一致；差异逐条归因（检查器缺陷 / 语义模型缺陷 / 平台行为待确认）。
 
 Java 侧 harness 的归属与依赖登记见 roadmap WI8 / WI12；kms 侧只登记结论指针。
+
+### 差分验收登记
+
+登记状态封闭集：`registered | harness-pending | differential-green | differential-divergent`。转移纪律：无结论指针不改状态——条目状态偏离 `harness-pending` 必须携带 `docs/logs/<date>.md` 结论条目与指针路径，回填本节后状态才生效。
+
+语料口径（对齐 §7 census 实测）：装载一致性语料 = nop-app-erp 107 + nop-entropy 跟踪面 2 + `_tmp` 试点 2 个可装载 `.fsm.xml`；roadmap WI8 "试点 3" = 上述 2 个 `.fsm.xml` + 1 个非 `.fsm` 形态偏差文件（`creditcard-lifecycle.xml`），不产生第 3 个装载语料。
+
+| 条目 | harness 归属 | 语料口径 | 验收判据 | 结论指针格式 | 状态 |
+| --- | --- | --- | --- | --- | --- |
+| ① 装载一致性 | nop-entropy（nop-fsm test scope） | erp 107 + entropy 2 + `_tmp` 试点 2（`.fsm.xml` 口径） | `xml-loose`（仿 `XNodeParser` loose 模式）与 `xdsl-loader` 规范化结果对运行时逐文件一致 | `docs/logs/<date>.md` WI8 结论条目 + 指针路径回填本节 | harness-pending |
+| ② 语义表钉死 | kms（本仓 `tools/tests/xlang-semantics-table.test.mjs`） | §5(2) 七行语义（行 id 全集） | table-test 对设计文档逐 id 存在性检查通过（每个 id 恰好出现一次），fixture 与表行一一对应 | 同上 | registered |
+| ② 完整差分 | nop-entropy（nop-fsm test scope）+ nop-app-erp（JUnit） | 同 ① 语料 + §5(2) 语义表 | WI9 求值器逐行通过钉死表，且各仓 Java harness 差分一致、差异逐条归因 | 同上 | harness-pending |
+| ③ 执行一致性 | nop-entropy（nop-fsm test scope）与 nop-app-erp（衔接 WI12，owner 指针：nop-app-erp 仓 `state-machine-proof-check.md`） | 同 ① 语料 | Java harness 记录 `(状态, 事件) → 迁移 / 吞没 / 异常`，JS 语义模型逐项预测一致 | 同上 | harness-pending |
 
 ## 6. 求值与判定分层
 
