@@ -40,7 +40,7 @@ audit-rounds: 0
 
 ### M5 — erp Bean 守卫 ↔ 模型对账（Java 侧为主）
 
-- [ ] WI12 动态穷举守卫表：nop-app-erp 侧 JUnit harness 对 105 个 Bean 反射枚举 `assertCan*(String)` × 状态域 ∪ {null}（主源码 370 个守卫方法，均单 String 参数、无实例字段/时间/上下文引用，AST 扫描确认），产出动态关系 D 与 `target(action)`；异常按错误码类型化；D 相对 Bean 守卫表 exact、相对系统方向不定（Processor 追加守卫）——表述按此钉死（deps: WI2 WI4；Owner: nop-app-erp `state-machine-proof-check.md`）
+- [x] WI12 动态穷举守卫表：nop-app-erp 侧 JUnit harness 对 105 个 Bean 反射枚举 `assertCan*(String)` × 状态域 ∪ {null}（主源码 370 个守卫方法，均单 String 参数、无实例字段/时间/上下文引用，AST 扫描确认），产出动态关系 D 与 `target(action)`；异常按错误码类型化；D 相对 Bean 守卫表 exact、相对系统方向不定（Processor 追加守卫）——表述按此钉死（deps: WI2 WI4；Owner: nop-app-erp `state-machine-proof-check.md`）
 - [ ] WI13 双向对账与模型重生成：`transitions()` 表 ↔ D 双向差异清单；生成模型改由 D 生成（`provenance: dynamic`），`final` 取 `terminalStatuses()`/`isTerminal` 显式声明（现由"无出边"推断导致 P2/P3 空检查，且 1200 字符窗口把全部状态误标"可逆终态"）；3 个数据依赖目标（`retry`/`checkAvailability`/`recordResult`）识别隐藏变量或标 `target-external`；现有手写矩阵测试作为独立第二路径保留至差分为零（deps: WI12）
 
 ### M6 — task / wf 语义升级

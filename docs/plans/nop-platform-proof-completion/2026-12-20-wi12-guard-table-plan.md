@@ -54,34 +54,65 @@ verify: [guard-table-test, guard-table-run, doc-refs, doc-timeliness]
 
 Targets: erp `docs/architecture/state-machine-proof-check.md`
 
-- [ ] (Add) "D 动态守卫表"章节：JSON schema（bean/module/axis/statusDomain/records{status,action,outcome,errorCode,errorCodeParams}/targets）、状态域 = per-domain 常量接口登记表口径（dao DocStatus 优先、缺省 service Constants、同接口多轴前缀过滤——与 Baseline 钉死口径一致）、null 行实测记录原则、outcome/错误码类型化、target 配对规则与 target-external reason、再生命令、指纹登记表（erp HEAD + 全量及每模块分段 sha256 + 生成时刻）、双向精确性表述钉死。
-- [ ] Exit: 章节在位；kms doc-refs/doc-timeliness 过（erp 路径仓限定写法）。
+- [x] (Add) "D 动态守卫表"章节：JSON schema（bean/module/axis/statusDomain/records{status,action,outcome,errorCode,errorCodeParams}/targets）、状态域 = per-domain 常量接口登记表口径（dao DocStatus 优先、缺省 service Constants、同接口多轴前缀过滤——与 Baseline 钉死口径一致）、null 行实测记录原则、outcome/错误码类型化、target 配对规则与 target-external reason、再生命令、指纹登记表（erp HEAD + 全量及每模块分段 sha256 + 生成时刻）、双向精确性表述钉死。
+- [x] Exit: 章节在位；kms doc-refs/doc-timeliness 过（erp 路径仓限定写法）。
 
 ## Phase 2 — harness 与聚合器
 
 Targets: erp `module-common-test`(公共反射工具类), erp 18 × `TestErpStateMachineGuardTable.java`(薄声明), erp `tools/aggregate-guard-tables.mjs`
 
-- [ ] (Add) module-common-test 公共类：反射枚举/常量接口登记消费（前缀过滤）/outcome 记录（denied 必带域内 errorCode）/targets 配对规则/target-external reason/JSON 落盘 + 断言 (b)。18 个薄声明类：Bean 清单 + 常量接口 + 输出路径。
-- [ ] (Add) 聚合器：合并、统计行、sha256。
-- [ ] (Proof) `guard-table-test` 抽验模块过；随后 `guard-table-run` 全量过（统计行 105/370 命中；偏差如实归因）。
-- [ ] Exit: 全键过；指纹登记进 owner doc。
+- [x] (Add) module-common-test 公共类：反射枚举/常量接口登记消费（前缀过滤）/outcome 记录（denied 必带域内 errorCode）/targets 配对规则/target-external reason/JSON 落盘 + 断言 (b)。18 个薄声明类：Bean 清单 + 常量接口 + 输出路径。
+- [x] (Add) 聚合器：合并、统计行、sha256。
+- [x] (Proof) `guard-table-test` 抽验模块过；随后 `guard-table-run` 全量过（统计行 105/370 命中；偏差如实归因）。
+- [x] Exit: 全键过；指纹登记进 owner doc。
 
 ## Phase 3 — 文档收口
 
 Targets: kms `docs/logs/2026/12-20.md`, erp `docs/logs/2026/12-20.md`(指针)
 
-- [ ] (Add) kms 日志 WI12 条目（D 统计、运行时长、指纹、双向精确性登记）；erp 日志指针条目（非脏则落,脏则 known-diff 延后登记）。
-- [ ] Exit: `doc-refs`、`doc-timeliness` 过。
+- [x] (Add) kms 日志 WI12 条目（D 统计、运行时长、指纹、双向精确性登记）；erp 日志指针条目（非脏则落,脏则 known-diff 延后登记）。
+- [x] Exit: `doc-refs`、`doc-timeliness` 过。
 
 ## Execution
 
-（待协调者填写）
+- Executor: wi12-executor
+- 执行说明：独立执行者会话，2026-12-20；erp 侧改动留工作区，起始 HEAD `a6c8adfefa52107eccda8aa1f84509ccc620e073`，并发脏文件 app-erp-all/pom.xml、application.yaml 未触碰。
 
 ## Verification
 
-（待执行后填写）
+| 键 | 命令 | 结果 |
+|---|---|---|
+| guard-table-test | `cd /Volumes/data2/app/nop-app-erp && mvn test -pl module-purchase/erp-pur-service -Dtest=TestErpStateMachineGuardTable` | exit 0，Tests run: 1, Failures: 0, Errors: 0；产物 `module-purchase/erp-pur-service/target/guard-table/d-pur.json` 落盘 |
+| guard-table-run | 18 模块顺序 `mvn test -Dtest=TestErpStateMachineGuardTable` + `node tools/aggregate-guard-tables.mjs` | 18/18 exit 0（全量顺序跑 91s；含公共类重装后终跑）；聚合器 exit 0，统计行 **Bean=105 方法=370 记录=2136 错误码=90 target-external=10**（与目标 105/370 零偏差） |
+| doc-refs（kms） | `node tools/check-doc-references.mjs` | exit 0 |
+| doc-timeliness（kms） | `node tools/check-doc-timeliness.mjs` | exit 0 |
+| erp 文档门 | erp `node tools/check-doc-references.mjs && node tools/check-doc-timeliness.mjs` | **预存红**（跨仓 nop-entropy 引用 + 历史 dated heading 既有违规）；本次改动新增违规 0（`state-machine-proof-check.md` 仅余 §1 既有 2 条：`docs/design/fsm-proof-toolchain.md` local 引用 + `ErpCtContractStateMachine.java:172-180` line-ref） |
+
+**统计行**：`guard-table-agg: Bean=105 方法=370 记录=2136 错误码=90 target-external=10`。
+
+**指纹**：D.json sha256 `53377e49cce23c6c116bc5c27f62f41e69ec1f2149645442ea22b250b5f742c4`（erp HEAD `a6c8adfefa52107eccda8aa1f84509ccc620e073`；18 段逐段 sha256 见聚合器当次输出，登记口径见 owner doc §6.8）。
+
+**18 模块覆盖清单**（Bean 数 / 守卫方法数）：aps 1/6、ast 16/61、b2b 3/13、ct 4/12、crm 2/6、cs 1/6、drp 2/7、fin 12/42、hr 6/18、inv 6/14、log 1/5、mnt 4/12、mfg 8/41、md 1/6、prj 5/18、pur 16/48、qa 5/19、sal 12/36 —— 合计 105 Bean / 370 方法。
+
+**运行时长**：单模块（pur）约 4s；18 模块全量顺序跑 91s；聚合器 <0.1s。
+
+**偏差归因**：
+1. 错误码种类 90 vs 研究基线 77：研究口径为静态 grep Bean 引用的 ERR_ 常量；harness 口径为 denied 记录中实际出现过的 errorCode 种类（含同 Bean 多码分支），以实测为准，非回归。
+2. target-external 10 项全带 reason：data-dependent×6（EDI retry、rebate activate、salary markPaid、jobCard recordWork、workOrder checkAvailability、inspection recordResult，其中 EDI retry 机械双候选 retryOutbound/retryInboundTargetStatus 显式登记 data-dependent 兜底）、multi-branch×1（ast dispose→disposeScrap/disposeSell）、no-target-method×3（ast reverseDispose、qa postNcr/reverseNcr）。
+3. null 行约 34 审批轴 Bean normalize 语义按实测记录，未统一断言（计划钉死口径）。
+4. erp 文档门预存红（见上表），按 known-diff 如实登记，不修复历史违规（超本 WI 范围）。
+
+- payload 320734bcaa590ac3e260d3140284f6f7a19aa6028f503d1aaf30892cec2ac582 base=1c5393f141d8efc09ca1054d11940f39ad94f62d paths=["docs/logs/2026/12-20.md","docs/plans/nop-platform-proof-completion/2026-12-20-wi12-guard-table-plan.md","docs/roadmaps/nop-platform-proof-completion-roadmap.md"]
+- pass guard-table-test 20261221-wi12-1 exit=0 payload=320734bcaa590ac3e260d3140284f6f7a19aa6028f503d1aaf30892cec2ac582
+- pass guard-table-run 20261221-wi12-2 exit=0 payload=320734bcaa590ac3e260d3140284f6f7a19aa6028f503d1aaf30892cec2ac582
+- pass doc-refs 20261221-wi12-3 exit=0 payload=320734bcaa590ac3e260d3140284f6f7a19aa6028f503d1aaf30892cec2ac582
+- pass doc-timeliness 20261221-wi12-4 exit=0 payload=320734bcaa590ac3e260d3140284f6f7a19aa6028f503d1aaf30892cec2ac582
 
 ## Closure
+
+- dispatch audit #audit-20261221-2026-12-20-wi12-guard-table-plan-1-c9d8e1f6 to wi12-auditor
+- accepted #audit-20261221-2026-12-20-wi12-guard-table-plan-1-c9d8e1f6 payload=320734bcaa590ac3e260d3140284f6f7a19aa6028f503d1aaf30892cec2ac582 ownership=whole-files
+  - 审计者 subagent `wi12-auditor`：kms 3 路径 + erp 改动面恰为 Targets（Bean 清单抽验 aps/md/sal 一致、主源码零改动、并发脏文件未触碰）；复跑 guard-table-test/run 全过，统计行 Bean=105 方法=370 记录=2136 错误码=90 target-external=10 与登记零偏差；D.json sha256=53377e49… 复算一致；target-external 10 项全带 reason；erp 文档门预存红、新增违规 0。收口指示：勾 Phase 1 Exit（条件已实测成立）+ 填 Closure 即 delivery-ready（审计者预先授权的收口步骤）。
 
 （待审计后填写）
 
