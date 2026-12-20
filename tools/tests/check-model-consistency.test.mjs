@@ -1,0 +1,196 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  REGISTRY, runChecks, buildContexts, buildReport, TYPE_MAPPING, selfTest, listChecks, unionOrmEntities,
+} from '../check-model-consistency.mjs';
+
+/** Synthetic isomorphic model + orm packages (no filesystem). */
+function makeCtx(overrides = {}) {
+  const field = (name, extra = {}) => ({
+    name, propId: '1', type: 'java.lang.String', displayName: name.toUpperCase(),
+    mandatory: true, insertable: true, updatable: true,
+    source: { file: `module-t/.../${name}`, entity: 't.dao.entity.T', field: name, layer: 'base' },
+    ...extra,
+  });
+  const ctx = {
+    bizObj: 'T', entityName: 't.dao.entity.T', module: 't',
+    meta: { entityName: 't.dao.entity.T', fields: [field('id', { updatable: false }), field('code'), field('total', { type: 'java.math.BigDecimal' }), field('remark', { dict: 't-app/kind', mandatory: false })] },
+    view: {
+      bizObjName: 'T', objMeta: '/erp/t/model/T/T.xmeta',
+      grids: [{ id: 'list', cols: [{ id: 'code', label: 'CODE', mandatory: true, source: { file: 'v.xml', field: 'code' } }] }],
+      forms: [{ id: 'add', fields: [{ name: 'code', label: 'CODE', readonlyMarker: false, source: { file: 'v.xml', field: 'code' } }] }],
+    },
+    biz: { actions: [{ name: 'doIt', kind: 'mutation', args: [{ name: 'id', type: 'String' }, { name: 'svcCtx', kind: 'ServiceContext' }], source: { file: 'b.xbiz', field: 'doIt' } }] },
+    ormModule: 't',
+    ormEntity: { name: 't.dao.entity.T', fields: [
+      { name: 'id', stdDataType: 'string', stdSqlType: 'BIGINT' },
+      { name: 'code', stdDataType: 'string', stdSqlType: 'VARCHAR' },
+      { name: 'total', stdDataType: 'decimal', precision: 20, scale: 4 },
+      { name: 'remark', stdDataType: 'string' },
+    ] },
+    ...overrides,
+  };
+  return ctx;
+}
+
+const ormStub = { indexes: { entityToModule: { 't.dao.entity.T': 't' }, dictToFields: { 't-app/kind': ['t:T.total'] } }, modules: {} };
+
+const codes = (res, id) => res[id].findings.map((f) => `${f.severity}:${f.code}`);
+
+test('clean synthetic pair produces zero findings across MC-01..MC-05', () => {
+  const res = runChecks([makeCtx()], ormStub);
+  for (const id of ['MC-01', 'MC-02', 'MC-03', 'MC-04', 'MC-05']) {
+    assert.deepEqual(res[id].findings, [], `${id} expected clean, got ${JSON.stringify(res[id].findings)}`);
+  }
+});
+
+test('MC-01: unknown view field = error; label mismatch = warn; mandatory mismatch = warn', () => {
+  const ctx = makeCtx();
+  ctx.view.grids[0].cols.push({ id: 'ghost', label: 'G', source: { file: 'v.xml', field: 'ghost' } });
+  ctx.view.grids[0].cols.push({ id: 'total', label: ' wrong label ', source: { file: 'v.xml', field: 'total' } });
+  const res = runChecks([ctx], ormStub, ['MC-01']);
+  assert.ok(codes(res, 'MC-01').includes('error:unknown-view-field'));
+  assert.ok(codes(res, 'MC-01').includes('warn:label-mismatch'));
+  // mandatory mismatch: grid mandatory=true but meta mandatory=false
+  ctx.view.grids[0].cols.push({ id: 'remark', label: 'REMARK', mandatory: true, source: { file: 'v.xml', field: 'remark' } });
+  const res2 = runChecks([ctx], ormStub, ['MC-01']);
+  assert.ok(codes(res2, 'MC-01').includes('warn:mandatory-mismatch'));
+});
+
+test('MC-01: layout group markers are structural, never field membership', () => {
+  const ctx = makeCtx();
+  ctx.view.forms.push({ id: 'edit', fields: [{ name: 'total', label: 'T', group: 'amt', source: { file: 'v.xml', field: 'total' } }], groups: [{ id: 'amt', label: '金额', kind: 'open', source: {} }] });
+  const res = runChecks([ctx], ormStub, ['MC-01']);
+  assert.ok(!res['MC-01'].findings.some((f) => f.backlinks[0]?.field === 'amt'), 'group id must not be treated as a field');
+});
+
+test('MC-02: missing-field error, unmapped-type warn, precision/scale equality, relation props exempt', () => {
+  const ctx = makeCtx();
+  ctx.meta.fields.push({ name: 'noCol', type: 'java.lang.String', source: { file: 'm.xmeta', field: 'noCol' } });
+  ctx.meta.fields.push({ name: 'org', type: 'java.lang.String', 'ext:kind': 'to-one', source: { file: 'm.xmeta', field: 'org' } });
+  ctx.meta.fields.push({ name: 'flag', type: 'java.time.LocalDateTime', source: { file: 'm.xmeta', field: 'flag' } });
+  ctx.ormEntity.fields.push({ name: 'flag', stdDataType: 'string' });
+  ctx.ormEntity.fields.push({ name: 'totalBad', stdDataType: 'decimal', precision: 18, scale: 2 });
+  ctx.meta.fields.push({ name: 'totalBad', type: 'java.math.BigDecimal', precision: '20', scale: '4', source: { file: 'm.xmeta', field: 'totalBad' } });
+  const res = runChecks([ctx], ormStub, ['MC-02']);
+  const f = res['MC-02'].findings;
+  assert.ok(f.some((x) => x.code === 'missing-field' && x.backlinks[0].field === 'noCol'), 'plain prop without ORM column = error');
+  assert.ok(!f.some((x) => x.backlinks[0]?.field === 'org'), 'to-one relation prop exempt from missing-field');
+  assert.ok(f.some((x) => x.code === 'unmapped-type' && x.backlinks[0].field === 'flag'), 'java type vs stdDataType mismatch = warn unmapped-type');
+  assert.ok(f.some((x) => x.code === 'precision-mismatch' && x.backlinks[0].field === 'totalBad'));
+  assert.equal(res['MC-02'].coverage.relationProps, 1);
+});
+
+test('MC-02: entityName unresolvable in orm index = missing-entity error', () => {
+  const ctx = makeCtx({ ormModule: undefined, ormEntity: undefined });
+  const res = runChecks([ctx], ormStub, ['MC-02']);
+  assert.ok(codes(res, 'MC-02').includes('error:missing-entity'));
+});
+
+test('MC-03: non-exempt undeclared arg = api-contract-drift error; ServiceContext always exempt', () => {
+  const ctx = makeCtx();
+  ctx.biz.actions[0].args.push({ name: 'mystery', type: 'String', source: { file: 'b.xbiz', field: 'mystery' } });
+  const res = runChecks([ctx], ormStub, ['MC-03']);
+  assert.ok(codes(res, 'MC-03').includes('error:api-contract-drift'));
+  assert.equal(res['MC-03'].coverage.argsExempt, 1);
+});
+
+test('MC-04: dangling dict ref = warn with backlink', () => {
+  const ctx = makeCtx();
+  const res = runChecks([ctx], { indexes: { dictToFields: {} } }, ['MC-04']);
+  assert.ok(codes(res, 'MC-04').includes('warn:unknown-dict'));
+});
+
+test('MC-05: list grids are not write surfaces; add-form insertable=false = error; readonly marker vs mandatory = warn', () => {
+  const ctx = makeCtx();
+  ctx.meta.fields.push({ name: 'lock', insertable: false, updatable: false, source: { file: 'm.xmeta', field: 'lock' } });
+  // list grid col: NOT a write surface → no finding even though updatable=false
+  ctx.view.grids[0].cols.push({ id: 'lock', mandatory: true, source: { file: 'v.xml', field: 'lock' } });
+  const res0 = runChecks([ctx], ormStub, ['MC-05']);
+  assert.deepEqual(res0['MC-05'].findings, []);
+  // add form showing insertable=false field → error
+  ctx.view.forms[0].fields.push({ name: 'lock', label: 'L', readonlyMarker: false, source: { file: 'v.xml', field: 'lock' } });
+  const res1 = runChecks([ctx], ormStub, ['MC-05']);
+  assert.ok(codes(res1, 'MC-05').includes('error:crud-insert-contradiction'));
+  // readonly marker on mandatory field → warn
+  const ctx2 = makeCtx();
+  ctx2.view.forms[0].fields[0].readonlyMarker = true;
+  const res2 = runChecks([ctx2], ormStub, ['MC-05']);
+  assert.ok(codes(res2, 'MC-05').includes('warn:readonly-mandatory-conflict'));
+});
+
+test('registry is pluggable: five shipped entries, --checks selection filters', () => {
+  assert.deepEqual(REGISTRY.map((r) => r.id), ['MC-01', 'MC-02', 'MC-03', 'MC-04', 'MC-05']);
+  assert.ok(REGISTRY.every((r) => Array.isArray(r.sourcePair) && typeof r.mappingRule === 'string' && typeof r.run === 'function'));
+  const res = runChecks([makeCtx()], ormStub, ['MC-04']);
+  assert.deepEqual(Object.keys(res), ['MC-04']);
+  assert.ok(listChecks().includes('MC-01'));
+});
+
+test('buildReport aggregates per-check counts and coverage', () => {
+  const ctx = makeCtx();
+  ctx.view.grids[0].cols.push({ id: 'ghost', label: 'G', source: { file: 'v.xml', field: 'ghost' } });
+  const res = runChecks([ctx], ormStub);
+  const report = buildReport(res, { bizObjEntities: 1 }, { generatedAt: 't', modelDir: 'm', ormDir: 'o', checks: 'all' });
+  assert.equal(report.checkCounts['MC-01'].total, 1);
+  assert.equal(report.checkCounts['MC-01'].codes['unknown-view-field'], 1);
+  assert.equal(report.findings['MC-01'].length, 1);
+  assert.equal(report.coverage.bizObjEntities, 1);
+});
+
+test('TYPE_MAPPING covers the live java-type surface', () => {
+  for (const jt of ['java.lang.String', 'java.lang.Integer', 'java.math.BigDecimal', 'java.time.LocalDate', 'java.time.LocalDateTime', 'java.lang.Boolean', 'java.lang.Long']) {
+    assert.ok(Array.isArray(TYPE_MAPPING[jt]) && TYPE_MAPPING[jt].length > 0, jt);
+  }
+});
+
+test('--self-test fault-injection suite passes end-to-end', () => {
+  const passed = selfTest();
+  assert.ok(passed.length >= 14, `expected >=14 assertions, got ${passed.length}`);
+});
+
+test('MC-02 regression: multi-declared entities resolve to the UNION across all orm module records', () => {
+  // Nop partial re-declaration: home record (14 fields incl. accountType=string)
+  // + foreign partial records (accountType=int) must not produce false missing-field
+  // or unmapped-type findings via a last-writer-wins entityToModule mapping.
+  const entity = (name, fields) => ({ name, fields });
+  const home = entity('t.dao.entity.T', [
+    { name: 'id', stdDataType: 'string' },
+    { name: 'code', stdDataType: 'string' },
+    { name: 'total', stdDataType: 'decimal', precision: 20, scale: 4 },
+    { name: 'remark', stdDataType: 'string' },
+    { name: 'accountType', stdDataType: 'string' },
+  ]);
+  const partial1 = entity('t.dao.entity.T', [
+    { name: 'id', stdDataType: 'string' },
+    { name: 'accountType', stdDataType: 'int' }, // conflicting partial declaration
+    { name: 'ghostColumnHomeMissing' === 'x' ? 'x' : 'partialOnly', stdDataType: 'string' },
+  ]);
+  const orm = {
+    indexes: { entityToModule: { 't.dao.entity.T': 'partial-mod' }, dictToFields: { 't-app/kind': ['t:T.total'] } },
+    modules: {
+      'home-mod': { module: 'home-mod', entities: [home] },
+      'partial-mod': { module: 'partial-mod', entities: [partial1] },
+    },
+  };
+  const union = unionOrmEntities(orm);
+  assert.equal(union['t.dao.entity.T'].fields.length, 6, 'union carries fields from ALL records');
+  assert.equal(union['t.dao.entity.T']._declaredIn.length, 2, 'per-record provenance kept');
+  assert.equal(union['t.dao.entity.T'].fields.find((f) => f.name === 'accountType').stdDataType, 'string', 'fullest (home) record wins field-level conflicts');
+
+  const model = {
+    indexes: { bizObjToEntity: { T: 't.dao.entity.T' }, entityToModule: { 't.dao.entity.T': 'home-mod' } },
+    modules: { 'home-mod': { module: 'home-mod', meta: {}, view: {}, biz: {} } },
+  };
+  // minimal meta/view/biz for the entity (all xmeta props exist in the union)
+  const fld = (name, extra = {}) => ({ name, type: 'java.lang.String', source: { file: 'm.xmeta', entity: 't.dao.entity.T', field: name }, ...extra });
+  model.modules['home-mod'].meta.T = { entityName: 't.dao.entity.T', fields: [fld('id'), fld('code'), fld('accountType'), fld('total', { type: 'java.math.BigDecimal' }), fld('remark', { dict: 't-app/kind', mandatory: false })] };
+  const ctxs = buildContexts(model, orm);
+  const res = runChecks(ctxs, orm, ['MC-02']);
+  assert.deepEqual(res['MC-02'].findings.map((f) => f.message), [], `union resolution must yield zero MC-02 findings, got ${JSON.stringify(res['MC-02'].findings)}`);
+
+  // and a genuinely missing column still errors under union resolution
+  model.modules['home-mod'].meta.T.fields.push(fld('trulyMissing'));
+  const res2 = runChecks(buildContexts(model, orm), orm, ['MC-02']);
+  assert.ok(res2['MC-02'].findings.some((f) => f.code === 'missing-field' && f.backlinks[0].field === 'trulyMissing'));
+});

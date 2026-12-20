@@ -15,8 +15,8 @@
 
 - [x] M-K1 ORM 摄取器：orm.xml → 实体/字段/关系/字典绑定规范化 JSON（复用 ingest-pipeline 框架）
 - [x] M-K2 ORM 完备性审计：实体清单全量、字段类型/默认值/字典、I*Biz 关联、acctSchemaId/posted 等业务轴——缺口登记
-- [ ] M-K3 xmeta/view.xml/xbiz 摄取器（同构字段清单）
-- [ ] M-K4 交叉一致性分析器家族（MC-01 view⊆meta、MC-02 meta⊆orm、MC-03 API⊆meta、MC-04 dict 引用、…可插拔）
+- [x] M-K3 xmeta/view.xml/xbiz 摄取器（同构字段清单）
+- [x] M-K4 交叉一致性分析器家族（MC-01 view⊆meta、MC-02 meta⊆orm、MC-03 API⊆meta、MC-04 dict 引用、…可插拔）
 - [ ] M-K5 AI 注解摄取通道：带 ID 锚定的 AI 注记进 knowledge-query，回链校验
 - [ ] M-K6 与 nop-app-erp check 工具链的接口对齐（check-state-machine-proofs / check-model-consistency 输出进 KMS）
 

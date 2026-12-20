@@ -1,7 +1,7 @@
 {
   "_generatedArtifact": {
     "copyOf": "analyzed/erp-orm/gap-registry.json",
-    "note": "committed evidence copy; analyzed/ is a gitignored regenerable data plane",
+    "note": "committed evidence copy; analyzed/ is a gitignored regenerable data plane. GAP-model-package-retrieval is a delivery-layer entry added by f6-executor (M-K3+M-K4 plan) — it lives in this committed copy; regenerating analyzed/erp-orm/gap-registry.json from ingest-orm.mjs will not include it.",
     "regenerate": "node tools/ingest-orm.mjs --input /Volumes/data2/app/nop-app-erp --output analyzed/erp-orm",
     "copiedAt": "2026-12-20",
     "copiedBy": "f5-auditor (closure audit #audit-f5-closure-1-b7729b75)"
@@ -12,6 +12,27 @@
   },
   "generatedFrom": "analyzed/erp-orm",
   "gaps": [
+    {
+      "id": "GAP-model-package-retrieval",
+      "dimension": "retrieval",
+      "knownAxis": false,
+      "description": "knowledge-query (tools/knowledge-query/src/walk.ts) indexes only analyzed-pipeline-v1 state.yaml S5-done docs; the model knowledge packages analyzed/erp-model/ and analyzed/erp-orm/ are not retrievable through knowledge-query. Adjudicated in plan 2026-12-20-2100-mk3-mk4: report snapshots enter git (greppable in-repo), retrieval wiring is deferred, not faked.",
+      "reopeningEvent": "M-K5 AI-annotation channel, or a knowledge-query corpus-extension plan that indexes analyzed/ model packages",
+      "ormBacklinks": [
+        {
+          "file": "analyzed/erp-model/indexes.json"
+        },
+        {
+          "file": "analyzed/erp-orm/indexes.json"
+        },
+        {
+          "file": "tools/knowledge-query/src/walk.ts"
+        },
+        {
+          "file": "docs/reports/model-knowledge-ingestion/consistency-report.json"
+        }
+      ]
+    },
     {
       "id": "GAP-retrieval",
       "dimension": "retrieval",
