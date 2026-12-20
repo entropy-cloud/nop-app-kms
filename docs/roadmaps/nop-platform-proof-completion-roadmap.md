@@ -45,7 +45,7 @@ audit-rounds: 0
 
 ### M6 — task / wf 语义升级
 
-- [ ] WI14 wf/task 检查器语义级升级：wf 侧 `<join>` `waitStepNames`（缺省按图依赖自动分析）与 `splitType` 配平、`on-signal` 发出 ↔ `waitSignals` 对账、assignment 完整性；task 侧 graphMode DAG 无环、choose/if 完全性、retry/allowFailure/补偿对齐、persistVars+saveState 恢复一致性；每条不变式先经 WI8 差分确认才允许 FAIL；全量 88 xwf + 162 task.xml 按 WI4 四态口径报告（deps: WI4 WI7 WI8）
+- [x] WI14 wf/task 检查器语义级升级：wf 侧 `<join>` `waitStepNames`（缺省按图依赖自动分析）与 `splitType` 配平、`on-signal` 发出 ↔ `waitSignals` 对账、assignment 完整性；task 侧 graphMode DAG 无环、choose/if 完全性、retry/allowFailure/补偿对齐、persistVars+saveState 恢复一致性；每条不变式先经 WI8 差分确认才允许 FAIL；全量 88 xwf + 162 task.xml 按 WI4 四态口径报告（deps: WI4 WI7 WI8）
 
 ### M7 — 知识治理数据面（机制 → 数据）
 

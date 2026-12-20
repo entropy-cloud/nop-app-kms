@@ -1,0 +1,317 @@
+{
+  "comment": "WI14 task-check 全量基线（2026-12-21 实测钉死）: task.xml 163 (erp 0 + entropy 163), 含 0 字节 throttle-01/v1.task.xml → load-failure FAIL（不静默跳过）。model 键 = 仓内全路径（basename 大量同名，弃 basename 对）。FAIL 行格式与 failset-equality parseFailPairs 兼容，但基线对账键为全路径。",
+  "models": 163,
+  "failCount": 77,
+  "warns": 18,
+  "loadFailures": 1,
+  "expectedPairs": [
+    {
+      "model": "nop-entropy/nop-ai/nop-ai-coder/src/main/resources/_vfs/nop/ai/tasks/ai-biz-analyzer.task.xml",
+      "checkId": "T5 标识符解析"
+    },
+    {
+      "model": "nop-entropy/nop-ai/nop-ai-coder/src/main/resources/_vfs/nop/ai/tasks/ai-code-summary.task.xml",
+      "checkId": "T4 表达式解析"
+    },
+    {
+      "model": "nop-entropy/nop-ai/nop-ai-coder/src/main/resources/_vfs/nop/ai/tasks/ai-coder.task.xml",
+      "checkId": "T5 标识符解析"
+    },
+    {
+      "model": "nop-entropy/nop-ai/nop-ai-coder/src/main/resources/_vfs/nop/ai/tasks/ai-convert-docx.task.xml",
+      "checkId": "T4 表达式解析"
+    },
+    {
+      "model": "nop-entropy/nop-ai/nop-ai-coder/src/main/resources/_vfs/nop/ai/tasks/ai-file-dir-summary.task.xml",
+      "checkId": "T5 标识符解析"
+    },
+    {
+      "model": "nop-entropy/nop-ai/nop-ai-coder/src/main/resources/_vfs/nop/ai/tasks/ai-orm-design.task.xml",
+      "checkId": "T5 标识符解析"
+    },
+    {
+      "model": "nop-entropy/nop-ai/nop-ai-core/src/main/resources/_vfs/nop/ai/tasks/ai-translate-dir.task.xml",
+      "checkId": "T5 标识符解析"
+    },
+    {
+      "model": "nop-entropy/nop-batch/nop-batch-dsl/src/test/resources/_vfs/test/batch/test-batch.task.xml",
+      "checkId": "T5 标识符解析"
+    },
+    {
+      "model": "nop-entropy/nop-batch/nop-batch-dsl/src/test/resources/_vfs/test/sync/csv-to-jdbc.task.xml",
+      "checkId": "T4 表达式解析"
+    },
+    {
+      "model": "nop-entropy/nop-dev-tools/nop-xlang-debug-web/src/test/resources/_vfs/nop/task/DebugDemoTask/v1.task.xml",
+      "checkId": "T5 标识符解析"
+    },
+    {
+      "model": "nop-entropy/nop-duckdb/src/test/resources/_vfs/nop/duckdb/task/ctas-retry.task.xml",
+      "checkId": "T5 标识符解析"
+    },
+    {
+      "model": "nop-entropy/nop-duckdb/src/test/resources/_vfs/nop/duckdb/task/deep-spill.task.xml",
+      "checkId": "T5 标识符解析"
+    },
+    {
+      "model": "nop-entropy/nop-duckdb/src/test/resources/_vfs/nop/duckdb/task/e2e-pipeline.task.xml",
+      "checkId": "T5 标识符解析"
+    },
+    {
+      "model": "nop-entropy/nop-duckdb/src/test/resources/_vfs/nop/duckdb/task/filelocked-retry.task.xml",
+      "checkId": "T5 标识符解析"
+    },
+    {
+      "model": "nop-entropy/nop-duckdb/src/test/resources/_vfs/nop/duckdb/task/locked-file.task.xml",
+      "checkId": "T5 标识符解析"
+    },
+    {
+      "model": "nop-entropy/nop-duckdb/src/test/resources/_vfs/nop/duckdb/task/params.task.xml",
+      "checkId": "T5 标识符解析"
+    },
+    {
+      "model": "nop-entropy/nop-duckdb/src/test/resources/_vfs/nop/duckdb/task/pipeline.task.xml",
+      "checkId": "T5 标识符解析"
+    },
+    {
+      "model": "nop-entropy/nop-duckdb/src/test/resources/_vfs/nop/duckdb/task/resume.task.xml",
+      "checkId": "T5 标识符解析"
+    },
+    {
+      "model": "nop-entropy/nop-duckdb/src/test/resources/_vfs/nop/duckdb/task/retry.task.xml",
+      "checkId": "T5 标识符解析"
+    },
+    {
+      "model": "nop-entropy/nop-runner/nop-cli-core/src/test/resources/task/gen-report.task.xml",
+      "checkId": "T4 表达式解析"
+    },
+    {
+      "model": "nop-entropy/nop-runner/nop-cli-core/src/test/resources/task/test.task.xml",
+      "checkId": "T4 表达式解析"
+    },
+    {
+      "model": "nop-entropy/nop-task/nop-task-core/src/test/resources/_vfs/nop/task/test/call-step-01/v1.task.xml",
+      "checkId": "T4 表达式解析"
+    },
+    {
+      "model": "nop-entropy/nop-task/nop-task-core/src/test/resources/_vfs/nop/task/test/call-task-01/v1.task.xml",
+      "checkId": "T4 表达式解析"
+    },
+    {
+      "model": "nop-entropy/nop-task/nop-task-core/src/test/resources/_vfs/nop/task/test/choose-01/v1.task.xml",
+      "checkId": "T1/T3 步骤名唯一"
+    },
+    {
+      "model": "nop-entropy/nop-task/nop-task-core/src/test/resources/_vfs/nop/task/test/choose-01/v1.task.xml",
+      "checkId": "T4 表达式解析"
+    },
+    {
+      "model": "nop-entropy/nop-task/nop-task-core/src/test/resources/_vfs/nop/task/test/choose-01/v1.task.xml",
+      "checkId": "T5 标识符解析"
+    },
+    {
+      "model": "nop-entropy/nop-task/nop-task-core/src/test/resources/_vfs/nop/task/test/custom-type-01/v1.task.xml",
+      "checkId": "T4 表达式解析"
+    },
+    {
+      "model": "nop-entropy/nop-task/nop-task-core/src/test/resources/_vfs/nop/task/test/exit-01/v1.task.xml",
+      "checkId": "T4 表达式解析"
+    },
+    {
+      "model": "nop-entropy/nop-task/nop-task-core/src/test/resources/_vfs/nop/task/test/exit-01/v1.task.xml",
+      "checkId": "T5 标识符解析"
+    },
+    {
+      "model": "nop-entropy/nop-task/nop-task-core/src/test/resources/_vfs/nop/task/test/fc-timeout-zero/v1.task.xml",
+      "checkId": "T4 表达式解析"
+    },
+    {
+      "model": "nop-entropy/nop-task/nop-task-core/src/test/resources/_vfs/nop/task/test/fork-01/v1.task.xml",
+      "checkId": "T5 标识符解析"
+    },
+    {
+      "model": "nop-entropy/nop-task/nop-task-core/src/test/resources/_vfs/nop/task/test/fork-ignore-error/v1.task.xml",
+      "checkId": "T5 标识符解析"
+    },
+    {
+      "model": "nop-entropy/nop-task/nop-task-core/src/test/resources/_vfs/nop/task/test/fork-n-01/v1.task.xml",
+      "checkId": "T5 标识符解析"
+    },
+    {
+      "model": "nop-entropy/nop-task/nop-task-core/src/test/resources/_vfs/nop/task/test/graph-01/v1.task.xml",
+      "checkId": "T4 表达式解析"
+    },
+    {
+      "model": "nop-entropy/nop-task/nop-task-core/src/test/resources/_vfs/nop/task/test/graph-01/v1.task.xml",
+      "checkId": "T5 标识符解析"
+    },
+    {
+      "model": "nop-entropy/nop-task/nop-task-core/src/test/resources/_vfs/nop/task/test/graph-enter-wait-overlap/v1.task.xml",
+      "checkId": "T5 标识符解析"
+    },
+    {
+      "model": "nop-entropy/nop-task/nop-task-core/src/test/resources/_vfs/nop/task/test/graph-error-01/v1.task.xml",
+      "checkId": "T4 表达式解析"
+    },
+    {
+      "model": "nop-entropy/nop-task/nop-task-core/src/test/resources/_vfs/nop/task/test/graph-error-01/v1.task.xml",
+      "checkId": "T5 标识符解析"
+    },
+    {
+      "model": "nop-entropy/nop-task/nop-task-core/src/test/resources/_vfs/nop/task/test/graph-error-skip-01/v1.task.xml",
+      "checkId": "T4 表达式解析"
+    },
+    {
+      "model": "nop-entropy/nop-task/nop-task-core/src/test/resources/_vfs/nop/task/test/graph-error-skip-01/v1.task.xml",
+      "checkId": "T5 标识符解析"
+    },
+    {
+      "model": "nop-entropy/nop-task/nop-task-core/src/test/resources/_vfs/nop/task/test/graph-fail-fast/v1.task.xml",
+      "checkId": "T4 表达式解析"
+    },
+    {
+      "model": "nop-entropy/nop-task/nop-task-core/src/test/resources/_vfs/nop/task/test/graph-on-error/v1.task.xml",
+      "checkId": "T4 表达式解析"
+    },
+    {
+      "model": "nop-entropy/nop-task/nop-task-core/src/test/resources/_vfs/nop/task/test/graph-unknown-enter/v1.task.xml",
+      "checkId": "T2 graphMode 引用"
+    },
+    {
+      "model": "nop-entropy/nop-task/nop-task-core/src/test/resources/_vfs/nop/task/test/graph-unknown-exit/v1.task.xml",
+      "checkId": "T2 graphMode 引用"
+    },
+    {
+      "model": "nop-entropy/nop-task/nop-task-core/src/test/resources/_vfs/nop/task/test/invoke-01/v1.task.xml",
+      "checkId": "T4 表达式解析"
+    },
+    {
+      "model": "nop-entropy/nop-task/nop-task-core/src/test/resources/_vfs/nop/task/test/invoke-static/v1.task.xml",
+      "checkId": "T4 表达式解析"
+    },
+    {
+      "model": "nop-entropy/nop-task/nop-task-core/src/test/resources/_vfs/nop/task/test/loop-01/v1.task.xml",
+      "checkId": "T4 表达式解析"
+    },
+    {
+      "model": "nop-entropy/nop-task/nop-task-core/src/test/resources/_vfs/nop/task/test/loop-01/v1.task.xml",
+      "checkId": "T5 标识符解析"
+    },
+    {
+      "model": "nop-entropy/nop-task/nop-task-core/src/test/resources/_vfs/nop/task/test/loop-n-01/v1.task.xml",
+      "checkId": "T4 表达式解析"
+    },
+    {
+      "model": "nop-entropy/nop-task/nop-task-core/src/test/resources/_vfs/nop/task/test/loop-n-01/v1.task.xml",
+      "checkId": "T5 标识符解析"
+    },
+    {
+      "model": "nop-entropy/nop-task/nop-task-core/src/test/resources/_vfs/nop/task/test/mandatory-input-01/v1.task.xml",
+      "checkId": "T4 表达式解析"
+    },
+    {
+      "model": "nop-entropy/nop-task/nop-task-core/src/test/resources/_vfs/nop/task/test/mandatory-input-empty-01/v1.task.xml",
+      "checkId": "T4 表达式解析"
+    },
+    {
+      "model": "nop-entropy/nop-task/nop-task-core/src/test/resources/_vfs/nop/task/test/next-jump-01/v1.task.xml",
+      "checkId": "T4 表达式解析"
+    },
+    {
+      "model": "nop-entropy/nop-task/nop-task-core/src/test/resources/_vfs/nop/task/test/parallel-01/v1.task.xml",
+      "checkId": "T4 表达式解析"
+    },
+    {
+      "model": "nop-entropy/nop-task/nop-task-core/src/test/resources/_vfs/nop/task/test/parallel-01/v1.task.xml",
+      "checkId": "T5 标识符解析"
+    },
+    {
+      "model": "nop-entropy/nop-task/nop-task-core/src/test/resources/_vfs/nop/task/test/parallel-any-placeholder/v1.task.xml",
+      "checkId": "T4 表达式解析"
+    },
+    {
+      "model": "nop-entropy/nop-task/nop-task-core/src/test/resources/_vfs/nop/task/test/r408-loopn-over-limit/v1.task.xml",
+      "checkId": "T5 标识符解析"
+    },
+    {
+      "model": "nop-entropy/nop-task/nop-task-core/src/test/resources/_vfs/nop/task/test/r409-loop-fork-scope/v1.task.xml",
+      "checkId": "T4 表达式解析"
+    },
+    {
+      "model": "nop-entropy/nop-task/nop-task-core/src/test/resources/_vfs/nop/task/test/r409-loop-fork-scope/v1.task.xml",
+      "checkId": "T5 标识符解析"
+    },
+    {
+      "model": "nop-entropy/nop-task/nop-task-core/src/test/resources/_vfs/nop/task/test/r409-loop-key-scope/v1.task.xml",
+      "checkId": "T4 表达式解析"
+    },
+    {
+      "model": "nop-entropy/nop-task/nop-task-core/src/test/resources/_vfs/nop/task/test/r409-loop-key-scope/v1.task.xml",
+      "checkId": "T5 标识符解析"
+    },
+    {
+      "model": "nop-entropy/nop-task/nop-task-core/src/test/resources/_vfs/nop/task/test/run-on-context-01/v1.task.xml",
+      "checkId": "T4 表达式解析"
+    },
+    {
+      "model": "nop-entropy/nop-task/nop-task-core/src/test/resources/_vfs/nop/task/test/run-on-context-01/v1.task.xml",
+      "checkId": "T5 标识符解析"
+    },
+    {
+      "model": "nop-entropy/nop-task/nop-task-core/src/test/resources/_vfs/nop/task/test/scope/v1.task.xml",
+      "checkId": "T4 表达式解析"
+    },
+    {
+      "model": "nop-entropy/nop-task/nop-task-core/src/test/resources/_vfs/nop/task/test/sequential-01/v1.task.xml",
+      "checkId": "T4 表达式解析"
+    },
+    {
+      "model": "nop-entropy/nop-task/nop-task-core/src/test/resources/_vfs/nop/task/test/simple-01/v1.task.xml",
+      "checkId": "T4 表达式解析"
+    },
+    {
+      "model": "nop-entropy/nop-task/nop-task-core/src/test/resources/_vfs/nop/task/test/sub-task/v1.task.xml",
+      "checkId": "T5 标识符解析"
+    },
+    {
+      "model": "nop-entropy/nop-task/nop-task-core/src/test/resources/_vfs/nop/task/test/test/throttle-01/v1.task.xml",
+      "checkId": "load-failure"
+    },
+    {
+      "model": "nop-entropy/nop-task/nop-task-core/src/test/resources/_vfs/nop/task/test/transform/base.task.xml",
+      "checkId": "T4 表达式解析"
+    },
+    {
+      "model": "nop-entropy/nop-task/nop-task-core/src/test/resources/_vfs/nop/task/test/transform/base.task.xml",
+      "checkId": "T5 标识符解析"
+    },
+    {
+      "model": "nop-entropy/nop-task/nop-task-core/src/test/resources/_vfs/nop/task/test/transform/v1.task.xml",
+      "checkId": "T4 表达式解析"
+    },
+    {
+      "model": "nop-entropy/nop-task/nop-task-core/src/test/resources/_vfs/nop/task/test/xpl-01/v1.task.xml",
+      "checkId": "T4 表达式解析"
+    },
+    {
+      "model": "nop-entropy/nop-task/nop-task-core/src/test/resources/io/nop/task/impl/test-json.task.xml",
+      "checkId": "T4 表达式解析"
+    },
+    {
+      "model": "nop-entropy/nop-task/nop-task-ext/src/test/resources/_vfs/nop/demo/task/discount-01.task.xml",
+      "checkId": "T5 标识符解析"
+    },
+    {
+      "model": "nop-entropy/nop-task/nop-task-ext/src/test/resources/_vfs/nop/demo/task/discount-rule.task.xml",
+      "checkId": "T5 标识符解析"
+    },
+    {
+      "model": "nop-entropy/nop-task/nop-task-ext/src/test/resources/_vfs/nop/task/test/r409-concurrent-resume/v1.task.xml",
+      "checkId": "T5 标识符解析"
+    },
+    {
+      "model": "nop-entropy/nop-task/nop-task-service/src/test/resources/_vfs/nop/task/test/custom-container-01/v1.task.xml",
+      "checkId": "T4 表达式解析"
+    }
+  ]
+}

@@ -35,6 +35,8 @@
 
 现行口径（WI4 之前的行为基线）：五检查器（`fsm-check` / `task-check` / `wf-check` / `xdsl-loader` / `xml-loose`）主入口判定统一为 `process.argv[1]` 经 `realpathSync` 后与 `import.meta.url` 比较，符号链接/相对路径调用行为不变；`fsm-check` 的方法白名单为调用方配置（`--methods <file>`，经 `verifyModel(data, name, { methodWhitelist })`），未配置时非白名单方法降为 WARN（不进入失败计数与退出码），配置后保持 FAIL。工程接线位置：上述检查器的自包含自检以 `npm run check:proofs` 为统一入口（仓库根 `package.json`），并接入 `.githooks/pre-commit` 的 `[pre-commit][proofs]` 段与 `.github/workflows/proof-checks.yml`（Node 25）；跨仓对账为本地命令 `npm run check:proofs:erp`，不进 hook/CI。
 
+现行口径（WI14 落地）：`wf-check` / `task-check` 与 `report.mjs` 接线（domain 分别为 `wf-check` / `task-check`），逐模型产出 `checks[]` 四态判定；新不变式首版 WARN 封顶（WARN 属调用方渲染面，不进 `summary.fail` 与退出码，`fsm-check --methods` 未配置降 WARN 同款纪律）；0 字节/解析失败模型按 §8 load-failure finding 形态登记为每模型 FAIL 项。wf 图构造按声明面全量建边：step/join 的直接 `<transition>` 与 `<ref-actions>/<ref-action>` 间接指向根级 `<actions>` 的迁移（join 为多入边汇聚点，注册为图节点）；`to-assigned`/`to-empty` 运行时退出边计为活出口（口径限制：运行时语义未差分，登记于 §5 WI14 表）。task 侧 T2 检查对象为真实 `<graph>` 元素（enterSteps/exitSteps/firstStep 引用 + 显式边 `next`/`nextOnError`/`waitSteps` 上的 DAG 无环）；依赖 STEP_RESULTS 跨步骤作用域的标识符判定按 §6 机械判据降为 WARN。
+
 现行口径（WI7 落地）：`semantics.mjs` 为行为接口库（不是判定器，不产出 verdict 四态），三个入口与封闭集如下，实现与测试共用：
 
 ```text
@@ -103,6 +105,17 @@ Java 侧 harness 的归属与依赖登记见 roadmap WI8 / WI12；kms 侧只登�
 | ② 完整差分 | nop-entropy（nop-fsm test scope）+ nop-app-erp（JUnit） | 同 ① 语料 + §5(2) 语义表 | WI9 求值器逐行通过钉死表，且各仓 Java harness 差分一致、差异逐条归因 | 同上 | harness-pending |
 | ③ 执行一致性 | nop-entropy（nop-fsm test scope）与 nop-app-erp（衔接 WI12，owner 指针：nop-app-erp 仓 `state-machine-proof-check.md`） | 同 ① 语料 | Java harness 记录 `(状态, 事件) → 迁移 / 吞没 / 异常`，JS 语义模型逐项预测一致 | 同上 | harness-pending |
 
+wf/task 检查器不变式登记（WI14，转移纪律同上）：下表条目在 WI8 differential-green 前一律 WARN 封顶输出（不进 `summary.fail` 与退出码）；control 图性质（wf P1/P2/P4、task `<graph>` DAG 无环与引用解析）按 §6"对给定图精确"不属于本表，保持 FAIL 通道。
+
+| 条目 | harness 归属 | 语料口径 | 验收判据 | 结论指针格式 | 状态 |
+| --- | --- | --- | --- | --- | --- |
+| ④ wf join waitStepNames 缺省图依赖推导 | nop-entropy（nop-wf test scope） | xwf 88（erp 4 + entropy 84） | 缺省 join 的等待集与图直接前驱推导一致，且与运行时调度一致（显式 waitStepNames 与推导不一致 → WARN 直至差分） | 同上 | harness-pending |
+| ⑤ wf splitType and/or 与多出边组合 | nop-entropy（nop-wf test scope） | 同 ④ | and 全评 / or 首匹配语义与多出边图判定一致（or 多目标遮蔽 → WARN 直至差分） | 同上 | harness-pending |
+| ⑥ wf on-signal↔waitSignals 对账 | nop-entropy（nop-wf test scope） | 同 ④ | 信号发出面与等待面逐模型对账（现语料发出面 0 → NOT-APPLICABLE(no-signal-emitters)） | 同上 | harness-pending |
+| ⑦ wf assignment 完整性 | nop-entropy（nop-wf test scope） | 同 ④ | assignment/actors 引用与声明对账、人工步骤 assignment 完备（heuristic，WARN） | 同上 | harness-pending |
+| ⑧ task choose/if 完全性 | nop-entropy（nop-task test scope） | task.xml 163（erp 0 + entropy 163） | choose 有 otherwise、if 有 else、case match 无恒遮蔽（WARN） | 同上 | harness-pending |
+| ⑨ task retry/persistVars/saveState 恢复一致性 | nop-entropy（nop-task test scope） | 同 ⑧ | maxRetryCount 非负、persistVars/saveState 中断恢复语义与运行时一致（WARN） | 同上 | harness-pending |
+
 ## 6. 求值与判定分层
 
 - **control 层**：`graph-proofs.mjs` 五个图性质（可达、无死锁（无汇）、终态封闭、可终结、迁移 id 唯一），对**给定图**精确；图构造必须经第 4 节归一化，否则无方向保证（嵌套迁移不进图时"不可达"不可信）。
@@ -155,6 +168,7 @@ witness:              仅 FAIL 且 polarity=reach 时为 candidate-counterexampl
 - 与旧 PASS/FAIL 文本输出的映射：`PASS→PASS`、`FAIL→FAIL`、`not-applicable→NOT-APPLICABLE`、结构推断属性依赖的检查→`VACUOUS-BY-CONSTRUCTION`。
 - **unprovable 分型映射（WI9）**：`unprovable(nondomain:<var>)` / `unprovable(domain-too-large)` → `NOT-APPLICABLE(reason)`（reason 取分型本体），不计入 pass。
 - **现行口径（WI4 落地）**：check-report-v1 已随 `fsm-check` 落地（`tools/fsm-lib/report.mjs` 承担封闭键校验、summary 恒等式与文本渲染），`graph-proofs` 五图性质输出显式四态判定；机械抽取模型的推断 final 以生成文件头部 `<!-- final: inferred -->` XML 注释为约定（xml-loose 保留注释、装载忽略），检查器对带该标记的模型把依赖推断 final 的 P2/P3/P4 PASS 改标 `VACUOUS-BY-CONSTRUCTION(inferred-final)`（approx=under），真实 FAIL 不因四态化消失。
+- **load-failure finding 形态（WI14 落地）**：0 字节或解析失败的模型不静默跳过——按每模型一条 FAIL 检查登记（check id `load-failure`，message 携带失败原因），进入 `summary.fail`；任一模型存在 load-failure 即退出码 1。该 finding 属装载面判定（文件内容即证据），不依赖运行时差分。
 
 ## 9. 纪律（跨工作项）
 

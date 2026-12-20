@@ -1,0 +1,29 @@
+{
+  "comment": "WI14 wf-check 全量基线（2026-12-21 实测钉死）: xwf 88 (erp 4 + entropy 84), FAIL 集 = 4 个 err* 缺陷文件的 5 项。model 键 = 仓内全路径（task 语料 basename 大量同名 v1.xwf/v1.task.xml，弃 basename 对）。FAIL 行格式与 failset-equality parseFailPairs 兼容，但基线对账键为全路径。",
+  "models": 88,
+  "failCount": 5,
+  "warns": 15,
+  "loadFailures": 0,
+  "expectedPairs": [
+    {
+      "model": "nop-entropy/nop-wf/nop-wf-core/src/test/resources/_vfs/nop/wf/test/errDupRef/v1.xwf",
+      "checkId": "P1 可达性"
+    },
+    {
+      "model": "nop-entropy/nop-wf/nop-wf-core/src/test/resources/_vfs/nop/wf/test/errNotEndable/v1.xwf",
+      "checkId": "P2 无死锁"
+    },
+    {
+      "model": "nop-entropy/nop-wf/nop-wf-core/src/test/resources/_vfs/nop/wf/test/errNotEndable/v1.xwf",
+      "checkId": "P4 end 可达（可终结）"
+    },
+    {
+      "model": "nop-entropy/nop-wf/nop-wf-core/src/test/resources/_vfs/nop/wf/test/errUnknownStart/v1.xwf",
+      "checkId": "W2 startStepName 引用"
+    },
+    {
+      "model": "nop-entropy/nop-wf/nop-wf-core/src/test/resources/_vfs/nop/wf/test/errUnknownToStep/v1.xwf",
+      "checkId": "W3 transition 引用"
+    }
+  ]
+}

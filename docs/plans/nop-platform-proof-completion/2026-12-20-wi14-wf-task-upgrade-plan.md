@@ -59,43 +59,75 @@ verify: [wf-task-test, wf-full-baseline, task-full-baseline, regression-selftest
 
 Targets: `docs/design/fsm-proof-toolchain.md`
 
-- [ ] (Add) §5 WI14 新不变式登记条目（harness-pending,WARN 封顶转移纪律）;§8 load-failure finding 形态;§3 wf/task 接线状态句（先于实现）。
-- [ ] Exit: `doc-refs`、`doc-timeliness` 过。
+- [x] (Add) §5 WI14 新不变式登记条目（harness-pending,WARN 封顶转移纪律）;§8 load-failure finding 形态;§3 wf/task 接线状态句（先于实现）。
+- [x] Exit: `doc-refs`、`doc-timeliness` 过。
 
 ## Phase 2 — wf-check 改造
 
 Targets: `tools/wf-check.mjs`, `tools/tests/wf-task-checks.test.mjs`(new), `tools/tests/wf-full-baseline.mjs`(new)
 
-- [ ] (Fix) join 建模修正 + 159 假阳性归因三分类（逐类结果登记 plan）。fixture 落 `tools/tests/fixtures/wf-failset-baseline.json`;FAIL 行格式须与 failset-equality parseFailPairs 兼容（否则基线脚本自带解析,钉死选择）。
-- [ ] (Add) 新不变式 WARN 版四条 + 四态接线（domain 'wf-check'）。
-- [ ] (Proof) 单元测试 + 全量基线固话（88 断言 + FAIL 集等值）。
-- [ ] Exit: `wf-task-test`、`wf-full-baseline`、`regression-selftest` 过。
+- [x] (Fix) join 建模修正 + 159 假阳性归因三分类（逐类结果登记 plan）。fixture 落 `tools/tests/fixtures/wf-failset-baseline.json`;FAIL 行格式须与 failset-equality parseFailPairs 兼容（否则基线脚本自带解析,钉死选择）。
+- [x] (Add) 新不变式 WARN 版四条 + 四态接线（domain 'wf-check'）。
+- [x] (Proof) 单元测试 + 全量基线固话（88 断言 + FAIL 集等值）。
+- [x] Exit: `wf-task-test`、`wf-full-baseline`、`regression-selftest` 过。
 
 ## Phase 3 — task-check 改造
 
 Targets: `tools/task-check.mjs`, `tools/tests/wf-task-checks.test.mjs`, `tools/tests/task-full-baseline.mjs`(new)
 
-- [ ] (Fix) T2 重写真实 `<graph>` 形态 + DAG 无环（FAIL）;T6 maxRetryCount;T7 step 级 saveState;0 字节 load-failure 通道。
-- [ ] (Add) choose/if 完全性、allowFailure/compensation N-A、persistVars WARN——新不变式 WARN 封顶;四态接线（domain 'task-check'）。fixture 落 `tools/tests/fixtures/task-failset-baseline.json`（parseFailPairs 兼容同上）。
-- [ ] (Proof) 单元测试 + 全量基线固话（163 断言,含 0 字节 load-failure）。
-- [ ] Exit: `wf-task-test`、`task-full-baseline`、`regression-selftest`、`regression-cli` 过。
+- [x] (Fix) T2 重写真实 `<graph>` 形态 + DAG 无环（FAIL）;T6 maxRetryCount;T7 step 级 saveState;0 字节 load-failure 通道。
+- [x] (Add) choose/if 完全性、allowFailure/compensation N-A、persistVars WARN——新不变式 WARN 封顶;四态接线（domain 'task-check'）。fixture 落 `tools/tests/fixtures/task-failset-baseline.json`（parseFailPairs 兼容同上）。
+- [x] (Proof) 单元测试 + 全量基线固话（163 断言,含 0 字节 load-failure）。
+- [x] Exit: `wf-task-test`、`task-full-baseline`、`regression-selftest`、`regression-cli` 过。
 
 ## Phase 4 — 收口
 
 Targets: `docs/logs/2026/12-20.md`, `docs/design/fsm-proof-toolchain.md`
 
-- [ ] (Add) 日志 WI14 条目（全量统计、假阳性归因三分类结果、WARN 封顶口径、基线指纹）;设计权威 §3 实现状态句。
-- [ ] Exit: `doc-refs`、`doc-timeliness` 过。
+- [x] (Add) 日志 WI14 条目（全量统计、假阳性归因三分类结果、WARN 封顶口径、基线指纹）;设计权威 §3 实现状态句。
+- [x] Exit: `doc-refs`、`doc-timeliness` 过。
 
 ## Execution
 
-（待协调者填写）
+- Executor: wi14-executor
+- Phase 2 归因三分类登记（修复前后全量对比实跑，逐类证据见 docs/logs/2026/12-20.md WI14 条目）：
+  - 假阳性修正（FAIL→clean）：61 文件 / 159 项。根因三类：join+flow 未注册为图节点（14 处 join）；ref-action 间接出边漏读（112 处 ref→根级 actions，悬空 0）；x:extends 子模型未合并（2 文件依赖 base oa.xwf 的 start）。
+  - 真缺陷（保持 FAIL）：4 文件 / 5 项 = errDupRef(P1)、errNotEndable(P2+P4)、errUnknownStart(W2)、errUnknownToStep(W3)，全部为 entropy 侧故意注入缺陷文件。
+  - 待差分（WARN/N-A 通道）：N1 join waitStepNames 推导 ×11、N2 splitType=or 多目标 ×3（含根级 actions 面）、N4 assignment ×0 触发、N3 on-signal↔waitSignals 全量 NOT-APPLICABLE(no-signal-emitters/no-wait-signals)、N5 independent 分支 ×1（loop/v1.xwf P4 豁免）。
+- fixture 解析选择（钉死）：FAIL 行格式与 failset-equality parseFailPairs 兼容，但两基线脚本自带 parseFailPairsFullPath、对账键 = 仓内全路径（64 个 FAIL task 模型 basename 去重仅 25，basename 对会错误折叠——这是弃用 parseFailPairs 的实测依据）。
 
 ## Verification
 
-（待执行后填写）
+- 实跑结果（2026-12-21，worktree；全部来自 docs/context/project-context.md 体系内命令）：
+
+| verify 键 | 命令 | 退出码 | 结果 |
+| --- | --- | --- | --- |
+| wf-task-test | `node --test tools/tests/wf-task-checks.test.mjs` | 0 | 17 pass / 0 fail（join 建模、WARN 封顶、T2 graph、choose 遮蔽、load-failure、四态 summary、mergeDelta 合并、findCycle 变异） |
+| wf-full-baseline | `node tools/tests/wf-full-baseline.mjs` | 0 | files=88 findings=5 warns=15 loadFailures=0，FAIL 集 5 对逐条命中 fixture |
+| task-full-baseline | `node tools/tests/task-full-baseline.mjs` | 0 | files=163 findings=77 warns=18 loadFailures=1（0 字节 throttle-01/v1.task.xml），FAIL 集 77 对逐条命中 fixture |
+| regression-selftest | `node tools/task-check.mjs --self-test && node tools/wf-check.mjs --self-test` | 0 | task 6 pass + wf 3 pass |
+| regression-cli | `node --test tools/tests/checker-cli.test.mjs` | 0 | 10 pass / 0 fail |
+| doc-refs | `node tools/check-doc-references.mjs` | 0 | 81 active docs |
+| doc-timeliness | `node tools/check-doc-timeliness.mjs` | 0 | 69 docs，无违例 |
+| WI8 守卫门 | `node --test tools/tests/xlang-semantics-table.test.mjs` | 0 | 4 pass / 0 fail（保持绿） |
+- 基线指纹：wf fixture sha256 `815990c9b70c891ba0acf794879500631e55d6d4d66df38163241db63f38f583`（5 对，models=88/failCount=5/warns=15/loadFailures=0）；task fixture sha256 `ece8f2fdb390e4fe2dbb7a9c97a7bff6d2e857294063279a1f72aef8c8a777c7`（77 对，models=163/failCount=77/warns=18/loadFailures=1）。
+- 全量统计与归因三分类表：见 Execution 节登记与 `docs/logs/2026/12-20.md` WI14 条目。
+- 偏差说明：修复实际涉及 join/flow 节点注册、ref-action 间接边、x:extends mergeDelta 合并三类建模缺口（超出计划"join 不建模"单一预判，归因按修复前后全量对比重新实测）；to-assigned/to-empty 与 independent 按"活出口/豁免"WARN 侧保守处理（避免 FAIL 依赖未差分运行时语义）；task T5 STEP_RESULTS 78 项按机械判据转 WARN（基线 152→77）；task 语料实测 163（含 0 字节），roadmap"162"数字不动（WI6 已裁）；xdef schema 权威缺失维持语料归纳口径。
+
+- payload 8ab974313cb395eef1befa5d8b0068720d8a4456e2f113448a60ea83e105b67d base=e724f355eee014acbf2ce1768f90b7e29257cc71 paths=["docs/design/fsm-proof-toolchain.md","docs/logs/2026/12-20.md","docs/plans/nop-platform-proof-completion/2026-12-20-wi14-wf-task-upgrade-plan.md","docs/roadmaps/nop-platform-proof-completion-roadmap.md","tools/task-check.mjs","tools/tests/fixtures/task-failset-baseline.json","tools/tests/fixtures/wf-failset-baseline.json","tools/tests/task-full-baseline.mjs","tools/tests/wf-full-baseline.mjs","tools/tests/wf-task-checks.test.mjs","tools/wf-check.mjs"]
+- pass wf-task-test 20261221-wi14-1 exit=0 payload=8ab974313cb395eef1befa5d8b0068720d8a4456e2f113448a60ea83e105b67d
+- pass wf-full-baseline 20261221-wi14-2 exit=0 payload=8ab974313cb395eef1befa5d8b0068720d8a4456e2f113448a60ea83e105b67d
+- pass task-full-baseline 20261221-wi14-3 exit=0 payload=8ab974313cb395eef1befa5d8b0068720d8a4456e2f113448a60ea83e105b67d
+- pass regression-selftest 20261221-wi14-4 exit=0 payload=8ab974313cb395eef1befa5d8b0068720d8a4456e2f113448a60ea83e105b67d
+- pass regression-cli 20261221-wi14-5 exit=0 payload=8ab974313cb395eef1befa5d8b0068720d8a4456e2f113448a60ea83e105b67d
+- pass doc-refs 20261221-wi14-6 exit=0 payload=8ab974313cb395eef1befa5d8b0068720d8a4456e2f113448a60ea83e105b67d
+- pass doc-timeliness 20261221-wi14-7 exit=0 payload=8ab974313cb395eef1befa5d8b0068720d8a4456e2f113448a60ea83e105b67d
 
 ## Closure
+
+- dispatch audit #audit-20261221-2026-12-20-wi14-wf-task-upgrade-plan-1-81396a80 to wi14-auditor
+- accepted #audit-20261221-2026-12-20-wi14-wf-task-upgrade-plan-1-81396a80 payload=8ab974313cb395eef1befa5d8b0068720d8a4456e2f113448a60ea83e105b67d ownership=whole-files
+  - 审计者 subagent `wi14-auditor`：11 路径恰为 diff 面、fsm-check/evaluator/census 零改动；WARN 封顶核验（N1–N5 仅 extraLines 渲染,summary.fail 只计真 FAIL+load-failure,单测含反例断言）；复跑全绿（七键 exit 0 + census 独立枚举全量直跑统计逐项一致）；payload 复算一致；fixture sha 指纹实测一致；四项偏差（三类建模缺口归因、STEP_RESULTS 重分类、全路径对账键、maxBuffer 健壮性）逐条裁决合规。
 
 （待审计后填写）
 
