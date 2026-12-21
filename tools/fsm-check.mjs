@@ -193,6 +193,7 @@ export function verifyModel(data, modelName, opts = {}) {
   const model = normalizeModel(data);
   const graph = buildControlGraph(model, data.initial);
   // ---- 结构性质（P 组，穷举）——委托通用 graph-proofs 显式四态判定 ----
+  const declaredOnlyStates = new Set(Object.entries(states).filter(([, st]) => st?.declaredOnly === true).map(([sid]) => sid));
   const graphJudgments = exhaustiveGraphChecks({
     id: modelName,
     states: graph.states,
@@ -200,6 +201,7 @@ export function verifyModel(data, modelName, opts = {}) {
     finals: graph.finals,
     edges: graph.edges,
     hasGuard: (e) => e.when !== undefined,
+    declaredOnly: declaredOnlyStates,
   });
   // ---- extended 判定（--extended 旗标启用；§6 收窄版：显式 boolean 域 only）----
   if (opts.extended) {

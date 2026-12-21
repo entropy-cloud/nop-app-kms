@@ -102,6 +102,24 @@ test('graph-proofs P5: only guard shadowing fails; all-unguarded multi-target is
   ]).verdict, 'FAIL', 'two guarded edges may overlap');
 });
 
+test('graph-proofs P1: declared-only unreachable states are not-applicable, real ones still fail', () => {
+  const base = {
+    states: new Set(['A', 'B', 'C']), initial: 'A', finals: new Set(['B']),
+    edges: [{ from: 'A', id: 't', event: 'go', target: 'B' }],
+  };
+  const p1 = (declaredOnly, extra = {}) =>
+    exhaustiveGraphChecks({ ...base, ...extra, declaredOnly }).find((c) => c.id.startsWith('P1'));
+  assert.equal(p1(new Set()).verdict, 'FAIL');
+  assert.equal(p1(new Set(['C'])).verdict, 'NOT-APPLICABLE');
+  assert.equal(p1(new Set(['C'])).reason, 'declared-only');
+  const mixed = exhaustiveGraphChecks({
+    states: new Set(['A', 'B', 'C', 'D']), initial: 'A', finals: new Set(['B']),
+    edges: [{ from: 'A', id: 't', event: 'go', target: 'B' }], declaredOnly: new Set(['C']),
+  }).find((c) => c.id.startsWith('P1'));
+  assert.equal(mixed.verdict, 'FAIL');
+  assert.ok(mixed.witness.includes('D') && !mixed.witness.includes('C'), mixed.witness);
+});
+
 test('exitCode: 零模型非 0；有 FAIL 非 0；全过 0', () => {
   const ok = makeCheck('a', 'PASS', { assumptions: ASM });
   const bad = makeCheck('a', 'FAIL', { witness: 'w', polarity: 'reach', assumptions: ASM });
