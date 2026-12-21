@@ -62,3 +62,9 @@
   }
 ]
 ```
+
+## 进展（append-only）
+
+- 2026-12-22：**D-02 implemented**（`0d0b906`：P3 leaking → present `final-out-edge` measured fact；owner doc §6 已登记）。
+- 2026-12-22：**D-03 提取器半已落地**（erp `7e57b2b90`：coverage 记录 15 个 bean 的 declared-only 状态，与 §13 的分型一致）。剩余 P1 排除面需 xdef `state` 新属性 + `_dump` 重生成 + vendored `graph-proofs` 对齐，登记为 successor。
+- **D-01 未开始**：APS/MFG/EdiDoc 的 SM 迁移方法属 erp 设计变更，需逐案实现并跑各模块 Maven 测试。
