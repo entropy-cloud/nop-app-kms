@@ -55,6 +55,19 @@ Status codes and persisted dictionaries are owned by `<owner doc>` and the contr
 
 ---
 
+## State Machine / Task / WF Proof Surface
+
+The declarative DSL models (state-machine / task / wf) checked by this project's proof toolchain are mechanically verifiable today; the design authority for their semantics, evaluation layers, and four-state verdicts is `docs/design/fsm-proof-toolchain.md`.
+
+- Entry points: `tools/fsm-check.mjs`, `tools/task-check.mjs`, `tools/wf-check.mjs` (plus `tools/xdsl-loader.mjs` and `tools/xml-loose.mjs` for loading).
+- Self-check commands: `npm run check:proofs` (task/wf self-tests + checker CLI behavior regression) and, locally only, `npm run check:proofs:erp` (cross-repo FAIL-set reconciliation against the sibling nop-app-erp checkout; requires `ERP_DIR` or the default sibling path). Both are registered in `docs/context/project-context.md` (Verification Commands).
+- Verdicts follow check-report-v1: closed four-state set `PASS | FAIL | NOT-APPLICABLE | VACUOUS-BY-CONSTRUCTION` (see the design authority §8); zero checked models means a non-zero exit.
+- CI and pre-commit run the self-contained proof checks (`npm run check:proofs` + `npm run check:docs`) via `.github/workflows/proof-checks.yml` and the `[pre-commit][proofs]` section of `.githooks/pre-commit`; cross-repo reconciliation stays a local command.
+
+The business-domain mapping tables below remain template placeholders: no business model corpus lives in this repo.
+
+---
+
 ## L3 — Cross-Domain Common Rules
 
 ### Eligibility

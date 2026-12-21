@@ -18,6 +18,8 @@
  */
 
 import { parseXmlLoose } from './xml-loose.mjs';
+import { realpathSync } from 'node:fs';
+import { pathToFileURL } from 'node:url';
 
 // ---------------- xdef 模型解析 ----------------
 
@@ -263,7 +265,16 @@ export function loadXdsl(xdefText, xmlText) {
 }
 
 // ---------------- CLI ----------------
-if (import.meta.url === `file://${process.argv[1]}`) {
+// 主入口判定：argv[1] 经 realpath 后比较，符号链接/相对路径调用行为一致
+const __is_main = (() => {
+  if (!process.argv[1]) return false;
+  try {
+    return import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href;
+  } catch {
+    return false;
+  }
+})();
+if (__is_main) {
   const args = process.argv.slice(2);
   const [cmd, xdefFile, xmlFile] = args;
   const { readFile, writeFile } = await import('fs/promises');

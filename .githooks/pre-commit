@@ -14,6 +14,12 @@
 #                                     (docs/guides/plan-authoring-and-execution.md)
 #   tools/plan-status.mjs --roadmap — staged roadmap checkbox structure
 #                                     (docs/guides/roadmap-authoring.md)
+#   [pre-commit][proofs]            — self-contained proof self-checks:
+#                                     node --check on the three checkers, task/wf
+#                                     --self-test, checker-cli behavior tests
+#                                     (docs/design/fsm-proof-toolchain.md §3; not
+#                                     the cross-repo reconciliation — that stays a
+#                                     local command, see project-context.md)
 #
 # Fail-open discipline: node unavailable → skip everything with a note (the
 # hook must not be more fragile than the project's existing toolchain).
@@ -47,6 +53,55 @@ if [ -f tools/check-docs-garbled.mjs ]; then
     printf '%s\n' "$out" | head -20
     fail=1
   fi
+fi
+
+# ---- proof self-tests (self-contained; fail-open, <1s) ----------------------
+# Mirrors `npm run check:proofs` (package.json). Skips individually when a
+# checker script is missing; never runs cross-repo reconciliation here.
+if [ -f package.json ] && grep -q '"check:proofs"' package.json; then
+  proofs_fail=0
+  for checker in tools/fsm-check.mjs tools/task-check.mjs tools/wf-check.mjs; do
+    if [ -f "$checker" ]; then
+      if node --check "$checker" 2>&1; then
+        echo "[pre-commit][proofs] syntax ok: $checker"
+      else
+        echo "[pre-commit][proofs] DENY (syntax): $checker"
+        proofs_fail=1
+      fi
+    else
+      echo "[pre-commit][proofs] (note) missing checker skipped: $checker"
+    fi
+  done
+  if [ -f tools/task-check.mjs ]; then
+    if out=$(node tools/task-check.mjs --self-test 2>&1); then
+      echo "[pre-commit][proofs] task-check self-test ok"
+    else
+      echo "[pre-commit][proofs] DENY (task-check self-test):"
+      printf '%s\n' "$out" | head -10
+      proofs_fail=1
+    fi
+  fi
+  if [ -f tools/wf-check.mjs ]; then
+    if out=$(node tools/wf-check.mjs --self-test 2>&1); then
+      echo "[pre-commit][proofs] wf-check self-test ok"
+    else
+      echo "[pre-commit][proofs] DENY (wf-check self-test):"
+      printf '%s\n' "$out" | head -10
+      proofs_fail=1
+    fi
+  fi
+  if [ -f tools/tests/checker-cli.test.mjs ]; then
+    if out=$(node --test tools/tests/checker-cli.test.mjs 2>&1); then
+      echo "[pre-commit][proofs] checker-cli tests ok"
+    else
+      echo "[pre-commit][proofs] DENY (checker-cli tests):"
+      printf '%s\n' "$out" | head -20
+      proofs_fail=1
+    fi
+  fi
+  [ "$proofs_fail" -eq 0 ] || fail=1
+else
+  echo "[pre-commit][proofs] (note) package.json check:proofs not found — proofs section skipped (fail-open)"
 fi
 
 # ---- standalone structural sections ----------------------------------------

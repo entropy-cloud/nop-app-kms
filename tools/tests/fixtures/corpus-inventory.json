@@ -1,0 +1,312 @@
+{
+  "whitelistSha256": "a98153fb59b36f3524c02dd0a9ce279b94b92c4fc42dbb0d17732bd44284ff46",
+  "models": {
+    "ct-contract": {
+      "controlExit": 0,
+      "control": [
+        "PASS  C0s stateValueType 已声明",
+        "NOT-APPLICABLE(no-expressions)  S 表达式解析+语义（AST 级）",
+        "PASS  C0 initial 指向已声明状态",
+        "PASS  C0b 迁移目标指向已声明状态",
+        "PASS  P0 迁移 id 全局唯一",
+        "PASS  P1 可达性",
+        "PASS  P2 无死锁",
+        "PASS  P3 终态封闭",
+        "PASS  P4 无困局（可终结）",
+        "NOT-APPLICABLE(no-shadow-candidates)  P5 确定性（守卫遮蔽）"
+      ],
+      "extendedExit": 0,
+      "extended": [
+        "PASS  C0s stateValueType 已声明",
+        "NOT-APPLICABLE(no-expressions)  S 表达式解析+语义（AST 级）",
+        "PASS  E1 守卫完全（extended，析取恒真或显式吞没）",
+        "PASS  E2 死迁移（extended，∀env 无真守卫且无通配）",
+        "PASS  E3 首匹配遮蔽（extended）",
+        "PASS  E4 may-reachable（extended，approx=over）",
+        "PASS  E5 终态吸收（extended，含开边）",
+        "PASS  C0 initial 指向已声明状态",
+        "PASS  C0b 迁移目标指向已声明状态",
+        "PASS  P0 迁移 id 全局唯一",
+        "PASS  P1 可达性",
+        "PASS  P2 无死锁",
+        "PASS  P3 终态封闭",
+        "PASS  P4 无困局（可终结）",
+        "NOT-APPLICABLE(no-shadow-candidates)  P5 确定性（守卫遮蔽）"
+      ],
+      "controlEmpty": [
+        2,
+        0
+      ],
+      "extendedEmpty": [
+        2,
+        0
+      ]
+    },
+    "fin-voucher": {
+      "controlExit": 0,
+      "control": [
+        "PASS  C0s stateValueType 已声明",
+        "PASS  S 表达式解析+语义（AST 级）",
+        "PASS  C0 initial 指向已声明状态",
+        "PASS  C0b 迁移目标指向已声明状态",
+        "PASS  P0 迁移 id 全局唯一",
+        "PASS  P1 可达性",
+        "PASS  P2 无死锁",
+        "PASS  P3 终态封闭",
+        "PASS  P4 无困局（可终结）",
+        "NOT-APPLICABLE(no-shadow-candidates)  P5 确定性（守卫遮蔽）"
+      ],
+      "extendedExit": 0,
+      "extended": [
+        "PASS  C0s stateValueType 已声明",
+        "PASS  S 表达式解析+语义（AST 级）",
+        "NOT-APPLICABLE(nondomain:ctx)  E1 守卫完全（extended，析取恒真或显式吞没）",
+        "NOT-APPLICABLE(nondomain:ctx)  E2 死迁移（extended，∀env 无真守卫且无通配）",
+        "NOT-APPLICABLE(nondomain:ctx)  E3 首匹配遮蔽（extended）",
+        "NOT-APPLICABLE(nondomain:ctx)  E4 may-reachable（extended，approx=over）",
+        "NOT-APPLICABLE(nondomain:ctx)  E5 终态吸收（extended，含开边）",
+        "PASS  C0 initial 指向已声明状态",
+        "PASS  C0b 迁移目标指向已声明状态",
+        "PASS  P0 迁移 id 全局唯一",
+        "PASS  P1 可达性",
+        "PASS  P2 无死锁",
+        "PASS  P3 终态封闭",
+        "PASS  P4 无困局（可终结）",
+        "NOT-APPLICABLE(no-shadow-candidates)  P5 确定性（守卫遮蔽）",
+        "WARN  WARN  E1 守卫完全（extended，析取恒真或显式吞没）: unprovable(nondomain:ctx) — declared PostingContext",
+        "WARN  WARN  E2 死迁移（extended，∀env 无真守卫且无通配）: unprovable(nondomain:ctx) — declared PostingContext",
+        "WARN  WARN  E3 首匹配遮蔽（extended）: unprovable(nondomain:ctx) — declared PostingContext",
+        "WARN  WARN  E4 may-reachable（extended，approx=over）: unprovable(nondomain:ctx) — declared PostingContext",
+        "WARN  WARN  E5 终态吸收（extended，含开边）: unprovable(nondomain:ctx) — declared PostingContext",
+        "warns=5"
+      ],
+      "controlEmpty": [
+        1,
+        0
+      ],
+      "extendedEmpty": [
+        6,
+        0
+      ]
+    },
+    "inv-move": {
+      "controlExit": 0,
+      "control": [
+        "PASS  C0s stateValueType 已声明",
+        "PASS  S 表达式解析+语义（AST 级）",
+        "PASS  C0 initial 指向已声明状态",
+        "PASS  C0b 迁移目标指向已声明状态",
+        "PASS  P0 迁移 id 全局唯一",
+        "PASS  P1 可达性",
+        "PASS  P2 无死锁",
+        "PASS  P3 终态封闭",
+        "PASS  P4 无困局（可终结）",
+        "NOT-APPLICABLE(no-shadow-candidates)  P5 确定性（守卫遮蔽）"
+      ],
+      "extendedExit": 0,
+      "extended": [
+        "PASS  C0s stateValueType 已声明",
+        "PASS  S 表达式解析+语义（AST 级）",
+        "NOT-APPLICABLE(nondomain:ctx)  E1 守卫完全（extended，析取恒真或显式吞没）",
+        "NOT-APPLICABLE(nondomain:ctx)  E2 死迁移（extended，∀env 无真守卫且无通配）",
+        "NOT-APPLICABLE(nondomain:ctx)  E3 首匹配遮蔽（extended）",
+        "NOT-APPLICABLE(nondomain:ctx)  E4 may-reachable（extended，approx=over）",
+        "NOT-APPLICABLE(nondomain:ctx)  E5 终态吸收（extended，含开边）",
+        "PASS  C0 initial 指向已声明状态",
+        "PASS  C0b 迁移目标指向已声明状态",
+        "PASS  P0 迁移 id 全局唯一",
+        "PASS  P1 可达性",
+        "PASS  P2 无死锁",
+        "PASS  P3 终态封闭",
+        "PASS  P4 无困局（可终结）",
+        "NOT-APPLICABLE(no-shadow-candidates)  P5 确定性（守卫遮蔽）",
+        "WARN  WARN  E1 守卫完全（extended，析取恒真或显式吞没）: unprovable(nondomain:ctx) — declared MoveContext",
+        "WARN  WARN  E1 守卫完全（extended，析取恒真或显式吞没）: unprovable(nondomain:entity) — declared ErpInvMove",
+        "WARN  WARN  E2 死迁移（extended，∀env 无真守卫且无通配）: unprovable(nondomain:ctx) — declared MoveContext",
+        "WARN  WARN  E2 死迁移（extended，∀env 无真守卫且无通配）: unprovable(nondomain:entity) — declared ErpInvMove",
+        "WARN  WARN  E3 首匹配遮蔽（extended）: unprovable(nondomain:ctx) — declared MoveContext",
+        "WARN  WARN  E3 首匹配遮蔽（extended）: unprovable(nondomain:entity) — declared ErpInvMove",
+        "WARN  WARN  E4 may-reachable（extended，approx=over）: unprovable(nondomain:ctx) — declared MoveContext",
+        "WARN  WARN  E4 may-reachable（extended，approx=over）: unprovable(nondomain:entity) — declared ErpInvMove",
+        "WARN  WARN  E5 终态吸收（extended，含开边）: unprovable(nondomain:ctx) — declared MoveContext",
+        "WARN  WARN  E5 终态吸收（extended，含开边）: unprovable(nondomain:entity) — declared ErpInvMove",
+        "warns=10"
+      ],
+      "controlEmpty": [
+        1,
+        0
+      ],
+      "extendedEmpty": [
+        6,
+        0
+      ]
+    },
+    "sal-approval": {
+      "controlExit": 0,
+      "control": [
+        "PASS  C0s stateValueType 已声明",
+        "PASS  S 表达式解析+语义（AST 级）",
+        "PASS  C0 initial 指向已声明状态",
+        "PASS  C0b 迁移目标指向已声明状态",
+        "PASS  P0 迁移 id 全局唯一",
+        "PASS  P1 可达性",
+        "PASS  P2 无死锁",
+        "NOT-APPLICABLE(no-final-state)  P3 终态封闭",
+        "VACUOUS-BY-CONSTRUCTION(no-final-state)  P4 无困局（可终结）",
+        "NOT-APPLICABLE(no-shadow-candidates)  P5 确定性（守卫遮蔽）",
+        "WARN  UNSUBMITTED#submit_SUBMITTED.invoke: 非白名单方法 .submit()",
+        "warns=1"
+      ],
+      "extendedExit": 0,
+      "extended": [
+        "PASS  C0s stateValueType 已声明",
+        "PASS  S 表达式解析+语义（AST 级）",
+        "NOT-APPLICABLE(nondomain:ctx)  E1 守卫完全（extended，析取恒真或显式吞没）",
+        "NOT-APPLICABLE(nondomain:ctx)  E2 死迁移（extended，∀env 无真守卫且无通配）",
+        "NOT-APPLICABLE(nondomain:ctx)  E3 首匹配遮蔽（extended）",
+        "NOT-APPLICABLE(nondomain:ctx)  E4 may-reachable（extended，approx=over）",
+        "NOT-APPLICABLE(nondomain:ctx)  E5 终态吸收（extended，含开边）",
+        "PASS  C0 initial 指向已声明状态",
+        "PASS  C0b 迁移目标指向已声明状态",
+        "PASS  P0 迁移 id 全局唯一",
+        "PASS  P1 可达性",
+        "PASS  P2 无死锁",
+        "NOT-APPLICABLE(no-final-state)  P3 终态封闭",
+        "VACUOUS-BY-CONSTRUCTION(no-final-state)  P4 无困局（可终结）",
+        "NOT-APPLICABLE(no-shadow-candidates)  P5 确定性（守卫遮蔽）",
+        "WARN  UNSUBMITTED#submit_SUBMITTED.invoke: 非白名单方法 .submit()",
+        "WARN  WARN  E1 守卫完全（extended，析取恒真或显式吞没）: unprovable(nondomain:ctx) — declared ApprovalContext",
+        "WARN  WARN  E1 守卫完全（extended，析取恒真或显式吞没）: unprovable(nondomain:entity) — declared ErpSalOrder",
+        "WARN  WARN  E2 死迁移（extended，∀env 无真守卫且无通配）: unprovable(nondomain:ctx) — declared ApprovalContext",
+        "WARN  WARN  E2 死迁移（extended，∀env 无真守卫且无通配）: unprovable(nondomain:entity) — declared ErpSalOrder",
+        "WARN  WARN  E3 首匹配遮蔽（extended）: unprovable(nondomain:ctx) — declared ApprovalContext",
+        "WARN  WARN  E3 首匹配遮蔽（extended）: unprovable(nondomain:entity) — declared ErpSalOrder",
+        "WARN  WARN  E4 may-reachable（extended，approx=over）: unprovable(nondomain:ctx) — declared ApprovalContext",
+        "WARN  WARN  E4 may-reachable（extended，approx=over）: unprovable(nondomain:entity) — declared ErpSalOrder",
+        "WARN  WARN  E5 终态吸收（extended，含开边）: unprovable(nondomain:ctx) — declared ApprovalContext",
+        "WARN  WARN  E5 终态吸收（extended，含开边）: unprovable(nondomain:entity) — declared ErpSalOrder",
+        "warns=11"
+      ],
+      "controlEmpty": [
+        2,
+        1
+      ],
+      "extendedEmpty": [
+        7,
+        1
+      ]
+    },
+    "approval-axis": {
+      "controlExit": 1,
+      "control": [
+        "PASS  C0s stateValueType 已声明",
+        "FAIL  S 表达式解析+语义（AST 级）  [UNSUBMITTED#submit_SUBMITTED.invoke: 方法调用的宿主 \"audit\" 未声明; UNSUBMITTED#submit_SUBMITTED.invoke: 未声明标识符 \"audit\"]",
+        "PASS  C0 initial 指向已声明状态",
+        "PASS  C0b 迁移目标指向已声明状态",
+        "PASS  P0 迁移 id 全局唯一",
+        "PASS  P1 可达性",
+        "PASS  P2 无死锁",
+        "NOT-APPLICABLE(no-final-state)  P3 终态封闭",
+        "VACUOUS-BY-CONSTRUCTION(no-final-state)  P4 无困局（可终结）",
+        "NOT-APPLICABLE(no-shadow-candidates)  P5 确定性（守卫遮蔽）",
+        "WARN  UNSUBMITTED#submit_SUBMITTED.invoke: 非白名单方法 .submit()",
+        "warns=1"
+      ],
+      "extendedExit": 1,
+      "extended": [
+        "PASS  C0s stateValueType 已声明",
+        "FAIL  S 表达式解析+语义（AST 级）  [UNSUBMITTED#submit_SUBMITTED.invoke: 方法调用的宿主 \"audit\" 未声明; UNSUBMITTED#submit_SUBMITTED.invoke: 未声明标识符 \"audit\"]",
+        "NOT-APPLICABLE(nondomain:ctx)  E1 守卫完全（extended，析取恒真或显式吞没）",
+        "NOT-APPLICABLE(nondomain:ctx)  E2 死迁移（extended，∀env 无真守卫且无通配）",
+        "NOT-APPLICABLE(nondomain:ctx)  E3 首匹配遮蔽（extended）",
+        "NOT-APPLICABLE(nondomain:ctx)  E4 may-reachable（extended，approx=over）",
+        "NOT-APPLICABLE(nondomain:ctx)  E5 终态吸收（extended，含开边）",
+        "PASS  C0 initial 指向已声明状态",
+        "PASS  C0b 迁移目标指向已声明状态",
+        "PASS  P0 迁移 id 全局唯一",
+        "PASS  P1 可达性",
+        "PASS  P2 无死锁",
+        "NOT-APPLICABLE(no-final-state)  P3 终态封闭",
+        "VACUOUS-BY-CONSTRUCTION(no-final-state)  P4 无困局（可终结）",
+        "NOT-APPLICABLE(no-shadow-candidates)  P5 确定性（守卫遮蔽）",
+        "WARN  UNSUBMITTED#submit_SUBMITTED.invoke: 非白名单方法 .submit()",
+        "WARN  WARN  E1 守卫完全（extended，析取恒真或显式吞没）: unprovable(nondomain:ctx) — declared ApprovalContext",
+        "WARN  WARN  E1 守卫完全（extended，析取恒真或显式吞没）: unprovable(nondomain:entity) — declared ErpSalOrder",
+        "WARN  WARN  E2 死迁移（extended，∀env 无真守卫且无通配）: unprovable(nondomain:ctx) — declared ApprovalContext",
+        "WARN  WARN  E2 死迁移（extended，∀env 无真守卫且无通配）: unprovable(nondomain:entity) — declared ErpSalOrder",
+        "WARN  WARN  E3 首匹配遮蔽（extended）: unprovable(nondomain:ctx) — declared ApprovalContext",
+        "WARN  WARN  E3 首匹配遮蔽（extended）: unprovable(nondomain:entity) — declared ErpSalOrder",
+        "WARN  WARN  E4 may-reachable（extended，approx=over）: unprovable(nondomain:ctx) — declared ApprovalContext",
+        "WARN  WARN  E4 may-reachable（extended，approx=over）: unprovable(nondomain:entity) — declared ErpSalOrder",
+        "WARN  WARN  E5 终态吸收（extended，含开边）: unprovable(nondomain:ctx) — declared ApprovalContext",
+        "WARN  WARN  E5 终态吸收（extended，含开边）: unprovable(nondomain:entity) — declared ErpSalOrder",
+        "warns=11"
+      ],
+      "controlEmpty": [
+        2,
+        1
+      ],
+      "extendedEmpty": [
+        7,
+        1
+      ]
+    },
+    "creditcard-lifecycle.validated": {
+      "controlExit": 1,
+      "control": [
+        "PASS  C0s stateValueType 已声明",
+        "FAIL  S 表达式解析+语义（AST 级）  [submitted#auto_underReview.invoke: 非白名单方法 .setReviewer(); submitted.entry: 方法调用的宿主 \"audit\" 未声明; submitted.entry: 未声明标识符 \"audit\"; underReview#approve_pass.invoke: 非白名单方法 .setCreditLimit(); rejected.entry: 方法调用的宿主 \"ify\" 未声明; rejected.entry: 未声明标识符 \"ify\"]",
+        "PASS  C0 initial 指向已声明状态",
+        "PASS  C0b 迁移目标指向已声明状态",
+        "PASS  P0 迁移 id 全局唯一",
+        "FAIL  P1 可达性  [unreachable: [active,suspended,delinquent,frozen,chargedOff,settled,closed]]",
+        "FAIL  P2 无死锁  [deadlocked: [rejected]]",
+        "PASS  P3 终态封闭",
+        "FAIL  P4 无困局（可终结）  [rejected]",
+        "PASS  P5 确定性（守卫遮蔽）"
+      ],
+      "extendedExit": 1,
+      "extended": [
+        "PASS  C0s stateValueType 已声明",
+        "FAIL  S 表达式解析+语义（AST 级）  [submitted#auto_underReview.invoke: 非白名单方法 .setReviewer(); submitted.entry: 方法调用的宿主 \"audit\" 未声明; submitted.entry: 未声明标识符 \"audit\"; underReview#approve_pass.invoke: 非白名单方法 .setCreditLimit(); rejected.entry: 方法调用的宿主 \"ify\" 未声明; rejected.entry: 未声明标识符 \"ify\"]",
+        "NOT-APPLICABLE(nondomain:account)  E1 守卫完全（extended，析取恒真或显式吞没）",
+        "NOT-APPLICABLE(nondomain:account)  E2 死迁移（extended，∀env 无真守卫且无通配）",
+        "NOT-APPLICABLE(nondomain:account)  E3 首匹配遮蔽（extended）",
+        "NOT-APPLICABLE(nondomain:account)  E4 may-reachable（extended，approx=over）",
+        "NOT-APPLICABLE(nondomain:account)  E5 终态吸收（extended，含开边）",
+        "PASS  C0 initial 指向已声明状态",
+        "PASS  C0b 迁移目标指向已声明状态",
+        "PASS  P0 迁移 id 全局唯一",
+        "FAIL  P1 可达性  [unreachable: [active,suspended,delinquent,frozen,chargedOff,settled,closed]]",
+        "FAIL  P2 无死锁  [deadlocked: [rejected]]",
+        "PASS  P3 终态封闭",
+        "FAIL  P4 无困局（可终结）  [rejected]",
+        "PASS  P5 确定性（守卫遮蔽）",
+        "WARN  WARN  E1 守卫完全（extended，析取恒真或显式吞没）: unprovable(nondomain:account) — declared CreditAccount",
+        "WARN  WARN  E1 守卫完全（extended，析取恒真或显式吞没）: unprovable(nondomain:ctx) — declared TransitionContext",
+        "WARN  WARN  E1 守卫完全（extended，析取恒真或显式吞没）: unprovable(nondomain:risk) — declared RiskService",
+        "WARN  WARN  E2 死迁移（extended，∀env 无真守卫且无通配）: unprovable(nondomain:account) — declared CreditAccount",
+        "WARN  WARN  E2 死迁移（extended，∀env 无真守卫且无通配）: unprovable(nondomain:ctx) — declared TransitionContext",
+        "WARN  WARN  E2 死迁移（extended，∀env 无真守卫且无通配）: unprovable(nondomain:risk) — declared RiskService",
+        "WARN  WARN  E3 首匹配遮蔽（extended）: unprovable(nondomain:account) — declared CreditAccount",
+        "WARN  WARN  E3 首匹配遮蔽（extended）: unprovable(nondomain:ctx) — declared TransitionContext",
+        "WARN  WARN  E3 首匹配遮蔽（extended）: unprovable(nondomain:risk) — declared RiskService",
+        "WARN  WARN  E4 may-reachable（extended，approx=over）: unprovable(nondomain:account) — declared CreditAccount",
+        "WARN  WARN  E4 may-reachable（extended，approx=over）: unprovable(nondomain:ctx) — declared TransitionContext",
+        "WARN  WARN  E4 may-reachable（extended，approx=over）: unprovable(nondomain:risk) — declared RiskService",
+        "WARN  WARN  E5 终态吸收（extended，含开边）: unprovable(nondomain:account) — declared CreditAccount",
+        "WARN  WARN  E5 终态吸收（extended，含开边）: unprovable(nondomain:ctx) — declared TransitionContext",
+        "WARN  WARN  E5 终态吸收（extended，含开边）: unprovable(nondomain:risk) — declared RiskService",
+        "warns=15"
+      ],
+      "controlEmpty": [
+        0,
+        0
+      ],
+      "extendedEmpty": [
+        5,
+        0
+      ]
+    }
+  }
+}

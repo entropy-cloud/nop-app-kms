@@ -1,0 +1,261 @@
+{
+  "comment": "WI13 failset 基线（D 驱动全量重生成后，取代 WI4 基线）：erp 107 模型全量的 64 条 FAIL（44×P3 终态封闭 + 18×P1 可达性 + 1×P2 无死锁 + 1×P4 无困局），(model, checkId) 有序对。差异归因见 docs/logs/2026/12-20.md WI13 条目：D 合成边为权威口径（引擎声明边不入模型、终态取 terminalStatuses() 显式声明），verdict 面按 WI13 计划预期大面积变化。failset-equality 归一化规则不变：模型取 basename，checkId 取 FAIL 行双空格后的检查名（detail 自由文本不参与比较）。",
+  "expectedPairs": [
+    {
+      "model": "ErpApsOperationOrderStateMachine.fsm.xml",
+      "checkId": "P1 可达性"
+    },
+    {
+      "model": "ErpAstAssetCapitalizationApprovalStateMachine.fsm.xml",
+      "checkId": "P3 终态封闭"
+    },
+    {
+      "model": "ErpAstDepreciationScheduleStateMachine.fsm.xml",
+      "checkId": "P3 终态封闭"
+    },
+    {
+      "model": "ErpAstDisposalApprovalStateMachine.fsm.xml",
+      "checkId": "P3 终态封闭"
+    },
+    {
+      "model": "ErpAstDisposalDocumentStateMachine.fsm.xml",
+      "checkId": "P3 终态封闭"
+    },
+    {
+      "model": "ErpAstInventoryStateMachine.fsm.xml",
+      "checkId": "P3 终态封闭"
+    },
+    {
+      "model": "ErpAstMaintenanceStateMachine.fsm.xml",
+      "checkId": "P3 终态封闭"
+    },
+    {
+      "model": "ErpAstMergeApprovalStateMachine.fsm.xml",
+      "checkId": "P3 终态封闭"
+    },
+    {
+      "model": "ErpAstMergeDocumentStateMachine.fsm.xml",
+      "checkId": "P3 终态封闭"
+    },
+    {
+      "model": "ErpAstMovementApprovalStateMachine.fsm.xml",
+      "checkId": "P3 终态封闭"
+    },
+    {
+      "model": "ErpAstSplitApprovalStateMachine.fsm.xml",
+      "checkId": "P3 终态封闭"
+    },
+    {
+      "model": "ErpAstSplitDocumentStateMachine.fsm.xml",
+      "checkId": "P3 终态封闭"
+    },
+    {
+      "model": "ErpAstValueAdjustmentApprovalStateMachine.fsm.xml",
+      "checkId": "P3 终态封闭"
+    },
+    {
+      "model": "ErpAstValueAdjustmentDocumentStateMachine.fsm.xml",
+      "checkId": "P3 终态封闭"
+    },
+    {
+      "model": "ErpB2bEdiDocStateMachine.fsm.xml",
+      "checkId": "P1 可达性"
+    },
+    {
+      "model": "ErpCrmLeadStateMachine.fsm.xml",
+      "checkId": "P3 终态封闭"
+    },
+    {
+      "model": "ErpFinAccountingPeriodStateMachine.fsm.xml",
+      "checkId": "P3 终态封闭"
+    },
+    {
+      "model": "ErpFinBadDebtApprovalStateMachine.fsm.xml",
+      "checkId": "P3 终态封闭"
+    },
+    {
+      "model": "ErpFinEmployeeAdvanceApprovalStateMachine.fsm.xml",
+      "checkId": "P3 终态封闭"
+    },
+    {
+      "model": "ErpFinExpenseClaimApprovalStateMachine.fsm.xml",
+      "checkId": "P3 终态封闭"
+    },
+    {
+      "model": "ErpHrEmploymentContractStateMachine.fsm.xml",
+      "checkId": "P3 终态封闭"
+    },
+    {
+      "model": "ErpHrLeaveRequestStateMachine.fsm.xml",
+      "checkId": "P3 终态封闭"
+    },
+    {
+      "model": "ErpHrSalaryApprovalStateMachine.fsm.xml",
+      "checkId": "P3 终态封闭"
+    },
+    {
+      "model": "ErpHrTimesheetStateMachine.fsm.xml",
+      "checkId": "P3 终态封闭"
+    },
+    {
+      "model": "ErpInvCostAdjustStateMachine.fsm.xml",
+      "checkId": "P3 终态封闭"
+    },
+    {
+      "model": "ErpInvLandedCostStateMachine.fsm.xml",
+      "checkId": "P3 终态封闭"
+    },
+    {
+      "model": "ErpMfgMaterialIssueStateMachine.fsm.xml",
+      "checkId": "P3 终态封闭"
+    },
+    {
+      "model": "ErpMfgSubcontractOrderApprovalStateMachine.fsm.xml",
+      "checkId": "P3 终态封闭"
+    },
+    {
+      "model": "ErpMfgSubcontractOrderDocumentStateMachine.fsm.xml",
+      "checkId": "P3 终态封闭"
+    },
+    {
+      "model": "ErpMfgWorkOrderApprovalStateMachine.fsm.xml",
+      "checkId": "P3 终态封闭"
+    },
+    {
+      "model": "ErpMfgWorkOrderDocumentStateMachine.fsm.xml",
+      "checkId": "P1 可达性"
+    },
+    {
+      "model": "ErpPrjProjectSettlementApprovalStateMachine.fsm.xml",
+      "checkId": "P2 无死锁"
+    },
+    {
+      "model": "ErpPrjProjectSettlementApprovalStateMachine.fsm.xml",
+      "checkId": "P4 无困局（可终结）"
+    },
+    {
+      "model": "ErpPrjTimesheetStateMachine.fsm.xml",
+      "checkId": "P1 可达性"
+    },
+    {
+      "model": "ErpPrjTimesheetStateMachine.fsm.xml",
+      "checkId": "P3 终态封闭"
+    },
+    {
+      "model": "ErpPurInvoiceApprovalStateMachine.fsm.xml",
+      "checkId": "P3 终态封闭"
+    },
+    {
+      "model": "ErpPurInvoiceDocumentStateMachine.fsm.xml",
+      "checkId": "P1 可达性"
+    },
+    {
+      "model": "ErpPurOrderApprovalStateMachine.fsm.xml",
+      "checkId": "P3 终态封闭"
+    },
+    {
+      "model": "ErpPurOrderDocumentStateMachine.fsm.xml",
+      "checkId": "P1 可达性"
+    },
+    {
+      "model": "ErpPurPaymentApprovalStateMachine.fsm.xml",
+      "checkId": "P3 终态封闭"
+    },
+    {
+      "model": "ErpPurPaymentDocumentStateMachine.fsm.xml",
+      "checkId": "P1 可达性"
+    },
+    {
+      "model": "ErpPurQuotationApprovalStateMachine.fsm.xml",
+      "checkId": "P3 终态封闭"
+    },
+    {
+      "model": "ErpPurQuotationDocumentStateMachine.fsm.xml",
+      "checkId": "P1 可达性"
+    },
+    {
+      "model": "ErpPurReceiveApprovalStateMachine.fsm.xml",
+      "checkId": "P3 终态封闭"
+    },
+    {
+      "model": "ErpPurReceiveDocumentStateMachine.fsm.xml",
+      "checkId": "P1 可达性"
+    },
+    {
+      "model": "ErpPurRequisitionApprovalStateMachine.fsm.xml",
+      "checkId": "P3 终态封闭"
+    },
+    {
+      "model": "ErpPurRequisitionDocumentStateMachine.fsm.xml",
+      "checkId": "P1 可达性"
+    },
+    {
+      "model": "ErpPurReturnApprovalStateMachine.fsm.xml",
+      "checkId": "P3 终态封闭"
+    },
+    {
+      "model": "ErpPurReturnDocumentStateMachine.fsm.xml",
+      "checkId": "P1 可达性"
+    },
+    {
+      "model": "ErpPurRfqApprovalStateMachine.fsm.xml",
+      "checkId": "P3 终态封闭"
+    },
+    {
+      "model": "ErpPurRfqDocumentStateMachine.fsm.xml",
+      "checkId": "P1 可达性"
+    },
+    {
+      "model": "ErpQaRecallApprovalStateMachine.fsm.xml",
+      "checkId": "P3 终态封闭"
+    },
+    {
+      "model": "ErpSalDeliveryApprovalStateMachine.fsm.xml",
+      "checkId": "P3 终态封闭"
+    },
+    {
+      "model": "ErpSalDeliveryDocumentStateMachine.fsm.xml",
+      "checkId": "P1 可达性"
+    },
+    {
+      "model": "ErpSalInvoiceApprovalStateMachine.fsm.xml",
+      "checkId": "P3 终态封闭"
+    },
+    {
+      "model": "ErpSalInvoiceDocumentStateMachine.fsm.xml",
+      "checkId": "P1 可达性"
+    },
+    {
+      "model": "ErpSalOrderApprovalStateMachine.fsm.xml",
+      "checkId": "P3 终态封闭"
+    },
+    {
+      "model": "ErpSalOrderDocumentStateMachine.fsm.xml",
+      "checkId": "P1 可达性"
+    },
+    {
+      "model": "ErpSalQuotationApprovalStateMachine.fsm.xml",
+      "checkId": "P3 终态封闭"
+    },
+    {
+      "model": "ErpSalQuotationDocumentStateMachine.fsm.xml",
+      "checkId": "P1 可达性"
+    },
+    {
+      "model": "ErpSalReceiptApprovalStateMachine.fsm.xml",
+      "checkId": "P3 终态封闭"
+    },
+    {
+      "model": "ErpSalReceiptDocumentStateMachine.fsm.xml",
+      "checkId": "P1 可达性"
+    },
+    {
+      "model": "ErpSalReturnApprovalStateMachine.fsm.xml",
+      "checkId": "P3 终态封闭"
+    },
+    {
+      "model": "ErpSalReturnDocumentStateMachine.fsm.xml",
+      "checkId": "P1 可达性"
+    }
+  ]
+}
