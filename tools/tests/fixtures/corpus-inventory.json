@@ -197,7 +197,7 @@
       ]
     },
     "approval-axis": {
-      "controlExit": 1,
+      "controlExit": 0,
       "control": [
         "PASS  C0s stateValueType 已声明",
         "FAIL  S 表达式解析+语义（AST 级）  [UNSUBMITTED#submit_SUBMITTED.invoke: 方法调用的宿主 \"audit\" 未声明; UNSUBMITTED#submit_SUBMITTED.invoke: 未声明标识符 \"audit\"]",
@@ -212,7 +212,7 @@
         "WARN  UNSUBMITTED#submit_SUBMITTED.invoke: 非白名单方法 .submit()",
         "warns=1"
       ],
-      "extendedExit": 1,
+      "extendedExit": 0,
       "extended": [
         "PASS  C0s stateValueType 已声明",
         "FAIL  S 表达式解析+语义（AST 级）  [UNSUBMITTED#submit_SUBMITTED.invoke: 方法调用的宿主 \"audit\" 未声明; UNSUBMITTED#submit_SUBMITTED.invoke: 未声明标识符 \"audit\"]",

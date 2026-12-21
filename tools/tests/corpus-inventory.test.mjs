@@ -49,7 +49,7 @@ function fsmLines(xdef, modelFile, { extended }) {
   const r = spawnSync(process.execPath, args, { encoding: 'utf8', cwd: KMS_ROOT });
   assert.ok(r.error == null, `fsm-check 执行失败: ${r.error?.message}`);
   const lines = r.stdout.split(/\r?\n/).filter(
-    (l) => l.trim() && !l.startsWith('== ') && !l.startsWith('总计失败项'),
+    (l) => l.trim() && !l.startsWith('== ') && !l.startsWith('总计失败项') && !l.startsWith('门禁阻塞项'),
   );
   return { lines, exit: r.status };
 }
