@@ -44,10 +44,22 @@ function operationResponses(route) {
       ? declared.contentTypes
       : ['application/json'];
     const schema = Number(status) >= 400 ? { $ref: ERROR_ENVELOPE_REF } : { type: 'object' };
-    responses[status] = {
+    const response = {
       description: declared.description ?? responses[status]?.description ?? 'Response',
       content: Object.fromEntries(contentTypes.map((type) => [type, { schema }])),
     };
+    if (declared.headers && Object.keys(declared.headers).length) {
+      response.headers = Object.fromEntries(
+        Object.entries(declared.headers).map(([name, meta]) => [
+          name,
+          {
+            description: meta?.description ?? '',
+            schema: meta?.schema ?? { type: 'string' },
+          },
+        ]),
+      );
+    }
+    responses[status] = response;
   }
   return responses;
 }
@@ -59,6 +71,29 @@ function pathParameters(pattern) {
     required: true,
     schema: { type: 'string' },
   }));
+}
+
+function operationParameters(route) {
+  const parameters = pathParameters(route.path);
+  for (const [kind, names] of [
+    ['query', route.query],
+    ['header', route.headers],
+  ]) {
+    for (const name of Array.isArray(names) ? names : []) {
+      const parameter = { name, in: kind, required: false, schema: { type: 'string' } };
+      const description = route.paramDocs?.[name];
+      if (typeof description === 'string') parameter.description = description;
+      parameters.push(parameter);
+    }
+  }
+  return parameters;
+}
+
+function requestSchema(contentType) {
+  // A raw PDF body is binary; multipart and JSON bodies are structured.
+  return contentType === 'application/pdf'
+    ? { type: 'string', format: 'binary' }
+    : { type: 'object' };
 }
 
 function components() {
@@ -135,13 +170,13 @@ export function buildOpenApi({ registry, config, version }) {
       security: route.scope ? [{ bearerAuth: [] }, { apiKeyAuth: [] }] : [],
       responses: operationResponses(route),
     };
-    const parameters = pathParameters(route.path);
+    const parameters = operationParameters(route);
     if (parameters.length) operation.parameters = parameters;
     if (route.requestContentTypes?.length) {
       operation.requestBody = {
         required: true,
         content: Object.fromEntries(
-          route.requestContentTypes.map((type) => [type, { schema: { type: 'object' } }]),
+          route.requestContentTypes.map((type) => [type, { schema: requestSchema(type) }]),
         ),
       };
     }

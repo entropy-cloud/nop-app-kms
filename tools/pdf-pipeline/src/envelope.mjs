@@ -14,8 +14,8 @@ function writeBody(res, status, body, contentType, requestId, headers = {}) {
   res.end(body);
 }
 
-export function sendJson(res, status, data, requestId) {
-  writeBody(res, status, JSON.stringify({ ok: true, data, requestId }), JSON_TYPE, requestId);
+export function sendJson(res, status, data, requestId, headers = {}) {
+  writeBody(res, status, JSON.stringify({ ok: true, data, requestId }), JSON_TYPE, requestId, headers);
 }
 
 export function sendError(res, error, requestId) {

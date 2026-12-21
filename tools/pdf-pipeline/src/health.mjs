@@ -33,11 +33,32 @@ function freeBytesOf(dataRoot, statfs) {
   }
 }
 
-export function probeHealth({ config, startedAt, now = Date.now, statfs = statfsSync }) {
+export function emptySummary() {
+  return Object.freeze({
+    queued: 0,
+    running: 0,
+    succeeded: 0,
+    failed: 0,
+    cancelled: 0,
+    expired: 0,
+    corrupt: 0,
+    orphan: 0,
+    missingInput: 0,
+  });
+}
+
+export function probeHealth({
+  config,
+  startedAt,
+  now = Date.now,
+  statfs = statfsSync,
+  summary = () => emptySummary(),
+}) {
   const clock = typeof now === 'function' ? now : () => now;
   const dataRoot = resolveRepoPath(String(config?.storage?.dataRoot ?? 'pipeline-data'));
   const ingestCli = resolveRepoPath(String(config?.pipeline?.ingestCli ?? ''));
   const minFreeBytes = Number(config?.limits?.minFreeBytes ?? 0);
+  const counts = summary() ?? emptySummary();
 
   const writable = probeWritable(dataRoot);
   const freeBytes = freeBytesOf(dataRoot, statfs);
@@ -55,8 +76,22 @@ export function probeHealth({ config, startedAt, now = Date.now, statfs = statfs
     service: SERVICE_NAME,
     version: VERSION,
     uptimeMs: Math.max(0, Number(clock()) - Number(startedAt)),
-    queue: { queued: 0, running: 0, paused: false },
+    queue: {
+      queued: Number(counts.queued ?? 0),
+      running: Number(counts.running ?? 0),
+      paused: false,
+    },
     workers: { total: Number(config?.workers?.concurrency ?? 1), busy: 0 },
+    // Corrupt/orphan/missingInput are informational: they never add a reason.
+    jobs: {
+      succeeded: Number(counts.succeeded ?? 0),
+      failed: Number(counts.failed ?? 0),
+      cancelled: Number(counts.cancelled ?? 0),
+      expired: Number(counts.expired ?? 0),
+      corrupt: Number(counts.corrupt ?? 0),
+      orphan: Number(counts.orphan ?? 0),
+      missingInput: Number(counts.missingInput ?? 0),
+    },
     storage: { dataRoot, freeBytes, minFreeBytes, ok: storageOk },
     pipeline: { ingestCli, available: pipelineAvailable },
     auth: { required: Boolean(config?.auth?.required) },

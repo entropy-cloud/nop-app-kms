@@ -13,10 +13,12 @@
     "maxQueueDepth": 1000,
     "maxJobDurationMs": 7200000,
     "retentionMs": 604800000,
-    "minFreeBytes": 1073741824
+    "minFreeBytes": 1073741824,
+    "maxAttempts": 3
   },
   "pipeline": {
     "ingestCli": "tools/ingest-pipeline/cli.mjs",
+    "profiles": {},
     "stages": [
       "S0-structure-source",
       "S1-classify",

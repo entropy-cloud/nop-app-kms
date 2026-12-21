@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -121,6 +121,11 @@ async function assertCleanStop(t, signal) {
   const { code } = await proc.exited;
   assert.equal(code, 0);
   assert.ok(hasEvent(proc.lines, 'server.stopped'), 'server.stopped is logged');
+  assert.equal(
+    existsSync(path.join(f.dataRoot, 'server.lock')),
+    false,
+    'a clean stop releases the data-root lock',
+  );
 
   // the port is released: a fresh bind on it succeeds
   const fresh = createServer();
@@ -160,6 +165,11 @@ test('a port already in use fails loudly before server.started', async (t) => {
   assert.notEqual(code, 0);
   assert.ok(proc.lines.some((line) => line.includes('EADDRINUSE')), 'bind error is named');
   assert.equal(hasStarted(proc.lines), false);
+  assert.equal(
+    existsSync(path.join(f.dataRoot, 'server.lock')),
+    false,
+    'a bind failure releases the data-root lock',
+  );
 });
 
 test('an invalid config exits 2 before binding', async (t) => {
@@ -252,4 +262,35 @@ test('close drains an in-flight request before resolving', async (t) => {
   assert.equal(status, 200);
   assert.deepEqual(body.data, { drained: true });
   await closing;
+});
+
+test('a second server on the same data root exits 2 without starting', async (t) => {
+  const f = fixture(t);
+  const args = [
+    '--port',
+    '0',
+    '--data-root',
+    f.dataRoot,
+    '--ingest-cli',
+    f.stubCli,
+    '--config',
+    f.configFile,
+  ];
+  const first = spawnServe(args);
+  t.after(() => {
+    if (first.child.exitCode === null) first.child.kill('SIGKILL');
+  });
+  await first.started;
+
+  const second = spawnServe(args);
+  const { code } = await second.exited;
+  assert.equal(code, 2);
+  assert.equal(hasStarted(second.lines), false);
+  assert.ok(
+    second.lines.some((line) => line.includes('server.lock-held')),
+    `lock error is logged; stderr:\n${second.lines.join('\n')}`,
+  );
+
+  first.child.kill('SIGTERM');
+  assert.equal((await first.exited).code, 0);
 });

@@ -1,8 +1,10 @@
 # pdf-pipeline
 
 Zero-dependency REST service that exposes the ingest pipeline as an asynchronous PDF
-processing service on one LAN host. This slice delivers the service skeleton:
-configuration loading, the discovery surface and a graceful lifecycle.
+processing service on one LAN host. This slice delivers the service skeleton plus
+durable job intake: configuration loading, the discovery surface, a single-writer job
+store, bounded PDF upload, idempotent job creation, listing, reading and queued
+cancellation, and a graceful lifecycle.
 
 ## Quick start
 
@@ -28,6 +30,35 @@ curl http://127.0.0.1:8130/openapi.json
 
 Every response carries an `X-Request-Id` header; JSON responses use the
 `{ ok, data | error, requestId }` envelope.
+
+## Job routes
+
+```bash
+# upload a PDF as a raw body
+curl -X POST --data-binary @manual.pdf \
+  -H 'Content-Type: application/pdf' -H 'X-Filename: manual.pdf' \
+  http://127.0.0.1:8130/v1/jobs
+
+# list, page and filter
+curl 'http://127.0.0.1:8130/v1/jobs?limit=20&status=queued'
+curl 'http://127.0.0.1:8130/v1/jobs?cursor=<nextCursor>'
+
+# read one job
+curl http://127.0.0.1:8130/v1/jobs/<jobId>
+
+# cancel a queued job
+curl -X DELETE http://127.0.0.1:8130/v1/jobs/<jobId>
+```
+
+`POST /v1/jobs` returns `202` with `Location: /v1/jobs/<jobId>` for a new job, or
+`200` with `Idempotent-Replayed: true` when an idempotency key or identical content
+replays an existing job. Long-poll `wait`, worker logs, result files and ZIP download
+are later work items and are not served by this package yet.
+
+The service owns one data root (default `pipeline-data/`): `server.lock` allows a
+single writer, `jobs/<jobId>/job.json` is the durable record, and `tmp/` holds
+in-flight uploads. Tests use temp roots and port 0; never point them at the real
+data root.
 
 ## Configuration
 

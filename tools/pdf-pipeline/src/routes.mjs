@@ -10,7 +10,12 @@ import { SERVICE_DESCRIPTION, SERVICE_NAME, VERSION } from './version.mjs';
 
 const jsonResponse = (description) => ({ description, contentTypes: ['application/json'] });
 
-export function buildRoutes({ config, health, now = Date.now }) {
+const locationHeader = {
+  description: 'Canonical path of the job resource',
+  schema: { type: 'string' },
+};
+
+export function buildRoutes({ config, health, jobs, now = Date.now }) {
   // `health` is a function/closure, not a snapshot: the ingest CLI can disappear
   // after start and the next /health must observe that.
   const probeHealth = typeof health === 'function' ? health : () => health;
@@ -94,6 +99,120 @@ export function buildRoutes({ config, health, now = Date.now }) {
     responses: { 200: jsonResponse('OpenAPI document') },
     handler: ({ res, requestId }) => {
       sendJson(res, 200, buildOpenApi({ registry: routes, config, version: VERSION }), requestId);
+    },
+  });
+
+  // The four job routes are always registered in WI2; capabilities and OpenAPI
+  // project them from this same array.
+  routes.push({
+    method: 'POST',
+    path: '/v1/jobs',
+    operationId: 'createJob',
+    summary: 'Upload a PDF and create a job',
+    scope: 'jobs:write',
+    tags: ['jobs'],
+    requestContentTypes: ['application/pdf'],
+    query: ['until', 'profile', 'target', 'priority', 'filename'],
+    headers: ['X-Filename', 'X-Priority', 'Idempotency-Key'],
+    paramDocs: {
+      until: 'Stop after this pipeline stage (S0..S6); defaults to the configured default.',
+      profile: 'Named pipeline config profile; defaults to default.',
+      target: 'Workdir target id; defaults to the normalized PDF stem.',
+      priority: 'Scheduling priority 0-9, higher first; defaults to 0.',
+      filename: 'Original filename; the X-Filename header takes precedence.',
+      'X-Filename': 'Original filename; takes precedence over the filename query.',
+      'X-Priority': 'Scheduling priority 0-9; the priority query takes precedence.',
+      'Idempotency-Key': 'Opaque 8-128 character key; a replay returns the original job.',
+    },
+    responses: {
+      202: {
+        ...jsonResponse('Job accepted'),
+        headers: { Location: locationHeader },
+      },
+      200: {
+        ...jsonResponse('Idempotent replay of an existing job'),
+        headers: {
+          Location: locationHeader,
+          'Idempotent-Replayed': {
+            description: 'True when this response replays an existing job',
+            schema: { type: 'string' },
+          },
+        },
+      },
+      400: jsonResponse('Invalid parameter or PDF'),
+      409: jsonResponse('Job id conflict'),
+      413: jsonResponse('Upload too large'),
+      415: jsonResponse('Unsupported content type'),
+    },
+    handler: async ({ req, res, query, requestId, url }) => {
+      const { job, replayed } = await jobs.createJob({ req, url, query, requestId });
+      const headers = { Location: `/v1/jobs/${job.id}` };
+      if (replayed) headers['Idempotent-Replayed'] = 'true';
+      sendJson(res, replayed ? 200 : 202, { job }, requestId, headers);
+    },
+  });
+
+  routes.push({
+    method: 'GET',
+    path: '/v1/jobs',
+    operationId: 'listJobs',
+    summary: 'List jobs with filters and cursor paging',
+    scope: 'jobs:read',
+    tags: ['jobs'],
+    requestContentTypes: [],
+    query: ['status', 'limit', 'cursor'],
+    headers: [],
+    paramDocs: {
+      status: 'Only jobs in this state.',
+      limit: 'Page size 1..100; defaults to 20.',
+      cursor: 'Opaque cursor from a previous page (exclusive).',
+    },
+    responses: {
+      200: jsonResponse('One page of jobs'),
+    },
+    handler: async ({ res, query, requestId }) => {
+      sendJson(res, 200, await jobs.listJobs({ query }), requestId);
+    },
+  });
+
+  routes.push({
+    method: 'GET',
+    path: '/v1/jobs/{id}',
+    operationId: 'getJob',
+    summary: 'Read one job',
+    scope: 'jobs:read',
+    tags: ['jobs'],
+    requestContentTypes: [],
+    query: [],
+    headers: [],
+    responses: {
+      200: jsonResponse('The job resource'),
+      400: jsonResponse('Invalid job id'),
+      404: jsonResponse('Job not found'),
+    },
+    handler: async ({ res, params, requestId }) => {
+      sendJson(res, 200, { job: await jobs.getJob({ params }) }, requestId);
+    },
+  });
+
+  routes.push({
+    method: 'DELETE',
+    path: '/v1/jobs/{id}',
+    operationId: 'cancelJob',
+    summary: 'Cancel a queued job',
+    scope: 'jobs:write',
+    tags: ['jobs'],
+    requestContentTypes: [],
+    query: [],
+    headers: [],
+    responses: {
+      202: jsonResponse('The cancelled job'),
+      400: jsonResponse('Invalid job id'),
+      404: jsonResponse('Job not found'),
+      409: jsonResponse('Job is not queued'),
+    },
+    handler: async ({ res, params, requestId }) => {
+      sendJson(res, 202, { job: await jobs.cancelJob({ params, requestId }) }, requestId);
     },
   });
 

@@ -33,6 +33,7 @@ export const LIMIT_KEYS = Object.freeze([
   'maxJobDurationMs',
   'retentionMs',
   'minFreeBytes',
+  'maxAttempts',
 ]);
 
 // [env key, dotted config path, value kind]. The order is the order of the
@@ -222,6 +223,18 @@ export function validateConfig(config) {
       'pipeline.stages',
       `pipeline.stages must be a non-empty array of known stages (${KNOWN_STAGES.join(', ')})`,
     );
+  }
+
+  if (!isPlainObject(pipeline?.profiles)) {
+    throw new ConfigError('pipeline.profiles', 'pipeline.profiles must be a plain object of string paths');
+  }
+  for (const [name, value] of Object.entries(pipeline.profiles)) {
+    if (typeof value !== 'string' || value.trim() === '') {
+      throw new ConfigError(
+        `pipeline.profiles.${name}`,
+        `pipeline.profiles.${name} must be a non-empty string path`,
+      );
+    }
   }
 
   const until = untilOptions(config);

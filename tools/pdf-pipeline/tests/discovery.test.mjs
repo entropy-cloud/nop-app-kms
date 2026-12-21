@@ -37,8 +37,15 @@ function healthProbe(config) {
   return () => probeHealth({ config, startedAt, now: fixedNow });
 }
 
+const jobsStub = {
+  createJob() {},
+  listJobs() {},
+  getJob() {},
+  cancelJob() {},
+};
+
 function buildRegistry(config) {
-  return buildRoutes({ config, health: healthProbe(config), now: fixedNow });
+  return buildRoutes({ config, health: healthProbe(config), jobs: jobsStub, now: fixedNow });
 }
 
 async function serve(t, config) {
@@ -105,7 +112,6 @@ test('registry ⇔ capabilities endpoints ⇔ OpenAPI paths, no extras or duplic
   for (const pairs of [registryPairs, capabilityPairs, openapiPairs]) {
     assert.equal(new Set(pairs).size, pairs.length);
   }
-  assert.equal(registryPairs.length, 4);
 });
 
 test('registry content-type declarations are exactly what capabilities advertises', (t) => {
@@ -159,7 +165,18 @@ test('capabilities is JSON-serializable and OpenAPI is structurally complete', (
       assert.ok(operation.summary, `${label} has a summary`);
       assert.ok(operation.responses, `${label} has responses`);
       assert.ok(operation.responses['400'], `${label} declares 400`);
-      assert.deepEqual(operation.security, [], `${label} is public`);
+      const route = registry.find(
+        (entry) => entry.method === method.toUpperCase() && entry.path === routePath,
+      );
+      if (route.scope) {
+        assert.deepEqual(
+          operation.security,
+          [{ bearerAuth: [] }, { apiKeyAuth: [] }],
+          `${label} is scoped`,
+        );
+      } else {
+        assert.deepEqual(operation.security, [], `${label} is public`);
+      }
     }
   }
 
@@ -241,7 +258,7 @@ test('a missing ingest CLI is a 503 with the full health object in details', (t)
   assert.equal(probe.ok, false);
   assert.deepEqual(probe.reasons, ['pipeline-unavailable']);
 
-  const routes = buildRoutes({ config: missingConfig, health, now: fixedNow });
+  const routes = buildRoutes({ config: missingConfig, health, jobs: jobsStub, now: fixedNow });
   const healthRoute = routes.find((route) => route.path === '/health');
   const res = createCapture();
   healthRoute.handler({

@@ -8,9 +8,11 @@ import { parseArgs } from 'node:util';
 
 import { ConfigError, loadConfig } from './src/config.mjs';
 import { probeHealth } from './src/health.mjs';
+import { createJobsService } from './src/jobs.mjs';
 import { startServer } from './src/lifecycle.mjs';
 import { createLogger } from './src/log.mjs';
 import { buildRoutes } from './src/routes.mjs';
+import { DataRootLockedError, JobStore } from './src/store.mjs';
 import { VERSION } from './src/version.mjs';
 
 const USAGE = `Usage: node server.mjs <command> [options]
@@ -32,6 +34,11 @@ Options:
   --version            Show the service version
 
 Precedence: defaults < config file < environment < CLI flags.
+
+Exit codes:
+  0  clean shutdown (SIGINT/SIGTERM)
+  1  startup or bind failure
+  2  invalid configuration, bad usage, or a data root held by another server
 `;
 
 function parse(argv) {
@@ -57,9 +64,9 @@ function parse(argv) {
 async function serve(config) {
   const log = createLogger({ level: config.log.level, dir: config.log.dir });
   const startedAt = Date.now();
-  const health = () => probeHealth({ config, startedAt, now: Date.now });
+  const now = Date.now;
 
-  const startup = health();
+  const startup = probeHealth({ config, startedAt, now });
   if (!startup.ok) {
     // Fail fast before binding: a service that cannot work should not hold a port.
     log.error({
@@ -72,12 +79,33 @@ async function serve(config) {
     return 1;
   }
 
-  const routes = buildRoutes({ config, health, now: Date.now });
+  let store;
+  try {
+    store = await JobStore.open({ dataRoot: config.storage.dataRoot, now, log });
+  } catch (error) {
+    if (error instanceof DataRootLockedError) {
+      log.error({
+        event: 'server.lock-held',
+        message: error.message,
+        owner: error.details?.owner ?? null,
+        reason: error.details?.reason ?? null,
+      });
+      return 2;
+    }
+    log.error({ event: 'server.failed', message: error.message, code: error.code ?? null });
+    return 1;
+  }
+
+  const health = () =>
+    probeHealth({ config, startedAt, now, summary: () => store.summary() });
+  const jobs = createJobsService({ store, config, log, now });
+  const routes = buildRoutes({ config, health, jobs, now });
 
   let running;
   try {
-    running = await startServer({ config, log, now: Date.now, routes });
+    running = await startServer({ config, log, now, routes });
   } catch (error) {
+    await store.close().catch(() => {});
     log.error({
       event: 'server.failed',
       message: error.message,
@@ -92,6 +120,7 @@ async function serve(config) {
     let stopping = false;
     const shutdown = async (signal) => {
       if (stopping) {
+        // Deliberately no store.close(): the lock is taken over as stale next start.
         log.event('server.forced', { signal });
         process.exit(signal === 'SIGINT' ? 130 : 143);
       }
@@ -100,6 +129,11 @@ async function serve(config) {
         await running.close();
       } catch (error) {
         log.error({ event: 'server.close-failed', message: error.message });
+      }
+      try {
+        await store.close();
+      } catch (error) {
+        log.error({ event: 'server.store-close-failed', message: error.message });
       }
       log.event('server.stopped', { signal });
       resolve(0);

@@ -102,6 +102,7 @@ The service is a single process that owns one data root. A process lock prevents
 - Timestamps are ISO-8601 UTC strings. Byte counts are integers. Durations are milliseconds.
 - Unknown query parameters on a defined route are rejected with `invalid-parameter`; the allowed keys are listed in `details.allowed`. This keeps agent mistakes visible.
 - Request bodies are read with a hard limit; a body over the limit is refused before it is fully buffered.
+- List cursors are opaque and exclusive: the next page starts after the `(createdAt, id)` pair the cursor encodes. A malformed cursor is `invalid-parameter` with `details.field: "cursor"`, and `nextCursor` is null when the page is the last.
 
 ### Authentication
 
@@ -129,7 +130,7 @@ The service is a single process that owns one data root. A process lock prevents
 | GET | `/v1/jobs/{id}/files` | `jobs:read` | Result file manifest |
 | GET | `/v1/jobs/{id}/files/{path}` | `jobs:read` | One result file, path-confined |
 | GET | `/v1/jobs/{id}/result` | `jobs:read` | ZIP download of the finished workdir |
-| DELETE | `/v1/jobs/{id}` | `jobs:write` | Cancel an active job, or purge a terminal one with `purge=1` |
+| DELETE | `/v1/jobs/{id}` | `jobs:write` | Cancel a queued job (running cancel and terminal purge belong to the worker/retention surfaces) |
 | POST | `/v1/jobs/{id}/retry` | `jobs:write` | Requeue a failed or cancelled job |
 | GET | `/v1/queue` | `jobs:read` | Queue and worker summary |
 | POST | `/v1/queue/pause` | `queue:admin` | Stop claiming new jobs |
@@ -153,11 +154,15 @@ Optional headers and parameters:
 | `X-Priority` / `priority` | Integer 0–9, higher runs first; FIFO within a priority |
 | `until` | Stop after a pipeline stage (`S0`…`S6`); default is the pipeline's full run |
 | `profile` | Named pipeline config profile from the service config |
-| `target` | Workdir target id; default is the PDF stem |
+| `target` | Workdir target id; defaults to the normalized PDF stem |
+
+The default target is a normalized form of the PDF stem, never the raw stem: runs of characters outside `[A-Za-z0-9._-]` become one `-`, leading and trailing `.`/`-` are trimmed, the value is truncated to 64 characters, and an empty or invalid result falls back to `upload`. An explicit target must match `^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$`.
 
 Every part is validated before a job is created: non-empty body, `%PDF-` magic, size limit, safe filename. Content is hashed while streaming. Without an explicit idempotency key, a successful or active job with the same content hash and the same options is reused; a failed job is not.
 
-Responses: `202 Accepted` for a new job, `200 OK` for an idempotent replay, both carrying `Location: /v1/jobs/{id}`.
+Replay precedence: an explicit `Idempotency-Key` replays the original job in any state, including `failed`; without a key only a non-expired `queued`, `running` or `succeeded` job with the same content identity is reused. Content identity is output identity: the content hash plus `until`, `profile` and `target`. `priority` is excluded because it changes scheduling, not output.
+
+Responses: `202 Accepted` for a new job, `200 OK` for an idempotent replay, both carrying `Location: /v1/jobs/{id}`; the replay also carries `Idempotent-Replayed: true`.
 
 ### Job resource
 
@@ -209,6 +214,8 @@ A terminal job carries `finishedAt`, `exitCode` and either `result` or `error`:
 
 `error.reason` is a closed set: `pipeline-halt`, `pipeline-failed`, `timeout`, `cancelled`, `worker-lost`, `packaging-failed`, `publish-failed`, `invalid-input`.
 
+`links` is capability-gated: a link appears only when its route exists and applies to the job's current state. In the current surface `self` is always present and `cancel` appears for a `queued` job.
+
 ### Job states
 
 ```text
@@ -226,7 +233,9 @@ queued ──► running ──► succeeded ──► expired
 - `cancelled`: requested cancellation completed.
 - `expired`: artifacts purged by retention or admin purge; the record is a tombstone.
 
-Only `queued`, `running` are active. `succeeded`, `failed`, `cancelled`, `expired` are terminal. Retry moves a terminal job back to `queued` and increments `attempts`; a workdir with a readable `state.yaml` is resumed with the pipeline's `--resume`.
+Only `queued`, `running` are active. `succeeded`, `failed`, `cancelled`, `expired` are terminal. Retry moves a terminal job back to `queued` and keeps `attempts`; `attempts` increments only when a worker starts a job (`queued` → `running`), never on retry or cancel. A workdir with a readable `state.yaml` is resumed with the pipeline's `--resume`.
+
+`DELETE /v1/jobs/{id}` cancels a `queued` job. Cancelling a `running` job and purging a terminal job are delivered by the worker and retention surfaces, not by the current cancel route.
 
 ### Queue and worker semantics
 
@@ -298,6 +307,7 @@ The code set is closed and each code has exactly one HTTP status:
     "ok": true, "service": "pdf-pipeline", "version": "0.1.0", "uptimeMs": 1234,
     "queue": { "queued": 2, "running": 1, "paused": false },
     "workers": { "total": 1, "busy": 1 },
+    "jobs": { "succeeded": 0, "failed": 0, "cancelled": 0, "expired": 0, "corrupt": 0, "orphan": 0, "missingInput": 0 },
     "storage": { "dataRoot": "…", "freeBytes": 123, "minFreeBytes": 456, "ok": true },
     "pipeline": { "ingestCli": "…", "available": true },
     "auth": { "required": true },
@@ -334,6 +344,8 @@ Readiness is `ok`: the data root is writable, the ingest CLI exists, and free sp
 
 `details.reasons` is a fixed-order subset of `data-root-unwritable`, `disk-below-floor` and `pipeline-unavailable`.
 
+`jobs.corrupt`, `jobs.orphan` and `jobs.missingInput` are informational counts: they never add a readiness reason. A job whose input file is missing stays visible and keeps counting in its queue state.
+
 ## Storage Layout
 
 The data root defaults to `pipeline-data/` at the repository root and is gitignored. Every job owns one directory:
@@ -351,9 +363,11 @@ The data root defaults to `pipeline-data/` at the repository root and is gitigno
     result-manifest.json
 ```
 
-Writes are atomic (write a sibling temp file, fsync, rename). `job.json` is the only status authority; event and log files are append-only artifacts. A job directory that fails validation is quarantined by the worker as `failed` rather than silently skipped.
+Writes are atomic (write a sibling temp file, fsync, rename). `job.json` is the only status authority; event and log files are append-only artifacts. A job directory that fails validation is reported and excluded from the in-memory index (counted as corrupt or orphan), never deleted automatically; a worker may quarantine an invalid workdir as `failed`.
 
 The data root is single-writer: `server.lock` is a startup precondition of the job store, and a process that cannot take the lock refuses to start.
+
+The process lock is advisory. Pid reuse and a short-versus-FQDN hostname can misjudge liveness, so a foreign-host lock is never stolen and an unreadable lock requires manual removal. A second termination signal force-exits without releasing the lock; the next start takes it over as stale. Record writes fsync the temp file and rename atomically; directory fsync is used where the filesystem supports it, so on filesystems that do not (for example macOS APFS) a crash can lose the last rename even though a record is never partially written.
 
 Retention deletes whole terminal job directories after the configured TTL; a published corpus workdir is not inside the job directory and is never deleted by the service.
 
@@ -384,6 +398,8 @@ Environment variables (all optional except as noted):
 | `PDF_PIPELINE_ANALYZED_ROOT` | publication target (default `analyzed/`) |
 | `PDF_PIPELINE_LOG_LEVEL` | log level: `debug`, `info`, `warn` or `error` (default `info`) |
 | `PDF_PIPELINE_LOG_DIR` | optional rotating log directory |
+
+`pipeline.profiles` maps a profile name to an ingest pipeline YAML config path; `limits.maxAttempts` bounds how many worker starts a job may have. `server.bodyLimitBytes` bounds JSON request bodies on non-upload routes, while the PDF upload body is bounded only by `limits.maxUploadBytes`.
 
 Config validation is fail-fast: unknown enum values, negative limits, a missing ingest CLI, or an unwritable data root stop the process with a named error.
 

@@ -53,6 +53,8 @@ test('defaults load alone with the single sources token', () => {
   assert.equal(config.log.level, 'info');
   assert.equal(config.log.dir, null);
   assert.equal(config.auth.required, false);
+  assert.equal(config.limits.maxAttempts, 3);
+  assert.deepEqual(config.pipeline.profiles, {});
   assert.deepEqual(sources, ['defaults']);
 });
 
@@ -231,4 +233,34 @@ test('resolveRepoPath keeps absolute paths and anchors relative ones at the repo
   const absolute = path.join(REPO_ROOT, 'pipeline-data');
   assert.equal(resolveRepoPath(absolute), absolute);
   assert.equal(resolveRepoPath('pipeline-data'), path.join(REPO_ROOT, 'pipeline-data'));
+});
+
+test('maxAttempts and pipeline profiles are validated', (t) => {
+  const config = baseConfig();
+  for (const value of [0, -1, 1.5, '3']) {
+    assertConfigError(
+      () => validateConfig({ ...config, limits: { ...config.limits, maxAttempts: value } }),
+      'limits.maxAttempts',
+    );
+  }
+
+  assertConfigError(
+    () => validateConfig({ ...config, pipeline: { ...config.pipeline, profiles: [] } }),
+    'pipeline.profiles',
+  );
+  assertConfigError(
+    () => validateConfig({ ...config, pipeline: { ...config.pipeline, profiles: { fast: 1 } } }),
+    'pipeline.profiles.fast',
+  );
+  assertConfigError(
+    () => validateConfig({ ...config, pipeline: { ...config.pipeline, profiles: { fast: ' ' } } }),
+    'pipeline.profiles.fast',
+  );
+
+  const dir = tempDir(t);
+  const file = writeConfig(dir, 'profiles.json', {
+    pipeline: { profiles: { fast: 'tools/pdf-pipeline/profiles/fast.json' } },
+  });
+  const { config: loaded } = loadConfig({ configPath: file, env: {} });
+  assert.deepEqual(loaded.pipeline.profiles, { fast: 'tools/pdf-pipeline/profiles/fast.json' });
 });
