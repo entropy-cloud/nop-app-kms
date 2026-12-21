@@ -82,6 +82,26 @@ test('normalizeCheck: 收纳 graph-proofs 显式判定对象', () => {
   for (const j of js) assert.doesNotThrow(() => normalizeCheck(j));
 });
 
+test('graph-proofs P5: only guard shadowing fails; all-unguarded multi-target is not-applicable', () => {
+  const base = { states: new Set(['A', 'B']), initial: 'A', finals: new Set(['B']) };
+  const hasGuard = (e) => e.when !== undefined;
+  const p5 = (edges) => exhaustiveGraphChecks({ ...base, edges, hasGuard }).find((c) => c.id.startsWith('P5'));
+  const unguarded = [
+    { from: 'A', id: 't1', event: 'go', target: 'B' },
+    { from: 'A', id: 't2', event: 'go', target: 'B' },
+  ];
+  assert.equal(p5(unguarded).verdict, 'NOT-APPLICABLE');
+  assert.equal(p5(unguarded).reason, 'multi-target-no-guards');
+  assert.equal(p5([
+    { from: 'A', id: 't1', event: 'go', target: 'B', when: 'x>0' },
+    { from: 'A', id: 't2', event: 'go', target: 'B' },
+  ]).verdict, 'FAIL', 'unguarded edge shadows a guarded one');
+  assert.equal(p5([
+    { from: 'A', id: 't1', event: 'go', target: 'B', when: 'x>0' },
+    { from: 'A', id: 't2', event: 'go', target: 'B', when: 'x<1' },
+  ]).verdict, 'FAIL', 'two guarded edges may overlap');
+});
+
 test('exitCode: 零模型非 0；有 FAIL 非 0；全过 0', () => {
   const ok = makeCheck('a', 'PASS', { assumptions: ASM });
   const bad = makeCheck('a', 'FAIL', { witness: 'w', polarity: 'reach', assumptions: ASM });
