@@ -255,3 +255,5 @@
 - 64 条只在 view 出现：UI 计算字段，符合预期。
 - 351 个实体至少有一条 meta 缺口；top：`ErpFinBudgetLine` 22、`ErpFinVoucherLine` 21、`ErpAstMovement` 19、`ErpInvStockLedger` 18、`ErpFinGlBalance` 17、`ErpAstAsset` 15。
 - 复算：`node -e "const M=require('./analyzed/erp-model/indexes.json'),O=require('./analyzed/erp-orm/indexes.json');const per={};for(const f of new Set([...Object.keys(M.metaFieldNames),...Object.keys(M.viewFieldNames)])){const orm=new Set((O.fieldNames[f]||[]).map(x=>x.slice(x.indexOf(':')+1)));for(const e of M.metaFieldNames[f]||[])if(!orm.has(e))(per[e]=per[e]||[]).push('meta:'+f)}console.log(Object.keys(per).length,Object.values(per).flat().length)"`
+
+- **工具化（WI2 交付）**：`tools/correlation-facts.mjs` 的 `module-coupling` join 已把上述数字固化为机器 fact（`module-coupling-summary`）：edges 1208 / strict 465 / ambiguous 743 / strictCrossModule 0 / multiModuleEntities 23。Q11 的结论现在可由一条命令复算，而不是只靠文档。

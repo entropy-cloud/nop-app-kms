@@ -68,6 +68,12 @@ export const JOINS = Object.freeze([
     'gap-registry 回链 ↔ orm 字段 / 字典：逐 gap 计数',
   ),
   joinEntry(
+    'module-coupling',
+    ['orm'],
+    'module-coupling-summary',
+    'orm 模块耦合：strict（两端单模块）/ ambiguous（至少一端多模块）边数、多模块实体与 strict 跨模块对',
+  ),
+  joinEntry(
     'annotations-corpus',
     ['annotations'],
     'annotations-corpus',
@@ -75,7 +81,7 @@ export const JOINS = Object.freeze([
   ),
 ]);
 
-/** 六个 join 的 id（JOINS 的投影，顺序即执行顺序）。 */
+/** 全部 join 的 id（JOINS 的投影，顺序即执行顺序）。 */
 export const JOINT_IDS = Object.freeze(JOINS.map((join) => join.id));
 
 const JOIN_BY_ID = new Map(JOINS.map((join) => [join.id, join]));
@@ -621,6 +627,57 @@ function joinAnnotationsCorpus({ annotations }) {
 }
 
 /** 实现表：键必须是 JOINS 的 id（装载时校验一一对应，见文件末尾）。 */
+/** 模块耦合：用 entityModules（真实归属集合）区分 strict 与 ambiguous 关系边。 */
+function joinModuleCoupling({ orm }) {
+  const entityModules = isPlainObject(orm.entityModules) ? orm.entityModules : null;
+  const entityToModule = isPlainObject(orm.entityToModule) ? orm.entityToModule : {};
+  const ownershipSource = entityModules ? 'entityModules' : 'entityToModule';
+  const modulesOf = (entity) => {
+    const set = entityModules?.[entity];
+    if (Array.isArray(set) && set.length) return [...set].sort();
+    return entityToModule[entity] ? [entityToModule[entity]] : [];
+  };
+  let edges = 0;
+  let strict = 0;
+  let ambiguous = 0;
+  let strictCrossModule = 0;
+  const strictPairs = {};
+  const depended = {};
+  for (const relation of orm.relations ?? []) {
+    const from = modulesOf(relation.from);
+    const to = modulesOf(relation.to);
+    if (!from.length || !to.length) continue;
+    edges++;
+    if (from.length === 1 && to.length === 1) {
+      strict++;
+      if (from[0] !== to[0]) {
+        strictCrossModule++;
+        const pair = `${from[0]}->${to[0]}`;
+        strictPairs[pair] = (strictPairs[pair] ?? 0) + 1;
+        depended[to[0]] = (depended[to[0]] ?? 0) + 1;
+      }
+    } else {
+      ambiguous++;
+    }
+  }
+  const multiModuleEntities = Object.values(entityModules ?? {})
+    .filter((mods) => Array.isArray(mods) && mods.length > 1).length;
+  const topStrictPairs = Object.entries(strictPairs)
+    .sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1)).slice(0, 10)
+    .map(([pair, count]) => ({ pair, count }));
+  const topDepended = Object.entries(depended)
+    .sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1)).slice(0, 10)
+    .map(([module, count]) => ({ module, count }));
+  return [makeFact({
+    kind: 'module-coupling-summary',
+    subject: 'module-coupling',
+    value: { edges, strict, ambiguous, strictCrossModule, multiModuleEntities, ownershipSource, topStrictPairs, topDepended },
+    provenance: 'correlation-facts:module-coupling',
+    derivedFrom: ['artifact:analyzed/erp-orm/indexes.json'],
+    state: 'present',
+  })];
+}
+
 const JOIN_RUNNERS = Object.freeze({
   'runtime-model': joinRuntimeModel,
   'runtime-orm': joinRuntimeOrm,
@@ -628,6 +685,7 @@ const JOIN_RUNNERS = Object.freeze({
   'field-surface': joinFieldSurface,
   'gap-backlinks': joinGapBacklinks,
   'annotations-corpus': joinAnnotationsCorpus,
+  'module-coupling': joinModuleCoupling,
 });
 
 // ---------------- 关联入口 ----------------

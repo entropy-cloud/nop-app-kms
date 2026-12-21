@@ -27,7 +27,7 @@ audit-rounds: 0
 ### G1 — 证据计数与所有权（通用口径）
 
 - [x] WI1 distinct-id 计数守卫：`tools/evidence-count.mjs` 把「实体 → 模块/字段」类索引归一为 distinct FQ（`module:FQ` 去前缀、多模块取集合、优先 `entityModules`），提供 `countDistinctRefs`/`countIndex`/`moduleSetFor`/`multiModuleEntities` 与重复声明枚举。验收：在 `analyzed/erp-orm` 真实数据上运行（`fieldNames.status` 条目数 > distinct 数，重复可枚举；`ErpMdPartner` 为多模块），并以两条被撤回的结论为回归用例；测试 `tools/tests/evidence-count.test.mjs` 6/6。第二项目面由 WI12 承担：实测 `nop-entropy` checkout 有 **0** 个 `.orm.xml`，此处无法演练。
-- [ ] WI2 多模块所有权进入关联面：`correlation-facts.mjs` 使用 `entityModules` 输出 `ambiguousAttribution` 计数，并在 Q11 类模块耦合问题中强制报告 strict / ambiguous 两组数字。验收：真实 erp 数据 + 一个非 erp fixture；strict 跨模块边为 0 时必须明示，不得再用 last-writer 单值结论。
+- [x] WI2 多模块所有权进入关联面：`correlation-facts.mjs` 新增 `module-coupling` join，用 `entityModules` 输出 `{edges, strict, ambiguous, strictCrossModule, multiModuleEntities, ownershipSource, topStrictPairs, topDepended}`。实测 erp：edges 1208 / strict 465 / ambiguous 743 / strictCrossModule 0 / multiModuleEntities 23（ownershipSource entityModules）。验收：真实 erp 数据 + 含 entityModules 的 fixture 单测（17/17）；strict 跨模块边为 0 已明示。
 
 ### G2 — 状态机模型完整性（跨项目机制）
 

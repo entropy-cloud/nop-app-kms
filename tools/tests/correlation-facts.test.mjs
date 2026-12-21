@@ -512,8 +512,8 @@ test('任意子集：未提供输入的 join 全部 join-skipped，已跑的 joi
     JOINT_IDS.filter((id) => id !== 'unprovable-impact').sort(compareUtf8),
   );
   assert.equal(facts.filter((fact) => fact.kind === 'unprovable-impact').length, 2);
-  // unprovable-impact 4 条（2 reason + unrecorded + count）+ 5 条 join-skipped
-  assert.equal(facts.length, 4 + 5);
+  // unprovable-impact 4 条（2 reason + unrecorded + count）+ 6 条 join-skipped
+  assert.equal(facts.length, 4 + 6);
 
   // 只给 runtime+model：runtime-model 跑，runtime-orm 仍需 orm → skipped。
   const partial = correlate({ runtime: runtimeFixture, model: modelFixture });
@@ -529,9 +529,28 @@ test('确定性：同 fixture 两次调用同 id、同顺序、同字节；id �
   assert.equal(new Set(first.map((fact) => fact.id)).size, first.length);
   assertSorted(first);
   assert.equal(first.filter((fact) => fact.kind === 'join-skipped').length, 0, '全量输入不跳过任何 join');
-  assert.equal(first.length, 20);
+  assert.equal(first.length, 21);
   assert.doesNotThrow(() => validateKnowledgeReport(factsReport(first)));
   assert.deepEqual(JOINS.map((join) => join.id), [...JOINT_IDS]);
+});
+
+test('module-coupling：entityModules 区分 strict 与 ambiguous 边', () => {
+  const orm = {
+    entityToModule: { 'x.A': 'm1', 'x.B': 'm2', 'x.C': 'm1' },
+    entityModules: { 'x.A': ['m1'], 'x.B': ['m2', 'm3'], 'x.C': ['m1'] },
+    relations: [
+      { from: 'x.A', to: 'x.C', kind: 'to-one', fk: true },
+      { from: 'x.A', to: 'x.B', kind: 'to-one', fk: true },
+    ],
+  };
+  const summary = correlate({ orm }).find((fact) => fact.kind === 'module-coupling-summary');
+  assert.ok(summary, 'module-coupling 应产出 summary fact');
+  assert.equal(summary.value.edges, 2);
+  assert.equal(summary.value.strict, 1);
+  assert.equal(summary.value.ambiguous, 1, '多模块端点的边计入 ambiguous');
+  assert.equal(summary.value.strictCrossModule, 0, 'strict 边两端同模块');
+  assert.equal(summary.value.multiModuleEntities, 1);
+  assert.equal(summary.value.ownershipSource, 'entityModules');
 });
 
 // ---------------- 12. 防御：join 异常包装 ----------------
