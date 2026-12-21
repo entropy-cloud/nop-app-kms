@@ -43,7 +43,7 @@ audit-rounds: 0
 
 ### G4 — 决策与收敛（通用流程）
 
-- [ ] WI9 decision registry 工具化：`tools/decision-registry.mjs`（append-only、id 唯一、状态枚举 `decided|implemented|superseded|deferred`、`--query`、markdown 与 JSON 副本一致性校验）+ `docs/guides/decision-registry.md` 模板。验收：现有 erp 决策表通过校验；故意篡改 JSON 副本必须失败。
+- [x] WI9 decision registry 工具化：`tools/decision-registry.mjs`（解析 markdown 表 + `decisions-json` 副本；校验 id 集合相等且各自唯一、status 两侧一致且 ∈ `decided|implemented|superseded|deferred`、JSON 必填字段；`--check`/`--list`/`--query`）+ `docs/guides/decision-registry.md`。验收：现有 erp 登记表 `--check` OK、`--query P3` 命中 D-02；篡改 JSON 副本 status、删除 id、重复 id、非法 status 均失败（6/6 测试）。
 - [ ] WI10 convergence report：`tools/convergence.mjs` 读各 checker 报告 + 归因登记（decision registry / inventory），输出 `{error, warn, attributed, unexplained, deepQuestionsFailed}` 与退出码（unexplained>0 → 1）。验收：用当前 erp 数据跑出实测数字（error 0/warn 0），并构造一个未归因 finding 使其退出 1。
 - [ ] WI11 baseline-update discipline：`tools/baseline-check.mjs`：基线文件（failset/corpus fixture）变更必须同时给出 `added`/`removed` 列表与理由字段；缺理由即失败。验收：对本次 union 重基线（64→63）的回放能复算 added 2/removed 3。
 
