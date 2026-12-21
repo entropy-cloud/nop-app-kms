@@ -54,6 +54,7 @@ Replace every placeholder before implementation work starts.
 | Build                     | none (both packages run from source)           |
 | Lint / static check       | `pnpm -C tools/knowledge-query run lint`       |
 | Unit tests                | `pnpm -C tools/ingest-pipeline test` + `pnpm -C tools/knowledge-query test` |
+| Knowledge-surface drill tests | `node --test tools/tests/full-chain-drill.test.mjs` |
 | E2E / integration tests   | `tools/knowledge-query/tests/e2e.test.ts` in knowledge-query (same `pnpm test` run) |
 | Proof self-checks         | `npm run check:proofs` (repo root: task/wf `--self-test` + `node --test tools/tests/checker-cli.test.mjs`) |
 | Proof cross-repo reconciliation (local only, needs sibling erp checkout) | `npm run check:proofs:erp` (`ERP_DIR` env overrides the erp path; default `/Volumes/data2/app/nop-app-erp`) |
