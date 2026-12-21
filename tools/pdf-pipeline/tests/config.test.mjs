@@ -50,6 +50,8 @@ test('defaults load alone with the single sources token', () => {
   assert.equal(config.server.bodyLimitBytes, 1048576);
   assert.equal(config.storage.dataRoot, 'pipeline-data');
   assert.equal(config.workers.concurrency, 1);
+  assert.equal(config.workers.pollMs, 250);
+  assert.equal(config.workers.killGraceMs, 5000);
   assert.equal(config.log.level, 'info');
   assert.equal(config.log.dir, null);
   assert.equal(config.auth.required, false);
@@ -165,6 +167,18 @@ test('worker concurrency outside 1..8 is rejected', () => {
       () => validateConfig({ ...config, workers: { concurrency } }),
       'workers.concurrency',
     );
+  }
+});
+
+test('worker poll and kill-grace intervals must be positive integers', () => {
+  const config = baseConfig();
+  for (const key of ['pollMs', 'killGraceMs']) {
+    for (const value of [0, -1, 1.5, '250']) {
+      assertConfigError(
+        () => validateConfig({ ...config, workers: { ...config.workers, [key]: value } }),
+        `workers.${key}`,
+      );
+    }
   }
 });
 

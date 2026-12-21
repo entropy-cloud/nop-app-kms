@@ -1,0 +1,103 @@
+#!/usr/bin/env node
+// tests/fixtures/fake-ingest.mjs — a scripted stand-in for tools/ingest-pipeline/cli.mjs.
+//
+// It follows the real CLI's observable contract for the worker: `--input`,
+// `--output`, `--target`, `--until`, `--config`, `--resume`; a workdir at
+// `<output>/<pdf-stem>/` with state.yaml; `>>> S<d>-<name>` / `<<< ... done`
+// stage markers; and 0 / 2 / 3 / 1 exit codes. Behavior is driven by env:
+//   FAKE_INGEST_MODE=success|halt|fail|usage-fail|hang|slow|nonsense
+//   FAKE_INGEST_STAGES=<comma separated full stage names>
+//   FAKE_INGEST_SLEEP_MS=<ms between markers in slow mode>
+//   FAKE_INGEST_IGNORE_TERM=1  (SIGTERM writes the marker but does not exit)
+
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdir, writeFile } from 'node:fs/promises';
+import path from 'node:path';
+
+function parseArgs(argv) {
+  const args = {};
+  for (let i = 0; i < argv.length; i += 1) {
+    const token = argv[i];
+    if (token === '--resume' || token === '--strict-prefix') args[token.slice(2)] = true;
+    else if (token.startsWith('--')) args[token.slice(2)] = argv[(i += 1)];
+  }
+  return args;
+}
+
+const args = parseArgs(process.argv.slice(2));
+const mode = process.env.FAKE_INGEST_MODE ?? 'success';
+const stages = (process.env.FAKE_INGEST_STAGES ?? 'S0-structure-source,S1-classify')
+  .split(',')
+  .map((stage) => stage.trim())
+  .filter(Boolean);
+const sleepMs = Number(process.env.FAKE_INGEST_SLEEP_MS ?? 0);
+const ignoreTerm = process.env.FAKE_INGEST_IGNORE_TERM === '1';
+
+const stem = path.basename(args.input ?? 'upload.pdf').replace(/\.pdf$/i, '');
+const workdir = path.join(args.output ?? '.', stem);
+
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+// Same line shape as the real CLI's log(): `[HH:MM:SS analyzed-pipeline] ...`.
+function log(message) {
+  process.stdout.write(`[${new Date().toISOString().slice(11, 19)} analyzed-pipeline] ${message}\n`);
+}
+
+async function main() {
+  if (mode === 'usage-fail') {
+    process.stderr.write('[FATAL analyzed-pipeline] --input <pdf> and --output <dir> are required\n');
+    process.exit(1);
+  }
+
+  await mkdir(path.join(workdir, 'chapters'), { recursive: true });
+  await writeFile(
+    path.join(workdir, 'state.yaml'),
+    [
+      'pipeline: analyzed-pipeline-v1',
+      `target: ${args.target ?? stem}`,
+      `source: ${args.input ?? ''}`,
+      `until: ${args.until ?? 'none'}`,
+      `resume: ${args.resume === true}`,
+      '',
+    ].join('\n'),
+  );
+  await writeFile(path.join(workdir, 'chapters', 'chapter-01.md'), '# fake chapter\n');
+
+  if (mode === 'nonsense') {
+    log('this is not a stage marker');
+    log('<<< S9-unknown done');
+    log('>>> S1');
+    process.exit(0);
+  }
+
+  for (const stage of stages) {
+    if (mode === 'slow' && sleepMs > 0) await sleep(sleepMs);
+    log(`>>> ${stage}`);
+    if (mode === 'slow' && sleepMs > 0) await sleep(sleepMs);
+    log(`<<< ${stage} done in 0s`);
+  }
+
+  if (mode === 'hang') {
+    setInterval(() => {}, 1000);
+    return;
+  }
+  if (mode === 'halt') {
+    await mkdir(path.join(workdir, 'workitems'), { recursive: true });
+    await writeFile(path.join(workdir, 'workitems', 'S1-classify.yaml'), 'id: S1-classify\n');
+    await writeFile(path.join(workdir, 'workitems', 'S2-convert.yaml'), 'id: S2-convert\n');
+    process.exit(2);
+  }
+  if (mode === 'fail') process.exit(3);
+  process.exit(0);
+}
+
+process.on('SIGTERM', () => {
+  mkdirSync(workdir, { recursive: true });
+  writeFileSync(path.join(workdir, 'term-received'), `${Date.now()}\n`);
+  if (!ignoreTerm) process.exit(143);
+});
+
+main().catch((error) => {
+  process.stderr.write(`${error?.stack ?? error}\n`);
+  process.exit(1);
+});

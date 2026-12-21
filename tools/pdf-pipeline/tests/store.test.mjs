@@ -596,25 +596,107 @@ test('lock: the takeover loser is deterministic through the afterStaleRename hoo
   assert.deepEqual(await readLock(lockPath), winner);
 });
 
-test('lock: concurrent takeovers have exactly one winner', async (t) => {
+test('lock: a contender that renamed a fresh lock restores it and loses', async (t) => {
   const root = await tempRoot(t);
   const lockPath = path.join(root, 'server.lock');
-  await writeLock(lockPath, lockOwner({ pid: await deadPid() }));
+  await writeLock(
+    lockPath,
+    lockOwner({ pid: await deadPid(), startedAt: new Date(AT - 1000).toISOString() }),
+  );
 
-  const results = await Promise.allSettled([
-    acquireDataRootLock({ lockPath, pid: process.pid, host: HOST, now: () => AT, version: LOCK_VERSION }),
-    acquireDataRootLock({ lockPath, pid: process.pid, host: HOST, now: () => AT, version: LOCK_VERSION }),
-  ]);
-  const fulfilled = results.filter((result) => result.status === 'fulfilled');
-  const rejected = results.filter((result) => result.status === 'rejected');
-  assert.equal(fulfilled.length, 1);
-  assert.equal(rejected.length, 1);
-  assert.ok(rejected[0].reason instanceof DataRootLockedError);
-  await releaseDataRootLock({
+  let releaseB;
+  const gate = new Promise((resolve) => {
+    releaseB = resolve;
+  });
+  let reachedResolve;
+  const reached = new Promise((resolve) => {
+    reachedResolve = resolve;
+  });
+
+  // B reads the stale owner, then pauses before its rename.
+  const bPromise = acquireDataRootLock({
     lockPath,
     pid: process.pid,
-    startedAt: fulfilled[0].value.startedAt,
+    host: HOST,
+    now: () => AT + 1,
+    version: LOCK_VERSION,
+    hooks: {
+      beforeStaleRename: async () => {
+        reachedResolve();
+        await gate;
+      },
+    },
   });
+  await reached;
+
+  // A completes its takeover while B is paused.
+  const a = await acquireDataRootLock({
+    lockPath,
+    pid: process.pid,
+    host: HOST,
+    now: () => AT,
+    version: LOCK_VERSION,
+  });
+
+  // B resumes, renames A's fresh lock away, notices it is a live owner,
+  // restores it and loses instead of installing a second winner.
+  releaseB();
+  await assert.rejects(bPromise, (err) => {
+    assert.ok(err instanceof DataRootLockedError);
+    assert.equal(err.details.reason, 'held');
+    assert.equal(err.details.owner.pid, a.pid);
+    assert.equal(err.details.owner.startedAt, a.startedAt);
+    return true;
+  });
+  assert.deepEqual(await readLock(lockPath), lockOwner(), 'the final lock belongs to the winner');
+  assert.deepEqual(
+    (await readdir(root)).filter((name) => name.startsWith('server.lock.stale.')),
+    [],
+  );
+  assert.equal(
+    await releaseDataRootLock({ lockPath, pid: process.pid, startedAt: a.startedAt }),
+    true,
+  );
+});
+
+test('lock: concurrent takeovers have exactly one winner (50 repetitions)', async (t) => {
+  const root = await tempRoot(t);
+  const lockPath = path.join(root, 'server.lock');
+  const dead = await deadPid();
+
+  for (let i = 0; i < 50; i += 1) {
+    await writeLock(
+      lockPath,
+      lockOwner({ pid: dead, startedAt: new Date(AT - 1000).toISOString() }),
+    );
+    const first = AT + i * 100;
+    const second = first + 1;
+    const results = await Promise.allSettled([
+      acquireDataRootLock({ lockPath, pid: process.pid, host: HOST, now: () => first, version: LOCK_VERSION }),
+      acquireDataRootLock({ lockPath, pid: process.pid, host: HOST, now: () => second, version: LOCK_VERSION }),
+    ]);
+    const fulfilled = results.filter((result) => result.status === 'fulfilled');
+    const rejected = results.filter((result) => result.status === 'rejected');
+    assert.equal(fulfilled.length, 1, `iteration ${i}: exactly one winner`);
+    assert.equal(rejected.length, 1, `iteration ${i}: exactly one loser`);
+    assert.ok(rejected[0].reason instanceof DataRootLockedError, `iteration ${i}: loser is lock-refused`);
+    assert.deepEqual(
+      await readLock(lockPath),
+      lockOwner({ startedAt: fulfilled[0].value.startedAt }),
+      `iteration ${i}: the final lock belongs to the winner`,
+    );
+    assert.deepEqual(
+      (await readdir(root)).filter((name) => name.startsWith('server.lock.stale.')),
+      [],
+      `iteration ${i}: no stale files`,
+    );
+    assert.equal(
+      await releaseDataRootLock({ lockPath, pid: process.pid, startedAt: fulfilled[0].value.startedAt }),
+      true,
+      `iteration ${i}: the winner releases`,
+    );
+    assert.equal(existsSync(lockPath), false, `iteration ${i}: released`);
+  }
 });
 
 // ---------------------------------------------------------------------------
@@ -1060,8 +1142,14 @@ test('store: update protects status and identity and never changes disk on rejec
   await createViaStore(store, { id });
   const recordPath = path.join(jobDir(dataRoot, id), 'job.json');
 
-  const updated = await store.update(id, (record) => ({ ...record, progress: { stage: 'S1-classify' } }));
-  assert.deepEqual(updated.progress, { stage: 'S1-classify' });
+  const progress = {
+    stage: 'S1-classify',
+    stageIndex: 1,
+    totalStages: 8,
+    updatedAt: new Date(AT).toISOString(),
+  };
+  const updated = await store.update(id, (record) => ({ ...record, progress }));
+  assert.deepEqual(updated.progress, progress);
   assert.equal(updated.updatedAt, new Date(AT).toISOString());
   assert.deepEqual(await store.get(id), updated);
 
@@ -1157,4 +1245,270 @@ test('store: summary is a frozen count of the index plus scan counters', async (
     missingInput: 0,
   });
   assert.equal(Object.isFrozen(summary), true);
+});
+
+// ---------------------------------------------------------------------------
+// worker lifecycle primitives (claim / progress / finish / job paths)
+// ---------------------------------------------------------------------------
+
+test('store: claimNext is priority-first then FIFO and increments attempts once', async (t) => {
+  const now = clock(AT);
+  const nextId = idGenerator();
+  const { store, dataRoot } = await openStore(t, { now });
+
+  const oldestLow = (await createViaStore(store, { id: nextId(), at: AT, sha256: '1'.repeat(64), options: { priority: 1 } })).record;
+  const high = (await createViaStore(store, { id: nextId(), at: AT + 1000, sha256: '2'.repeat(64), options: { priority: 5 } })).record;
+  const newerLow = (await createViaStore(store, { id: nextId(), at: AT + 2000, sha256: '3'.repeat(64), options: { priority: 1 } })).record;
+
+  const claimed = await store.claimNext({ at: AT + 5000, totalStages: 8 });
+  assert.equal(claimed.id, high.id, 'highest priority wins regardless of age');
+  assert.equal(claimed.status, 'running');
+  assert.equal(claimed.attempts, 1);
+  assert.equal(claimed.startedAt, new Date(AT + 5000).toISOString());
+  assert.deepEqual(claimed.progress, {
+    stage: null,
+    stageIndex: 0,
+    totalStages: 8,
+    updatedAt: new Date(AT + 5000).toISOString(),
+  });
+  assert.deepEqual(await store.get(high.id), claimed);
+
+  assert.equal((await store.claimNext({ at: AT + 6000, totalStages: 8 })).id, oldestLow.id);
+  assert.equal((await store.claimNext({ at: AT + 7000, totalStages: 8 })).id, newerLow.id);
+  assert.equal(await store.claimNext({ at: AT + 8000, totalStages: 8 }), null);
+  assert.equal((await store.get(high.id)).attempts, 1, 'attempts increments only on the claim');
+
+  const events = (await readFile(path.join(jobDir(dataRoot, high.id), 'events.jsonl'), 'utf8'))
+    .split('\n')
+    .filter(Boolean)
+    .map((line) => JSON.parse(line));
+  assert.deepEqual(events.map((event) => event.type), ['job.created', 'job.started']);
+  assert.deepEqual(events[1].data, { attempt: 1 });
+  assert.equal(events[1].ts, new Date(AT + 5000).toISOString());
+
+  await assert.rejects(store.claimNext({ at: AT, totalStages: 0 }), TypeError);
+  await assert.rejects(store.claimNext({ at: Number.NaN, totalStages: 8 }), TypeError);
+});
+
+test('store: a missing-input queued job is claimed and finished invalid-input', async (t) => {
+  const root = await tempRoot(t);
+  const queued = baseRecord();
+  await seedJob(root, queued, { withInput: false });
+
+  const { store } = await openStore(t, { dataRoot: root });
+  assert.equal(store.summary().missingInput, 1);
+
+  const claimed = await store.claimNext({ at: AT + 1000, totalStages: 8 });
+  assert.equal(claimed.id, queued.id);
+  assert.equal(claimed.status, 'running');
+  assert.equal(claimed.attempts, 1);
+  assert.equal(store.summary().missingInput, 0, 'claiming leaves the missing-input set');
+
+  const failed = await store.finish(claimed.id, {
+    status: 'failed',
+    at: AT + 2000,
+    error: {
+      reason: 'invalid-input',
+      message: 'Input file is missing',
+      exitCode: null,
+      details: { path: path.join(jobDir(root, queued.id), 'input', queued.input.filename) },
+    },
+  });
+  assert.equal(failed.status, 'failed');
+  assert.equal(failed.exitCode, null);
+  assert.equal(failed.error.reason, 'invalid-input');
+  assert.equal(failed.finishedAt, new Date(AT + 2000).toISOString());
+  validateJobRecord(failed);
+  assert.equal((await store.list({ status: 'queued' })).total, 0);
+});
+
+test('store: updateProgress validates, owns updatedAt and never rewrites an unchanged pointer', async (t) => {
+  const nextId = idGenerator();
+  const { store, dataRoot } = await openStore(t, { now: clock(AT) });
+  const made = await createViaStore(store, { id: nextId() });
+  const claimed = await store.claimNext({ at: AT + 1000, totalStages: 8 });
+  const recordPath = path.join(jobDir(dataRoot, made.record.id), 'job.json');
+
+  const updated = await store.updateProgress(
+    claimed.id,
+    { stage: 'S1-classify', stageIndex: 2, totalStages: 8 },
+    { at: AT + 2000 },
+  );
+  assert.deepEqual(updated.progress, {
+    stage: 'S1-classify',
+    stageIndex: 2,
+    totalStages: 8,
+    updatedAt: new Date(AT + 2000).toISOString(),
+  });
+  assert.equal(updated.updatedAt, new Date(AT + 2000).toISOString(), 'the record clock moves with a real write');
+
+  const before = await readFile(recordPath, 'utf8');
+  const noop = await store.updateProgress(
+    claimed.id,
+    { stage: 'S1-classify', stageIndex: 2, totalStages: 8 },
+    { at: AT + 9000 },
+  );
+  assert.deepEqual(noop.progress, updated.progress, 'a no-op keeps the old progress clock');
+  assert.equal(noop.updatedAt, updated.updatedAt);
+  assert.equal(await readFile(recordPath, 'utf8'), before, 'a no-op writes nothing');
+
+  const ignored = await store.updateProgress(
+    claimed.id,
+    { stage: 'S2-convert', stageIndex: 3, totalStages: 8, updatedAt: '1999-01-01T00:00:00.000Z' },
+    { at: AT + 10000 },
+  );
+  assert.equal(ignored.progress.updatedAt, new Date(AT + 10000).toISOString(), 'the store clock wins');
+
+  for (const bad of [
+    { stage: null, stageIndex: 1, totalStages: 8 },
+    { stage: 'S1-classify', stageIndex: 0, totalStages: 8 },
+    { stage: 'S1-classify', stageIndex: 9, totalStages: 8 },
+    { stage: 'S1-classify', stageIndex: 1, totalStages: 0 },
+    { stage: '', stageIndex: 1, totalStages: 8 },
+  ]) {
+    await assert.rejects(
+      store.updateProgress(claimed.id, bad, { at: AT + 11000 }),
+      (err) => err.name === 'InvalidJobRecordError',
+      JSON.stringify(bad),
+    );
+  }
+
+  const finished = await store.finish(claimed.id, {
+    status: 'cancelled',
+    at: AT + 12000,
+    error: { reason: 'cancelled', message: 'Job cancelled', exitCode: null, details: { actor: 'api' } },
+  });
+  assert.equal(finished.status, 'cancelled');
+  await assert.rejects(
+    store.updateProgress(claimed.id, { stage: 'S2-convert', stageIndex: 3, totalStages: 8 }, { at: AT + 13000 }),
+    IllegalTransitionError,
+  );
+});
+
+test('store: finish enforces the per-status payload and the running-only rule', async (t) => {
+  const nextId = idGenerator();
+  const { store } = await openStore(t, { now: clock(AT) });
+  const pending = await createViaStore(store, { id: nextId() });
+  await assert.rejects(
+    store.finish(pending.record.id, { status: 'running', at: AT }),
+    TypeError,
+    'finish only accepts a terminal status',
+  );
+
+  const first = await store.claimNext({ at: AT + 1000, totalStages: 8 });
+  await assert.rejects(
+    store.finish(first.id, { status: 'succeeded', at: AT, exitCode: 0 }),
+    TypeError,
+    'succeeded requires a result',
+  );
+  await assert.rejects(
+    store.finish(first.id, { status: 'failed', at: AT, exitCode: 2 }),
+    TypeError,
+    'failed requires an error',
+  );
+  await assert.rejects(
+    store.finish(first.id, {
+      status: 'cancelled',
+      at: AT,
+      error: { reason: 'cancelled', message: 'Job cancelled', exitCode: null, details: { actor: 'api' }, extra: 1 },
+    }),
+    TypeError,
+    'cancelled requires the exact cancelled error',
+  );
+  const succeeded = await store.finish(first.id, {
+    status: 'succeeded',
+    at: AT + 2000,
+    exitCode: 0,
+    result: structuredClone(RESULT),
+  });
+  assert.equal(succeeded.status, 'succeeded');
+  assert.equal(succeeded.exitCode, 0);
+  assert.deepEqual(succeeded.result, RESULT);
+  assert.equal(succeeded.finishedAt, new Date(AT + 2000).toISOString());
+  validateJobRecord(succeeded);
+  await assert.rejects(
+    store.finish(first.id, { status: 'failed', at: AT + 3000, exitCode: 3, error: FAILED_ERROR() }),
+    IllegalTransitionError,
+    'a terminal record is not finished twice',
+  );
+
+  await createViaStore(store, { id: nextId(), sha256: 'b'.repeat(64) });
+  const second = await store.claimNext({ at: AT + 4000, totalStages: 8 });
+  const haltError = {
+    reason: 'pipeline-halt',
+    message: 'Pipeline halted for agent arbitration',
+    exitCode: 2,
+    details: { workitems: ['S1-classify.yaml'] },
+  };
+  const failed = await store.finish(second.id, {
+    status: 'failed',
+    at: AT + 5000,
+    exitCode: 2,
+    error: haltError,
+  });
+  assert.equal(failed.exitCode, 2);
+  assert.deepEqual(failed.error, haltError);
+  validateJobRecord(failed);
+
+  await createViaStore(store, { id: nextId(), sha256: 'c'.repeat(64) });
+  const third = await store.claimNext({ at: AT + 6000, totalStages: 8 });
+  const cancelled = await store.finish(third.id, {
+    status: 'cancelled',
+    at: AT + 7000,
+    exitCode: 143,
+    error: { reason: 'cancelled', message: 'Job cancelled', exitCode: null, details: { actor: 'worker' } },
+  });
+  assert.equal(cancelled.status, 'cancelled');
+  assert.equal(cancelled.exitCode, null, 'cancelled never carries an exit code');
+  assert.equal(cancelled.error.details.actor, 'worker');
+  validateJobRecord(cancelled);
+});
+
+test('store: jobPaths are exact, confined and validated', async (t) => {
+  const nextId = idGenerator();
+  const { store, dataRoot } = await openStore(t, { now: clock(AT) });
+  const made = await createViaStore(store, { id: nextId() });
+  const id = made.record.id;
+  const jobDir = path.join(dataRoot, 'jobs', id);
+
+  assert.deepEqual(await store.jobPaths(made.record), {
+    jobDir,
+    inputDir: path.join(jobDir, 'input'),
+    inputPath: path.join(jobDir, 'input', 'manual.pdf'),
+    outputRoot: path.join(jobDir, 'work'),
+    logPath: path.join(jobDir, 'worker.log'),
+    resultPath: path.join(jobDir, 'result.zip'),
+    manifestPath: path.join(jobDir, 'result-manifest.json'),
+  });
+
+  for (const filename of ['../escape.pdf', 'a/b.pdf', 'a\\b.pdf']) {
+    await assert.rejects(
+      store.jobPaths({ ...made.record, input: { ...made.record.input, filename } }),
+      (err) => err.name === 'InvalidJobRecordError',
+      filename,
+    );
+  }
+  await assert.rejects(store.jobPaths({ ...made.record, id: 'not-a-job' }), InvalidJobIdError);
+});
+
+test('store: every lifecycle primitive rejects after close', async (t) => {
+  const nextId = idGenerator();
+  const { store } = await openStore(t, { now: clock(AT) });
+  const made = await createViaStore(store, { id: nextId() });
+  await store.close();
+
+  const operations = [
+    () => store.claimNext({ at: AT, totalStages: 8 }),
+    () =>
+      store.finish(made.record.id, {
+        status: 'failed',
+        at: AT,
+        error: { reason: 'pipeline-failed', message: 'boom', exitCode: 3 },
+      }),
+    () => store.updateProgress(made.record.id, { stage: 'S1-classify', stageIndex: 1, totalStages: 8 }, { at: AT }),
+    () => store.jobPaths(made.record),
+  ];
+  for (const operation of operations) {
+    await assert.rejects(operation, (err) => err.message === 'store is closed');
+  }
 });

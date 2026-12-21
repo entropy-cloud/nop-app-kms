@@ -13,12 +13,12 @@ audit-rounds: 0
 ### M0 — Service Foundation
 
 - [x] WI1 Service contract and discoverable skeleton (Owner: `docs/architecture/pdf-pipeline-service.md`; Deliverable: zero-dependency service package with a single route registry, JSON config loader with precedence/validation, `GET /` `/health` `/v1/capabilities` `/openapi.json`, request ids, graceful startup/shutdown and a live-port test; deps: none)
-- [ ] WI2 Durable job store and intake API (Owner: `docs/architecture/pdf-pipeline-service.md` §Storage Layout, §REST Contract; Deliverable: atomic per-job records, single-writer data-root lock, streaming upload with size/magic/filename validation and sha256, idempotent creation, `POST /v1/jobs`, `GET /v1/jobs`, `GET /v1/jobs/{id}`, cancel of queued jobs, cursor paging; deps: WI1)
+- [x] WI2 Durable job store and intake API (Owner: `docs/architecture/pdf-pipeline-service.md` §Storage Layout, §REST Contract; Deliverable: atomic per-job records, single-writer data-root lock, streaming upload with size/magic/filename validation and sha256, idempotent creation, `POST /v1/jobs`, `GET /v1/jobs`, `GET /v1/jobs/{id}`, cancel of queued jobs, cursor paging; deps: WI1)
 
 ### M1 — Execution
 
-- [ ] WI3 Queue scheduler and worker pool (Owner: `docs/architecture/pdf-pipeline-service.md` §Queue and worker semantics; Deliverable: priority/FIFO claim from durable records, bounded workers spawning the ingest CLI, stage progress parsing, per-job timeout, SIGTERM→SIGKILL cancel, exit-code classification (`pipeline-halt` preserved), startup recovery and retry with `--resume`; deps: WI2)
-- [ ] WI4 Result packaging and delivery (Owner: `docs/architecture/pdf-pipeline-service.md` §REST Contract, §Storage Layout; Deliverable: dependency-free ZIP writer with manifest, result identity, `GET /result`, `GET /files`, confined `GET /files/{path}`, retention sweep and disk accounting; deps: WI3)
+- [x] WI3 Worker execution and packaging (Owner: `docs/architecture/pdf-pipeline-service.md` §Queue and worker semantics; Deliverable: store lifecycle primitives (priority claim, progress, validated finish), worker spawning the ingest CLI via `process.execPath` (`--until`/`--config`/`--resume`), line-buffered stage progress parsing, per-job timeout, SIGTERM→SIGKILL, exit-code classification (`pipeline-halt` preserved), dependency-free ZIP writer with manifest and result identity; deps: WI2)
+- [ ] WI4 Runner, delivery and queue management (Owner: `docs/architecture/pdf-pipeline-service.md` §Endpoints, §Queue and worker semantics; Deliverable: single-slot runner with startup recovery and wake, server wiring, `GET /result` `/files` `/files/{path}`, bounded priority pool, pause/resume, retry, running-job cancel, `GET /queue` `/workers` `/log`, retention sweep and admin purge; deps: WI3)
 
 ### M2 — Agent And Operations
 

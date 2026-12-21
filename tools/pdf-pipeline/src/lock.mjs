@@ -1,10 +1,13 @@
 // src/lock.mjs — one writer per data root. The lock file names its owner; a
 // foreign host is never stolen, a live owner is refused, and only a dead owner
-// on this host can be taken over (rename first, then create with O_EXCL, so
-// exactly one contender can win the rename).
+// on this host can be taken over. A takeover renames the file first and then
+// inspects what it actually renamed: a stale decision from an earlier read may
+// race another contender's fresh lock, which is restored instead of stolen.
+// Creating the lock is not proof of ownership either: the acquirer re-reads the
+// file and only succeeds when it carries exactly its own owner.
 
 import { randomBytes } from 'node:crypto';
-import { open, readFile, rename, unlink } from 'node:fs/promises';
+import { link, open, readFile, rename, unlink } from 'node:fs/promises';
 
 export class DataRootLockedError extends Error {
   constructor({ owner = null, reason } = {}) {
@@ -75,6 +78,30 @@ async function createLock(lockPath, owner) {
   await handle.close();
 }
 
+function sameOwner(a, b) {
+  return (
+    a !== null &&
+    b !== null &&
+    a.pid === b.pid &&
+    a.host === b.host &&
+    a.startedAt === b.startedAt &&
+    a.version === b.version
+  );
+}
+
+// Put a lock we renamed away back under its name, without ever overwriting a
+// newer lock. Returns false when another owner already installed one.
+async function restoreLock(stalePath, lockPath) {
+  try {
+    await link(stalePath, lockPath);
+  } catch (err) {
+    if (err.code === 'EEXIST') return false;
+    throw err;
+  }
+  await unlink(stalePath).catch(() => {});
+  return true;
+}
+
 export async function acquireDataRootLock({
   lockPath,
   pid,
@@ -93,51 +120,77 @@ export async function acquireDataRootLock({
   for (;;) {
     try {
       await createLock(lockPath, owner);
-      return { lockPath, ...owner };
     } catch (err) {
       if (err.code !== 'EEXIST') throw err;
-    }
 
-    const current = await readOwner(lockPath);
-    if (current.absent) continue; // released between EEXIST and the read
-    if (current.unreadable) {
-      throw new DataRootLockedError({ reason: 'unreadable' });
-    }
-
-    const existing = current.owner;
-    if (existing.host !== host) {
-      throw new DataRootLockedError({ owner: existing, reason: 'foreign-host' });
-    }
-    if (pidAlive(existing.pid)) {
-      throw new DataRootLockedError({ owner: existing, reason: 'held' });
-    }
-
-    // Stale: only one process can rename this file, so only one can proceed.
-    const stalePath = `${lockPath}.stale.${existing.pid}.${randomBytes(4).toString('hex')}`;
-    try {
-      await rename(lockPath, stalePath);
-    } catch (err) {
-      if (err.code === 'ENOENT') continue; // someone else won or released it
-      throw err;
-    }
-
-    await hooks.afterStaleRename?.({ lockPath, stalePath, owner: existing });
-
-    try {
-      await createLock(lockPath, owner);
-    } catch (err) {
-      // A competing process created the lock while we held the stale file.
-      await unlink(stalePath).catch(() => {});
-      if (err.code === 'EEXIST') {
-        const winner = await readOwner(lockPath);
-        throw new DataRootLockedError({
-          owner: winner.owner ?? null,
-          reason: 'held',
-        });
+      const current = await readOwner(lockPath);
+      if (current.absent) continue; // released between EEXIST and the read
+      if (current.unreadable) {
+        throw new DataRootLockedError({ reason: 'unreadable' });
       }
-      throw err;
+
+      const existing = current.owner;
+      if (existing.host !== host) {
+        throw new DataRootLockedError({ owner: existing, reason: 'foreign-host' });
+      }
+      if (pidAlive(existing.pid)) {
+        throw new DataRootLockedError({ owner: existing, reason: 'held' });
+      }
+
+      // Stale decision from the read above: rename first, then inspect what was
+      // actually renamed. Another contender may have installed a fresh lock in
+      // between, and that lock must be restored, not unlinked.
+      const stalePath = `${lockPath}.stale.${existing.pid}.${randomBytes(4).toString('hex')}`;
+      await hooks.beforeStaleRename?.({ lockPath, owner: existing });
+      try {
+        await rename(lockPath, stalePath);
+      } catch (err) {
+        if (err.code === 'ENOENT') continue; // someone else won or released it
+        throw err;
+      }
+
+      await hooks.afterStaleRename?.({ lockPath, stalePath, owner: existing });
+
+      const taken = await readOwner(stalePath);
+      if (taken.unreadable) {
+        await restoreLock(stalePath, lockPath);
+        throw new DataRootLockedError({ reason: 'unreadable' });
+      }
+      if (taken.owner !== undefined) {
+        if (taken.owner.host !== host) {
+          await restoreLock(stalePath, lockPath);
+          throw new DataRootLockedError({ owner: taken.owner, reason: 'foreign-host' });
+        }
+        if (pidAlive(taken.owner.pid)) {
+          await restoreLock(stalePath, lockPath);
+          throw new DataRootLockedError({ owner: taken.owner, reason: 'held' });
+        }
+      }
+
+      try {
+        await createLock(lockPath, owner);
+      } catch (err) {
+        // A competing process created the lock while we held the stale file.
+        await unlink(stalePath).catch(() => {});
+        if (err.code === 'EEXIST') {
+          const winner = await readOwner(lockPath);
+          throw new DataRootLockedError({
+            owner: winner.owner ?? null,
+            reason: 'held',
+          });
+        }
+        throw err;
+      }
+      await unlink(stalePath).catch(() => {});
     }
-    await unlink(stalePath).catch(() => {});
+
+    // createLock returning is not proof of ownership: another contender may
+    // have renamed this lock away and installed its own. Only proceed when the
+    // file still carries exactly this caller's owner.
+    const confirmed = await readOwner(lockPath);
+    if (!sameOwner(confirmed.owner ?? null, owner)) {
+      throw new DataRootLockedError({ owner: confirmed.owner ?? null, reason: 'held' });
+    }
     return { lockPath, ...owner };
   }
 }

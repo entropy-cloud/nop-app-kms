@@ -209,10 +209,14 @@ A terminal job carries `finishedAt`, `exitCode` and either `result` or `error`:
 ```
 
 ```json
-"error": { "reason": "pipeline-halt", "message": "Pipeline halted for agent arbitration", "exitCode": 2, "details": { "workitems": ["S1-classify"] } }
+"error": { "reason": "pipeline-halt", "message": "Pipeline halted for agent arbitration", "exitCode": 2, "details": { "workitems": ["S1-classify.yaml"] } }
 ```
 
 `error.reason` is a closed set: `pipeline-halt`, `pipeline-failed`, `timeout`, `cancelled`, `worker-lost`, `packaging-failed`, `publish-failed`, `invalid-input`.
+
+`progress` is the worker's stage pointer: `stage` is the full configured stage name, `stageIndex` is 1-based over `pipeline.stages` (`S0-structure-source` is 1), `totalStages` is the configured stage count, and `updatedAt` is written by the store from its own clock. `stage` is null exactly when `stageIndex` is 0 (nothing has run yet).
+
+The result is a public projection: `workdir` is the workdir directory name, never a filesystem path; `zip` carries only `size`, `sha256` and the filename `<target>-<id8>.zip` (`id8` is the last 8 hex characters of the job id); `files` counts the archived workdir files and their bytes; `published` is null until publication runs. `details.workitems` of a halt are sorted POSIX paths relative to `<workdir>/workitems/` (empty when the halt wrote none).
 
 `links` is capability-gated: a link appears only when its route exists and applies to the job's current state. In the current surface `self` is always present and `cancel` appears for a `queued` job.
 
@@ -227,7 +231,7 @@ queued ──► running ──► succeeded ──► expired
 ```
 
 - `queued`: durable record accepted, not claimed.
-- `running`: a worker owns the job; `cancelRequested` may be true.
+- `running`: a worker owns the job; `cancelRequested` may be true and `progress` points at the current stage.
 - `succeeded`: pipeline exit 0, ZIP packaged.
 - `failed`: terminal error; retryable while `attempts < maxAttempts`.
 - `cancelled`: requested cancellation completed.
@@ -237,15 +241,39 @@ Only `queued`, `running` are active. `succeeded`, `failed`, `cancelled`, `expire
 
 `DELETE /v1/jobs/{id}` cancels a `queued` job. Cancelling a `running` job and purging a terminal job are delivered by the worker and retention surfaces, not by the current cancel route.
 
+### Result packaging
+
+A job is packaged before its record says `succeeded`:
+
+- The workdir is the single directory under `<jobDir>/work/`; zero directories is `workdir-missing` and several is `workdir-ambiguous`, both a `packaging-failed` outcome.
+- `result.zip` is deterministic: the regular files of the workdir (sorted POSIX paths, symlinks refused) plus `_pipeline/manifest.json`, each with a data descriptor, DEFLATE only when it shrinks the entry, UTF-8 names flagged as such, and DOS timestamps from the file mtimes. The central directory and EOCD carry the real sizes and offsets. <!-- doc-ref: example reason="archive-internal path, not a repository file" -->
+- The manifest is `{schemaVersion, jobId, target, input: {filename, sha256, size}, options: {until, profile, target}, pipeline: {stages}, createdAt, finishedAt, files: [{path, size, sha256}], generator: {service, version}}`. `files` lists every archived workdir file except `_pipeline/manifest.json`; `pipeline.stages` is the configured stage list; the manifest contains no ZIP hash, so it has no circular dependency. `finishedAt` is the same instant as the job's `finishedAt`. <!-- doc-ref: example reason="archive-internal path, not a repository file" -->
+- The manifest is staged under `<jobDir>/.manifest/`, injected into the ZIP, and mirrored byte-for-byte to `result-manifest.json`. The ZIP is written to `result.zip.tmp`, fsynced and renamed to `result.zip`, so a result is either absent or complete.
+- v1 limits are 65535 entries and 4 GiB. Beyond either limit the packager refuses with an explicit limit error instead of truncating; ZIP64 is a registered deferred capability.
+
 ### Queue and worker semantics
 
 - Claim order: highest priority first, then oldest `createdAt`, then id.
-- A job is claimed by atomically updating its record under the store lock; the in-memory index is rebuilt from records at startup.
+- A job is claimed by atomically updating its record under the store lock; the claim sets `running`, `startedAt`, increments `attempts` and writes the initial `progress` (`stage: null`, `stageIndex: 0`, `totalStages: <configured count>`). The in-memory index is rebuilt from records at startup. A queued job whose input file is missing is still claimable: the worker's first check fails it as `invalid-input`.
+- Terminal writes are validated by status: `succeeded` requires a packaged result, `failed` requires an error object, `cancelled` requires the cancelled error with an actor (`api` for the durable cancel flag, `worker` for an abort signal).
 - `concurrency` workers run at most `concurrency` pipeline children (default 1, cap 8).
-- On cancellation or timeout the child receives SIGTERM; after a grace period it receives SIGKILL. The final job state is written when the child exits.
+- The worker spawns `process.execPath <ingestCli> --input <inputPath> --output <jobDir>/work --target <target>`, adding `--until <stage>` when set, `--config <profile path>` for a non-default profile and `--resume` for a second attempt with a readable `state.yaml`. No shell is involved.
+- The child inherits the operator environment except `PDF_PIPELINE_TOKEN` and `PDF_PIPELINE_TOKEN_PREVIOUS`; the ingest pipeline never needs the service token.
+- Stage progress comes from the child's `>>> S<d>-<name>` / `<<< S<d>-<name> done` lines, buffered per line and recorded as the 1-based stage pointer.
+- The duration clock starts when the child is spawned. At `limits.maxJobDurationMs` the child receives SIGTERM; a durable cancel flag (polled every `workers.pollMs`) or an abort signal does the same. `workers.killGraceMs` after SIGTERM the child receives SIGKILL. A timeout stays a timeout even if the child would exit 0 just after the deadline.
+- Exit classification, in precedence order:
+
+  | Child outcome | Record |
+  | --- | --- |
+  | cancel requested (durable flag or abort) | `cancelled` (`details.actor` `api` or `worker`) |
+  | timeout | `failed` / `timeout` (`error.exitCode` is null) |
+  | exit 0 | package, then `succeeded` |
+  | exit 2 | `failed` / `pipeline-halt` (exit code 2, workdir preserved) |
+  | exit 1, exit 3 or any other non-null code | `failed` / `pipeline-failed` with the code |
+  | signal kill without cancel or timeout | `failed` / `pipeline-failed` with `details.signal` |
+  | spawn error | `failed` / `invalid-input` |
 - Startup recovery: `running` records become `failed` with reason `worker-lost` (resumable via retry); `queued` records are re-enqueued.
 - Graceful shutdown stops claiming, signals running children, drains for a bounded period, then exits.
-- The pipeline exit code is classified: 0 succeeded, 2 `pipeline-halt` (a designed arbitration stop, workdir preserved), 3 `pipeline-failed`, signal/timeout/cancel mapped to their own reasons.
 
 ### Errors
 
@@ -344,7 +372,7 @@ Readiness is `ok`: the data root is writable, the ingest CLI exists, and free sp
 
 `details.reasons` is a fixed-order subset of `data-root-unwritable`, `disk-below-floor` and `pipeline-unavailable`.
 
-`jobs.corrupt`, `jobs.orphan` and `jobs.missingInput` are informational counts: they never add a readiness reason. A job whose input file is missing stays visible and keeps counting in its queue state.
+`jobs.corrupt`, `jobs.orphan` and `jobs.missingInput` are informational counts: they never add a readiness reason. A job whose input file is missing stays visible and counted; when it is claimed the worker's first check fails it with `invalid-input` (`details.path` is the absolute input path), so it leaves the queue with an audit trail instead of staying queued forever.
 
 ## Storage Layout
 
@@ -357,17 +385,19 @@ The data root defaults to `pipeline-data/` at the repository root and is gitigno
     job.json                  # the durable record (tmp + rename)
     events.jsonl              # append-only job events
     input/                    # validated upload(s)
-    work/<target>/            # pipeline workdir; state.yaml is the run authority
-    worker.log                # child stdout+stderr
-    result.zip
-    result-manifest.json
+    work/<pdf-stem>/          # pipeline workdir; state.yaml is the run authority
+    worker.log                # child stdout+stderr, appended per line
+    result.zip                # deterministic packaged workdir
+    result-manifest.json      # manifest mirrored from the ZIP
 ```
+
+The workdir name is the PDF stem the ingest CLI derives from the input filename; an explicit `target` is recorded in the workdir but does not rename it. Packaging stages the manifest under `.manifest/` and removes the staging directory when it is done.
 
 Writes are atomic (write a sibling temp file, fsync, rename). `job.json` is the only status authority; event and log files are append-only artifacts. A job directory that fails validation is reported and excluded from the in-memory index (counted as corrupt or orphan), never deleted automatically; a worker may quarantine an invalid workdir as `failed`.
 
 The data root is single-writer: `server.lock` is a startup precondition of the job store, and a process that cannot take the lock refuses to start.
 
-The process lock is advisory. Pid reuse and a short-versus-FQDN hostname can misjudge liveness, so a foreign-host lock is never stolen and an unreadable lock requires manual removal. A second termination signal force-exits without releasing the lock; the next start takes it over as stale. Record writes fsync the temp file and rename atomically; directory fsync is used where the filesystem supports it, so on filesystems that do not (for example macOS APFS) a crash can lose the last rename even though a record is never partially written.
+The process lock is advisory. Pid reuse and a short-versus-FQDN hostname can misjudge liveness, so a foreign-host lock is never stolen and an unreadable lock requires manual removal. A takeover renames the lock before inspecting it: when the rename captured a fresh lock installed after the stale decision, that lock is restored and the taker loses. Creating the lock is not proof of ownership either — the acquirer re-reads it and proceeds only when it carries exactly its own pid, host, startedAt and version. A second termination signal force-exits without releasing the lock; the next start takes it over as stale. Record writes fsync the temp file and rename atomically; directory fsync is used where the filesystem supports it, so on filesystems that do not (for example macOS APFS) a crash can lose the last rename even though a record is never partially written.
 
 Retention deletes whole terminal job directories after the configured TTL; a published corpus workdir is not inside the job directory and is never deleted by the service.
 
@@ -399,7 +429,7 @@ Environment variables (all optional except as noted):
 | `PDF_PIPELINE_LOG_LEVEL` | log level: `debug`, `info`, `warn` or `error` (default `info`) |
 | `PDF_PIPELINE_LOG_DIR` | optional rotating log directory |
 
-`pipeline.profiles` maps a profile name to an ingest pipeline YAML config path; `limits.maxAttempts` bounds how many worker starts a job may have. `server.bodyLimitBytes` bounds JSON request bodies on non-upload routes, while the PDF upload body is bounded only by `limits.maxUploadBytes`.
+`pipeline.profiles` maps a profile name to an ingest pipeline YAML config path; `limits.maxAttempts` bounds how many worker starts a job may have; `limits.maxJobDurationMs` bounds one child run. `workers.pollMs` is the interval at which a running child is checked for the durable cancel flag and `workers.killGraceMs` is the SIGTERM-to-SIGKILL grace. `server.bodyLimitBytes` bounds JSON request bodies on non-upload routes, while the PDF upload body is bounded only by `limits.maxUploadBytes`.
 
 Config validation is fail-fast: unknown enum values, negative limits, a missing ingest CLI, or an unwritable data root stop the process with a named error.
 

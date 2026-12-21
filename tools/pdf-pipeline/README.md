@@ -1,10 +1,12 @@
 # pdf-pipeline
 
 Zero-dependency REST service that exposes the ingest pipeline as an asynchronous PDF
-processing service on one LAN host. This slice delivers the service skeleton plus
-durable job intake: configuration loading, the discovery surface, a single-writer job
-store, bounded PDF upload, idempotent job creation, listing, reading and queued
-cancellation, and a graceful lifecycle.
+processing service on one LAN host. This slice delivers the service skeleton, durable
+job intake (configuration loading, the discovery surface, a single-writer job store,
+bounded PDF upload, idempotent job creation, listing, reading and queued cancellation)
+and the worker-level execution path: claiming a job, running the ingest CLI as a child,
+tracking stage progress, enforcing timeout and cancel escalation, classifying the exit
+and packaging a successful workdir into a deterministic ZIP with a manifest.
 
 ## Quick start
 
@@ -54,6 +56,27 @@ curl -X DELETE http://127.0.0.1:8130/v1/jobs/<jobId>
 `200` with `Idempotent-Replayed: true` when an idempotency key or identical content
 replays an existing job. Long-poll `wait`, worker logs, result files and ZIP download
 are later work items and are not served by this package yet.
+
+## Worker execution and packaging
+
+The execution path is library-level for now; the runner and the HTTP delivery routes
+are the next work item:
+
+- `JobStore.claimNext({ at, totalStages })` is the only claim. It picks the highest
+  priority, then oldest, then lowest id among queued records, sets `running`,
+  increments `attempts` and writes the initial progress pointer.
+- `createWorker({ store, config, log })` returns `run(job, { signal })`. It spawns
+  `process.execPath` with the ingest CLI, appends every child line to `worker.log`,
+  parses `>>> S<d>-<name>` / `<<< S<d>-<name> done` into 1-based stage progress,
+  enforces `limits.maxJobDurationMs` and the durable cancel flag (SIGTERM, then
+  SIGKILL after `workers.killGraceMs`) and classifies the exit into one terminal
+  record (`succeeded`, `failed` with a reason, or `cancelled`).
+- Exit 0 is packaged before the record becomes `succeeded`: `result.zip` holds the
+  workdir plus `_pipeline/manifest.json`, and `result-manifest.json` mirrors the
+  manifest. A packaging failure is `packaging-failed`, never a success.
+
+`tests/fixtures/fake-ingest.mjs` is the scripted ingest CLI used by the worker tests;
+no MinerU or model endpoint is needed.
 
 The service owns one data root (default `pipeline-data/`): `server.lock` allows a
 single writer, `jobs/<jobId>/job.json` is the durable record, and `tmp/` holds

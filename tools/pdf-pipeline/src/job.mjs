@@ -48,7 +48,7 @@ const TRANSITIONS = Object.freeze({
 // is either auto-set by the transition or cleared by it.
 const ALLOWED_FIELDS = Object.freeze({
   queued: Object.freeze([]),
-  running: Object.freeze([]),
+  running: Object.freeze(['progress']),
   succeeded: Object.freeze(['exitCode', 'result']),
   failed: Object.freeze(['exitCode', 'error']),
   cancelled: Object.freeze(['error']),
@@ -256,6 +256,26 @@ function validateResult(result) {
   check(result.published === null || isPlainObject(result.published), 'result.published must be null or an object');
 }
 
+// The progress record is the worker's stage pointer. `stageIndex` is 1-based
+// over the configured stage list (S0 is index 1), so the initial "nothing ran
+// yet" value is the only legal state with a null stage.
+export function validateProgress(progress) {
+  check(isPlainObject(progress), 'progress must be an object');
+  check(
+    progress.stage === null || (typeof progress.stage === 'string' && progress.stage !== ''),
+    'progress.stage must be null or a non-empty string',
+  );
+  check(Number.isInteger(progress.stageIndex) && progress.stageIndex >= 0, 'progress.stageIndex must be a non-negative integer');
+  check(Number.isInteger(progress.totalStages) && progress.totalStages >= 1, 'progress.totalStages must be a positive integer');
+  check(progress.stageIndex <= progress.totalStages, 'progress.stageIndex must not exceed totalStages');
+  check(
+    (progress.stage === null) === (progress.stageIndex === 0),
+    'progress.stage must be null exactly when stageIndex is 0',
+  );
+  check(isIsoTimestamp(progress.updatedAt), 'progress.updatedAt must be an ISO-8601 UTC timestamp with milliseconds');
+  return progress;
+}
+
 export function validateJobRecord(record) {
   check(isPlainObject(record), 'job record must be an object');
   check(record.schemaVersion === SCHEMA_VERSION, `unsupported schemaVersion: ${JSON.stringify(record.schemaVersion)}`);
@@ -296,6 +316,7 @@ export function validateJobRecord(record) {
   );
 
   check(record.progress === null || isPlainObject(record.progress), 'progress must be null or an object');
+  if (record.progress !== null) validateProgress(record.progress);
   check(Number.isInteger(record.attempts) && record.attempts >= 0, 'attempts must be a non-negative integer');
   check(Number.isInteger(record.maxAttempts) && record.maxAttempts >= 1, 'maxAttempts must be a positive integer');
   check(record.exitCode === null || Number.isInteger(record.exitCode), 'exitCode must be null or an integer');

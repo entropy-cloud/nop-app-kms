@@ -206,6 +206,9 @@ export function validateConfig(config) {
     );
   }
 
+  requirePositiveInteger(workers?.pollMs, 'workers.pollMs');
+  requirePositiveInteger(workers?.killGraceMs, 'workers.killGraceMs');
+
   for (const key of LIMIT_KEYS) {
     requirePositiveInteger(limits?.[key], `limits.${key}`);
   }

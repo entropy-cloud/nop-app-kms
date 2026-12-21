@@ -32,7 +32,9 @@
     "defaultUntil": "S6"
   },
   "workers": {
-    "concurrency": 1
+    "concurrency": 1,
+    "pollMs": 250,
+    "killGraceMs": 5000
   },
   "log": {
     "level": "info",

@@ -25,6 +25,7 @@ import {
   IllegalTransitionError,
   InvalidJobIdError,
   validateJobRecord,
+  validateProgress,
   withStatus,
 } from './job.mjs';
 import { DataRootLockedError, acquireDataRootLock, releaseDataRootLock } from './lock.mjs';
@@ -488,6 +489,170 @@ export const JobStore = Object.freeze({
             log,
           });
           return clone(next);
+        });
+      },
+
+      // The scheduler's one claim: the store owns the queued -> running write
+      // (startedAt, attempts + 1 and the initial progress pointer).
+      async claimNext({ at = clock(), totalStages } = {}) {
+        if (!Number.isFinite(at)) throw new TypeError('claimNext requires a numeric `at` (milliseconds)');
+        if (!Number.isInteger(totalStages) || totalStages < 1) {
+          throw new TypeError(`claimNext requires a positive integer totalStages, got ${JSON.stringify(totalStages)}`);
+        }
+        return withMutex(async () => {
+          assertOpen();
+          const candidates = [...index.values()].filter((record) => record.status === 'queued');
+          if (candidates.length === 0) return null;
+          candidates.sort(
+            (a, b) =>
+              b.options.priority - a.options.priority ||
+              (a.createdAt < b.createdAt ? -1 : a.createdAt > b.createdAt ? 1 : 0) ||
+              (a.id < b.id ? -1 : a.id > b.id ? 1 : 0),
+          );
+          const chosen = candidates[0];
+          const next = withStatus(
+            chosen,
+            'running',
+            {
+              progress: {
+                stage: null,
+                stageIndex: 0,
+                totalStages,
+                updatedAt: new Date(at).toISOString(),
+              },
+            },
+            { at },
+          );
+
+          await writeRecordAtomic(jobDirOf(chosen.id), next);
+          index.set(chosen.id, clone(next));
+          // The input-missing set is a scan-time snapshot; the worker re-checks
+          // the file and fails the claim with `invalid-input` if it is gone.
+          missingInputIds.delete(chosen.id);
+          await appendEventBestEffort({
+            jobDir: jobDirOf(chosen.id),
+            jobId: chosen.id,
+            type: 'job.started',
+            data: { attempt: next.attempts },
+            at,
+            log,
+          });
+          return clone(next);
+        });
+      },
+
+      // The worker's one terminal write. Only the fields the target status
+      // allows are forwarded to withStatus.
+      async finish(id, { status, at, exitCode = null, error = null, result = null } = {}) {
+        assertJobId(id);
+        if (!['succeeded', 'failed', 'cancelled'].includes(status)) {
+          throw new TypeError(`finish requires a terminal status, got ${JSON.stringify(status)}`);
+        }
+        if (!Number.isFinite(at)) throw new TypeError('finish requires a numeric `at` (milliseconds)');
+        return withMutex(async () => {
+          assertOpen();
+          const current = index.get(id);
+          if (!current) throw new JobNotFoundError(id);
+          if (current.status !== 'running') throw new IllegalTransitionError(current.status, status);
+
+          const fields = {};
+          if (status === 'succeeded') {
+            if (result === null || typeof result !== 'object') {
+              throw new TypeError('finish(succeeded) requires a result');
+            }
+            fields.exitCode = exitCode;
+            fields.result = result;
+          } else if (status === 'failed') {
+            if (error === null || typeof error !== 'object') {
+              throw new TypeError('finish(failed) requires an error');
+            }
+            fields.exitCode = exitCode;
+            fields.error = error;
+          } else {
+            const expected = {
+              reason: 'cancelled',
+              message: 'Job cancelled',
+              exitCode: null,
+              details: { actor: error?.details?.actor },
+            };
+            if (!isDeepStrictEqual(error, expected)) {
+              throw new TypeError('finish(cancelled) requires the exact cancelled error');
+            }
+            fields.error = error;
+          }
+
+          const next = withStatus(current, status, fields, { at });
+          await writeRecordAtomic(jobDirOf(id), next);
+          index.set(id, clone(next));
+          await appendEventBestEffort({
+            jobDir: jobDirOf(id),
+            jobId: id,
+            type: `job.${status}`,
+            data:
+              status === 'cancelled'
+                ? { actor: next.error.details.actor }
+                : { exitCode: next.exitCode },
+            at,
+            log,
+          });
+          return clone(next);
+        });
+      },
+
+      // Stage progress for a running job. The store owns progress.updatedAt
+      // (from `at`), so a caller can never backdate or forge the clock.
+      async updateProgress(id, { stage, stageIndex, totalStages } = {}, { at = clock() } = {}) {
+        assertJobId(id);
+        if (!Number.isFinite(at)) throw new TypeError('updateProgress requires a numeric `at` (milliseconds)');
+        const stamp = new Date(at).toISOString();
+        const progress = validateProgress({ stage, stageIndex, totalStages, updatedAt: stamp });
+        return withMutex(async () => {
+          assertOpen();
+          const current = index.get(id);
+          if (!current) throw new JobNotFoundError(id);
+          if (current.status !== 'running') throw new IllegalTransitionError(current.status, 'running');
+          const previous = current.progress;
+          if (
+            previous !== null &&
+            previous.stage === progress.stage &&
+            previous.stageIndex === progress.stageIndex &&
+            previous.totalStages === progress.totalStages
+          ) {
+            // No-op: an unchanged pointer never rewrites the record or its clock.
+            return clone(current);
+          }
+          const next = clone(current);
+          next.progress = progress;
+          next.updatedAt = stamp;
+          validateJobRecord(next);
+          await writeRecordAtomic(jobDirOf(id), next);
+          index.set(id, clone(next));
+          return clone(next);
+        });
+      },
+
+      // Every filesystem path a worker or packager derives from one record.
+      // The record is validated first, so input.filename is a confined basename.
+      async jobPaths(record) {
+        assertJobId(record?.id);
+        validateJobRecord(record);
+        return withMutex(async () => {
+          assertOpen();
+          const jobDir = jobDirOf(record.id);
+          const inputDir = path.join(jobDir, 'input');
+          const inputPath = path.join(inputDir, record.input.filename);
+          if (path.dirname(inputPath) !== inputDir) {
+            throw new TypeError('input.filename escapes the job input directory');
+          }
+          return {
+            jobDir,
+            inputDir,
+            inputPath,
+            outputRoot: path.join(jobDir, 'work'),
+            logPath: path.join(jobDir, 'worker.log'),
+            resultPath: path.join(jobDir, 'result.zip'),
+            manifestPath: path.join(jobDir, 'result-manifest.json'),
+          };
         });
       },
 
