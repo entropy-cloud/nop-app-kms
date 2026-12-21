@@ -36,7 +36,7 @@ audit-rounds: 0
 
 - [x] WI11 假设账本与降级演练：每条 `proved` 的假定可枚举；假定被推翻时执行 `proved → measured` 降级并留证，而不是删除或沉默（deps: WI2, WI5）
 - [x] WI12 信号校准：以历史裁决为标签测量 `heuristic` 的 precision/recall，低质信号降级或移除；禁止无标签自评（deps: WI9, WI11）
-- [ ] WI13 反例库：每个声称 `exact` 的性质至少有一个恰好违反它的模型或输入并证明会 FAIL；造不出反例的性质降为 `unprovable`（deps: WI2, WI4）
+- [x] WI13 反例库：每个声称 `exact` 的性质至少有一个恰好违反它的模型或输入并证明会 FAIL；造不出反例的性质降为 `unprovable`（deps: WI2, WI4）
 
 ### M5 — 收口
 
