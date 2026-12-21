@@ -8,7 +8,8 @@ executes jobs in a bounded worker pool, the worker that runs the ingest CLI as a
 (stage progress, timeout, cancel escalation, exit classification), the packager that
 turns a successful workdir into a deterministic ZIP plus manifest, and the delivery
 surface (ZIP download, manifest, one path-confined file, queue/worker views, log tail,
-pause/resume and retention purge).
+pause/resume and retention purge). `client.mjs` is the zero-dependency agent client
+over that surface.
 
 ## Quick start
 
@@ -56,8 +57,8 @@ curl -X DELETE http://127.0.0.1:8130/v1/jobs/<jobId>
 # retry a failed/cancelled job while attempts remain
 curl -X POST http://127.0.0.1:8130/v1/jobs/<jobId>/retry
 
-# wait by polling the job resource (long-poll `wait` is a later work item)
-curl http://127.0.0.1:8130/v1/jobs/<jobId>
+# long-poll until terminal (or ?timeout=<seconds>, 1..120, default 30)
+curl 'http://127.0.0.1:8130/v1/jobs/<jobId>/wait?timeout=60'
 
 # download the finished result
 curl -OJ http://127.0.0.1:8130/v1/jobs/<jobId>/result
@@ -80,7 +81,9 @@ replays an existing job.
 ## Download flow
 
 1. Upload a PDF (`POST /v1/jobs`) and keep the returned job id.
-2. Poll `GET /v1/jobs/<id>` (or list with `?status=`) until `succeeded`.
+2. `GET /v1/jobs/<id>/wait` blocks until the job is terminal (or the timeout):
+   `{ job, timedOut }`. `GET /v1/jobs/<id>` (or list with `?status=`) is the
+   non-blocking read.
    `GET /v1/jobs/<id>/log` shows what the worker is doing.
 3. `GET /v1/jobs/<id>/result` returns the deterministic ZIP
    (`application/zip`, `Content-Disposition: attachment`, `X-Content-Sha256`).
@@ -93,6 +96,45 @@ replays an existing job.
 keeps new jobs queued while running jobs continue. `POST /v1/admin/purge` runs one
 retention sweep: expired terminal jobs lose their artifacts and keep an `expired`
 tombstone.
+
+## Agent client
+
+`client.mjs` covers the whole agent loop and the queue-management verbs. It is
+human-readable by default and prints the pinned machine payload with `--json`.
+
+```bash
+# discovery: is the service reachable, healthy and is my token usable?
+node tools/pdf-pipeline/client.mjs doctor
+node tools/pdf-pipeline/client.mjs doctor --json
+
+# token setup (or --token / --token-file on every command)
+export PDF_PIPELINE_TOKEN='<long random value>'
+
+# the one-command loop: upload, wait, download the ZIP
+node tools/pdf-pipeline/client.mjs upload manual.pdf --wait --download manual.zip
+
+# machine-readable piping: upload --wait prints the wait envelope
+node tools/pdf-pipeline/client.mjs upload manual.pdf --wait --json | jq -r '.data.job.id'
+node tools/pdf-pipeline/client.mjs status <jobId> --json
+node tools/pdf-pipeline/client.mjs wait <jobId> --wait-timeout 120 --json
+node tools/pdf-pipeline/client.mjs list --status queued --limit 20 --json
+
+# one archived file, and queue administration
+node tools/pdf-pipeline/client.mjs files <jobId>
+node tools/pdf-pipeline/client.mjs files <jobId> chapters/chapter-01.md --out chapter.md
+node tools/pdf-pipeline/client.mjs queue
+node tools/pdf-pipeline/client.mjs pause
+node tools/pdf-pipeline/client.mjs resume
+```
+
+Connection options: `--url` (default `$PDF_PIPELINE_URL` or
+`http://127.0.0.1:8130`); token precedence `--token` > `--token-file` >
+`$PDF_PIPELINE_TOKEN` > `$PDF_PIPELINE_TOKEN_FILE` (the token is never printed).
+`--request-timeout <seconds>` bounds one HTTP request (default 30);
+`--wait-timeout <seconds>` (1..120, default 120) bounds `wait` and `upload --wait`.
+`download <id> --out <path> [--force]` writes a temp file, fsyncs and renames, and
+refuses an existing destination without `--force`. Exit codes: 0 success, 1
+server/network failure, 2 usage error.
 
 ## Runner, worker and packaging
 

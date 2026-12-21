@@ -212,6 +212,29 @@ export function buildRoutes({ config, health, jobs, now = Date.now, log = null }
   });
 
   routes.push({
+    method: 'GET',
+    path: '/v1/jobs/{id}/wait',
+    operationId: 'waitForJob',
+    summary: 'Long-poll until the job is terminal or the timeout expires',
+    scope: 'jobs:read',
+    tags: ['jobs'],
+    requestContentTypes: [],
+    query: ['timeout'],
+    headers: [],
+    paramDocs: {
+      timeout: 'Seconds to wait 1..120; defaults to 30. Returns the latest job on timeout.',
+    },
+    responses: {
+      200: jsonResponse('The latest job resource and whether the wait timed out'),
+      400: jsonResponse('Invalid job id or timeout'),
+      404: jsonResponse('Job not found'),
+    },
+    handler: async ({ res, params, query, requestId }) => {
+      sendJson(res, 200, await jobs.waitForJob({ params, query }), requestId);
+    },
+  });
+
+  routes.push({
     method: 'DELETE',
     path: '/v1/jobs/{id}',
     operationId: 'cancelJob',

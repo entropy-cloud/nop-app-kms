@@ -14,6 +14,7 @@ import { HttpError, errorFor } from './errors.mjs';
 import {
   InvalidJobIdError,
   TARGET_RE,
+  TERMINAL_STATUSES,
   assertJobId,
   contentKey,
   createJobRecord,
@@ -43,6 +44,11 @@ const MAX_LOG_TAIL = 2000;
 const MAX_LOG_READ_BYTES = 256 * 1024;
 const MANIFEST_SCHEMA_VERSION = 1;
 const SHA256_RE = /^[a-f0-9]{64}$/;
+const WAIT_POLL_MS = 200;
+const DEFAULT_WAIT_TIMEOUT_SEC = 30;
+const MAX_WAIT_TIMEOUT_SEC = 120;
+
+const defaultSleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 const FILE_CONTENT_TYPES = new Map([
   ['.md', 'text/markdown'],
@@ -148,7 +154,7 @@ async function readTailLines(filePath, tail) {
 
 export function toJobResource(record) {
   const id = record.id;
-  const links = { self: `/v1/jobs/${id}` };
+  const links = { self: `/v1/jobs/${id}`, wait: `/v1/jobs/${id}/wait` };
   // Capability-gated: a link appears only when its route exists and applies to
   // the job's current state.
   if (record.status === 'queued' || record.status === 'running') links.cancel = `/v1/jobs/${id}`;
@@ -490,6 +496,38 @@ export function createJobsService({
     }
   }
 
+  // Long-poll by bounded polling: durable across worker restarts, no coupling
+  // from the store to the runner. The store read takes no mutex, so nothing is
+  // held while sleeping. `sleep`/`now` are injectable for a deterministic clock.
+  async function waitForJob({ params, query, sleep = defaultSleep, now = Date.now } = {}) {
+    const id = params?.id;
+    try {
+      assertJobId(id);
+      const rawTimeout = firstValue(query?.timeout);
+      const timeout =
+        rawTimeout === undefined
+          ? DEFAULT_WAIT_TIMEOUT_SEC
+          : parseStrictInteger(rawTimeout, {
+              field: 'timeout',
+              min: 1,
+              max: MAX_WAIT_TIMEOUT_SEC,
+            });
+      let record = await store.get(id);
+      if (!record) throw errorFor('not-found', `Job not found: ${id}`, { id });
+      const deadline = now() + timeout * 1000;
+      while (!TERMINAL_STATUSES.includes(record.status)) {
+        const remaining = deadline - now();
+        if (remaining <= 0) return { job: toJobResource(record), timedOut: true };
+        await sleep(Math.min(WAIT_POLL_MS, remaining));
+        record = await store.get(id);
+        if (!record) throw errorFor('not-found', `Job not found: ${id}`, { id });
+      }
+      return { job: toJobResource(record), timedOut: false };
+    } catch (error) {
+      throw translate(error);
+    }
+  }
+
   async function cancelJob({ params }) {
     try {
       const record = await store.requestCancel(params?.id, { actor: 'api', at: clock() });
@@ -730,6 +768,7 @@ export function createJobsService({
     createJob,
     listJobs,
     getJob,
+    waitForJob,
     cancelJob,
     retryJob,
     getResult,

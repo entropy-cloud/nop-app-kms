@@ -220,7 +220,7 @@ A terminal job carries `finishedAt`, `exitCode` and either `result` or `error`:
 
 The result is a public projection: `workdir` is the workdir directory name, never a filesystem path; `zip` carries only `size`, `sha256` and the filename `<target>-<id8>.zip` (`id8` is the last 8 hex characters of the job id); `files` counts the archived workdir files and their bytes; `published` is null until publication runs. `details.workitems` of a halt are sorted POSIX paths relative to `<workdir>/workitems/` (empty when the halt wrote none).
 
-`links` is capability-gated: a link appears only when its route exists and applies to the job's current state. `self` is always present; `cancel` appears for `queued` and `running`; `log` for `running` and terminal non-expired jobs; `result` and `files` for `succeeded`; `retry` for `failed`/`cancelled` while `attempts < maxAttempts`.
+`links` is capability-gated: a link appears only when its route exists and applies to the job's current state. `self` and `wait` are always present; `cancel` appears for `queued` and `running`; `log` for `running` and terminal non-expired jobs; `result` and `files` for `succeeded`; `retry` for `failed`/`cancelled` while `attempts < maxAttempts`.
 
 ### Job states
 
@@ -242,6 +242,15 @@ queued ──► running ──► succeeded ──► expired
 Only `queued`, `running` are active. `succeeded`, `failed`, `cancelled`, `expired` are terminal. Retry moves a terminal job back to `queued` and keeps `attempts`; `attempts` increments only when a worker starts a job (`queued` → `running`), never on retry or cancel. A workdir with a readable `state.yaml` is resumed with the pipeline's `--resume`.
 
 `DELETE /v1/jobs/{id}` cancels a `queued` job and requests cancellation of a `running` one (`cancelRequested: true`; the worker owns the child and writes the terminal `cancelled` record with `details.actor: "api"`). A terminal job is `job-not-active`. `POST /v1/jobs/{id}/retry` requeues a retryable terminal job.
+
+### Waiting for a job
+
+`GET /v1/jobs/{id}/wait` is the agent's blocking read: it returns when the job is terminal (an `expired` tombstone included) or when the wait times out.
+
+- `timeout` is a query parameter in seconds: a strict integer 1..120, default 30. Unknown query parameters are rejected like on every route.
+- The response is `200` with `{ job, timedOut }`. `job` is the current job resource (the same projection as `GET /v1/jobs/{id}`) and `timedOut` is `true` only when the deadline expired while the job was still active. A timeout is not an error and is never a `504`: a client branches on `timedOut` and the job status.
+- The wait is bounded polling of the durable record every 200 ms, not an event subscription. It survives worker restarts, holds no store lock while sleeping, and costs at most one indexed read per client per interval; a running job can therefore be observed for several polls.
+- A missing or invalid id is `400` (`details.field: "id"`); an unknown job is `404`. The route is `jobs:read` scoped and the `wait` link is present on every job resource.
 
 ### Result packaging
 
@@ -448,6 +457,19 @@ Config validation is fail-fast: unknown enum values, negative limits, a missing 
 - `GET /metrics` (scope `jobs:read`) returns one JSON snapshot: `uptimeMs`; `http` requests/errors/byStatus/byOperation/durationMs; `jobs` (the store summary); `queue` paused and oldest queued age; `workers` total/busy; `uploads` accepted/bytes/rejected; `downloads` count/bytes (streamed bodies only, never HEAD); `pipeline` runs plus the exclusive succeeded/failed/cancelled/timeout/halt buckets; `retention` sweeps/purged/failed; `auth` enabled/rejected. Job, queue and worker values come from the live store and runner authorities; counters cover only what those authorities cannot derive. Startup recovery and a rejected worker run are not pipeline events (no settled record).
 - Deployment units for macOS (launchd) and Linux (systemd) live with the service; the operations guide covers install, token rotation, backup of records, upgrade/restart and troubleshooting.
 - Backups only need `job.json` records and whatever the operator wants to keep; results are reproducible from inputs and the analyzed corpus is separately authoritative.
+
+## Agent Client
+
+`tools/pdf-pipeline/client.mjs` is the zero-dependency client for the whole agent loop plus queue management. It runs from source (`node tools/pdf-pipeline/client.mjs <verb> [options]`) and uses only Node builtins (global `fetch`, `node:util` `parseArgs`).
+
+Verbs: `upload`, `status`, `wait`, `list`, `cancel`, `retry`, `queue`, `pause`, `resume`, `purge`, `metrics`, `download`, `files`, `doctor`. `upload` takes `--until`, `--profile`, `--target`, `--priority`, `--filename`, `--idempotency-key`, and optionally `--wait` and `--download <path>` for the one-command loop. `files <id>` prints the manifest; `files <id> <path> [--out <path>]` fetches one archived file.
+
+- **Connection**: `--url` (default `PDF_PIPELINE_URL`, else `http://127.0.0.1:8130`). Token precedence is `--token` > `--token-file` > `PDF_PIPELINE_TOKEN` > `PDF_PIPELINE_TOKEN_FILE`; the token is sent as `Authorization: Bearer` and never printed, echoed or included in an error.
+- **Deadlines**: `--request-timeout <seconds>` bounds one HTTP request (default 30) through `AbortSignal.timeout`. `--wait-timeout <seconds>` is a strict integer 1..120 (default 120) used by `wait` and `upload --wait`; a wait request aborts at the wait timeout plus a 5 s request margin.
+- **Machine output**: with `--json`, `upload`, `status`, `wait`, `list`, `cancel`, `retry`, `queue`, `pause`, `resume`, `purge` and `metrics` print the parsed server envelope verbatim. `upload --wait` prints the wait envelope. The non-envelope payloads are: `download` → `{path, bytes, sha256}` (computed while writing); `files <id>` → the manifest envelope; `files <id> <path> --out <p>` → `{path, bytes}` (`--json` without `--out` is a usage error because the body is binary); `doctor` → `{checks, ok}`; and the chained `upload --wait --download` → one object `{job, download: {path, bytes, sha256} | null}`.
+- **Download**: `download <id> --out <path> [--force]` streams the ZIP into `<path>.tmp.<pid>`, fsyncs it and renames it into place, so a destination is either absent or complete. An existing destination without `--force` and a missing parent directory are usage errors (no request is sent). `files --out` overwrites.
+- **Doctor**: probes `GET /health`, `GET /v1/capabilities` and the scoped `GET /v1/queue` (a public route cannot reveal a bad token) and reports checks `[service, version, health, auth, ingestCli, dataRoot]`, each `{name, ok, detail}`. `auth` is classified `not-required`, `missing-token` (required but none configured), `invalid-token` (401), `insufficient-scope` (403) or `ok` (200). It exits 1 unless health is ok and auth is `not-required` or `ok`.
+- **Exit codes**: 0 success, including a `wait` or `upload --wait` that reports `timedOut: true` (the timeout is data, not an error); 1 server or network failure, a failed/cancelled job in the `--wait` chain, or a timeout when `--download` was requested; 2 usage error (unknown verb or flag, missing argument, invalid value, unreadable input or token file, refused download destination). Usage text goes to stderr.
 
 ## KMS Integration
 

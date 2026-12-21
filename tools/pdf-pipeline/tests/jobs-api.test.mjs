@@ -235,7 +235,11 @@ test('POST /v1/jobs creates a 202 job with Location and GET serves the same reso
   assert.equal(job.attempts, 0);
   assert.equal(job.maxAttempts, 3);
   assert.equal(job.expiresAt, new Date(Date.parse(job.createdAt) + RETENTION).toISOString());
-  assert.deepEqual(job.links, { self: `/v1/jobs/${job.id}`, cancel: `/v1/jobs/${job.id}` });
+  assert.deepEqual(job.links, {
+    self: `/v1/jobs/${job.id}`,
+    wait: `/v1/jobs/${job.id}/wait`,
+    cancel: `/v1/jobs/${job.id}`,
+  });
 
   const fetched = await fetch(`${h.url}/v1/jobs/${job.id}`);
   assert.equal(fetched.status, 200);
@@ -486,6 +490,7 @@ test('DELETE cancels a queued job, flags a running one and maps every outcome', 
   assert.equal(cancelled.error.reason, 'cancelled');
   assert.deepEqual(cancelled.links, {
     self: `/v1/jobs/${job.id}`,
+    wait: `/v1/jobs/${job.id}/wait`,
     log: `/v1/jobs/${job.id}/log`,
     retry: `/v1/jobs/${job.id}/retry`,
   });
@@ -899,6 +904,7 @@ test('link sets are capability-gated per job state', { timeout: 30000 }, async (
   const queued = (await upload(h)).body.data.job;
   assert.deepEqual(queued.links, {
     self: `/v1/jobs/${queued.id}`,
+    wait: `/v1/jobs/${queued.id}/wait`,
     cancel: `/v1/jobs/${queued.id}`,
   });
   await fetch(`${h.url}/v1/jobs/${queued.id}`, { method: 'DELETE' });
@@ -910,6 +916,7 @@ test('link sets are capability-gated per job state', { timeout: 30000 }, async (
   const running = (await (await fetch(`${h.url}/v1/jobs/${held.id}`)).json()).data.job;
   assert.deepEqual(running.links, {
     self: `/v1/jobs/${held.id}`,
+    wait: `/v1/jobs/${held.id}/wait`,
     cancel: `/v1/jobs/${held.id}`,
     log: `/v1/jobs/${held.id}/log`,
   });
@@ -918,6 +925,7 @@ test('link sets are capability-gated per job state', { timeout: 30000 }, async (
   const cancelled = await waitForJob(h, held.id, ['cancelled']);
   assert.deepEqual(cancelled.links, {
     self: `/v1/jobs/${held.id}`,
+    wait: `/v1/jobs/${held.id}/wait`,
     log: `/v1/jobs/${held.id}/log`,
     retry: `/v1/jobs/${held.id}/retry`,
   });
@@ -926,10 +934,134 @@ test('link sets are capability-gated per job state', { timeout: 30000 }, async (
   const done = await runOne(h);
   assert.deepEqual(done.links, {
     self: `/v1/jobs/${done.id}`,
+    wait: `/v1/jobs/${done.id}/wait`,
     result: `/v1/jobs/${done.id}/result`,
     files: `/v1/jobs/${done.id}/files`,
     log: `/v1/jobs/${done.id}/log`,
   });
+});
+
+test('wait returns a terminal job immediately with timedOut false', { timeout: 20000 }, async (t) => {
+  const h = await harness(t);
+  const job = (await upload(h)).body.data.job;
+  const cancelled = (await (await fetch(`${h.url}/v1/jobs/${job.id}`, { method: 'DELETE' })).json())
+    .data.job;
+  assert.equal(cancelled.status, 'cancelled');
+
+  const response = await fetch(`${h.url}/v1/jobs/${job.id}/wait?timeout=120`);
+  assert.equal(response.status, 200);
+  const body = (await response.json()).data;
+  assert.equal(body.timedOut, false);
+  assert.deepEqual(body.job, cancelled);
+});
+
+test('wait on a queued job resolves when the worker reaches a terminal state', { timeout: 20000 }, async (t) => {
+  const h = await harness(t, {
+    configPatch: (config) => {
+      config.pipeline.ingestCli = FAKE_CLI;
+    },
+  });
+  await startRunner(t, h);
+  const job = (await upload(h)).body.data.job;
+
+  const response = await fetch(`${h.url}/v1/jobs/${job.id}/wait?timeout=120`);
+  assert.equal(response.status, 200);
+  const body = (await response.json()).data;
+  assert.equal(body.timedOut, false);
+  assert.equal(body.job.id, job.id);
+  assert.equal(body.job.status, 'succeeded');
+});
+
+test('wait times out on an injected clock without real waiting', { timeout: 20000 }, async (t) => {
+  const h = await harness(t);
+  h.runner.pause();
+  assert.equal(h.runner.status().paused, true);
+  const job = (await upload(h)).body.data.job;
+
+  let fakeNow = 0;
+  const sleeps = [];
+  const sleep = async (ms) => {
+    sleeps.push(ms);
+    fakeNow += ms;
+  };
+  const outcome = await h.jobs.waitForJob({
+    params: { id: job.id },
+    query: { timeout: '1' },
+    sleep,
+    now: () => fakeNow,
+  });
+
+  assert.equal(outcome.timedOut, true);
+  assert.equal(outcome.job.id, job.id);
+  assert.equal(outcome.job.status, 'queued');
+  assert.deepEqual(sleeps, [200, 200, 200, 200, 200]);
+});
+
+test('a waiting request holds no store lock: a concurrent write lands and is observed', { timeout: 20000 }, async (t) => {
+  const h = await harness(t);
+  const job = (await upload(h)).body.data.job;
+
+  let fakeNow = 0;
+  let wrote = false;
+  const sleep = async (ms) => {
+    fakeNow += ms;
+    if (!wrote) {
+      wrote = true;
+      await h.store.requestCancel(job.id, { actor: 'api', at: Date.parse(job.createdAt) + 1 });
+    }
+  };
+  const outcome = await h.jobs.waitForJob({
+    params: { id: job.id },
+    query: { timeout: '30' },
+    sleep,
+    now: () => fakeNow,
+  });
+
+  assert.equal(wrote, true);
+  assert.equal(outcome.timedOut, false);
+  assert.equal(outcome.job.status, 'cancelled');
+});
+
+test('wait validates the id, existence, timeout and query parameters', { timeout: 20000 }, async (t) => {
+  const h = await harness(t);
+  const job = (await upload(h)).body.data.job;
+
+  const invalid = await fetch(`${h.url}/v1/jobs/nope/wait`);
+  assert.equal(invalid.status, 400);
+  assert.equal((await invalid.json()).error.details.field, 'id');
+
+  const absent = await fetch(`${h.url}/v1/jobs/job_20261221135500_eeeeeeee/wait`);
+  assert.equal(absent.status, 404);
+  assert.equal((await absent.json()).error.code, 'not-found');
+
+  for (const timeout of ['0', '121', 'abc', '1.5']) {
+    const response = await fetch(`${h.url}/v1/jobs/${job.id}/wait?timeout=${timeout}`);
+    assert.equal(response.status, 400, timeout);
+    const body = await response.json();
+    assert.equal(body.error.code, 'invalid-parameter');
+    assert.equal(body.error.details.field, 'timeout');
+  }
+
+  const unknown = await fetch(`${h.url}/v1/jobs/${job.id}/wait?bogus=1`);
+  assert.equal(unknown.status, 400);
+  const unknownBody = await unknown.json();
+  assert.equal(unknownBody.error.code, 'invalid-parameter');
+  assert.equal(unknownBody.error.details.field, 'bogus');
+  assert.deepEqual(unknownBody.error.details.allowed, ['timeout']);
+});
+
+test('the wait link is present on GET and list', { timeout: 20000 }, async (t) => {
+  const h = await harness(t);
+  const job = (await upload(h)).body.data.job;
+
+  const fetched = (await (await fetch(`${h.url}/v1/jobs/${job.id}`)).json()).data.job;
+  assert.equal(fetched.links.wait, `/v1/jobs/${job.id}/wait`);
+
+  const list = (await (await fetch(`${h.url}/v1/jobs`)).json()).data;
+  assert.ok(list.items.length >= 1);
+  for (const item of list.items) {
+    assert.equal(item.links.wait, `/v1/jobs/${item.id}/wait`);
+  }
 });
 
 test('retry requeues a failed job, rejects queued/exhausted jobs and runs again', { timeout: 40000 }, async (t) => {
@@ -946,6 +1078,7 @@ test('retry requeues a failed job, rejects queued/exhausted jobs and runs again'
   assert.equal(failed.attempts, 1);
   assert.deepEqual(failed.links, {
     self: `/v1/jobs/${failed.id}`,
+    wait: `/v1/jobs/${failed.id}/wait`,
     log: `/v1/jobs/${failed.id}/log`,
     retry: `/v1/jobs/${failed.id}/retry`,
   });

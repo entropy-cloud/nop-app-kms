@@ -1,0 +1,844 @@
+// tests/client.test.mjs — the zero-dependency agent client: one stub fetch
+// captures every request, the pinned --json payload per verb, token precedence,
+// usage/server-error exits, download atomicity, files, doctor, the one-command
+// chain, and one spawned client <-> live server round trip.
+
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { spawn, spawnSync } from 'node:child_process';
+import { createHash, randomBytes } from 'node:crypto';
+import { mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+
+import { main } from '../client.mjs';
+import { PACKAGE_ROOT } from '../src/config.mjs';
+
+const JOB_ID = 'job_20261221135500_ab12cd34';
+const PDF = Buffer.from('%PDF-1.4\n%%EOF\n');
+
+function memoryStream() {
+  const chunks = [];
+  return {
+    write(chunk) {
+      chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(String(chunk)));
+      return true;
+    },
+    text() {
+      return Buffer.concat(chunks).toString('utf8');
+    },
+    buffer() {
+      return Buffer.concat(chunks);
+    },
+  };
+}
+
+function jsonResponse(value, { status = 200, headers = {} } = {}) {
+  return new Response(JSON.stringify(value), {
+    status,
+    headers: { 'content-type': 'application/json', ...headers },
+  });
+}
+
+function envelope(data) {
+  return { ok: true, data, requestId: 'req_test_0001' };
+}
+
+function errorEnvelope(code, message, details) {
+  return {
+    ok: false,
+    error: { code, message, ...(details === undefined ? {} : { details }) },
+    requestId: 'req_test_0001',
+  };
+}
+
+function jobResource(overrides = {}) {
+  const id = overrides.id ?? JOB_ID;
+  return {
+    id,
+    status: 'queued',
+    createdAt: '2026-12-21T13:55:00.123Z',
+    updatedAt: '2026-12-21T13:55:00.123Z',
+    startedAt: null,
+    finishedAt: null,
+    input: { filename: 'manual.pdf', size: PDF.length, sha256: 'a'.repeat(64), contentType: 'application/pdf' },
+    options: { until: 'S6', profile: 'default', target: 'manual', priority: 0 },
+    progress: null,
+    attempts: 0,
+    maxAttempts: 3,
+    exitCode: null,
+    error: null,
+    result: null,
+    cancelRequested: false,
+    expiresAt: '2026-12-28T13:55:00.123Z',
+    links: {
+      self: `/v1/jobs/${id}`,
+      wait: `/v1/jobs/${id}/wait`,
+      cancel: `/v1/jobs/${id}`,
+    },
+    ...overrides,
+  };
+}
+
+function stubFetch(handler) {
+  const calls = [];
+  const fetchImpl = async (url, init = {}) => {
+    const call = {
+      url: String(url),
+      method: init.method ?? 'GET',
+      headers: init.headers ?? {},
+      body: init.body,
+      signal: init.signal,
+    };
+    calls.push(call);
+    return handler(call, calls.length - 1);
+  };
+  return { fetchImpl, calls };
+}
+
+function defaultHandler(call) {
+  const { pathname } = new URL(call.url);
+  if (pathname === '/v1/jobs' && call.method === 'POST') {
+    return jsonResponse(envelope({ job: jobResource() }), { status: 202 });
+  }
+  if (pathname === '/v1/jobs') {
+    return jsonResponse(envelope({ items: [jobResource()], nextCursor: null, total: 1 }));
+  }
+  if (pathname === `/v1/jobs/${JOB_ID}` && call.method === 'GET') {
+    return jsonResponse(envelope({ job: jobResource() }));
+  }
+  if (pathname === `/v1/jobs/${JOB_ID}` && call.method === 'DELETE') {
+    return jsonResponse(envelope({ job: jobResource({ status: 'cancelled' }) }), { status: 202 });
+  }
+  if (pathname === `/v1/jobs/${JOB_ID}/wait`) {
+    return jsonResponse(envelope({ job: jobResource(), timedOut: false }));
+  }
+  if (pathname === `/v1/jobs/${JOB_ID}/retry`) {
+    return jsonResponse(envelope({ job: jobResource() }), { status: 202 });
+  }
+  if (pathname === '/v1/queue' && call.method === 'GET') {
+    return jsonResponse(
+      envelope({
+        paused: false,
+        counts: { queued: 0, running: 0 },
+        workers: { total: 1, busy: 0 },
+        oldestQueuedAt: null,
+        activeJobIds: [],
+      }),
+    );
+  }
+  if (pathname === '/v1/queue/pause' || pathname === '/v1/queue/resume') {
+    return jsonResponse(envelope({ paused: pathname.endsWith('pause') }));
+  }
+  if (pathname === '/v1/admin/purge') {
+    return jsonResponse(envelope({ purged: [], failed: [] }));
+  }
+  if (pathname === '/metrics') {
+    return jsonResponse(envelope({ uptimeMs: 1, http: { requests: 0 } }));
+  }
+  throw new Error(`unexpected request: ${call.method} ${call.url}`);
+}
+
+async function invoke(
+  argv,
+  { handler = defaultHandler, env = {}, cwd = process.cwd() } = {},
+) {
+  const stdout = memoryStream();
+  const stderr = memoryStream();
+  const stub = stubFetch(handler);
+  const code = await main(argv, { env, fetchImpl: stub.fetchImpl, stdout, stderr, cwd });
+  return {
+    code,
+    stdout: stdout.text(),
+    stderr: stderr.text(),
+    stdoutBuffer: stdout.buffer(),
+    calls: stub.calls,
+  };
+}
+
+async function withTempDir(t) {
+  const dir = await mkdtemp(path.join(tmpdir(), 'pdf-client-test-'));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  return dir;
+}
+
+async function withPdf(t, content = PDF) {
+  const dir = await withTempDir(t);
+  const file = path.join(dir, 'manual.pdf');
+  await writeFile(file, content);
+  return { dir, file };
+}
+
+const sha256 = (buffer) => createHash('sha256').update(buffer).digest('hex');
+
+test('verbs send the pinned method, path, query and headers', async (t) => {
+  const { dir, file } = await withPdf(t);
+  const cases = [
+    { argv: ['upload', file], method: 'POST', pathname: '/v1/jobs' },
+    {
+      argv: [
+        'upload',
+        file,
+        '--until',
+        'S2',
+        '--profile',
+        'alt',
+        '--target',
+        't1',
+        '--priority',
+        '3',
+        '--filename',
+        'x.pdf',
+        '--idempotency-key',
+        'abcdefgh',
+      ],
+      method: 'POST',
+      pathname: '/v1/jobs',
+      query: { until: 'S2', profile: 'alt', target: 't1', priority: '3', filename: 'x.pdf' },
+      idempotencyKey: 'abcdefgh',
+    },
+    { argv: ['status', JOB_ID], method: 'GET', pathname: `/v1/jobs/${JOB_ID}` },
+    {
+      argv: ['wait', JOB_ID],
+      method: 'GET',
+      pathname: `/v1/jobs/${JOB_ID}/wait`,
+      query: { timeout: '120' },
+    },
+    {
+      argv: ['wait', JOB_ID, '--wait-timeout', '5'],
+      method: 'GET',
+      pathname: `/v1/jobs/${JOB_ID}/wait`,
+      query: { timeout: '5' },
+    },
+    { argv: ['list'], method: 'GET', pathname: '/v1/jobs' },
+    {
+      argv: ['list', '--status', 'queued', '--limit', '5', '--cursor', 'abc'],
+      method: 'GET',
+      pathname: '/v1/jobs',
+      query: { status: 'queued', limit: '5', cursor: 'abc' },
+    },
+    { argv: ['cancel', JOB_ID], method: 'DELETE', pathname: `/v1/jobs/${JOB_ID}` },
+    { argv: ['retry', JOB_ID], method: 'POST', pathname: `/v1/jobs/${JOB_ID}/retry` },
+    { argv: ['queue'], method: 'GET', pathname: '/v1/queue' },
+    { argv: ['pause'], method: 'POST', pathname: '/v1/queue/pause' },
+    { argv: ['resume'], method: 'POST', pathname: '/v1/queue/resume' },
+    { argv: ['purge'], method: 'POST', pathname: '/v1/admin/purge' },
+    { argv: ['metrics'], method: 'GET', pathname: '/metrics' },
+  ];
+
+  for (const entry of cases) {
+    const result = await invoke(entry.argv, { cwd: dir });
+    assert.equal(result.code, 0, `${entry.argv.join(' ')}: ${result.stderr}`);
+    assert.equal(result.calls.length, 1, entry.argv.join(' '));
+    const [call] = result.calls;
+    assert.equal(call.method, entry.method, entry.argv.join(' '));
+    const url = new URL(call.url);
+    assert.equal(url.pathname, entry.pathname, entry.argv.join(' '));
+    for (const [key, value] of Object.entries(entry.query ?? {})) {
+      assert.equal(url.searchParams.get(key), value, `${entry.argv.join(' ')} ${key}`);
+    }
+    if (entry.query) {
+      assert.deepEqual(
+        [...url.searchParams.keys()].sort(),
+        Object.keys(entry.query).sort(),
+        entry.argv.join(' '),
+      );
+    }
+    assert.equal(call.headers.Authorization, undefined);
+    assert.equal(call.headers['Idempotency-Key'], entry.idempotencyKey);
+    assert.ok(call.signal instanceof AbortSignal, 'every request carries an abort signal');
+    if (entry.method === 'POST' && entry.pathname === '/v1/jobs') {
+      assert.equal(call.headers['Content-Type'], 'application/pdf');
+      assert.deepEqual(Buffer.from(call.body), PDF);
+    } else {
+      assert.equal(call.body, undefined);
+      assert.equal(call.headers['Content-Type'], undefined);
+    }
+  }
+});
+
+test('--json prints the parsed server envelope verbatim', async (t) => {
+  const { dir, file } = await withPdf(t);
+  const ENV = envelope({
+    job: jobResource(),
+    items: [],
+    nextCursor: null,
+    total: 0,
+    paused: false,
+    purged: [],
+    failed: [],
+    timedOut: false,
+  });
+  const handler = () => jsonResponse(ENV);
+  const cases = [
+    ['upload', file],
+    ['status', JOB_ID],
+    ['wait', JOB_ID],
+    ['list'],
+    ['cancel', JOB_ID],
+    ['retry', JOB_ID],
+    ['queue'],
+    ['pause'],
+    ['resume'],
+    ['purge'],
+    ['metrics'],
+  ];
+  for (const argv of cases) {
+    const result = await invoke([...argv, '--json'], { cwd: dir, handler });
+    assert.equal(result.code, 0, `${argv.join(' ')}: ${result.stderr}`);
+    assert.equal(result.stdout, `${JSON.stringify(ENV, null, 2)}\n`, argv.join(' '));
+  }
+});
+
+test('human output is a job block, a list table and a queue table', async (t) => {
+  const { dir } = await withPdf(t);
+
+  const status = await invoke(['status', JOB_ID], { cwd: dir });
+  assert.equal(status.code, 0);
+  assert.match(status.stdout, /^id: job_/m);
+  assert.match(status.stdout, /^status: queued$/m);
+  assert.match(status.stdout, /^stage: -$/m);
+  assert.match(status.stdout, /^attempts: 0$/m);
+  assert.match(status.stdout, /^createdAt: 2026-12-21T13:55:00\.123Z$/m);
+  assert.match(status.stdout, /^links: self=\/v1\/jobs\//m);
+
+  const list = await invoke(['list'], { cwd: dir });
+  assert.equal(list.code, 0);
+  assert.match(list.stdout, /^ID\s+STATUS\s+ATTEMPTS\s+CREATED$/m);
+  assert.match(list.stdout, /^total: 1$/m);
+  assert.match(list.stdout, /^nextCursor: -$/m);
+
+  const queue = await invoke(['queue'], { cwd: dir });
+  assert.equal(queue.code, 0);
+  assert.match(queue.stdout, /^paused\s+false$/m);
+  assert.match(queue.stdout, /^counts\s+\{"queued":0,"running":0\}$/m);
+});
+
+test('token precedence is --token > --token-file > env token > env token file', async (t) => {
+  const dir = await withTempDir(t);
+  await writeFile(path.join(dir, 'token.txt'), '  file-token\n');
+  await writeFile(path.join(dir, 'env-token.txt'), 'env-file-token\n');
+
+  const cases = [
+    {
+      argv: ['status', JOB_ID, '--token', 'cli-token'],
+      env: { PDF_PIPELINE_TOKEN: 'env-token' },
+      expected: 'cli-token',
+    },
+    {
+      argv: ['status', JOB_ID, '--token-file', 'token.txt'],
+      env: { PDF_PIPELINE_TOKEN: 'env-token' },
+      expected: 'file-token',
+    },
+    {
+      argv: ['status', JOB_ID],
+      env: { PDF_PIPELINE_TOKEN: 'env-token', PDF_PIPELINE_TOKEN_FILE: 'env-token.txt' },
+      expected: 'env-token',
+    },
+    {
+      argv: ['status', JOB_ID],
+      env: { PDF_PIPELINE_TOKEN_FILE: 'env-token.txt' },
+      expected: 'env-file-token',
+    },
+  ];
+
+  for (const entry of cases) {
+    const result = await invoke(entry.argv, { cwd: dir, env: entry.env });
+    assert.equal(result.code, 0, result.stderr);
+    assert.equal(result.calls[0].headers.Authorization, `Bearer ${entry.expected}`);
+  }
+
+  const none = await invoke(['status', JOB_ID], { cwd: dir, env: {} });
+  assert.equal(none.calls[0].headers.Authorization, undefined);
+});
+
+test('the token never appears in output or an error', async () => {
+  const token = 'tok-super-secret-value';
+  const result = await invoke(['status', JOB_ID, '--token', token], {
+    handler: () =>
+      jsonResponse(errorEnvelope('unauthorized', 'Missing or invalid credentials'), {
+        status: 401,
+      }),
+  });
+  assert.equal(result.code, 1);
+  assert.match(result.stderr, /unauthorized/);
+  assert.equal(result.stdout.includes(token), false);
+  assert.equal(result.stderr.includes(token), false);
+});
+
+test('server envelopes map to exit 1 carrying the server code', async () => {
+  for (const [status, code] of [
+    [401, 'unauthorized'],
+    [404, 'not-found'],
+  ]) {
+    const result = await invoke(['status', JOB_ID], {
+      handler: () => jsonResponse(errorEnvelope(code, 'request refused'), { status }),
+    });
+    assert.equal(result.code, 1, code);
+    assert.match(result.stderr, new RegExp(code));
+    assert.match(result.stderr, /request refused/);
+  }
+});
+
+test('usage errors exit 2, print to stderr and send no request', async (t) => {
+  const { dir, file } = await withPdf(t);
+  const cases = [
+    ['nope'],
+    ['status'],
+    ['status', JOB_ID, '--bogus'],
+    ['upload'],
+    ['upload', file, '--priority', '10'],
+    ['upload', file, '--until', 'S9'],
+    ['list', '--limit', '0'],
+    ['wait', JOB_ID, '--wait-timeout', '121'],
+    ['wait', JOB_ID, '--wait-timeout', 'abc'],
+    ['--url', 'not a url', 'status', JOB_ID],
+    ['--url', 'ftp://example.com', 'status', JOB_ID],
+    ['--request-timeout', '0', 'status', JOB_ID],
+    ['download', JOB_ID],
+    ['upload', file, '--download', 'x.zip'],
+    ['status', JOB_ID, '--token-file', path.join(dir, 'missing.txt')],
+  ];
+  for (const argv of cases) {
+    const result = await invoke(argv, { cwd: dir });
+    assert.equal(result.code, 2, argv.join(' '));
+    assert.notEqual(result.stderr, '', argv.join(' '));
+    assert.equal(result.calls.length, 0, `no request for ${argv.join(' ')}`);
+  }
+});
+
+test('--request-timeout aborts a stub fetch that observes its signal', { timeout: 20000 }, async () => {
+  const result = await invoke(['status', JOB_ID, '--request-timeout', '0.05'], {
+    handler: (call) => {
+      assert.ok(call.signal instanceof AbortSignal);
+      return new Promise((_, reject) => {
+        call.signal.addEventListener('abort', () => reject(new Error('aborted by stub')), {
+          once: true,
+        });
+      });
+    },
+  });
+  assert.equal(result.code, 1);
+  assert.match(result.stderr, /net-error/);
+  assert.match(result.stderr, /timed out/);
+});
+
+test('download streams to a temp file, renames atomically and reports sha256', async (t) => {
+  const dir = await withTempDir(t);
+  const zipBytes = Buffer.from([0x50, 0x4b, 0x03, 0x04, 0x14, 0x00, 0xff]);
+  const out = path.join(dir, 'result.zip');
+  const handler = () => new Response(zipBytes, { status: 200 });
+
+  const result = await invoke(['download', JOB_ID, '--out', out, '--json'], { cwd: dir, handler });
+  assert.equal(result.code, 0, result.stderr);
+  assert.deepEqual(JSON.parse(result.stdout), {
+    path: out,
+    bytes: zipBytes.length,
+    sha256: sha256(zipBytes),
+  });
+  assert.deepEqual(await readFile(out), zipBytes);
+  assert.deepEqual(
+    (await readdir(dir)).filter((name) => name.includes('.tmp.')),
+    [],
+  );
+  assert.equal(new URL(result.calls[0].url).pathname, `/v1/jobs/${JOB_ID}/result`);
+
+  const refused = await invoke(['download', JOB_ID, '--out', out], { cwd: dir, handler });
+  assert.equal(refused.code, 2);
+  assert.equal(refused.calls.length, 0, 'an existing destination is refused before the request');
+  assert.match(refused.stderr, /--force/);
+
+  const forced = await invoke(['download', JOB_ID, '--out', out, '--force', '--json'], {
+    cwd: dir,
+    handler,
+  });
+  assert.equal(forced.code, 0, forced.stderr);
+  assert.deepEqual(await readFile(out), zipBytes);
+
+  const missingParent = await invoke(
+    ['download', JOB_ID, '--out', path.join(dir, 'missing', 'x.zip')],
+    { cwd: dir, handler },
+  );
+  assert.equal(missingParent.code, 2);
+  assert.equal(missingParent.calls.length, 0);
+});
+
+test('a failed download leaves no partial file', async (t) => {
+  const dir = await withTempDir(t);
+  const out = path.join(dir, 'result.zip');
+  const stream = new ReadableStream({
+    start(controller) {
+      controller.enqueue(new Uint8Array([1, 2, 3]));
+      controller.error(new Error('stream boom'));
+    },
+  });
+  const result = await invoke(['download', JOB_ID, '--out', out], {
+    cwd: dir,
+    handler: () => new Response(stream),
+  });
+  assert.equal(result.code, 1);
+  assert.match(result.stderr, /stream boom/);
+  assert.deepEqual(await readdir(dir), []);
+});
+
+test('files prints the manifest, fetches one file and enforces --json with --out', async (t) => {
+  const dir = await withTempDir(t);
+  const manifest = {
+    jobId: JOB_ID,
+    files: [{ path: 'chapter 1/报告.md', size: 4, sha256: 'b'.repeat(64) }],
+    total: 1,
+    manifest: { createdAt: '2026-12-21T13:55:10.000Z', generator: { service: 'pdf-pipeline' }, zip: {} },
+  };
+
+  const listed = await invoke(['files', JOB_ID, '--json'], {
+    cwd: dir,
+    handler: () => jsonResponse(envelope(manifest)),
+  });
+  assert.equal(listed.code, 0, listed.stderr);
+  assert.deepEqual(JSON.parse(listed.stdout), envelope(manifest));
+  assert.equal(new URL(listed.calls[0].url).pathname, `/v1/jobs/${JOB_ID}/files`);
+
+  const content = Buffer.from([0, 1, 2, 255]);
+  const out = path.join(dir, 'one-file.bin');
+  const fetched = await invoke(['files', JOB_ID, 'chapter 1/报告.md', '--out', out, '--json'], {
+    cwd: dir,
+    handler: () => new Response(content),
+  });
+  assert.equal(fetched.code, 0, fetched.stderr);
+  assert.deepEqual(JSON.parse(fetched.stdout), { path: out, bytes: content.length });
+  assert.deepEqual(await readFile(out), content);
+  assert.equal(
+    new URL(fetched.calls[0].url).pathname,
+    `/v1/jobs/${JOB_ID}/files/chapter%201/%E6%8A%A5%E5%91%8A.md`,
+  );
+
+  const raw = await invoke(['files', JOB_ID, 'chapter 1/报告.md'], {
+    cwd: dir,
+    handler: () => new Response(content),
+  });
+  assert.equal(raw.code, 0, raw.stderr);
+  assert.deepEqual(raw.stdoutBuffer, content);
+
+  const refused = await invoke(['files', JOB_ID, 'chapter 1/报告.md', '--json'], {
+    cwd: dir,
+    handler: () => new Response(content),
+  });
+  assert.equal(refused.code, 2);
+  assert.match(refused.stderr, /--out/);
+});
+
+function doctorHandler({ authRequired = true, queueStatus = 200, healthOk = true } = {}) {
+  const health = {
+    ok: healthOk,
+    service: 'pdf-pipeline',
+    version: '0.1.0',
+    uptimeMs: 5,
+    queue: { queued: 0, running: 0, paused: false },
+    workers: { total: 1, busy: 0 },
+    jobs: { succeeded: 0, failed: 0, cancelled: 0, expired: 0, corrupt: 0, orphan: 0, missingInput: 0 },
+    storage: { dataRoot: '/tmp/data', freeBytes: 10, minFreeBytes: 1, ok: true },
+    pipeline: { ingestCli: '/x/cli.mjs', available: true },
+    auth: { required: authRequired },
+    reasons: healthOk ? [] : ['pipeline-unavailable'],
+  };
+  return (call) => {
+    const { pathname } = new URL(call.url);
+    if (pathname === '/health') {
+      if (healthOk) return jsonResponse(envelope(health));
+      return jsonResponse(
+        {
+          ok: false,
+          error: {
+            code: 'service-unavailable',
+            message: 'Service is not ready',
+            details: { reasons: health.reasons, health },
+          },
+          requestId: 'req_test_0001',
+        },
+        { status: 503 },
+      );
+    }
+    if (pathname === '/v1/capabilities') {
+      return jsonResponse(envelope({ service: 'pdf-pipeline', version: '0.1.0' }));
+    }
+    if (pathname === '/v1/queue') {
+      if (queueStatus === 200) {
+        return jsonResponse(envelope({ paused: false, counts: {}, workers: {} }));
+      }
+      if (queueStatus === 401) {
+        return jsonResponse(errorEnvelope('unauthorized', 'Missing or invalid credentials'), {
+          status: 401,
+        });
+      }
+      if (queueStatus === 403) {
+        return jsonResponse(errorEnvelope('forbidden', 'Token lacks the required scope'), {
+          status: 403,
+        });
+      }
+    }
+    throw new Error(`unexpected request: ${call.method} ${call.url}`);
+  };
+}
+
+test('doctor classifies auth and exits 0 only when health and auth are fine', async () => {
+  const OK_TOKEN = { env: { PDF_PIPELINE_TOKEN: 'tok' } };
+
+  const allOk = await invoke(['doctor', '--json'], {
+    handler: doctorHandler(),
+    ...OK_TOKEN,
+  });
+  assert.equal(allOk.code, 0, allOk.stderr);
+  const allOkPayload = JSON.parse(allOk.stdout);
+  assert.equal(allOkPayload.ok, true);
+  assert.deepEqual(
+    allOkPayload.checks.map((check) => check.name),
+    ['service', 'version', 'health', 'auth', 'ingestCli', 'dataRoot'],
+  );
+  assert.equal(allOkPayload.checks.find((check) => check.name === 'auth').detail, 'ok');
+
+  const noAuthNeeded = await invoke(['doctor', '--json'], {
+    handler: doctorHandler({ authRequired: false }),
+    env: {},
+  });
+  assert.equal(noAuthNeeded.code, 0, noAuthNeeded.stderr);
+  assert.equal(
+    JSON.parse(noAuthNeeded.stdout).checks.find((check) => check.name === 'auth').detail,
+    'not-required',
+  );
+
+  const cases = [
+    { label: 'health-not-ok', options: { healthOk: false }, env: OK_TOKEN.env, detail: null },
+    { label: 'missing-token', options: {}, env: {}, detail: 'missing-token' },
+    { label: 'invalid-token', options: { queueStatus: 401 }, env: OK_TOKEN.env, detail: 'invalid-token' },
+    { label: 'insufficient-scope', options: { queueStatus: 403 }, env: OK_TOKEN.env, detail: 'insufficient-scope' },
+  ];
+  for (const entry of cases) {
+    const result = await invoke(['doctor', '--json'], {
+      handler: doctorHandler(entry.options),
+      env: entry.env,
+    });
+    assert.equal(result.code, 1, entry.label);
+    const payload = JSON.parse(result.stdout);
+    assert.equal(payload.ok, false, entry.label);
+    if (entry.detail) {
+      assert.equal(
+        payload.checks.find((check) => check.name === 'auth').detail,
+        entry.detail,
+        entry.label,
+      );
+    }
+  }
+});
+
+test('upload --wait --download is the one-command agent loop', async (t) => {
+  const { dir, file } = await withPdf(t);
+  const zip = Buffer.from([0x50, 0x4b, 0x03, 0x04, 0x0a, 0x00]);
+  const out = path.join(dir, 'result.zip');
+  const succeeded = jobResource({
+    status: 'succeeded',
+    attempts: 1,
+    exitCode: 0,
+    result: {
+      workdir: 'manual',
+      zip: { size: zip.length, sha256: sha256(zip), filename: `manual-${JOB_ID.slice(-8)}.zip` },
+      files: { count: 2, bytes: 10 },
+      published: null,
+    },
+  });
+  const handler = (call) => {
+    const { pathname } = new URL(call.url);
+    if (pathname === '/v1/jobs' && call.method === 'POST') {
+      return jsonResponse(envelope({ job: jobResource() }), { status: 202 });
+    }
+    if (pathname === `/v1/jobs/${JOB_ID}/wait`) {
+      return jsonResponse(envelope({ job: succeeded, timedOut: false }));
+    }
+    if (pathname === `/v1/jobs/${JOB_ID}/result`) return new Response(zip, { status: 200 });
+    throw new Error(`unexpected request: ${call.method} ${call.url}`);
+  };
+
+  const result = await invoke(['upload', file, '--wait', '--download', out, '--json'], {
+    cwd: dir,
+    handler,
+  });
+  assert.equal(result.code, 0, result.stderr);
+  assert.deepEqual(JSON.parse(result.stdout), {
+    job: succeeded,
+    download: { path: out, bytes: zip.length, sha256: sha256(zip) },
+  });
+  assert.deepEqual(await readFile(out), zip);
+});
+
+test('upload --wait --download does not download a failed job and exits 1', async (t) => {
+  const { dir, file } = await withPdf(t);
+  const out = path.join(dir, 'result.zip');
+  const failed = jobResource({
+    status: 'failed',
+    attempts: 1,
+    exitCode: 3,
+    error: { reason: 'pipeline-failed', message: 'boom', exitCode: 3 },
+  });
+  const handler = (call) => {
+    const { pathname } = new URL(call.url);
+    if (pathname === '/v1/jobs' && call.method === 'POST') {
+      return jsonResponse(envelope({ job: jobResource() }), { status: 202 });
+    }
+    if (pathname === `/v1/jobs/${JOB_ID}/wait`) {
+      return jsonResponse(envelope({ job: failed, timedOut: false }));
+    }
+    throw new Error(`unexpected request: ${call.method} ${call.url}`);
+  };
+
+  const result = await invoke(['upload', file, '--wait', '--download', out, '--json'], {
+    cwd: dir,
+    handler,
+  });
+  assert.equal(result.code, 1);
+  assert.deepEqual(JSON.parse(result.stdout), { job: failed, download: null });
+  assert.equal(result.calls.some((call) => call.url.includes('/result')), false);
+});
+
+test('upload --wait without --download prints the wait envelope', async (t) => {
+  const { dir, file } = await withPdf(t);
+  const waited = envelope({ job: jobResource({ status: 'succeeded' }), timedOut: false });
+  const handler = (call) => {
+    const { pathname } = new URL(call.url);
+    if (pathname === '/v1/jobs' && call.method === 'POST') {
+      return jsonResponse(envelope({ job: jobResource() }), { status: 202 });
+    }
+    if (pathname === `/v1/jobs/${JOB_ID}/wait`) return jsonResponse(waited);
+    throw new Error(`unexpected request: ${call.method} ${call.url}`);
+  };
+
+  const result = await invoke(['upload', file, '--wait', '--json'], { cwd: dir, handler });
+  assert.equal(result.code, 0, result.stderr);
+  assert.deepEqual(JSON.parse(result.stdout), waited);
+});
+
+test('spawned client <-> live server: upload, wait and download with a token', { timeout: 60000 }, async (t) => {
+  const dir = await mkdtemp(path.join(tmpdir(), 'pdf-client-integration-'));
+  const dataRoot = path.join(dir, 'data');
+  const configPath = path.join(dir, 'config.json');
+  await writeFile(configPath, JSON.stringify({ auth: { required: true }, limits: { minFreeBytes: 1 } }));
+  const token = `tok-${randomBytes(6).toString('hex')}`;
+  const pdfPath = path.join(dir, 'manual.pdf');
+  await writeFile(pdfPath, PDF);
+  const zipPath = path.join(dir, 'result.zip');
+
+  const server = spawn(
+    process.execPath,
+    [
+      path.join(PACKAGE_ROOT, 'server.mjs'),
+      'serve',
+      '--port',
+      '0',
+      '--data-root',
+      dataRoot,
+      '--config',
+      configPath,
+      '--ingest-cli',
+      path.join(PACKAGE_ROOT, 'tests', 'fixtures', 'fake-ingest.mjs'),
+    ],
+    {
+      cwd: PACKAGE_ROOT,
+      env: { ...process.env, PDF_PIPELINE_TOKEN: token, FAKE_INGEST_MODE: 'success' },
+      stdio: ['ignore', 'pipe', 'pipe'],
+    },
+  );
+
+  let serverStderr = '';
+  const url = await new Promise((resolve, reject) => {
+    const timer = setTimeout(() => {
+      reject(new Error(`server.started not seen within 10s; stderr:\n${serverStderr}`));
+    }, 10000);
+    timer.unref();
+    server.stderr.on('data', (chunk) => {
+      serverStderr += chunk.toString();
+      let index;
+      while ((index = serverStderr.indexOf('\n')) >= 0) {
+        const line = serverStderr.slice(0, index);
+        serverStderr = serverStderr.slice(index + 1);
+        let parsed = null;
+        try {
+          parsed = JSON.parse(line);
+        } catch {
+          parsed = null;
+        }
+        if (parsed?.event === 'server.started') {
+          clearTimeout(timer);
+          resolve(`http://127.0.0.1:${parsed.port}`);
+        }
+      }
+    });
+    server.once('exit', (code) => {
+      clearTimeout(timer);
+      reject(new Error(`server exited early with ${code}`));
+    });
+  });
+
+  t.after(async () => {
+    if (server.exitCode === null) {
+      server.kill('SIGTERM');
+      await new Promise((resolve) => {
+        const timer = setTimeout(() => server.kill('SIGKILL'), 5000);
+        server.once('exit', () => {
+          clearTimeout(timer);
+          resolve();
+        });
+      });
+    }
+    await rm(dir, { recursive: true, force: true });
+  });
+
+  const client = spawn(
+    process.execPath,
+    [
+      path.join(PACKAGE_ROOT, 'client.mjs'),
+      'upload',
+      pdfPath,
+      '--url',
+      url,
+      '--token',
+      token,
+      '--wait',
+      '--download',
+      zipPath,
+      '--json',
+    ],
+    { cwd: PACKAGE_ROOT, env: { ...process.env }, stdio: ['ignore', 'pipe', 'pipe'] },
+  );
+
+  let stdout = '';
+  let clientStderr = '';
+  client.stdout.on('data', (chunk) => {
+    stdout += chunk.toString();
+  });
+  client.stderr.on('data', (chunk) => {
+    clientStderr += chunk.toString();
+  });
+  const killTimer = setTimeout(() => client.kill('SIGKILL'), 60000);
+  const code = await new Promise((resolve, reject) => {
+    client.once('error', reject);
+    client.once('exit', resolve);
+  });
+  clearTimeout(killTimer);
+
+  assert.equal(code, 0, clientStderr);
+  const payload = JSON.parse(stdout);
+  assert.equal(payload.job.status, 'succeeded');
+  assert.equal(payload.download.path, zipPath);
+  const zipBytes = await readFile(zipPath);
+  assert.equal(zipBytes.subarray(0, 4).toString('latin1'), 'PK\x03\x04');
+  assert.equal(zipBytes.length, payload.download.bytes);
+  assert.equal(sha256(zipBytes), payload.download.sha256);
+
+  const unzip = spawnSync('unzip', ['-t', zipPath]);
+  if (unzip.error?.code === 'ENOENT') {
+    t.diagnostic('unzip not installed; ZIP integrity check skipped');
+  } else {
+    assert.equal(unzip.status, 0, String(unzip.stderr));
+  }
+
+  assert.equal(stdout.includes(token), false);
+  assert.equal(clientStderr.includes(token), false);
+});
