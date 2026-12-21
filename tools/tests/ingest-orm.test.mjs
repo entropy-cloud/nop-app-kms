@@ -1,9 +1,12 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { parseOrmModule, validateCrossRefs, buildPackage, TOOL } from '../ingest-orm.mjs';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { parseOrmModule, validateCrossRefs, buildPackage, unresolvedDictRefs, scanVfsDicts, PLATFORM_NS_ALLOWLIST, TOOL } from '../ingest-orm.mjs';
 
-test('mk5b manifest face: model-package-v1 + packageKind orm + chunkEstimate, version 1.1.0', () => {
-  assert.equal(TOOL.version, '1.1.0');
+test('mk5b manifest face: model-package-v1 + packageKind orm + chunkEstimate, version 1.2.0', () => {
+  assert.equal(TOOL.version, '1.2.0');
   const m = parseOrmModule('x', relFile, FIX);
   const { manifest } = buildPackage([m], '/tmp/in', 't');
   assert.equal(manifest.pipeline, 'model-package-v1');
@@ -48,6 +51,73 @@ const FIX = `<?xml version="1.0" encoding="UTF-8" ?>
 </orm>`;
 
 const relFile = 'module-t/model/app-erp-t.orm.xml';
+
+// ---- mk5d: VFS dict inventory + resolution ----
+const writeVfs = (base, rel, body = 'options: []\n') => {
+  const abs = path.join(base, rel);
+  fs.mkdirSync(path.dirname(abs), { recursive: true });
+  fs.writeFileSync(abs, body);
+  return abs;
+};
+const danglingOf = (xml, vfs, opts = {}) => {
+  const m = parseOrmModule('x', relFile, xml);
+  return unresolvedDictRefs([m], new Set(vfs), opts);
+};
+
+test('mk5d scanVfsDicts: app scope module-* + src/main/resources filter, sorted, target/_dump excluded', () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'ingest-orm-vfs-'));
+  const meta = writeVfs(root, 'module-b/erp-b-meta/src/main/resources/_vfs/dict/erp-b/status.dict.yaml');
+  const common = writeVfs(root, 'module-common-service/src/main/resources/_vfs/dict/erp/doc-status.dict.yaml');
+  writeVfs(root, 'module-b/erp-b-dao/target/classes/_vfs/dict/erp-b/status.dict.yaml'); // build copy
+  writeVfs(root, 'module-b/_dump/src/main/resources/_vfs/dict/erp-b/dump.dict.yaml');
+  writeVfs(root, 'docs/src/main/resources/_vfs/dict/docs/nope.dict.yaml'); // non-module top level
+  const res = scanVfsDicts(root, { scope: 'app' });
+  assert.deepEqual(res.dicts.map((d) => d.name), ['erp-b/status', 'erp/doc-status']); // sorted by abs path
+  assert.deepEqual(res.dicts.map((d) => d.file), [meta, common].sort());
+  assert.ok(res.dicts.every((d) => d.source === 'app-vfs' && d.sha256.length === 64));
+  assert.equal(res.conflicts.length, 0);
+  const plat = scanVfsDicts(root, { scope: 'platform' });
+  assert.equal(plat.dicts.length, 3); // platform scope has no module-* restriction (target/_dump still excluded)
+  assert.ok(plat.dicts.every((d) => d.source === 'platform-vfs'));
+  fs.rmSync(root, { recursive: true, force: true });
+});
+
+test('mk5d duplicate vfs dict name: non-fatal conflict diagnostic', () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'ingest-orm-vfs-'));
+  writeVfs(root, 'module-a/erp-a-meta/src/main/resources/_vfs/dict/erp-a/kind.dict.yaml');
+  writeVfs(root, 'module-a/erp-a-app/src/main/resources/_vfs/dict/erp-a/kind.dict.yaml');
+  const res = scanVfsDicts(root, { scope: 'app' });
+  assert.equal(res.conflicts.length, 1);
+  assert.equal(res.conflicts[0].name, 'erp-a/kind');
+  assert.equal(res.conflicts[0].files.length, 2);
+  fs.rmSync(root, { recursive: true, force: true });
+});
+
+test('mk5d unresolvedDictRefs: defined set = orm dicts + vfs names + fallback allowlist namespaces', () => {
+  const xml = `<orm><dicts><dict name="t-app/kind" valueType="string"><option code="A" label="A" value="A"/></dict></dicts><entities><entity name="a.A" tableName="a"><columns><column name="id" stdSqlType="BIGINT" primary="true"/><column name="a" stdSqlType="VARCHAR" ext:dict="t-app/kind"/><column name="b" stdSqlType="VARCHAR" ext:dict="erp-b/status"/><column name="c" stdSqlType="VARCHAR" ext:dict="wf/foo"/><column name="d" stdSqlType="VARCHAR" ext:dict="nope/bar"/></columns></entity></entities></orm>`;
+  // defined = orm t-app/kind + app-vfs erp-b/status; scanned platform (no allowlist): wf/foo dangling
+  let refs = danglingOf(xml, ['erp-b/status'], { allowNamespaces: [] });
+  assert.deepEqual(refs.map((r) => r.dict).sort(), ['nope/bar', 'wf/foo']);
+  // fallback mode: allowlist ns wf resolves by platform ns trust, nope stays dangling
+  refs = danglingOf(xml, ['erp-b/status'], { allowNamespaces: PLATFORM_NS_ALLOWLIST });
+  assert.deepEqual(refs.map((r) => r.dict), ['nope/bar']);
+  // no vfs names at all: erp-b/status also dangles
+  refs = danglingOf(xml, [], { allowNamespaces: PLATFORM_NS_ALLOWLIST });
+  assert.deepEqual(refs.map((r) => r.dict).sort(), ['erp-b/status', 'nope/bar']);
+});
+
+test('mk5d platform scope: symlinked checkout root resolves (statSync follows symlinks)', () => {
+  const real = fs.mkdtempSync(path.join(os.tmpdir(), 'ingest-orm-plat-'));
+  const link = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'ingest-orm-link-')), 'nop-entropy');
+  fs.symlinkSync(real, link, 'dir');
+  writeVfs(real, 'nop-wf/nop-wf-meta/src/main/resources/_vfs/dict/wf/approve-status.dict.yaml');
+  const res = scanVfsDicts(link, { scope: 'platform' }); // link is a symlink dir
+  assert.equal(res.dicts.length, 1);
+  assert.equal(res.dicts[0].name, 'wf/approve-status');
+  assert.equal(res.dicts[0].source, 'platform-vfs');
+  fs.rmSync(real, { recursive: true, force: true });
+  fs.rmSync(path.dirname(link), { recursive: true, force: true });
+});
 
 test('normalizes entities, fields, dicts, relations', () => {
   const m = parseOrmModule('x', relFile, FIX);

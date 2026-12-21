@@ -138,3 +138,46 @@ declaration + sibling projection: 368 declared prototype forms, 285 resolved,
 - `gap-registry.json` — `GAP-cross-consistency` description extended with the
   recalibration summary (committed delivery-layer note; ingest-orm itself unchanged
   at 1.1.0).
+
+## mk5d VFS dict inventory / dangling-dict-refs adjudication (2026-12-21, t6-executor)
+
+Plan `docs/plans/model-knowledge-ingestion/2026-12-21-2-mk5d-dict-vfs-inventory-plan.md`.
+`ingest-orm.mjs` 1.1.0 → 1.2.0: dict inventory now unions orm `<dicts>` blocks with
+the VFS dict planes — app `module-*/**/src/main/resources/_vfs/dict/**/*.dict.yaml`
+(incl. orm-less `module-common-service` layout and `*-meta` submodule layouts;
+`target/`, `_dump/` excluded; output sorted by resolved absolute path) and the
+platform checkout via the new `--platform-root <path>` flag (default
+`../nop-entropy`, a symlink → `nop-entropy-wt/nop-entropy-master`; existence checks
+follow symlinks). If the platform root is absent, a declared namespace allowlist
+`{wf, auth, core}` degrades resolution (`platformDicts.mode: allowlist-fallback`,
+per-ns `resolvedBy: 'allowlist'`); names outside the allowlist stay dangling.
+Manifest keys `dictSources` (orm|app-vfs|platform-vfs per dict name) and `vfsDicts`
+are additive; per-file detail (sha256 + channel, sorted) lives in
+`analyzed/erp-orm/dict-inventory.json`. Duplicate `<ns>/<name>` dict files are
+non-fatal stderr diagnostics + `vfsDicts.conflicts`.
+
+- **Adjudication**: `GAP-dangling-dict-refs` (84 refs under the 1.1.0 orm-only
+  defined set) → `status: resolved-false-positive`, `resolvedBy: mk5d`, per two
+  independent protected-area approvers (erp WI-T6) — runtime dict resolution goes
+  through the merged VFS DictProvider, not the orm `<dicts>` block. The 84
+  historical backlinks and the 8 resolving dict files (erpCommit `a5d0320cf` for
+  `erp/doc-status`) are preserved in the committed `gap-registry.json` entry.
+  Description erratum: the former "includes comment placeholder artifacts" clause
+  was inaccurate — comments are dropped at parse time (`xml-loose.mjs skipMisc`)
+  and were never counted; all 84 were real `<column ext:dict>` attributes.
+- **Measured 2026-12-21** (regenerate command below): danglingDictRefs **84 → 0**;
+  app VFS dicts **300** / platform VFS dicts **163** (union defined set 463 files,
+  293 orm dicts; `dictSources`: 293 orm / 7 app-vfs / 149 platform-vfs distinct
+  names); vfs dict duplicate-name conflicts measured **14** (all platform-side,
+  `nop-entropy/_tmp/cg-bench` scratch copies of `nop-core`/`nop-xlang` dicts;
+  erp-side 0). Per-name split of the 84 historical refs (measured):
+  `wf/approve-status` 48, `erp/doc-status` 28, `erp-drp/simulation-status` 2,
+  `erp-mfg/simulation-status` 2, `erp-drp/simulation-param-type` 1,
+  `erp-md/posted-status` 1, `erp-md/cash-flow-type` 1,
+  `erp-mfg/simulation-param-type` 1 (sum 84).
+- `completeness-report.json` — refreshed from the 1.2.0 regeneration
+  (content-stable; only `_generatedArtifact` provenance differs from the live copy).
+- erp coordinator note: erp-side WI-T6 tick + wording belong to the erp closure
+  session; this repo ships zero erp-side changes. New erp `ext:dict` names must be
+  backed by a `_vfs/dict/<ns>/<name>.dict.yaml` (or a platform ns) or future
+  regenerations will honestly report true danglings again.

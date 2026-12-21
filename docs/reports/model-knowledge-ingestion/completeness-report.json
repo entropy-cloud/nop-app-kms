@@ -1,11 +1,4 @@
 {
-  "_generatedArtifact": {
-    "copyOf": "analyzed/erp-orm/completeness-report.json",
-    "note": "committed evidence copy; analyzed/ is a gitignored regenerable data plane",
-    "regenerate": "node tools/ingest-orm.mjs --input /Volumes/data2/app/nop-app-erp --output analyzed/erp-orm",
-    "copiedAt": "2026-12-20",
-    "copiedBy": "f5-auditor (closure audit #audit-f5-closure-1-b7729b75)"
-  },
   "scope": "KMS ERP analysis inventory was empty before this plan; \"covered\" = normalized by this ingester and indexed in indexes.json. Anything beyond (retrieval, cross-checkers) is registered as a gap in gap-registry.json.",
   "entityInventory": {
     "modulesExpected": 19,
@@ -169,5 +162,12 @@
     "entitiesWithAuditProps": 368,
     "tenantColumns": 0,
     "userIdDomainFields": 120
+  },
+  "_generatedArtifact": {
+    "copyOf": "analyzed/erp-orm/completeness-report.json",
+    "note": "committed evidence copy; analyzed/ is a gitignored regenerable data plane",
+    "regenerate": "node tools/ingest-orm.mjs --input /Volumes/data2/app/nop-app-erp --output analyzed/erp-orm",
+    "copiedAt": "2026-12-21",
+    "copiedBy": "t6-executor (mk5d, plan 2026-12-21-2-mk5d-dict-vfs-inventory-plan.md)"
   }
 }

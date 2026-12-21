@@ -1,58 +1,26 @@
 {
-  "_generatedArtifact": {
-    "copyOf": "analyzed/erp-orm/gap-registry.json",
-    "note": "committed evidence copy; analyzed/ is a gitignored regenerable data plane. GAP-model-package-retrieval is a delivery-layer entry added by f6-executor (M-K3+M-K4 plan) — it lives in this committed copy; regenerating analyzed/erp-orm/gap-registry.json from ingest-orm.mjs will not include it. GAP-model-package-retrieval split into resolved-for-annotations + residual GAP-model-package-retrieval-orm by f8-executor-kms (M-K5, 2026-12-20); the annotation face is closed, the orm/model retrieval face stays open. mk5b refresh (2026-12-20, plan docs/plans/model-knowledge-ingestion/2026-12-20-2300-1-mk5b-model-package-manifests-plan.md): committed copy tool.version refreshed 1.0.0 -> 1.1.0 after the ingest-orm/ingest-model manifest upgrade (additive pipeline/packageKind/chunkEstimate fields); GAP-retrieval and GAP-model-package-retrieval-orm closed by the mk5b packageKind dispatch delivery. mk5c (2026-12-21, t34-executor): GAP-cross-consistency description extended in this committed copy with the severity-policy recalibration summary; description append lives here (committed delivery-layer note), the analyzed/erp-orm/gap-registry.json copy is ingest-orm-generated and carries the mk5c sentence only in this committed face. tool.version 1.1.0 unchanged (ingest-orm untouched by mk5c).",
-    "regenerate": "node tools/ingest-orm.mjs --input /Volumes/data2/app/nop-app-erp --output analyzed/erp-orm",
-    "copiedAt": "2026-12-21",
-    "copiedBy": "f5-auditor (closure audit #audit-f5-closure-1-b7729b75)"
-  },
   "tool": {
     "name": "ingest-orm",
-    "version": "1.1.0"
+    "version": "1.2.0"
   },
   "generatedFrom": "analyzed/erp-orm",
   "gaps": [
     {
-      "id": "GAP-model-package-retrieval",
-      "dimension": "retrieval",
-      "knownAxis": false,
-      "description": "RESOLVED-FOR-ANNOTATIONS (split 2026-12-20 by M-K5, plan docs/plans/model-knowledge-ingestion/2026-12-20-2200-1-mk5-annotation-channel-plan.md): knowledge-query now indexes model-package-v1 packages via walkPackages() (tools/knowledge-query/src/walk.ts) with dual-walker confluence in index.ts; the annotation package analyzed/erp-annotations/ (tools/ingest-annotations.mjs) is retrievable and acceptance-verified. RESIDUAL retrieval face for analyzed/erp-model/ and analyzed/erp-orm/ moved to GAP-model-package-retrieval-orm. CLOSED 2026-12-20 by mk5b (plan docs/plans/model-knowledge-ingestion/2026-12-20-2300-1-mk5b-model-package-manifests-plan.md): the orm/model residual face is closed, this entry is fully resolved.",
-      "reopeningEvent": "N/A for the annotation face (resolved). The orm/model face reopened as GAP-model-package-retrieval-orm.",
-      "ormBacklinks": [
-        {
-          "file": "analyzed/erp-model/indexes.json"
-        },
-        {
-          "file": "analyzed/erp-orm/indexes.json"
-        },
-        {
-          "file": "tools/knowledge-query/src/walk.ts"
-        },
-        {
-          "file": "docs/reports/model-knowledge-ingestion/consistency-report.json"
-        }
-      ],
-      "status": "resolved-for-annotations",
-      "resolvedBy": "M-K5 (plan 2026-12-20-2200-1-mk5-annotation-channel-plan.md)"
-    },
-    {
       "id": "GAP-retrieval",
       "dimension": "retrieval",
       "knownAxis": false,
-      "description": "knowledge-query cannot yet search analyzed/erp-orm/ by entity/field/dict id (roadmap acceptance item, M-K3+ surface). Coverage here stops at normalization + indexes.json. RESOLVED 2026-12-20 by mk5b (plan docs/plans/model-knowledge-ingestion/2026-12-20-2300-1-mk5b-model-package-manifests-plan.md): analyzed/erp-orm/ (and analyzed/erp-model/) now carry model-package-v1 manifests and are indexed by knowledge-query (packages walked=3 indexed=3 failed=0; FTS hit ErpFinVoucher -> orm-entity chunk).",
+      "description": "knowledge-query cannot yet search analyzed/erp-orm/ by entity/field/dict id (roadmap acceptance item, M-K3+ surface). Coverage here stops at normalization + indexes.json.",
       "ormBacklinks": [
         {
           "file": "analyzed/erp-orm/indexes.json"
         }
-      ],
-      "status": "resolved",
-      "resolvedBy": "M-K5b (plan docs/plans/model-knowledge-ingestion/2026-12-20-2300-1-mk5b-model-package-manifests-plan.md)"
+      ]
     },
     {
       "id": "GAP-cross-consistency",
       "dimension": "cross-consistency",
       "knownAxis": false,
-      "description": "no MC-NN checker family yet (view⊆meta⊆orm, API⊆meta, dict-reference existence) over the ingested ORM package (M-K3/M-K4 surface). mk5c policy recalibration (2026-12-21, plan docs/plans/model-knowledge-ingestion/2026-12-21-1-mk5c-mc-policy-adjust-plan.md): checker delivered and recalibrated — label comparison now strict per-language pairing (zh↔zh/en↔en; cross-language-only pairs count-only via labelCrossLanguageIncomparable, substring containment demoted to label-substring-mismatch info), grid col custom=\"true\" split to custom-view-field info, MC-05 audit/system allowlist (AUDIT_SYSTEM_FIELDS) + status workflow allowlist (STATUS_WORKFLOW_FIELDS) demotions, all-custom grid exemption, add-edit-layout-divergence rule, x:prototype resolution (ingest-model 1.2.0), severityPolicy single-source with severity scale error|warn|info (check-model-consistency 1.1.0).",
+      "description": "no MC-NN checker family yet (view⊆meta⊆orm, API⊆meta, dict-reference existence) over the ingested ORM package (M-K3/M-K4 surface).",
       "ormBacklinks": [
         {
           "file": "analyzed/erp-orm/manifest.json"
@@ -1039,7 +1007,41 @@
       "id": "GAP-dangling-dict-refs",
       "dimension": "dict-binding",
       "knownAxis": false,
-      "description": "84 ext:dict references resolve to no dict defined in any ingested orm.xml (includes comment placeholder artifacts); recorded verbatim, no capability interprets them.",
+      "status": "resolved-false-positive",
+      "resolvedBy": "mk5d",
+      "description": "ERRATUM (mk5d, 2026-12-21): the former wording 'includes comment placeholder artifacts' was INACCURATE — comments are dropped at parse time by tools/xml-loose.mjs skipMisc (L95-98), so the <dict-name> template placeholders inside orm header comments were NEVER counted among the 84 refs; all 84 were real <column ext:dict=...> attribute references. RESOLUTION: all 84 dangling refs were a false positive of the 1.1.0 defined-set (orm <dicts> blocks only): runtime dict resolution goes through the merged VFS DictProvider (/dict/<ns>/<name>.dict.yaml), not the orm <dicts> block. ingest-orm 1.2.0 unions app + platform VFS dict inventories into the defined set; regenerated danglingDictRefs=0. Recorded verbatim so no capability silently re-opens this face.",
+      "evidence": {
+        "approvals": "two independent protected-area approvers (erp roadmap WI-T6), spot-verified 2026-12-21",
+        "erpCommit": "a5d0320cf",
+        "dictFiles": [
+          "/Volumes/data2/app/nop-entropy/nop-wf/nop-wf-meta/src/main/resources/_vfs/dict/wf/approve-status.dict.yaml",
+          "/Volumes/data2/app/nop-app-erp/module-common-service/src/main/resources/_vfs/dict/erp/doc-status.dict.yaml",
+          "/Volumes/data2/app/nop-app-erp/module-drp/erp-drp-meta/src/main/resources/_vfs/dict/erp-drp/simulation-status.dict.yaml",
+          "/Volumes/data2/app/nop-app-erp/module-drp/erp-drp-meta/src/main/resources/_vfs/dict/erp-drp/simulation-param-type.dict.yaml",
+          "/Volumes/data2/app/nop-app-erp/module-master-data/erp-md-meta/src/main/resources/_vfs/dict/erp-md/posted-status.dict.yaml",
+          "/Volumes/data2/app/nop-app-erp/module-master-data/erp-md-meta/src/main/resources/_vfs/dict/erp-md/cash-flow-type.dict.yaml",
+          "/Volumes/data2/app/nop-app-erp/module-manufacturing/erp-mfg-meta/src/main/resources/_vfs/dict/erp-mfg/simulation-status.dict.yaml",
+          "/Volumes/data2/app/nop-app-erp/module-manufacturing/erp-mfg-meta/src/main/resources/_vfs/dict/erp-mfg/simulation-param-type.dict.yaml"
+        ],
+        "perNameSplit": {
+          "erp/doc-status": 28,
+          "wf/approve-status": 48,
+          "erp-drp/simulation-status": 2,
+          "erp-drp/simulation-param-type": 1,
+          "erp-md/posted-status": 1,
+          "erp-mfg/simulation-status": 2,
+          "erp-mfg/simulation-param-type": 1,
+          "erp-md/cash-flow-type": 1
+        },
+        "measured": {
+          "danglingBefore": 84,
+          "danglingAfter": 0,
+          "appVfsDicts": 300,
+          "platformVfsDicts": 163,
+          "vfsDictConflicts": 14,
+          "plan": "docs/plans/model-knowledge-ingestion/2026-12-21-2-mk5d-dict-vfs-inventory-plan.md"
+        }
+      },
       "ormBacklinks": [
         {
           "file": "module-assets/model/app-erp-assets.orm.xml",
@@ -1546,29 +1548,13 @@
           "dict": "wf/approve-status"
         }
       ]
-    },
-    {
-      "id": "GAP-model-package-retrieval-orm",
-      "dimension": "retrieval",
-      "knownAxis": false,
-      "description": "Residual of the M-K3/M-K4 GAP-model-package-retrieval split (M-K5, 2026-12-20): the walker (walkPackages, model-package-v1) is delivered, but analyzed/erp-model/ and analyzed/erp-orm/ carry no model-package-v1 manifest, so the model/orm packages themselves are still not retrievable through knowledge-query. Honest residual — not silently closed with the annotation face. RESOLVED 2026-12-20 by mk5b: ingest-orm.mjs / ingest-model.mjs now emit pipeline model-package-v1 + packageKind orm/model + chunkEstimate; index.ts dispatches per packageKind (orm-entity / model-artifact chunks, MC findings aggregated per entity). Acceptance: packages walked=3 indexed=3 failed=0; FTS hits ErpFinVoucher -> erp-orm orm-entity, label-mismatch MC aggregate -> erp-model model-artifact.",
-      "reopeningEvent": "A corpus-extension slice that upgrades both packages with model-package-v1 manifests + retrieval acceptance (per-record chunks like erp-annotations).",
-      "ormBacklinks": [
-        {
-          "file": "analyzed/erp-model/manifest.json"
-        },
-        {
-          "file": "analyzed/erp-orm/manifest.json"
-        },
-        {
-          "file": "tools/knowledge-query/src/walk.ts"
-        },
-        {
-          "file": "docs/plans/model-knowledge-ingestion/2026-12-20-2200-1-mk5-annotation-channel-plan.md"
-        }
-      ],
-      "status": "resolved",
-      "resolvedBy": "M-K5b (plan docs/plans/model-knowledge-ingestion/2026-12-20-2300-1-mk5b-model-package-manifests-plan.md)"
     }
-  ]
+  ],
+  "_generatedArtifact": {
+    "copyOf": "analyzed/erp-orm/gap-registry.json",
+    "note": "committed evidence copy; analyzed/ is a gitignored regenerable data plane. Carries the delivery-layer resolved-false-positive GAP-dangling-dict-refs entry (mk5d adjudication, 84 historical backlinks preserved) — the regenerator emits no dangling entry when danglingDictRefs=0.",
+    "regenerate": "node tools/ingest-orm.mjs --input /Volumes/data2/app/nop-app-erp --output analyzed/erp-orm",
+    "copiedAt": "2026-12-21",
+    "copiedBy": "t6-executor (mk5d, plan 2026-12-21-2-mk5d-dict-vfs-inventory-plan.md)"
+  }
 }

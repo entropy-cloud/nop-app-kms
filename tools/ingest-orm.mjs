@@ -21,7 +21,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 
-export const TOOL = { name: 'ingest-orm', version: '1.1.0' };
+export const TOOL = { name: 'ingest-orm', version: '1.2.0' };
 export const DEFAULT_INPUT = '/Volumes/data2/app/nop-app-erp';
 export const DEFAULT_OUTPUT = 'analyzed/erp-orm';
 
@@ -177,9 +177,14 @@ export function validateCrossRefs(modules) {
 }
 
 /** Dict refs resolve globally: defined in ANY ingested file. Returns still-unresolved refs. */
-export function unresolvedDictRefs(modules) {
+export function unresolvedDictRefs(modules, vfsNames = new Set(), opts = {}) {
   const defined = new Set(modules.flatMap((m) => m.dicts.map((d) => d.name)));
-  return modules.flatMap((m) => m.danglingDictRefs.filter((r) => !defined.has(r.dict)));
+  for (const n of vfsNames) defined.add(n);
+  // mk5d Decision 1 fallback: names under a declared platform namespace resolve
+  // via "platform ns trust"; namespaces outside the allowlist stay dangling.
+  const allowNs = new Set(opts.allowNamespaces || []);
+  return modules.flatMap((m) =>
+    m.danglingDictRefs.filter((r) => !defined.has(r.dict) && !allowNs.has(r.dict.split('/')[0])));
 }
 
 const sum = (modules, fn) => modules.reduce((acc, m) => acc + fn(m), 0);
@@ -341,10 +346,68 @@ function writeJson(dir, name, obj) {
 
 const sha256 = (buf) => crypto.createHash('sha256').update(buf).digest('hex');
 
+// mk5d: VFS dict inventory. Runtime dict resolution goes through the merged VFS
+// DictProvider (`/dict/<ns>/<name>.dict.yaml`), not the orm `<dicts>` block.
+export const PLATFORM_NS_ALLOWLIST = ['wf', 'auth', 'core'];
+
+/**
+ * Enumerate `src/main/resources/_vfs/dict/NS/NAME.dict.yaml` under root (any depth).
+ * scope 'app' restricts the top level to `module-*` dirs; scope 'platform' scans
+ * the whole checkout. `target/`, `_dump/` and dot-dirs are excluded (target/classes
+ * build copies are not sources). Output is sorted by resolved absolute path for
+ * byte-identical reruns; duplicate `<ns>/<name>` entries are reported as
+ * non-fatal conflicts (same semantics as missing-dict diagnostics).
+ */
+export function scanVfsDicts(root, { scope = 'app' } = {}) {
+  const dicts = [];
+  const walk = (dir, top) => {
+    let entries;
+    try {
+      entries = fs.readdirSync(dir, { withFileTypes: true });
+    } catch {
+      return;
+    }
+    for (const e of entries) {
+      if (e.name === 'target' || e.name === '_dump' || e.name.startsWith('.')) continue;
+      const abs = path.join(dir, e.name);
+      if (e.isDirectory()) {
+        if (top && scope === 'app' && !/^module-/.test(e.name)) continue;
+        walk(abs, false);
+      } else if (e.name.endsWith('.dict.yaml')) {
+        const rel = path.relative(root, abs).split(path.sep).join('/');
+        const m = rel.match(/(?:^|\/)src\/main\/resources\/_vfs\/dict\/([^/]+)\/([^/]+)\.dict\.yaml$/);
+        if (!m) continue;
+        dicts.push({ name: `${m[1]}/${m[2]}`, namespace: m[1], file: abs, sha256: sha256(fs.readFileSync(abs)), source: scope === 'platform' ? 'platform-vfs' : 'app-vfs' });
+      }
+    }
+  };
+  walk(root, true);
+  dicts.sort((a, b) => (a.file < b.file ? -1 : a.file > b.file ? 1 : 0));
+  const byName = new Map();
+  const conflicts = [];
+  for (const d of dicts) {
+    if (byName.has(d.name)) conflicts.push({ name: d.name, files: [byName.get(d.name).file, d.file] });
+    else byName.set(d.name, d);
+  }
+  for (const c of conflicts)
+    process.stderr.write(`[ingest-orm] WARN duplicate vfs dict name <${c.name}> at ${c.files.join(' | ')}\n`);
+  return { dicts, conflicts, byName };
+}
+
 function run(args) {
   const input = args.input || DEFAULT_INPUT;
   const output = args.output || DEFAULT_OUTPUT;
   const only = args.module && args.module.length ? args.module : null;
+  // mk5d Decision 1: platform dict channel. Default is the sibling checkout; that
+  // default path is a symlink (nop-entropy -> nop-entropy-wt/nop-entropy-master),
+  // so the existence check must follow symlinks (existsSync/statSync do).
+  const platformRoot = args.platformRoot || path.resolve(input, '../nop-entropy');
+  const platformDir = fs.existsSync(platformRoot) && fs.statSync(platformRoot).isDirectory();
+  const platformScan = platformDir ? scanVfsDicts(platformRoot, { scope: 'platform' }) : { dicts: [], conflicts: [], byName: new Map() };
+  const appVfs = scanVfsDicts(input, { scope: 'app' });
+  const platformDicts = platformDir
+    ? { mode: 'scanned', root: platformRoot }
+    : { mode: 'allowlist-fallback', root: platformRoot, namespaces: PLATFORM_NS_ALLOWLIST.map((ns) => ({ ns, resolvedBy: 'allowlist' })) };
 
   const files = fs.readdirSync(input).filter((d) => /^module-/.test(d) && fs.statSync(path.join(input, d)).isDirectory())
     .flatMap((d) => {
@@ -373,20 +436,52 @@ function run(args) {
   if (crossErrors.length) throw new IngestError(`${crossErrors.length} cross-module relation errors`, input);
 
   const { manifest, indexes, audit, gaps } = buildPackage(modules, input, new Date().toISOString());
-  const dangling = unresolvedDictRefs(modules);
+  const dangling = unresolvedDictRefs(
+    modules,
+    new Set([...appVfs.byName.keys(), ...platformScan.byName.keys()]),
+    { allowNamespaces: platformDir ? [] : PLATFORM_NS_ALLOWLIST },
+  );
   if (dangling.length) {
     manifest.danglingDictRefs = dangling;
     gaps.push({
       id: 'GAP-dangling-dict-refs',
       dimension: 'dict-binding',
       knownAxis: false,
-      description: `${dangling.length} ext:dict references resolve to no dict defined in any ingested orm.xml (includes comment placeholder artifacts); recorded verbatim, no capability interprets them.`,
+      description: `${dangling.length} ext:dict references resolve to no dict defined in any ingested orm.xml nor in the app/platform VFS dict inventory (erratum 2026-12-21 mk5d: comments are dropped at parse time by xml-loose skipMisc and were never counted — the former "comment placeholder artifacts" clause was inaccurate); recorded verbatim, no capability interprets them.`,
       ormBacklinks: dangling.map((r) => ({ file: r.file, entity: r.entity, field: r.field, dict: r.dict })),
     });
     for (const r of dangling) process.stderr.write(`[ingest-orm] WARN dangling dict ref <${r.dict}> at ${r.file}:${r.line} <${r.entity}.${r.field}>\n`);
   }
   fs.mkdirSync(output, { recursive: true });
+  // mk5d additive manifest keys: dictSources (per-dict origin channel orm|app-vfs|
+  // platform-vfs; orm wins on name collisions) + vfsDicts summary. Per-file detail
+  // lands in dict-inventory.json, sorted by resolved absolute path.
+  manifest.dictSources = {};
+  for (const m of modules) for (const d of m.dicts) manifest.dictSources[d.name] = 'orm';
+  for (const d of appVfs.dicts) if (!manifest.dictSources[d.name]) manifest.dictSources[d.name] = 'app-vfs';
+  for (const d of platformScan.dicts) if (!manifest.dictSources[d.name]) manifest.dictSources[d.name] = 'platform-vfs';
+  const nsCounts = (items) => {
+    const out = {};
+    for (const d of items) out[d.namespace] = (out[d.namespace] || 0) + 1;
+    return out;
+  };
+  manifest.vfsDicts = {
+    appTotal: appVfs.dicts.length,
+    platformTotal: platformScan.dicts.length,
+    total: appVfs.dicts.length + platformScan.dicts.length,
+    appNamespaces: nsCounts(appVfs.dicts),
+    platformNamespaces: platformDir ? nsCounts(platformScan.dicts) : {},
+    platformDicts,
+    conflicts: appVfs.conflicts.length + platformScan.conflicts.length,
+    inventoryFile: 'dict-inventory.json',
+  };
   writeJson(output, 'manifest.json', manifest);
+  writeJson(output, 'dict-inventory.json', {
+    tool: TOOL,
+    app: appVfs.dicts,
+    platform: platformScan.dicts,
+    conflicts: [...appVfs.conflicts, ...platformScan.conflicts],
+  });
   for (const m of modules) writeJson(output, `${m.module}.json`, { module: m.module, source: { file: m.file, sha256: m.sha256 }, props: m.props, dicts: m.dicts, entities: m.entities });
   writeJson(output, 'indexes.json', indexes);
   writeJson(output, 'completeness-report.json', audit);
@@ -493,6 +588,88 @@ export function selfTest() {
     results.push(`missing-dict diagnostic: ${diagOk ? 'pass (danglingDictRefs recorded + GAP-dangling-dict-refs)' : 'FAIL'}`);
     if (!diagOk) throw new IngestError('missing-dict fault did not produce expected diagnostic', 'self-test');
   }
+  // mk5d fixtures: VFS dict inventory + resolution
+  const writeVfs = (base, rel, body = 'options: []\n') => {
+    const abs = path.join(base, rel);
+    fs.mkdirSync(path.dirname(abs), { recursive: true });
+    fs.writeFileSync(abs, body);
+    return abs;
+  };
+  {
+    // (a) VFS resolution: ext:dict resolved from app VFS (meta-submodule layout +
+    // module-common-service layout: no orm.xml, dict only)
+    const dir3 = path.join(tmp, 'vfs-app');
+    fs.mkdirSync(path.join(dir3, 'module-a', 'model'), { recursive: true });
+    fs.writeFileSync(path.join(dir3, 'module-a', 'model', 'app-erp-a.orm.xml'),
+      ent(`<entity name="a.A" tableName="a"><columns><column name="id" stdSqlType="BIGINT" primary="true"/><column name="st" stdSqlType="VARCHAR" ext:dict="erp-b/status"/><column name="ds" stdSqlType="VARCHAR" ext:dict="erp/doc-status"/></columns></entity>`));
+    writeVfs(dir3, 'module-b/erp-b-meta/src/main/resources/_vfs/dict/erp-b/status.dict.yaml');
+    writeVfs(dir3, 'module-common-service/src/main/resources/_vfs/dict/erp/doc-status.dict.yaml');
+    const m3 = run({ input: dir3, output: path.join(dir3, 'out') });
+    const ok3 = m3.danglingDictRefs === undefined
+      && m3.dictSources['erp-b/status'] === 'app-vfs'
+      && m3.dictSources['erp/doc-status'] === 'app-vfs'
+      && m3.vfsDicts.appTotal === 2
+      && m3.vfsDicts.platformDicts.mode === 'allowlist-fallback';
+    results.push(`vfs-app-resolution: ${ok3 ? 'pass (dangling=0, dictSources=app-vfs incl. orm-less module layout)' : 'FAIL'}`);
+    if (!ok3) throw new IngestError('vfs-app fixture failed', 'self-test');
+  }
+  {
+    // (b) platform channel: --platform-root scanned → platform-vfs resolution
+    const dir4 = path.join(tmp, 'vfs-platform');
+    const plat = path.join(tmp, 'vfs-platform-root');
+    fs.mkdirSync(path.join(dir4, 'module-a', 'model'), { recursive: true });
+    fs.writeFileSync(path.join(dir4, 'module-a', 'model', 'app-erp-a.orm.xml'),
+      ent(`<entity name="a.A" tableName="a"><columns><column name="id" stdSqlType="BIGINT" primary="true"/><column name="st" stdSqlType="VARCHAR" ext:dict="wf/approve-status"/></columns></entity>`));
+    writeVfs(plat, 'nop-wf/nop-wf-meta/src/main/resources/_vfs/dict/wf/approve-status.dict.yaml');
+    const m4 = run({ input: dir4, output: path.join(dir4, 'out'), platformRoot: plat });
+    const ok4 = m4.danglingDictRefs === undefined
+      && m4.dictSources['wf/approve-status'] === 'platform-vfs'
+      && m4.vfsDicts.platformTotal === 1
+      && m4.vfsDicts.platformDicts.mode === 'scanned';
+    results.push(`vfs-platform-resolution: ${ok4 ? 'pass (platform-vfs channel, mode=scanned)' : 'FAIL'}`);
+    if (!ok4) throw new IngestError('vfs-platform fixture failed', 'self-test');
+  }
+  {
+    // (c) fallback: platform root absent → allowlist ns resolves with per-ns
+    // resolvedBy annotation; names outside the allowlist stay dangling
+    const dir5 = path.join(tmp, 'vfs-fallback');
+    fs.mkdirSync(path.join(dir5, 'module-a', 'model'), { recursive: true });
+    fs.writeFileSync(path.join(dir5, 'module-a', 'model', 'app-erp-a.orm.xml'),
+      ent(`<entity name="a.A" tableName="a"><columns><column name="id" stdSqlType="BIGINT" primary="true"/><column name="st" stdSqlType="VARCHAR" ext:dict="wf/foo"/><column name="x" stdSqlType="VARCHAR" ext:dict="nope/bar"/></columns></entity>`));
+    const m5 = run({ input: dir5, output: path.join(dir5, 'out'), platformRoot: path.join(dir5, 'absent-platform') });
+    const ok5 = m5.danglingDictRefs?.length === 1
+      && m5.danglingDictRefs[0].dict === 'nope/bar'
+      && m5.vfsDicts.platformDicts.mode === 'allowlist-fallback'
+      && m5.vfsDicts.platformDicts.namespaces.every((n) => n.resolvedBy === 'allowlist');
+    results.push(`vfs-allowlist-fallback: ${ok5 ? 'pass (wf/* resolvedBy allowlist, nope/bar still dangling)' : 'FAIL'}`);
+    if (!ok5) throw new IngestError('vfs-fallback fixture failed', 'self-test');
+  }
+  {
+    // (d) comment artifact regression: `<dict-name>` / ext:dict text inside a
+    // header comment must contribute 0 dicts and 0 dangling refs
+    const dir6 = path.join(tmp, 'comment-artifact');
+    fs.mkdirSync(path.join(dir6, 'module-pur', 'model'), { recursive: true });
+    fs.writeFileSync(path.join(dir6, 'module-pur', 'model', 'app-erp-pur.orm.xml'),
+      `<?xml version="1.0" encoding="UTF-8" ?>\n<!-- 字典命名空间: erp-pur/<dict-name>, see ext:dict="erp-pur/<dict-name>" -->\n${ent(`<entity name="p.P" tableName="p"><columns><column name="id" stdSqlType="BIGINT" primary="true"/></columns></entity>`)}`);
+    const m6 = run({ input: dir6, output: path.join(dir6, 'out') });
+    const ok6 = m6.totals.dicts === 0 && m6.danglingDictRefs === undefined;
+    results.push(`comment-artifact: ${ok6 ? 'pass (header comment contributes 0 dicts, 0 dangling)' : 'FAIL'}`);
+    if (!ok6) throw new IngestError('comment-artifact fixture failed', 'self-test');
+  }
+  {
+    // (e) duplicate vfs dict name: non-fatal diagnostic + manifest conflict count
+    const dir7 = path.join(tmp, 'vfs-dup');
+    fs.mkdirSync(path.join(dir7, 'module-a', 'model'), { recursive: true });
+    fs.writeFileSync(path.join(dir7, 'module-a', 'model', 'app-erp-a.orm.xml'),
+      ent(`<entity name="a.A" tableName="a"><columns><column name="id" stdSqlType="BIGINT" primary="true"/></columns></entity>`));
+    writeVfs(dir7, 'module-a/erp-a-meta/src/main/resources/_vfs/dict/erp-a/kind.dict.yaml');
+    writeVfs(dir7, 'module-a/erp-a-app/src/main/resources/_vfs/dict/erp-a/kind.dict.yaml');
+    const m7 = run({ input: dir7, output: path.join(dir7, 'out') });
+    const ok7 = m7.vfsDicts.conflicts === 1
+      && JSON.parse(fs.readFileSync(path.join(dir7, 'out', 'dict-inventory.json'), 'utf8')).conflicts.length === 1;
+    results.push(`vfs-duplicate-conflict: ${ok7 ? 'pass (non-fatal diagnostic, conflicts=1)' : 'FAIL'}`);
+    if (!ok7) throw new IngestError('vfs-duplicate fixture failed', 'self-test');
+  }
   fs.rmSync(tmp, { recursive: true, force: true });
   for (const r of results) process.stdout.write(`[self-test] ${r}\n`);
   process.stdout.write('[self-test] all cases pass, exit 0\n');
@@ -509,9 +686,11 @@ const flag = (name) => {
   return i >= 0 ? (argv[i + 1]?.startsWith('--') || argv[i + 1] === undefined ? true : argv[i + 1]) : undefined;
 };
 const args = { input: flag('--input'), output: flag('--output') };
+args.platformRoot = flag('--platform-root');
 args.module = argv.includes('--module') ? argv.slice(argv.indexOf('--module') + 1).filter((a) => !a.startsWith('--')) : null;
 if (typeof args.input === 'boolean') args.input = undefined;
 if (typeof args.output === 'boolean') args.output = undefined;
+if (typeof args.platformRoot === 'boolean') args.platformRoot = undefined;
 
 if (argv.includes('--self-test')) {
   try {
