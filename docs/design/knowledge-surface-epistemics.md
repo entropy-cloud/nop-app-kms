@@ -306,6 +306,8 @@ epistemic := 不赋值                      // legacy 不是 v1，不断言类�
 - **KMS**：MUST 把四类都作为知识对象摄取，`epistemic` 是对象体的一部分；查询面 MUST 能按类别过滤。MUST NOT 在摄取时改类、丢类或把类别折进别的字段。
 - **任何消费方**：MUST NOT 升级或降级类别，MUST NOT 把 heuristic 当门，MUST NOT 把 judged 表现为自动结论。升级/降级 MUST 是本 owner doc 的显式修订并留下假定账本记录（§2.1）。
 
+实现指针：决策记录与人工复核入口在 `tools/knowledge-query/src/decision-records.ts`（记录、复核列表、状态转移）与 `tools/knowledge-query/src/record-decision.ts`（CLI）；本文仍是这些规则的唯一所有者。
+
 ### 5.1 门禁消费面登记
 
 实际阻塞点逐个登记它消费的类别与判断者。合规判据是上一条「门禁」义务：只允许 `proved ∧ approx: exact` 且非空 `checks` 的 `FAIL`；`judged` 门只有在表中登记为合法例外时才成立。登记不改行为：分类错误的阻塞面已在精确门收窄（WI4）中移出阻塞面并保留可见性，`judged` 例外维持其已登记的行为。
