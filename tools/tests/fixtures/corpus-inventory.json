@@ -263,7 +263,7 @@
         "FAIL  P2 无死锁  [deadlocked: [rejected]]",
         "PASS  P3 终态封闭",
         "FAIL  P4 无困局（可终结）  [rejected]",
-        "PASS  P5 确定性（守卫遮蔽）"
+        "FAIL  P5 确定性（守卫遮蔽）  [underReview::approve]"
       ],
       "extendedExit": 1,
       "extended": [
@@ -281,7 +281,7 @@
         "FAIL  P2 无死锁  [deadlocked: [rejected]]",
         "PASS  P3 终态封闭",
         "FAIL  P4 无困局（可终结）  [rejected]",
-        "PASS  P5 确定性（守卫遮蔽）",
+        "FAIL  P5 确定性（守卫遮蔽）  [underReview::approve]",
         "WARN  WARN  E1 守卫完全（extended，析取恒真或显式吞没）: unprovable(nondomain:account) — declared CreditAccount",
         "WARN  WARN  E1 守卫完全（extended，析取恒真或显式吞没）: unprovable(nondomain:ctx) — declared TransitionContext",
         "WARN  WARN  E1 守卫完全（extended，析取恒真或显式吞没）: unprovable(nondomain:risk) — declared RiskService",

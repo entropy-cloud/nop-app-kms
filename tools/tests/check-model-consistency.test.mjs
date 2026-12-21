@@ -45,13 +45,13 @@ test('clean synthetic pair produces zero findings across MC-01..MC-05', () => {
   }
 });
 
-test('MC-01: unknown view field = error; label mismatch = warn; mandatory mismatch = warn', () => {
+test('MC-01: unknown view field = error; label mismatch = info; mandatory mismatch = warn', () => {
   const ctx = makeCtx();
   ctx.view.grids[0].cols.push({ id: 'ghost', label: 'G', source: { file: 'v.xml', field: 'ghost' } });
   ctx.view.grids[0].cols.push({ id: 'total', label: ' wrong label ', source: { file: 'v.xml', field: 'total' } });
   const res = runChecks([ctx], ormStub, ['MC-01']);
   assert.ok(codes(res, 'MC-01').includes('error:unknown-view-field'));
-  assert.ok(codes(res, 'MC-01').includes('warn:label-mismatch'));
+  assert.ok(codes(res, 'MC-01').includes('info:label-mismatch'));
   // mandatory mismatch: grid mandatory=true but meta mandatory=false
   ctx.view.grids[0].cols.push({ id: 'remark', label: 'REMARK', mandatory: true, source: { file: 'v.xml', field: 'remark' } });
   const res2 = runChecks([ctx], ormStub, ['MC-01']);

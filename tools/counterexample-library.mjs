@@ -305,7 +305,8 @@ export const LIBRARY = [
     },
     expect: { checkId: 'P4 无困局（可终结）', verdict: 'FAIL' },
   }),
-  // 同一 (A, go) 组两条迁移且都无守卫 → P5 FAIL（control 层只在同组零守卫边时判遮蔽）。
+  // 同一 (A, go) 组两条迁移、其中一条带守卫 → 无守卫边遮蔽守卫边 → P5 FAIL。
+  // （两条都无守卫是多目标动作，属 NOT-APPLICABLE(multi-target-no-guards)，不是遮蔽。）
   // 两条目标都可达且为终态 → P1–P4 PASS；id t1/t2 唯一 → P0 PASS。
   defineCounterexample({
     property: 'P5',
@@ -316,7 +317,7 @@ export const LIBRARY = [
         A: {
           transition: {
             t1: { id: 't1', event: 'go', target: 'B' },
-            t2: { id: 't2', event: 'go', target: 'C' },
+            t2: { id: 't2', event: 'go', target: 'C', when: 'ctx.flag' },
           },
         },
         B: { final: true },
