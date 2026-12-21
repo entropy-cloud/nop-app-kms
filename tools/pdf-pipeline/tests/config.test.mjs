@@ -118,6 +118,53 @@ test('env alone contributes one token per applied key in fixed order', () => {
   ]);
 });
 
+test('PDF_PIPELINE_CONFIG selects the config file and --config wins over it', (t) => {
+  const dir = tempDir(t);
+  const envFile = writeConfig(dir, 'env.json', { server: { port: 9101 } });
+  const cliFile = writeConfig(dir, 'cli.json', { server: { port: 9102 } });
+
+  const fromEnv = loadConfig({ env: { PDF_PIPELINE_CONFIG: envFile } });
+  assert.equal(fromEnv.config.server.port, 9101);
+  assert.deepEqual(fromEnv.sources, ['defaults', `file:${envFile}`]);
+
+  const fromCli = loadConfig({ configPath: cliFile, env: { PDF_PIPELINE_CONFIG: envFile } });
+  assert.equal(fromCli.config.server.port, 9102);
+  assert.deepEqual(fromCli.sources, ['defaults', `file:${cliFile}`]);
+
+  // an empty path is not applied, like every other empty env value
+  assert.deepEqual(loadConfig({ env: { PDF_PIPELINE_CONFIG: '' } }).sources, ['defaults']);
+});
+
+test('PDF_PIPELINE_CONFIG fails fast on an unreadable or invalid file', (t) => {
+  const dir = tempDir(t);
+  const missing = path.join(dir, 'missing.json');
+  assertConfigError(() => loadConfig({ env: { PDF_PIPELINE_CONFIG: missing } }), missing);
+
+  const bad = path.join(dir, 'bad.json');
+  writeFileSync(bad, '{');
+  assertConfigError(() => loadConfig({ env: { PDF_PIPELINE_CONFIG: bad } }), bad);
+});
+
+test('PDF_PIPELINE_AUTH_REQUIRED is a strict boolean env override', () => {
+  const { config: on, sources } = loadConfig({ env: { PDF_PIPELINE_AUTH_REQUIRED: 'true' } });
+  assert.equal(on.auth.required, true);
+  assert.deepEqual(sources, ['defaults', 'env:PDF_PIPELINE_AUTH_REQUIRED']);
+
+  const { config: off } = loadConfig({ env: { PDF_PIPELINE_AUTH_REQUIRED: 'false' } });
+  assert.equal(off.auth.required, false);
+
+  // empty behaves like unset, consistent with every other env override
+  const { config: empty } = loadConfig({ env: { PDF_PIPELINE_AUTH_REQUIRED: '' } });
+  assert.equal(empty.auth.required, false);
+
+  for (const value of ['yes', '1', 'TRUE', ' true ']) {
+    assertConfigError(
+      () => loadConfig({ env: { PDF_PIPELINE_AUTH_REQUIRED: value } }),
+      'auth.required',
+    );
+  }
+});
+
 test('arrays replace instead of merging, scalars replace', (t) => {
   const dir = tempDir(t);
   const file = writeConfig(dir, 'user.json', {

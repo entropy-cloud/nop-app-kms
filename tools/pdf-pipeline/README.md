@@ -213,10 +213,11 @@ request writes one `http.request` access line to the log.
 Precedence, lowest to highest:
 
 1. built-in defaults (`config.default.json`)
-2. JSON config file (`--config <path>`)
+2. JSON config file (`--config <path>`, or `PDF_PIPELINE_CONFIG` when `--config` is absent)
 3. environment variables (`PDF_PIPELINE_HOST`, `PDF_PIPELINE_PORT`,
    `PDF_PIPELINE_DATA_ROOT`, `PDF_PIPELINE_INGEST_CLI`, `PDF_PIPELINE_WORKERS`,
-   `PDF_PIPELINE_LOG_LEVEL`, `PDF_PIPELINE_LOG_DIR`)
+   `PDF_PIPELINE_LOG_LEVEL`, `PDF_PIPELINE_LOG_DIR`, `PDF_PIPELINE_AUTH_REQUIRED`,
+   `PDF_PIPELINE_CONFIG`)
 4. CLI flags (`--host`, `--port`, `--data-root`, `--ingest-cli`, `--workers`,
    `--log-level`, `--log-dir`)
 
@@ -232,6 +233,15 @@ node tools/pdf-pipeline/server.mjs check-config
 `check-config` prints the resolved configuration on stdout and the auth
 resolution (`required=… tokens=…`) on stderr; it validates the token schema but,
 binding nothing, does not enforce the LAN bind rule.
+
+## Deployment
+
+`tools/pdf-pipeline/deploy/` holds the operator assets: `launchd.plist.tpl`,
+`systemd.service.tpl`, `env.example`, the zero-dependency `render.mjs` renderer
+(`node tools/pdf-pipeline/deploy/render.mjs --platform launchd|systemd --out <dir>`)
+and `run-pdf-pipeline.sh`, the wrapper that loads the env file and execs the
+service. The install, token-rotation, backup, upgrade and troubleshooting
+runbook is `docs/guides/pdf-pipeline-operations.md`.
 
 ## Owner doc
 

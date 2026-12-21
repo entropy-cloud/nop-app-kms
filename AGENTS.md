@@ -30,6 +30,7 @@ Classify the task before acting; then read the matching guide/owner doc first:
 | run roadmap execution in explicit fast/parallel mode | `docs/guides/parallel-roadmap-execution.md` + `docs/guides/roadmap-goal-execution.md` |
 | write/execute/review/close a plan | `docs/guides/plan-authoring-and-execution.md` |
 | run any audit or review | `docs/guides/audit-execution.md` + `docs/skills/README.md` |
+| deploy or operate the PDF pipeline service | `docs/guides/pdf-pipeline-operations.md` |
 | hand off a non-trivial change | `docs/guides/change-handoff-checklist.md` |
 | clarify a fuzzy requirement | `.agents/skills/nop-grillme/SKILL.md` |
 | commit, rebase, search history | `.agents/skills/nop-git/SKILL.md` |

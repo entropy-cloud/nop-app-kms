@@ -34,6 +34,7 @@ This `docs/` tree is the durable memory and routing surface for `nop-app-kms`.
 | Classify derived knowledge / define a report envelope | `docs/design/knowledge-surface-epistemics.md` |
 | Understand the current technical baseline | `docs/architecture/system-baseline.md`, `module-boundaries.md` |
 | Understand or operate the PDF pipeline REST service | `docs/architecture/pdf-pipeline-service.md` → `docs/roadmaps/pdf-pipeline-service-roadmap.md` |
+| Deploy or operate the PDF pipeline service (install, tokens, logs, backup, upgrade, troubleshooting) | `docs/guides/pdf-pipeline-operations.md` |
 | Route a task before coding | `AGENTS.md` Task Routing → `docs/skills/README.md` + the owner doc |
 | Start or review a non-trivial implementation | `docs/guides/plan-authoring-and-execution.md` + the active plan |
 | Review audit workflows | `docs/guides/audit-execution.md` + the relevant prompt in `docs/skills/common/` |

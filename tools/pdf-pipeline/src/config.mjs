@@ -61,6 +61,7 @@ const ENV_OVERRIDES = Object.freeze([
   ['PDF_PIPELINE_WORKERS', ['workers', 'concurrency'], 'number'],
   ['PDF_PIPELINE_LOG_LEVEL', ['log', 'level'], 'string'],
   ['PDF_PIPELINE_LOG_DIR', ['log', 'dir'], 'string'],
+  ['PDF_PIPELINE_AUTH_REQUIRED', ['auth', 'required'], 'boolean'],
 ]);
 
 // [CLI flag without dashes, dotted config path, value kind]
@@ -154,12 +155,24 @@ function isApplied(value) {
   return value !== undefined && value !== null && value !== '';
 }
 
+// An empty value is not applied (so an empty variable behaves like an unset one);
+// a non-empty value must be exactly `true` or `false`.
+function parseBooleanEnv(key, field, raw) {
+  if (raw === 'true') return true;
+  if (raw === 'false') return false;
+  throw new ConfigError(field, `${key} must be true or false, got ${JSON.stringify(raw)}`);
+}
+
 export function loadConfig({ configPath = null, env = process.env, argv = {} } = {}) {
   const sources = ['defaults'];
   let config = readJsonFile(DEFAULT_CONFIG_PATH);
 
-  if (configPath !== null && configPath !== undefined) {
-    const absolute = resolveRepoPath(String(configPath));
+  // PDF_PIPELINE_CONFIG is the config-file path channel for deployments that
+  // cannot pass flags (launchd's ProgramArguments, systemd's ExecStart); an
+  // explicit --config wins over it.
+  const selectedConfigPath = isApplied(configPath) ? configPath : env?.PDF_PIPELINE_CONFIG;
+  if (isApplied(selectedConfigPath)) {
+    const absolute = resolveRepoPath(String(selectedConfigPath));
     config = mergeDeep(config, readJsonFile(absolute));
     sources.push(`file:${absolute}`);
   }
@@ -167,7 +180,10 @@ export function loadConfig({ configPath = null, env = process.env, argv = {} } =
   for (const [key, target, kind] of ENV_OVERRIDES) {
     const raw = env?.[key];
     if (!isApplied(raw)) continue;
-    setPath(config, target, kind === 'number' ? Number(raw) : String(raw));
+    let value = String(raw);
+    if (kind === 'number') value = Number(raw);
+    if (kind === 'boolean') value = parseBooleanEnv(key, target.join('.'), raw);
+    setPath(config, target, value);
     sources.push(`env:${key}`);
   }
 
