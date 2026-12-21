@@ -168,3 +168,4 @@ app.erp.sal.dao.entity.ErpSalInvoice: copyFromDelivery
   4. **PRJ Timesheet**：未发现直接写 `REJECTED`；不可达来自 SM 缺边而非直接写入。
 - **下一步**：优先修 erp 侧提取器（把 `transitions()` 声明的边并入生成模型）或人工补 fsm 边后重跑校验；再逐案把 Java 写入改为 SM 调用（无守卫的算法写保留并显式登记）。
 - **进展（本轮）**：已在 erp 上游补 APS `DRAFT→PLANNED` 声明边（`nop-app-erp` `5c92a9226`）：该模型 P1 不可达状态 **5 → 1**（只剩 `ON_HOLD`）。`ON_HOLD` 无任何入边、也不在 `ErpApsOperationOrderStateMachine.transitions()` 中，属死枚举状态，登记待清理。按 (model, check) 计的 failset 不变（P1 仍因 ON_HOLD 失败），所以基线文件无需移动。
+- **B2B EdiDoc 归因（本轮实测）**：模型 `initial=TO_SEND`；SM 的 `transitions()` 声明了 `markError(TO_SEND|SENT|RECEIVED→ERROR)` 与 `retry(ERROR→TO_SEND / ERROR→RECEIVED)`，但 D 驱动的生成模型里 ERROR 只有 `cancel→CANCELLED`，因此 ERROR 无入边、`RECEIVED`/`ARCHIVED` 不可达。手工补边可行但脆弱（transition 是自闭合标签），持久修复应改 erp 提取器：把 `transitions()` 声明边并入生成模型（并标记来源）。已撤回本轮的手工编辑，工作树保持干净。
