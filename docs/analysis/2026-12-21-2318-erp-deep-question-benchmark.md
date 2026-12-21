@@ -248,3 +248,10 @@
 上一条 Q4 的「42 个实体有持久化 status 列但 xmeta 未声明」是**计数伪影**：`O.fieldNames` 的值是 `module:FQ` 条目，同一实体被多个模块重声明时会重复出现（与 Q11 的 `entityToModule` 是同一类错误）。按 **distinct 实体** 重算：ORM `status` 90、xmeta `status` 90，差集 **0**；`approveStatus` 46/46、`docStatus` 51/51 亦一致。因此该「缺口」不存在，Q4 的结论应为「三对状态字段在 xmeta 与 ORM 上完全一致」。
 - 复算：`node -e "const M=require('./analyzed/erp-model/indexes.json'),O=require('./analyzed/erp-orm/indexes.json');const n=x=>x.slice(x.indexOf(':')+1);for(const f of ['status','approveStatus','docStatus'])console.log(f,new Set(M.metaFieldNames[f]).size,new Set(O.fieldNames[f].map(n)).size)"`
 - 一般规则（加入验收规则）：任何实体计数都必须先按 distinct FQ 归一，不得直接数 `fieldNames`/`entityToModule` 的条目。
+
+### Q5 细分：1959 = 1895 meta 来源 + 64 仅 view
+
+- 1895 条是 **xmeta prop 在 ORM 无同名列**；xmeta 常含派生/展示属性（合计、名称、计算值），因此不能一律判为缺口，需要 prop 的持久化标记才能逐条裁决（后续）。
+- 64 条只在 view 出现：UI 计算字段，符合预期。
+- 351 个实体至少有一条 meta 缺口；top：`ErpFinBudgetLine` 22、`ErpFinVoucherLine` 21、`ErpAstMovement` 19、`ErpInvStockLedger` 18、`ErpFinGlBalance` 17、`ErpAstAsset` 15。
+- 复算：`node -e "const M=require('./analyzed/erp-model/indexes.json'),O=require('./analyzed/erp-orm/indexes.json');const per={};for(const f of new Set([...Object.keys(M.metaFieldNames),...Object.keys(M.viewFieldNames)])){const orm=new Set((O.fieldNames[f]||[]).map(x=>x.slice(x.indexOf(':')+1)));for(const e of M.metaFieldNames[f]||[])if(!orm.has(e))(per[e]=per[e]||[]).push('meta:'+f)}console.log(Object.keys(per).length,Object.values(per).flat().length)"`
