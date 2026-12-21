@@ -24,7 +24,7 @@
 
 import { readFile, writeFile } from 'fs/promises';
 import { realpathSync } from 'node:fs';
-import { pathToFileURL } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { parseExpression, parseProgram, walk } from './xlang-expr-parser.mjs';
 import { exhaustiveGraphChecks } from './graph-proofs.mjs';
 import { parseXmlLoose } from './xml-loose.mjs';
@@ -32,6 +32,7 @@ import { loadXdsl } from './xdsl-loader.mjs';
 import { buildReport, renderReport } from './fsm-lib/report.mjs';
 import { normalizeModel } from './fsm-lib/semantics.mjs';
 import { extendedChecks } from './fsm-lib/evaluator.mjs';
+import { assertCovered, defineLedger } from './freedom-ledger.mjs';
 import {
   buildKnowledgeReport, gateDecision, makeCheck, makeFact, mergeDerivedFacts, serializeReport,
 } from './knowledge-report.mjs';
@@ -412,6 +413,30 @@ function buildControlGraph(model, rootInitial) {
   return { states, initial, finals, edges };
 }
 
+// 自由度账本（owner doc §7）：模块相对路径解析，与 cwd 无关；只在 --report 路径加载。
+const FREEDOM_LEDGER_URL = new URL('./freedom-ledgers/fsm-check.json', import.meta.url);
+
+async function loadFreedomLedger() {
+  const ledgerPath = fileURLToPath(FREEDOM_LEDGER_URL);
+  let text;
+  try {
+    text = await readFile(FREEDOM_LEDGER_URL, 'utf8');
+  } catch {
+    throw new Error(`[fsm-check] 自由度账本缺失: ${ledgerPath}`);
+  }
+  let raw;
+  try {
+    raw = JSON.parse(text);
+  } catch (e) {
+    throw new Error(`[fsm-check] 自由度账本解析失败: ${e.message}`);
+  }
+  try {
+    return defineLedger(raw);
+  } catch (e) {
+    throw new Error(`[fsm-check] 自由度账本声明非法: ${e.message}`);
+  }
+}
+
 // ---------------- CLI ----------------
 // 主入口判定：argv[1] 经 realpath 后比较，符号链接/相对路径调用行为一致
 const __is_main = (() => {
@@ -504,27 +529,7 @@ if (__is_main) {
     v1Models.push({ model: modelFile, checks, warns, stats, findings });
     totalFailed += report.summary.fail;
   }
-  // 总是构建 v1 报告：退出码只由 gateDecision 决定（精确门：非空 checks 中 proved ∧ exact 的 FAIL）。
-  // 投影失败不得裸崩：文本先完整输出，再 stderr + exit 2（工具错误）。
-  let knowledge = null;
-  let decision = null;
-  let projectionError = null;
-  try {
-    knowledge = toKnowledgeReport({ domain: 'fsm-check', models: v1Models });
-    decision = gateDecision(knowledge);
-  } catch (e) {
-    projectionError = e;
-  }
-  // --report：v1 通道，静默写出；缺省 approx 的派生事实在序列化前并入（§4.2、§5）
-  if (reportPath && !projectionError) {
-    try {
-      const merged = mergeDerivedFacts(knowledge, decision.missingApprox);
-      await writeFile(reportPath, serializeReport(merged), 'utf8');
-    } catch (e) {
-      console.error(`[fsm-check] 报告写出失败: ${e.message}`);
-      process.exit(2);
-    }
-  }
+  // (1) legacy 文本先打印（不含门禁阻塞计数）：投影或账本失败时文本也不丢。
   for (const { report, warns } of modelReports) {
     console.log(renderReport(report, {
       totalLine: false,
@@ -539,10 +544,44 @@ if (__is_main) {
   const zeroModels = modelReports.length === 0;
   if (zeroModels) console.error('\n[fsm-check] 被检模型数为 0 —— 判定对象为空，按失败退出');
   console.log(`\n总计失败项: ${totalFailed + loadFailures}`);
-  if (projectionError) {
-    console.error(`[fsm-check] knowledge-report 投影失败: ${projectionError.message}`);
+
+  // (2) 构建 v1 报告与门禁；--report 时先加载账本，并对最终报告（含 missing-approx）
+  //     做覆盖完备性检查。退出码只由 gateDecision 决定（精确门）。
+  // (3) 任何失败都到这里：文本已打印，诊断走 stderr，exit 2（不写文件）。
+  let decision = null;
+  let finalReport = null;
+  try {
+    const ledger = reportPath ? await loadFreedomLedger() : null;
+    const knowledge = toKnowledgeReport({ domain: 'fsm-check', models: v1Models });
+    decision = gateDecision(knowledge);
+    finalReport = mergeDerivedFacts(knowledge, decision.missingApprox);
+    if (ledger) {
+      try {
+        assertCovered(ledger, finalReport);
+      } catch (e) {
+        throw new Error(`[fsm-check] 自由度覆盖检查失败: ${e.message}`);
+      }
+    }
+  } catch (e) {
+    console.error(e.message.startsWith('[fsm-check]')
+      ? e.message
+      : `[fsm-check] knowledge-report 投影失败: ${e.message}`);
     process.exit(2);
   }
+
+  // (4) 门禁阻塞计数
   console.log(`门禁阻塞项: ${decision.blocking.length}`);
+
+  // (5) --report 成功才序列化写文件
+  if (reportPath) {
+    try {
+      await writeFile(reportPath, serializeReport(finalReport), 'utf8');
+    } catch (e) {
+      console.error(`[fsm-check] 报告写出失败: ${e.message}`);
+      process.exit(2);
+    }
+  }
+
+  // (6) 按门禁退出
   process.exit(decision.accepted ? 0 : 1);
 }

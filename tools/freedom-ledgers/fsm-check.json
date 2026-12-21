@@ -1,0 +1,209 @@
+{
+  "tool": "fsm-check",
+  "artifact": "knowledge-report-v1",
+  "ownerDoc": "docs/design/knowledge-surface-epistemics.md",
+  "pairKeys": {
+    "checks": ["subject", "id"],
+    "facts": ["subject", "kind"]
+  },
+  "dimensions": [
+    {
+      "id": "schema",
+      "group": "fixed",
+      "match": "/schema",
+      "rationale": "报告格式契约常量（§4.1）：改 schema 即换契约，必须改 owner doc。"
+    },
+    {
+      "id": "domain",
+      "group": "fixed",
+      "match": "/domain",
+      "rationale": "工具域标识（§4.1）：消费方按 domain 分派，改名是契约变化。"
+    },
+    {
+      "id": "summary",
+      "group": "fixed",
+      "match": "/summary",
+      "subtree": true,
+      "rationale": "summary 是派生恒等（§4.1：必须与重算一致）：任何子键变化都是契约级，整棵子树固定。"
+    },
+    {
+      "id": "checks-channel",
+      "group": "fixed",
+      "match": "/checks",
+      "rationale": "四通道必填（§4.1）：通道存在性固定，不允许消失。"
+    },
+    {
+      "id": "check-entry",
+      "group": "fixed",
+      "match": "/checks/*",
+      "rationale": "check 集合是 proved 判定契约：同输入下集合稳定，增删条目即契约变化（区别于随输入变化的数据面）。"
+    },
+    {
+      "id": "check-id",
+      "group": "fixed",
+      "match": "/checks/*/id",
+      "rationale": "check 语义 id 是工具登记的判定身份（§4.2/§4.3），改名等于改判定契约。"
+    },
+    {
+      "id": "check-subject",
+      "group": "fixed",
+      "match": "/checks/*/subject",
+      "rationale": "subject 是 id 的命名空间与被判定对象的身份（§4.2），变更是契约变化。"
+    },
+    {
+      "id": "check-verdict",
+      "group": "fixed",
+      "match": "/checks/*/verdict",
+      "rationale": "四态 verdict 是判定结论本身（§4.2），且决定门禁。"
+    },
+    {
+      "id": "check-epistemic",
+      "group": "fixed",
+      "match": "/checks/*/epistemic",
+      "rationale": "通道即类别（§4）：checks 只能是 proved，改类必须先改 owner doc。"
+    },
+    {
+      "id": "check-approx",
+      "group": "fixed",
+      "match": "/checks/*/approx",
+      "rationale": "approx 与门禁相关（§5）：under→exact 可让同一 FAIL 从 advisory 变 blocking，不能只被观察。"
+    },
+    {
+      "id": "check-polarity",
+      "group": "fixed",
+      "match": "/checks/*/polarity",
+      "rationale": "polarity 决定 witness 的语义（§2.1），是判定契约的一部分。"
+    },
+    {
+      "id": "check-scope",
+      "group": "fixed",
+      "match": "/checks/*/scope",
+      "rationale": "scope 登记类别适用的范围（§3），改 scope 等于改判定口径。"
+    },
+    {
+      "id": "check-assumptions",
+      "group": "fixed",
+      "match": "/checks/*/assumptions",
+      "subtree": true,
+      "rationale": "假定条目是 proved 的前提（§2.1）：前提增删改必须同步 owner doc；数组元素是字符串叶子，按子树覆盖。"
+    },
+    {
+      "id": "check-reason",
+      "group": "fixed",
+      "match": "/checks/*/reason",
+      "rationale": "NA/VACUOUS 的 reason 是 §6 登记的封闭分类 token（未登记即投影失败），不是自由文本。"
+    },
+    {
+      "id": "facts-channel",
+      "group": "fixed",
+      "match": "/facts",
+      "rationale": "四通道必填（§4.1）：通道存在性固定。"
+    },
+    {
+      "id": "fact-kind",
+      "group": "fixed",
+      "match": "/facts/*/kind",
+      "rationale": "kind 是事实身份字段（§4.3）并决定事实的语义类别，改 kind 是改事实契约。"
+    },
+    {
+      "id": "fact-subject",
+      "group": "fixed",
+      "match": "/facts/*/subject",
+      "rationale": "subject 是事实身份字段（§4.3），也是 carrier 归因的锚点。"
+    },
+    {
+      "id": "fact-epistemic",
+      "group": "fixed",
+      "match": "/facts/*/epistemic",
+      "rationale": "通道即类别（§4）：facts 只能是 measured，改类必须先改 owner doc。"
+    },
+    {
+      "id": "fact-reason",
+      "group": "fixed",
+      "match": "/facts/*/reason",
+      "rationale": "state: unprovable 的 reason 是 §6 登记的封闭分类 token，不是自由文本。"
+    },
+    {
+      "id": "signals-channel",
+      "group": "fixed",
+      "match": "/signals",
+      "rationale": "四通道必填（§4.1）：fsm-check 当前不产出 signals；若将来产出，覆盖检查会失败并迫使更新账本。"
+    },
+    {
+      "id": "judgments-channel",
+      "group": "fixed",
+      "match": "/judgments",
+      "rationale": "四通道必填（§4.1）：fsm-check 当前不产出 judgments；若将来产出，覆盖检查会失败并迫使更新账本。"
+    },
+    {
+      "id": "check-message",
+      "group": "free",
+      "match": "/checks/*/message",
+      "rationale": "自由文本（§7 free）：措辞不影响判定；存在性由 verdict/polarity 的 fixed 维度约束。"
+    },
+    {
+      "id": "check-witness",
+      "group": "free",
+      "match": "/checks/*/witness",
+      "rationale": "witness 是反例的自由文本描述（§2.1）：内容可变；是否允许出现由 verdict/polarity 的 fixed 维度约束。"
+    },
+    {
+      "id": "fact-entry",
+      "group": "watched",
+      "match": "/facts/*",
+      "carrier": "facts:*",
+      "rationale": "条目增删属数据面（随被检输入变化），必须在事实面可见而不是静默；不要求 owner-doc 修订。"
+    },
+    {
+      "id": "fact-id",
+      "group": "watched",
+      "match": "/facts/*/id",
+      "carrier": "facts:*",
+      "rationale": "内容身份随被测量内容变化（§4.3）：变化必须在事实面可见。"
+    },
+    {
+      "id": "fact-value",
+      "group": "watched",
+      "match": "/facts/*/value",
+      "carrier": "facts:*",
+      "subtree": true,
+      "rationale": "测量值随知识改进变化（§2.2：永远计算、永远输出、永不阻塞），必须可见但不冻结；value 是任意 JSON，按子树覆盖。"
+    },
+    {
+      "id": "fact-state",
+      "group": "watched",
+      "match": "/facts/*/state",
+      "carrier": "facts:*",
+      "rationale": "present/absent/unprovable 是测量状态（§2.2），变化必须可见。"
+    },
+    {
+      "id": "fact-unit",
+      "group": "watched",
+      "match": "/facts/*/unit",
+      "carrier": "facts:*",
+      "rationale": "单位是测量的可选属性（§4.2），变化必须可见。"
+    },
+    {
+      "id": "fact-scope",
+      "group": "watched",
+      "match": "/facts/*/scope",
+      "carrier": "facts:*",
+      "rationale": "scope 是测量范围的标注（§4.2），变化必须可见。"
+    },
+    {
+      "id": "fact-provenance",
+      "group": "watched",
+      "match": "/facts/*/provenance",
+      "carrier": "facts:*",
+      "rationale": "provenance 记录测量来源（§4.2），变化必须可见。"
+    },
+    {
+      "id": "fact-derived-from",
+      "group": "watched",
+      "match": "/facts/*/derivedFrom",
+      "carrier": "facts:*",
+      "subtree": true,
+      "rationale": "派生来源是集合型身份字段（§4.3），变化必须可见；空数组是叶子、元素是字符串，按子树覆盖。"
+    }
+  ]
+}

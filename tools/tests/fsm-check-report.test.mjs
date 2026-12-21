@@ -9,17 +9,33 @@
 //   (d) 两次构建 fact id 相同（内容身份确定性）
 //   (e) 文本渲染（legacy renderReport）输出不变
 //   另：装载失败 → proved load-failure check（审计 F1.10）
+//   另（WI5）：真实多模型报告通过自由度账本覆盖检查；注入未声明键抛错；
+//              --report 的账本失败路径 exit 2 且文本保留、不写文件；无 --report 不读账本。
 //
 // 用法: node --test tools/tests/fsm-check-report.test.mjs
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import {
+  copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync,
+} from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { verifyModel, toKnowledgeReport } from '../fsm-check.mjs';
 import { buildReport, renderReport } from '../fsm-lib/report.mjs';
-import { validateKnowledgeReport, serializeReport } from '../knowledge-report.mjs';
+import {
+  gateDecision, mergeDerivedFacts, serializeReport, validateKnowledgeReport,
+} from '../knowledge-report.mjs';
+import { assertCovered, defineLedger } from '../freedom-ledger.mjs';
 
 const MODEL = 'm.fsm.xml';
 const scopeRequired = (entry, channel) => channel === 'checks' || entry.kind === 'unprovable-check';
+const TOOLS_DIR = fileURLToPath(new URL('..', import.meta.url));
+const FSM_LEDGER_PATH = path.join(TOOLS_DIR, 'freedom-ledgers', 'fsm-check.json');
+const FSM_CHECK_CLI = path.join(TOOLS_DIR, 'fsm-check.mjs');
+const fsmLedger = () => defineLedger(JSON.parse(readFileSync(FSM_LEDGER_PATH, 'utf8')));
 
 function normalData() {
   return {
@@ -173,4 +189,150 @@ test('装载失败投影为 proved load-failure check（审计 F1.10），不产
   assert.deepEqual(c.assumptions, ['文件内容即证据；xdef 与解析器版本固定']);
   assert.equal(c.message, '解析失败: unexpected token');
   assert.equal(report.facts.length, 0);
+});
+
+// ---------------- WI5：自由度账本接入 ----------------
+
+test('WI5 覆盖：真实多模型最终报告（含 missing-approx 派生事实）通过 assertCovered', () => {
+  const v1 = verifyModel(normalData(), 'a.fsm.xml');
+  const v2 = verifyModel(noTransitionData(), 'b.fsm.xml');
+  // 去掉一个 PASS check 的 approx：gateDecision 会派生 missing-approx fact，覆盖检查必须看最终对象。
+  const checks = v1.checks.map((c) => (c.id === 'C0 initial 指向已声明状态' ? { ...c, approx: undefined } : c));
+  const knowledge = toKnowledgeReport({
+    domain: 'fsm-check',
+    models: [
+      { model: 'a.fsm.xml', checks, warns: v1.warns, stats: v1.stats, findings: v1.findings },
+      { model: 'b.fsm.xml', checks: v2.checks, warns: v2.warns, stats: v2.stats, findings: v2.findings },
+    ],
+  });
+  const decision = gateDecision(knowledge);
+  assert.ok(decision.missingApprox.length > 0, '应派生 missing-approx 事实');
+  const finalReport = mergeDerivedFacts(knowledge, decision.missingApprox);
+  assert.doesNotThrow(() => assertCovered(fsmLedger(), finalReport));
+});
+
+test('WI5 覆盖：注入未声明键（顶层/check/fact）→ assertCovered 抛错', () => {
+  const { report } = project(normalData());
+  const ledger = fsmLedger();
+  const badTop = structuredClone(report);
+  badTop.unknown = 1;
+  assert.throws(() => assertCovered(ledger, badTop), /uncovered pointer: \/unknown/);
+  const badCheck = structuredClone(report);
+  badCheck.checks[0].unknownField = 'x';
+  assert.throws(() => assertCovered(ledger, badCheck), /uncovered pointer: \/checks\/0\/unknownField/);
+  const badFact = structuredClone(report);
+  badFact.facts[0].unknownField = 'x';
+  assert.throws(() => assertCovered(ledger, badFact), /uncovered pointer: \/facts\/0\/unknownField/);
+});
+
+const XDEF_TEXT = `<state-machine>
+  <stateValueType>string</stateValueType>
+  <initial>string</initial>
+  <state xdef:unique-attr="id">
+    <id>string</id>
+    <final>boolean</final>
+    <transition xdef:unique-attr="id">
+      <id>string</id>
+      <event>string</event>
+      <target>string</target>
+      <when>xpl-predicate</when>
+    </transition>
+  </state>
+</state-machine>
+`;
+
+const MODEL_TEXT = `<state-machine>
+  <stateValueType>string</stateValueType>
+  <initial>A</initial>
+  <state id="A">
+    <final>false</final>
+    <transition id="t1">
+      <event>go</event>
+      <target>B</target>
+      <when>ctx.flag</when>
+    </transition>
+  </state>
+  <state id="B">
+    <final>true</final>
+  </state>
+</state-machine>
+`;
+
+// 隔离副本：账本路径是模块相对解析，测试只能在副本上篡改，不能碰真实声明。
+function makeCliRepo(t) {
+  const dir = mkdtempSync(path.join(tmpdir(), 'fsm-check-report-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const tools = path.join(dir, 'tools');
+  mkdirSync(path.join(tools, 'fsm-lib'), { recursive: true });
+  mkdirSync(path.join(tools, 'freedom-ledgers'), { recursive: true });
+  for (const file of ['fsm-check.mjs', 'knowledge-report.mjs', 'freedom-ledger.mjs', 'graph-proofs.mjs',
+    'xlang-expr-parser.mjs', 'xml-loose.mjs', 'xdsl-loader.mjs']) {
+    copyFileSync(path.join(TOOLS_DIR, file), path.join(tools, file));
+  }
+  for (const file of readdirSync(path.join(TOOLS_DIR, 'fsm-lib'))) {
+    copyFileSync(path.join(TOOLS_DIR, 'fsm-lib', file), path.join(tools, 'fsm-lib', file));
+  }
+  const ledgerPath = path.join(tools, 'freedom-ledgers', 'fsm-check.json');
+  copyFileSync(FSM_LEDGER_PATH, ledgerPath);
+  const xdef = path.join(dir, 'state-machine.xdef');
+  const model = path.join(dir, 'm.fsm.xml');
+  writeFileSync(xdef, XDEF_TEXT, 'utf8');
+  writeFileSync(model, MODEL_TEXT, 'utf8');
+  return { dir, ledgerPath, xdef, model };
+}
+
+function runFsm(repo, args) {
+  return spawnSync(
+    process.execPath,
+    [path.join(repo.dir, 'tools', 'fsm-check.mjs'), ...args, repo.xdef, repo.model],
+    { encoding: 'utf8', cwd: repo.dir },
+  );
+}
+
+test('WI5 CLI：--report 写出最终报告并通过账本覆盖检查', (t) => {
+  const repo = makeCliRepo(t);
+  const out = path.join(repo.dir, 'report.json');
+  const r = runFsm(repo, ['--report', out]);
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(r.stdout, /门禁阻塞项: 0/);
+  assert.ok(existsSync(out));
+  assert.doesNotThrow(() => assertCovered(fsmLedger(), JSON.parse(readFileSync(out, 'utf8'))));
+});
+
+test('WI5 CLI：账本漏声明 → exit 2、文本保留、不写文件', (t) => {
+  const repo = makeCliRepo(t);
+  const raw = JSON.parse(readFileSync(repo.ledgerPath, 'utf8'));
+  raw.dimensions = raw.dimensions.filter((d) => d.match !== '/checks/*/message');
+  writeFileSync(repo.ledgerPath, `${JSON.stringify(raw, null, 2)}\n`, 'utf8');
+  const out = path.join(repo.dir, 'report.json');
+  const r = runFsm(repo, ['--report', out]);
+  assert.equal(r.status, 2);
+  assert.match(r.stdout, /PASS/);
+  assert.match(r.stderr, /\[fsm-check\] 自由度覆盖检查失败: uncovered pointer: \/checks\/\d+\/message/);
+  assert.equal(existsSync(out), false);
+});
+
+test('WI5 CLI：账本 JSON 非法 → exit 2、文本保留、不写文件', (t) => {
+  const repo = makeCliRepo(t);
+  writeFileSync(repo.ledgerPath, '{', 'utf8');
+  const out = path.join(repo.dir, 'report.json');
+  const r = runFsm(repo, ['--report', out]);
+  assert.equal(r.status, 2);
+  assert.match(r.stdout, /PASS/);
+  assert.match(r.stderr, /\[fsm-check\] 自由度账本解析失败:/);
+  assert.equal(existsSync(out), false);
+});
+
+test('WI5 CLI：账本缺失 → --report 时 exit 2；无 --report 不读账本、行为不变', (t) => {
+  const repo = makeCliRepo(t);
+  rmSync(repo.ledgerPath);
+  const out = path.join(repo.dir, 'report.json');
+  const withReport = runFsm(repo, ['--report', out]);
+  assert.equal(withReport.status, 2);
+  assert.match(withReport.stdout, /PASS/);
+  assert.match(withReport.stderr, /\[fsm-check\] 自由度账本缺失: .*fsm-check\.json/);
+  assert.equal(existsSync(out), false);
+  const withoutReport = runFsm(repo, []);
+  assert.equal(withoutReport.status, 0, withoutReport.stderr);
+  assert.match(withoutReport.stdout, /门禁阻塞项: 0/);
 });
