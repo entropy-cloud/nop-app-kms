@@ -242,3 +242,9 @@
 - 1208 条 ORM 关系按真实归属分类：两端均单模块（strict）**465** 条，全部是同模块内部边；至少一端多模块（ambiguous）**743** 条；strict **跨模块边 0** 条。
 - 结论：先前「`sales` 524 条入边是核心汇聚域」完全由共享 master-data 实体的归属伪影造成。按真实所有权，**ORM 层不存在无歧义的跨模块外键关系**；所有跨模块链接都经共享实体（组织/往来单位/物料/币种等）中介或属归属歧义。这是业务结构上的重要结论，也是 WI10 收敛前必须固定的口径。
 - 复算：`node -e "const O=require('./analyzed/erp-orm/indexes.json');const ems=O.entityModules;let strict=0,amb=0,cross=0;for(const r of O.relations){const A=ems[r.from]||[],B=ems[r.to]||[];if(A.length===1&&B.length===1){strict++;if(A[0]!==B[0])cross++}else amb++}console.log(strict,amb,cross,Object.values(ems).filter(v=>v.length>1).length)"`
+
+### Q4 的修正（计数口径）
+
+上一条 Q4 的「42 个实体有持久化 status 列但 xmeta 未声明」是**计数伪影**：`O.fieldNames` 的值是 `module:FQ` 条目，同一实体被多个模块重声明时会重复出现（与 Q11 的 `entityToModule` 是同一类错误）。按 **distinct 实体** 重算：ORM `status` 90、xmeta `status` 90，差集 **0**；`approveStatus` 46/46、`docStatus` 51/51 亦一致。因此该「缺口」不存在，Q4 的结论应为「三对状态字段在 xmeta 与 ORM 上完全一致」。
+- 复算：`node -e "const M=require('./analyzed/erp-model/indexes.json'),O=require('./analyzed/erp-orm/indexes.json');const n=x=>x.slice(x.indexOf(':')+1);for(const f of ['status','approveStatus','docStatus'])console.log(f,new Set(M.metaFieldNames[f]).size,new Set(O.fieldNames[f].map(n)).size)"`
+- 一般规则（加入验收规则）：任何实体计数都必须先按 distinct FQ 归一，不得直接数 `fieldNames`/`entityToModule` 的条目。
