@@ -40,3 +40,9 @@ prefer the Edit tool).
   was computed at; `git status` shows only declared paths; scenarios artifact restored.
 - Substitutions into receipt lines use targeted per-line edits (Edit tool), never
   global sed over the file.
+
+Recurrences in the nop-platform-proof-completion roadmap (14 plans, same three classes plus two new mechanical variants — bake these into the same checklist):
+
+4. **Section headings must stay bare.** Executor-added suffixes on `## Verification（…）` and an illegal `## Phase 0` name both broke `consumer-ledger.mjs` section matching — receipt lines in a renamed section silently stop counting. Keep ledger headings exactly `## Verification` / `## Phase <n>`.
+5. **The `- Executor:` line is a strict single-token line.** Trailing annotations (dates, HEAD notes, caveats) turn `executor` into null and block delivery; put them on a following prose line. (Recurred 3×.)
+6. **Claimed revisions must be diff-checked before reporting.** Two review rounds in a row the coordinator "adopted" suggested edits that were not in the file (wrong replace target, double bullet introduced). Self-verify `grep` the diff after every claimed revision batch, before messaging the reviewer.
