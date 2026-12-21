@@ -131,6 +131,41 @@ single writer, `jobs/<jobId>/job.json` is the durable record, and `tmp/` holds
 in-flight uploads. Tests use temp roots and port 0; never point them at the real
 data root.
 
+## Authentication and limits
+
+The default loopback bind runs without auth. A LAN bind requires it:
+
+```bash
+# tokens live only in the environment; config.auth.tokens references the names
+export PDF_PIPELINE_TOKEN='<long random value>'
+# during rotation the previous token is accepted too
+export PDF_PIPELINE_TOKEN_PREVIOUS='<old value>'
+
+node tools/pdf-pipeline/server.mjs serve --host 0.0.0.0 --config lan.json
+```
+
+with `lan.json`:
+
+```json
+{ "auth": { "required": true } }
+```
+
+A non-loopback bind exits 2 when `auth.required` is not true or no token
+resolves. Clients send `Authorization: Bearer <token>` or `X-Api-Key: <token>`;
+401 carries `WWW-Authenticate: Bearer realm="pdf-pipeline"`, 403 means the token
+lacks the route's scope. `config.auth.tokens` entries are `{id, tokenEnv,
+scopes}`; `tokenEnv` is `PDF_PIPELINE_TOKEN` or `PDF_PIPELINE_TOKEN_PREVIOUS`,
+scopes come from `jobs:read`, `jobs:write`, `queue:admin`. Tokens are compared
+as SHA-256 digests in constant time and are redacted from logs.
+
+Admission knobs live in `config.default.json` under `limits`: `maxUploadBytes`,
+`uploadRatePerMinute` (30) and `uploadBurst` (10) for the per-client upload
+bucket, `minFreeBytes` for the free-disk floor, `maxQueueDepth` for active jobs
+(create and retry). Refusals are `429 rate-limited` (with `Retry-After`), `507
+disk-full` and `503 queue-full`; a refused upload leaves no job and no temp
+file. `GET /metrics` (scope `jobs:read`) returns the JSON snapshot, and every
+request writes one `http.request` access line to the log.
+
 ## Configuration
 
 Precedence, lowest to highest:
@@ -151,6 +186,10 @@ is the retention sweep interval.
 ```bash
 node tools/pdf-pipeline/server.mjs check-config
 ```
+
+`check-config` prints the resolved configuration on stdout and the auth
+resolution (`required=… tokens=…`) on stderr; it validates the token schema but,
+binding nothing, does not enforce the LAN bind rule.
 
 ## Owner doc
 

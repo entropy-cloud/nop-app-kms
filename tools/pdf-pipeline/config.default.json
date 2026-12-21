@@ -15,7 +15,9 @@
     "retentionMs": 604800000,
     "retentionSweepMs": 3600000,
     "minFreeBytes": 1073741824,
-    "maxAttempts": 3
+    "maxAttempts": 3,
+    "uploadRatePerMinute": 30,
+    "uploadBurst": 10
   },
   "pipeline": {
     "ingestCli": "tools/ingest-pipeline/cli.mjs",
@@ -43,6 +45,18 @@
     "dir": null
   },
   "auth": {
-    "required": false
+    "required": false,
+    "tokens": [
+      {
+        "id": "operator",
+        "tokenEnv": "PDF_PIPELINE_TOKEN",
+        "scopes": ["jobs:read", "jobs:write", "queue:admin"]
+      },
+      {
+        "id": "operator-previous",
+        "tokenEnv": "PDF_PIPELINE_TOKEN_PREVIOUS",
+        "scopes": ["jobs:read", "jobs:write", "queue:admin"]
+      }
+    ]
   }
 }

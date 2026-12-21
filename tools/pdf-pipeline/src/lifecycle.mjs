@@ -7,15 +7,17 @@ import { createServer } from 'node:http';
 
 import { createRequestHandler } from './router.mjs';
 
-export async function startServer({ config, log = () => {}, now = Date.now, routes }) {
+export async function startServer({
+  config,
+  log = () => {},
+  now = Date.now,
+  routes,
+  authenticate,
+  metrics = null,
+}) {
   if (!Array.isArray(routes)) throw new TypeError('startServer requires a routes array');
 
-  const routerLog =
-    typeof log === 'function'
-      ? log
-      : (message, details) => log?.error?.({ event: 'request.error', message, ...details });
-
-  const handler = createRequestHandler({ routes, log: routerLog, now });
+  const handler = createRequestHandler({ routes, logger: log, now, authenticate, metrics });
   const server = createServer(handler);
 
   const sockets = new Set();

@@ -28,18 +28,21 @@ export const ERROR_STATUS = Object.freeze({
 
 export const ERROR_CODES = Object.freeze(Object.keys(ERROR_STATUS));
 
+// `headers` is the one channel for response headers that belong to an error
+// (WWW-Authenticate on 401, Retry-After on 429). No route sets them ad hoc.
 export class HttpError extends Error {
-  constructor(code, message, details) {
+  constructor(code, message, details, headers) {
     super(message);
     this.name = 'HttpError';
     this.code = code;
     this.status = ERROR_STATUS[code] ?? 500;
     if (details !== undefined) this.details = details;
+    if (headers !== undefined && headers !== null) this.headers = headers;
   }
 }
 
-export function errorFor(code, message, details) {
-  return new HttpError(code, message, details);
+export function errorFor(code, message, details, headers) {
+  return new HttpError(code, message, details, headers);
 }
 
 export function isKnownCode(code) {

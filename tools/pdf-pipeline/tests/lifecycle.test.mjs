@@ -28,10 +28,11 @@ function fixture(t) {
   return { root, dataRoot, stubCli, configFile };
 }
 
-function spawnServe(args) {
+function spawnServe(args, { env } = {}) {
   const child = spawn(process.execPath, [SERVER, 'serve', ...args], {
     cwd: PACKAGE_ROOT,
     stdio: ['ignore', 'pipe', 'pipe'],
+    ...(env ? { env } : {}),
   });
 
   const lines = [];
@@ -344,4 +345,97 @@ test('a second server on the same data root exits 2 without starting', async (t)
 
   first.child.kill('SIGTERM');
   assert.equal((await first.exited).code, 0);
+});
+
+// The token variables are cleared unless a case sets them: a developer shell
+// with a token must not change the bind-rule outcome.
+function childEnv(tokens = {}) {
+  const env = { ...process.env };
+  delete env.PDF_PIPELINE_TOKEN;
+  delete env.PDF_PIPELINE_TOKEN_PREVIOUS;
+  return { ...env, ...tokens };
+}
+
+test('a non-loopback bind without a resolved token refuses to start', { timeout: 20000 }, async (t) => {
+  const f = fixture(t);
+  const proc = spawnServe(
+    [
+      '--host',
+      '0.0.0.0',
+      '--port',
+      '0',
+      '--data-root',
+      f.dataRoot,
+      '--ingest-cli',
+      f.stubCli,
+      '--config',
+      f.configFile,
+    ],
+    { env: childEnv() },
+  );
+  const { code } = await proc.exited;
+  assert.equal(code, 2);
+  assert.ok(
+    proc.lines.some((line) => line.includes('auth.required')),
+    `the refusal names auth.required; stderr:\n${proc.lines.join('\n')}`,
+  );
+  assert.equal(hasStarted(proc.lines), false);
+});
+
+test('a loopback bind runs without any token', { timeout: 20000 }, async (t) => {
+  const f = fixture(t);
+  const proc = spawnServe(
+    [
+      '--port',
+      '0',
+      '--data-root',
+      f.dataRoot,
+      '--ingest-cli',
+      f.stubCli,
+      '--config',
+      f.configFile,
+    ],
+    { env: childEnv() },
+  );
+  t.after(() => {
+    if (proc.child.exitCode === null) proc.child.kill('SIGKILL');
+  });
+  const info = await proc.started;
+  assert.ok(info.port > 0);
+  // One request proves the server is really serving before the stop; it also
+  // closes the tiny window between `server.started` and the signal handlers.
+  assert.equal((await fetch(`http://127.0.0.1:${info.port}/health`)).status, 200);
+  proc.child.kill('SIGTERM');
+  assert.equal((await proc.exited).code, 0);
+});
+
+test('a non-loopback bind with auth.required and a resolved token starts and stops', { timeout: 20000 }, async (t) => {
+  const f = fixture(t);
+  const lanConfig = path.join(f.root, 'lan.json');
+  writeFileSync(
+    lanConfig,
+    JSON.stringify({ auth: { required: true }, limits: { minFreeBytes: 1 } }),
+  );
+  const proc = spawnServe(
+    [
+      '--host',
+      '0.0.0.0',
+      '--port',
+      '0',
+      '--data-root',
+      f.dataRoot,
+      '--ingest-cli',
+      f.stubCli,
+      '--config',
+      lanConfig,
+    ],
+    { env: childEnv({ PDF_PIPELINE_TOKEN: 'tok' }) },
+  );
+  t.after(() => {
+    if (proc.child.exitCode === null) proc.child.kill('SIGKILL');
+  });
+  const info = await proc.started;
+  assert.equal((await fetch(`http://127.0.0.1:${info.port}/health`)).status, 200);
+  proc.child.kill('SIGTERM');
+  assert.equal((await proc.exited).code, 0);
 });

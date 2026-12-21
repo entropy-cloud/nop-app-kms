@@ -7,6 +7,8 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { AUTH_SCOPES } from './contract.mjs';
+
 const SRC_DIR = path.dirname(fileURLToPath(import.meta.url));
 
 export const PACKAGE_ROOT = path.resolve(SRC_DIR, '..');
@@ -35,7 +37,19 @@ export const LIMIT_KEYS = Object.freeze([
   'retentionSweepMs',
   'minFreeBytes',
   'maxAttempts',
+  'uploadRatePerMinute',
+  'uploadBurst',
 ]);
+
+// The only token environment names the service reads. The worker strips exactly
+// these from the ingest child environment, so restricting the token model to
+// them keeps that promise complete.
+export const TOKEN_ENV_NAMES = Object.freeze([
+  'PDF_PIPELINE_TOKEN',
+  'PDF_PIPELINE_TOKEN_PREVIOUS',
+]);
+
+const TOKEN_ENTRY_KEYS = Object.freeze(['id', 'tokenEnv', 'scopes']);
 
 // [env key, dotted config path, value kind]. The order is the order of the
 // `sources` tokens, not a precedence order: every env key is one layer above the file.
@@ -174,6 +188,62 @@ function requirePositiveInteger(value, field) {
   }
 }
 
+// The token model, validated wherever config is validated and again by
+// createAuthGate: an array of exactly {id, tokenEnv, scopes} entries with unique
+// ids and tokenEnv names, and scopes drawn from the closed vocabulary without
+// duplicates inside one entry.
+export function validateAuthTokens(tokens) {
+  if (!Array.isArray(tokens)) {
+    throw new ConfigError('auth.tokens', `auth.tokens must be an array, got ${JSON.stringify(tokens)}`);
+  }
+  const ids = new Set();
+  const envNames = new Set();
+  tokens.forEach((entry, index) => {
+    const field = `auth.tokens[${index}]`;
+    if (!isPlainObject(entry)) {
+      throw new ConfigError(field, `${field} must be an object`);
+    }
+    for (const key of Object.keys(entry)) {
+      if (!TOKEN_ENTRY_KEYS.includes(key)) {
+        throw new ConfigError(`${field}.${key}`, `${field} has an unknown key: ${key}`);
+      }
+    }
+    if (typeof entry.id !== 'string' || entry.id.trim() === '') {
+      throw new ConfigError(`${field}.id`, `${field}.id must be a non-empty string`);
+    }
+    if (ids.has(entry.id)) {
+      throw new ConfigError(`${field}.id`, `duplicate auth token id: ${entry.id}`);
+    }
+    ids.add(entry.id);
+    if (!TOKEN_ENV_NAMES.includes(entry.tokenEnv)) {
+      throw new ConfigError(
+        `${field}.tokenEnv`,
+        `${field}.tokenEnv must be one of ${TOKEN_ENV_NAMES.join(', ')}, got ${JSON.stringify(entry.tokenEnv)}`,
+      );
+    }
+    if (envNames.has(entry.tokenEnv)) {
+      throw new ConfigError(`${field}.tokenEnv`, `duplicate auth token tokenEnv: ${entry.tokenEnv}`);
+    }
+    envNames.add(entry.tokenEnv);
+    if (!Array.isArray(entry.scopes) || entry.scopes.length === 0) {
+      throw new ConfigError(`${field}.scopes`, `${field}.scopes must be a non-empty array`);
+    }
+    const seen = new Set();
+    for (const scope of entry.scopes) {
+      if (!AUTH_SCOPES.includes(scope)) {
+        throw new ConfigError(
+          `${field}.scopes`,
+          `unknown scope ${JSON.stringify(scope)}; expected one of ${AUTH_SCOPES.join(', ')}`,
+        );
+      }
+      if (seen.has(scope)) {
+        throw new ConfigError(`${field}.scopes`, `duplicate scope ${scope}`);
+      }
+      seen.add(scope);
+    }
+  });
+}
+
 export function validateConfig(config) {
   if (!isPlainObject(config)) throw new ConfigError('', 'config must be a JSON object');
 
@@ -253,4 +323,5 @@ export function validateConfig(config) {
   if (typeof auth?.required !== 'boolean') {
     throw new ConfigError('auth.required', 'auth.required must be a boolean');
   }
+  validateAuthTokens(auth?.tokens ?? []);
 }

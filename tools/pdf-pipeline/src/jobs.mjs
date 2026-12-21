@@ -28,6 +28,7 @@ import {
   InvalidCursorError,
   JobConflictError,
   JobNotFoundError,
+  QueueFullError,
   RetryExhaustedError,
 } from './store.mjs';
 import { receivePdf, sanitizeFilename } from './upload.mjs';
@@ -191,6 +192,9 @@ export function createJobsService({
   notify = () => {},
   runner = null,
   retention = null,
+  metrics = null,
+  rateLimiter = null,
+  diskGuard = null,
 }) {
   const clock = typeof now === 'function' ? now : () => now;
 
@@ -231,6 +235,9 @@ export function createJobsService({
       return errorFor('job-not-active', 'Job is not active in the requested way', {
         ...error.details,
       });
+    }
+    if (error instanceof QueueFullError) {
+      return errorFor('queue-full', error.message, { ...error.details });
     }
     return error;
   }
@@ -294,7 +301,44 @@ export function createJobsService({
     return entry;
   }
 
-  async function createJob({ req, url, query, requestId }) {
+  async function createJob(args) {
+    try {
+      return await createJobInner(args);
+    } catch (error) {
+      // Every refusal this service produces for POST /v1/jobs is counted here;
+      // router-level 401/403 never reach the handler and are auth.rejected.
+      metrics?.inc?.('uploads.rejected');
+      throw error;
+    }
+  }
+
+  async function createJobInner({ req, url, query, requestId }) {
+    // Admission order: rate limit -> disk guard -> parameter/header validation
+    // -> early queue summary -> body upload -> atomic cap in the store. The
+    // first failing check wins.
+    if (rateLimiter) {
+      const key = req?.socket?.remoteAddress ?? 'unknown';
+      const decision = rateLimiter.check(key);
+      if (!decision.allowed) {
+        throw errorFor(
+          'rate-limited',
+          'Upload rate limit exceeded',
+          { limit: config.limits.uploadRatePerMinute, retryAfterSec: decision.retryAfterSec },
+          { 'Retry-After': String(decision.retryAfterSec) },
+        );
+      }
+    }
+
+    if (diskGuard) {
+      const disk = diskGuard.check();
+      if (!disk.ok) {
+        throw errorFor('disk-full', 'Insufficient free disk space', {
+          freeBytes: disk.freeBytes,
+          minFreeBytes: disk.minFreeBytes,
+        });
+      }
+    }
+
     const params = query ?? {};
 
     const rawKey = headerValue(req, 'idempotency-key');
@@ -346,6 +390,21 @@ export function createJobsService({
       throw errorFor('invalid-parameter', 'target must be a safe path segment', { field: 'target' });
     }
 
+    // Early queue summary: a fast refusal before the body is read. A request
+    // with an explicit Idempotency-Key skips it, because the store must decide
+    // replay first (a replay is never refused by the cap); a content-only
+    // upload cannot be recognized as a replay before its bytes are hashed.
+    if (keyHash === null) {
+      const summary = store.summary();
+      const active = Number(summary.queued ?? 0) + Number(summary.running ?? 0);
+      if (active >= config.limits.maxQueueDepth) {
+        throw errorFor('queue-full', 'Queue is full', {
+          active,
+          maxActive: config.limits.maxQueueDepth,
+        });
+      }
+    }
+
     // Cheap header/query validation is complete before any bytes are read.
     const received = await receivePdf(req, {
       tmpDir: store.tmpDir,
@@ -365,6 +424,7 @@ export function createJobsService({
         idempotencyKeyHash: keyHash,
         contentKey: key,
         stagedInput: received.path,
+        maxActive: config.limits.maxQueueDepth,
         makeRecord: () =>
           createJobRecord({
             id: newJobId(() => at),
@@ -382,6 +442,8 @@ export function createJobsService({
       });
       if (outcome.replayed) await unlink(received.path).catch(() => {});
       else safeNotify(outcome.record);
+      metrics?.inc?.('uploads.accepted');
+      metrics?.inc?.('uploads.bytes', received.size);
       return { job: toJobResource(outcome.record), replayed: outcome.replayed };
     } catch (error) {
       await unlink(received.path).catch(() => {});
@@ -442,7 +504,11 @@ export function createJobsService({
     try {
       const at = clock();
       const expiresAt = new Date(at + config.limits.retentionMs).toISOString();
-      const record = await store.retry(id, { at, expiresAt });
+      const record = await store.retry(id, {
+        at,
+        expiresAt,
+        maxActive: config.limits.maxQueueDepth,
+      });
       // A retried job is claimable again: wake the loop instead of waiting for
       // the idle poll.
       safeNotify(record);
@@ -483,11 +549,16 @@ export function createJobsService({
           reason: 'size-mismatch',
         });
       }
+      const method = req?.method === 'HEAD' ? 'HEAD' : 'GET';
+      if (method === 'GET') {
+        metrics?.inc?.('downloads.count');
+        metrics?.inc?.('downloads.bytes', info.size);
+      }
       return {
         status: 200,
         filePath: paths.resultPath,
         contentType: 'application/zip',
-        method: req?.method === 'HEAD' ? 'HEAD' : 'GET',
+        method,
         headers: {
           'Content-Disposition': `attachment; filename="${record.result.zip.filename}"`,
           'Content-Length': String(info.size),
@@ -579,13 +650,18 @@ export function createJobsService({
         });
       }
 
+      const method = req?.method === 'HEAD' ? 'HEAD' : 'GET';
+      if (method === 'GET') {
+        metrics?.inc?.('downloads.count');
+        metrics?.inc?.('downloads.bytes', info.size);
+      }
       return {
         status: 200,
         filePath: joined,
         contentType:
           FILE_CONTENT_TYPES.get(path.extname(entry.path).toLowerCase()) ??
           'application/octet-stream',
-        method: req?.method === 'HEAD' ? 'HEAD' : 'GET',
+        method,
         headers: {
           'Content-Length': String(info.size),
           'X-Content-Sha256': entry.sha256,
@@ -643,6 +719,13 @@ export function createJobsService({
     return retention.sweep();
   }
 
+  // The snapshot reads the live store and runner authorities; counters only
+  // cover the events those authorities cannot derive.
+  function getMetrics() {
+    if (!metrics) throw errorFor('internal-error', 'Metrics are not configured');
+    return metrics.snapshot({ store, runner, config });
+  }
+
   return {
     createJob,
     listJobs,
@@ -658,6 +741,7 @@ export function createJobsService({
     pauseQueue,
     resumeQueue,
     runPurge,
+    getMetrics,
     toJobResource,
   };
 }

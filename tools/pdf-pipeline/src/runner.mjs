@@ -76,7 +76,21 @@ export function createWakePrimitive() {
   return { wait, signal };
 }
 
-export function createRunner({ store, config, log = noopLogger, now = Date.now, worker } = {}) {
+// The closed reason -> pipeline bucket mapping, exclusive by construction:
+// halt/timeout/cancelled never also count as failed. `null` means the run has
+// no settled record (a rejected worker.run) and is not a pipeline event.
+export function pipelineOutcomeBucket(result) {
+  if (!result || typeof result !== 'object') return null;
+  if (result.status === 'succeeded') return 'succeeded';
+  const reason = result.error?.reason ?? result.outcome ?? null;
+  if (reason === 'pipeline-halt') return 'halt';
+  if (reason === 'timeout') return 'timeout';
+  if (reason === 'cancelled') return 'cancelled';
+  if (reason === null) return null;
+  return 'failed';
+}
+
+export function createRunner({ store, config, log = noopLogger, now = Date.now, worker, metrics = null } = {}) {
   if (!store) throw new TypeError('createRunner requires the job store');
   if (!config) throw new TypeError('createRunner requires the service config');
   if (!worker || typeof worker.run !== 'function') throw new TypeError('createRunner requires a worker with run()');
@@ -160,14 +174,26 @@ export function createRunner({ store, config, log = noopLogger, now = Date.now, 
     return recovered;
   }
 
-  function settle(jobId, slot, outcome) {
+  function settle(jobId, slot, outcome, result) {
     active.delete(jobId);
     slot.busy = false;
     slot.jobId = null;
     if (outcome === 'succeeded') completed += 1;
     else failed += 1;
+    recordPipelineOutcome(result);
     // Wake the loop so a freed slot is refilled immediately.
     wake();
+  }
+
+  // One settled run, one exclusive bucket. `result` is the worker's summary of
+  // the terminal record; a run with no record (a rejected worker.run) and
+  // startup recovery are deliberately not pipeline events.
+  function recordPipelineOutcome(result) {
+    if (!metrics || !result) return;
+    const bucket = pipelineOutcomeBucket(result);
+    if (bucket === null) return;
+    metrics.inc('pipeline.runs');
+    metrics.inc(`pipeline.${bucket}`);
   }
 
   function launch(job) {
@@ -179,15 +205,16 @@ export function createRunner({ store, config, log = noopLogger, now = Date.now, 
 
     const run = (async () => {
       let outcome = 'failed';
+      let result = null;
       try {
-        const result = await worker.run(job, { signal: controller.signal });
+        result = await worker.run(job, { signal: controller.signal });
         if (result?.status === 'succeeded') outcome = 'succeeded';
       } catch (error) {
         // The record may stay `running` until the next start's recovery; the
         // slot is released and the loop continues either way.
         log.error({ event: 'runner.job-error', id: job.id, message: error?.message ?? String(error) });
       } finally {
-        settle(job.id, slot, outcome);
+        settle(job.id, slot, outcome, result);
       }
     })();
 

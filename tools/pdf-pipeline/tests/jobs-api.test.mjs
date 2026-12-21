@@ -14,13 +14,17 @@ import path from 'node:path';
 import { buildCapabilities } from '../src/capabilities.mjs';
 import { loadConfig } from '../src/config.mjs';
 import { AUTH_SCOPES } from '../src/contract.mjs';
+import { createDiskGuard, createRateLimiter } from '../src/guards.mjs';
 import { probeHealth } from '../src/health.mjs';
 import { createJobRecord, idempotencyKeyHash, normalizeTarget, validateJobRecord, withStatus } from '../src/job.mjs';
 import { createJobsService } from '../src/jobs.mjs';
 import { startServer } from '../src/lifecycle.mjs';
+import { createLogger } from '../src/log.mjs';
+import { createMetrics } from '../src/metrics.mjs';
 import { buildOpenApi } from '../src/openapi.mjs';
 import { buildRoutes } from '../src/routes.mjs';
 import { createRetentionSweeper } from '../src/retention.mjs';
+import { failClosedAuthenticate } from '../src/router.mjs';
 import { createRunner } from '../src/runner.mjs';
 import { JobStore } from '../src/store.mjs';
 import { VERSION } from '../src/version.mjs';
@@ -62,7 +66,10 @@ function tickingClock(start = AT) {
   return now;
 }
 
-async function harness(t, { configPatch, seed, log = noopLog } = {}) {
+async function harness(
+  t,
+  { configPatch, seed, log = noopLog, statfs, authenticate, logger } = {},
+) {
   const root = await mkdtemp(path.join(tmpdir(), 'pdf-pipeline-jobs-api-'));
   const dataRoot = path.join(root, 'data');
   const stubCli = path.join(root, 'ingest-stub.mjs');
@@ -78,16 +85,31 @@ async function harness(t, { configPatch, seed, log = noopLog } = {}) {
   if (seed) await seed(dataRoot);
 
   const now = tickingClock();
+  const startedAt = now();
+  const metrics = createMetrics({ startedAt, now });
   const store = await JobStore.open({ dataRoot, now, log });
   const worker = createWorker({ store, config, log, now });
   // The runner is created but NOT started: queued-state assertions stay valid.
   // A test that needs execution calls `startRunner(h)` in its own block.
-  const runner = createRunner({ store, config, log, now, worker });
+  const runner = createRunner({ store, config, log, now, worker, metrics });
   const retention = createRetentionSweeper({
     store,
     intervalMs: config.limits.retentionSweepMs,
     log,
     now,
+    metrics,
+  });
+  const rateLimiter = createRateLimiter({
+    limitPerMinute: config.limits.uploadRatePerMinute,
+    burst: config.limits.uploadBurst,
+    now,
+  });
+  // A deterministic disk by default: tests never read the real data root.
+  const diskGuard = createDiskGuard({
+    dataRoot,
+    minFreeBytes: config.limits.minFreeBytes,
+    statfs: statfs ?? (() => ({ bavail: 1024 * 1024, bsize: 4096 })),
+    log,
   });
   const jobs = createJobsService({
     store,
@@ -97,12 +119,21 @@ async function harness(t, { configPatch, seed, log = noopLog } = {}) {
     notify: () => runner.wake(),
     runner,
     retention,
+    metrics,
+    rateLimiter,
+    diskGuard,
   });
-  const startedAt = now();
   const health = () =>
     probeHealth({ config, startedAt, now, summary: () => store.summary(), workerStatus: () => runner.status() });
   const routes = buildRoutes({ config, health, jobs, now });
-  const running = await startServer({ config, log: noopLog, now, routes });
+  const running = await startServer({
+    config,
+    log: logger ?? noopLog,
+    now,
+    routes,
+    authenticate: authenticate ?? (() => ({ id: 'test-operator', scopes: [...AUTH_SCOPES] })),
+    metrics,
+  });
 
   t.after(async () => {
     retention.stop();
@@ -112,7 +143,22 @@ async function harness(t, { configPatch, seed, log = noopLog } = {}) {
     await rm(root, { recursive: true, force: true });
   });
 
-  return { root, dataRoot, stubCli, config, store, jobs, routes, runner, retention, now, url: running.url };
+  return {
+    root,
+    dataRoot,
+    stubCli,
+    config,
+    store,
+    jobs,
+    routes,
+    runner,
+    retention,
+    now,
+    metrics,
+    rateLimiter,
+    diskGuard,
+    url: running.url,
+  };
 }
 
 // Start the shared runner inside one test block; t.after stops it before the
@@ -507,6 +553,20 @@ test('capabilities and OpenAPI project the four job operations from the registry
   });
   assert.ok(create.responses['200'].headers.Location);
   assert.ok(create.responses['200'].headers['Idempotent-Replayed']);
+
+  const retry = openapi.paths['/v1/jobs/{id}/retry'].post;
+  assert.ok(retry.responses['503'], 'retry declares 503 queue-full');
+
+  const metricsRoute = openapi.paths['/metrics'].get;
+  assert.equal(metricsRoute.operationId, 'getMetrics');
+  assert.ok(metricsRoute.summary);
+  assert.ok(metricsRoute.responses['200']);
+  assert.ok(metricsRoute.responses['401']);
+  assert.ok(metricsRoute.responses['403']);
+  assert.deepEqual(
+    capabilities.endpoints.find((entry) => entry.path === '/metrics'),
+    { method: 'GET', path: '/metrics', scope: 'jobs:read', summary: 'JSON metrics snapshot' },
+  );
 
   const list = openapi.paths['/v1/jobs'].get;
   assert.deepEqual(
@@ -1109,4 +1169,251 @@ test('admin purge expires a succeeded job, keeps active jobs and lets a replay c
   assert.equal((await (await fetch(`${h.url}/v1/jobs/${active.id}`)).json()).data.job.status, 'running');
   await fetch(`${h.url}/v1/jobs/${active.id}`, { method: 'DELETE' });
   await waitForJob(h, active.id, ['cancelled']);
+});
+
+// ---------------------------------------------------------------------------
+// M2-WI5: admission guards, auth, metrics and the access log
+// ---------------------------------------------------------------------------
+
+test('upload rate limit: burst+1 is 429 with Retry-After and no temp file', { timeout: 20000 }, async (t) => {
+  const h = await harness(t, {
+    configPatch: (config) => {
+      config.limits.uploadBurst = 2;
+    },
+  });
+  for (let index = 0; index < 2; index += 1) {
+    assert.equal((await postPdf(h.url, { body: pdf(`% rate ${index}\n`) })).status, 202);
+  }
+  const refused = await postPdf(h.url, { body: pdf('% rate 2\n') });
+  assert.equal(refused.status, 429);
+  const retryAfter = refused.headers.get('retry-after');
+  assert.match(retryAfter, /^\d+$/);
+  assert.ok(Number(retryAfter) >= 1);
+  const body = await refused.json();
+  assert.equal(body.error.code, 'rate-limited');
+  assert.deepEqual(body.error.details, { limit: 30, retryAfterSec: Number(retryAfter) });
+  assert.deepEqual(await readdir(h.store.tmpDir), []);
+
+  // 429 outranks a handler-level 400.
+  const rateLimitedBadParam = await postPdf(h.url, { query: '?until=S9', body: pdf('% rate 3\n') });
+  assert.equal(rateLimitedBadParam.status, 429);
+
+  h.now.advance(4000);
+  assert.equal((await postPdf(h.url, { body: pdf('% rate 4\n') })).status, 202);
+});
+
+test('a low disk is 507 disk-full and leaves no temp file', { timeout: 20000 }, async (t) => {
+  const h = await harness(t, {
+    configPatch: (config) => {
+      config.limits.minFreeBytes = 1000;
+    },
+    statfs: () => ({ bavail: 1, bsize: 1 }),
+  });
+  const response = await postPdf(h.url);
+  assert.equal(response.status, 507);
+  const body = await response.json();
+  assert.equal(body.error.code, 'disk-full');
+  assert.deepEqual(body.error.details, { freeBytes: 1, minFreeBytes: 1000 });
+  assert.deepEqual(await readdir(h.store.tmpDir), []);
+  assert.deepEqual(await readdir(path.join(h.dataRoot, 'jobs')), []);
+});
+
+test('the queue cap refuses a distinct upload, then the queue drains and accepts again', { timeout: 40000 }, async (t) => {
+  const h = await harness(t, {
+    configPatch: (config) => {
+      config.limits.maxQueueDepth = 1;
+      config.pipeline.ingestCli = FAKE_CLI;
+    },
+  });
+  const first = (await upload(h)).body.data.job;
+  const refused = await postPdf(h.url, { body: pdf('% distinct queue\n') });
+  assert.equal(refused.status, 503);
+  const body = await refused.json();
+  assert.equal(body.error.code, 'queue-full');
+  assert.deepEqual(body.error.details, { active: 1, maxActive: 1 });
+  assert.deepEqual(await readdir(h.store.tmpDir), []);
+
+  await startRunner(t, h);
+  await waitForJob(h, first.id, ['succeeded']);
+  assert.equal((await postPdf(h.url, { body: pdf('% after drain\n') })).status, 202);
+});
+
+test('two concurrent uploads with cap 1: exactly one 202, one 503 and one job directory', { timeout: 20000 }, async (t) => {
+  const h = await harness(t, {
+    configPatch: (config) => {
+      config.limits.maxQueueDepth = 1;
+    },
+  });
+  const [a, b] = await Promise.all([
+    postPdf(h.url, { body: pdf('% concurrent a\n') }),
+    postPdf(h.url, { body: pdf('% concurrent b\n') }),
+  ]);
+  assert.deepEqual([a.status, b.status].sort(), [202, 503]);
+  assert.equal((await readdir(path.join(h.dataRoot, 'jobs'))).length, 1);
+  assert.deepEqual(await readdir(h.store.tmpDir), []);
+});
+
+test('a keyed replay is served even when the queue is full', { timeout: 20000 }, async (t) => {
+  const h = await harness(t, {
+    configPatch: (config) => {
+      config.limits.maxQueueDepth = 1;
+    },
+  });
+  const key = 'idem-queue-full-1';
+  const first = await postPdf(h.url, { headers: { 'Idempotency-Key': key } });
+  assert.equal(first.status, 202);
+  const firstJob = (await first.json()).data.job;
+
+  const replay = await postPdf(h.url, {
+    body: pdf('% a different body under the same key\n'),
+    headers: { 'Idempotency-Key': key },
+  });
+  assert.equal(replay.status, 200);
+  assert.equal(replay.headers.get('idempotent-replayed'), 'true');
+  assert.equal((await replay.json()).data.job.id, firstJob.id);
+});
+
+test('parameter validation wins over a full queue', { timeout: 20000 }, async (t) => {
+  const h = await harness(t, {
+    configPatch: (config) => {
+      config.limits.maxQueueDepth = 1;
+    },
+  });
+  await upload(h);
+  const response = await postPdf(h.url, { query: '?until=S9', body: pdf('% bad param\n') });
+  assert.equal(response.status, 400);
+  assert.equal((await response.json()).error.details.field, 'until');
+});
+
+test('retry is refused with 503 queue-full when the queue is at the cap', { timeout: 40000 }, async (t) => {
+  const h = await harness(t, {
+    configPatch: (config) => {
+      config.limits.maxQueueDepth = 1;
+      config.pipeline.ingestCli = FAKE_CLI;
+      config.workers.pollMs = 20;
+    },
+  });
+  setEnv(t, { FAKE_INGEST_MODE: 'fail' });
+  await startRunner(t, h);
+  const failed = await runOne(h);
+  assert.equal(failed.status, 'failed');
+
+  h.runner.pause();
+  setEnv(t, { FAKE_INGEST_MODE: 'success' });
+  const queued = (await upload(h, { body: pdf('% fills the queue\n') })).body.data.job;
+  const response = await fetch(`${h.url}/v1/jobs/${failed.id}/retry`, { method: 'POST' });
+  assert.equal(response.status, 503);
+  assert.equal((await response.json()).error.code, 'queue-full');
+
+  h.runner.resume();
+  await waitForJob(h, queued.id, ['succeeded']);
+});
+
+test('/metrics requires a scoped token: 401 without, 403 with the wrong scope', { timeout: 20000 }, async (t) => {
+  const closed = await harness(t, { authenticate: failClosedAuthenticate });
+  const unauthorized = await fetch(`${closed.url}/metrics`);
+  assert.equal(unauthorized.status, 401);
+  assert.equal(unauthorized.headers.get('www-authenticate'), 'Bearer realm="pdf-pipeline"');
+
+  const wrongScope = await harness(t, {
+    authenticate: () => ({ id: 'writer', scopes: ['jobs:write'] }),
+  });
+  const forbidden = await fetch(`${wrongScope.url}/metrics`);
+  assert.equal(forbidden.status, 403);
+  assert.deepEqual((await forbidden.json()).error.details, {
+    requiredScope: 'jobs:read',
+    tokenId: 'writer',
+  });
+});
+
+test('/metrics moves after upload, run and download; HEAD is not a download', { timeout: 30000 }, async (t) => {
+  const h = await harness(t, {
+    configPatch: (config) => {
+      config.pipeline.ingestCli = FAKE_CLI;
+    },
+  });
+  await startRunner(t, h);
+  const done = await runOne(h);
+  assert.equal(done.status, 'succeeded');
+
+  assert.equal((await fetch(`${h.url}/v1/jobs/${done.id}/result`)).status, 200);
+  const head = await fetch(`${h.url}/v1/jobs/${done.id}/result`, { method: 'HEAD' });
+  assert.equal(head.status, 200);
+
+  const snapshot = (await (await fetch(`${h.url}/metrics`)).json()).data;
+  assert.equal(snapshot.uploads.accepted, 1);
+  assert.equal(snapshot.uploads.bytes, PDF.length);
+  assert.equal(snapshot.uploads.rejected, 0);
+  assert.equal(snapshot.pipeline.runs, 1);
+  assert.equal(snapshot.pipeline.succeeded, 1);
+  assert.equal(snapshot.downloads.count, 1, 'the HEAD request is not a download');
+  assert.equal(snapshot.downloads.bytes, done.result.zip.size);
+  assert.ok(snapshot.http.requests > 0);
+  assert.ok(snapshot.http.byStatus['200'] >= 1);
+  assert.ok(snapshot.http.byOperation.getJob >= 1, 'the poll of GET /v1/jobs/{id} is counted');
+  assert.equal(snapshot.http.durationMs.count, snapshot.http.requests);
+  assert.equal(snapshot.auth.enabled, false);
+  assert.deepEqual(snapshot.jobs, h.store.summary());
+  assert.equal(snapshot.workers.total, 1);
+  assert.equal(snapshot.queue.paused, false);
+});
+
+test('the access log names the route template and no input value', { timeout: 20000 }, async (t) => {
+  const captured = [];
+  const stderr = {
+    write(text) {
+      captured.push(String(text));
+      return true;
+    },
+  };
+  const logger = createLogger({ stderr, now: () => AT });
+  const h = await harness(t, { logger });
+  const job = (await upload(h)).body.data.job;
+  captured.length = 0;
+
+  const response = await fetch(`${h.url}/v1/jobs/${job.id}/log?tail=5`);
+  assert.equal(response.status, 200);
+
+  const lines = captured
+    .join('')
+    .trim()
+    .split('\n')
+    .map((line) => JSON.parse(line));
+  const access = lines.filter((line) => line.event === 'http.request');
+  assert.equal(access.length, 1);
+  assert.equal(access[0].route, '/v1/jobs/{id}/log');
+  assert.equal(access[0].operationId, 'getJobLog');
+  assert.equal(access[0].method, 'GET');
+  assert.equal(access[0].status, 200);
+  assert.equal(access[0].tokenId, 'test-operator');
+  const text = JSON.stringify(access[0]);
+  assert.equal(text.includes(job.id), false);
+  assert.equal(text.includes('tail=5'), false);
+});
+
+test('a token-shaped X-Request-Id and a token value never appear in captured logs', { timeout: 20000 }, async (t) => {
+  const TOKEN = 'super-sekret-token';
+  const captured = [];
+  const stderr = {
+    write(text) {
+      captured.push(String(text));
+      return true;
+    },
+  };
+  const logger = createLogger({ stderr, secrets: [TOKEN], now: () => AT });
+  const h = await harness(t, {
+    logger,
+    authenticate: () => ({ id: 'operator', scopes: [...AUTH_SCOPES] }),
+  });
+
+  const requestId = `req-${TOKEN}-0001`;
+  const response = await fetch(`${h.url}/v1/queue`, {
+    headers: { 'X-Request-Id': requestId, Authorization: `Bearer ${TOKEN}` },
+  });
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get('x-request-id'), requestId);
+
+  const text = captured.join('');
+  assert.equal(text.includes(TOKEN), false, text);
+  assert.ok(text.includes('[redacted]'));
 });

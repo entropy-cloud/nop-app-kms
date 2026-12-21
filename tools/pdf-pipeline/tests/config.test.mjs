@@ -57,6 +57,15 @@ test('defaults load alone with the single sources token', () => {
   assert.equal(config.log.level, 'info');
   assert.equal(config.log.dir, null);
   assert.equal(config.auth.required, false);
+  assert.deepEqual(
+    config.auth.tokens.map((entry) => ({ id: entry.id, tokenEnv: entry.tokenEnv })),
+    [
+      { id: 'operator', tokenEnv: 'PDF_PIPELINE_TOKEN' },
+      { id: 'operator-previous', tokenEnv: 'PDF_PIPELINE_TOKEN_PREVIOUS' },
+    ],
+  );
+  assert.equal(config.limits.uploadRatePerMinute, 30);
+  assert.equal(config.limits.uploadBurst, 10);
   assert.equal(config.limits.maxAttempts, 3);
   assert.deepEqual(config.pipeline.profiles, {});
   assert.deepEqual(sources, ['defaults']);
@@ -212,6 +221,41 @@ test('non-boolean auth.required is rejected', () => {
     () => validateConfig({ ...config, auth: { required: 'yes' } }),
     'auth.required',
   );
+});
+
+test('the auth token schema is validated with a dotted field', () => {
+  const config = baseConfig();
+  const withTokens = (tokens) => ({ ...config, auth: { ...config.auth, tokens } });
+  const operator = {
+    id: 'operator',
+    tokenEnv: 'PDF_PIPELINE_TOKEN',
+    scopes: ['jobs:read', 'jobs:write', 'queue:admin'],
+  };
+  const previous = {
+    id: 'operator-previous',
+    tokenEnv: 'PDF_PIPELINE_TOKEN_PREVIOUS',
+    scopes: ['jobs:read'],
+  };
+
+  assert.doesNotThrow(() => validateConfig(withTokens([operator, previous])));
+  assert.doesNotThrow(() => validateConfig(withTokens([])));
+
+  const cases = [
+    ['not-an-array', 'auth.tokens'],
+    [[1], 'auth.tokens[0]'],
+    [[{ ...operator, id: '' }], 'auth.tokens[0].id'],
+    [[operator, { ...previous, id: 'operator' }], 'auth.tokens[1].id'],
+    [[operator, { ...previous, tokenEnv: 'PDF_PIPELINE_TOKEN' }], 'auth.tokens[1].tokenEnv'],
+    [[{ ...operator, tokenEnv: 'ACME_SECRET' }], 'auth.tokens[0].tokenEnv'],
+    [[{ ...operator, scopes: [] }], 'auth.tokens[0].scopes'],
+    [[{ ...operator, scopes: 'jobs:read' }], 'auth.tokens[0].scopes'],
+    [[{ ...operator, scopes: ['jobs:read', 'jobs:read'] }], 'auth.tokens[0].scopes'],
+    [[{ ...operator, scopes: ['nope'] }], 'auth.tokens[0].scopes'],
+    [[{ ...operator, extra: true }], 'auth.tokens[0].extra'],
+  ];
+  for (const [tokens, field] of cases) {
+    assertConfigError(() => validateConfig(withTokens(tokens)), field);
+  }
 });
 
 test('invalid stage list, defaultUntil and ingestCli are rejected', () => {

@@ -95,13 +95,31 @@ const routes = [
       throw new Error('failed reading /secret/path/file.txt');
     },
   }),
+  route({
+    method: 'GET',
+    path: '/private',
+    operationId: 'getPrivate',
+    summary: 'Scoped read',
+    scope: 'jobs:read',
+    handler: ({ res, principal, requestId }) =>
+      sendJson(res, 200, { principal }, requestId),
+  }),
+  route({
+    method: 'POST',
+    path: '/admin',
+    operationId: 'postAdmin',
+    summary: 'Scoped admin',
+    scope: 'queue:admin',
+    handler: ({ res, requestId }) => sendJson(res, 200, { admin: true }, requestId),
+  }),
 ];
 
-async function startServer(t) {
+async function startServer(t, { authenticate } = {}) {
   const handler = createRequestHandler({
     routes,
     now: () => 1700000000000,
-    log: () => {},
+    logger: { info() {}, warn() {}, error() {}, debug() {} },
+    ...(authenticate ? { authenticate } : {}),
   });
   const server = createServer(handler);
   await new Promise((resolve, reject) => {
@@ -219,6 +237,61 @@ test('a plain thrown Error maps to 500 internal-error without leaking its messag
   assert.equal(body.error.code, 'internal-error');
   assert.equal(body.error.message, 'Internal server error');
   assert.ok(!JSON.stringify(body).includes('secret'));
+});
+
+test('router gate: a scoped route with no gate fails closed with a 401 challenge', { timeout: 20000 }, async (t) => {
+  const url = await startServer(t);
+  const response = await fetch(`${url}/private`);
+  assert.equal(response.status, 401);
+  assert.equal(response.headers.get('www-authenticate'), 'Bearer realm="pdf-pipeline"');
+  const body = await response.json();
+  assert.equal(body.error.code, 'unauthorized');
+  assert.equal(body.ok, false);
+});
+
+test('router gate: a gate result that is not {id, scopes} is a 401', { timeout: 20000 }, async (t) => {
+  const url = await startServer(t, { authenticate: () => null });
+  assert.equal((await fetch(`${url}/private`)).status, 401);
+
+  const malformed = await startServer(t, { authenticate: () => ({ id: 'x', scopes: 'jobs:read' }) });
+  assert.equal((await fetch(`${malformed}/private`)).status, 401);
+});
+
+test('router gate: wrong scope is 403 with requiredScope and tokenId', { timeout: 20000 }, async (t) => {
+  const url = await startServer(t, {
+    authenticate: () => ({ id: 'reader', scopes: ['jobs:read'] }),
+  });
+  const response = await fetch(`${url}/admin`, { method: 'POST' });
+  assert.equal(response.status, 403);
+  const body = await response.json();
+  assert.equal(body.error.code, 'forbidden');
+  assert.deepEqual(body.error.details, { requiredScope: 'queue:admin', tokenId: 'reader' });
+});
+
+test('router gate: a sufficient scope passes and the handler sees the principal', { timeout: 20000 }, async (t) => {
+  const url = await startServer(t, {
+    authenticate: () => ({ id: 'operator', scopes: ['jobs:read', 'queue:admin'] }),
+  });
+  const response = await fetch(`${url}/private`);
+  assert.equal(response.status, 200);
+  assert.deepEqual((await response.json()).data.principal, {
+    id: 'operator',
+    scopes: ['jobs:read', 'queue:admin'],
+  });
+  assert.equal((await fetch(`${url}/admin`, { method: 'POST' })).status, 200);
+});
+
+test('router gate: auth runs before unknown-query rejection', { timeout: 20000 }, async (t) => {
+  const url = await startServer(t);
+  const response = await fetch(`${url}/private?x=1`);
+  assert.equal(response.status, 401);
+
+  const authorized = await startServer(t, {
+    authenticate: () => ({ id: 'operator', scopes: ['jobs:read'] }),
+  });
+  const rejected = await fetch(`${authorized}/private?x=1`);
+  assert.equal(rejected.status, 400);
+  assert.equal((await rejected.json()).error.code, 'invalid-parameter');
 });
 
 

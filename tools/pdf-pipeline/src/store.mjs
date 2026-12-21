@@ -80,6 +80,17 @@ export class RetryExhaustedError extends Error {
   }
 }
 
+// The queue-depth cap is an admission decision, never a record state: the
+// mutex has already counted `queued + running` when this is thrown.
+export class QueueFullError extends Error {
+  constructor(active, maxActive) {
+    super(`Queue is full (${active}/${maxActive} active jobs)`);
+    this.name = 'QueueFullError';
+    this.code = 'queue-full';
+    this.details = { active, maxActive };
+  }
+}
+
 const noopLogger = Object.freeze({
   debug() {},
   info() {},
@@ -323,6 +334,26 @@ export const JobStore = Object.freeze({
       return counts;
     }
 
+    function activeCount() {
+      let active = 0;
+      for (const record of index.values()) {
+        if (record.status === 'queued' || record.status === 'running') active += 1;
+      }
+      return active;
+    }
+
+    // Called under the mutex, and only where an active record would be created
+    // (a replay or a retry of an already-terminated record is never refused):
+    // the count and the decision cannot interleave with another writer.
+    function assertQueueCapacity(maxActive) {
+      if (maxActive === null || maxActive === undefined) return;
+      if (!Number.isInteger(maxActive) || maxActive < 1) {
+        throw new TypeError(`maxActive must be a positive integer, got ${JSON.stringify(maxActive)}`);
+      }
+      const active = activeCount();
+      if (active >= maxActive) throw new QueueFullError(active, maxActive);
+    }
+
     // Delete-then-tombstone, shared by expire() and purgeExpired(). Assumes the
     // mutex is already held (so purgeExpired can never deadlock on itself).
     //
@@ -393,7 +424,13 @@ export const JobStore = Object.freeze({
       tmpDir,
       lockPath,
 
-      async findOrCreate({ makeRecord, idempotencyKeyHash = null, contentKey, stagedInput }) {
+      async findOrCreate({
+        makeRecord,
+        idempotencyKeyHash = null,
+        contentKey,
+        stagedInput,
+        maxActive = null,
+      }) {
         const at = clock();
         return withMutex(async () => {
           assertOpen();
@@ -430,6 +467,10 @@ export const JobStore = Object.freeze({
             }
             return { record: clone(matches[0]), replayed: true };
           }
+
+          // Replay first, cap only when creating: an idempotent replay is never
+          // refused, and the check happens before any directory is made.
+          assertQueueCapacity(maxActive);
 
           const record = makeRecord();
           assertJobId(record.id);
@@ -593,7 +634,7 @@ export const JobStore = Object.freeze({
       // Requeue a failed/cancelled job. The caller owns the new expiresAt (the
       // store is opened without config); attempts are kept so the retry cap is
       // enforced here.
-      async retry(id, { at = clock(), expiresAt } = {}) {
+      async retry(id, { at = clock(), expiresAt, maxActive = null } = {}) {
         assertJobId(id);
         if (!Number.isFinite(at)) throw new TypeError('retry requires a numeric `at` (milliseconds)');
         const expiryMs = Date.parse(expiresAt);
@@ -610,6 +651,9 @@ export const JobStore = Object.freeze({
           if (current.attempts >= current.maxAttempts) {
             throw new RetryExhaustedError(id, current.attempts, current.maxAttempts);
           }
+          // The retried record is terminal, so it is not part of the active
+          // count; the same cap as create applies under the same mutex.
+          assertQueueCapacity(maxActive);
           const next = withStatus(current, 'queued', { expiresAt }, { at });
           await writeRecordAtomic(jobDirOf(id), next);
           index.set(id, clone(next));

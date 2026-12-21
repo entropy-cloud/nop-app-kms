@@ -14,8 +14,14 @@ const LEVEL_WEIGHT = Object.freeze({ debug: 10, info: 20, warn: 30, error: 40 })
 
 const REDACT_KEY_RE = /token|authorization|secret|password/i;
 
+// A token *id* names a credential, it is not one: the access log needs it to
+// identify the principal. The value still goes through secret-value redaction.
+const IDENTIFIER_KEYS = new Set(['tokenId']);
+
 function redact(value, key, secrets) {
-  if (key !== undefined && REDACT_KEY_RE.test(key)) return '[redacted]';
+  if (key !== undefined && !IDENTIFIER_KEYS.has(key) && REDACT_KEY_RE.test(key)) {
+    return '[redacted]';
+  }
   if (typeof value === 'string') {
     let out = value;
     for (const secret of secrets) out = out.split(secret).join('[redacted]');

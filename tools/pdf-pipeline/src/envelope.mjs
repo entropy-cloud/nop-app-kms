@@ -29,12 +29,16 @@ export function sendError(res, error, requestId) {
   const errorBody = { code, message };
   if (error?.details !== undefined) errorBody.details = error.details;
   const status = error?.status ?? 500;
+  // Error-carried headers (WWW-Authenticate, Retry-After) are applied before
+  // the envelope is written; writeBody's own headers win on a collision.
+  const headers = error?.headers && typeof error.headers === 'object' ? error.headers : {};
   writeBody(
     res,
     status,
     JSON.stringify({ ok: false, error: errorBody, requestId }),
     JSON_TYPE,
     requestId,
+    headers,
   );
 }
 

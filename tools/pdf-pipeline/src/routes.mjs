@@ -247,6 +247,7 @@ export function buildRoutes({ config, health, jobs, now = Date.now, log = null }
       400: jsonResponse('Invalid job id'),
       404: jsonResponse('Job not found'),
       409: jsonResponse('Job is not retryable'),
+      503: jsonResponse('Queue is full'),
     },
     handler: async ({ res, params, requestId }) => {
       sendJson(res, 202, { job: await jobs.retryJob({ params }) }, requestId);
@@ -431,6 +432,26 @@ export function buildRoutes({ config, health, jobs, now = Date.now, log = null }
     responses: { 200: jsonResponse('One sweep result') },
     handler: async ({ res, requestId }) => {
       sendJson(res, 200, await jobs.runPurge(), requestId);
+    },
+  });
+
+  routes.push({
+    method: 'GET',
+    path: '/metrics',
+    operationId: 'getMetrics',
+    summary: 'JSON metrics snapshot',
+    scope: 'jobs:read',
+    tags: ['queue'],
+    requestContentTypes: [],
+    query: [],
+    headers: [],
+    responses: {
+      200: jsonResponse('Traffic, queue, worker, pipeline and retention snapshot'),
+      401: jsonResponse('Missing or invalid credentials'),
+      403: jsonResponse('Insufficient scope'),
+    },
+    handler: ({ res, requestId }) => {
+      sendJson(res, 200, jobs.getMetrics(), requestId);
     },
   });
 

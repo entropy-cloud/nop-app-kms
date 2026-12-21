@@ -6,17 +6,26 @@
 import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 
+import { createAuthGate } from './src/auth.mjs';
 import { ConfigError, loadConfig } from './src/config.mjs';
+import { createDiskGuard, createRateLimiter } from './src/guards.mjs';
 import { probeHealth } from './src/health.mjs';
 import { createJobsService } from './src/jobs.mjs';
 import { startServer } from './src/lifecycle.mjs';
 import { createLogger } from './src/log.mjs';
+import { createMetrics } from './src/metrics.mjs';
 import { buildRoutes } from './src/routes.mjs';
 import { createRetentionSweeper } from './src/retention.mjs';
 import { createRunner } from './src/runner.mjs';
 import { DataRootLockedError, JobStore } from './src/store.mjs';
 import { VERSION } from './src/version.mjs';
 import { createWorker } from './src/worker.mjs';
+
+const LOOPBACK_HOSTS = Object.freeze(['127.0.0.1', '::1', 'localhost']);
+
+export function isLoopbackHost(host) {
+  return LOOPBACK_HOSTS.includes(String(host ?? ''));
+}
 
 const USAGE = `Usage: node server.mjs <command> [options]
 
@@ -64,10 +73,54 @@ function parse(argv) {
   });
 }
 
+function reportInvalidConfig(error) {
+  process.stderr.write(`pdf-pipeline: invalid-config at ${error.field}: ${error.message}\n`);
+  return 2;
+}
+
+// Resolve the gate before the logger exists: the logger is built from the
+// gate's resolved secrets so token values are redacted from every line.
+function resolveGate(config) {
+  return createAuthGate({ config, env: process.env });
+}
+
 async function serve(config) {
-  const log = createLogger({ level: config.log.level, dir: config.log.dir });
+  let gate;
+  try {
+    gate = resolveGate(config);
+  } catch (error) {
+    if (error instanceof ConfigError) return reportInvalidConfig(error);
+    throw error;
+  }
+
+  // Fail closed: a LAN bind without a required, resolvable token never starts.
+  if (!isLoopbackHost(config.server.host)) {
+    if (config.auth.required !== true || gate.tokenCount === 0) {
+      process.stderr.write(
+        `pdf-pipeline: invalid-config at auth.required: a non-loopback bind (${config.server.host}) requires auth.required and at least one resolved token\n`,
+      );
+      return 2;
+    }
+  }
+
+  const log = createLogger({
+    level: config.log.level,
+    dir: config.log.dir,
+    secrets: gate.secrets,
+  });
   const startedAt = Date.now();
   const now = Date.now;
+  const metrics = createMetrics({ startedAt, now });
+  const rateLimiter = createRateLimiter({
+    limitPerMinute: config.limits.uploadRatePerMinute,
+    burst: config.limits.uploadBurst,
+    now,
+  });
+  const diskGuard = createDiskGuard({
+    dataRoot: config.storage.dataRoot,
+    minFreeBytes: config.limits.minFreeBytes,
+    log,
+  });
 
   const startup = probeHealth({ config, startedAt, now });
   if (!startup.ok) {
@@ -100,12 +153,13 @@ async function serve(config) {
   }
 
   const worker = createWorker({ store, config, log, now });
-  const runner = createRunner({ store, config, log, now, worker });
+  const runner = createRunner({ store, config, log, now, worker, metrics });
   const retention = createRetentionSweeper({
     store,
     intervalMs: config.limits.retentionSweepMs,
     log,
     now,
+    metrics,
   });
   const health = () =>
     probeHealth({
@@ -123,12 +177,22 @@ async function serve(config) {
     notify: () => runner.wake(),
     runner,
     retention,
+    metrics,
+    rateLimiter,
+    diskGuard,
   });
   const routes = buildRoutes({ config, health, jobs, now, log });
 
   let running;
   try {
-    running = await startServer({ config, log, now, routes });
+    running = await startServer({
+      config,
+      log,
+      now,
+      routes,
+      authenticate: gate.authenticate,
+      metrics,
+    });
   } catch (error) {
     await store.close().catch(() => {});
     log.error({
@@ -249,6 +313,18 @@ export async function main(argv = process.argv.slice(2)) {
   }
 
   if (command === 'check-config') {
+    // It binds nothing, so the bind rule does not apply, but the token schema
+    // and the gate resolution are the same as at startup.
+    let gate;
+    try {
+      gate = resolveGate(loaded.config);
+    } catch (error) {
+      if (error instanceof ConfigError) return reportInvalidConfig(error);
+      throw error;
+    }
+    process.stderr.write(
+      `pdf-pipeline: auth required=${gate.required} tokens=${gate.tokenCount}\n`,
+    );
     process.stdout.write(`${JSON.stringify(loaded.config, null, 2)}\n`);
     return 0;
   }

@@ -107,12 +107,13 @@ The service is a single process that owns one data root. A process lock prevents
 
 ### Authentication
 
-- `Authorization: Bearer <token>` or `X-Api-Key: <token>`.
-- Tokens are configured by environment references and compared in constant time over SHA-256 digests; plaintext tokens are never written to config, records or logs.
-- Scopes are closed: `jobs:read`, `jobs:write`, `queue:admin`. A token carries a subset; the shipped single operator token carries all three.
-- Public routes: `GET /`, `GET /health`, `GET /v1/capabilities`, `GET /openapi.json`.
-- If the server binds a non-loopback address, at least one token is mandatory; the process refuses to start otherwise. A loopback-only server may run without auth (`auth.required: false`) for development.
-- Missing or invalid credentials return 401 with `WWW-Authenticate: Bearer`; insufficient scope returns 403.
+- Credentials: `Authorization: Bearer <token>` or `X-Api-Key: <token>`. The scheme is case-insensitive, surrounding whitespace is trimmed, and `Authorization` wins over `X-Api-Key`; identical values are one credential.
+- `config.auth.tokens` is a list of `{id, tokenEnv, scopes}` entries: `id` unique, `tokenEnv` restricted to `PDF_PIPELINE_TOKEN` or `PDF_PIPELINE_TOKEN_PREVIOUS`, `scopes` a non-empty subset of the closed vocabulary without duplicates. Two entries (current + previous) allow rotation without downtime; a missing or empty environment value is skipped, so an unset rotation variable is harmless.
+- Tokens are read only from those environment variables (values trimmed) and compared in constant time over SHA-256 digests; plaintext tokens are never written to config, records or logs, and the logger redacts the resolved values.
+- Scopes are closed: `jobs:read`, `jobs:write`, `queue:admin`. A token carries a subset; the shipped operator entries carry all three.
+- Every route declares its scope in the one registry, and the router enforces it at one dispatch point: after path/method match, before unknown-query rejection and the handler. Public routes: `GET /`, `GET /health`, `GET /v1/capabilities`, `GET /openapi.json` (`scope: null`, the gate is never consulted). A route whose gate is not wired fails closed with 401.
+- Missing or invalid credentials return 401 with `WWW-Authenticate: Bearer realm="pdf-pipeline"`; insufficient scope returns 403 with `details.requiredScope` and `details.tokenId`. A malformed credential is rejected, never silently ignored: a non-Bearer `Authorization` scheme is 401, and conflicting `Authorization`/`X-Api-Key` values (or a duplicated header whose values differ) are 400 `bad-request` with `details.reason` `conflicting-credentials` or `duplicate-credentials`.
+- If the server binds a non-loopback address, `auth.required: true` and at least one resolved token are mandatory; the process exits 2 before opening the store otherwise. A loopback-only server (`127.0.0.1`, `::1`, `localhost`) may run without auth (`auth.required: false`) for development. `check-config` validates the token schema and resolves the gate (reporting the token count) but enforces no bind rule because it binds nothing.
 
 ### Endpoints
 
@@ -309,7 +310,7 @@ The code set is closed and each code has exactly one HTTP status:
 | `service-unavailable` | 503 |
 | `internal-error` | 500 |
 
-`error.code` is always one of these values; the status is fixed per code, so a client can branch on the code alone. `disk-full` is 507 (Insufficient Storage), never 503.
+`error.code` is always one of these values; the status is fixed per code, so a client can branch on the code alone. `disk-full` is 507 (Insufficient Storage), never 503. `queue-full` (503) is returned by `POST /v1/jobs` and by `POST /v1/jobs/{id}/retry` when the active queue is at `limits.maxQueueDepth`.
 
 ### Discovery
 
@@ -414,7 +415,8 @@ Retention expires terminal jobs after the TTL: it deletes `result.zip`, `result-
 - Result file access resolves the real path, rejects symlinks and `..`, and only serves files listed in the manifest.
 - The ingest CLI is spawned with an argument array; no shell is involved and no client string is interpolated into a command line.
 - Logs redact configured secret values (tokens) and never contain uploaded document text beyond what the pipeline itself writes.
-- Uploads are rate-limited per client address; the queue has a maximum depth; a free-space floor is checked before accepting a job.
+- Upload admission is bounded in a fixed order, first failure wins: authentication (401/403) → per-client upload rate limit (`limits.uploadRatePerMinute` refilled continuously, `limits.uploadBurst` capacity; 429 `rate-limited` with an integer `Retry-After` header and `details {limit, retryAfterSec}`) → free-space floor (507 `disk-full` with `details {freeBytes, minFreeBytes}`) → parameter/header validation (400, before any body byte is read) → early queue-depth summary (503 `queue-full`) → body upload → atomic queue cap in the store. The router's unknown-query 400 runs before the handler, so the 429 > 400 precedence holds for handler-level validation only.
+- The queue cap is enforced under the store mutex: replay matching comes first and is never refused, and only a creating request counts `queued + running` before any directory is made. Retry enforces the same cap after its own state checks, so a not-retryable job is still 409. A request carrying an explicit `Idempotency-Key` skips the early summary check so the store can still replay it; a content-only upload under a full queue is refused before its body is read. A refused upload creates no job and leaves no temp file.
 - Request bodies, filenames, idempotency keys and JSON fields are length-bounded and type-checked.
 
 ## Configuration
@@ -435,15 +437,15 @@ Environment variables (all optional except as noted):
 | `PDF_PIPELINE_LOG_LEVEL` | log level: `debug`, `info`, `warn` or `error` (default `info`) |
 | `PDF_PIPELINE_LOG_DIR` | optional rotating log directory |
 
-`pipeline.profiles` maps a profile name to an ingest pipeline YAML config path; `limits.maxAttempts` bounds how many worker starts a job may have; `limits.maxJobDurationMs` bounds one child run. `workers.pollMs` is the interval at which a running child is checked for the durable cancel flag, `workers.killGraceMs` is the SIGTERM-to-SIGKILL grace, `workers.idlePollMs` is the runner's idle wait (the wake-latency bound) and `limits.retentionSweepMs` is the retention sweep interval; all four are validated positive integers. `server.bodyLimitBytes` bounds JSON request bodies on non-upload routes, while the PDF upload body is bounded only by `limits.maxUploadBytes`.
+`pipeline.profiles` maps a profile name to an ingest pipeline YAML config path; `limits.maxAttempts` bounds how many worker starts a job may have; `limits.maxJobDurationMs` bounds one child run. `workers.pollMs` is the interval at which a running child is checked for the durable cancel flag, `workers.killGraceMs` is the SIGTERM-to-SIGKILL grace, `workers.idlePollMs` is the runner's idle wait (the wake-latency bound) and `limits.retentionSweepMs` is the retention sweep interval; all four are validated positive integers. `limits.uploadRatePerMinute` and `limits.uploadBurst` are the upload token bucket, and `limits.maxQueueDepth` bounds active jobs for create and retry (all in `LIMIT_KEYS`, validated as positive integers). `auth.tokens` is validated as described in §Authentication. `server.bodyLimitBytes` bounds JSON request bodies on non-upload routes, while the PDF upload body is bounded only by `limits.maxUploadBytes`.
 
 Config validation is fail-fast: unknown enum values, negative limits, a missing ingest CLI, or an unwritable data root stop the process with a named error.
 
 ## Operations
 
 - One process per data root; the lock file reports the owner on refusal.
-- Logs are one JSON object per line on stderr and optionally a daily rotating file; job logs are separate plain-text files.
-- `/metrics` exposes job counts by state, queue age, worker utilisation, upload/download byte counters, pipeline exits, purge counts and uptime as JSON.
+- Logs are one JSON object per line on stderr and optionally a daily rotating file; job logs are separate plain-text files. Every request emits exactly one `http.request` access line (requestId, method, route template, operationId, status, durationMs, tokenId) and never the raw URL, query string, headers, body or token value; error lines are separate `error`-level events.
+- `GET /metrics` (scope `jobs:read`) returns one JSON snapshot: `uptimeMs`; `http` requests/errors/byStatus/byOperation/durationMs; `jobs` (the store summary); `queue` paused and oldest queued age; `workers` total/busy; `uploads` accepted/bytes/rejected; `downloads` count/bytes (streamed bodies only, never HEAD); `pipeline` runs plus the exclusive succeeded/failed/cancelled/timeout/halt buckets; `retention` sweeps/purged/failed; `auth` enabled/rejected. Job, queue and worker values come from the live store and runner authorities; counters cover only what those authorities cannot derive. Startup recovery and a rejected worker run are not pipeline events (no settled record).
 - Deployment units for macOS (launchd) and Linux (systemd) live with the service; the operations guide covers install, token rotation, backup of records, upgrade/restart and troubleshooting.
 - Backups only need `job.json` records and whatever the operator wants to keep; results are reproducible from inputs and the analyzed corpus is separately authoritative.
 
