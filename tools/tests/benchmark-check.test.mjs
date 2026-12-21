@@ -11,6 +11,7 @@ const question = () => ({
   evidence: ['O', 'M'],
   answerForm: 'table: entity | module',
   replay: 'node -e "console.log(1)"',
+  expect: ['1'],
 });
 
 test('合法基准集合通过', () => {

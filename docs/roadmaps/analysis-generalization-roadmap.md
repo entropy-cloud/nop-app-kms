@@ -50,7 +50,7 @@ audit-rounds: 0
 ### G5 — 第二项目试点与收口
 
 - [x] WI12 第二项目试点：`docs/analysis/2026-12-22-0800-second-project-pilot.md`（nop-entropy HEAD `1ab3348c0a`，只读）。实测：P5 口径/kernel 判定、benchmark schema+harness、可达性规则**真正可跨项目**；依赖 ORM/模型索引的计数、声明边 union、xdef 属性、收敛计数因**结构性缺语料**不可演练（各有实测命令）。未发现只在 erp 成立的机制；摩擦（`_tmp` symlink、`<when>` 子元素、witness 不排序）已记录并修复。
-- [ ] WI13 收口：汇总每个 WI 的实测证据（命令 + 数字），把未完成项登记 successor，运行 docs hygiene 与全量工具测试，更新 `docs/roadmaps/README.md` 状态。
+- [x] WI13 收口：13/13。证据汇总：WI1 6/6（erp 重复声明实测）、WI2 17/17（module-coupling：strict 465/ambiguous 743）、WI3 5/5（entropy pilot）、WI4 24/24（xdef 面 unprovable 已登记）、WI5 3/3、WI6 11 题 OK、WI7 6/6（真实 11 题 replay）、WI8 entropy 6 题全过、WI9 6/6（真实登记 OK）、WI10 6/6（error 0/warn 0）、WI11 6/6（真实回放 added 2/removed 3）、WI12 试点报告。全量工具测试 **454 tests / 452 pass / 0 fail / 2 known skips**，doc hygiene 三命令 exit 0。`docs/roadmaps/README.md` 无需改状态：该表无状态列（roadmap 状态在自身 checkbox）。后继与重开事件已在各自 WI 行与 `## Deferred But Adjudicated` 登记。
 
 ## Dependency Graph
 
