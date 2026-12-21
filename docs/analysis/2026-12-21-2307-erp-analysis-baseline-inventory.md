@@ -124,3 +124,10 @@ app.erp.sal.dao.entity.ErpSalInvoice: copyFromDelivery
 - **运行时语义证据**（`nop-entropy` `nop-utils/nop-fsm/.../StateMachine.java`）：`isFinal()` 只在 `moveToNext` 里触发 `onDone` 完成后继；没有任何代码禁止 final state 上的事件迁移。因此「final 状态带反冲/重开边」是运行时可用的业务模式，不是死代码。
 - **暂定归因**：P3 的硬 FAIL 属工具策略过严（over-freezing），不是 erp 模型缺陷。需要在两种收口间裁决：(a) 改工具——把「final 带出边」降为 measured 事实（保留可见性）；(b) 改 erp——去掉这些状态的 `final="true"`。两种都有较大波及面（failset、corpus-inventory fixture、erp 侧基线），需单独一轮实施。
 - P1（18）、P2（1）、P4（1）尚未分型。
+
+## 13. P1/P2/P4 分型（WI7，进行中）
+
+- **P1 18 条中 15 条为同一模式**：pur/sal 的 document state machines 都报 `ACTIVE` 不可达。证据：`ErpPurOrderDocumentStateMachine.fsm.xml` 中 `ACTIVE` 只有出边 `cancel→CANCELLED`、**无入边**；erp 代码里 `DOC_STATUS_ACTIVE` 只有常量声明（`module-purchase/erp-pur-dao/.../ErpPurDocStatus.java:23`），没有任何赋值。结论：不可达是代码事实（未被使用的枚举状态 / dead state），**不是 KMS 工具误报**；归因为 erp 侧遗留状态（清理或显式登记），不是工具口径。
+- 其余 P1：`ErpApsOperationOrder`（5 状态）、`ErpB2bEdiDoc`（2）、`ErpMfgWorkOrder`（6）、`ErpPrjTimesheet`（1）待逐个查。
+- **P2/P4 各 1 条**：`ErpPrjProjectSettlementApprovalStateMachine` 的 `REJECTED` 同时是死锁与困局，待查（可能是真实模型缺陷：REJECTED 无出边且非终态）。
+- P3 的收口需要人工批准（降级 = 移除阻塞面，autonomy policy 不允许 AI 自行放宽），已记录在 §12。
