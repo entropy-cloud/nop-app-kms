@@ -32,7 +32,9 @@ import { loadXdsl } from './xdsl-loader.mjs';
 import { buildReport, renderReport } from './fsm-lib/report.mjs';
 import { normalizeModel } from './fsm-lib/semantics.mjs';
 import { extendedChecks } from './fsm-lib/evaluator.mjs';
-import { buildKnowledgeReport, makeCheck, makeFact, serializeReport } from './knowledge-report.mjs';
+import {
+  buildKnowledgeReport, gateDecision, makeCheck, makeFact, mergeDerivedFacts, serializeReport,
+} from './knowledge-report.mjs';
 
 const BUILTIN_SCOPE_VARS = new Set(['ctx', 'this', 'entity', 'msg', 'err']);
 const WHITELIST_METHODS = new Set([
@@ -502,11 +504,22 @@ if (__is_main) {
     v1Models.push({ model: modelFile, checks, warns, stats, findings });
     totalFailed += report.summary.fail;
   }
-  // --report：增量 v1 通道，静默写出；不改变文本输出与退出码语义
-  if (reportPath) {
+  // 总是构建 v1 报告：退出码只由 gateDecision 决定（精确门：非空 checks 中 proved ∧ exact 的 FAIL）。
+  // 投影失败不得裸崩：文本先完整输出，再 stderr + exit 2（工具错误）。
+  let knowledge = null;
+  let decision = null;
+  let projectionError = null;
+  try {
+    knowledge = toKnowledgeReport({ domain: 'fsm-check', models: v1Models });
+    decision = gateDecision(knowledge);
+  } catch (e) {
+    projectionError = e;
+  }
+  // --report：v1 通道，静默写出；缺省 approx 的派生事实在序列化前并入（§4.2、§5）
+  if (reportPath && !projectionError) {
     try {
-      const knowledge = toKnowledgeReport({ domain: 'fsm-check', models: v1Models });
-      await writeFile(reportPath, serializeReport(knowledge), 'utf8');
+      const merged = mergeDerivedFacts(knowledge, decision.missingApprox);
+      await writeFile(reportPath, serializeReport(merged), 'utf8');
     } catch (e) {
       console.error(`[fsm-check] 报告写出失败: ${e.message}`);
       process.exit(2);
@@ -525,7 +538,11 @@ if (__is_main) {
   }
   const zeroModels = modelReports.length === 0;
   if (zeroModels) console.error('\n[fsm-check] 被检模型数为 0 —— 判定对象为空，按失败退出');
-  const code = zeroModels || totalFailed + loadFailures > 0 ? 1 : 0;
   console.log(`\n总计失败项: ${totalFailed + loadFailures}`);
-  process.exit(code);
+  if (projectionError) {
+    console.error(`[fsm-check] knowledge-report 投影失败: ${projectionError.message}`);
+    process.exit(2);
+  }
+  console.log(`门禁阻塞项: ${decision.blocking.length}`);
+  process.exit(decision.accepted ? 0 : 1);
 }

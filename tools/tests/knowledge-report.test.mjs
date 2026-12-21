@@ -20,6 +20,7 @@ import {
   canonicalJson, compareUtf8, contentId, identityFieldsFor,
   makeCheck, makeFact, makeSignal, makeJudgment,
   buildKnowledgeReport, validateKnowledgeReport, serializeReport,
+  gateDecision, mergeDerivedFacts,
   ENTRY_KEYS,
 } from '../knowledge-report.mjs';
 
@@ -415,4 +416,125 @@ test('常量面：封闭集与通道绑定', () => {
   assert.deepEqual(APPROX_VALUES, ['exact', 'over', 'under']);
   assert.deepEqual(POLARITY_VALUES, ['safety', 'reach']);
   assert.deepEqual(STATES, ['present', 'absent', 'unprovable']);
+});
+
+// ---------------- 8. 精确门 gateDecision / mergeDerivedFacts（§5） ----------------
+
+function gateReport(checks, extra = {}) {
+  return buildKnowledgeReport({ domain: 'gate-domain', checks, ...extra });
+}
+
+test('gateDecision：空 checks 不算通过（zero-checks）', () => {
+  const decision = gateDecision(gateReport([]));
+  assert.equal(decision.accepted, false);
+  assert.deepEqual(decision.blocking, []);
+  assert.deepEqual(decision.advisory, []);
+  assert.deepEqual(decision.reasons, ['zero-checks']);
+});
+
+test('gateDecision：exact FAIL 阻塞并生成 blocking-fail reason', () => {
+  const fail = check({ id: 'P2', verdict: 'FAIL', approx: 'exact', assumptions: ASM });
+  const pass = check({ id: 'P1', verdict: 'PASS' });
+  const decision = gateDecision(gateReport([pass, fail]));
+  assert.equal(decision.accepted, false);
+  assert.deepEqual(decision.blocking.map((c) => c.id), ['P2']);
+  assert.deepEqual(decision.advisory, []);
+  assert.deepEqual(decision.reasons, ['blocking-fail:m.fsm.xml#P2']);
+});
+
+test('gateDecision：over/under FAIL 只进 advisory，不阻塞', () => {
+  const over = check({
+    id: 'P1', verdict: 'FAIL', approx: 'over', polarity: 'reach', witness: 'unreachable: [C]',
+  });
+  const under = check({ id: 'P4', verdict: 'FAIL', approx: 'under' });
+  const decision = gateDecision(gateReport([over, under]));
+  assert.equal(decision.accepted, true);
+  assert.deepEqual(decision.blocking, []);
+  assert.deepEqual(decision.advisory.map((c) => c.id), ['P1', 'P4']);
+  assert.deepEqual(decision.reasons, []);
+});
+
+test('gateDecision：NA/VACUOUS 进 advisory，不算 PASS 也不阻塞', () => {
+  const na = check({ id: 'P5', verdict: 'NOT-APPLICABLE', reason: 'no-shadow-candidates' });
+  const vac = check({ id: 'P4', verdict: 'VACUOUS-BY-CONSTRUCTION', reason: 'no-final-state', approx: 'under' });
+  const decision = gateDecision(gateReport([na, vac]));
+  assert.equal(decision.accepted, true);
+  assert.deepEqual(decision.blocking, []);
+  assert.deepEqual(decision.advisory.map((c) => c.id), ['P4', 'P5']);
+});
+
+test('gateDecision：approx 缺省的 PASS/FAIL 产出一条稳定的 missing-approx fact', () => {
+  const pass = check({ id: 'P2', verdict: 'PASS' });
+  const fail = check({ id: 'P1', verdict: 'FAIL' });
+  const report = gateReport([pass, fail]);
+  const first = gateDecision(report);
+  const second = gateDecision(report);
+  assert.deepEqual(first.missingApprox.map((f) => f.id), second.missingApprox.map((f) => f.id));
+  assert.equal(first.missingApprox.length, 2);
+  for (const fact of first.missingApprox) {
+    assert.equal(fact.kind, 'missing-approx');
+    assert.equal(fact.epistemic, 'measured');
+    assert.equal(fact.provenance, 'gate:gateDecision');
+    assert.deepEqual(fact.derivedFrom, []);
+    assert.equal(fact.state, 'present');
+    assert.ok(validateKnowledgeReport(buildKnowledgeReport({ domain: 'd', facts: [fact] })));
+  }
+  const failFact = first.missingApprox.find((f) => f.value.checkId === 'P1');
+  assert.deepEqual(failFact.value, { checkId: 'P1', verdict: 'FAIL' });
+  // FAIL 缺 approx 同时进 advisory（不阻塞），PASS 不进 advisory
+  assert.deepEqual(first.advisory.map((c) => c.id), ['P1']);
+  assert.equal(first.accepted, true);
+});
+
+test('gateDecision：NA/VACUOUS 缺 approx 不产出 missing-approx', () => {
+  const decision = gateDecision(gateReport([
+    check({ id: 'P3', verdict: 'NOT-APPLICABLE', reason: 'no-final-state' }),
+    check({ id: 'P4', verdict: 'VACUOUS-BY-CONSTRUCTION', reason: 'no-final-state' }),
+  ]));
+  assert.deepEqual(decision.missingApprox, []);
+});
+
+test('gateDecision：只有 facts 的报告不通过（checks 为空）', () => {
+  const decision = gateDecision(buildKnowledgeReport({ domain: 'd', facts: [fact()] }));
+  assert.equal(decision.accepted, false);
+  assert.deepEqual(decision.reasons, ['zero-checks']);
+});
+
+test('gateDecision：blocking 与 advisory 不重复；两次调用同结果', () => {
+  const report = gateReport([
+    check({ id: 'P1', verdict: 'FAIL', approx: 'exact', assumptions: ASM }),
+    check({ id: 'P2', verdict: 'FAIL', approx: 'over' }),
+    check({ id: 'P3', verdict: 'PASS' }),
+  ]);
+  const decision = gateDecision(report);
+  const ids = new Set(decision.blocking.map((c) => `${c.subject}#${c.id}`));
+  assert.ok(decision.advisory.every((c) => !ids.has(`${c.subject}#${c.id}`)));
+  assert.deepEqual(gateDecision(report), decision);
+});
+
+test('gateDecision：非法报告抛错', () => {
+  assert.throws(() => gateDecision({}), /report/);
+  const dup = structuredClone(fresh());
+  dup.checks.push({ ...dup.checks[0] });
+  assert.throws(() => gateDecision(dup), /重复的 \(subject, id\)/);
+});
+
+test('mergeDerivedFacts：幂等、排序、summary 重算，且不修改入参', () => {
+  const report = gateReport([
+    check({ id: 'P2', verdict: 'PASS' }),
+    check({ id: 'P1', verdict: 'FAIL' }),
+  ]);
+  const { missingApprox } = gateDecision(report);
+  const before = JSON.stringify(report);
+  const merged = mergeDerivedFacts(report, missingApprox);
+  const twice = mergeDerivedFacts(merged, missingApprox);
+  assert.equal(JSON.stringify(report), before, '入参未被修改');
+  assert.equal(merged.facts.length, 2);
+  assert.deepEqual(twice.facts.map((f) => f.id), merged.facts.map((f) => f.id));
+  assert.deepEqual(twice, merged);
+  assert.equal(merged.summary.facts, merged.facts.length);
+  assert.deepEqual(merged.summary.checks, report.summary.checks);
+  const subjects = merged.facts.map((f) => `${f.subject}|${f.kind}|${f.id}`);
+  assert.deepEqual(subjects, [...subjects].sort());
+  assert.doesNotThrow(() => serializeReport(merged));
 });

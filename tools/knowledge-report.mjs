@@ -556,6 +556,91 @@ export function validateKnowledgeReport(report, { scopeRequired = () => false } 
   return true;
 }
 
+// ---------------- 消费规则：精确门（§5） ----------------
+
+function compareCheckEntry(a, b) {
+  return compareUtf8(a.subject, b.subject) || compareUtf8(a.id, b.id);
+}
+
+/**
+ * 门禁判定（§5 消费规则）：唯一阻塞面是「非空 `checks` 中 `verdict: FAIL` 且
+ * `approx: exact`」的 proved 条目。其余非 PASS 条目进 advisory（可见、不阻塞）；
+ * 零 checks 不算通过（`zero-checks`）；approx 缺省的 PASS/FAIL 同时产出
+ * `missing-approx` 事实（§4.2），由调用方经 mergeDerivedFacts 并入报告。
+ *
+ * `facts`/`signals`/`judgments` 永不进入 blocking（通道即类别，§4）。
+ * 返回 { accepted, blocking[], advisory[], reasons[], missingApprox[] }。
+ */
+export function gateDecision(report, { scopeRequired } = {}) {
+  validateKnowledgeReport(report, { scopeRequired });
+  const blocking = [];
+  const advisory = [];
+  const missingApprox = [];
+  const seenApprox = new Set();
+  for (const check of report.checks) {
+    if (check.verdict === 'FAIL' && check.approx === 'exact') {
+      if (check.epistemic !== 'proved') {
+        throw new Error(
+          `gateDecision(${check.subject}#${check.id}): checks 通道条目 epistemic 必须是 proved（得到 "${check.epistemic}"）`,
+        );
+      }
+      blocking.push(check);
+    } else if (check.verdict !== 'PASS') {
+      advisory.push(check);
+    }
+    if ((check.verdict === 'PASS' || check.verdict === 'FAIL') && check.approx === undefined) {
+      const derived = makeFact({
+        kind: 'missing-approx',
+        subject: check.subject,
+        value: { checkId: check.id, verdict: check.verdict },
+        provenance: 'gate:gateDecision',
+        derivedFrom: [],
+        state: 'present',
+      });
+      if (!seenApprox.has(derived.id)) {
+        seenApprox.add(derived.id);
+        missingApprox.push(derived);
+      }
+    }
+  }
+  blocking.sort(compareCheckEntry);
+  advisory.sort(compareCheckEntry);
+  const reasons = blocking.map((c) => `blocking-fail:${c.subject}#${c.id}`);
+  if (report.checks.length === 0) reasons.unshift('zero-checks');
+  const accepted = report.checks.length > 0 && blocking.length === 0;
+  return { accepted, blocking, advisory, reasons, missingApprox };
+}
+
+/**
+ * 把派生事实并入报告：按 id 去重（已存在者保留原条目）、按 §4.3 排序、
+ * 重算 summary，返回新报告且不修改入参。幂等：同一批事实合并两次不重复。
+ */
+export function mergeDerivedFacts(report, facts = []) {
+  assertPlainObject(report, 'mergeDerivedFacts(report)');
+  if (!Array.isArray(facts)) throw new Error('mergeDerivedFacts: facts 必须是数组');
+  const seen = new Set(report.facts.map((f) => f.id));
+  const mergedFacts = [...report.facts];
+  for (const fact of facts) {
+    if (!fact || typeof fact.id !== 'string' || !fact.id) {
+      throw new Error('mergeDerivedFacts: 派生事实必须带非空 id');
+    }
+    if (seen.has(fact.id)) continue;
+    seen.add(fact.id);
+    mergedFacts.push(fact);
+  }
+  mergedFacts.sort(compareBy(['subject', 'kind', 'id']));
+  return {
+    ...report,
+    facts: mergedFacts,
+    summary: {
+      checks: summarizeChecks(report.checks),
+      facts: mergedFacts.length,
+      signals: report.signals.length,
+      judgments: report.judgments.length,
+    },
+  };
+}
+
 function canonicalValue(value) {
   if (Array.isArray(value)) return value.map(canonicalValue);
   if (value && typeof value === 'object') {

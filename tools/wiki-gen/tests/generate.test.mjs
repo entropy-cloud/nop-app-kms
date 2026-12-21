@@ -221,10 +221,14 @@ test('gate error path writes page-then-key ordered rework and never retries', as
 
   const first = await runGate({ wikiDir: wiki, corpusRoot: corpus, pagePrefix: 'under_review' });
   assert.equal(first.exitCode, 2);
-  assert.ok(first.findings.every((finding) => finding.severity === 'error'));
+  // measured finding（WG006 compileKey 漂移、WG007 记录页缺失）降为 warning：仍可见，但不阻塞。
+  assert.deepEqual(
+    first.findings.map((finding) => `${finding.code}:${finding.severity}`),
+    ['WG006:warning', 'WG001:error', 'WG007:warning'],
+  );
   const keys = first.reworkQueue.map((item) => `${item.page}|${item.key}`);
   assert.deepEqual(keys, [...keys].sort());
-  assert.deepEqual(keys, ['(wiki)|compile-key', 'pages/alpha.md|link', 'pages/beta.md|deleted']);
+  assert.deepEqual(keys, ['pages/alpha.md|link']);
 
   const doc = parseYaml(await readFile(path.join(wiki, 'workitems', 'wiki-rework.yaml'), 'utf8'));
   assert.deepEqual(doc.rework.map((item) => `${item.page}|${item.key}`), keys);
@@ -232,6 +236,25 @@ test('gate error path writes page-then-key ordered rework and never retries', as
 
   const second = await runGate({ wikiDir: wiki, corpusRoot: corpus, pagePrefix: 'under_review' });
   assert.deepEqual(second, first, 'gate is deterministic with no implicit retry');
+});
+
+test('gate: measured-only findings stay visible and never block', async (t) => {
+  const { runFinish } = await import('../lib/finish.mjs');
+  const { runGate } = await import('../lib/gate.mjs');
+  const { corpus, wiki } = await tempCorpus(t);
+  await runFinish({ wikiDir: wiki, corpusRoot: corpus, runId: 'run-1', completedBy: 'tester' });
+  const statePath = path.join(wiki, 'wiki-state.yaml');
+  await writeFile(
+    statePath,
+    (await readFile(statePath, 'utf8')).replace(/compileKey: .*/, `compileKey: ${'0'.repeat(64)}`),
+    'utf8',
+  );
+  await rm(path.join(wiki, 'under_review', 'pages', 'beta.md'));
+  const gate = await runGate({ wikiDir: wiki, corpusRoot: corpus, pagePrefix: 'under_review' });
+  assert.equal(gate.exitCode, 0);
+  assert.deepEqual(gate.findings.map((finding) => `${finding.code}:${finding.severity}`), ['WG006:warning', 'WG007:warning']);
+  assert.deepEqual(gate.reworkQueue, []);
+  assert.equal(await exists(path.join(wiki, 'workitems', 'wiki-rework.yaml')), false);
 });
 
 test('gate warning-only path never escalates to exit 2', async (t) => {
@@ -292,8 +315,9 @@ test('cli: generate writes drafts only to under_review/ and mirrors gate exit co
     'generate', '--wiki', wiki, '--corpus-root', corpus,
     '--run-id', 'run-cli-2', '--completed-by', 'tester',
   ]);
-  assert.equal(bad.status, 2, bad.stderr);
-  assert.ok(await exists(path.join(wiki, 'workitems', 'wiki-rework.yaml')));
+  // compileKey 漂移是 measured（WG006 warning）：生成仍成功，且不写 rework 队列。
+  assert.equal(bad.status, 0, bad.stderr);
+  assert.equal(await exists(path.join(wiki, 'workitems', 'wiki-rework.yaml')), false);
   assert.equal(await exists(path.join(wiki, 'pages')), false);
 });
 

@@ -172,7 +172,7 @@ witness:              仅 FAIL 且 polarity=reach 时为 candidate-counterexampl
 - **现行口径（WI4 落地）**：check-report-v1 已随 `fsm-check` 落地（`tools/fsm-lib/report.mjs` 承担封闭键校验、summary 恒等式与文本渲染），`graph-proofs` 五图性质输出显式四态判定；机械抽取模型的推断 final 以生成文件头部 `<!-- final: inferred -->` XML 注释为约定（xml-loose 保留注释、装载忽略），检查器对带该标记的模型把依赖推断 final 的 P2/P3/P4 PASS 改标 `VACUOUS-BY-CONSTRUCTION(inferred-final)`（approx=under），真实 FAIL 不因四态化消失。
 - **load-failure finding 形态（WI14 落地）**：0 字节或解析失败的模型不静默跳过——按每模型一条 FAIL 检查登记（check id `load-failure`，message 携带失败原因），进入 `summary.fail`；任一模型存在 load-failure 即退出码 1。该 finding 属装载面判定（文件内容即证据），不依赖运行时差分。
 
-check 通道的类别（`epistemic`）与报告信封外层归 `docs/design/knowledge-surface-epistemics.md`；本节只拥有领域判定语义与 `check-report-v1` 的形状。`fsm-check` 另经 `tools/knowledge-report.mjs` 产出 `knowledge-report-v1`（信封权威同上 §4）；`check-report-v1` 仍是合法格式。
+check 通道的类别（`epistemic`）与报告信封外层归 `docs/design/knowledge-surface-epistemics.md`；本节只拥有领域判定语义与 `check-report-v1` 的形状。`fsm-check` 另经 `tools/knowledge-report.mjs` 产出 `knowledge-report-v1`（信封权威同上 §4）；`check-report-v1` 仍是合法格式。`fsm-check` 的退出码由 `tools/knowledge-report.mjs` 的 `gateDecision` 决定（只阻塞非空 `checks` 中 `proved ∧ approx: exact` 的 `FAIL`）；FAIL 文本仍全量输出。
 
 ## 9. 纪律（跨工作项）
 

@@ -1,11 +1,13 @@
 #!/usr/bin/env node
 // checker-cli.test.mjs — 检查器 CLI 回归（node --test）。
 //
-// 覆盖（WI3 计划 Phase 1 + Phase 2）：
+// 覆盖（WI3 计划 Phase 1 + Phase 2；WI4 精确门收窄）：
 //   1. 主入口 realpath 判定：经符号链接路径调用 fsm-check，输出与直连一致且退出码一致
 //      （回归目标：旧 `import.meta.url === \`file://${argv[1]}\`` 判定在 symlink 下零输出、退出码 0）。
 //   2. 方法白名单外置：--methods 配置后非白名单方法计 FAIL；未配置时同模型为 WARN 且退出码 0；
 //      绿模型不受影响；--methods 文件缺失退出 2。
+//   3. 精确门：只有 proved ∧ exact 的 FAIL 阻塞；S（measured）与 approx over FAIL 不阻塞；
+//      无模型参数仍退出 2；0 字节模型（load-failure exact FAIL）仍退出 1。
 //
 // 用法: node --test tools/tests/checker-cli.test.mjs
 
@@ -150,14 +152,19 @@ test('符号链接路径调用 fsm-check：输出含 总计失败项，与直连
   }
 });
 
-test('--methods 配置后非白名单方法计 FAIL（退出码 1）', () => {
+test('--methods 配置后非白名单方法计 FAIL，但 S 属 measured 不再阻塞（退出码 0）', () => {
   const dir = makeCorpus(mkdtempSync(path.join(tmpdir(), 'checker-methods-')));
   try {
     writeFileSync(path.join(dir, 'methods.txt'), '# 注释行\nlog\n\n');
     const r = runFsmCheck(dir, ['--methods', 'methods.txt', 'state-machine.xdef', 'bad.fsm.xml']);
-    assert.equal(r.status, 1);
+    // before：S check 位于 checks 通道 → exact FAIL → 退出码 1。
+    // after：S 投影为 measured fact（owner doc §6），gateDecision 不阻塞 → 退出码 0；
+    // FAIL 文本与 finding 仍完整可见（收窄只改“谁能阻塞”，不删行）。
+    assert.equal(r.status, 0);
     assert.ok(r.stdout.includes('FAIL'), r.stdout);
+    assert.ok(r.stdout.includes('FAIL  S 表达式解析+语义'), r.stdout);
     assert.ok(r.stdout.includes('非白名单方法'), r.stdout);
+    assert.ok(r.stdout.includes('门禁阻塞项: 0'), r.stdout);
     assert.ok(!r.stdout.includes('warns='), '配置模式不应出现 WARN 汇总');
   } finally {
     rmSync(dir, { recursive: true, force: true });
@@ -235,6 +242,59 @@ test('零模型调用退出非 0（判定对象为空即失败）', () => {
     const r = runFsmCheck(dir, ['--methods', 'methods-absent-marker.txt']);
     assert.notEqual(r.status, 0);
     assert.ok(r.stderr.length > 0 || r.stdout.length > 0);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('精确门：approx over 的 FAIL 不阻塞，文本仍显示 FAIL', () => {
+  const dir = makeCorpus(mkdtempSync(path.join(tmpdir(), 'checker-over-')));
+  try {
+    // A→B 带守卫（P1 因此 approx=over），C 不可达且为终态：唯一 FAIL 是 P1(over)。
+    writeFileSync(path.join(dir, 'over.fsm.xml'), `<?xml version="1.0"?>
+<state-machine initial="A" stateValueType="java.lang.String">
+  <state id="A">
+    <transition id="go" event="go" target="B" when="1 == 1"/>
+  </state>
+  <state id="B" final="true"/>
+  <state id="C" final="true"/>
+</state-machine>`);
+    const r = runFsmCheck(dir, ['state-machine.xdef', 'over.fsm.xml']);
+    assert.equal(r.status, 0, r.stdout);
+    assert.ok(r.stdout.includes('FAIL  P1 可达性'), r.stdout);
+    assert.ok(r.stdout.includes('总计失败项: 1'), r.stdout);
+    assert.ok(r.stdout.includes('门禁阻塞项: 0'), r.stdout);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('精确门：exact FAIL 阻塞、0 字节模型不裸崩、无模型参数退出 2', () => {
+  const dir = makeCorpus(mkdtempSync(path.join(tmpdir(), 'checker-gate-')));
+  try {
+    // 0 字节模型：装载失败登记为 proved exact FAIL → 退出码 1（不是静默跳过/崩溃）
+    writeFileSync(path.join(dir, 'empty.fsm.xml'), '');
+    const empty = runFsmCheck(dir, ['state-machine.xdef', 'empty.fsm.xml']);
+    assert.equal(empty.status, 1, `实际退出码 ${empty.status}\n${empty.stderr}`);
+    assert.ok(empty.stderr.includes('load-failure') || empty.stderr.includes('解析失败'), empty.stderr);
+
+    // 无模型参数：用法守卫保持退出 2（精确门不改变用法语义）
+    const noModel = runFsmCheck(dir, ['state-machine.xdef']);
+    assert.equal(noModel.status, 2);
+    assert.ok(noModel.stderr.length > 0);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('投影失败：同一模型重复传入 → stderr 投影失败 + exit 2，已渲染文本保留', () => {
+  const dir = makeCorpus(mkdtempSync(path.join(tmpdir(), 'checker-projection-')));
+  try {
+    // 同一模型出现两次 → v1 checks 的 (subject, id) 重复 → 投影抛错（工具错误，不裸崩）
+    const r = runFsmCheck(dir, ['state-machine.xdef', 'good.fsm.xml', 'good.fsm.xml']);
+    assert.equal(r.status, 2, `实际退出码 ${r.status}\n${r.stderr}`);
+    assert.ok(r.stderr.includes('[fsm-check] knowledge-report 投影失败:'), r.stderr);
+    assert.ok(r.stdout.includes('总计失败项'), '投影失败前已渲染的文本必须保留');
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

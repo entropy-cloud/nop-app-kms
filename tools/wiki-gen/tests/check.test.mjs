@@ -2,13 +2,15 @@
 // ordered rework queue, warning-only case and CLI exit codes.
 
 import assert from 'node:assert/strict';
-import { cp, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { cp, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { checkWiki, exitCodeFor, FINDING_CODES } from '../lib/check.mjs';
+import {
+  checkWiki, exitCodeFor, isBlockingFinding, FINDING_CODES,
+} from '../lib/check.mjs';
 
 const fixtures = fileURLToPath(new URL('./fixtures', import.meta.url));
 const cli = fileURLToPath(new URL('../cli.mjs', import.meta.url));
@@ -35,15 +37,60 @@ test('checkWiki detects every injected defect with a stable code and exits 2', a
   const codes = result.findings.map((finding) => finding.code);
   for (const code of EXPECTED) assert.ok(codes.includes(code), `missing ${code}`);
   assert.deepEqual([...new Set(codes)].sort(cmp), [...EXPECTED].sort(cmp));
-  assert.ok(result.findings.every((finding) => finding.severity === 'error'));
+  // proved 类别保持 error；measured（WG006/WG007）降为 warning：可见性保留，不再阻塞。
+  for (const finding of result.findings) {
+    const measured = [FINDING_CODES.compileKey, FINDING_CODES.deleted].includes(finding.code);
+    assert.equal(finding.severity, measured ? 'warning' : 'error', finding.code);
+  }
 });
 
 test('checkWiki orders the rework queue by page then stable key', async () => {
   const { reworkQueue } = await checkWiki(defective);
   const keys = reworkQueue.map((item) => `${item.page}|${item.key}`);
   assert.deepEqual(keys, [...keys].sort());
+  // rework queue 是全部 finding 的排序快照（measured 降级不改长度）；阻塞面由 exitCodeFor 决定。
   assert.equal(reworkQueue.length, EXPECTED.length);
   assert.ok(reworkQueue.every((item) => typeof item.code === 'string' && item.code.length > 0));
+});
+
+test('isBlockingFinding: proved blocks, measured/heuristic do not, unregistered fails closed', () => {
+  assert.equal(isBlockingFinding({ code: FINDING_CODES.link, severity: 'error' }), true);
+  assert.equal(isBlockingFinding({ code: FINDING_CODES.compileKey, severity: 'error' }), false);
+  assert.equal(isBlockingFinding({ code: FINDING_CODES.deleted, severity: 'error' }), false);
+  assert.equal(isBlockingFinding({ code: 'WG009', severity: 'error' }), false);
+  // judged 合法例外（owner doc §5.1）：EV004 仍阻塞
+  assert.equal(isBlockingFinding({ code: 'EV004', severity: 'error' }), true);
+  // FAIL-CLOSED：未登记类别的新 code 不得因缺登记而静默放行
+  assert.equal(isBlockingFinding({ code: 'WG999', severity: 'error' }), true);
+  assert.equal(isBlockingFinding({ code: FINDING_CODES.link, severity: 'warning' }), false);
+});
+
+test('exitCodeFor: synthetic measured error next to a proved error keeps only proved blocking', () => {
+  const measured = { code: FINDING_CODES.compileKey, severity: 'error', page: 'p', key: 'k1' };
+  const proved = { code: FINDING_CODES.link, severity: 'error', page: 'p', key: 'k2' };
+  assert.deepEqual([measured, proved].filter(isBlockingFinding).map((f) => f.code), [FINDING_CODES.link]);
+  assert.equal(exitCodeFor([measured, proved]), 2);
+  assert.equal(exitCodeFor([measured]), 0);
+});
+
+test('checkWiki: measured findings stay visible and never block', async (t) => {
+  const dir = await mkdtemp(path.join(tmpdir(), 'wg-measured-'));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  await cp(clean, dir, { recursive: true });
+  const statePath = path.join(dir, 'wiki-state.yaml');
+  await writeFile(
+    statePath,
+    (await readFile(statePath, 'utf8')).replace(/compileKey: .*/, `compileKey: ${'0'.repeat(64)}`),
+    'utf8',
+  );
+  await rm(path.join(dir, 'pages', 'clean.md'));
+  const result = await checkWiki(dir);
+  assert.deepEqual(
+    result.findings.map((finding) => finding.code).sort(cmp),
+    [FINDING_CODES.compileKey, FINDING_CODES.deleted].sort(cmp),
+  );
+  assert.ok(result.findings.every((finding) => finding.severity === 'warning'));
+  assert.equal(result.exitCode, 0);
 });
 
 test('checkWiki reports no findings for the clean control and exits 0', async () => {

@@ -5,13 +5,13 @@
 
 import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import { checkWiki, FINDING_CODES } from './check.mjs';
+import { checkWiki, DENSITY_CODE, FINDING_CODES, isBlockingFinding } from './check.mjs';
 import { verifyClaims } from './claims.mjs';
 import { readPlan } from './state.mjs';
 import { stringifyYaml } from './yaml.mjs';
 
 export const REWORK_FILE = path.join('workitems', 'wiki-rework.yaml');
-export const DENSITY_CODE = 'WG009';
+export { DENSITY_CODE } from './check.mjs';
 export const DENSITY_MIN_WORDS = 40;
 export const GATE_FINDING_CODES = Object.freeze({ ...FINDING_CODES, density: DENSITY_CODE });
 
@@ -113,9 +113,10 @@ export async function runGate({ wikiDir, corpusRoot, repoRoot, pagePrefix = '' }
   const findings = [...structural.findings, ...evidence.findings, ...density]
     .map(normalizeFinding)
     .sort(compare);
-  const errors = findings.filter((finding) => finding.severity === 'error');
-  const reworkQueue = errors.map(({ page, key, code, severity }) => ({ page, key, code, severity }));
-  const exitCode = errors.length ? 2 : 0;
+  // 阻塞面与退出码只由 isBlockingFinding 驱动（proved ∧ error 或登记的 judged 例外）。
+  const blocking = findings.filter(isBlockingFinding);
+  const reworkQueue = blocking.map(({ page, key, code, severity }) => ({ page, key, code, severity }));
+  const exitCode = blocking.length ? 2 : 0;
   await writeReworkQueue(wikiDir, reworkQueue);
   return {
     findings,

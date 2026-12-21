@@ -308,18 +308,19 @@ epistemic := 不赋值                      // legacy 不是 v1，不断言类�
 
 ### 5.1 门禁消费面登记
 
-实际阻塞点逐个登记它消费的类别与判断者。合规判据是上一条「门禁」义务：只允许 `proved ∧ approx: exact` 且非空 `checks` 的 `FAIL`；`judged` 门只有在表中登记为合法例外时才成立。登记不改行为：分类错误的阻塞面在精确门收窄（WI4）之前保持现状可见。
+实际阻塞点逐个登记它消费的类别与判断者。合规判据是上一条「门禁」义务：只允许 `proved ∧ approx: exact` 且非空 `checks` 的 `FAIL`；`judged` 门只有在表中登记为合法例外时才成立。登记不改行为：分类错误的阻塞面已在精确门收窄（WI4）中移出阻塞面并保留可见性，`judged` 例外维持其已登记的行为。
 
 | 阻塞点 | 位置 | 消费的条目与类别 | 合规性 | 判断者 / 负责人 |
 | --- | --- | --- | --- | --- |
-| fsm-check 退出码 | `tools/fsm-check.mjs` | control/extended 的 `proved` checks；S 的 `measured` check；装载失败 | S 的 FAIL 阻塞是分类错误；control/extended 合规 | 工具 owner；收窄归 WI4 |
+| fsm-check 退出码 | `tools/fsm-check.mjs` | 非空 `checks` 中 `proved ∧ approx: exact` 的 `FAIL`（`gateDecision`）；S 的 `measured` 输出投影为 fact；装载失败为 proved exact FAIL | 合规（WI4 收窄后）：S 的 FAIL 不阻塞、仅保留可见性 | 工具 owner |
 | fsm/task/wf 装载面 | `tools/fsm-check.mjs`、`tools/wf-check.mjs`、`tools/task-check.mjs` | 解析失败事实（`load-failure` 或 stderr + 退出码） | 合规 | 工具 owner |
-| wiki gate exit 2 | `tools/wiki-gen/lib/gate.mjs` | WG000–WG007（`proved`/`measured`）、EV004（`judged` 缺失裁决）、severity 政策 | WG006/WG007 与 EV004 阻塞是分类错误或待登记例外；WG009 永不阻塞 | wiki owner；收窄归 WI4 |
+| wiki gate exit 2 | `tools/wiki-gen/lib/gate.mjs` | WG000–WG005、WG008（`proved`）；WG006/WG007（`measured`，非阻塞）；WG009（`heuristic`，永不阻塞）；EV004（`judged` 缺失裁决） | 合规（WI4 收窄后）：EV004 为登记的合法例外 | wiki owner；EV004 判断者为 claim owner / 人类 reviewer（复审入口：`decisions/claim-ruling-*.yaml`） |
 | wiki publish（G5） | `docs/design/wiki-generation-design.md` | 人工 page/claim ruling（`judged`） | 合法例外：人类 reviewer | 人类 reviewer |
-| claims exit 2 | `tools/wiki-gen/lib/claims.mjs` | stale 证据（`measured`）+ 缺失 ruling（`judged`） | 混合：无 ruling 即阻塞，需登记例外或收窄 | wiki owner |
-| S6 acceptance halt | `tools/ingest-pipeline/src/core/stages/s6-gate.mjs` | `acceptance.yaml` status（`judged`） | 合法例外：acceptance agent 写 status，模型复核只是输入 | acceptance agent / 人类 |
-| S6 stale claim halt | `tools/ingest-pipeline/src/core/stages/s6-gate.mjs` | stale 证据（`measured`）+ accepted/rejected ruling（`judged`） | 混合：裁决缺失即阻塞 | 人类 / acceptance agent |
+| claims exit 2 | `tools/wiki-gen/lib/claims.mjs` | stale 证据（`measured`）+ 缺失 ruling（`judged`） | 合法例外：阻塞的是“缺裁决”，不是 measured 输出 | claim owner / 人类 reviewer（复审入口：`decisions/claim-ruling-*.yaml`） |
+| S6 acceptance halt | `tools/ingest-pipeline/src/core/stages/s6-gate.mjs` | `acceptance.yaml` status（`judged`） | 合法例外：acceptance agent 写 status，模型复核只是输入 | acceptance agent / 人类（复审入口：`acceptance.yaml`） |
+| S6 stale claim halt | `tools/ingest-pipeline/src/core/stages/s6-gate.mjs` | stale 证据（`measured`）+ accepted/rejected ruling（`judged`） | 合法例外：裁决缺失即阻塞（judged 门） | 人类 / acceptance agent（复审入口：claim ruling 文件） |
 | ingest state 写入拒绝 | `tools/ingest-pipeline/src/core/state.mjs` | 非法 stage 顺序（`proved`） | 合规 | 工具 owner |
+| MC severity 展示（非门） | `tools/check-model-consistency.mjs` | severity 字段值（`judged`） | 非门：展示策略，不参与退出码 | 工具 owner（策略登记见 §6 `MC severity 等级`） |
 | golden 契约测试 | `tools/knowledge-query/tests/golden.test.ts` | 比较（`measured`）+ fixture/normalizer（`judged`） | 当前红（漂移）；修复归具名 successor，登记于 `docs/plans/knowledge-surface/2026-12-21-1236-wi2-classification-audit-plan.md` | knowledge-query owner |
 | model-check-result KMS 摄取 | `docs/design/model-check-ingestion.md` | 四类原样摄取（`proved`/`measured`/`judged`） | 非门禁：不改类、不丢弃 | KMS |
 

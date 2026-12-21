@@ -31,6 +31,7 @@ Explicit non-goals:
 - Every factual assertion carries a resolvable evidence anchor. Summaries are never evidence.
 - A model writes narrative only. Provenance, trust stamps, indexes, and compile state are written by deterministic tools.
 - The gate is deterministic: failure opens an exit-2 workitem with an ordered rework queue, never an implicit retry.
+- Finding-code epistemic classes are registered in `tools/wiki-gen/lib/check.mjs`; the gate's blocking surface is owned by `docs/design/knowledge-surface-epistemics.md` §5 and is not restated here.
 - Page completion records (fingerprint, version, owner, run, trust) have exactly one home: `wiki-state.yaml` inside the target's wiki directory. Run progress has exactly one home: `<wiki>/meta/run.json` in the same directory. The queue only snapshots a baseline from `wiki-state.yaml`; it is not a second status ledger.
 - New canonical operations are additive; frozen legacy routes and golden fixtures do not change.
 - Only transient provider failures (`LLM_TIMEOUT`, `LLM_CONN`) retry, at most once (two attempts total); the final thrown code is the last transient code observed. Gate findings, HTTP errors, JSON/protocol errors and narrative defects are never retried. Each retry emits one cost row on the unchanged `TelemetryCost` contract.
