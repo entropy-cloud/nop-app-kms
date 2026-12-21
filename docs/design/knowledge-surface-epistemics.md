@@ -41,6 +41,8 @@
 
 机器可读证据：`verdict` + `witness`（仅上述情形）+ `assumptions[]`（`approx: exact` 时必填；显式 `[]` 表示已枚举且为空）。
 
+实现指针：假定账本与降级演练的实现是 `tools/assumption-ledger.mjs`（枚举、校验与演练库）与 `tools/assumption-drill.mjs`（CLI）；演练只产出非规范的 `downgraded-check` 事实与 `pending-review` judgment，不改变本文登记的类别，规则仍只在 §2.1/§3。
+
 ### 2.2 measured
 
 可计算，但"好/坏"取决于上下文。规则：永远计算、永远输出（包括零与缺失）、永不阻塞。缺失被输出为 `state: absent` 的数据，而不是错误。普查、覆盖率、清单、引用闭包、`unprovable` 原因、witness 汇总都属于这一类。
