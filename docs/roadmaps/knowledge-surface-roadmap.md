@@ -24,7 +24,7 @@ audit-rounds: 0
 ### M2 — 事实面
 
 - [x] WI6 派生事实提取器：覆盖率、引用闭包、普查计数、`unprovable` 原因、witness 汇总以 `facts[]` 输出，而非 finding 或散文（deps: WI3）
-- [ ] WI7 跨产物关联面：join model/orm/runtime/annotations/check-report/gap-registry 的独立产物，产出可查询的关联事实（如"状态无 Bean 守卫""字段展示但无 ORM 列""一个 unprovable 变量阻塞 N 个模型"）（deps: WI6）
+- [x] WI7 跨产物关联面：join model/orm/runtime/annotations/check-report/gap-registry 的独立产物，产出可查询的关联事实（如"状态无 Bean 守卫""字段展示但无 ORM 列""一个 unprovable 变量阻塞 N 个模型"）（deps: WI6）
 
 ### M3 — 供给 AI
 
