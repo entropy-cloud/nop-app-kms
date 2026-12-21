@@ -1,0 +1,180 @@
+#!/usr/bin/env node
+// server.mjs — the service entry point: `serve` and `check-config`.
+//
+// Precedence: built-in defaults < JSON config file < environment < CLI flags.
+
+import { pathToFileURL } from 'node:url';
+import { parseArgs } from 'node:util';
+
+import { ConfigError, loadConfig } from './src/config.mjs';
+import { probeHealth } from './src/health.mjs';
+import { startServer } from './src/lifecycle.mjs';
+import { createLogger } from './src/log.mjs';
+import { buildRoutes } from './src/routes.mjs';
+import { VERSION } from './src/version.mjs';
+
+const USAGE = `Usage: node server.mjs <command> [options]
+
+Commands:
+  serve          Start the HTTP service
+  check-config   Print the resolved configuration and exit
+
+Options:
+  --config <path>      User JSON config file (relative paths resolve at the repo root)
+  --host <addr>        Bind address (default 127.0.0.1)
+  --port <n>           Bind port; 0 picks an ephemeral port (default 8130)
+  --data-root <path>   Job/result data root (default pipeline-data)
+  --ingest-cli <path>  Ingest pipeline entry point
+  --workers <n>        Worker concurrency, 1..8 (default 1)
+  --log-level <level>  debug | info | warn | error (default info)
+  --log-dir <path>     Optional rotating log directory
+  --help               Show this help
+  --version            Show the service version
+
+Precedence: defaults < config file < environment < CLI flags.
+`;
+
+function parse(argv) {
+  return parseArgs({
+    args: argv,
+    allowPositionals: true,
+    strict: true,
+    options: {
+      config: { type: 'string' },
+      host: { type: 'string' },
+      port: { type: 'string' },
+      'data-root': { type: 'string' },
+      'ingest-cli': { type: 'string' },
+      workers: { type: 'string' },
+      'log-level': { type: 'string' },
+      'log-dir': { type: 'string' },
+      help: { type: 'boolean', short: 'h' },
+      version: { type: 'boolean' },
+    },
+  });
+}
+
+async function serve(config) {
+  const log = createLogger({ level: config.log.level, dir: config.log.dir });
+  const startedAt = Date.now();
+  const health = () => probeHealth({ config, startedAt, now: Date.now });
+
+  const startup = health();
+  if (!startup.ok) {
+    // Fail fast before binding: a service that cannot work should not hold a port.
+    log.error({
+      event: 'server.failed',
+      message: 'startup prerequisites are not met',
+      reasons: startup.reasons,
+      storage: startup.storage,
+      pipeline: startup.pipeline,
+    });
+    return 1;
+  }
+
+  const routes = buildRoutes({ config, health, now: Date.now });
+
+  let running;
+  try {
+    running = await startServer({ config, log, now: Date.now, routes });
+  } catch (error) {
+    log.error({
+      event: 'server.failed',
+      message: error.message,
+      code: error.details?.code ?? error.code ?? null,
+    });
+    return 1;
+  }
+
+  log.event('server.started', { host: config.server.host, port: running.port });
+
+  return new Promise((resolve) => {
+    let stopping = false;
+    const shutdown = async (signal) => {
+      if (stopping) {
+        log.event('server.forced', { signal });
+        process.exit(signal === 'SIGINT' ? 130 : 143);
+      }
+      stopping = true;
+      try {
+        await running.close();
+      } catch (error) {
+        log.error({ event: 'server.close-failed', message: error.message });
+      }
+      log.event('server.stopped', { signal });
+      resolve(0);
+    };
+    process.on('SIGINT', () => {
+      void shutdown('SIGINT');
+    });
+    process.on('SIGTERM', () => {
+      void shutdown('SIGTERM');
+    });
+  });
+}
+
+export async function main(argv = process.argv.slice(2)) {
+  let parsed;
+  try {
+    parsed = parse(argv);
+  } catch (error) {
+    process.stderr.write(`pdf-pipeline: ${error.message}\n\n${USAGE}`);
+    return 2;
+  }
+
+  const { values, positionals } = parsed;
+
+  if (values.help) {
+    process.stdout.write(USAGE);
+    return 0;
+  }
+  if (values.version) {
+    process.stdout.write(`${VERSION}\n`);
+    return 0;
+  }
+
+  const command = positionals[0];
+  if (!command) {
+    process.stderr.write(`pdf-pipeline: missing command\n\n${USAGE}`);
+    return 2;
+  }
+  if (command !== 'serve' && command !== 'check-config') {
+    process.stderr.write(`pdf-pipeline: unknown command: ${command}\n\n${USAGE}`);
+    return 2;
+  }
+
+  let loaded;
+  try {
+    loaded = loadConfig({
+      configPath: values.config ?? null,
+      argv: {
+        host: values.host,
+        port: values.port,
+        'data-root': values['data-root'],
+        'ingest-cli': values['ingest-cli'],
+        workers: values.workers,
+        'log-level': values['log-level'],
+        'log-dir': values['log-dir'],
+      },
+    });
+  } catch (error) {
+    if (error instanceof ConfigError) {
+      process.stderr.write(`pdf-pipeline: invalid-config at ${error.field}: ${error.message}\n`);
+      return 2;
+    }
+    process.stderr.write(`pdf-pipeline: ${error.message}\n`);
+    return 2;
+  }
+
+  if (command === 'check-config') {
+    process.stdout.write(`${JSON.stringify(loaded.config, null, 2)}\n`);
+    return 0;
+  }
+
+  return serve(loaded.config);
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const code = await main();
+  if (Number.isInteger(code)) process.exitCode = code;
+}

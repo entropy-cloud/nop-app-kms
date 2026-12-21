@@ -4,6 +4,7 @@ tmp/
 node_modules/
 analyzed/
 index-data/
+pipeline-data/
 tools/knowledge-query/index-data/
 tools/knowledge-query/_srv.log
 tools/ingest-pipeline/vendor/

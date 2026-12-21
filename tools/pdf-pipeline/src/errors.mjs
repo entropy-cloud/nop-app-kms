@@ -1,0 +1,47 @@
+// src/errors.mjs — the closed error-code registry from the owner doc §Errors.
+// One code, exactly one default HTTP status. `disk-full` is 507 (Insufficient
+// Storage) and never 503.
+
+export const ERROR_STATUS = Object.freeze({
+  'bad-request': 400,
+  'invalid-parameter': 400,
+  'invalid-content-type': 415,
+  'invalid-pdf': 400,
+  'upload-empty': 400,
+  'upload-too-large': 413,
+  unauthorized: 401,
+  forbidden: 403,
+  'not-found': 404,
+  'method-not-allowed': 405,
+  conflict: 409,
+  'rate-limited': 429,
+  'queue-full': 503,
+  'disk-full': 507,
+  'job-not-active': 409,
+  'job-not-retryable': 409,
+  'job-not-finished': 409,
+  'result-unavailable': 409,
+  'path-not-allowed': 400,
+  'service-unavailable': 503,
+  'internal-error': 500,
+});
+
+export const ERROR_CODES = Object.freeze(Object.keys(ERROR_STATUS));
+
+export class HttpError extends Error {
+  constructor(code, message, details) {
+    super(message);
+    this.name = 'HttpError';
+    this.code = code;
+    this.status = ERROR_STATUS[code] ?? 500;
+    if (details !== undefined) this.details = details;
+  }
+}
+
+export function errorFor(code, message, details) {
+  return new HttpError(code, message, details);
+}
+
+export function isKnownCode(code) {
+  return Object.hasOwn(ERROR_STATUS, String(code));
+}

@@ -19,5 +19,6 @@ A roadmap is a milestone index and a work-item status surface — the planning l
 | `wiki-skill-parity-roadmap.md` | make the nop-wiki skill measurably surpass openwiki: review loop, durable queue, stable claims, resilience, benchmark |
 | `credit-card-core-roadmap.md` | build a complete credit-card core on the Nop platform from the card-network standards corpus: evidence base, domain model, authorization, clearing/settlement, ledger, disputes, security/keys, certification, operations, platform engineering |
 | `nop-platform-knowledge-governance-roadmap.md` | evolve KMS into the nop-platform knowledge-governance layer: unified knowledge object model, producer adapters, lifecycle governance, nop resource indexing, terminology pack, traceability anchors → navigation → reports, console/MCP surfaces, Java migration contract, storage seam, unified graph |
+| `pdf-pipeline-service-roadmap.md` | expose the PDF ingest pipeline as a LAN REST service: durable asynchronous job queue, upload/wait/download-ZIP flow, full queue management, agent discovery, operations, batch/events/callbacks and KMS publication |
 
 When adding a roadmap, create `docs/plans/<slug>/` in the same change and add the row here.

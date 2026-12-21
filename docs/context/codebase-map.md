@@ -13,6 +13,7 @@ Keep it current enough to route common work. Do not turn it into a full architec
 | Ingest CLI | `tools/ingest-pipeline/cli.mjs` | one PDF in -> one analyzed workdir out (S0-S6) | 2026-11-18 | high |
 | Batch ingest | `tools/ingest-pipeline/batch.mjs` | corpus sweep over a config file | 2026-11-18 | high |
 | Query CLI / service | `tools/knowledge-query/index.ts` / `server.ts` | index build + REST/MCP retrieval | 2026-11-18 | high |
+| PDF pipeline service | `tools/pdf-pipeline/server.mjs` | `serve` / `check-config`; zero-dependency REST service, one route registry projects routing + capabilities + OpenAPI, data root `pipeline-data/` | 2026-12-21 | high |
 | Shared split core | `tools/ingest-pipeline/lib/` | headingize + split-chapters + chapter-names (vendored, single implementation) | 2026-11-18 | high |
 | Tests | `tools/*/tests/` | node --test; fixtures generated programmatically | 2026-11-18 | high |
 | Knowledge report envelope | `tools/knowledge-report.mjs` | `knowledge-report-v1` shared kernel: closed-key constructors, `canonicalJson` / content identity, build/validate/serialize; first consumer `tools/fsm-check.mjs --report <path>`; envelope authority `docs/design/knowledge-surface-epistemics.md` §4 | 2026-12-21 | high |
@@ -45,6 +46,8 @@ Keep it current enough to route common work. Do not turn it into a full architec
 - New ingest stage behavior -> `tools/ingest-pipeline/src/core/stages/<stage>.mjs`; stage names and state contract live in `tools/ingest-pipeline/src/core/state.mjs`
 - Split/headingize changes -> `tools/ingest-pipeline/lib/` only (S3 invokes `tools/ingest-pipeline/lib/split-chapters.mjs` as a subprocess; keep the code path single)
 - Retrieval behavior -> `tools/knowledge-query/src/` (search, glossary, graph, http, v1); wire contract pinned by `tools/knowledge-query/tests/golden.test.ts` + `tools/knowledge-query/tests/fixtures/golden-legacy.json`
+- PDF pipeline route/discovery changes -> `tools/pdf-pipeline/src/routes.mjs` (the one registry; routing, capabilities and OpenAPI all project from it), projections in `capabilities.mjs` / `openapi.mjs`, dispatch in `router.mjs`; tests in `tools/pdf-pipeline/tests/`; contract in `docs/architecture/pdf-pipeline-service.md` §REST Contract
+- PDF pipeline configuration -> `tools/pdf-pipeline/config.default.json` + `tools/pdf-pipeline/src/config.mjs` (JSON precedence defaults < file < env < CLI, fail-fast validation); contract in `docs/architecture/pdf-pipeline-service.md` §Configuration
 - Chapter English naming -> `tools/ingest-pipeline/lib/chapter-names.mjs` + `tools/ingest-pipeline/src/core/naming.mjs`
 - Model routing / arbitration -> `tools/ingest-pipeline/src/providers/` + `config.default.yaml` `models:` section
 - Wiki artifact / gate changes -> `tools/wiki-gen/lib/` (schema, state, yaml, check), CLI dispatch in `tools/wiki-gen/cli.mjs`, fixtures in `tools/wiki-gen/tests/fixtures/`; no new dependency (YAML subset is local)

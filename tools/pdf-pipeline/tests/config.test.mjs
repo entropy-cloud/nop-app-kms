@@ -1,0 +1,234 @@
+// tests/config.test.mjs — JSON config precedence (defaults < file < env < CLI),
+// exact `sources` tokens, deep/array merge semantics and fail-fast validation.
+
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+
+import {
+  ConfigError,
+  REPO_ROOT,
+  loadConfig,
+  mergeDeep,
+  resolveRepoPath,
+  untilOptions,
+  validateConfig,
+} from '../src/config.mjs';
+
+function tempDir(t) {
+  const dir = mkdtempSync(path.join(tmpdir(), 'pdf-pipeline-config-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  return dir;
+}
+
+function writeConfig(dir, name, value) {
+  const file = path.join(dir, name);
+  writeFileSync(file, JSON.stringify(value));
+  return file;
+}
+
+function baseConfig() {
+  return loadConfig({ env: {} }).config;
+}
+
+function assertConfigError(fn, field) {
+  assert.throws(fn, (err) => {
+    assert.ok(err instanceof ConfigError, `expected ConfigError, got ${err?.name}`);
+    assert.equal(err.code, 'invalid-config');
+    assert.equal(err.field, field);
+    return true;
+  });
+}
+
+test('defaults load alone with the single sources token', () => {
+  const { config, sources } = loadConfig({ env: {} });
+  assert.equal(config.server.host, '127.0.0.1');
+  assert.equal(config.server.port, 8130);
+  assert.equal(config.server.shutdownGraceMs, 10000);
+  assert.equal(config.server.bodyLimitBytes, 1048576);
+  assert.equal(config.storage.dataRoot, 'pipeline-data');
+  assert.equal(config.workers.concurrency, 1);
+  assert.equal(config.log.level, 'info');
+  assert.equal(config.log.dir, null);
+  assert.equal(config.auth.required, false);
+  assert.deepEqual(sources, ['defaults']);
+});
+
+test('file over defaults', (t) => {
+  const dir = tempDir(t);
+  const file = writeConfig(dir, 'user.json', { server: { port: 9999 } });
+  const { config, sources } = loadConfig({ configPath: file, env: {} });
+  assert.equal(config.server.port, 9999);
+  assert.equal(config.server.host, '127.0.0.1');
+  assert.deepEqual(sources, ['defaults', `file:${file}`]);
+});
+
+test('env over file and CLI over env, exact sources array', (t) => {
+  const dir = tempDir(t);
+  const file = writeConfig(dir, 'user.json', {
+    server: { port: 9001 },
+    log: { level: 'warn' },
+  });
+  const env = {
+    PDF_PIPELINE_PORT: '9002',
+    PDF_PIPELINE_LOG_LEVEL: 'error',
+    PDF_PIPELINE_DATA_ROOT: '/tmp/pdf-pipeline-data',
+  };
+  const argv = { port: '9003', 'log-level': 'debug' };
+  const { config, sources } = loadConfig({ configPath: file, env, argv });
+  assert.equal(config.server.port, 9003);
+  assert.equal(config.log.level, 'debug');
+  assert.equal(config.storage.dataRoot, '/tmp/pdf-pipeline-data');
+  assert.deepEqual(sources, [
+    'defaults',
+    `file:${file}`,
+    'env:PDF_PIPELINE_PORT',
+    'env:PDF_PIPELINE_DATA_ROOT',
+    'env:PDF_PIPELINE_LOG_LEVEL',
+    'cli:--port',
+    'cli:--log-level',
+  ]);
+});
+
+test('env alone contributes one token per applied key in fixed order', () => {
+  const { sources } = loadConfig({
+    env: { PDF_PIPELINE_LOG_DIR: '/tmp/logs', PDF_PIPELINE_HOST: '0.0.0.0' },
+  });
+  assert.deepEqual(sources, [
+    'defaults',
+    'env:PDF_PIPELINE_HOST',
+    'env:PDF_PIPELINE_LOG_DIR',
+  ]);
+});
+
+test('arrays replace instead of merging, scalars replace', (t) => {
+  const dir = tempDir(t);
+  const file = writeConfig(dir, 'user.json', {
+    pipeline: { stages: ['S0-structure-source', 'S1-classify'], defaultUntil: 'S1' },
+  });
+  const { config } = loadConfig({ configPath: file, env: {} });
+  assert.deepEqual(config.pipeline.stages, ['S0-structure-source', 'S1-classify']);
+  assert.equal(config.pipeline.defaultUntil, 'S1');
+});
+
+test('mergeDeep merges plain objects recursively and replaces arrays', () => {
+  const base = { a: { x: 1, y: [1, 2] }, b: 'keep', c: [1] };
+  const overlay = { a: { y: [3], z: 4 }, c: [2, 3], d: { e: true } };
+  assert.deepEqual(mergeDeep(base, overlay), {
+    a: { x: 1, y: [3], z: 4 },
+    b: 'keep',
+    c: [2, 3],
+    d: { e: true },
+  });
+  // inputs are not mutated
+  assert.deepEqual(base, { a: { x: 1, y: [1, 2] }, b: 'keep', c: [1] });
+});
+
+test('untilOptions derives S0-S6 and excludes S7-extract', () => {
+  const { config } = loadConfig({ env: {} });
+  assert.deepEqual(untilOptions(config), ['S0', 'S1', 'S2', 'S3', 'S4', 'S5', 'S6']);
+  assert.ok(!untilOptions(config).includes('S7'));
+  assert.deepEqual(
+    untilOptions({ pipeline: { stages: ['S0-structure-source', 'S2-convert'] } }),
+    ['S0', 'S2'],
+  );
+});
+
+test('invalid port is rejected with a dotted field', () => {
+  const config = baseConfig();
+  assertConfigError(
+    () => validateConfig({ ...config, server: { ...config.server, port: 70000 } }),
+    'server.port',
+  );
+  assertConfigError(
+    () => validateConfig({ ...config, server: { ...config.server, port: 'abc' } }),
+    'server.port',
+  );
+});
+
+test('invalid log level is rejected', () => {
+  const config = baseConfig();
+  assertConfigError(
+    () => validateConfig({ ...config, log: { ...config.log, level: 'verbose' } }),
+    'log.level',
+  );
+});
+
+test('worker concurrency outside 1..8 is rejected', () => {
+  const config = baseConfig();
+  for (const concurrency of [0, 9]) {
+    assertConfigError(
+      () => validateConfig({ ...config, workers: { concurrency } }),
+      'workers.concurrency',
+    );
+  }
+});
+
+test('non-positive limits are rejected per key', () => {
+  const config = baseConfig();
+  for (const key of Object.keys(config.limits)) {
+    for (const value of [0, -1]) {
+      assertConfigError(
+        () => validateConfig({ ...config, limits: { ...config.limits, [key]: value } }),
+        `limits.${key}`,
+      );
+    }
+  }
+});
+
+test('non-boolean auth.required is rejected', () => {
+  const config = baseConfig();
+  assertConfigError(
+    () => validateConfig({ ...config, auth: { required: 'yes' } }),
+    'auth.required',
+  );
+});
+
+test('invalid stage list, defaultUntil and ingestCli are rejected', () => {
+  const config = baseConfig();
+  assertConfigError(
+    () => validateConfig({ ...config, pipeline: { ...config.pipeline, stages: [] } }),
+    'pipeline.stages',
+  );
+  assertConfigError(
+    () =>
+      validateConfig({
+        ...config,
+        pipeline: { ...config.pipeline, stages: ['S9-unknown'] },
+      }),
+    'pipeline.stages',
+  );
+  assertConfigError(
+    () => validateConfig({ ...config, pipeline: { ...config.pipeline, defaultUntil: 'S7' } }),
+    'pipeline.defaultUntil',
+  );
+  assertConfigError(
+    () => validateConfig({ ...config, pipeline: { ...config.pipeline, ingestCli: '' } }),
+    'pipeline.ingestCli',
+  );
+});
+
+test('loadConfig fails fast on an invalid file', (t) => {
+  const dir = tempDir(t);
+  const file = writeConfig(dir, 'bad.json', { server: { port: 70000 } });
+  assertConfigError(() => loadConfig({ configPath: file, env: {} }), 'server.port');
+});
+
+test('unknown top-level keys are preserved for forward compatibility', (t) => {
+  const dir = tempDir(t);
+  const file = writeConfig(dir, 'future.json', {
+    server: { port: 9000 },
+    future: { flag: true, list: [1, 2] },
+  });
+  const { config } = loadConfig({ configPath: file, env: {} });
+  assert.equal(config.server.port, 9000);
+  assert.deepEqual(config.future, { flag: true, list: [1, 2] });
+});
+
+test('resolveRepoPath keeps absolute paths and anchors relative ones at the repo root', () => {
+  const absolute = path.join(REPO_ROOT, 'pipeline-data');
+  assert.equal(resolveRepoPath(absolute), absolute);
+  assert.equal(resolveRepoPath('pipeline-data'), path.join(REPO_ROOT, 'pipeline-data'));
+});

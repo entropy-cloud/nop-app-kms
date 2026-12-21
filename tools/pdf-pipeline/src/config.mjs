@@ -1,0 +1,238 @@
+// src/config.mjs — one JSON default file, then optional user JSON, environment
+// variables and CLI flags, in ascending precedence. Zero dependencies: the service
+// config is JSON so no YAML parser is needed; the ingest pipeline keeps its own YAML
+// config and receives it through the child CLI.
+
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const SRC_DIR = path.dirname(fileURLToPath(import.meta.url));
+
+export const PACKAGE_ROOT = path.resolve(SRC_DIR, '..');
+export const REPO_ROOT = path.resolve(PACKAGE_ROOT, '..', '..');
+
+const DEFAULT_CONFIG_PATH = path.join(PACKAGE_ROOT, 'config.default.json');
+
+export const LOG_LEVELS = Object.freeze(['debug', 'info', 'warn', 'error']);
+
+export const KNOWN_STAGES = Object.freeze([
+  'S0-structure-source',
+  'S1-classify',
+  'S2-convert',
+  'S3-split',
+  'S4-images',
+  'S5-fidelity-review',
+  'S6-acceptance',
+  'S7-extract',
+]);
+
+export const LIMIT_KEYS = Object.freeze([
+  'maxUploadBytes',
+  'maxQueueDepth',
+  'maxJobDurationMs',
+  'retentionMs',
+  'minFreeBytes',
+]);
+
+// [env key, dotted config path, value kind]. The order is the order of the
+// `sources` tokens, not a precedence order: every env key is one layer above the file.
+const ENV_OVERRIDES = Object.freeze([
+  ['PDF_PIPELINE_HOST', ['server', 'host'], 'string'],
+  ['PDF_PIPELINE_PORT', ['server', 'port'], 'number'],
+  ['PDF_PIPELINE_DATA_ROOT', ['storage', 'dataRoot'], 'string'],
+  ['PDF_PIPELINE_INGEST_CLI', ['pipeline', 'ingestCli'], 'string'],
+  ['PDF_PIPELINE_WORKERS', ['workers', 'concurrency'], 'number'],
+  ['PDF_PIPELINE_LOG_LEVEL', ['log', 'level'], 'string'],
+  ['PDF_PIPELINE_LOG_DIR', ['log', 'dir'], 'string'],
+]);
+
+// [CLI flag without dashes, dotted config path, value kind]
+const CLI_OVERRIDES = Object.freeze([
+  ['host', ['server', 'host'], 'string'],
+  ['port', ['server', 'port'], 'number'],
+  ['data-root', ['storage', 'dataRoot'], 'string'],
+  ['ingest-cli', ['pipeline', 'ingestCli'], 'string'],
+  ['workers', ['workers', 'concurrency'], 'number'],
+  ['log-level', ['log', 'level'], 'string'],
+  ['log-dir', ['log', 'dir'], 'string'],
+]);
+
+export class ConfigError extends Error {
+  constructor(field, message) {
+    super(message);
+    this.name = 'ConfigError';
+    this.code = 'invalid-config';
+    this.field = field;
+  }
+}
+
+function isPlainObject(value) {
+  if (value === null || typeof value !== 'object') return false;
+  const proto = Object.getPrototypeOf(value);
+  return proto === Object.prototype || proto === null;
+}
+
+function clone(value) {
+  if (Array.isArray(value)) return value.map(clone);
+  if (isPlainObject(value)) {
+    const out = {};
+    for (const [key, child] of Object.entries(value)) out[key] = clone(child);
+    return out;
+  }
+  return value;
+}
+
+export function mergeDeep(base, overlay) {
+  if (!isPlainObject(base) || !isPlainObject(overlay)) return clone(overlay);
+  const out = {};
+  for (const key of Object.keys(base)) {
+    if (!Object.hasOwn(overlay, key)) out[key] = clone(base[key]);
+  }
+  for (const [key, value] of Object.entries(overlay)) {
+    out[key] = Object.hasOwn(base, key) ? mergeDeep(base[key], value) : clone(value);
+  }
+  return out;
+}
+
+export function resolveRepoPath(value) {
+  if (typeof value !== 'string' || value === '') return value;
+  return path.isAbsolute(value) ? value : path.resolve(REPO_ROOT, value);
+}
+
+export function untilOptions(config) {
+  const stages = Array.isArray(config?.pipeline?.stages) ? config.pipeline.stages : KNOWN_STAGES;
+  const codes = [];
+  for (const stage of stages) {
+    if (stage === 'S7-extract') continue;
+    const code = String(stage).split('-')[0];
+    if (!codes.includes(code)) codes.push(code);
+  }
+  return codes;
+}
+
+function readJsonFile(file) {
+  let text;
+  try {
+    text = readFileSync(file, 'utf8');
+  } catch (err) {
+    throw new ConfigError(file, `cannot read config file: ${err.message}`);
+  }
+  try {
+    return JSON.parse(text);
+  } catch (err) {
+    throw new ConfigError(file, `config file is not valid JSON: ${err.message}`);
+  }
+}
+
+function setPath(target, keys, value) {
+  let cursor = target;
+  for (const key of keys.slice(0, -1)) {
+    if (!isPlainObject(cursor[key])) cursor[key] = {};
+    cursor = cursor[key];
+  }
+  cursor[keys[keys.length - 1]] = value;
+}
+
+function isApplied(value) {
+  return value !== undefined && value !== null && value !== '';
+}
+
+export function loadConfig({ configPath = null, env = process.env, argv = {} } = {}) {
+  const sources = ['defaults'];
+  let config = readJsonFile(DEFAULT_CONFIG_PATH);
+
+  if (configPath !== null && configPath !== undefined) {
+    const absolute = resolveRepoPath(String(configPath));
+    config = mergeDeep(config, readJsonFile(absolute));
+    sources.push(`file:${absolute}`);
+  }
+
+  for (const [key, target, kind] of ENV_OVERRIDES) {
+    const raw = env?.[key];
+    if (!isApplied(raw)) continue;
+    setPath(config, target, kind === 'number' ? Number(raw) : String(raw));
+    sources.push(`env:${key}`);
+  }
+
+  for (const [flag, target, kind] of CLI_OVERRIDES) {
+    const raw = argv?.[flag];
+    if (!isApplied(raw)) continue;
+    setPath(config, target, kind === 'number' ? Number(raw) : String(raw));
+    sources.push(`cli:--${flag}`);
+  }
+
+  validateConfig(config);
+  return { config, sources };
+}
+
+function requirePositiveInteger(value, field) {
+  if (!Number.isInteger(value) || value <= 0) {
+    throw new ConfigError(field, `${field} must be a positive integer, got ${JSON.stringify(value)}`);
+  }
+}
+
+export function validateConfig(config) {
+  if (!isPlainObject(config)) throw new ConfigError('', 'config must be a JSON object');
+
+  const { server, limits, pipeline, workers, log, auth } = config;
+
+  if (!LOG_LEVELS.includes(log?.level)) {
+    throw new ConfigError(
+      'log.level',
+      `log.level must be one of ${LOG_LEVELS.join(', ')}, got ${JSON.stringify(log?.level)}`,
+    );
+  }
+
+  if (!Number.isInteger(server?.port) || server.port < 0 || server.port > 65535) {
+    throw new ConfigError(
+      'server.port',
+      `server.port must be an integer in 0..65535, got ${JSON.stringify(server?.port)}`,
+    );
+  }
+
+  requirePositiveInteger(server?.bodyLimitBytes, 'server.bodyLimitBytes');
+  requirePositiveInteger(server?.shutdownGraceMs, 'server.shutdownGraceMs');
+
+  if (
+    !Number.isInteger(workers?.concurrency) ||
+    workers.concurrency < 1 ||
+    workers.concurrency > 8
+  ) {
+    throw new ConfigError(
+      'workers.concurrency',
+      `workers.concurrency must be an integer in 1..8, got ${JSON.stringify(workers?.concurrency)}`,
+    );
+  }
+
+  for (const key of LIMIT_KEYS) {
+    requirePositiveInteger(limits?.[key], `limits.${key}`);
+  }
+
+  if (typeof pipeline?.ingestCli !== 'string' || pipeline.ingestCli.trim() === '') {
+    throw new ConfigError('pipeline.ingestCli', 'pipeline.ingestCli must be a non-empty string');
+  }
+
+  if (
+    !Array.isArray(pipeline?.stages) ||
+    pipeline.stages.length === 0 ||
+    !pipeline.stages.every((stage) => KNOWN_STAGES.includes(stage))
+  ) {
+    throw new ConfigError(
+      'pipeline.stages',
+      `pipeline.stages must be a non-empty array of known stages (${KNOWN_STAGES.join(', ')})`,
+    );
+  }
+
+  const until = untilOptions(config);
+  if (!until.includes(pipeline?.defaultUntil)) {
+    throw new ConfigError(
+      'pipeline.defaultUntil',
+      `pipeline.defaultUntil must be one of ${until.join(', ')}, got ${JSON.stringify(pipeline?.defaultUntil)}`,
+    );
+  }
+
+  if (typeof auth?.required !== 'boolean') {
+    throw new ConfigError('auth.required', 'auth.required must be a boolean');
+  }
+}

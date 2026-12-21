@@ -1,0 +1,255 @@
+// tests/lifecycle.test.mjs — the real entry point on a live port: clean stop on
+// SIGTERM/SIGINT, loud pre-bind failures, and in-flight drain of close().
+
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import { once } from 'node:events';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { createServer } from 'node:http';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+
+import { loadConfig, PACKAGE_ROOT } from '../src/config.mjs';
+import { sendJson } from '../src/envelope.mjs';
+import { startServer } from '../src/lifecycle.mjs';
+
+const SERVER = path.join(PACKAGE_ROOT, 'server.mjs');
+
+function fixture(t) {
+  const root = mkdtempSync(path.join(tmpdir(), 'pdf-pipeline-lifecycle-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const dataRoot = path.join(root, 'data');
+  const stubCli = path.join(root, 'ingest-stub.mjs');
+  writeFileSync(stubCli, '// stub ingest CLI\n');
+  const configFile = path.join(root, 'config.json');
+  writeFileSync(configFile, JSON.stringify({ limits: { minFreeBytes: 1 } }));
+  return { root, dataRoot, stubCli, configFile };
+}
+
+function spawnServe(args) {
+  const child = spawn(process.execPath, [SERVER, 'serve', ...args], {
+    cwd: PACKAGE_ROOT,
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
+
+  const lines = [];
+  let buffer = '';
+  let resolveStarted;
+  let rejectStarted;
+  const started = new Promise((resolve, reject) => {
+    resolveStarted = resolve;
+    rejectStarted = reject;
+  });
+  started.catch(() => {});
+
+  const timeout = setTimeout(() => {
+    rejectStarted(new Error(`server.started not seen; stderr:\n${lines.join('\n')}`));
+  }, 15000);
+  timeout.unref();
+
+  const onData = (chunk) => {
+    buffer += chunk.toString();
+    let index;
+    while ((index = buffer.indexOf('\n')) >= 0) {
+      const line = buffer.slice(0, index);
+      buffer = buffer.slice(index + 1);
+      lines.push(line);
+      let parsed = null;
+      try {
+        parsed = JSON.parse(line);
+      } catch {
+        parsed = null;
+      }
+      if (parsed?.event === 'server.started') {
+        clearTimeout(timeout);
+        resolveStarted(parsed);
+      }
+    }
+  };
+  child.stderr.on('data', onData);
+  child.stdout.on('data', () => {});
+
+  const exited = once(child, 'exit').then(([code, signal]) => ({ code, signal }));
+  return { child, lines, started, exited };
+}
+
+function hasStarted(lines) {
+  return lines.some((line) => {
+    try {
+      return JSON.parse(line).event === 'server.started';
+    } catch {
+      return false;
+    }
+  });
+}
+
+function hasEvent(lines, event) {
+  return lines.some((line) => {
+    try {
+      return JSON.parse(line).event === event;
+    } catch {
+      return false;
+    }
+  });
+}
+
+async function assertCleanStop(t, signal) {
+  const f = fixture(t);
+  const proc = spawnServe([
+    '--port',
+    '0',
+    '--data-root',
+    f.dataRoot,
+    '--ingest-cli',
+    f.stubCli,
+    '--config',
+    f.configFile,
+  ]);
+  t.after(() => {
+    if (proc.child.exitCode === null) proc.child.kill('SIGKILL');
+  });
+
+  const info = await proc.started;
+  const base = `http://127.0.0.1:${info.port}`;
+  for (const route of ['/', '/health', '/v1/capabilities', '/openapi.json']) {
+    const response = await fetch(base + route);
+    assert.equal(response.status, 200, route);
+  }
+
+  proc.child.kill(signal);
+  const { code } = await proc.exited;
+  assert.equal(code, 0);
+  assert.ok(hasEvent(proc.lines, 'server.stopped'), 'server.stopped is logged');
+
+  // the port is released: a fresh bind on it succeeds
+  const fresh = createServer();
+  await new Promise((resolve, reject) => {
+    fresh.once('error', reject);
+    fresh.listen(info.port, '127.0.0.1', resolve);
+  });
+  await new Promise((resolve) => fresh.close(resolve));
+}
+
+test('serve serves discovery and stops cleanly on SIGTERM', async (t) => {
+  await assertCleanStop(t, 'SIGTERM');
+});
+
+test('serve serves discovery and stops cleanly on SIGINT', async (t) => {
+  await assertCleanStop(t, 'SIGINT');
+});
+
+test('a port already in use fails loudly before server.started', async (t) => {
+  const f = fixture(t);
+  const blocker = createServer();
+  await new Promise((resolve) => blocker.listen(0, '127.0.0.1', resolve));
+  t.after(() => new Promise((resolve) => blocker.close(resolve)));
+  const port = blocker.address().port;
+
+  const proc = spawnServe([
+    '--port',
+    String(port),
+    '--data-root',
+    f.dataRoot,
+    '--ingest-cli',
+    f.stubCli,
+    '--config',
+    f.configFile,
+  ]);
+  const { code } = await proc.exited;
+  assert.notEqual(code, 0);
+  assert.ok(proc.lines.some((line) => line.includes('EADDRINUSE')), 'bind error is named');
+  assert.equal(hasStarted(proc.lines), false);
+});
+
+test('an invalid config exits 2 before binding', async (t) => {
+  const f = fixture(t);
+  const badConfig = path.join(f.root, 'bad.json');
+  writeFileSync(badConfig, JSON.stringify({ server: { port: 70000 } }));
+
+  const proc = spawnServe([
+    '--config',
+    badConfig,
+    '--data-root',
+    f.dataRoot,
+    '--ingest-cli',
+    f.stubCli,
+  ]);
+  const { code } = await proc.exited;
+  assert.equal(code, 2);
+  assert.ok(proc.lines.some((line) => line.includes('invalid-config')));
+  assert.equal(hasStarted(proc.lines), false);
+});
+
+test('a missing ingest CLI exits non-zero with pipeline-unavailable before server.started', async (t) => {
+  const f = fixture(t);
+  const proc = spawnServe([
+    '--port',
+    '0',
+    '--data-root',
+    f.dataRoot,
+    '--ingest-cli',
+    path.join(f.root, 'missing-cli.mjs'),
+    '--config',
+    f.configFile,
+  ]);
+  const { code } = await proc.exited;
+  assert.notEqual(code, 0);
+  assert.ok(proc.lines.some((line) => line.includes('pipeline-unavailable')));
+  assert.equal(hasStarted(proc.lines), false);
+});
+
+test('close drains an in-flight request before resolving', async (t) => {
+  const f = fixture(t);
+  const { config } = loadConfig({ env: {} });
+  config.server.host = '127.0.0.1';
+  config.server.port = 0;
+  config.server.shutdownGraceMs = 2000;
+  config.storage.dataRoot = f.dataRoot;
+  config.pipeline.ingestCli = f.stubCli;
+  config.limits.minFreeBytes = 0;
+
+  let release;
+  const gate = new Promise((resolve) => {
+    release = resolve;
+  });
+  let markStarted;
+  const started = new Promise((resolve) => {
+    markStarted = resolve;
+  });
+
+  const routes = [
+    {
+      method: 'GET',
+      path: '/slow',
+      operationId: 'slow',
+      summary: 'Slow route',
+      scope: null,
+      tags: ['test'],
+      requestContentTypes: [],
+      responses: { 200: { description: 'ok', contentTypes: ['application/json'] } },
+      handler: async ({ res, requestId }) => {
+        markStarted();
+        await gate;
+        sendJson(res, 200, { drained: true }, requestId);
+      },
+    },
+  ];
+
+  const running = await startServer({ config, log: () => {}, now: Date.now, routes });
+  t.after(() => running.close());
+
+  const pending = fetch(`${running.url}/slow`).then(async (response) => ({
+    status: response.status,
+    body: await response.json(),
+  }));
+
+  await started;
+  const closing = running.close({ graceMs: 2000 });
+  release();
+
+  const { status, body } = await pending;
+  assert.equal(status, 200);
+  assert.deepEqual(body.data, { drained: true });
+  await closing;
+});

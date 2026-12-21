@@ -1,0 +1,415 @@
+# PDF Pipeline Service
+
+> Owner doc for the asynchronous PDF processing service: the LAN-facing REST surface that turns an uploaded PDF into a packaged knowledge workdir.
+> Related: `docs/architecture/ingest-pipeline.md` (the conversion pipeline this service runs), `docs/architecture/knowledge-query.md` (the downstream retrieval service), `docs/architecture/api-response-conventions.md` (wire conventions of the query service; this service keeps the same spirit, not the same RPC surface).
+
+## Product Frame
+
+The ingest pipeline is expensive to run where a document is read: it needs MinerU, a Python environment, model endpoints, and minutes of CPU. A client that only wants the structured result should not install any of that. The PDF pipeline service moves the cost to one LAN host: a client discovers the API, uploads a PDF, waits for an asynchronous job, and downloads a ZIP of the finished workdir.
+
+The service serves three audiences:
+
+- **AI agents** are the primary client. The intended loop is discovery (`capabilities` / `openapi`) → upload → wait → download → read the extracted files locally. Nothing on the client side needs MinerU or a model endpoint.
+- **Human operators** deploy one service, watch queue health, cancel or retry jobs, and purge old results.
+- **The KMS itself** consumes finished workdirs: an opt-in publication step can place a succeeded workdir under the analyzed corpus and refresh the query index for that target.
+
+The core flow is:
+
+```text
+discover → POST /v1/jobs (PDF) → 202 {job} → GET /v1/jobs/{id}/wait → GET /v1/jobs/{id}/result (ZIP)
+                                    │
+                                    └→ durable queue → worker → ingest CLI → workdir → package
+```
+
+Design principles:
+
+1. **One pipeline path.** The service never reimplements outline extraction, conversion, splitting or summaries. A worker spawns `tools/ingest-pipeline/cli.mjs` exactly as an operator would, and `state.yaml` inside the workdir stays the run authority.
+2. **File-first durability.** A job is a directory with an atomically written record; the queue is derived from those records, not from a second ledger. A crash loses in-flight work, never accepted jobs.
+3. **Agent-first contract.** Discovery documents, a closed error vocabulary, explicit job states, long-poll waiting, and a machine-readable result manifest are part of the API, not an afterthought.
+4. **Honest states.** A designed pipeline halt (exit 2, arbitration required) is not reported as a generic crash; it keeps the workdir and is resumable after the decision is resolved. Nothing is reported `succeeded` before its ZIP exists.
+5. **Bounded resources.** Upload size, queue depth, worker count, job duration, disk headroom, rate and retention all have explicit limits with stable refusal codes.
+6. **Zero new runtime dependencies.** HTTP, queueing, hashing, archive writing, logging and testing use Node builtins only. The service runs from source on Node >= 25.
+
+## Scope
+
+In scope:
+
+- asynchronous PDF ingestion jobs with durable queue state
+- upload, list, inspect, wait, cancel, retry, download, per-file access
+- ZIP packaging with a machine-readable manifest
+- queue and worker administration, retention, metrics and health
+- API discovery for agents (capabilities and OpenAPI)
+- an operator client CLI and deployment units
+- opt-in publication into the analyzed corpus and retrieval index
+
+Non-goals:
+
+- reimplementing any ingest stage or calling MinerU/models directly
+- editing documents or re-running single stages on an existing workdir
+- multi-tenant billing, quotas per customer, or a distributed queue across hosts
+- replacing the query service's retrieval surface; the pipeline is upstream of it
+- supporting formats the ingest pipeline does not accept
+
+## Architecture
+
+```text
+ client (agent / CLI / curl)
+        │  HTTP
+        ▼
+ ┌──────────────────────────────────────────────────────┐
+ │ pdf-pipeline server (Node, no framework)              │
+ │  route registry → handlers → JSON/ZIP/SSE responses   │
+ │  auth + limits + request ids + metrics                 │
+ │  JobStore (file-first)   QueueScheduler   Packager    │
+ │  Retention               EventBus                     │
+ │  WorkerPool ──spawn──► ingest CLI ──► workdir/ZIP     │
+ └──────────────────────────────────────────────────────┘
+        │                          │
+        ▼                          ▼
+  pipeline data root        analyzed corpus + query index
+  (jobs, inputs, results)   (only when publication is enabled)
+```
+
+| Component | Responsibility |
+| --- | --- |
+| Route registry | Single source for routing, auth requirement, capabilities and the OpenAPI document. A route exists once. |
+| JobStore | Per-job directory and atomic record writes; scanning, listing, cursors, retention deletion. |
+| QueueScheduler | In-memory priority/FIFO index over durable records; claim, pause/resume, dispatch to workers. |
+| WorkerPool | Bounded child processes, log capture, progress parsing, timeout, cancel escalation, exit classification. |
+| Packager | Deterministic ZIP of a finished workdir plus a manifest; result identity (size, sha256). |
+| Retention | TTL sweep of terminal jobs; never touches published corpus workdirs. |
+| EventBus | Append-only per-job event trail and the SSE feed. |
+
+The service is a single process that owns one data root. A process lock prevents two servers from mutating the same queue.
+
+## REST Contract
+
+### Transport and envelope
+
+- Base path: `/v1` for the versioned API; `/health`, `/openapi.json` and `/v1/capabilities` are discovery endpoints.
+- JSON responses use one envelope:
+
+```json
+{ "ok": true, "data": { }, "requestId": "req_..." }
+```
+
+```json
+{ "ok": false, "error": { "code": "upload-too-large", "message": "Upload exceeds 268435456 bytes", "details": { "maxBytes": 268435456 } }, "requestId": "req_..." }
+```
+
+- ZIP, text and SSE responses are raw bodies, not enveloped.
+- Every response carries `X-Request-Id` (the header name is fixed, not configurable); the same id appears in logs and in the envelope.
+- Timestamps are ISO-8601 UTC strings. Byte counts are integers. Durations are milliseconds.
+- Unknown query parameters on a defined route are rejected with `invalid-parameter`; the allowed keys are listed in `details.allowed`. This keeps agent mistakes visible.
+- Request bodies are read with a hard limit; a body over the limit is refused before it is fully buffered.
+
+### Authentication
+
+- `Authorization: Bearer <token>` or `X-Api-Key: <token>`.
+- Tokens are configured by environment references and compared in constant time over SHA-256 digests; plaintext tokens are never written to config, records or logs.
+- Scopes are closed: `jobs:read`, `jobs:write`, `queue:admin`. A token carries a subset; the shipped single operator token carries all three.
+- Public routes: `GET /`, `GET /health`, `GET /v1/capabilities`, `GET /openapi.json`.
+- If the server binds a non-loopback address, at least one token is mandatory; the process refuses to start otherwise. A loopback-only server may run without auth (`auth.required: false`) for development.
+- Missing or invalid credentials return 401 with `WWW-Authenticate: Bearer`; insufficient scope returns 403.
+
+### Endpoints
+
+| Method | Path | Scope | Purpose |
+| --- | --- | --- | --- |
+| GET | `/` | public | Service banner and discovery links |
+| GET | `/health` | public | Liveness and readiness summary |
+| GET | `/v1/capabilities` | public | Agent discovery: endpoints, limits, content types, states, stages |
+| GET | `/openapi.json` | public | OpenAPI 3.1 document generated from the route registry |
+| POST | `/v1/jobs` | `jobs:write` | Upload a PDF and create a job |
+| GET | `/v1/jobs` | `jobs:read` | List jobs with filters, cursor paging |
+| GET | `/v1/jobs/{id}` | `jobs:read` | One job record |
+| GET | `/v1/jobs/{id}/wait` | `jobs:read` | Long-poll until terminal state or timeout |
+| GET | `/v1/jobs/{id}/log` | `jobs:read` | Worker log tail (plain text) |
+| GET | `/v1/jobs/{id}/events` | `jobs:read` | Job event trail as NDJSON, or SSE with `follow=1` |
+| GET | `/v1/jobs/{id}/files` | `jobs:read` | Result file manifest |
+| GET | `/v1/jobs/{id}/files/{path}` | `jobs:read` | One result file, path-confined |
+| GET | `/v1/jobs/{id}/result` | `jobs:read` | ZIP download of the finished workdir |
+| DELETE | `/v1/jobs/{id}` | `jobs:write` | Cancel an active job, or purge a terminal one with `purge=1` |
+| POST | `/v1/jobs/{id}/retry` | `jobs:write` | Requeue a failed or cancelled job |
+| GET | `/v1/queue` | `jobs:read` | Queue and worker summary |
+| POST | `/v1/queue/pause` | `queue:admin` | Stop claiming new jobs |
+| POST | `/v1/queue/resume` | `queue:admin` | Resume claiming |
+| GET | `/v1/workers` | `jobs:read` | Worker slots and current assignments |
+| POST | `/v1/admin/purge` | `queue:admin` | Run one retention sweep |
+| GET | `/metrics` | `jobs:read` | JSON metrics snapshot |
+
+### Upload
+
+`POST /v1/jobs` accepts:
+
+- `Content-Type: application/pdf` with the PDF as the raw body. The filename comes from `X-Filename`, else the `filename` query parameter, else `upload.pdf`.
+- `Content-Type: multipart/form-data` with one or more `file` parts (multiple parts are a batch job).
+
+Optional headers and parameters:
+
+| Name | Meaning |
+| --- | --- |
+| `Idempotency-Key` | Opaque 8–128 character key; a replay returns the original job with `Idempotent-Replayed: true` |
+| `X-Priority` / `priority` | Integer 0–9, higher runs first; FIFO within a priority |
+| `until` | Stop after a pipeline stage (`S0`…`S6`); default is the pipeline's full run |
+| `profile` | Named pipeline config profile from the service config |
+| `target` | Workdir target id; default is the PDF stem |
+
+Every part is validated before a job is created: non-empty body, `%PDF-` magic, size limit, safe filename. Content is hashed while streaming. Without an explicit idempotency key, a successful or active job with the same content hash and the same options is reused; a failed job is not.
+
+Responses: `202 Accepted` for a new job, `200 OK` for an idempotent replay, both carrying `Location: /v1/jobs/{id}`.
+
+### Job resource
+
+```json
+{
+  "id": "job_20261221135500_ab12cd34",
+  "status": "running",
+  "createdAt": "2026-12-21T13:55:00.123Z",
+  "updatedAt": "2026-12-21T13:55:04.000Z",
+  "startedAt": "2026-12-21T13:55:01.000Z",
+  "finishedAt": null,
+  "input": { "filename": "manual.pdf", "size": 1234567, "sha256": "…", "contentType": "application/pdf" },
+  "options": { "until": "S6", "profile": "default", "target": "manual", "priority": 0 },
+  "progress": { "stage": "S2-convert", "stageIndex": 3, "totalStages": 8, "updatedAt": "2026-12-21T13:55:04.000Z" },
+  "attempts": 1,
+  "maxAttempts": 3,
+  "exitCode": null,
+  "error": null,
+  "result": null,
+  "cancelRequested": false,
+  "expiresAt": "2026-12-28T13:55:00.123Z",
+  "links": {
+    "self": "/v1/jobs/job_20261221135500_ab12cd34",
+    "wait": "/v1/jobs/job_20261221135500_ab12cd34/wait",
+    "log": "/v1/jobs/job_20261221135500_ab12cd34/log",
+    "events": "/v1/jobs/job_20261221135500_ab12cd34/events",
+    "result": "/v1/jobs/job_20261221135500_ab12cd34/result",
+    "files": "/v1/jobs/job_20261221135500_ab12cd34/files",
+    "cancel": "/v1/jobs/job_20261221135500_ab12cd34",
+    "retry": "/v1/jobs/job_20261221135500_ab12cd34/retry"
+  }
+}
+```
+
+A terminal job carries `finishedAt`, `exitCode` and either `result` or `error`:
+
+```json
+"result": {
+  "workdir": "manual",
+  "zip": { "size": 987654, "sha256": "…", "filename": "manual-ab12cd34.zip" },
+  "files": { "count": 42, "bytes": 876543 },
+  "published": null
+}
+```
+
+```json
+"error": { "reason": "pipeline-halt", "message": "Pipeline halted for agent arbitration", "exitCode": 2, "details": { "workitems": ["S1-classify"] } }
+```
+
+`error.reason` is a closed set: `pipeline-halt`, `pipeline-failed`, `timeout`, `cancelled`, `worker-lost`, `packaging-failed`, `publish-failed`, `invalid-input`.
+
+### Job states
+
+```text
+queued ──► running ──► succeeded ──► expired
+  │           │
+  │           ├──► failed ──► queued (retry)
+  │           └──► cancelled
+  └──► cancelled
+```
+
+- `queued`: durable record accepted, not claimed.
+- `running`: a worker owns the job; `cancelRequested` may be true.
+- `succeeded`: pipeline exit 0, ZIP packaged.
+- `failed`: terminal error; retryable while `attempts < maxAttempts`.
+- `cancelled`: requested cancellation completed.
+- `expired`: artifacts purged by retention or admin purge; the record is a tombstone.
+
+Only `queued`, `running` are active. `succeeded`, `failed`, `cancelled`, `expired` are terminal. Retry moves a terminal job back to `queued` and increments `attempts`; a workdir with a readable `state.yaml` is resumed with the pipeline's `--resume`.
+
+### Queue and worker semantics
+
+- Claim order: highest priority first, then oldest `createdAt`, then id.
+- A job is claimed by atomically updating its record under the store lock; the in-memory index is rebuilt from records at startup.
+- `concurrency` workers run at most `concurrency` pipeline children (default 1, cap 8).
+- On cancellation or timeout the child receives SIGTERM; after a grace period it receives SIGKILL. The final job state is written when the child exits.
+- Startup recovery: `running` records become `failed` with reason `worker-lost` (resumable via retry); `queued` records are re-enqueued.
+- Graceful shutdown stops claiming, signals running children, drains for a bounded period, then exits.
+- The pipeline exit code is classified: 0 succeeded, 2 `pipeline-halt` (a designed arbitration stop, workdir preserved), 3 `pipeline-failed`, signal/timeout/cancel mapped to their own reasons.
+
+### Errors
+
+The code set is closed and each code has exactly one HTTP status:
+
+| Code | Status |
+| --- | --- |
+| `bad-request` | 400 |
+| `invalid-parameter` | 400 |
+| `invalid-content-type` | 415 |
+| `invalid-pdf` | 400 |
+| `upload-empty` | 400 |
+| `upload-too-large` | 413 |
+| `unauthorized` | 401 |
+| `forbidden` | 403 |
+| `not-found` | 404 |
+| `method-not-allowed` | 405 |
+| `conflict` | 409 |
+| `rate-limited` | 429 |
+| `queue-full` | 503 |
+| `disk-full` | 507 |
+| `job-not-active` | 409 |
+| `job-not-retryable` | 409 |
+| `job-not-finished` | 409 |
+| `result-unavailable` | 409 |
+| `path-not-allowed` | 400 |
+| `service-unavailable` | 503 |
+| `internal-error` | 500 |
+
+`error.code` is always one of these values; the status is fixed per code, so a client can branch on the code alone. `disk-full` is 507 (Insufficient Storage), never 503.
+
+### Discovery
+
+`GET /v1/capabilities` returns a stable JSON document:
+
+```json
+{
+  "service": "pdf-pipeline",
+  "version": "0.1.0",
+  "description": "Asynchronous PDF ingestion over REST for LAN clients",
+  "auth": { "required": true, "schemes": ["bearer", "x-api-key"], "scopes": ["jobs:read", "jobs:write", "queue:admin"] },
+  "contentTypes": { "upload": ["application/pdf", "multipart/form-data"], "response": ["application/json", "application/zip", "text/plain", "application/x-ndjson", "text/event-stream"] },
+  "limits": { "maxUploadBytes": 268435456, "maxQueueDepth": 1000, "maxJobDurationMs": 7200000, "concurrency": 1, "retentionMs": 604800000 },
+  "jobStates": ["queued", "running", "succeeded", "failed", "cancelled", "expired"],
+  "pipeline": { "stages": ["S0-structure-source", "…"], "options": { "until": ["S0", "…", "S6"] } },
+  "endpoints": [ { "method": "POST", "path": "/v1/jobs", "scope": "jobs:write", "summary": "Upload a PDF and create a job" } ],
+  "links": { "openapi": "/openapi.json", "health": "/health" }
+}
+```
+
+`GET /openapi.json` is OpenAPI 3.1 generated from the same route registry: every route appears exactly once, request schemas name their content types, and error responses reference the closed code set. A test asserts registry ⇔ capabilities ⇔ OpenAPI.
+
+`GET /health` reports the health object inside the standard success envelope:
+
+```json
+{
+  "ok": true,
+  "data": {
+    "ok": true, "service": "pdf-pipeline", "version": "0.1.0", "uptimeMs": 1234,
+    "queue": { "queued": 2, "running": 1, "paused": false },
+    "workers": { "total": 1, "busy": 1 },
+    "storage": { "dataRoot": "…", "freeBytes": 123, "minFreeBytes": 456, "ok": true },
+    "pipeline": { "ingestCli": "…", "available": true },
+    "auth": { "required": true },
+    "reasons": []
+  },
+  "requestId": "req_..."
+}
+```
+
+Readiness is `ok`: the data root is writable, the ingest CLI exists, and free space is above the floor. Otherwise the route returns 503 with the error envelope, the reasons and the full health object:
+
+```json
+{
+  "ok": false,
+  "error": {
+    "code": "service-unavailable",
+    "message": "Service is not ready",
+    "details": {
+      "reasons": ["pipeline-unavailable"],
+      "health": {
+        "ok": false, "service": "pdf-pipeline", "version": "0.1.0", "uptimeMs": 1234,
+        "queue": { "queued": 2, "running": 1, "paused": false },
+        "workers": { "total": 1, "busy": 1 },
+        "storage": { "dataRoot": "…", "freeBytes": 123, "minFreeBytes": 456, "ok": true },
+        "pipeline": { "ingestCli": "…", "available": false },
+        "auth": { "required": true },
+        "reasons": ["pipeline-unavailable"]
+      }
+    }
+  },
+  "requestId": "req_..."
+}
+```
+
+`details.reasons` is a fixed-order subset of `data-root-unwritable`, `disk-below-floor` and `pipeline-unavailable`.
+
+## Storage Layout
+
+The data root defaults to `pipeline-data/` at the repository root and is gitignored. Every job owns one directory:
+
+```text
+<pipeline-data-root>/
+  server.lock                 # pid, host, startedAt; one writer per data root
+  jobs/<jobId>/
+    job.json                  # the durable record (tmp + rename)
+    events.jsonl              # append-only job events
+    input/                    # validated upload(s)
+    work/<target>/            # pipeline workdir; state.yaml is the run authority
+    worker.log                # child stdout+stderr
+    result.zip
+    result-manifest.json
+```
+
+Writes are atomic (write a sibling temp file, fsync, rename). `job.json` is the only status authority; event and log files are append-only artifacts. A job directory that fails validation is quarantined by the worker as `failed` rather than silently skipped.
+
+The data root is single-writer: `server.lock` is a startup precondition of the job store, and a process that cannot take the lock refuses to start.
+
+Retention deletes whole terminal job directories after the configured TTL; a published corpus workdir is not inside the job directory and is never deleted by the service.
+
+## Security And Limits
+
+- Bind defaults to `127.0.0.1`; a LAN deployment sets `0.0.0.0` (or a specific address) and must configure a token.
+- Filenames are reduced to a safe basename (no separators, no control characters, forced `.pdf`), and every filesystem path derived from input is confined to the job directory.
+- Result file access resolves the real path, rejects symlinks and `..`, and only serves files listed in the manifest.
+- The ingest CLI is spawned with an argument array; no shell is involved and no client string is interpolated into a command line.
+- Logs redact configured secret values (tokens) and never contain uploaded document text beyond what the pipeline itself writes.
+- Uploads are rate-limited per client address; the queue has a maximum depth; a free-space floor is checked before accepting a job.
+- Request bodies, filenames, idempotency keys and JSON fields are length-bounded and type-checked.
+
+## Configuration
+
+Precedence: built-in defaults < JSON config file < environment < CLI flags. The service config is JSON because the service has no YAML dependency; the ingest pipeline keeps its own YAML config and receives it through `--config` when a job names a profile.
+
+Environment variables (all optional except as noted):
+
+| Variable | Meaning |
+| --- | --- |
+| `PDF_PIPELINE_HOST` / `PDF_PIPELINE_PORT` | bind address and port (default `127.0.0.1:8130`) |
+| `PDF_PIPELINE_DATA_ROOT` | job/result root |
+| `PDF_PIPELINE_TOKEN` | operator token (required for non-loopback binds) |
+| `PDF_PIPELINE_TOKEN_PREVIOUS` | rotation token accepted during rollover |
+| `PDF_PIPELINE_WORKERS` | worker concurrency |
+| `PDF_PIPELINE_INGEST_CLI` | ingest entry point (default in the ingest package) |
+| `PDF_PIPELINE_ANALYZED_ROOT` | publication target (default `analyzed/`) |
+| `PDF_PIPELINE_LOG_LEVEL` | log level: `debug`, `info`, `warn` or `error` (default `info`) |
+| `PDF_PIPELINE_LOG_DIR` | optional rotating log directory |
+
+Config validation is fail-fast: unknown enum values, negative limits, a missing ingest CLI, or an unwritable data root stop the process with a named error.
+
+## Operations
+
+- One process per data root; the lock file reports the owner on refusal.
+- Logs are one JSON object per line on stderr and optionally a daily rotating file; job logs are separate plain-text files.
+- `/metrics` exposes job counts by state, queue age, worker utilisation, upload/download byte counters, pipeline exits, purge counts and uptime as JSON.
+- Deployment units for macOS (launchd) and Linux (systemd) live with the service; the operations guide covers install, token rotation, backup of records, upgrade/restart and troubleshooting.
+- Backups only need `job.json` records and whatever the operator wants to keep; results are reproducible from inputs and the analyzed corpus is separately authoritative.
+
+## KMS Integration
+
+Publication is opt-in (`publish.enabled`, default false):
+
+1. On success, the workdir is moved (or copied) to `<analyzed-root>/<target>`; an existing target is a `publish-failed` conflict rather than an overwrite.
+2. When `publish.index` is true, the service runs the query indexer for that target with a bounded timeout and records `published.index` as succeeded, failed or skipped in the job result.
+3. A publication failure never changes a pipeline success into a pipeline failure; it is recorded separately and can be retried.
+
+The ZIP remains available either way, so a client that never wants publication is unaffected.
+
+## Verification
+
+- `node --test tools/pdf-pipeline/tests/*.test.mjs` after the package exists
+- integration tests start the server on an ephemeral port with a fake ingest CLI
+- end-to-end acceptance runs a real PDF through the real ingest pipeline and checks the downloaded ZIP
+- doc hygiene: `npm run check:docs`
+
+The service must never be reported green from unit tests alone; the acceptance work item requires a live upload → queue → process → download round trip.

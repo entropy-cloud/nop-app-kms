@@ -1,0 +1,54 @@
+# pdf-pipeline
+
+Zero-dependency REST service that exposes the ingest pipeline as an asynchronous PDF
+processing service on one LAN host. This slice delivers the service skeleton:
+configuration loading, the discovery surface and a graceful lifecycle.
+
+## Quick start
+
+From the repository root (relative paths resolve against the repository root, not the
+shell's current directory):
+
+```bash
+node tools/pdf-pipeline/server.mjs serve
+```
+
+The default bind is `127.0.0.1:8130` and the default data root is `pipeline-data/`
+(gitignored). Package scripts from `tools/pdf-pipeline/`: `npm start`, `npm run check`,
+`npm test`.
+
+## Discovery routes
+
+```bash
+curl http://127.0.0.1:8130/
+curl http://127.0.0.1:8130/health
+curl http://127.0.0.1:8130/v1/capabilities
+curl http://127.0.0.1:8130/openapi.json
+```
+
+Every response carries an `X-Request-Id` header; JSON responses use the
+`{ ok, data | error, requestId }` envelope.
+
+## Configuration
+
+Precedence, lowest to highest:
+
+1. built-in defaults (`config.default.json`)
+2. JSON config file (`--config <path>`)
+3. environment variables (`PDF_PIPELINE_HOST`, `PDF_PIPELINE_PORT`,
+   `PDF_PIPELINE_DATA_ROOT`, `PDF_PIPELINE_INGEST_CLI`, `PDF_PIPELINE_WORKERS`,
+   `PDF_PIPELINE_LOG_LEVEL`, `PDF_PIPELINE_LOG_DIR`)
+4. CLI flags (`--host`, `--port`, `--data-root`, `--ingest-cli`, `--workers`,
+   `--log-level`, `--log-dir`)
+
+Relative config and data paths resolve against the repository root. Invalid
+configuration fails fast with `invalid-config` and a dotted field.
+
+```bash
+node tools/pdf-pipeline/server.mjs check-config
+```
+
+## Owner doc
+
+The service contract lives in `docs/architecture/pdf-pipeline-service.md`; execution
+plans live under `docs/plans/pdf-pipeline-service/`.
