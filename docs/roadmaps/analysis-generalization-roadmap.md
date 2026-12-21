@@ -33,7 +33,7 @@ audit-rounds: 0
 
 - [x] WI3 declared-edge union 通用化：`tools/declared-edges.mjs`（`mergeDeclaredEdges` 去重合并并计数新增、`reachableFrom`、`unreachableStates`、`declaredOnlyStates`，规则写在模块头）+ 5 个单测。实测：erp 真实并集模型可达性确定且重复声明 0 新增；nop-entropy creditcard 试点（跨项目语料）可达性可运行且确定。entropy 侧的 union 无法演练并如实记录原因：其 checkout 在 `target`/`_tmp` 之外有 **0** 个 `.fsm.xml`，且 `_tmp` 试点没有 `transitions()` 元数据，无声明边可并。
 - [x] WI4 declared-only 状态的 P1 排除面：`graph-proofs` P1 接受 `declaredOnly` 集合并对「仅 declared-only 不可达」记 `NOT-APPLICABLE(declared-only)`（不阻塞），普通不可达仍 FAIL；`fsm-check` 从模型 `state[].declaredOnly` 收集并传入；vendor 副本已按对照同步（erp `3534681ca`）。验收：单测覆盖 NA / FAIL / 混合三种情形（report-schema + fsm-check-report 24/24）。**xdef 属性与真实模型实测在此工作区不可完成**：`nop-entropy` checkout 没有可跟踪的 `state-machine.xdef` 源（只有 `target`/`_tmp` 生成物），erp 的 `_dump` 副本也未跟踪。
-- [ ] WI5 P5 多目标口径跨项目回归：在 entropy 的 fsm 语料上验证「全无守卫多目标 → NOT-APPLICABLE(multi-target-no-guards)」与「带守卫 → FAIL」，并补一个非 fsm 的 graph 调用方测试（wf/task）。
+- [x] WI5 P5 多目标口径跨项目回归：`tools/tests/p5-cross-project.test.mjs`（3/3）。实测：`approval-axis` 无同事件多边组 → `NOT-APPLICABLE(no-shadow-candidates)`；`creditcard-lifecycle.validated` 的 `underReview::approve` 两条迁移都带 `<when>` → `FAIL`（两守卫语义互补，是工具无法证明不相交的**保守误报**，已记录）；合成全无守卫组 → `NOT-APPLICABLE(multi-target-no-guards)`。非 fsm 调用方子项实测无对象：`wf-check`/`task-check` 并不调用 `exhaustiveGraphChecks`（wf-check 只在注释提到 graph-proofs）。
 
 ### G3 — 深度问答基准（可复用方法）
 
