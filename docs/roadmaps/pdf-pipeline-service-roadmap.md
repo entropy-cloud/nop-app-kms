@@ -18,7 +18,7 @@ audit-rounds: 0
 ### M1 — Execution
 
 - [x] WI3 Worker execution and packaging (Owner: `docs/architecture/pdf-pipeline-service.md` §Queue and worker semantics; Deliverable: store lifecycle primitives (priority claim, progress, validated finish), worker spawning the ingest CLI via `process.execPath` (`--until`/`--config`/`--resume`), line-buffered stage progress parsing, per-job timeout, SIGTERM→SIGKILL, exit-code classification (`pipeline-halt` preserved), dependency-free ZIP writer with manifest and result identity; deps: WI2)
-- [ ] WI4 Runner, delivery and queue management (Owner: `docs/architecture/pdf-pipeline-service.md` §Endpoints, §Queue and worker semantics; Deliverable: single-slot runner with startup recovery and wake, server wiring, `GET /result` `/files` `/files/{path}`, bounded priority pool, pause/resume, retry, running-job cancel, `GET /queue` `/workers` `/log`, retention sweep and admin purge; deps: WI3)
+- [x] WI4 Runner, delivery and queue management (Owner: `docs/architecture/pdf-pipeline-service.md` §Endpoints, §Queue and worker semantics; Deliverable: single-slot runner with startup recovery and wake, server wiring, `GET /result` `/files` `/files/{path}`, bounded priority pool, pause/resume, retry, running-job cancel, `GET /queue` `/workers` `/log`, retention sweep and admin purge; deps: WI3)
 
 ### M2 — Agent And Operations
 
