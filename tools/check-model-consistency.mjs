@@ -193,9 +193,9 @@ function mc01ViewSubsetMeta(ctxs) {
       if (!prop) {
         // mk5c: grid col with custom="true" = erp convention (field belongs to a related
         // entity, not this objMeta) — info + counter; no marker stays a hard error.
-        if (df.surface === 'grid' && df.custom === 'true') {
+        if (df.custom === 'true') {
           customViewFields++;
-          findings.push({ check: 'MC-01', code: 'custom-view-field', message: `${ctx.bizObj}: view grid col "${df.name}" custom="true" (related-entity field, no merged xmeta prop)`, backlinks: [src] });
+          findings.push({ check: 'MC-01', code: 'custom-view-field', message: `${ctx.bizObj}: view ${df.surface} "${df.name}" custom="true" (UI-only cell or related-entity field, no merged xmeta prop)`, backlinks: [src] });
         } else {
           findings.push({ check: 'MC-01', code: 'unknown-view-field', message: `${ctx.bizObj}: view ${df.surface} "${df.name}" has no merged xmeta prop`, backlinks: [src] });
         }

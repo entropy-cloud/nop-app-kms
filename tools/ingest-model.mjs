@@ -276,7 +276,17 @@ function normalizeView(relFile, merged, diagnostics) {
     const formId = attr(form, 'id');
     if (formId === undefined) continue;
     const parsedLayouts = form.children.filter((c) => c.tag === 'layout').map((layout) => parseLayoutTokens(textOf(layout), relFile, bizObjName));
-    const fields = parsedLayouts.flatMap((p) => p.fields);
+    // mk5c 后续：<cells><cell custom="true"> 是 UI 专用控件（button 等），不是数据字段；
+    // 布局 token 只带名字，custom 标记在兄弟 <cells> 节点上，因此按 id 回贴到字段。
+    const customCellIds = new Set(
+      form.children.filter((c) => c.tag === 'cells')
+        .flatMap((cells) => cells.children.filter((c) => c.tag === 'cell'))
+        .filter((cell) => attr(cell, 'custom') === 'true')
+        .map((cell) => attr(cell, 'id'))
+        .filter((id) => id !== undefined),
+    );
+    const fields = parsedLayouts.flatMap((p) => p.fields)
+      .map((f) => (customCellIds.has(f.name) ? { ...f, custom: 'true' } : f));
     const groups = parsedLayouts.flatMap((p) => p.groups);
     const rec = {
       id: formId,

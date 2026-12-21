@@ -124,7 +124,7 @@ const VIEW_BASE_PROTO = `<?xml version="1.0" encoding="UTF-8" ?>
     <grid id="list"><cols><col id="a" custom="true"/><col id="b"/></cols></grid>
   </grids>
   <forms>
-    <form id="edit"><layout>code[单号] total[合计]</layout></form>
+    <form id="edit"><layout>code[单号] total[合计]</layout><cells><cell id="code" custom="true"/></cells></form>
     <form id="add" x:prototype="edit"/>
     <form id="addOwn"><layout>code[单号]</layout></form>
     <form id="addDangling" x:prototype="missing"/>
@@ -147,6 +147,8 @@ test('mk5c: col custom attribute passes through; x:prototype projects sibling fi
   const cols = view.grids[0].cols;
   assert.equal(cols[0].custom, 'true');
   assert.equal(cols[1].custom, undefined);
+  assert.equal(view.forms.find((f) => f.id === 'edit').fields.find((f) => f.name === 'code').custom, 'true', 'form <cells><cell custom="true"> marks the layout field');
+  assert.equal(view.forms.find((f) => f.id === 'edit').fields.find((f) => f.name === 'total').custom, undefined);
   const add = view.forms.find((f) => f.id === 'add');
   assert.equal(add.declaredPrototype, 'edit');
   assert.equal(add.prototype, 'edit', 'empty-own-layout add form projects the sibling edit form');

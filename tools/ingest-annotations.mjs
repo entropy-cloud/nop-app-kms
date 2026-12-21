@@ -40,7 +40,7 @@ import { load as yamlLoad, dump as yamlDump } from './vendor/js-yaml.mjs';
 import { parseXmlLoose } from './xml-loose.mjs';
 import { loadXdsl } from './xdsl-loader.mjs';
 
-export const TOOL = { name: 'ingest-annotations', version: '1.0.0' };
+export const TOOL = { name: 'ingest-annotations', version: '1.1.0' };
 export const PIPELINE_ID = 'model-package-v1';
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const DEFAULT_ERP_ROOT = '/Volumes/data2/app/nop-app-erp';
@@ -112,7 +112,14 @@ export async function loadEntityIds(ormDir) {
     modules += 1;
     for (const e of mod.entities) { ids.add(e.name); entityRecords += 1; }
   }
-  return { ids, modules, entityRecords, auditSubset: Object.keys(idx.entityToModule || {}).length };
+  // erp 注记协议（docs/architecture/ai-annotation-protocol.md §2.1）把 entity 锚点定义为
+  // <EntityShortName>，因此同时提供短名索引（末段 -> FQ 列表，升序）；歧义由调用方报错。
+  const shortNames = new Map();
+  for (const id of [...ids].sort()) {
+    const short = id.split('.').pop();
+    (shortNames.get(short) ?? shortNames.set(short, []).get(short)).push(id);
+  }
+  return { ids, shortNames, modules, entityRecords, auditSubset: Object.keys(idx.entityToModule || {}).length };
 }
 
 const PER_PACKAGE_FILES = new Set([
@@ -289,6 +296,18 @@ export async function ingestAnnotations({ inputRoot, ormDir, annotationsDir, xde
       if (typeof raw.id === 'string' && schemaErrors.every((e) => !e.includes('bad id'))) {
         const dangle = (key, set, label) => {
           const v = raw.anchors?.[key];
+          if (typeof v === 'string' && v && key === 'entity' && !set.has(v)) {
+            // 协议允许短名（<EntityShortName>）：唯一命中即解析，歧义必须报错而不是猜。
+            const candidates = entities.shortNames.get(v) ?? [];
+            if (candidates.length === 1) return;
+            if (candidates.length > 1) {
+              rec.dangling.push(key);
+              const msg = `ambiguous-anchor entity="${v}" matches ${candidates.length} entities: ${candidates.join(', ')}`;
+              rec.findings.push({ severity: 'error', type: 'ambiguous-anchor', anchor: key, message: msg });
+              errorFindings.push(`${src.rel}:${raw.id}: ${msg}`);
+              return;
+            }
+          }
           if (typeof v === 'string' && v && !set.has(v)) {
             rec.dangling.push(key);
             const msg = `dangling-anchor ${key}="${v}" not in ${label}`;

@@ -118,6 +118,44 @@ void test('loadEntityIds: union of per-module JSONs (records > distinct when re-
   assert.equal(typeof auditSubset, 'number');
 });
 
+void test('ingest: entity anchor accepts a unique erp short name and rejects ambiguous ones', async () => {
+  const { root, ormDir } = await makeFixtureRoot(null);
+  try {
+    const { mkdir, writeFile } = await import('node:fs/promises');
+    const { dump } = await import('../vendor/js-yaml.mjs');
+    await mkdir(root + '/docs/annotations', { recursive: true });
+    await writeFile(root + '/docs/design/note.md', 'x');
+    const base = {
+      kind: 'risk', anchors: { entity: 'TOrder' }, content: 'c',
+      source: { file: 'docs/design/note.md' },
+      provenance: { aiModel: 'm', session: 's', date: '2026-12-20' },
+      review: { status: 'pending' },
+    };
+    await writeFile(root + '/docs/annotations/short.annotations.yaml', dump({
+      annotations: [{ ...base, id: 'ANN-T-001' }, { ...base, id: 'ANN-T-002' }],
+    }));
+    let r = await ingestAnnotations({ inputRoot: root, ormDir });
+    assert.deepEqual(r.errorFindings, [], 'unique short name resolves to the FQ entity');
+    // a second entity with the same short name makes the anchor ambiguous -> must error, not guess
+    await writeFile(ormDir + '/dup.json', JSON.stringify({
+      module: 'dup', entities: [{ name: 'other.erp.dao.entity.TOrder', fields: [] }],
+    }));
+    r = await ingestAnnotations({ inputRoot: root, ormDir });
+    assert.ok(r.errorFindings.some((e) => e.includes('ambiguous-anchor')), JSON.stringify(r.errorFindings).slice(0, 300));
+  } finally {
+    await import('node:fs/promises').then((m) => m.rm(root, { recursive: true, force: true }));
+  }
+});
+
+void test('loadEntityIds: short-name index covers every FQ entity', async () => {
+  const { ids, shortNames } = await loadEntityIds('analyzed/erp-orm');
+  for (const id of ids) {
+    const short = id.split('.').pop();
+    assert.ok(shortNames.get(short)?.includes(id), `${short} -> ${id}`);
+  }
+  assert.ok((shortNames.get('ErpFinVoucher') ?? []).includes('app.erp.fin.dao.entity.ErpFinVoucher'));
+});
+
 void test('sortedStringify: recursive key ordering', () => {
   assert.equal(sortedStringify({ b: 1, a: { y: 2, x: 1 } }), '{"a":{"x":1,"y":2},"b":1}');
   assert.equal(sortedStringify([{ b: 1, a: 2 }]), '[{"a":2,"b":1}]');
