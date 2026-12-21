@@ -21,7 +21,8 @@ One JSON file per project benchmark:
       "question": "cross-module business question (>= 10 chars)",
       "evidence": ["O", "M", "R", "F"],
       "answerForm": "table: column | column | ...",
-      "replay": "node -e \"...\""
+      "replay": "node -e \"...\"",
+      "expect": ["34"]
     }
   ]
 }
@@ -40,6 +41,7 @@ One JSON file per project benchmark:
 | `evidence` | at least **2 distinct** non-empty surface codes (e.g. `M` model, `O` orm, `R` runtime, `F` fsm, `X` consistency, `G` gap registry, `A` annotations, `K` knowledge objects) |
 | `answerForm` | non-empty description of the acceptable answer shape (table columns, required split, etc.) |
 | `replay` | non-empty command a replay harness can execute |
+| `expect` | non-empty array of distinct strings that MUST appear in the replay output (the declared key numbers); the harness fails the question when one is missing |
 
 ## Validate
 

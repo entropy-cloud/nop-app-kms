@@ -34,7 +34,7 @@ export function validateBenchmark(data) {
   data.questions.forEach((q, i) => {
     const where = `questions[${i}]`;
     if (!isPlainObject(q)) { errors.push(`${where}: 必须是对象`); return; }
-    const keys = new Set(['id', 'question', 'evidence', 'answerForm', 'replay']);
+    const keys = new Set(['id', 'question', 'evidence', 'answerForm', 'replay', 'expect']);
     for (const key of Object.keys(q)) if (!keys.has(key)) errors.push(`${where}: 未知键 "${key}"`);
     if (typeof q.id !== 'string' || !ID_RE.test(q.id)) errors.push(`${where}.id: 必须匹配 Q<n>[a-z]?（得到 ${JSON.stringify(q.id)}）`);
     else if (seen.has(q.id)) errors.push(`${where}.id: 重复 "${q.id}"`);
@@ -50,6 +50,11 @@ export function validateBenchmark(data) {
     }
     if (!isNonEmptyString(q.answerForm)) errors.push(`${where}.answerForm: 非空字符串必填`);
     if (!isNonEmptyString(q.replay)) errors.push(`${where}.replay: 非空命令字符串必填（WI7 harness 会执行它）`);
+    if (!Array.isArray(q.expect) || q.expect.length === 0 || !q.expect.every(isNonEmptyString)) {
+      errors.push(`${where}.expect: 非空字符串数组必填（replay 输出中必须出现的片段）`);
+    } else if (new Set(q.expect).size !== q.expect.length) {
+      errors.push(`${where}.expect: 不得重复`);
+    }
   });
   return errors;
 }

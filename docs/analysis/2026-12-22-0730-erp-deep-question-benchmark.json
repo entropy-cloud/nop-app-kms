@@ -13,7 +13,10 @@
         "F"
       ],
       "answerForm": "table: stage | entity FQN | module | state machine | key states | page URL（每行可回指文件，计数给复算命令）",
-      "replay": "node -e \"const O=require('./analyzed/erp-orm/indexes.json'),em=O.entityToModule;const seen=new Set(['app.erp.pur.dao.entity.ErpPurOrder']);let f=['app.erp.pur.dao.entity.ErpPurOrder'];for(let d=0;d<3;d++){const nf=[];for(const e of f)for(const r of O.relations)if(r.from===e&&!seen.has(r.to)){seen.add(r.to);nf.push(r.to)}f=nf}console.log(seen.size)\""
+      "replay": "node -e \"const O=require('./analyzed/erp-orm/indexes.json'),em=O.entityToModule;const seen=new Set(['app.erp.pur.dao.entity.ErpPurOrder']);let f=['app.erp.pur.dao.entity.ErpPurOrder'];for(let d=0;d<3;d++){const nf=[];for(const e of f)for(const r of O.relations)if(r.from===e&&!seen.has(r.to)){seen.add(r.to);nf.push(r.to)}f=nf}console.log(seen.size)\"",
+      "expect": [
+        "34"
+      ]
     },
     {
       "id": "Q2",
@@ -25,7 +28,10 @@
         "F"
       ],
       "answerForm": "table: stage | entity FQN | module | state machine | final states | reversal events",
-      "replay": "node -e \"const O=require('./analyzed/erp-orm/indexes.json');const seen=new Set(['app.erp.sal.dao.entity.ErpSalOrder']);let f=['app.erp.sal.dao.entity.ErpSalOrder'];for(let d=0;d<3;d++){const nf=[];for(const e of f)for(const r of O.relations)if(r.from===e&&!seen.has(r.to)){seen.add(r.to);nf.push(r.to)}f=nf}console.log(seen.size)\""
+      "replay": "node -e \"const O=require('./analyzed/erp-orm/indexes.json');const seen=new Set(['app.erp.sal.dao.entity.ErpSalOrder']);let f=['app.erp.sal.dao.entity.ErpSalOrder'];for(let d=0;d<3;d++){const nf=[];for(const e of f)for(const r of O.relations)if(r.from===e&&!seen.has(r.to)){seen.add(r.to);nf.push(r.to)}f=nf}console.log(seen.size)\"",
+      "expect": [
+        "31"
+      ]
     },
     {
       "id": "Q3",
@@ -35,7 +41,10 @@
         "R"
       ],
       "answerForm": "authoritative entity list（带模块）+ upstream reference edges（from→to, kind, fk）+ page list",
-      "replay": "node -e \"const O=require('./analyzed/erp-orm/indexes.json'),em=O.entityToModule;const inv=new Set(Object.keys(em).filter(e=>e.includes('.inv.')));const inc={};for(const r of O.relations)if(inv.has(r.to)&&!inv.has(r.from)){inc[em[r.from]||'?']=(inc[em[r.from]||'?']||0)+1}console.log(inv.size,inc)\""
+      "replay": "node -e \"const O=require('./analyzed/erp-orm/indexes.json'),em=O.entityToModule;const inv=new Set(Object.keys(em).filter(e=>e.includes('.inv.')));const inc={};for(const r of O.relations)if(inv.has(r.to)&&!inv.has(r.from)){inc[em[r.from]||'?']=(inc[em[r.from]||'?']||0)+1}console.log(inv.size,inc)\"",
+      "expect": [
+        "21"
+      ]
     },
     {
       "id": "Q4",
@@ -46,7 +55,12 @@
         "F"
       ],
       "answerForm": "count table（field × distinct entity）+ per state machine: model | unreachable/leaking states | attribution",
-      "replay": "node -e \"const M=require('./analyzed/erp-model/indexes.json'),O=require('./analyzed/erp-orm/indexes.json');const n=x=>x.slice(x.indexOf(':')+1);for(const f of ['status','approveStatus','docStatus'])console.log(f,new Set(M.metaFieldNames[f]).size,new Set(O.fieldNames[f].map(n)).size)\""
+      "replay": "node -e \"const M=require('./analyzed/erp-model/indexes.json'),O=require('./analyzed/erp-orm/indexes.json');const n=x=>x.slice(x.indexOf(':')+1);for(const f of ['status','approveStatus','docStatus'])console.log(f,new Set(M.metaFieldNames[f]).size,new Set(O.fieldNames[f].map(n)).size)\"",
+      "expect": [
+        "status 90 90",
+        "approveStatus 46 46",
+        "docStatus 51 51"
+      ]
     },
     {
       "id": "Q5",
@@ -56,7 +70,10 @@
         "O"
       ],
       "answerForm": "table: entity | missingFields[] | displayedTotal | withOrmColumn, sorted by missing count, plus meta-sourced vs view-only split",
-      "replay": "node -e \"const M=require('./analyzed/erp-model/indexes.json'),O=require('./analyzed/erp-orm/indexes.json');const per={};for(const f of new Set([...Object.keys(M.metaFieldNames),...Object.keys(M.viewFieldNames)])){const orm=new Set((O.fieldNames[f]||[]).map(x=>x.slice(x.indexOf(':')+1)));for(const e of M.metaFieldNames[f]||[])if(!orm.has(e))(per[e]=per[e]||[]).push(f)}console.log(Object.keys(per).length,Object.values(per).flat().length)\""
+      "replay": "node -e \"const M=require('./analyzed/erp-model/indexes.json'),O=require('./analyzed/erp-orm/indexes.json');const simple={};for(const fq of Object.keys(M.entityToModule)){const sn=fq.split('.').pop();(simple[sn]=simple[sn]||[]).push(fq)}const per={};for(const f of new Set([...Object.keys(M.metaFieldNames),...Object.keys(M.viewFieldNames)])){const disp=new Set(M.metaFieldNames[f]||[]);for(const sn of M.viewFieldNames[f]||[]){const c=simple[sn]||[];if(c.length===1)disp.add(c[0])}const orm=new Set((O.fieldNames[f]||[]).map(x=>x.slice(x.indexOf(':')+1)));for(const e of disp)if(!orm.has(e))(per[e]=per[e]||[]).push(f)}console.log(Object.keys(per).length,Object.values(per).flat().length)\"",
+      "expect": [
+        "351 1959"
+      ]
     },
     {
       "id": "Q6",
@@ -66,7 +83,10 @@
         "M"
       ],
       "answerForm": "coverage table（pages/withEntity/matched/unmatched/moduleMismatch）+ unmapped groups classified by business surface with a basis each",
-      "replay": "node -e \"const R=require('./analyzed/erp-runtime/runtime-analysis.json');const p=R.pages;console.log(p.length,p.filter(x=>x.entity).length,Object.keys(R.model.unmappedGroups).length,R.model.unmapped,p.filter(x=>x.moduleMismatch).length)\""
+      "replay": "node -e \"const R=require('./analyzed/erp-runtime/runtime-analysis.json');const p=R.pages;console.log(p.length,p.filter(x=>x.entity).length,Object.keys(R.model.unmappedGroups).length,R.model.unmapped,p.filter(x=>x.moduleMismatch).length)\"",
+      "expect": [
+        "345 259 43 86 0"
+      ]
     },
     {
       "id": "Q7",
@@ -76,7 +96,11 @@
         "G"
       ],
       "answerForm": "shared dict table（dict | modules | fields）+ dangling reference table（with gap id and status）",
-      "replay": "node -e \"const O=require('./analyzed/erp-orm/indexes.json');const d=O.dictToFields;console.log(Object.keys(d).length,Object.entries(d).filter(([k,v])=>new Set(v.map(x=>x.split(':')[0])).size>1).map(([k,v])=>k+':'+new Set(v.map(x=>x.split(':')[0])).size))\""
+      "replay": "node -e \"const O=require('./analyzed/erp-orm/indexes.json');const d=O.dictToFields;console.log(Object.keys(d).length,Object.entries(d).filter(([k,v])=>new Set(v.map(x=>x.split(':')[0])).size>1).map(([k,v])=>k+':'+new Set(v.map(x=>x.split(':')[0])).size))\"",
+      "expect": [
+        "293",
+        "wf/approve-status"
+      ]
     },
     {
       "id": "Q8",
@@ -87,7 +111,10 @@
         "F"
       ],
       "answerForm": "action table（action | entity | state machine | target state | voucher evidence），no evidence marked explicitly",
-      "replay": "node -e \"const O=require('./analyzed/erp-orm/indexes.json');const ast=new Set(Object.keys(O.entityToModule).filter(e=>e.includes('.ast.')));console.log(ast.size,O.relations.filter(r=>ast.has(r.from)&&r.to.includes('.fin.')).length)\""
+      "replay": "node -e \"const O=require('./analyzed/erp-orm/indexes.json');const ast=new Set(Object.keys(O.entityToModule).filter(e=>e.includes('.ast.')));console.log(ast.size,O.relations.filter(r=>ast.has(r.from)&&r.to.includes('.fin.')).length)\"",
+      "expect": [
+        "20 0"
+      ]
     },
     {
       "id": "Q9",
@@ -98,7 +125,10 @@
         "F"
       ],
       "answerForm": "edge table（text-able graph）+ per state machine state set and unreachable states, separating declared transitions from direct writes",
-      "replay": "node -e \"const O=require('./analyzed/erp-orm/indexes.json'),em=O.entityToModule;const mfg=new Set(Object.keys(em).filter(e=>e.includes('.mfg.')));const seen=new Set();const q=[...mfg];while(q.length){const e=q.pop();if(seen.has(e))continue;seen.add(e);for(const r of O.relations)if(r.from===e)q.push(r.to)}console.log(mfg.size,seen.size)\""
+      "replay": "node -e \"const O=require('./analyzed/erp-orm/indexes.json'),em=O.entityToModule;const mfg=new Set(Object.keys(em).filter(e=>e.includes('.mfg.')));const seen=new Set();const q=[...mfg];while(q.length){const e=q.pop();if(seen.has(e))continue;seen.add(e);for(const r of O.relations)if(r.from===e)q.push(r.to)}console.log(mfg.size,seen.size)\"",
+      "expect": [
+        "34 49"
+      ]
     },
     {
       "id": "Q10",
@@ -108,7 +138,10 @@
         "M"
       ],
       "answerForm": "source table（source entity | module | relation field）+ modules without voucher source（ORM-level；模块宇宙同时取自 model 与 orm 的 entityToModule，差异可发现）",
-      "replay": "node -e \"const O=require('./analyzed/erp-orm/indexes.json');const em=O.entityToModule;const s={};for(const r of O.relations)if(r.to==='app.erp.fin.dao.entity.ErpFinVoucher'){s[em[r.from]||'?']=(s[em[r.from]||'?']||0)+1}console.log(s)\""
+      "replay": "node -e \"const O=require('./analyzed/erp-orm/indexes.json');const em=O.entityToModule;const s={};for(const r of O.relations)if(r.to==='app.erp.fin.dao.entity.ErpFinVoucher'){s[em[r.from]||'?']=(s[em[r.from]||'?']||0)+1}console.log(s)\"",
+      "expect": [
+        "finance"
+      ]
     },
     {
       "id": "Q11",
@@ -118,7 +151,10 @@
         "K"
       ],
       "answerForm": "edge table（fromModule→toModule, count, fkTrue, fkFalse）+ top depended modules + strict/ambiguous split（module-coupling-summary fact）",
-      "replay": "node -e \"const O=require('./analyzed/erp-orm/indexes.json');const ems=O.entityModules||{};let strict=0,amb=0,cross=0;for(const r of O.relations){const A=ems[r.from]||[],B=ems[r.to]||[];if(A.length===1&&B.length===1){strict++;if(A[0]!==B[0])cross++}else amb++}console.log(strict,amb,cross,Object.values(ems).filter(v=>v.length>1).length)\""
+      "replay": "node -e \"const O=require('./analyzed/erp-orm/indexes.json');const ems=O.entityModules||{};let strict=0,amb=0,cross=0;for(const r of O.relations){const A=ems[r.from]||[],B=ems[r.to]||[];if(A.length===1&&B.length===1){strict++;if(A[0]!==B[0])cross++}else amb++}console.log(strict,amb,cross,Object.values(ems).filter(v=>v.length>1).length)\"",
+      "expect": [
+        "465 743 0 23"
+      ]
     }
   ]
 }
