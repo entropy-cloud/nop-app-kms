@@ -342,6 +342,7 @@ epistemic := 不赋值                      // legacy 不是 v1，不断言类�
 | fsm-check / graph-proofs control 图性质（C0、C0b、P0–P5） | check 四态 + approx/polarity/witness | `proved` | control 层（归一化图） | 审计 F1.3；`tools/graph-proofs.mjs`、`tools/fsm-lib/report.mjs`；领域权威 `docs/design/fsm-proof-toolchain.md` §6 |
 | fsm-check extended E1–E5 | check 四态 | `proved` | extended 层（显式有限域） | 审计 F1.5；`tools/fsm-lib/evaluator.mjs`；`docs/design/fsm-proof-toolchain.md` §6 |
 | fsm-check S 表达式解析+语义（S1–S5） | check 四态 | `measured` | AST 子集 + 调用方方法白名单 | 审计 F1.2；`tools/fsm-check.mjs` |
+| fsm-check P3 终态封闭的 leaking 面 | final 状态带出边 | `measured`（`kind: final-out-edge`，`state: present`） | 运行时只在 `onDone` 使用 `isFinal()`（nop-fsm `StateMachine.java`），erp 以 `final` 标业务终态并保留反冲边；D-02 登记于 `docs/analysis/2026-12-22-0700-erp-convergence-decision-registry.md` |
 | fsm-check 判定面的 unprovable 分型（nondomain、domain-too-large、no-transitions、no-final-state、no-shadow-candidates、guard-completeness-swallowed） | `NOT-APPLICABLE` / `VACUOUS-BY-CONSTRUCTION` + reason | `measured`（`state: unprovable`） | 按产出工具的最窄范围 | 审计 F1.6；§2.2 |
 | fsm-check summary、WARN 行与进程退出码 | 计数对象 + 文本 + 进程码 | `measured` | 派生控制面 | 审计 F1.7–F1.9；`tools/fsm-lib/report.mjs` |
 | semantics 归一化 findings / unsupported | `{code, where, message}` | `proved` | 模型归一化 | 审计 F1.11；`tools/fsm-lib/semantics.mjs`（fsm-check CLI 当前不渲染该 findings，消费方为测试） |

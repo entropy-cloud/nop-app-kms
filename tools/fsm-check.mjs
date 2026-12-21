@@ -333,6 +333,18 @@ export function toKnowledgeReport({ domain, models } = {}) {
         }));
       } else if (vacuousLike) {
         throw new Error(`toKnowledgeReport(${model}): 未登记的 NA/VACUOUS reason "${c.reason}"（${c.id}）；先改 owner doc §6`);
+      } else if (c.id === 'P3 终态封闭' && c.verdict === 'FAIL') {
+        // D-02（docs/analysis/2026-12-22-0700-erp-convergence-decision-registry.md）：
+        // final 状态带出边是 measured 观察（运行时只在 onDone 用 isFinal），不阻塞。
+        facts.push(makeFact({
+          kind: 'final-out-edge',
+          subject: model,
+          value: { checkId: c.id, leaking: c.message ?? '' },
+          provenance: 'fsm-check:P3',
+          derivedFrom: [],
+          state: 'present',
+          scope,
+        }));
       } else {
         checks.push(makeCheck({
           id: c.id,

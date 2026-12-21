@@ -16,7 +16,7 @@
 | id | 日期 | 议题 | 决策 | 状态 | 证据 | 备选（被否原因） | 查询词 |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | D-01 | 2026-12-22 | 绕过状态机的直接状态写入 | 迁移到状态机调用：为 SM 增加显式迁移方法并由调用方使用（APS `plan`、MFG kit 状态、EdiDoc 入站接收）；无法集中守卫的纯算法保留但必须有 SM 方法承载 | decided | inventory §15 | 保持现状（与用户「必须迁移」相悖） | bypass, setStatus, SM call, APS, MFG, EdiDoc |
-| D-02 | 2026-12-22 | P3「终态封闭」对 final 状态的反向边 | 把 leaking 面降为 **measured**（非阻塞、可见）；P3 不再因 final 带出边而 FAIL。依据：nop 运行时只在 `onDone` 用 `isFinal()`，erp 测试断言这些 terminal statuses | decided | inventory §12 | 改 erp 模型去掉 final（会改变 terminalStatuses 语义与大量测试） | P3, final, reverseApprove, measured |
+| D-02 | 2026-12-22 | P3「终态封闭」对 final 状态的反向边 | 把 leaking 面降为 **measured**（非阻塞、可见）；P3 不再因 final 带出边而 FAIL。依据：nop 运行时只在 `onDone` 用 `isFinal()`，erp 测试断言这些 terminal statuses | implemented | inventory §12 | 改 erp 模型去掉 final（会改变 terminalStatuses 语义与大量测试） | P3, final, reverseApprove, measured |
 | D-03 | 2026-12-22 | 死枚举状态（ON_HOLD/ACTIVE/REJECTED 等） | 在**模型层排除**：提取器把「无入边且不在 transitions() 声明集中」的状态标记为 declared-only，P1 对其记 `NOT-APPLICABLE(declared-only)`（可见不阻塞）；不删除跨模块共享的枚举常量 | decided | inventory §13、§16 | 删除枚举常量（REJECTED 被 Settlement 使用，风险高） | declared-only, dead enum, ON_HOLD, ACTIVE, REJECTED |
 
 ## 状态说明
@@ -45,7 +45,7 @@
     "date": "2026-12-22",
     "topic": "P3-terminal-closure",
     "decision": "demote the leaking面 to measured (visible, non-blocking); P3 no longer FAILs because a final state has out-edges",
-    "status": "decided",
+    "status": "implemented",
     "evidence": ["docs/analysis/2026-12-21-2307-erp-analysis-baseline-inventory.md#12"],
     "alternatives": ["remove final=true in erp (rejected: changes terminalStatuses semantics and many tests)"],
     "query": ["P3", "final", "reverseApprove", "measured"]
