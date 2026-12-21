@@ -21,6 +21,10 @@ in scope:
 nop-app-erp is consumed read-only. Its reports land in this repo's gitignored runtime area
 (`analyzed/erp-orm/check-reports/`); the KMS ingests the files, never the erp repo.
 
+Epistemic classification of ingested objects is owned by
+`docs/design/knowledge-surface-epistemics.md`; this contract owns the projection into
+`model-check-result` objects, not the category of what is projected.
+
 ## Input projection shapes
 
 check-report `--report` JSON (actual projection, deterministic, no timestamps):

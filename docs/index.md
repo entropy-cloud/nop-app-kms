@@ -31,6 +31,7 @@ This `docs/` tree is the durable memory and routing surface for `nop-app-kms`.
 | Understand the project goal and product shape | `docs/architecture/project-vision.md` → `docs/design/app-overview.md` |
 | Deploy / operate local model services | `docs/guides/local-model-deployment.md` → `docs/architecture/llm-config-decision.md` |
 | Understand the current app-layer baseline | `docs/design/app-overview.md` |
+| Classify derived knowledge / define a report envelope | `docs/design/knowledge-surface-epistemics.md` |
 | Understand the current technical baseline | `docs/architecture/system-baseline.md`, `module-boundaries.md` |
 | Route a task before coding | `AGENTS.md` Task Routing → `docs/skills/README.md` + the owner doc |
 | Start or review a non-trivial implementation | `docs/guides/plan-authoring-and-execution.md` + the active plan |

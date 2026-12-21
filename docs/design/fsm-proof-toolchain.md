@@ -157,7 +157,7 @@ hypotheses: []   # 封闭世界假设清单：{ id, statement, verified: bool, e
 ```text
 check-report-v1 顶层: { schema, domain, models[], summary }
 models[] 每模型:      { model, checks[], summary }
-checks[] 每检查:      { id, verdict, reason?, approx?, polarity?, witness?, message }
+checks[] 每检查:      { id, verdict, reason?, approx?, polarity?, witness?, message, assumptions?[] }
 verdict 封闭四态:     PASS | FAIL | NOT-APPLICABLE(reason) | VACUOUS-BY-CONSTRUCTION(reason)
 summary 满足:         applicable = pass + fail；not-applicable 与 vacuous 分别计数
 approx 封闭三值:      exact（须列出所依赖封闭世界假设条目） | over | under
@@ -171,6 +171,8 @@ witness:              仅 FAIL 且 polarity=reach 时为 candidate-counterexampl
 - **unprovable 分型映射（WI9）**：`unprovable(nondomain:<var>)` / `unprovable(domain-too-large)` → `NOT-APPLICABLE(reason)`（reason 取分型本体），不计入 pass。
 - **现行口径（WI4 落地）**：check-report-v1 已随 `fsm-check` 落地（`tools/fsm-lib/report.mjs` 承担封闭键校验、summary 恒等式与文本渲染），`graph-proofs` 五图性质输出显式四态判定；机械抽取模型的推断 final 以生成文件头部 `<!-- final: inferred -->` XML 注释为约定（xml-loose 保留注释、装载忽略），检查器对带该标记的模型把依赖推断 final 的 P2/P3/P4 PASS 改标 `VACUOUS-BY-CONSTRUCTION(inferred-final)`（approx=under），真实 FAIL 不因四态化消失。
 - **load-failure finding 形态（WI14 落地）**：0 字节或解析失败的模型不静默跳过——按每模型一条 FAIL 检查登记（check id `load-failure`，message 携带失败原因），进入 `summary.fail`；任一模型存在 load-failure 即退出码 1。该 finding 属装载面判定（文件内容即证据），不依赖运行时差分。
+
+check 通道的类别（`epistemic`）与报告信封外层归 `docs/design/knowledge-surface-epistemics.md`；本节只拥有领域判定语义与 `check-report-v1` 的形状。
 
 ## 9. 纪律（跨工作项）
 
