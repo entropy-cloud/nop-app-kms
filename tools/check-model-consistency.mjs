@@ -5,7 +5,8 @@
  *
  * Pluggable framework: each analyzer is a registry entry
  *   { id, sourcePair, mappingRule, severityPolicy, run(leftCtx, rightCtx, rule) -> findings[] }
- * finding = { check, severity: error|warn, code, message, backlinks: [source] }.
+ * finding = { check, code, message, backlinks: [source] } — severity is assigned solely
+ * from the registry severityPolicy (error|warn|info); an unregistered code fails fast (mk5c).
  * New analyzers are added by declaring a registry entry + mapping rule — no framework change.
  *
  * Checks:
@@ -29,7 +30,7 @@ import path from 'node:path';
 import os from 'node:os';
 import { ingestDir, collectFiles, buildPackage, IngestError, parseLayoutTokens, TOOL as INGEST_TOOL } from './ingest-model.mjs';
 
-export const TOOL = { name: 'check-model-consistency', version: '1.0.0' };
+export const TOOL = { name: 'check-model-consistency', version: '1.1.0' };
 export const DEFAULT_MODEL = 'analyzed/erp-model';
 export const DEFAULT_ORM = 'analyzed/erp-orm';
 
@@ -48,6 +49,24 @@ export const TYPE_MAPPING = {
 /** args named outside xmeta that are platform infrastructure, never entity fields. */
 export const ARG_EXEMPT_KINDS = ['ServiceContext'];
 export const ARG_EXEMPT_NAMES = []; // per-action exemptions live in check config; none today
+
+/**
+ * mk5c MC-05 declared allowlists (same declared-rule precedent as TYPE_MAPPING).
+ * AUDIT_SYSTEM_FIELDS: audit/platform-maintained columns — exact names plus
+ * prefix families (approved…, posted…). When a form/grid contradiction hits a
+ * field in this allowlist AND the prop is insertable=false && updatable=false
+ * (platform-maintained on both write surfaces), the finding is demoted to the
+ * `*-audit-info` codes: legal readonly-display pattern, not a contradiction.
+ * A partial-false prop (only one of insertable/updatable false) is NOT exempt.
+ */
+export const AUDIT_SYSTEM_FIELDS = {
+  names: new Set(['id', 'nopFlowId', 'createTime', 'createdBy', 'updateTime', 'updatedBy']),
+  prefixes: ['approved', 'posted'],
+};
+export const isAuditSystemField = (name) =>
+  typeof name === 'string' && (AUDIT_SYSTEM_FIELDS.names.has(name) || AUDIT_SYSTEM_FIELDS.prefixes.some((p) => name.startsWith(p)));
+/** Workflow status columns: mandatory + readonly display is the legal pattern when updatable=false. */
+export const STATUS_WORKFLOW_FIELDS = new Set(['docStatus', 'approveStatus', 'status']);
 
 /* ------------------------------------------------------------------ *
  * Package loading + contexts
@@ -160,6 +179,10 @@ function mc01ViewSubsetMeta(ctxs) {
   const findings = [];
   let checked = 0;
   let permissionAttrsSeen = 0; // adjudicated-empty surface: recorded, never invented
+  let customViewFields = 0;
+  let labelCrossLanguageIncomparable = 0;
+  let labelParaphraseWarns = 0;
+  const paraphraseByEntity = {};
   for (const ctx of ctxs) {
     if (!ctx.view || !ctx.meta) continue;
     const meta = metaByName(ctx);
@@ -168,20 +191,49 @@ function mc01ViewSubsetMeta(ctxs) {
       const src = { file: df.source?.file, entity: ctx.entityName, field: df.name, surface: df.surface };
       const prop = meta[df.name];
       if (!prop) {
-        findings.push({ check: 'MC-01', severity: 'error', code: 'unknown-view-field', message: `${ctx.bizObj}: view ${df.surface} "${df.name}" has no merged xmeta prop`, backlinks: [src] });
+        // mk5c: grid col with custom="true" = erp convention (field belongs to a related
+        // entity, not this objMeta) — info + counter; no marker stays a hard error.
+        if (df.surface === 'grid' && df.custom === 'true') {
+          customViewFields++;
+          findings.push({ check: 'MC-01', code: 'custom-view-field', message: `${ctx.bizObj}: view grid col "${df.name}" custom="true" (related-entity field, no merged xmeta prop)`, backlinks: [src] });
+        } else {
+          findings.push({ check: 'MC-01', code: 'unknown-view-field', message: `${ctx.bizObj}: view ${df.surface} "${df.name}" has no merged xmeta prop`, backlinks: [src] });
+        }
         continue;
       }
-      const label = df.label ?? df['i18n-en:label'];
-      const metaLabel = prop.displayName ?? prop['i18n-en:displayName'];
-      if (label && metaLabel && label !== metaLabel) {
-        findings.push({ check: 'MC-01', severity: 'warn', code: 'label-mismatch', message: `${ctx.bizObj}.${df.name}: view label "${label}" vs xmeta displayName "${metaLabel}"`, backlinks: [src, prop.source] });
+      // mk5c: strict per-language pairing (zh↔zh, en↔en). Same-language substring
+      // containment is demoted to a dedicated info code; a cross-language-only
+      // comparison (one side zh-only, the other en-only) is count-only — the old
+      // fallback comparison produced 226 judge-confirmed false pairs.
+      const pairs = [
+        ['zh', df.label, prop.displayName],
+        ['en', df['i18n-en:label'], prop['i18n-en:displayName']],
+      ];
+      const comparable = pairs.filter(([, a, b]) => a !== undefined && b !== undefined);
+      if (comparable.length === 0) {
+        const viewHasLabel = pairs.some(([, a]) => a !== undefined);
+        const metaHasLabel = pairs.some(([, , b]) => b !== undefined);
+        // count only real misdirection (view labels one language, meta labels the other) —
+        // unlabeled view cols were never compared in 1.0.0 and stay uncounted
+        if (viewHasLabel && metaHasLabel) labelCrossLanguageIncomparable++;
+      } else {
+        for (const [lang, a, b] of comparable) {
+          if (a === b) continue;
+          const substring = a.includes(b) || b.includes(a);
+          const code = substring ? 'label-substring-mismatch' : 'label-mismatch';
+          if (code === 'label-mismatch') {
+            labelParaphraseWarns++;
+            paraphraseByEntity[ctx.entityName] = (paraphraseByEntity[ctx.entityName] ?? 0) + 1;
+          }
+          findings.push({ check: 'MC-01', code, message: `${ctx.bizObj}.${df.name} (${lang}): view label "${a}" vs xmeta displayName "${b}"${substring ? ' (substring containment)' : ''}`, backlinks: [src, prop.source] });
+        }
       }
       if (df.surface === 'grid' && df.mandatory === true && prop.mandatory === false) {
-        findings.push({ check: 'MC-01', severity: 'warn', code: 'mandatory-mismatch', message: `${ctx.bizObj}.${df.name}: grid col mandatory=true but xmeta mandatory=false`, backlinks: [src, prop.source] });
+        findings.push({ check: 'MC-01', code: 'mandatory-mismatch', message: `${ctx.bizObj}.${df.name}: grid col mandatory=true but xmeta mandatory=false`, backlinks: [src, prop.source] });
       }
     }
   }
-  return { findings, coverage: { viewFieldsChecked: checked, permissionAttrsSeen } };
+  return { findings, coverage: { viewFieldsChecked: checked, permissionAttrsSeen, customViewFields, labelCrossLanguageIncomparable, labelParaphraseWarns, labelParaphraseWarnsByEntity: paraphraseByEntity } };
 }
 
 function mc02MetaSubsetOrm(ctxs, rule = TYPE_MAPPING, orm) {
@@ -196,9 +248,9 @@ function mc02MetaSubsetOrm(ctxs, rule = TYPE_MAPPING, orm) {
     const src = { file: ctx.meta.fields[0]?.source?.file, entity: ctx.entityName };
     if (!ctx.ormEntity) {
       if (orm.indexes.entityToModule[ctx.entityName]) {
-        findings.push({ check: 'MC-02', severity: 'error', code: 'missing-entity', message: `${ctx.entityName}: in orm entityToModule but no per-module entity record`, backlinks: [src] });
+        findings.push({ check: 'MC-02', code: 'missing-entity', message: `${ctx.entityName}: in orm entityToModule but no per-module entity record`, backlinks: [src] });
       } else {
-        findings.push({ check: 'MC-02', severity: 'error', code: 'missing-entity', message: `${ctx.entityName}: xmeta entityName not resolvable in orm index entityToModule`, backlinks: [src] });
+        findings.push({ check: 'MC-02', code: 'missing-entity', message: `${ctx.entityName}: xmeta entityName not resolvable in orm index entityToModule`, backlinks: [src] });
       }
       continue;
     }
@@ -211,20 +263,20 @@ function mc02MetaSubsetOrm(ctxs, rule = TYPE_MAPPING, orm) {
       const of = ormFields[p.name];
       if (!of && isRelationProp) { relationProps++; continue; }
       if (!of) {
-        findings.push({ check: 'MC-02', severity: 'error', code: 'missing-field', message: `${ctx.entityName}.${p.name}: xmeta prop has no ORM column`, backlinks: [p.source] });
+        findings.push({ check: 'MC-02', code: 'missing-field', message: `${ctx.entityName}.${p.name}: xmeta prop has no ORM column`, backlinks: [p.source] });
         continue;
       }
       const allowed = rule[p.type ?? ''];
       if (allowed && of.stdDataType !== undefined) {
         typeChecked++;
         if (!allowed.includes(of.stdDataType)) {
-          findings.push({ check: 'MC-02', severity: 'warn', code: 'unmapped-type', message: `${ctx.entityName}.${p.name}: java ${p.type} maps to [${allowed.join('|')}] but ORM stdDataType=${of.stdDataType}`, backlinks: [p.source] });
+          findings.push({ check: 'MC-02', code: 'unmapped-type', message: `${ctx.entityName}.${p.name}: java ${p.type} maps to [${allowed.join('|')}] but ORM stdDataType=${of.stdDataType}`, backlinks: [p.source] });
         }
         if (p.precision !== undefined && of.precision !== undefined && Number(p.precision) !== Number(of.precision)) {
-          findings.push({ check: 'MC-02', severity: 'warn', code: 'precision-mismatch', message: `${ctx.entityName}.${p.name}: precision ${p.precision} vs ORM ${of.precision}`, backlinks: [p.source] });
+          findings.push({ check: 'MC-02', code: 'precision-mismatch', message: `${ctx.entityName}.${p.name}: precision ${p.precision} vs ORM ${of.precision}`, backlinks: [p.source] });
         }
         if (p.scale !== undefined && of.scale !== undefined && Number(p.scale) !== Number(of.scale)) {
-          findings.push({ check: 'MC-02', severity: 'warn', code: 'scale-mismatch', message: `${ctx.entityName}.${p.name}: scale ${p.scale} vs ORM ${of.scale}`, backlinks: [p.source] });
+          findings.push({ check: 'MC-02', code: 'scale-mismatch', message: `${ctx.entityName}.${p.name}: scale ${p.scale} vs ORM ${of.scale}`, backlinks: [p.source] });
         }
       } else {
         // to-one relation columns carry no stdDataType in the ORM package — inconclusive, not a finding
@@ -251,7 +303,7 @@ function mc03ArgsSubsetMeta(ctxs) {
         if (ARG_EXEMPT_NAMES.includes(arg.name)) { argsExempt++; continue; }
         argsChecked++;
         if (!meta[arg.name]) {
-          findings.push({ check: 'MC-03', severity: 'error', code: 'api-contract-drift', message: `${ctx.bizObj}.${a.name}: declared arg "${arg.name}" resolves to no xmeta prop`, backlinks: [arg.source ?? a.source] });
+          findings.push({ check: 'MC-03', code: 'api-contract-drift', message: `${ctx.bizObj}.${a.name}: declared arg "${arg.name}" resolves to no xmeta prop`, backlinks: [arg.source ?? a.source] });
         }
       }
     }
@@ -268,7 +320,7 @@ function mc04DictRefs(ctxs, orm) {
       if (!p.dict) continue;
       refsChecked++;
       if (!registry[p.dict]) {
-        findings.push({ check: 'MC-04', severity: 'warn', code: 'unknown-dict', message: `${ctx.entityName}.${p.name}: dict "${p.dict}" resolves to no M-K1 registry entry`, backlinks: [p.source] });
+        findings.push({ check: 'MC-04', code: 'unknown-dict', message: `${ctx.entityName}.${p.name}: dict "${p.dict}" resolves to no M-K1 registry entry`, backlinks: [p.source] });
       }
     }
     // view-side dict refs are a declared source surface, currently empty (live grep = 0)
@@ -285,26 +337,57 @@ function mc05CrudContradiction(ctxs) {
   const findings = [];
   let gridTriggers = 0;
   let formTriggers = 0;
+  let auditAllowlistDemoted = 0;
+  let statusWorkflowDemoted = 0;
+  let gridCustomExempt = 0;
+  let prototypeResolvedForms = 0;
   const NON_EDIT_GRIDS = new Set(['list', 'pick-list']); // live grids are list/picker surfaces
   for (const ctx of ctxs) {
     if (!ctx.meta) continue;
     const meta = metaByName(ctx);
     for (const g of ctx.view?.grids ?? []) {
       if (NON_EDIT_GRIDS.has(g.id)) continue; // list/picker grids are not write surfaces
+      // mk5c: a grid whose cols are ALL custom="true" is a readonly archive surface — exempt
+      if (g.cols.length > 0 && g.cols.every((c) => c.custom === 'true')) { gridCustomExempt++; continue; }
       for (const c of g.cols) {
         const prop = meta[c.id];
         if (!prop || c.mandatory !== true) continue;
         const src = { file: c.source?.file, entity: ctx.entityName, field: c.id, surface: `grid:${g.id}` };
         if (prop.insertable === false) {
           gridTriggers++;
-          findings.push({ check: 'MC-05', severity: 'error', code: 'crud-insert-contradiction', message: `${ctx.bizObj}.${c.id}: editable-grid col mandatory=true but xmeta insertable=false`, backlinks: [src, prop.source] });
+          if (isAuditSystemField(c.id) && prop.updatable === false) {
+            auditAllowlistDemoted++;
+            findings.push({ check: 'MC-05', code: 'audit-insert-info', message: `${ctx.bizObj}.${c.id}: editable-grid col mandatory=true but insertable=false (audit/system allowlist, insertable=false && updatable=false)`, backlinks: [src, prop.source] });
+          } else {
+            findings.push({ check: 'MC-05', code: 'crud-insert-contradiction', message: `${ctx.bizObj}.${c.id}: editable-grid col mandatory=true but xmeta insertable=false`, backlinks: [src, prop.source] });
+          }
         } else if (prop.updatable === false) {
           gridTriggers++;
-          findings.push({ check: 'MC-05', severity: 'warn', code: 'crud-update-contradiction', message: `${ctx.bizObj}.${c.id}: editable-grid col mandatory=true but xmeta updatable=false`, backlinks: [src, prop.source] });
+          if (isAuditSystemField(c.id) && prop.insertable === false) {
+            auditAllowlistDemoted++;
+            findings.push({ check: 'MC-05', code: 'audit-update-info', message: `${ctx.bizObj}.${c.id}: editable-grid col mandatory=true but updatable=false (audit/system allowlist, insertable=false && updatable=false)`, backlinks: [src, prop.source] });
+          } else {
+            findings.push({ check: 'MC-05', code: 'crud-update-contradiction', message: `${ctx.bizObj}.${c.id}: editable-grid col mandatory=true but xmeta updatable=false`, backlinks: [src, prop.source] });
+          }
         }
       }
     }
     for (const f of ctx.view?.forms ?? []) {
+      if (f.prototype !== undefined) prototypeResolvedForms++;
+      // mk5c add-edit-layout-divergence: declared x:prototype resolved to a sibling,
+      // but the form kept its own non-empty layout whose field set differs from the
+      // prototype target — the inherited-fields claim does not hold.
+      if (f.declaredPrototype && f.fields.length > 0 && !f.prototype) {
+        const proto = (ctx.view?.forms ?? []).find((p) => p.id === f.declaredPrototype);
+        if (proto) {
+          const own = new Set(f.fields.map((fd) => fd.name));
+          const target = new Set(proto.fields.map((fd) => fd.name));
+          const same = own.size === target.size && [...own].every((n) => target.has(n));
+          if (!same) {
+            findings.push({ check: 'MC-05', code: 'add-edit-layout-divergence', message: `${ctx.bizObj}: form "${f.id}" declares x:prototype="${f.declaredPrototype}" but keeps its own layout with a diverging field set (own ${f.fields.length} fields vs prototype ${proto.fields.length})`, backlinks: [f.source?.file ? { file: f.source.file, entity: ctx.entityName, surface: `form:${f.id}` } : { entity: ctx.entityName, surface: `form:${f.id}` }] });
+          }
+        }
+      }
       if (!['add', 'edit'].includes(f.id)) continue;
       for (const fd of f.fields) {
         const prop = meta[fd.name];
@@ -312,28 +395,44 @@ function mc05CrudContradiction(ctxs) {
         const src = { file: fd.source?.file, entity: ctx.entityName, field: fd.name, surface: `form:${f.id}` };
         if (f.id === 'add' && prop.insertable === false) {
           formTriggers++;
-          findings.push({ check: 'MC-05', severity: 'error', code: 'crud-insert-contradiction', message: `${ctx.bizObj}.${fd.name}: add form shows field but xmeta insertable=false`, backlinks: [src, prop.source] });
+          if (isAuditSystemField(fd.name) && prop.updatable === false) {
+            auditAllowlistDemoted++;
+            findings.push({ check: 'MC-05', code: 'audit-insert-info', message: `${ctx.bizObj}.${fd.name}: add form shows field but xmeta insertable=false (audit/system allowlist, insertable=false && updatable=false)`, backlinks: [src, prop.source] });
+          } else {
+            findings.push({ check: 'MC-05', code: 'crud-insert-contradiction', message: `${ctx.bizObj}.${fd.name}: add form shows field but xmeta insertable=false`, backlinks: [src, prop.source] });
+          }
         }
         if (f.id === 'edit' && prop.updatable === false) {
           formTriggers++;
-          findings.push({ check: 'MC-05', severity: 'error', code: 'crud-update-contradiction', message: `${ctx.bizObj}.${fd.name}: edit form shows field but xmeta updatable=false`, backlinks: [src, prop.source] });
+          if (isAuditSystemField(fd.name) && prop.insertable === false) {
+            auditAllowlistDemoted++;
+            findings.push({ check: 'MC-05', code: 'audit-update-info', message: `${ctx.bizObj}.${fd.name}: edit form shows field but xmeta updatable=false (audit/system allowlist, insertable=false && updatable=false)`, backlinks: [src, prop.source] });
+          } else {
+            findings.push({ check: 'MC-05', code: 'crud-update-contradiction', message: `${ctx.bizObj}.${fd.name}: edit form shows field but xmeta updatable=false`, backlinks: [src, prop.source] });
+          }
         }
         if (fd.readonlyMarker && prop.mandatory === true) {
           formTriggers++;
-          findings.push({ check: 'MC-05', severity: 'warn', code: 'readonly-mandatory-conflict', message: `${ctx.bizObj}.${fd.name}: form ${f.id} shows readonly marker but xmeta mandatory=true`, backlinks: [src, prop.source] });
+          // mk5c: workflow status columns with updatable=false are legal readonly displays
+          if (STATUS_WORKFLOW_FIELDS.has(fd.name) && prop.updatable === false) {
+            statusWorkflowDemoted++;
+            findings.push({ check: 'MC-05', code: 'status-workflow-readonly-info', message: `${ctx.bizObj}.${fd.name}: form ${f.id} readonly marker on workflow status column (updatable=false)`, backlinks: [src, prop.source] });
+          } else {
+            findings.push({ check: 'MC-05', code: 'readonly-mandatory-conflict', message: `${ctx.bizObj}.${fd.name}: form ${f.id} shows readonly marker but xmeta mandatory=true`, backlinks: [src, prop.source] });
+          }
         }
       }
     }
   }
-  return { findings, coverage: { gridTriggers, formTriggers } };
+  return { findings, coverage: { gridTriggers, formTriggers, auditAllowlistDemoted, statusWorkflowDemoted, gridCustomExempt, prototypeResolvedForms } };
 }
 
 export const REGISTRY = [
-  { id: 'MC-01', sourcePair: ['erp-view', 'erp-xmeta'], mappingRule: 'field-membership+label+mandatory', severityPolicy: { 'unknown-view-field': 'error', 'label-mismatch': 'warn', 'mandatory-mismatch': 'warn' }, run: mc01ViewSubsetMeta },
+  { id: 'MC-01', sourcePair: ['erp-view', 'erp-xmeta'], mappingRule: 'field-membership+per-language-label+mandatory (mk5c: custom-view-field info, substring label info, cross-language count-only)', severityPolicy: { 'unknown-view-field': 'error', 'custom-view-field': 'info', 'label-mismatch': 'warn', 'label-substring-mismatch': 'info', 'mandatory-mismatch': 'warn' }, run: mc01ViewSubsetMeta },
   { id: 'MC-02', sourcePair: ['erp-xmeta', 'erp-orm'], mappingRule: 'java-type→stdDataType table (TYPE_MAPPING) + precision/scale equality', severityPolicy: { 'missing-entity': 'error', 'missing-field': 'error', 'unmapped-type': 'warn', 'precision-mismatch': 'warn', 'scale-mismatch': 'warn' }, run: (c, orm) => mc02MetaSubsetOrm(c, TYPE_MAPPING, orm) },
   { id: 'MC-03', sourcePair: ['erp-xbiz', 'erp-xmeta'], mappingRule: 'arg-name→xmeta-prop, ServiceContext kind exempt', severityPolicy: { 'api-contract-drift': 'error' }, run: mc03ArgsSubsetMeta },
   { id: 'MC-04', sourcePair: ['erp-xmeta', 'erp-orm-dict-registry'], mappingRule: 'dict name→orm indexes.dictToFields', severityPolicy: { 'unknown-dict': 'warn' }, run: (c, orm) => mc04DictRefs(c, orm) },
-  { id: 'MC-05', sourcePair: ['erp-view', 'erp-xmeta'], mappingRule: 'mandatory-in-view vs insertable/updatable constraints + readonly markers', severityPolicy: { 'crud-insert-contradiction': 'error', 'crud-update-contradiction': 'warn', 'readonly-mandatory-conflict': 'warn' }, run: mc05CrudContradiction },
+  { id: 'MC-05', sourcePair: ['erp-view', 'erp-xmeta'], mappingRule: 'mandatory-in-view vs insertable/updatable constraints + readonly markers (mk5c: audit/status allowlists, all-custom grid exemption, add-edit-layout-divergence)', severityPolicy: { 'crud-insert-contradiction': 'error', 'crud-update-contradiction': 'warn', 'readonly-mandatory-conflict': 'warn', 'audit-insert-info': 'info', 'audit-update-info': 'info', 'status-workflow-readonly-info': 'info', 'add-edit-layout-divergence': 'warn' }, run: mc05CrudContradiction },
 ];
 
 export function listChecks() {
@@ -345,7 +444,14 @@ export function runChecks(ctxs, orm, checks) {
   const results = {};
   for (const r of selected) {
     const out = r.run(ctxs, orm, r.mappingRule);
-    for (const f of out.findings) f.severity = r.severityPolicy[f.code] ?? f.severity;
+    // mk5c single-source severities: the registry severityPolicy is the ONLY authority.
+    // Rule functions never carry severity; an unknown code fails fast instead of being
+    // silently rewritten (the 1.0.0 registry-overrides-code double-source defect).
+    for (const f of out.findings) {
+      const sev = r.severityPolicy[f.code];
+      if (!sev) throw new Error(`severityPolicy has no entry for code "${f.code}" (check ${r.id}) — register it`);
+      f.severity = sev;
+    }
     results[r.id] = { findings: out.findings, coverage: out.coverage };
   }
   return results;
@@ -562,6 +668,84 @@ export function selfTest() {
   const r7b = checkFixture(f7b, ormRoot)['MC-05'].findings;
   assert(r7b.some((f) => f.code === 'readonly-mandatory-conflict' && f.severity === 'warn'), 'fault readonly-marker-vs-mandatory → MC-05 warn readonly-mandatory-conflict');
 
+  // ---- mk5c fixtures ----
+
+  // cross-language incomparable: zh-only view label vs en-only displayName → counter only, no finding
+  const fcl = path.join(tmp, 'cross-language');
+  writeFixture(fcl, {
+    extraProps: '<prop name="enOnly" propId="6" i18n-en:displayName="EnOnly"><schema type="java.lang.String"/></prop>',
+    viewOvrXml: FIX_VIEW_OVR.replace('<grids>', '<grids><grid id="main"><cols><col id="enOnly" label="仅英标"/></cols></grid>'),
+  });
+  const rcl = checkFixture(fcl, ormRoot, ['MC-01']);
+  assert(rcl['MC-01'].coverage.labelCrossLanguageIncomparable === 1, 'cross-language label pair → coverage counter');
+  assert(!rcl['MC-01'].findings.some((f) => f.code.startsWith('label-')), 'cross-language incomparable emits NO label finding');
+
+  // substring containment same-language → info code; true paraphrase → warn + per-entity counter
+  const fsub = path.join(tmp, 'label-substring');
+  writeFixture(fsub, { viewOvrXml: FIX_VIEW_OVR.replace('<grids>', '<grids><grid id="main"><cols><col id="total" label="订单总额"/><col id="remark" label="备注管理"/></cols></grid>') });
+  const rsub = checkFixture(fsub, ormRoot, ['MC-01']);
+  assert(rsub['MC-01'].findings.some((f) => f.code === 'label-substring-mismatch' && f.severity === 'info'), 'same-language substring containment → label-substring-mismatch info');
+  assert(rsub['MC-01'].findings.some((f) => f.code === 'label-mismatch' && f.severity === 'warn'), 'true paraphrase stays label-mismatch warn');
+  assert(rsub['MC-01'].coverage.labelParaphraseWarns === 1, 'per-entity paraphrase counter counts the warn');
+
+  // custom marker split: marked grid col → custom-view-field info; unmarked → unknown-view-field error
+  const fcust = path.join(tmp, 'custom-marker');
+  writeFixture(fcust, { viewOvrXml: FIX_VIEW_OVR.replace('<grids>', '<grids><grid id="main"><cols><col id="ghostC" custom="true"/><col id="ghostRaw"/></cols></grid>') });
+  const rcust = checkFixture(fcust, ormRoot, ['MC-01']);
+  assert(rcust['MC-01'].findings.some((f) => f.code === 'custom-view-field' && f.severity === 'info'), 'custom="true" col → custom-view-field info');
+  assert(rcust['MC-01'].findings.some((f) => f.code === 'unknown-view-field' && f.severity === 'error'), 'unmarked col → unknown-view-field error');
+  assert(rcust['MC-01'].coverage.customViewFields === 1, 'customViewFields counter');
+
+  // audit allowlist: double-false audit field → info; partial-false audit field → original severity; business double-false → original
+  const faud = path.join(tmp, 'audit-allowlist');
+  const FAUD_VIEW = FIX_VIEW_OVR.replace('</forms>', '    <form id="edit"><layout x:override="replace">code[单号] approvedByAud[审] bizBoth[业]</layout></form><form id="add"><layout x:override="replace">code[单号] createTime[创建] partialAudit[半]</layout></form>\n  </forms>');
+  writeFixture(faud, {
+    extraProps: '<prop name="createTime" displayName="创建" propId="11" insertable="false" updatable="false"><schema type="java.lang.String"/></prop>'
+      + '<prop name="approvedByAud" displayName="审" propId="12" insertable="false" updatable="false"><schema type="java.lang.String"/></prop>'
+      + '<prop name="bizBoth" displayName="业" propId="13" insertable="false" updatable="false"><schema type="java.lang.String"/></prop>'
+      + '<prop name="partialAudit" displayName="半" propId="14" insertable="false" updatable="true"><schema type="java.lang.String"/></prop>',
+    viewOvrXml: FAUD_VIEW,
+  });
+  const raud = checkFixture(faud, ormRoot, ['MC-05']);
+  const audCodes = raud['MC-05'].findings.map((f) => `${f.severity}:${f.code}`);
+  assert(audCodes.includes('info:audit-update-info'), 'double-false audit field on edit form → audit-update-info');
+  assert(audCodes.includes('error:crud-insert-contradiction') || audCodes.includes('error:crud-update-contradiction'), 'partial-false audit field keeps original severity');
+  assert(audCodes.includes('warn:crud-update-contradiction'), 'business double-false field keeps crud-update-contradiction warn');
+  assert(raud['MC-05'].coverage.auditAllowlistDemoted === 2, `auditAllowlistDemoted counter (got ${raud['MC-05'].coverage.auditAllowlistDemoted})`);
+
+  // all-custom grid exemption vs mixed grid
+  const fgrid = path.join(tmp, 'grid-custom');
+  const FGRID_VIEW = FIX_VIEW_OVR.replace('<grids>', '<grids><grid id="main"><cols><col id="createTime" custom="true" mandatory="true"/><col id="approvedByAud" custom="true" mandatory="true"/></cols></grid><grid id="mix"><cols><col id="createTime" mandatory="true"/><col id="approvedByAud" custom="true" mandatory="true"/></cols></grid>');
+  writeFixture(fgrid, {
+    extraProps: '<prop name="createTime" displayName="创建" propId="11" insertable="false" updatable="false"><schema type="java.lang.String"/></prop>'
+      + '<prop name="approvedByAud" displayName="审" propId="12" insertable="false" updatable="false"><schema type="java.lang.String"/></prop>',
+    viewOvrXml: FGRID_VIEW,
+  });
+  const rgrid = checkFixture(fgrid, ormRoot, ['MC-05']);
+  const gridMsgs = rgrid['MC-05'].findings.filter((f) => f.backlinks[0]?.surface?.startsWith('grid:'));
+  assert(rgrid['MC-05'].coverage.gridCustomExempt === 1, 'all-custom grid exempted exactly once');
+  assert(gridMsgs.every((f) => f.backlinks[0].surface === 'grid:mix'), `only the mixed grid still fires grid findings (got ${JSON.stringify(gridMsgs.map((f) => f.backlinks[0].surface))})`);
+
+  // x:prototype divergence + resolved prototype feeds MC-05 surface
+  const fproto = path.join(tmp, 'prototype-divergence');
+  const FPROTO_VIEW = FIX_VIEW_OVR.replace('</forms>', '    <form id="add" x:prototype="edit"><layout x:override="replace">code[单号]</layout></form><form id="addResolved" x:prototype="edit"/></forms>');
+  writeFixture(fproto, { viewOvrXml: FPROTO_VIEW });
+  const rproto = checkFixture(fproto, ormRoot, ['MC-05']);
+  assert(rproto['MC-05'].findings.some((f) => f.code === 'add-edit-layout-divergence' && f.severity === 'warn'), 'declared prototype with diverging own layout → add-edit-layout-divergence warn');
+  assert(rproto['MC-05'].coverage.prototypeResolvedForms === 1, 'resolved prototype add form counted');
+
+  // status workflow column readonly → info; non-status readonly mandatory stays warn
+  const fstat = path.join(tmp, 'status-workflow');
+  writeFixture(fstat, {
+    extraProps: '<prop name="docStatus" displayName="单据状态" propId="15" mandatory="true" updatable="false"><schema type="java.lang.String"/></prop>',
+    viewOvrXml: FIX_VIEW_OVR.replace(' remark[备注]', ' remark[备注] @code[单号] @docStatus[单据状态]'),
+  });
+  const rstat = checkFixture(fstat, ormRoot, ['MC-05']);
+  const statCodes = rstat['MC-05'].findings.map((f) => `${f.severity}:${f.code}`);
+  assert(statCodes.includes('info:status-workflow-readonly-info'), 'status workflow column readonly → status-workflow-readonly-info');
+  assert(statCodes.includes('warn:readonly-mandatory-conflict'), 'non-status readonly mandatory stays warn');
+  assert(rstat['MC-05'].coverage.statusWorkflowDemoted === 1, 'statusWorkflowDemoted counter');
+
   // fault: unsupported x:override value → ingest diagnostic
   const f8 = path.join(tmp, 'bad-override');
   writeFixture(f8, { viewOvrXml: FIX_VIEW_OVR.replace('x:override="bounded-merge"', 'x:override="frobnicate"') });
@@ -585,6 +769,15 @@ export function selfTest() {
   // registry selection
   const sel = runChecks(buildContexts(loadModelPackage(ingestTo(clean)), loadOrmPackage(ormRoot)), loadOrmPackage(ormRoot), ['MC-03']);
   assert(Object.keys(sel).length === 1 && sel['MC-03'], '--checks selection filters registry');
+
+  // single-source severity: unregistered code fails fast
+  const badRegistry = REGISTRY.find((r) => r.id === 'MC-01');
+  const saved = badRegistry.severityPolicy;
+  badRegistry.severityPolicy = { ...saved, 'label-mismatch': undefined };
+  let threwPolicy = false;
+  try { runChecks(buildContexts(loadModelPackage(ingestTo(fsub)), loadOrmPackage(ormRoot)), loadOrmPackage(ormRoot), ['MC-01']); } catch (e) { threwPolicy = /severityPolicy has no entry/.test(e.message); }
+  badRegistry.severityPolicy = saved;
+  assert(threwPolicy, 'unregistered severity code fails fast (single-source severityPolicy)');
 
   fs.rmSync(tmp, { recursive: true, force: true });
   return results;

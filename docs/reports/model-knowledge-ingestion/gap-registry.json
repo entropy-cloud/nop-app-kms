@@ -1,9 +1,9 @@
 {
   "_generatedArtifact": {
     "copyOf": "analyzed/erp-orm/gap-registry.json",
-    "note": "committed evidence copy; analyzed/ is a gitignored regenerable data plane. GAP-model-package-retrieval is a delivery-layer entry added by f6-executor (M-K3+M-K4 plan) — it lives in this committed copy; regenerating analyzed/erp-orm/gap-registry.json from ingest-orm.mjs will not include it. GAP-model-package-retrieval split into resolved-for-annotations + residual GAP-model-package-retrieval-orm by f8-executor-kms (M-K5, 2026-12-20); the annotation face is closed, the orm/model retrieval face stays open. mk5b refresh (2026-12-20, plan docs/plans/model-knowledge-ingestion/2026-12-20-2300-1-mk5b-model-package-manifests-plan.md): committed copy tool.version refreshed 1.0.0 -> 1.1.0 after the ingest-orm/ingest-model manifest upgrade (additive pipeline/packageKind/chunkEstimate fields); GAP-retrieval and GAP-model-package-retrieval-orm closed by the mk5b packageKind dispatch delivery.",
+    "note": "committed evidence copy; analyzed/ is a gitignored regenerable data plane. GAP-model-package-retrieval is a delivery-layer entry added by f6-executor (M-K3+M-K4 plan) — it lives in this committed copy; regenerating analyzed/erp-orm/gap-registry.json from ingest-orm.mjs will not include it. GAP-model-package-retrieval split into resolved-for-annotations + residual GAP-model-package-retrieval-orm by f8-executor-kms (M-K5, 2026-12-20); the annotation face is closed, the orm/model retrieval face stays open. mk5b refresh (2026-12-20, plan docs/plans/model-knowledge-ingestion/2026-12-20-2300-1-mk5b-model-package-manifests-plan.md): committed copy tool.version refreshed 1.0.0 -> 1.1.0 after the ingest-orm/ingest-model manifest upgrade (additive pipeline/packageKind/chunkEstimate fields); GAP-retrieval and GAP-model-package-retrieval-orm closed by the mk5b packageKind dispatch delivery. mk5c (2026-12-21, t34-executor): GAP-cross-consistency description extended in this committed copy with the severity-policy recalibration summary; description append lives here (committed delivery-layer note), the analyzed/erp-orm/gap-registry.json copy is ingest-orm-generated and carries the mk5c sentence only in this committed face. tool.version 1.1.0 unchanged (ingest-orm untouched by mk5c).",
     "regenerate": "node tools/ingest-orm.mjs --input /Volumes/data2/app/nop-app-erp --output analyzed/erp-orm",
-    "copiedAt": "2026-12-20",
+    "copiedAt": "2026-12-21",
     "copiedBy": "f5-auditor (closure audit #audit-f5-closure-1-b7729b75)"
   },
   "tool": {
@@ -52,7 +52,7 @@
       "id": "GAP-cross-consistency",
       "dimension": "cross-consistency",
       "knownAxis": false,
-      "description": "no MC-NN checker family yet (view⊆meta⊆orm, API⊆meta, dict-reference existence) over the ingested ORM package (M-K3/M-K4 surface).",
+      "description": "no MC-NN checker family yet (view⊆meta⊆orm, API⊆meta, dict-reference existence) over the ingested ORM package (M-K3/M-K4 surface). mk5c policy recalibration (2026-12-21, plan docs/plans/model-knowledge-ingestion/2026-12-21-1-mk5c-mc-policy-adjust-plan.md): checker delivered and recalibrated — label comparison now strict per-language pairing (zh↔zh/en↔en; cross-language-only pairs count-only via labelCrossLanguageIncomparable, substring containment demoted to label-substring-mismatch info), grid col custom=\"true\" split to custom-view-field info, MC-05 audit/system allowlist (AUDIT_SYSTEM_FIELDS) + status workflow allowlist (STATUS_WORKFLOW_FIELDS) demotions, all-custom grid exemption, add-edit-layout-divergence rule, x:prototype resolution (ingest-model 1.2.0), severityPolicy single-source with severity scale error|warn|info (check-model-consistency 1.1.0).",
       "ormBacklinks": [
         {
           "file": "analyzed/erp-orm/manifest.json"

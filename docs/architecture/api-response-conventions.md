@@ -179,8 +179,9 @@ check-tool results — state-machine proof checks (the §8 four-state
 findings (severity `error | warn`, verbatim; the two scales are never folded into each
 other) — with optional flat filters `tool` (producer name), `status`, and `model`
 (state-machine bean or finding entity). Results enter the store only through the ingest
-CLI (`analyzed/erp-orm/check-reports/` and `analyzed/erp-model/consistency-report.json`
-artifacts; contract `docs/design/model-check-ingestion.md`), with content-derived
+CLI (committed copies under `docs/reports/model-knowledge-ingestion/`; data-plane
+originals live in the gitignored analyzed/ data plane: erp-orm/check-reports/ and
+erp-model/consistency-report.json; contract `docs/design/model-check-ingestion.md`), with content-derived
 identity that excludes report-level run metadata, so re-ingesting a re-generated report
 is a dedup no-op. Unfavorable results are indexed as-is: FAIL checks and error findings
 are honest query answers, never beautified or dropped. An absent knowledge-object store,

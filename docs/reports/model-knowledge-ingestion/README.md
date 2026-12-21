@@ -102,3 +102,39 @@ and the M-K5 delivery
   `GAP-retrieval` and `GAP-model-package-retrieval-orm` → `status: resolved` with
   `resolvedBy` backlinks to the mk5b plan; first `GAP-model-package-retrieval` entry
   notes the orm/model face is closed (see `_generatedArtifact.note`).
+
+## mk5c MC severity policy recalibration (2026-12-21, t34-executor)
+
+Plan `docs/plans/model-knowledge-ingestion/2026-12-21-1-mk5c-mc-policy-adjust-plan.md`.
+`check-model-consistency.mjs` 1.0.0 → 1.1.0 (severityPolicy single-source, scale
+`error|warn|info`, per-language label pairing, custom-view-field split, MC-05
+audit/status allowlists + all-custom grid exemption + add-edit-layout-divergence);
+`ingest-model.mjs` 1.1.0 → 1.2.0 (grid col `custom` capture, `x:prototype`
+declaration + sibling projection: 368 declared prototype forms, 285 resolved,
+0 unresolvable diagnostics). Regenerated `analyzed/erp-model/` additively
+(module keys unchanged; layoutFields 13550→17024 from prototype projection).
+
+- `consistency-report.json` — post-policy MEASURED counts (baseline in plan:
+  MC-01 1981 = 1903w + 78e; MC-05 931 = 161e + 662w + 108w):
+  - MC-01 total 2602 = label-mismatch **1360 warn** (paraphrase, per-entity counter
+    kept) + label-substring-mismatch **1163 info** + custom-view-field **36 info** +
+    unknown-view-field **43 error**. Coverage: viewFieldsChecked 24574,
+    labelCrossLanguageIncomparable 112, customViewFields 36.
+  - MC-05 total 1420 = audit-insert-info **656** + audit-update-info **655** (the
+    161e + 662w audit/system contradictions demoted to info, auditAllowlistDemoted
+    1311) + readonly-mandatory-conflict **108 warn** + add-edit-layout-divergence
+    **1 warn** (ErpInvLandedCost add form). Coverage: gridTriggers 1, formTriggers
+    1418, gridCustomExempt 7, prototypeResolvedForms 285, **statusWorkflowDemoted 0**
+    — honest measured result: the 108 readonly-mandatory findings are workflow-status
+    columns whose xmeta props carry updatable=true (only the FORM marks them
+    readonly), so the plan's `updatable=false` demotion condition matches none of
+    them; they stay warn for human review.
+- `check-results-report.json` — re-ingested: current-artifact face 3761 distinct
+  objects (erp proofs 1070 unchanged; MC 2691 = error 36 / warn 793 / info 1862),
+  0 skipped rows (info findings ingest through the widened `error|warn|info` scale),
+  first-run minted 2547 / deduped 2545, idempotent rerun minted 0 / deduped 5092.
+  Stale pre-mk5c MC objects remain in the store under old content-hash ids (honest,
+  see snapshot counts.note).
+- `gap-registry.json` — `GAP-cross-consistency` description extended with the
+  recalibration summary (committed delivery-layer note; ingest-orm itself unchanged
+  at 1.1.0).

@@ -13,8 +13,8 @@ in scope:
    — this contract maps the tool's ACTUAL JSON projection, which is a subset of the §8
    schema, not §8 verbatim.
 2. **MC findings** — the cross-consistency report the KMS analyzer produces over the two
-   ingested model packages (`analyzed/erp-model/consistency-report.json`, produced by
-   `tools/check-model-consistency.mjs`): `{check, severity(error|warn), code, message,
+   ingested model packages (committed copy: `docs/reports/model-knowledge-ingestion/consistency-report.json`; data-plane original analyzed/erp-model/consistency-report.json, produced by
+   `tools/check-model-consistency.mjs`): `{check, severity(error|warn|info), code, message,
    backlinks:[{file, entity, field, surface?, layer?}]}` per finding, inside a keyed
    `findings` container (`{MC-01: [...], ..., MC-05: [...]}`).
 
@@ -45,7 +45,7 @@ Projection limits registered honestly (not worked around):
 - Tool exit code 1 with FAIL present is the tool's expected baseline; the report artifact
   is the ingestion input and the tool exit code is not a KMS gate.
 
-MC findings JSON (`analyzed/erp-model/consistency-report.json`): top-level metadata
+MC findings JSON (committed copy `docs/reports/model-knowledge-ingestion/consistency-report.json`; data-plane original analyzed/erp-model/consistency-report.json): top-level metadata
 (`tool`, `ingestsWith`, `generatedAt`, `modelPackage`, `ormPackage`, `checksRequested`,
 `coverage`, `checkCounts`) is report-level and ignored for object identity; the `findings`
 container is the unit of ingestion. It is a JSON **object keyed by check id**
@@ -104,7 +104,7 @@ folded into proof verdicts and vice versa:
 
 - check-report: `PASS | FAIL | NOT-APPLICABLE | VACUOUS-BY-CONSTRUCTION` (§8 four-state,
   verbatim; `VACUOUS-BY-CONSTRUCTION` is never collapsed to `PASS`).
-- MC findings: `error | warn` (the main analyzer's native severity scale, verbatim). This
+- MC findings: `error | warn | info` (the main analyzer's native severity scale, verbatim; `info` added additively by mk5c 2026-12-21 — demoted legal-pattern findings carry no judgment weight). This
   is deliberately NOT the worktree M-K4 scale (`gap|warning|info`); the two scales are
   different native dimensions and neither folds into the other.
 

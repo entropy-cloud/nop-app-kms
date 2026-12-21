@@ -183,6 +183,38 @@ test('flat findings list is accepted as a compatible extension of the keyed cont
   assert.equal(loaded.findings[0].severity, 'error');
 });
 
+test('mk5c: info severity findings ingest without skip (additive enum widening)', () => {
+  const dir = mkdtempSync(path.join(tmpdir(), 'k6-info-'));
+  const file = path.join(dir, 'info.json');
+  writeFileSync(
+    file,
+    JSON.stringify({
+      generatedAt: '2026-12-21T00:00:00Z',
+      findings: {
+        'MC-01': [
+          { check: 'MC-01', severity: 'info', code: 'custom-view-field', message: 'custom col', backlinks: [{ file: 'module-demo/views/DemoOrder_main.view.xml', entity: 'app.demo.DemoOrder' }] },
+          { check: 'MC-01', severity: 'info', code: 'label-substring-mismatch', message: 'substring', backlinks: [] },
+        ],
+        'MC-05': [
+          { check: 'MC-05', severity: 'info', code: 'audit-update-info', message: 'audit allowlist', backlinks: [] },
+        ],
+      },
+    }) + '\n',
+  );
+  const loaded = loadConsistencyFindings(file);
+  assert.equal(loaded.skipped.length, 0, `no skips: ${JSON.stringify(loaded.skipped)}`);
+  assert.equal(loaded.findings.length, 3);
+  assert.deepEqual(loaded.findings.map((f) => f.severity), ['info', 'info', 'info']);
+  const store = openKnowledgeStore(path.join(dir, 'ko.sqlite'), path.join(dir, 'blobs'));
+  let minted = 0;
+  for (const f of loaded.findings) {
+    const { created } = store.put(mcFindingObjectInput(f, DEFAULT_MC_TOOL));
+    if (created) minted++;
+  }
+  assert.equal(minted, 3);
+  store.close();
+});
+
 test('identity stability: two runs differing only in report metadata mint the SAME ids', () => {
   const dir1 = mkdtempSync(path.join(tmpdir(), 'k6-id1-'));
   const dir2 = mkdtempSync(path.join(tmpdir(), 'k6-id2-'));

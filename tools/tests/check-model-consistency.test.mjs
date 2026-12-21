@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   REGISTRY, runChecks, buildContexts, buildReport, TYPE_MAPPING, selfTest, listChecks, unionOrmEntities,
+  AUDIT_SYSTEM_FIELDS, STATUS_WORKFLOW_FIELDS, isAuditSystemField,
 } from '../check-model-consistency.mjs';
 
 /** Synthetic isomorphic model + orm packages (no filesystem). */
@@ -146,7 +147,98 @@ test('TYPE_MAPPING covers the live java-type surface', () => {
 
 test('--self-test fault-injection suite passes end-to-end', () => {
   const passed = selfTest();
-  assert.ok(passed.length >= 14, `expected >=14 assertions, got ${passed.length}`);
+  assert.ok(passed.length >= 34, `expected >=34 assertions, got ${passed.length}`);
+});
+
+// ---- mk5c policy-adjust rules ----
+
+test('mk5c: severityPolicy is the single severity source — every registry code registered exactly once, info scale present', () => {
+  const seen = new Set();
+  for (const r of REGISTRY) {
+    for (const [code, sev] of Object.entries(r.severityPolicy)) {
+      const key = `${r.id}:${code}`;
+      assert.ok(!seen.has(key), `duplicate code ${key}`);
+      seen.add(key);
+      assert.ok(['error', 'warn', 'info'].includes(sev), `${key} severity ${sev} outside error|warn|info`);
+    }
+  }
+  assert.ok(REGISTRY.find((r) => r.id === 'MC-01').severityPolicy['custom-view-field'] === 'info');
+  assert.ok(REGISTRY.find((r) => r.id === 'MC-05').severityPolicy['add-edit-layout-divergence'] === 'warn');
+  // rule functions never carry severity
+  const ctx = makeCtx();
+  ctx.view.grids[0].cols.push({ id: 'ghost', label: 'G', source: { file: 'v.xml', field: 'ghost' } });
+  const raw = REGISTRY.find((r) => r.id === 'MC-01').run([ctx], ormStub);
+  assert.ok(raw.findings.every((f) => f.severity === undefined), 'rule functions must not push severity');
+});
+
+test('mk5c MC-01: custom col info / substring info / cross-language count-only via synthetic contexts', () => {
+  const ctx = makeCtx();
+  ctx.view.grids[0].cols.push({ id: 'rel', custom: 'true', source: { file: 'v.xml', field: 'rel' } });
+  ctx.meta.fields[2].displayName = '合计额'; // substring of view label? no — view label CODE; exercise substring pair below
+  const ctx2 = makeCtx();
+  ctx2.view.grids[0].cols[0].label = '编码子串';
+  ctx2.meta.fields[1].displayName = '编码';
+  const res = runChecks([ctx, ctx2], ormStub, ['MC-01']);
+  const codes = res['MC-01'].findings.map((f) => `${f.severity}:${f.code}`);
+  assert.ok(codes.includes('info:custom-view-field'), 'custom col → info custom-view-field');
+  assert.ok(codes.includes('info:label-substring-mismatch'), '编码子串 vs 编码 substring → info');
+  const gridParaphrase = res['MC-01'].findings.filter((f) => f.code === 'label-mismatch' && f.backlinks[0]?.surface === 'grid');
+  assert.deepEqual(gridParaphrase, [], `no grid-surface paraphrase left: ${JSON.stringify(gridParaphrase.map((f) => f.message))}`);
+  // the remaining warn comes from the add form's CODE label (displayName now 编码)
+  console.log('PARA', res['MC-01'].coverage.labelParaphraseWarns, JSON.stringify(res['MC-01'].coverage.labelParaphraseWarnsByEntity), JSON.stringify(res['MC-01'].findings.map((f) => [f.code, f.message, f.backlinks.map((b) => b.surface)])));
+  const ctx3 = makeCtx();
+  ctx3.meta.fields[1].displayName = undefined;
+  ctx3.meta.fields[1]['i18n-en:displayName'] = 'Code';
+  const res3 = runChecks([ctx3], ormStub, ['MC-01']);
+  assert.deepEqual(res3['MC-01'].findings, []);
+  // 2 = grid col + add form field, both zh-only vs en-only displayName — count-only, zero findings
+  assert.equal(res3['MC-01'].coverage.labelCrossLanguageIncomparable, 2, 'zh-only view label vs en-only displayName → count-only');
+  assert.deepEqual(res3['MC-01'].findings, []);
+});
+
+test('mk5c MC-05: audit allowlist demotes double-false only; status workflow demotes updatable=false', () => {
+  assert.ok(isAuditSystemField('createTime') && isAuditSystemField('approvedByX') && isAuditSystemField('postedFlag') && isAuditSystemField('id'));
+  assert.ok(!isAuditSystemField('code') && !isAuditSystemField('approvalBiz'), 'prefix families are anchored (approved…/posted…)');
+  const ctx = makeCtx();
+  ctx.meta.fields.push({ name: 'createTime', insertable: false, updatable: false, source: { file: 'm.xmeta', field: 'createTime' } });
+  ctx.meta.fields.push({ name: 'docStatus', mandatory: true, updatable: false, source: { file: 'm.xmeta', field: 'docStatus' } });
+  ctx.view.forms.push({ id: 'edit', fields: [
+    { name: 'createTime', source: { file: 'v.xml', field: 'createTime' } },
+    { name: 'docStatus', readonlyMarker: true, source: { file: 'v.xml', field: 'docStatus' } },
+  ], groups: [] });
+  const res = runChecks([ctx], ormStub, ['MC-05']);
+  const codes = res['MC-05'].findings.map((f) => `${f.severity}:${f.code}`);
+  assert.ok(codes.includes('info:audit-update-info'), 'edit form double-false audit field → audit-update-info');
+  assert.ok(codes.includes('info:status-workflow-readonly-info'), 'docStatus readonly+updatable=false → status-workflow-readonly-info');
+  assert.equal(res['MC-05'].coverage.auditAllowlistDemoted, 1);
+  assert.equal(res['MC-05'].coverage.statusWorkflowDemoted, 1);
+  // partial false is NOT exempt
+  const ctx2 = makeCtx();
+  ctx2.meta.fields.push({ name: 'createTime', insertable: false, updatable: true, source: { file: 'm.xmeta', field: 'createTime' } });
+  ctx2.view.forms[0].fields.push({ name: 'createTime', source: { file: 'v.xml', field: 'createTime' } });
+  const res2 = runChecks([ctx2], ormStub, ['MC-05']);
+  assert.ok(res2['MC-05'].findings.some((f) => f.severity === 'error' && f.code === 'crud-insert-contradiction'), 'partial-false audit field keeps original severity');
+});
+
+test('mk5c MC-05: all-custom grid exempt; add-edit-layout-divergence fires on declared-prototype mismatch', () => {
+  const ctx = makeCtx();
+  ctx.view.grids.push({ id: 'archive', cols: [
+    { id: 'createTime', custom: 'true', mandatory: true, source: { file: 'v.xml', field: 'createTime' } },
+    { id: 'rel', custom: 'true', mandatory: true, source: { file: 'v.xml', field: 'rel' } },
+  ] });
+  ctx.view.grids.push({ id: 'mixed', cols: [
+    { id: 'createTime', mandatory: true, source: { file: 'v.xml', field: 'createTime' } },
+    { id: 'rel', custom: 'true', mandatory: true, source: { file: 'v.xml', field: 'rel' } },
+  ] });
+  ctx.meta.fields.push({ name: 'createTime', insertable: false, updatable: false, source: { file: 'm.xmeta', field: 'createTime' } });
+  ctx.view.forms.push({ id: 'add', declaredPrototype: 'edit', fields: [{ name: 'code', source: { file: 'v.xml', field: 'code' } }], groups: [] });
+  ctx.view.forms.push({ id: 'edit', fields: [{ name: 'code', source: { file: 'v.xml', field: 'code' } }, { name: 'remark', source: { file: 'v.xml', field: 'remark' } }], groups: [] });
+  const res = runChecks([ctx], ormStub, ['MC-05']);
+  const surfaces = res['MC-05'].findings.map((f) => f.backlinks[0]?.surface);
+  assert.ok(!surfaces.some((s) => s === 'grid:archive'), 'all-custom grid exempt');
+  assert.ok(surfaces.some((s) => s === 'grid:mixed'), 'mixed grid still checked');
+  assert.equal(res['MC-05'].coverage.gridCustomExempt, 1);
+  assert.ok(res['MC-05'].findings.some((f) => f.code === 'add-edit-layout-divergence' && f.severity === 'warn'), 'declared prototype with diverging own layout → warn');
 });
 
 test('MC-02 regression: multi-declared entities resolve to the UNION across all orm module records', () => {

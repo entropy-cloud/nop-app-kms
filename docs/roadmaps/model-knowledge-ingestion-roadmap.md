@@ -17,7 +17,7 @@
 - [x] M-K2 ORM 完备性审计：实体清单全量、字段类型/默认值/字典、I*Biz 关联、acctSchemaId/posted 等业务轴——缺口登记
 - [x] M-K3 xmeta/view.xml/xbiz 摄取器（同构字段清单）
 - [x] M-K4 交叉一致性分析器家族（MC-01 view⊆meta、MC-02 meta⊆orm、MC-03 API⊆meta、MC-04 dict 引用、…可插拔）
-- [x] M-K5 AI 注解摄取通道：带 ID 锚定的 AI 注记进 knowledge-query，回链校验（2026-12-20，plan `docs/plans/model-knowledge-ingestion/2026-12-20-2200-1-mk5-annotation-channel-plan.md`；注记包 `analyzed/erp-annotations/` pipeline model-package-v1，knowledge-query 双 walker 检索验收在案；GAP-model-package-retrieval 拆分为 resolved-for-annotations + 残余 GAP-model-package-retrieval-orm）（补记 2026-12-20 mk5b：erp-orm/erp-model 包补 model-package-v1 manifest，残余 GAP-model-package-retrieval-orm 与 GAP-retrieval 关闭，packages walked=3 验收在案，plan `docs/plans/model-knowledge-ingestion/2026-12-20-2300-1-mk5b-model-package-manifests-plan.md`）
+- [x] M-K5 AI 注解摄取通道：带 ID 锚定的 AI 注记进 knowledge-query，回链校验（2026-12-20，plan `docs/plans/model-knowledge-ingestion/2026-12-20-2200-1-mk5-annotation-channel-plan.md`；注记包 `analyzed/erp-annotations/` pipeline model-package-v1，knowledge-query 双 walker 检索验收在案；GAP-model-package-retrieval 拆分为 resolved-for-annotations + 残余 GAP-model-package-retrieval-orm）（补记 2026-12-20 mk5b：erp-orm/erp-model 包补 model-package-v1 manifest，残余 GAP-model-package-retrieval-orm 与 GAP-retrieval 关闭，packages walked=3 验收在案，plan `docs/plans/model-knowledge-ingestion/2026-12-20-2300-1-mk5b-model-package-manifests-plan.md`）（补记 2026-12-21 mk5c：MC-01/MC-05 严重度策略校准 + x:prototype 解析，label-mismatch 跨语言缺陷修复、custom/audit 豁免、severity 单源化，plan `docs/plans/model-knowledge-ingestion/2026-12-21-1-mk5c-mc-policy-adjust-plan.md`）
 - [x] M-K6 与 nop-app-erp check 工具链的接口对齐（check-state-machine-proofs / check-model-consistency 输出进 KMS）
 
 ## 验收

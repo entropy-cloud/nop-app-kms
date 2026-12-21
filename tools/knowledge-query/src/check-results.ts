@@ -28,7 +28,7 @@
 //    per-run path would churn ids exactly like the M-K5 generatedAt bug.
 // 3. Status honesty — the closed unions keep each input's native scale verbatim (§8
 //    four-state PASS|FAIL|NOT-APPLICABLE|VACUOUS-BY-CONSTRUCTION; main MC severities
-//    error|warn — deliberately NOT the worktree's gap|warning|info scale). VACUOUS is
+//    error|warn|info (mk5c additive widening) — deliberately NOT the worktree's gap|warning|info scale). VACUOUS is
 //    never folded to PASS; MC severities are never folded into proof verdicts; the
 //    projection's lost NOT-APPLICABLE reason is registered as a projection limit, never
 //    invented (contract doc).
@@ -60,7 +60,7 @@ export const CHECK_REPORT_STATUSES = [
   'VACUOUS-BY-CONSTRUCTION',
 ] as const;
 /** main MC finding severity scale, verbatim — never folded into the four-state. */
-export const MC_SEVERITIES = ['error', 'warn'] as const;
+export const MC_SEVERITIES = ['error', 'warn', 'info'] as const;
 
 export type CheckReportStatus = (typeof CHECK_REPORT_STATUSES)[number];
 export type McSeverity = (typeof MC_SEVERITIES)[number];

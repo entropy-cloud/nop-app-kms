@@ -6,14 +6,14 @@ import path from 'node:path';
 import { parseLayoutTokens, resolveExtends, mergeTrees, collectFiles, buildPackage, bizObjOf, IngestError } from '../ingest-model.mjs';
 import { parseXmlLoose } from '../xml-loose.mjs';
 
-test('mk5b manifest face: model-package-v1 + packageKind model + chunkEstimate, version 1.1.0', () => {
+test('mk5b manifest face: model-package-v1 + packageKind model + chunkEstimate, version 1.2.0', () => {
   const rootDir = tmp();
   const d = path.join(rootDir, 'module-t/erp-t-meta/src/main/resources/_vfs/erp/t/model/T');
   fs.mkdirSync(d, { recursive: true });
   fs.writeFileSync(path.join(d, '_T.xmeta'), META_BASE);
   const pkg = buildPackage(collectFiles(rootDir), rootDir, 't');
   const { manifest, indexes } = pkg;
-  assert.equal(manifest.tool.version, '1.1.0');
+  assert.equal(manifest.tool.version, '1.2.0');
   assert.equal(manifest.pipeline, 'model-package-v1');
   assert.equal(manifest.packageKind, 'model');
   assert.equal(manifest.chunkEstimate, Object.keys(indexes.entityArtifacts).length);
@@ -114,4 +114,48 @@ test('unsupported x:override value is a diagnostic, merge still applied as defau
   ]);
   resolveExtends('module-t/erp-t-web/src/main/resources/_vfs/erp/t/pages/T/T.view.xml', ovr, cache, diagnostics, 'override');
   assert.ok(diagnostics.some((x) => x.code === 'unsupported-x-override' && x.value === 'frobnicate'));
+});
+
+// ---- mk5c: grid col `custom` capture + x:prototype resolution (additive, 1.2.0) ----
+
+const VIEW_BASE_PROTO = `<?xml version="1.0" encoding="UTF-8" ?>
+<view xmlns:x="/nop/schema/xdsl.xdef" bizObjName="T">
+  <grids>
+    <grid id="list"><cols><col id="a" custom="true"/><col id="b"/></cols></grid>
+  </grids>
+  <forms>
+    <form id="edit"><layout>code[单号] total[合计]</layout></form>
+    <form id="add" x:prototype="edit"/>
+    <form id="addOwn"><layout>code[单号]</layout></form>
+    <form id="addDangling" x:prototype="missing"/>
+    <form id="protoAbstract" x:abstract="true"><layout>x[别动我]</layout></form>
+    <form id="addAbstract" x:prototype="protoAbstract"/>
+  </forms>
+</view>`;
+
+function ingestViewFixture(rootDir, viewText) {
+  const d = path.join(rootDir, 'module-t/erp-t-web/src/main/resources/_vfs/erp/t/pages/T/_gen');
+  fs.mkdirSync(d, { recursive: true });
+  fs.writeFileSync(path.join(d, '_T.view.xml'), viewText);
+  return buildPackage(collectFiles(rootDir), rootDir, 't');
+}
+
+test('mk5c: col custom attribute passes through; x:prototype projects sibling fields; own layout wins', () => {
+  const rootDir = tmp();
+  const pkg = ingestViewFixture(rootDir, VIEW_BASE_PROTO);
+  const view = pkg.modules.t.view.T;
+  const cols = view.grids[0].cols;
+  assert.equal(cols[0].custom, 'true');
+  assert.equal(cols[1].custom, undefined);
+  const add = view.forms.find((f) => f.id === 'add');
+  assert.equal(add.declaredPrototype, 'edit');
+  assert.equal(add.prototype, 'edit', 'empty-own-layout add form projects the sibling edit form');
+  assert.deepEqual(add.fields.map((f) => f.name), ['code', 'total']);
+  assert.ok(add.fields.every((f) => f.source.layer === 'prototype:edit'), 'projected fields carry prototype:<id> layer');
+  const addOwn = view.forms.find((f) => f.id === 'addOwn');
+  assert.equal(addOwn.prototype, undefined, 'non-empty own layout is never projected');
+  assert.equal(addOwn.fields.length, 1);
+  assert.ok(pkg.manifest.diagnostics.some((x) => x.code === 'unresolvable-form-prototype' && x.form === 'addDangling' && x.prototype === 'missing'), 'dangling prototype is a diagnostic, not an error');
+  const addAbstract = view.forms.find((f) => f.id === 'addAbstract');
+  assert.equal(addAbstract.prototype, undefined, 'abstract prototypes are declaration-only (no projection)');
 });

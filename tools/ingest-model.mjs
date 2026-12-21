@@ -26,7 +26,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 
-export const TOOL = { name: 'ingest-model', version: '1.1.0' };
+export const TOOL = { name: 'ingest-model', version: '1.2.0' };
 export const DEFAULT_INPUT = '/Volumes/data2/app/nop-app-erp';
 export const DEFAULT_OUTPUT = 'analyzed/erp-model';
 
@@ -253,6 +253,7 @@ function normalizeView(relFile, merged, diagnostics) {
             id,
             label: attr(col, 'label'),
             'i18n-en:label': attr(col, 'i18n-en:label'),
+            custom: attr(col, 'custom'),
             mandatory: boolAttr(attr(col, 'mandatory')),
             sortable: boolAttr(attr(col, 'sortable')),
             domain: attr(col, 'domain'),
@@ -263,20 +264,47 @@ function normalizeView(relFile, merged, diagnostics) {
       grids.push({ id: gridId, cols, source: { file: relFile, entity: bizObjName, layer: 'base' } });
     }
   }
+  const formNodes = [];
   for (const formsNode of merged.children.filter((c) => c.tag === 'forms')) {
-    for (const form of formsNode.children.filter((c) => c.tag === 'form')) {
-      const formId = attr(form, 'id');
-      for (const layout of form.children.filter((c) => c.tag === 'layout')) {
-        const parsed = parseLayoutTokens(textOf(layout), relFile, bizObjName);
-        forms.push({
-          id: formId,
-          editMode: attr(form, 'editMode'),
-          fields: parsed.fields,
-          groups: parsed.groups,
-          source: { file: relFile, entity: bizObjName, layer: 'layout' },
-        });
-      }
+    for (const form of formsNode.children.filter((c) => c.tag === 'form')) formNodes.push(form);
+  }
+  // mk5c: x:prototype declarations are sibling-form references within one view.
+  // Capture the declaration verbatim (x:abstract recorded as declaration-only);
+  // projection happens after every form node of this view is normalized.
+  const byId = new Map();
+  for (const form of formNodes) {
+    const formId = attr(form, 'id');
+    if (formId === undefined) continue;
+    const parsedLayouts = form.children.filter((c) => c.tag === 'layout').map((layout) => parseLayoutTokens(textOf(layout), relFile, bizObjName));
+    const fields = parsedLayouts.flatMap((p) => p.fields);
+    const groups = parsedLayouts.flatMap((p) => p.groups);
+    const rec = {
+      id: formId,
+      editMode: attr(form, 'editMode'),
+      declaredPrototype: attr(form, 'x:prototype'),
+      abstract: attr(form, 'x:abstract'),
+      fields,
+      groups,
+      prototype: undefined,
+      source: { file: relFile, entity: bizObjName, layer: fields.length ? 'layout' : 'declared' },
+    };
+    byId.set(formId, rec);
+    forms.push(rec);
+  }
+  for (const form of forms) {
+    if (!form.declaredPrototype || form.abstract === 'true') continue;
+    if (form.fields.length > 0) continue; // own layout wins; divergence is the checker's judgment
+    const proto = byId.get(form.declaredPrototype);
+    if (!proto || proto === form) {
+      if (!proto) diagnostics.push({ code: 'unresolvable-form-prototype', file: relFile, bizObj: bizObjName, form: form.id, prototype: form.declaredPrototype });
+      continue;
     }
+    // x:prototype="list" / abstract prototypes carry no edit semantics — declaration captured, no projection (mk5c Decision 5)
+    if (form.declaredPrototype !== proto.id || proto.declaredPrototype || proto.abstract === 'true') continue;
+    form.prototype = proto.id;
+    form.fields = proto.fields.map((f) => ({ ...f, group: f.group, source: { ...f.source, layer: `prototype:${proto.id}` } }));
+    form.groups = proto.groups.map((g) => ({ ...g, source: { ...g.source, layer: `prototype:${proto.id}` } }));
+    form.source.layer = `prototype:${proto.id}`;
   }
   if (bizObjName && objMeta && !objMeta.startsWith('/')) {
     diagnostics.push({ code: 'suspicious-objMeta', file: relFile, value: objMeta });
