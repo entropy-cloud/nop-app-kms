@@ -39,7 +39,7 @@ audit-rounds: 0
 
 - [x] WI6 benchmark schema + 校验器：`tools/benchmark-check.mjs`（`analysis-benchmark-v1` 封闭键校验：唯一 `Q<n>` id、question ≥10 字符、≥2 个不同证据面、answerForm、replay）+ `docs/guides/analysis-benchmark.md` + 结构化题集 `docs/analysis/2026-12-22-0730-erp-deep-question-benchmark.json`。验收：erp 11 题全部被接受（Q10 补了第二个证据面 M），测试 3/3；CLI `OK（11 题）` exit 0。
 - [x] WI7 replay harness：`tools/benchmark-verify.mjs` 执行每题 `replay`（bash、只读、120s 超时）并核对 `expect` 片段；schema 扩了必填 `expect[]`（validator 与 guide 同步）。验收：erp 11 题真实 replay 全通过（6/6 测试，含真实命令的集成测试）；篡改一个声明数字 → 该题 `missing:<token>` 失败；replay 非零退出 → `replay-exit:<code>`；schema 非法 → 零执行。
-- [ ] WI8 第二个项目的问答集：在 `nop-entropy`（或 creditcard 试点语料）上写 ≥6 题跨模块业务问题并全部通过 harness；记录与 erp 基准的差异（数据面、证据面不可用时如何显式失败）。
+- [x] WI8 第二个项目的问答集：`docs/analysis/2026-12-22-0745-entropy-deep-question-benchmark.json`，6 题全部通过 `benchmark-check` 与 `benchmark-verify`（真实 replay）。与 erp 基准的差异已记录：投影面是 `FSM`/`KERNEL`/`TREE`（没有 model/orm/runtime 索引可用）；`_tmp` 是 symlink，根级 `find` 不跟随，必须单列 pilot 目录；kernel 的 P1 witness 按模型序不排序；`nop-entropy` checkout 内 tracked fsm 为 0，语料只在 `_tmp`。
 
 ### G4 — 决策与收敛（通用流程）
 

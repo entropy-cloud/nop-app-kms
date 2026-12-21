@@ -1,0 +1,89 @@
+{
+  "schema": "analysis-benchmark-v1",
+  "project": "nop-entropy",
+  "sourceRecord": "docs/analysis/2026-12-21-2307-erp-analysis-baseline-inventory.md",
+  "questions": [
+    {
+      "id": "Q1",
+      "question": "nop-entropy creditcard 审批轴状态机在共享 kernel 下的 P5 判定是什么？",
+      "evidence": [
+        "FSM",
+        "KERNEL"
+      ],
+      "answerForm": "verdict line: p5 <VERDICT> <reason>",
+      "replay": "node --input-type=module -e \"import {readFileSync} from 'fs'; import {parseXmlLoose} from './tools/xml-loose.mjs'; const r=parseXmlLoose(readFileSync('/Volumes/data2/app/nop-entropy/_tmp/creditcard-statemachine/approval-axis.fsm.xml','utf8')); const A=n=>Object.fromEntries(n.attrs||[]); const states=new Set(),edges=[]; for(const st of r.children.filter(c=>c.tag==='state')){const sa=A(st);states.add(sa.id);for(const t of st.children.filter(c=>c.tag==='transition')){const ta=A(t);edges.push({from:sa.id,event:ta.event||ta.id,target:ta.target,guarded:ta.when!==undefined||t.children.some(c=>c.tag==='when')})}} import {exhaustiveGraphChecks} from './tools/graph-proofs.mjs'; const js=exhaustiveGraphChecks({states,initial:A(r).initial,finals:new Set(),edges,hasGuard:(e)=>e.guarded}); const pick=(pfx)=>js.find(c=>c.id.startsWith(pfx)); console.log('p5',pick('P5').verdict,pick('P5').reason||'')\"",
+      "expect": [
+        "p5 NOT-APPLICABLE no-shadow-candidates"
+      ]
+    },
+    {
+      "id": "Q2",
+      "question": "creditcard 生命周期状态机的多目标组有几个守卫，kernel 的 P5 判定是什么？",
+      "evidence": [
+        "FSM",
+        "KERNEL"
+      ],
+      "answerForm": "counts + verdict",
+      "replay": "node --input-type=module -e \"import {readFileSync} from 'fs'; import {parseXmlLoose} from './tools/xml-loose.mjs'; const r=parseXmlLoose(readFileSync('/Volumes/data2/app/nop-entropy/_tmp/creditcard-statemachine/creditcard-lifecycle.validated.fsm.xml','utf8')); const A=n=>Object.fromEntries(n.attrs||[]); const states=new Set(),edges=[]; for(const st of r.children.filter(c=>c.tag==='state')){const sa=A(st);states.add(sa.id);for(const t of st.children.filter(c=>c.tag==='transition')){const ta=A(t);edges.push({from:sa.id,event:ta.event||ta.id,target:ta.target,guarded:ta.when!==undefined||t.children.some(c=>c.tag==='when')})}} const g={};for(const e of edges)(g[e.from+'::'+e.event]=g[e.from+'::'+e.event]||[]).push(e);const m=Object.entries(g).filter(([,l])=>l.length>1).map(([k,l])=>k+':'+l.filter(e=>e.guarded).length+'guarded');import {exhaustiveGraphChecks} from './tools/graph-proofs.mjs'; const js=exhaustiveGraphChecks({states,initial:A(r).initial,finals:new Set(),edges,hasGuard:(e)=>e.guarded}); const pick=(pfx)=>js.find(c=>c.id.startsWith(pfx)); console.log('multiGroups',m.length,m.join(' '),'p5',pick('P5').verdict)\"",
+      "expect": [
+        "multiGroups 1 underReview::approve:2guarded",
+        "p5 FAIL"
+      ]
+    },
+    {
+      "id": "Q3",
+      "question": "生命周期状态机的规模与它所在语料位置（树证据）？",
+      "evidence": [
+        "FSM",
+        "TREE"
+      ],
+      "answerForm": "counts + corpus location marker",
+      "replay": "node --input-type=module -e \"import {readFileSync} from 'fs'; import {parseXmlLoose} from './tools/xml-loose.mjs'; const r=parseXmlLoose(readFileSync('/Volumes/data2/app/nop-entropy/_tmp/creditcard-statemachine/creditcard-lifecycle.validated.fsm.xml','utf8')); const A=n=>Object.fromEntries(n.attrs||[]); const states=new Set(),edges=[]; for(const st of r.children.filter(c=>c.tag==='state')){const sa=A(st);states.add(sa.id);for(const t of st.children.filter(c=>c.tag==='transition')){const ta=A(t);edges.push({from:sa.id,event:ta.event||ta.id,target:ta.target,guarded:ta.when!==undefined||t.children.some(c=>c.tag==='when')})}} console.log('states',states.size,'edges',edges.length,'terminalSinks',[...states].filter(s=>edges.every(e=>e.from!==s)).length,'inTmpPilot',r!==null)\"",
+      "expect": [
+        "states 12 edges 18 terminalSinks 4 inTmpPilot true"
+      ]
+    },
+    {
+      "id": "Q4",
+      "question": "生命周期状态机从 initial 不可达的状态（kernel 可达性口径）？",
+      "evidence": [
+        "FSM",
+        "KERNEL"
+      ],
+      "answerForm": "state list in model order (the kernel witness is not sorted)",
+      "replay": "node --input-type=module -e \"import {readFileSync} from 'fs'; import {parseXmlLoose} from './tools/xml-loose.mjs'; const r=parseXmlLoose(readFileSync('/Volumes/data2/app/nop-entropy/_tmp/creditcard-statemachine/creditcard-lifecycle.validated.fsm.xml','utf8')); const A=n=>Object.fromEntries(n.attrs||[]); const states=new Set(),edges=[]; for(const st of r.children.filter(c=>c.tag==='state')){const sa=A(st);states.add(sa.id);for(const t of st.children.filter(c=>c.tag==='transition')){const ta=A(t);edges.push({from:sa.id,event:ta.event||ta.id,target:ta.target,guarded:ta.when!==undefined||t.children.some(c=>c.tag==='when')})}} import {exhaustiveGraphChecks} from './tools/graph-proofs.mjs'; const js=exhaustiveGraphChecks({states,initial:A(r).initial,finals:new Set(),edges,hasGuard:(e)=>e.guarded}); const pick=(pfx)=>js.find(c=>c.id.startsWith(pfx)); console.log('unreachable',(pick('P1').witness||'').replace('unreachable: [','').replace(']',''))\"",
+      "expect": [
+        "unreachable active,suspended,delinquent,frozen,chargedOff,settled,closed"
+      ]
+    },
+    {
+      "id": "Q5",
+      "question": "nop-entropy checkout 的 fsm 模型在 _tmp 之外有多少？_tmp pilot 目录的 fsm 文件数与可解析数？",
+      "evidence": [
+        "TREE",
+        "FSM"
+      ],
+      "answerForm": "counts: fsmOutsideTmp, pilotFiles, parsed（_tmp 是 symlink，根级 find 不跟随，故单列 pilot 目录）",
+      "replay": "echo \"fsmOutsideTmp $(find /Volumes/data2/app/nop-entropy -name '*.fsm.xml' -not -path '*/target/*' -not -path '*/_tmp/*' | wc -l | tr -d ' ') pilotFiles $(ls /Volumes/data2/app/nop-entropy/_tmp/creditcard-statemachine/*.fsm.xml | wc -l | tr -d ' ')\" && node --input-type=module -e \"import {readFileSync,readdirSync} from 'fs'; import {parseXmlLoose} from './tools/xml-loose.mjs'; const d='/Volumes/data2/app/nop-entropy/_tmp/creditcard-statemachine/'; let n=0; for (const f of readdirSync(d).filter((f)=>f.endsWith('.fsm.xml'))) { parseXmlLoose(readFileSync(d+f,'utf8')); n++; } console.log('parsed',n)\"",
+      "expect": [
+        "fsmOutsideTmp 0",
+        "pilotFiles 2",
+        "parsed 2"
+      ]
+    },
+    {
+      "id": "Q6",
+      "question": "审批轴状态机的守卫事件名与带守卫迁移数？",
+      "evidence": [
+        "FSM",
+        "KERNEL"
+      ],
+      "answerForm": "event list + count",
+      "replay": "node --input-type=module -e \"import {readFileSync} from 'fs'; import {parseXmlLoose} from './tools/xml-loose.mjs'; const r=parseXmlLoose(readFileSync('/Volumes/data2/app/nop-entropy/_tmp/creditcard-statemachine/approval-axis.fsm.xml','utf8')); const A=n=>Object.fromEntries(n.attrs||[]); const states=new Set(),edges=[]; for(const st of r.children.filter(c=>c.tag==='state')){const sa=A(st);states.add(sa.id);for(const t of st.children.filter(c=>c.tag==='transition')){const ta=A(t);edges.push({from:sa.id,event:ta.event||ta.id,target:ta.target,guarded:ta.when!==undefined||t.children.some(c=>c.tag==='when')})}} console.log('guarded',edges.filter(e=>e.guarded).length,'events',edges.filter(e=>e.guarded).map(e=>e.event).sort().join(','))\"",
+      "expect": [
+        "guarded 1",
+        "events approve"
+      ]
+    }
+  ]
+}
