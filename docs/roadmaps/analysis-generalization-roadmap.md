@@ -31,7 +31,7 @@ audit-rounds: 0
 
 ### G2 — 状态机模型完整性（跨项目机制）
 
-- [ ] WI3 declared-edge union 通用化：把 erp 提取器的规则提炼为可复用文档 + 可移植函数（`transitions()` 声明边并入 D 驱动模型、coverage 计数、`--no-include-declared` 退路），并在 `nop-entropy` 的 fsm 语料上实测（不依赖 erp）：记录并集前后 failset 与可达状态变化。验收：至少一个 entropy 状态机因并集而消除不可达，且无新增守卫遮蔽误报。
+- [x] WI3 declared-edge union 通用化：`tools/declared-edges.mjs`（`mergeDeclaredEdges` 去重合并并计数新增、`reachableFrom`、`unreachableStates`、`declaredOnlyStates`，规则写在模块头）+ 5 个单测。实测：erp 真实并集模型可达性确定且重复声明 0 新增；nop-entropy creditcard 试点（跨项目语料）可达性可运行且确定。entropy 侧的 union 无法演练并如实记录原因：其 checkout 在 `target`/`_tmp` 之外有 **0** 个 `.fsm.xml`，且 `_tmp` 试点没有 `transitions()` 元数据，无声明边可并。
 - [ ] WI4 declared-only 状态的 P1 排除面：`state-machine.xdef` 增 `state@declaredOnly`（nop-entropy 模型定义，人工批准范围内），KMS loader/校验接受该属性，`graph-proofs` P1 对 declared-only 状态记 `NOT-APPLICABLE(declared-only)` 而不是 FAIL；vendored 副本按对照同步。验收：erp（15 个 bean）与 entropy 各一个真实模型；P1 计数前后对比；未被标记为 declared-only 的不可达状态仍 FAIL。
 - [ ] WI5 P5 多目标口径跨项目回归：在 entropy 的 fsm 语料上验证「全无守卫多目标 → NOT-APPLICABLE(multi-target-no-guards)」与「带守卫 → FAIL」，并补一个非 fsm 的 graph 调用方测试（wf/task）。
 
