@@ -9,7 +9,7 @@
    "version": "1.2.0"
   }
  },
- "generatedAt": "2026-12-21T03:11:24Z",
+ "generatedAt": "2026-12-21T04:30:19Z",
  "modelPackage": "analyzed/erp-model",
  "ormPackage": "analyzed/erp-orm",
  "checksRequested": "all",
@@ -22,13 +22,13 @@
  },
  "checkCounts": {
   "MC-01": {
-   "total": 2602,
-   "warn": 1360,
-   "info": 1199,
+   "total": 2505,
+   "warn": 1256,
+   "info": 1206,
    "error": 43,
    "codes": {
-    "label-mismatch": 1360,
-    "label-substring-mismatch": 1163,
+    "label-mismatch": 1256,
+    "label-substring-mismatch": 1170,
     "custom-view-field": 36,
     "unknown-view-field": 43
    },
@@ -37,7 +37,7 @@
     "permissionAttrsSeen": 0,
     "customViewFields": 36,
     "labelCrossLanguageIncomparable": 112,
-    "labelParaphraseWarns": 1360,
+    "labelParaphraseWarns": 1256,
     "labelParaphraseWarnsByEntity": {
      "app.erp.aps.dao.entity.ErpApsConstraint": 1,
      "app.erp.aps.dao.entity.ErpApsDispatchLog": 1,
@@ -47,10 +47,10 @@
      "app.erp.aps.dao.entity.ErpApsSchedule": 1,
      "app.erp.ast.dao.entity.ErpAstAsset": 3,
      "app.erp.ast.dao.entity.ErpAstAssetCapitalization": 2,
-     "app.erp.ast.dao.entity.ErpAstAssetCategory": 8,
+     "app.erp.ast.dao.entity.ErpAstAssetCategory": 6,
      "app.erp.ast.dao.entity.ErpAstCip": 2,
-     "app.erp.ast.dao.entity.ErpAstCipCostItem": 7,
-     "app.erp.ast.dao.entity.ErpAstCipProgressBilling": 9,
+     "app.erp.ast.dao.entity.ErpAstCipCostItem": 4,
+     "app.erp.ast.dao.entity.ErpAstCipProgressBilling": 5,
      "app.erp.ast.dao.entity.ErpAstDepreciationSchedule": 1,
      "app.erp.ast.dao.entity.ErpAstDisposal": 6,
      "app.erp.ast.dao.entity.ErpAstInventory": 21,
@@ -83,11 +83,11 @@
      "app.erp.contract.dao.entity.ErpCtVolumeDiscount": 1,
      "app.erp.crm.dao.entity.ErpCrmActivity": 1,
      "app.erp.crm.dao.entity.ErpCrmBundlePricing": 14,
-     "app.erp.crm.dao.entity.ErpCrmBundlePricingLine": 10,
+     "app.erp.crm.dao.entity.ErpCrmBundlePricingLine": 9,
      "app.erp.crm.dao.entity.ErpCrmCampaign": 13,
      "app.erp.crm.dao.entity.ErpCrmConfigRule": 15,
      "app.erp.crm.dao.entity.ErpCrmEvent": 20,
-     "app.erp.crm.dao.entity.ErpCrmForecast": 25,
+     "app.erp.crm.dao.entity.ErpCrmForecast": 22,
      "app.erp.crm.dao.entity.ErpCrmForecastAccuracy": 5,
      "app.erp.crm.dao.entity.ErpCrmForecastLine": 24,
      "app.erp.crm.dao.entity.ErpCrmForecastPeriod": 1,
@@ -135,29 +135,28 @@
      "app.erp.drp.dao.entity.ErpInvDrpSafetyStockCalc": 1,
      "app.erp.fin.dao.entity.ErpFinAccountingPeriod": 6,
      "app.erp.fin.dao.entity.ErpFinArApItem": 2,
-     "app.erp.fin.dao.entity.ErpFinBadDebt": 27,
-     "app.erp.fin.dao.entity.ErpFinBankReconciliation": 9,
-     "app.erp.fin.dao.entity.ErpFinBankReconciliationLine": 10,
+     "app.erp.fin.dao.entity.ErpFinBadDebt": 18,
+     "app.erp.fin.dao.entity.ErpFinBankReconciliation": 8,
+     "app.erp.fin.dao.entity.ErpFinBankReconciliationLine": 7,
      "app.erp.fin.dao.entity.ErpFinBankStatement": 12,
-     "app.erp.fin.dao.entity.ErpFinBankStatementLine": 7,
-     "app.erp.fin.dao.entity.ErpFinBudgetControlLog": 8,
-     "app.erp.fin.dao.entity.ErpFinBudgetLine": 9,
-     "app.erp.fin.dao.entity.ErpFinBudgetScenario": 4,
-     "app.erp.fin.dao.entity.ErpFinEmployeeAdvance": 23,
-     "app.erp.fin.dao.entity.ErpFinExpenseClaim": 19,
-     "app.erp.fin.dao.entity.ErpFinExpenseClaimLine": 10,
-     "app.erp.fin.dao.entity.ErpFinFundAccount": 12,
+     "app.erp.fin.dao.entity.ErpFinBankStatementLine": 3,
+     "app.erp.fin.dao.entity.ErpFinBudgetControlLog": 6,
+     "app.erp.fin.dao.entity.ErpFinBudgetLine": 4,
+     "app.erp.fin.dao.entity.ErpFinBudgetScenario": 3,
+     "app.erp.fin.dao.entity.ErpFinEmployeeAdvance": 21,
+     "app.erp.fin.dao.entity.ErpFinExpenseClaim": 17,
+     "app.erp.fin.dao.entity.ErpFinExpenseClaimLine": 7,
+     "app.erp.fin.dao.entity.ErpFinFundAccount": 10,
      "app.erp.fin.dao.entity.ErpFinGlMappingRule": 2,
-     "app.erp.fin.dao.entity.ErpFinNotesPayable": 4,
-     "app.erp.fin.dao.entity.ErpFinNotesReceivable": 3,
-     "app.erp.fin.dao.entity.ErpFinPostingException": 3,
+     "app.erp.fin.dao.entity.ErpFinNotesPayable": 2,
+     "app.erp.fin.dao.entity.ErpFinNotesReceivable": 1,
+     "app.erp.fin.dao.entity.ErpFinPostingException": 1,
      "app.erp.fin.dao.entity.ErpFinReconciliation": 1,
-     "app.erp.fin.dao.entity.ErpFinReconciliationLine": 11,
-     "app.erp.fin.dao.entity.ErpFinVoucher": 2,
-     "app.erp.fin.dao.entity.ErpFinVoucherLine": 3,
+     "app.erp.fin.dao.entity.ErpFinReconciliationLine": 3,
+     "app.erp.fin.dao.entity.ErpFinVoucherLine": 1,
      "app.erp.fin.dao.entity.ErpFinVoucherTemplate": 3,
      "app.erp.hr.dao.entity.ErpHrAttendance": 1,
-     "app.erp.hr.dao.entity.ErpHrCompetency": 13,
+     "app.erp.hr.dao.entity.ErpHrCompetency": 12,
      "app.erp.hr.dao.entity.ErpHrDepartment": 3,
      "app.erp.hr.dao.entity.ErpHrDevelopmentPlan": 1,
      "app.erp.hr.dao.entity.ErpHrEmployee": 1,
@@ -190,7 +189,7 @@
      "app.erp.inv.dao.entity.ErpInvOwnershipTransfer": 9,
      "app.erp.inv.dao.entity.ErpInvOwnershipTransferLine": 8,
      "app.erp.inv.dao.entity.ErpInvPickingOrder": 6,
-     "app.erp.inv.dao.entity.ErpInvPickingOrderLine": 7,
+     "app.erp.inv.dao.entity.ErpInvPickingOrderLine": 4,
      "app.erp.inv.dao.entity.ErpInvStockMove": 2,
      "app.erp.inv.dao.entity.ErpInvStockTake": 4,
      "app.erp.log.dao.entity.ErpLogCarrier": 1,
@@ -205,23 +204,23 @@
      "app.erp.mnt.dao.entity.ErpMntMaintenanceTeamMember": 2,
      "app.erp.mnt.dao.entity.ErpMntRequest": 7,
      "app.erp.mnt.dao.entity.ErpMntSparePartUsageLine": 1,
-     "app.erp.mfg.dao.entity.ErpMfgBatchGenealogy": 19,
-     "app.erp.mfg.dao.entity.ErpMfgBomOperation": 7,
+     "app.erp.mfg.dao.entity.ErpMfgBatchGenealogy": 15,
+     "app.erp.mfg.dao.entity.ErpMfgBomOperation": 4,
      "app.erp.mfg.dao.entity.ErpMfgCostRollup": 9,
-     "app.erp.mfg.dao.entity.ErpMfgCostRollupLine": 14,
+     "app.erp.mfg.dao.entity.ErpMfgCostRollupLine": 9,
      "app.erp.mfg.dao.entity.ErpMfgCostVariance": 1,
      "app.erp.mfg.dao.entity.ErpMfgCrpLoad": 9,
      "app.erp.mfg.dao.entity.ErpMfgForecast": 13,
      "app.erp.mfg.dao.entity.ErpMfgForecastLine": 11,
      "app.erp.mfg.dao.entity.ErpMfgJobCard": 1,
-     "app.erp.mfg.dao.entity.ErpMfgJobCardTimeLog": 17,
-     "app.erp.mfg.dao.entity.ErpMfgMaterialIssue": 8,
+     "app.erp.mfg.dao.entity.ErpMfgJobCardTimeLog": 13,
+     "app.erp.mfg.dao.entity.ErpMfgMaterialIssue": 5,
      "app.erp.mfg.dao.entity.ErpMfgMaterialIssueLine": 14,
      "app.erp.mfg.dao.entity.ErpMfgMrpDemand": 4,
-     "app.erp.mfg.dao.entity.ErpMfgMrpPlanLine": 21,
+     "app.erp.mfg.dao.entity.ErpMfgMrpPlanLine": 14,
      "app.erp.mfg.dao.entity.ErpMfgMrpScenario": 2,
-     "app.erp.mfg.dao.entity.ErpMfgMrpScenarioParam": 2,
-     "app.erp.mfg.dao.entity.ErpMfgMrpScenarioVersion": 5,
+     "app.erp.mfg.dao.entity.ErpMfgMrpScenarioParam": 1,
+     "app.erp.mfg.dao.entity.ErpMfgMrpScenarioVersion": 4,
      "app.erp.mfg.dao.entity.ErpMfgProductionVersion": 14,
      "app.erp.mfg.dao.entity.ErpMfgRouting": 8,
      "app.erp.mfg.dao.entity.ErpMfgRoutingOperation": 15,
@@ -260,7 +259,7 @@
      "app.erp.pur.dao.entity.ErpPurOrder": 1,
      "app.erp.pur.dao.entity.ErpPurPayment": 1,
      "app.erp.pur.dao.entity.ErpPurReceive": 1,
-     "app.erp.pur.dao.entity.ErpPurReceiveLine": 4,
+     "app.erp.pur.dao.entity.ErpPurReceiveLine": 1,
      "app.erp.pur.dao.entity.ErpPurRequisition": 2,
      "app.erp.pur.dao.entity.ErpPurReturn": 1,
      "app.erp.pur.dao.entity.ErpPurRfq": 3,
@@ -271,7 +270,7 @@
      "app.erp.qa.dao.entity.ErpQaInspectionTemplateLine": 4,
      "app.erp.qa.dao.entity.ErpQaNonConformance": 26,
      "app.erp.qa.dao.entity.ErpQaQualityGoal": 2,
-     "app.erp.qa.dao.entity.ErpQaRecall": 17,
+     "app.erp.qa.dao.entity.ErpQaRecall": 16,
      "app.erp.qa.dao.entity.ErpQaRecallTarget": 7,
      "app.erp.qa.dao.entity.ErpQaReview": 7,
      "app.erp.qa.dao.entity.ErpQaRiskRegister": 14,
@@ -283,7 +282,7 @@
      "app.erp.sal.dao.entity.ErpSalDeliveryLine": 1,
      "app.erp.sal.dao.entity.ErpSalInvoice": 1,
      "app.erp.sal.dao.entity.ErpSalOrder": 1,
-     "app.erp.sal.dao.entity.ErpSalOrderLine": 7,
+     "app.erp.sal.dao.entity.ErpSalOrderLine": 4,
      "app.erp.sal.dao.entity.ErpSalPriceListLine": 6,
      "app.erp.sal.dao.entity.ErpSalQuotation": 1,
      "app.erp.sal.dao.entity.ErpSalQuotationLine": 4,
@@ -293,12 +292,15 @@
    }
   },
   "MC-02": {
-   "total": 0,
-   "codes": {},
+   "total": 1,
+   "error": 1,
+   "codes": {
+    "missing-field": 1
+   },
    "coverage": {
     "propsChecked": 9000,
     "typeChecked": 5089,
-    "typeInconclusive": 2016,
+    "typeInconclusive": 2015,
     "relationProps": 1895,
     "metaLessOrmEntities": 0
    }
@@ -740,7 +742,7 @@
    {
     "check": "MC-01",
     "code": "label-mismatch",
-    "message": "ErpAstAssetCategory.subjectId (zh): view label \"折旧科目\" vs xmeta displayName \"资产科目\"",
+    "message": "ErpAstAssetCategory.subjectId (en): view label \"Asset Account\" vs xmeta displayName \"Subject\"",
     "backlinks": [
      {
       "file": "module-assets/erp-ast-web/src/main/resources/_vfs/erp/ast/pages/ErpAstAssetCategory/ErpAstAssetCategory.view.xml",
@@ -760,47 +762,7 @@
    {
     "check": "MC-01",
     "code": "label-mismatch",
-    "message": "ErpAstAssetCategory.subjectId (en): view label \"Depreciation Account\" vs xmeta displayName \"Subject\"",
-    "backlinks": [
-     {
-      "file": "module-assets/erp-ast-web/src/main/resources/_vfs/erp/ast/pages/ErpAstAssetCategory/ErpAstAssetCategory.view.xml",
-      "entity": "app.erp.ast.dao.entity.ErpAstAssetCategory",
-      "field": "subjectId",
-      "surface": "grid"
-     },
-     {
-      "file": "module-assets/erp-ast-meta/src/main/resources/_vfs/erp/ast/model/ErpAstAssetCategory/ErpAstAssetCategory.xmeta",
-      "entity": "app.erp.ast.dao.entity.ErpAstAssetCategory",
-      "field": "subjectId",
-      "layer": "base"
-     }
-    ],
-    "severity": "warn"
-   },
-   {
-    "check": "MC-01",
-    "code": "label-mismatch",
-    "message": "ErpAstAssetCategory.depreciationSubjectId (zh): view label \"折旧费用科目\" vs xmeta displayName \"累计折旧科目\"",
-    "backlinks": [
-     {
-      "file": "module-assets/erp-ast-web/src/main/resources/_vfs/erp/ast/pages/ErpAstAssetCategory/ErpAstAssetCategory.view.xml",
-      "entity": "app.erp.ast.dao.entity.ErpAstAssetCategory",
-      "field": "depreciationSubjectId",
-      "surface": "grid"
-     },
-     {
-      "file": "module-assets/erp-ast-meta/src/main/resources/_vfs/erp/ast/model/ErpAstAssetCategory/ErpAstAssetCategory.xmeta",
-      "entity": "app.erp.ast.dao.entity.ErpAstAssetCategory",
-      "field": "depreciationSubjectId",
-      "layer": "base"
-     }
-    ],
-    "severity": "warn"
-   },
-   {
-    "check": "MC-01",
-    "code": "label-mismatch",
-    "message": "ErpAstAssetCategory.depreciationSubjectId (en): view label \"Depreciation Expense Account\" vs xmeta displayName \"Depreciation Subject\"",
+    "message": "ErpAstAssetCategory.depreciationSubjectId (en): view label \"Accumulated Depreciation Account\" vs xmeta displayName \"Depreciation Subject\"",
     "backlinks": [
      {
       "file": "module-assets/erp-ast-web/src/main/resources/_vfs/erp/ast/pages/ErpAstAssetCategory/ErpAstAssetCategory.view.xml",
@@ -1279,8 +1241,8 @@
    },
    {
     "check": "MC-01",
-    "code": "label-mismatch",
-    "message": "ErpAstCipCostItem.postedTransferFlag (zh): view label \"已转出\" vs xmeta displayName \"已转固标记\"",
+    "code": "label-substring-mismatch",
+    "message": "ErpAstCipCostItem.postedTransferFlag (zh): view label \"已转固\" vs xmeta displayName \"已转固标记\" (substring containment)",
     "backlinks": [
      {
       "file": "module-assets/erp-ast-web/src/main/resources/_vfs/erp/ast/pages/ErpAstCipCostItem/ErpAstCipCostItem.view.xml",
@@ -1295,7 +1257,7 @@
       "layer": "base"
      }
     ],
-    "severity": "warn"
+    "severity": "info"
    },
    {
     "check": "MC-01",
@@ -1339,8 +1301,8 @@
    },
    {
     "check": "MC-01",
-    "code": "label-mismatch",
-    "message": "ErpAstCipCostItem.postedTransferFlag (zh): view label \"已转出\" vs xmeta displayName \"已转固标记\"",
+    "code": "label-substring-mismatch",
+    "message": "ErpAstCipCostItem.postedTransferFlag (zh): view label \"已转固\" vs xmeta displayName \"已转固标记\" (substring containment)",
     "backlinks": [
      {
       "file": "module-assets/erp-ast-web/src/main/resources/_vfs/erp/ast/pages/ErpAstCipCostItem/ErpAstCipCostItem.view.xml",
@@ -1355,7 +1317,7 @@
       "layer": "base"
      }
     ],
-    "severity": "warn"
+    "severity": "info"
    },
    {
     "check": "MC-01",
@@ -1399,8 +1361,8 @@
    },
    {
     "check": "MC-01",
-    "code": "label-mismatch",
-    "message": "ErpAstCipCostItem.postedTransferFlag (zh): view label \"已转出\" vs xmeta displayName \"已转固标记\"",
+    "code": "label-substring-mismatch",
+    "message": "ErpAstCipCostItem.postedTransferFlag (zh): view label \"已转固\" vs xmeta displayName \"已转固标记\" (substring containment)",
     "backlinks": [
      {
       "file": "module-assets/erp-ast-web/src/main/resources/_vfs/erp/ast/pages/ErpAstCipCostItem/ErpAstCipCostItem.view.xml",
@@ -1415,7 +1377,7 @@
       "layer": "base"
      }
     ],
-    "severity": "warn"
+    "severity": "info"
    },
    {
     "check": "MC-01",
@@ -1499,19 +1461,39 @@
    },
    {
     "check": "MC-01",
-    "code": "label-mismatch",
-    "message": "ErpAstCipProgressBilling.billingDate (zh): view label \"账单日期\" vs xmeta displayName \"付款日期\"",
+    "code": "label-substring-mismatch",
+    "message": "ErpAstCipProgressBilling.billingMilestone (zh): view label \"账单里程碑\" vs xmeta displayName \"里程碑\" (substring containment)",
     "backlinks": [
      {
       "file": "module-assets/erp-ast-web/src/main/resources/_vfs/erp/ast/pages/ErpAstCipProgressBilling/ErpAstCipProgressBilling.view.xml",
       "entity": "app.erp.ast.dao.entity.ErpAstCipProgressBilling",
-      "field": "billingDate",
+      "field": "billingMilestone",
       "surface": "form"
      },
      {
       "file": "module-assets/erp-ast-meta/src/main/resources/_vfs/erp/ast/model/ErpAstCipProgressBilling/ErpAstCipProgressBilling.xmeta",
       "entity": "app.erp.ast.dao.entity.ErpAstCipProgressBilling",
-      "field": "billingDate",
+      "field": "billingMilestone",
+      "layer": "base"
+     }
+    ],
+    "severity": "info"
+   },
+   {
+    "check": "MC-01",
+    "code": "label-mismatch",
+    "message": "ErpAstCipProgressBilling.paidFlag (zh): view label \"已付款\" vs xmeta displayName \"已付标记\"",
+    "backlinks": [
+     {
+      "file": "module-assets/erp-ast-web/src/main/resources/_vfs/erp/ast/pages/ErpAstCipProgressBilling/ErpAstCipProgressBilling.view.xml",
+      "entity": "app.erp.ast.dao.entity.ErpAstCipProgressBilling",
+      "field": "paidFlag",
+      "surface": "form"
+     },
+     {
+      "file": "module-assets/erp-ast-meta/src/main/resources/_vfs/erp/ast/model/ErpAstCipProgressBilling/ErpAstCipProgressBilling.xmeta",
+      "entity": "app.erp.ast.dao.entity.ErpAstCipProgressBilling",
+      "field": "paidFlag",
       "layer": "base"
      }
     ],
@@ -1559,26 +1541,6 @@
    },
    {
     "check": "MC-01",
-    "code": "label-mismatch",
-    "message": "ErpAstCipProgressBilling.billingDate (zh): view label \"账单日期\" vs xmeta displayName \"付款日期\"",
-    "backlinks": [
-     {
-      "file": "module-assets/erp-ast-web/src/main/resources/_vfs/erp/ast/pages/ErpAstCipProgressBilling/ErpAstCipProgressBilling.view.xml",
-      "entity": "app.erp.ast.dao.entity.ErpAstCipProgressBilling",
-      "field": "billingDate",
-      "surface": "form"
-     },
-     {
-      "file": "module-assets/erp-ast-meta/src/main/resources/_vfs/erp/ast/model/ErpAstCipProgressBilling/ErpAstCipProgressBilling.xmeta",
-      "entity": "app.erp.ast.dao.entity.ErpAstCipProgressBilling",
-      "field": "billingDate",
-      "layer": "base"
-     }
-    ],
-    "severity": "warn"
-   },
-   {
-    "check": "MC-01",
     "code": "label-substring-mismatch",
     "message": "ErpAstCipProgressBilling.billingMilestone (zh): view label \"账单里程碑\" vs xmeta displayName \"里程碑\" (substring containment)",
     "backlinks": [
@@ -1612,86 +1574,6 @@
       "file": "module-assets/erp-ast-meta/src/main/resources/_vfs/erp/ast/model/ErpAstCipProgressBilling/ErpAstCipProgressBilling.xmeta",
       "entity": "app.erp.ast.dao.entity.ErpAstCipProgressBilling",
       "field": "paidFlag",
-      "layer": "base"
-     }
-    ],
-    "severity": "warn"
-   },
-   {
-    "check": "MC-01",
-    "code": "label-mismatch",
-    "message": "ErpAstCipProgressBilling.billingDate (zh): view label \"账单日期\" vs xmeta displayName \"付款日期\"",
-    "backlinks": [
-     {
-      "file": "module-assets/erp-ast-web/src/main/resources/_vfs/erp/ast/pages/ErpAstCipProgressBilling/ErpAstCipProgressBilling.view.xml",
-      "entity": "app.erp.ast.dao.entity.ErpAstCipProgressBilling",
-      "field": "billingDate",
-      "surface": "form"
-     },
-     {
-      "file": "module-assets/erp-ast-meta/src/main/resources/_vfs/erp/ast/model/ErpAstCipProgressBilling/ErpAstCipProgressBilling.xmeta",
-      "entity": "app.erp.ast.dao.entity.ErpAstCipProgressBilling",
-      "field": "billingDate",
-      "layer": "base"
-     }
-    ],
-    "severity": "warn"
-   },
-   {
-    "check": "MC-01",
-    "code": "label-substring-mismatch",
-    "message": "ErpAstCipProgressBilling.billingMilestone (zh): view label \"账单里程碑\" vs xmeta displayName \"里程碑\" (substring containment)",
-    "backlinks": [
-     {
-      "file": "module-assets/erp-ast-web/src/main/resources/_vfs/erp/ast/pages/ErpAstCipProgressBilling/ErpAstCipProgressBilling.view.xml",
-      "entity": "app.erp.ast.dao.entity.ErpAstCipProgressBilling",
-      "field": "billingMilestone",
-      "surface": "form"
-     },
-     {
-      "file": "module-assets/erp-ast-meta/src/main/resources/_vfs/erp/ast/model/ErpAstCipProgressBilling/ErpAstCipProgressBilling.xmeta",
-      "entity": "app.erp.ast.dao.entity.ErpAstCipProgressBilling",
-      "field": "billingMilestone",
-      "layer": "base"
-     }
-    ],
-    "severity": "info"
-   },
-   {
-    "check": "MC-01",
-    "code": "label-mismatch",
-    "message": "ErpAstCipProgressBilling.paidFlag (zh): view label \"已付款\" vs xmeta displayName \"已付标记\"",
-    "backlinks": [
-     {
-      "file": "module-assets/erp-ast-web/src/main/resources/_vfs/erp/ast/pages/ErpAstCipProgressBilling/ErpAstCipProgressBilling.view.xml",
-      "entity": "app.erp.ast.dao.entity.ErpAstCipProgressBilling",
-      "field": "paidFlag",
-      "surface": "form"
-     },
-     {
-      "file": "module-assets/erp-ast-meta/src/main/resources/_vfs/erp/ast/model/ErpAstCipProgressBilling/ErpAstCipProgressBilling.xmeta",
-      "entity": "app.erp.ast.dao.entity.ErpAstCipProgressBilling",
-      "field": "paidFlag",
-      "layer": "base"
-     }
-    ],
-    "severity": "warn"
-   },
-   {
-    "check": "MC-01",
-    "code": "label-mismatch",
-    "message": "ErpAstCipProgressBilling.billingDate (zh): view label \"账单日期\" vs xmeta displayName \"付款日期\"",
-    "backlinks": [
-     {
-      "file": "module-assets/erp-ast-web/src/main/resources/_vfs/erp/ast/pages/ErpAstCipProgressBilling/ErpAstCipProgressBilling.view.xml",
-      "entity": "app.erp.ast.dao.entity.ErpAstCipProgressBilling",
-      "field": "billingDate",
-      "surface": "form"
-     },
-     {
-      "file": "module-assets/erp-ast-meta/src/main/resources/_vfs/erp/ast/model/ErpAstCipProgressBilling/ErpAstCipProgressBilling.xmeta",
-      "entity": "app.erp.ast.dao.entity.ErpAstCipProgressBilling",
-      "field": "billingDate",
       "layer": "base"
      }
     ],
@@ -7219,26 +7101,6 @@
    },
    {
     "check": "MC-01",
-    "code": "label-mismatch",
-    "message": "ErpCrmBundlePricingLine.bundleId (zh): view label \"捆绑定价\" vs xmeta displayName \"所属捆绑包\"",
-    "backlinks": [
-     {
-      "file": "module-crm/erp-crm-web/src/main/resources/_vfs/erp/crm/pages/ErpCrmBundlePricingLine/ErpCrmBundlePricingLine.view.xml",
-      "entity": "app.erp.crm.dao.entity.ErpCrmBundlePricingLine",
-      "field": "bundleId",
-      "surface": "grid"
-     },
-     {
-      "file": "module-crm/erp-crm-meta/src/main/resources/_vfs/erp/crm/model/ErpCrmBundlePricingLine/ErpCrmBundlePricingLine.xmeta",
-      "entity": "app.erp.crm.dao.entity.ErpCrmBundlePricingLine",
-      "field": "bundleId",
-      "layer": "base"
-     }
-    ],
-    "severity": "warn"
-   },
-   {
-    "check": "MC-01",
     "code": "label-substring-mismatch",
     "message": "ErpCrmBundlePricingLine.bundleId (en): view label \"Bundle Pricing\" vs xmeta displayName \"Bundle\" (substring containment)",
     "backlinks": [
@@ -7280,7 +7142,7 @@
    {
     "check": "MC-01",
     "code": "label-mismatch",
-    "message": "ErpCrmBundlePricingLine.bundleId (zh): view label \"套餐头\" vs xmeta displayName \"所属捆绑包\"",
+    "message": "ErpCrmBundlePricingLine.bundleId (zh): view label \"所属套餐\" vs xmeta displayName \"所属捆绑包\"",
     "backlinks": [
      {
       "file": "module-crm/erp-crm-web/src/main/resources/_vfs/erp/crm/pages/ErpCrmBundlePricingLine/ErpCrmBundlePricingLine.view.xml",
@@ -7320,7 +7182,7 @@
    {
     "check": "MC-01",
     "code": "label-mismatch",
-    "message": "ErpCrmBundlePricingLine.bundleId (zh): view label \"套餐头\" vs xmeta displayName \"所属捆绑包\"",
+    "message": "ErpCrmBundlePricingLine.bundleId (zh): view label \"所属套餐\" vs xmeta displayName \"所属捆绑包\"",
     "backlinks": [
      {
       "file": "module-crm/erp-crm-web/src/main/resources/_vfs/erp/crm/pages/ErpCrmBundlePricingLine/ErpCrmBundlePricingLine.view.xml",
@@ -7360,7 +7222,7 @@
    {
     "check": "MC-01",
     "code": "label-mismatch",
-    "message": "ErpCrmBundlePricingLine.bundleId (zh): view label \"套餐头\" vs xmeta displayName \"所属捆绑包\"",
+    "message": "ErpCrmBundlePricingLine.bundleId (zh): view label \"所属套餐\" vs xmeta displayName \"所属捆绑包\"",
     "backlinks": [
      {
       "file": "module-crm/erp-crm-web/src/main/resources/_vfs/erp/crm/pages/ErpCrmBundlePricingLine/ErpCrmBundlePricingLine.view.xml",
@@ -7400,7 +7262,7 @@
    {
     "check": "MC-01",
     "code": "label-mismatch",
-    "message": "ErpCrmBundlePricingLine.bundleId (zh): view label \"套餐头\" vs xmeta displayName \"所属捆绑包\"",
+    "message": "ErpCrmBundlePricingLine.bundleId (zh): view label \"所属套餐\" vs xmeta displayName \"所属捆绑包\"",
     "backlinks": [
      {
       "file": "module-crm/erp-crm-web/src/main/resources/_vfs/erp/crm/pages/ErpCrmBundlePricingLine/ErpCrmBundlePricingLine.view.xml",
@@ -9100,26 +8962,6 @@
    {
     "check": "MC-01",
     "code": "label-mismatch",
-    "message": "ErpCrmForecast.expectedClosedRevenue (zh): view label \"预期成交收入\" vs xmeta displayName \"实际已关闭收入\"",
-    "backlinks": [
-     {
-      "file": "module-crm/erp-crm-web/src/main/resources/_vfs/erp/crm/pages/ErpCrmForecast/ErpCrmForecast.view.xml",
-      "entity": "app.erp.crm.dao.entity.ErpCrmForecast",
-      "field": "expectedClosedRevenue",
-      "surface": "form"
-     },
-     {
-      "file": "module-crm/erp-crm-meta/src/main/resources/_vfs/erp/crm/model/ErpCrmForecast/ErpCrmForecast.xmeta",
-      "entity": "app.erp.crm.dao.entity.ErpCrmForecast",
-      "field": "expectedClosedRevenue",
-      "layer": "base"
-     }
-    ],
-    "severity": "warn"
-   },
-   {
-    "check": "MC-01",
-    "code": "label-mismatch",
     "message": "ErpCrmForecast.lastCalculatedAt (zh): view label \"最后计算时间\" vs xmeta displayName \"最近计算时间\"",
     "backlinks": [
      {
@@ -9240,26 +9082,6 @@
    {
     "check": "MC-01",
     "code": "label-mismatch",
-    "message": "ErpCrmForecast.expectedClosedRevenue (zh): view label \"预期成交收入\" vs xmeta displayName \"实际已关闭收入\"",
-    "backlinks": [
-     {
-      "file": "module-crm/erp-crm-web/src/main/resources/_vfs/erp/crm/pages/ErpCrmForecast/ErpCrmForecast.view.xml",
-      "entity": "app.erp.crm.dao.entity.ErpCrmForecast",
-      "field": "expectedClosedRevenue",
-      "surface": "form"
-     },
-     {
-      "file": "module-crm/erp-crm-meta/src/main/resources/_vfs/erp/crm/model/ErpCrmForecast/ErpCrmForecast.xmeta",
-      "entity": "app.erp.crm.dao.entity.ErpCrmForecast",
-      "field": "expectedClosedRevenue",
-      "layer": "base"
-     }
-    ],
-    "severity": "warn"
-   },
-   {
-    "check": "MC-01",
-    "code": "label-mismatch",
     "message": "ErpCrmForecast.lastCalculatedAt (zh): view label \"最后计算时间\" vs xmeta displayName \"最近计算时间\"",
     "backlinks": [
      {
@@ -9372,26 +9194,6 @@
       "file": "module-crm/erp-crm-meta/src/main/resources/_vfs/erp/crm/model/ErpCrmForecast/ErpCrmForecast.xmeta",
       "entity": "app.erp.crm.dao.entity.ErpCrmForecast",
       "field": "opportunityCount",
-      "layer": "base"
-     }
-    ],
-    "severity": "warn"
-   },
-   {
-    "check": "MC-01",
-    "code": "label-mismatch",
-    "message": "ErpCrmForecast.expectedClosedRevenue (zh): view label \"预期成交收入\" vs xmeta displayName \"实际已关闭收入\"",
-    "backlinks": [
-     {
-      "file": "module-crm/erp-crm-web/src/main/resources/_vfs/erp/crm/pages/ErpCrmForecast/ErpCrmForecast.view.xml",
-      "entity": "app.erp.crm.dao.entity.ErpCrmForecast",
-      "field": "expectedClosedRevenue",
-      "surface": "form"
-     },
-     {
-      "file": "module-crm/erp-crm-meta/src/main/resources/_vfs/erp/crm/model/ErpCrmForecast/ErpCrmForecast.xmeta",
-      "entity": "app.erp.crm.dao.entity.ErpCrmForecast",
-      "field": "expectedClosedRevenue",
       "layer": "base"
      }
     ],
@@ -16772,66 +16574,6 @@
    {
     "check": "MC-01",
     "code": "label-mismatch",
-    "message": "ErpFinBadDebt.sourceArApItemId (zh): view label \"应收应付明细ID\" vs xmeta displayName \"源应收辅助账项\"",
-    "backlinks": [
-     {
-      "file": "module-finance/erp-fin-web/src/main/resources/_vfs/erp/fin/pages/ErpFinBadDebt/ErpFinBadDebt.view.xml",
-      "entity": "app.erp.fin.dao.entity.ErpFinBadDebt",
-      "field": "sourceArApItemId",
-      "surface": "form"
-     },
-     {
-      "file": "module-finance/erp-fin-meta/src/main/resources/_vfs/erp/fin/model/ErpFinBadDebt/ErpFinBadDebt.xmeta",
-      "entity": "app.erp.fin.dao.entity.ErpFinBadDebt",
-      "field": "sourceArApItemId",
-      "layer": "base"
-     }
-    ],
-    "severity": "warn"
-   },
-   {
-    "check": "MC-01",
-    "code": "label-mismatch",
-    "message": "ErpFinBadDebt.reason (zh): view label \"坏账原因\" vs xmeta displayName \"核销/恢复原因\"",
-    "backlinks": [
-     {
-      "file": "module-finance/erp-fin-web/src/main/resources/_vfs/erp/fin/pages/ErpFinBadDebt/ErpFinBadDebt.view.xml",
-      "entity": "app.erp.fin.dao.entity.ErpFinBadDebt",
-      "field": "reason",
-      "surface": "form"
-     },
-     {
-      "file": "module-finance/erp-fin-meta/src/main/resources/_vfs/erp/fin/model/ErpFinBadDebt/ErpFinBadDebt.xmeta",
-      "entity": "app.erp.fin.dao.entity.ErpFinBadDebt",
-      "field": "reason",
-      "layer": "base"
-     }
-    ],
-    "severity": "warn"
-   },
-   {
-    "check": "MC-01",
-    "code": "label-mismatch",
-    "message": "ErpFinBadDebt.amount (zh): view label \"坏账金额\" vs xmeta displayName \"核销/恢复金额(本位币)\"",
-    "backlinks": [
-     {
-      "file": "module-finance/erp-fin-web/src/main/resources/_vfs/erp/fin/pages/ErpFinBadDebt/ErpFinBadDebt.view.xml",
-      "entity": "app.erp.fin.dao.entity.ErpFinBadDebt",
-      "field": "amount",
-      "surface": "form"
-     },
-     {
-      "file": "module-finance/erp-fin-meta/src/main/resources/_vfs/erp/fin/model/ErpFinBadDebt/ErpFinBadDebt.xmeta",
-      "entity": "app.erp.fin.dao.entity.ErpFinBadDebt",
-      "field": "amount",
-      "layer": "base"
-     }
-    ],
-    "severity": "warn"
-   },
-   {
-    "check": "MC-01",
-    "code": "label-mismatch",
     "message": "ErpFinBadDebt.approvalStatus (zh): view label \"审批状态\" vs xmeta displayName \"审核状态\"",
     "backlinks": [
      {
@@ -16952,66 +16694,6 @@
    {
     "check": "MC-01",
     "code": "label-mismatch",
-    "message": "ErpFinBadDebt.sourceArApItemId (zh): view label \"应收应付明细ID\" vs xmeta displayName \"源应收辅助账项\"",
-    "backlinks": [
-     {
-      "file": "module-finance/erp-fin-web/src/main/resources/_vfs/erp/fin/pages/ErpFinBadDebt/ErpFinBadDebt.view.xml",
-      "entity": "app.erp.fin.dao.entity.ErpFinBadDebt",
-      "field": "sourceArApItemId",
-      "surface": "form"
-     },
-     {
-      "file": "module-finance/erp-fin-meta/src/main/resources/_vfs/erp/fin/model/ErpFinBadDebt/ErpFinBadDebt.xmeta",
-      "entity": "app.erp.fin.dao.entity.ErpFinBadDebt",
-      "field": "sourceArApItemId",
-      "layer": "base"
-     }
-    ],
-    "severity": "warn"
-   },
-   {
-    "check": "MC-01",
-    "code": "label-mismatch",
-    "message": "ErpFinBadDebt.reason (zh): view label \"坏账原因\" vs xmeta displayName \"核销/恢复原因\"",
-    "backlinks": [
-     {
-      "file": "module-finance/erp-fin-web/src/main/resources/_vfs/erp/fin/pages/ErpFinBadDebt/ErpFinBadDebt.view.xml",
-      "entity": "app.erp.fin.dao.entity.ErpFinBadDebt",
-      "field": "reason",
-      "surface": "form"
-     },
-     {
-      "file": "module-finance/erp-fin-meta/src/main/resources/_vfs/erp/fin/model/ErpFinBadDebt/ErpFinBadDebt.xmeta",
-      "entity": "app.erp.fin.dao.entity.ErpFinBadDebt",
-      "field": "reason",
-      "layer": "base"
-     }
-    ],
-    "severity": "warn"
-   },
-   {
-    "check": "MC-01",
-    "code": "label-mismatch",
-    "message": "ErpFinBadDebt.amount (zh): view label \"坏账金额\" vs xmeta displayName \"核销/恢复金额(本位币)\"",
-    "backlinks": [
-     {
-      "file": "module-finance/erp-fin-web/src/main/resources/_vfs/erp/fin/pages/ErpFinBadDebt/ErpFinBadDebt.view.xml",
-      "entity": "app.erp.fin.dao.entity.ErpFinBadDebt",
-      "field": "amount",
-      "surface": "form"
-     },
-     {
-      "file": "module-finance/erp-fin-meta/src/main/resources/_vfs/erp/fin/model/ErpFinBadDebt/ErpFinBadDebt.xmeta",
-      "entity": "app.erp.fin.dao.entity.ErpFinBadDebt",
-      "field": "amount",
-      "layer": "base"
-     }
-    ],
-    "severity": "warn"
-   },
-   {
-    "check": "MC-01",
-    "code": "label-mismatch",
     "message": "ErpFinBadDebt.approvalStatus (zh): view label \"审批状态\" vs xmeta displayName \"审核状态\"",
     "backlinks": [
      {
@@ -17124,66 +16806,6 @@
       "file": "module-finance/erp-fin-meta/src/main/resources/_vfs/erp/fin/model/ErpFinBadDebt/ErpFinBadDebt.xmeta",
       "entity": "app.erp.fin.dao.entity.ErpFinBadDebt",
       "field": "partnerId",
-      "layer": "base"
-     }
-    ],
-    "severity": "warn"
-   },
-   {
-    "check": "MC-01",
-    "code": "label-mismatch",
-    "message": "ErpFinBadDebt.sourceArApItemId (zh): view label \"应收应付明细ID\" vs xmeta displayName \"源应收辅助账项\"",
-    "backlinks": [
-     {
-      "file": "module-finance/erp-fin-web/src/main/resources/_vfs/erp/fin/pages/ErpFinBadDebt/ErpFinBadDebt.view.xml",
-      "entity": "app.erp.fin.dao.entity.ErpFinBadDebt",
-      "field": "sourceArApItemId",
-      "surface": "form"
-     },
-     {
-      "file": "module-finance/erp-fin-meta/src/main/resources/_vfs/erp/fin/model/ErpFinBadDebt/ErpFinBadDebt.xmeta",
-      "entity": "app.erp.fin.dao.entity.ErpFinBadDebt",
-      "field": "sourceArApItemId",
-      "layer": "base"
-     }
-    ],
-    "severity": "warn"
-   },
-   {
-    "check": "MC-01",
-    "code": "label-mismatch",
-    "message": "ErpFinBadDebt.reason (zh): view label \"坏账原因\" vs xmeta displayName \"核销/恢复原因\"",
-    "backlinks": [
-     {
-      "file": "module-finance/erp-fin-web/src/main/resources/_vfs/erp/fin/pages/ErpFinBadDebt/ErpFinBadDebt.view.xml",
-      "entity": "app.erp.fin.dao.entity.ErpFinBadDebt",
-      "field": "reason",
-      "surface": "form"
-     },
-     {
-      "file": "module-finance/erp-fin-meta/src/main/resources/_vfs/erp/fin/model/ErpFinBadDebt/ErpFinBadDebt.xmeta",
-      "entity": "app.erp.fin.dao.entity.ErpFinBadDebt",
-      "field": "reason",
-      "layer": "base"
-     }
-    ],
-    "severity": "warn"
-   },
-   {
-    "check": "MC-01",
-    "code": "label-mismatch",
-    "message": "ErpFinBadDebt.amount (zh): view label \"坏账金额\" vs xmeta displayName \"核销/恢复金额(本位币)\"",
-    "backlinks": [
-     {
-      "file": "module-finance/erp-fin-web/src/main/resources/_vfs/erp/fin/pages/ErpFinBadDebt/ErpFinBadDebt.view.xml",
-      "entity": "app.erp.fin.dao.entity.ErpFinBadDebt",
-      "field": "amount",
-      "surface": "form"
-     },
-     {
-      "file": "module-finance/erp-fin-meta/src/main/resources/_vfs/erp/fin/model/ErpFinBadDebt/ErpFinBadDebt.xmeta",
-      "entity": "app.erp.fin.dao.entity.ErpFinBadDebt",
-      "field": "amount",
       "layer": "base"
      }
     ],
@@ -17371,26 +16993,6 @@
    },
    {
     "check": "MC-01",
-    "code": "label-mismatch",
-    "message": "ErpFinBankReconciliation.statement (en): view label \"Reconciliation\" vs xmeta displayName \"Bank Statement\"",
-    "backlinks": [
-     {
-      "file": "module-finance/erp-fin-web/src/main/resources/_vfs/erp/fin/pages/ErpFinBankReconciliation/ErpFinBankReconciliation.view.xml",
-      "entity": "app.erp.fin.dao.entity.ErpFinBankReconciliation",
-      "field": "statement",
-      "surface": "grid"
-     },
-     {
-      "file": "module-finance/erp-fin-meta/src/main/resources/_vfs/erp/fin/model/ErpFinBankReconciliation/ErpFinBankReconciliation.xmeta",
-      "entity": "app.erp.fin.dao.entity.ErpFinBankReconciliation",
-      "field": "statement",
-      "layer": "base"
-     }
-    ],
-    "severity": "warn"
-   },
-   {
-    "check": "MC-01",
     "code": "label-substring-mismatch",
     "message": "ErpFinBankReconciliation.orgId (zh): view label \"业务组织\" vs xmeta displayName \"组织\" (substring containment)",
     "backlinks": [
@@ -17664,26 +17266,6 @@
       "file": "module-finance/erp-fin-meta/src/main/resources/_vfs/erp/fin/model/ErpFinBankReconciliationLine/ErpFinBankReconciliationLine.xmeta",
       "entity": "app.erp.fin.dao.entity.ErpFinBankReconciliationLine",
       "field": "description",
-      "layer": "base"
-     }
-    ],
-    "severity": "warn"
-   },
-   {
-    "check": "MC-01",
-    "code": "label-mismatch",
-    "message": "ErpFinBankReconciliationLine.side (zh): view label \"账方\" vs xmeta displayName \"调整方\"",
-    "backlinks": [
-     {
-      "file": "module-finance/erp-fin-web/src/main/resources/_vfs/erp/fin/pages/ErpFinBankReconciliationLine/ErpFinBankReconciliationLine.view.xml",
-      "entity": "app.erp.fin.dao.entity.ErpFinBankReconciliationLine",
-      "field": "side",
-      "surface": "form"
-     },
-     {
-      "file": "module-finance/erp-fin-meta/src/main/resources/_vfs/erp/fin/model/ErpFinBankReconciliationLine/ErpFinBankReconciliationLine.xmeta",
-      "entity": "app.erp.fin.dao.entity.ErpFinBankReconciliationLine",
-      "field": "side",
       "layer": "base"
      }
     ],
@@ -17732,26 +17314,6 @@
    {
     "check": "MC-01",
     "code": "label-mismatch",
-    "message": "ErpFinBankReconciliationLine.side (zh): view label \"账方\" vs xmeta displayName \"调整方\"",
-    "backlinks": [
-     {
-      "file": "module-finance/erp-fin-web/src/main/resources/_vfs/erp/fin/pages/ErpFinBankReconciliationLine/ErpFinBankReconciliationLine.view.xml",
-      "entity": "app.erp.fin.dao.entity.ErpFinBankReconciliationLine",
-      "field": "side",
-      "surface": "form"
-     },
-     {
-      "file": "module-finance/erp-fin-meta/src/main/resources/_vfs/erp/fin/model/ErpFinBankReconciliationLine/ErpFinBankReconciliationLine.xmeta",
-      "entity": "app.erp.fin.dao.entity.ErpFinBankReconciliationLine",
-      "field": "side",
-      "layer": "base"
-     }
-    ],
-    "severity": "warn"
-   },
-   {
-    "check": "MC-01",
-    "code": "label-mismatch",
     "message": "ErpFinBankReconciliationLine.reconciliationId (zh): view label \"银行余额调节表ID\" vs xmeta displayName \"对账记录ID\"",
     "backlinks": [
      {
@@ -17784,26 +17346,6 @@
       "file": "module-finance/erp-fin-meta/src/main/resources/_vfs/erp/fin/model/ErpFinBankReconciliationLine/ErpFinBankReconciliationLine.xmeta",
       "entity": "app.erp.fin.dao.entity.ErpFinBankReconciliationLine",
       "field": "description",
-      "layer": "base"
-     }
-    ],
-    "severity": "warn"
-   },
-   {
-    "check": "MC-01",
-    "code": "label-mismatch",
-    "message": "ErpFinBankReconciliationLine.side (zh): view label \"账方\" vs xmeta displayName \"调整方\"",
-    "backlinks": [
-     {
-      "file": "module-finance/erp-fin-web/src/main/resources/_vfs/erp/fin/pages/ErpFinBankReconciliationLine/ErpFinBankReconciliationLine.view.xml",
-      "entity": "app.erp.fin.dao.entity.ErpFinBankReconciliationLine",
-      "field": "side",
-      "surface": "form"
-     },
-     {
-      "file": "module-finance/erp-fin-meta/src/main/resources/_vfs/erp/fin/model/ErpFinBankReconciliationLine/ErpFinBankReconciliationLine.xmeta",
-      "entity": "app.erp.fin.dao.entity.ErpFinBankReconciliationLine",
-      "field": "side",
       "layer": "base"
      }
     ],
@@ -18272,26 +17814,6 @@
    {
     "check": "MC-01",
     "code": "label-mismatch",
-    "message": "ErpFinBankStatementLine.statement (en): view label \"Reconciliation\" vs xmeta displayName \"Statement\"",
-    "backlinks": [
-     {
-      "file": "module-finance/erp-fin-web/src/main/resources/_vfs/erp/fin/pages/ErpFinBankStatementLine/ErpFinBankStatementLine.view.xml",
-      "entity": "app.erp.fin.dao.entity.ErpFinBankStatementLine",
-      "field": "statement",
-      "surface": "grid"
-     },
-     {
-      "file": "module-finance/erp-fin-meta/src/main/resources/_vfs/erp/fin/model/ErpFinBankStatementLine/ErpFinBankStatementLine.xmeta",
-      "entity": "app.erp.fin.dao.entity.ErpFinBankStatementLine",
-      "field": "statement",
-      "layer": "base"
-     }
-    ],
-    "severity": "warn"
-   },
-   {
-    "check": "MC-01",
-    "code": "label-mismatch",
     "message": "ErpFinBankStatementLine.description (zh): view label \"描述\" vs xmeta displayName \"摘要(银行)\"",
     "backlinks": [
      {
@@ -18328,26 +17850,6 @@
      }
     ],
     "severity": "info"
-   },
-   {
-    "check": "MC-01",
-    "code": "label-mismatch",
-    "message": "ErpFinBankStatementLine.matchedLineId (zh): view label \"匹配明细ID\" vs xmeta displayName \"匹配凭证行ID\"",
-    "backlinks": [
-     {
-      "file": "module-finance/erp-fin-web/src/main/resources/_vfs/erp/fin/pages/ErpFinBankStatementLine/ErpFinBankStatementLine.view.xml",
-      "entity": "app.erp.fin.dao.entity.ErpFinBankStatementLine",
-      "field": "matchedLineId",
-      "surface": "form"
-     },
-     {
-      "file": "module-finance/erp-fin-meta/src/main/resources/_vfs/erp/fin/model/ErpFinBankStatementLine/ErpFinBankStatementLine.xmeta",
-      "entity": "app.erp.fin.dao.entity.ErpFinBankStatementLine",
-      "field": "matchedLineId",
-      "layer": "base"
-     }
-    ],
-    "severity": "warn"
    },
    {
     "check": "MC-01",
@@ -18411,26 +17913,6 @@
    },
    {
     "check": "MC-01",
-    "code": "label-mismatch",
-    "message": "ErpFinBankStatementLine.matchedLineId (zh): view label \"匹配明细ID\" vs xmeta displayName \"匹配凭证行ID\"",
-    "backlinks": [
-     {
-      "file": "module-finance/erp-fin-web/src/main/resources/_vfs/erp/fin/pages/ErpFinBankStatementLine/ErpFinBankStatementLine.view.xml",
-      "entity": "app.erp.fin.dao.entity.ErpFinBankStatementLine",
-      "field": "matchedLineId",
-      "surface": "form"
-     },
-     {
-      "file": "module-finance/erp-fin-meta/src/main/resources/_vfs/erp/fin/model/ErpFinBankStatementLine/ErpFinBankStatementLine.xmeta",
-      "entity": "app.erp.fin.dao.entity.ErpFinBankStatementLine",
-      "field": "matchedLineId",
-      "layer": "base"
-     }
-    ],
-    "severity": "warn"
-   },
-   {
-    "check": "MC-01",
     "code": "label-substring-mismatch",
     "message": "ErpFinBankStatementLine.statementId (zh): view label \"银行对账单ID\" vs xmeta displayName \"对账单ID\" (substring containment)",
     "backlinks": [
@@ -18488,26 +17970,6 @@
      }
     ],
     "severity": "info"
-   },
-   {
-    "check": "MC-01",
-    "code": "label-mismatch",
-    "message": "ErpFinBankStatementLine.matchedLineId (zh): view label \"匹配明细ID\" vs xmeta displayName \"匹配凭证行ID\"",
-    "backlinks": [
-     {
-      "file": "module-finance/erp-fin-web/src/main/resources/_vfs/erp/fin/pages/ErpFinBankStatementLine/ErpFinBankStatementLine.view.xml",
-      "entity": "app.erp.fin.dao.entity.ErpFinBankStatementLine",
-      "field": "matchedLineId",
-      "surface": "form"
-     },
-     {
-      "file": "module-finance/erp-fin-meta/src/main/resources/_vfs/erp/fin/model/ErpFinBankStatementLine/ErpFinBankStatementLine.xmeta",
-      "entity": "app.erp.fin.dao.entity.ErpFinBankStatementLine",
-      "field": "matchedLineId",
-      "layer": "base"
-     }
-    ],
-    "severity": "warn"
    },
    {
     "check": "MC-01",
@@ -18571,26 +18033,6 @@
    },
    {
     "check": "MC-01",
-    "code": "label-mismatch",
-    "message": "ErpFinBudgetControlLog.sourceBillType (en): view label \"Doc Type\" vs xmeta displayName \"Source Bill Type\"",
-    "backlinks": [
-     {
-      "file": "module-finance/erp-fin-web/src/main/resources/_vfs/erp/fin/pages/ErpFinBudgetControlLog/ErpFinBudgetControlLog.view.xml",
-      "entity": "app.erp.fin.dao.entity.ErpFinBudgetControlLog",
-      "field": "sourceBillType",
-      "surface": "grid"
-     },
-     {
-      "file": "module-finance/erp-fin-meta/src/main/resources/_vfs/erp/fin/model/ErpFinBudgetControlLog/ErpFinBudgetControlLog.xmeta",
-      "entity": "app.erp.fin.dao.entity.ErpFinBudgetControlLog",
-      "field": "sourceBillType",
-      "layer": "base"
-     }
-    ],
-    "severity": "warn"
-   },
-   {
-    "check": "MC-01",
     "code": "label-substring-mismatch",
     "message": "ErpFinBudgetControlLog.sourceBillCode (zh): view label \"单据号\" vs xmeta displayName \"触发单据号\" (substring containment)",
     "backlinks": [
@@ -18608,26 +18050,6 @@
      }
     ],
     "severity": "info"
-   },
-   {
-    "check": "MC-01",
-    "code": "label-mismatch",
-    "message": "ErpFinBudgetControlLog.sourceBillCode (en): view label \"Doc No\" vs xmeta displayName \"Source Bill Code\"",
-    "backlinks": [
-     {
-      "file": "module-finance/erp-fin-web/src/main/resources/_vfs/erp/fin/pages/ErpFinBudgetControlLog/ErpFinBudgetControlLog.view.xml",
-      "entity": "app.erp.fin.dao.entity.ErpFinBudgetControlLog",
-      "field": "sourceBillCode",
-      "surface": "grid"
-     },
-     {
-      "file": "module-finance/erp-fin-meta/src/main/resources/_vfs/erp/fin/model/ErpFinBudgetControlLog/ErpFinBudgetControlLog.xmeta",
-      "entity": "app.erp.fin.dao.entity.ErpFinBudgetControlLog",
-      "field": "sourceBillCode",
-      "layer": "base"
-     }
-    ],
-    "severity": "warn"
    },
    {
     "check": "MC-01",
@@ -18764,46 +18186,6 @@
       "file": "module-finance/erp-fin-meta/src/main/resources/_vfs/erp/fin/model/ErpFinBudgetControlLog/ErpFinBudgetControlLog.xmeta",
       "entity": "app.erp.fin.dao.entity.ErpFinBudgetControlLog",
       "field": "operatedAt",
-      "layer": "base"
-     }
-    ],
-    "severity": "warn"
-   },
-   {
-    "check": "MC-01",
-    "code": "label-mismatch",
-    "message": "ErpFinBudgetLine.orgId (zh): view label \"业务组织\" vs xmeta displayName \"核算组织\"",
-    "backlinks": [
-     {
-      "file": "module-finance/erp-fin-web/src/main/resources/_vfs/erp/fin/pages/ErpFinBudgetLine/ErpFinBudgetLine.view.xml",
-      "entity": "app.erp.fin.dao.entity.ErpFinBudgetLine",
-      "field": "orgId",
-      "surface": "grid"
-     },
-     {
-      "file": "module-finance/erp-fin-meta/src/main/resources/_vfs/erp/fin/model/ErpFinBudgetLine/ErpFinBudgetLine.xmeta",
-      "entity": "app.erp.fin.dao.entity.ErpFinBudgetLine",
-      "field": "orgId",
-      "layer": "base"
-     }
-    ],
-    "severity": "warn"
-   },
-   {
-    "check": "MC-01",
-    "code": "label-mismatch",
-    "message": "ErpFinBudgetLine.orgId (en): view label \"Business Org\" vs xmeta displayName \"Organization\"",
-    "backlinks": [
-     {
-      "file": "module-finance/erp-fin-web/src/main/resources/_vfs/erp/fin/pages/ErpFinBudgetLine/ErpFinBudgetLine.view.xml",
-      "entity": "app.erp.fin.dao.entity.ErpFinBudgetLine",
-      "field": "orgId",
-      "surface": "grid"
-     },
-     {
-      "file": "module-finance/erp-fin-meta/src/main/resources/_vfs/erp/fin/model/ErpFinBudgetLine/ErpFinBudgetLine.xmeta",
-      "entity": "app.erp.fin.dao.entity.ErpFinBudgetLine",
-      "field": "orgId",
       "layer": "base"
      }
     ],
@@ -19031,26 +18413,6 @@
    },
    {
     "check": "MC-01",
-    "code": "label-mismatch",
-    "message": "ErpFinBudgetLine.subjectId (zh): view label \"科目ID\" vs xmeta displayName \"预算科目\"",
-    "backlinks": [
-     {
-      "file": "module-finance/erp-fin-web/src/main/resources/_vfs/erp/fin/pages/ErpFinBudgetLine/ErpFinBudgetLine.view.xml",
-      "entity": "app.erp.fin.dao.entity.ErpFinBudgetLine",
-      "field": "subjectId",
-      "surface": "form"
-     },
-     {
-      "file": "module-finance/erp-fin-meta/src/main/resources/_vfs/erp/fin/model/ErpFinBudgetLine/ErpFinBudgetLine.xmeta",
-      "entity": "app.erp.fin.dao.entity.ErpFinBudgetLine",
-      "field": "subjectId",
-      "layer": "base"
-     }
-    ],
-    "severity": "warn"
-   },
-   {
-    "check": "MC-01",
     "code": "label-substring-mismatch",
     "message": "ErpFinBudgetLine.departmentId (zh): view label \"部门\" vs xmeta displayName \"辅助-部门\" (substring containment)",
     "backlinks": [
@@ -19171,26 +18533,6 @@
    },
    {
     "check": "MC-01",
-    "code": "label-mismatch",
-    "message": "ErpFinBudgetLine.subjectId (zh): view label \"科目ID\" vs xmeta displayName \"预算科目\"",
-    "backlinks": [
-     {
-      "file": "module-finance/erp-fin-web/src/main/resources/_vfs/erp/fin/pages/ErpFinBudgetLine/ErpFinBudgetLine.view.xml",
-      "entity": "app.erp.fin.dao.entity.ErpFinBudgetLine",
-      "field": "subjectId",
-      "surface": "form"
-     },
-     {
-      "file": "module-finance/erp-fin-meta/src/main/resources/_vfs/erp/fin/model/ErpFinBudgetLine/ErpFinBudgetLine.xmeta",
-      "entity": "app.erp.fin.dao.entity.ErpFinBudgetLine",
-      "field": "subjectId",
-      "layer": "base"
-     }
-    ],
-    "severity": "warn"
-   },
-   {
-    "check": "MC-01",
     "code": "label-substring-mismatch",
     "message": "ErpFinBudgetLine.departmentId (zh): view label \"部门\" vs xmeta displayName \"辅助-部门\" (substring containment)",
     "backlinks": [
@@ -19308,26 +18650,6 @@
      }
     ],
     "severity": "info"
-   },
-   {
-    "check": "MC-01",
-    "code": "label-mismatch",
-    "message": "ErpFinBudgetLine.subjectId (zh): view label \"科目ID\" vs xmeta displayName \"预算科目\"",
-    "backlinks": [
-     {
-      "file": "module-finance/erp-fin-web/src/main/resources/_vfs/erp/fin/pages/ErpFinBudgetLine/ErpFinBudgetLine.view.xml",
-      "entity": "app.erp.fin.dao.entity.ErpFinBudgetLine",
-      "field": "subjectId",
-      "surface": "form"
-     },
-     {
-      "file": "module-finance/erp-fin-meta/src/main/resources/_vfs/erp/fin/model/ErpFinBudgetLine/ErpFinBudgetLine.xmeta",
-      "entity": "app.erp.fin.dao.entity.ErpFinBudgetLine",
-      "field": "subjectId",
-      "layer": "base"
-     }
-    ],
-    "severity": "warn"
    },
    {
     "check": "MC-01",
@@ -19572,26 +18894,6 @@
    {
     "check": "MC-01",
     "code": "label-mismatch",
-    "message": "ErpFinBudgetScenario.docStatus (en): view label \"Plan Status\" vs xmeta displayName \"Budget Status\"",
-    "backlinks": [
-     {
-      "file": "module-finance/erp-fin-web/src/main/resources/_vfs/erp/fin/pages/ErpFinBudgetScenario/ErpFinBudgetScenario.view.xml",
-      "entity": "app.erp.fin.dao.entity.ErpFinBudgetScenario",
-      "field": "docStatus",
-      "surface": "grid"
-     },
-     {
-      "file": "module-finance/erp-fin-meta/src/main/resources/_vfs/erp/fin/model/ErpFinBudgetScenario/ErpFinBudgetScenario.xmeta",
-      "entity": "app.erp.fin.dao.entity.ErpFinBudgetScenario",
-      "field": "docStatus",
-      "layer": "base"
-     }
-    ],
-    "severity": "warn"
-   },
-   {
-    "check": "MC-01",
-    "code": "label-mismatch",
     "message": "ErpFinBudgetScenario.approveStatus (en): view label \"Audit Status\" vs xmeta displayName \"Approve Status\"",
     "backlinks": [
      {
@@ -19764,46 +19066,6 @@
      }
     ],
     "severity": "error"
-   },
-   {
-    "check": "MC-01",
-    "code": "label-mismatch",
-    "message": "ErpFinEmployeeAdvance.orgId (zh): view label \"业务组织\" vs xmeta displayName \"核算组织\"",
-    "backlinks": [
-     {
-      "file": "module-finance/erp-fin-web/src/main/resources/_vfs/erp/fin/pages/ErpFinEmployeeAdvance/ErpFinEmployeeAdvance.view.xml",
-      "entity": "app.erp.fin.dao.entity.ErpFinEmployeeAdvance",
-      "field": "orgId",
-      "surface": "grid"
-     },
-     {
-      "file": "module-finance/erp-fin-meta/src/main/resources/_vfs/erp/fin/model/ErpFinEmployeeAdvance/ErpFinEmployeeAdvance.xmeta",
-      "entity": "app.erp.fin.dao.entity.ErpFinEmployeeAdvance",
-      "field": "orgId",
-      "layer": "base"
-     }
-    ],
-    "severity": "warn"
-   },
-   {
-    "check": "MC-01",
-    "code": "label-mismatch",
-    "message": "ErpFinEmployeeAdvance.orgId (en): view label \"Business Org\" vs xmeta displayName \"Organization\"",
-    "backlinks": [
-     {
-      "file": "module-finance/erp-fin-web/src/main/resources/_vfs/erp/fin/pages/ErpFinEmployeeAdvance/ErpFinEmployeeAdvance.view.xml",
-      "entity": "app.erp.fin.dao.entity.ErpFinEmployeeAdvance",
-      "field": "orgId",
-      "surface": "grid"
-     },
-     {
-      "file": "module-finance/erp-fin-meta/src/main/resources/_vfs/erp/fin/model/ErpFinEmployeeAdvance/ErpFinEmployeeAdvance.xmeta",
-      "entity": "app.erp.fin.dao.entity.ErpFinEmployeeAdvance",
-      "field": "orgId",
-      "layer": "base"
-     }
-    ],
-    "severity": "warn"
    },
    {
     "check": "MC-01",
@@ -20328,46 +19590,6 @@
    {
     "check": "MC-01",
     "code": "label-mismatch",
-    "message": "ErpFinExpenseClaim.orgId (zh): view label \"业务组织\" vs xmeta displayName \"核算组织\"",
-    "backlinks": [
-     {
-      "file": "module-finance/erp-fin-web/src/main/resources/_vfs/erp/fin/pages/ErpFinExpenseClaim/ErpFinExpenseClaim.view.xml",
-      "entity": "app.erp.fin.dao.entity.ErpFinExpenseClaim",
-      "field": "orgId",
-      "surface": "grid"
-     },
-     {
-      "file": "module-finance/erp-fin-meta/src/main/resources/_vfs/erp/fin/model/ErpFinExpenseClaim/ErpFinExpenseClaim.xmeta",
-      "entity": "app.erp.fin.dao.entity.ErpFinExpenseClaim",
-      "field": "orgId",
-      "layer": "base"
-     }
-    ],
-    "severity": "warn"
-   },
-   {
-    "check": "MC-01",
-    "code": "label-mismatch",
-    "message": "ErpFinExpenseClaim.orgId (en): view label \"Business Org\" vs xmeta displayName \"Organization\"",
-    "backlinks": [
-     {
-      "file": "module-finance/erp-fin-web/src/main/resources/_vfs/erp/fin/pages/ErpFinExpenseClaim/ErpFinExpenseClaim.view.xml",
-      "entity": "app.erp.fin.dao.entity.ErpFinExpenseClaim",
-      "field": "orgId",
-      "surface": "grid"
-     },
-     {
-      "file": "module-finance/erp-fin-meta/src/main/resources/_vfs/erp/fin/model/ErpFinExpenseClaim/ErpFinExpenseClaim.xmeta",
-      "entity": "app.erp.fin.dao.entity.ErpFinExpenseClaim",
-      "field": "orgId",
-      "layer": "base"
-     }
-    ],
-    "severity": "warn"
-   },
-   {
-    "check": "MC-01",
-    "code": "label-mismatch",
     "message": "ErpFinExpenseClaim.claimantId (en): view label \"Reimburser\" vs xmeta displayName \"Claimant\"",
     "backlinks": [
      {
@@ -20788,18 +20010,58 @@
    {
     "check": "MC-01",
     "code": "label-mismatch",
-    "message": "ErpFinExpenseClaimLine.subjectId (zh): view label \"科目ID\" vs xmeta displayName \"费用科目\"",
+    "message": "ErpFinExpenseClaimLine.amountWithoutTax (zh): view label \"金额(不含税)\" vs xmeta displayName \"不含税金额\"",
     "backlinks": [
      {
       "file": "module-finance/erp-fin-web/src/main/resources/_vfs/erp/fin/pages/ErpFinExpenseClaimLine/ErpFinExpenseClaimLine.view.xml",
       "entity": "app.erp.fin.dao.entity.ErpFinExpenseClaimLine",
-      "field": "subjectId",
+      "field": "amountWithoutTax",
       "surface": "form"
      },
      {
       "file": "module-finance/erp-fin-meta/src/main/resources/_vfs/erp/fin/model/ErpFinExpenseClaimLine/ErpFinExpenseClaimLine.xmeta",
       "entity": "app.erp.fin.dao.entity.ErpFinExpenseClaimLine",
-      "field": "subjectId",
+      "field": "amountWithoutTax",
+      "layer": "base"
+     }
+    ],
+    "severity": "warn"
+   },
+   {
+    "check": "MC-01",
+    "code": "label-substring-mismatch",
+    "message": "ErpFinExpenseClaimLine.taxRate (zh): view label \"税率(%)\" vs xmeta displayName \"税率\" (substring containment)",
+    "backlinks": [
+     {
+      "file": "module-finance/erp-fin-web/src/main/resources/_vfs/erp/fin/pages/ErpFinExpenseClaimLine/ErpFinExpenseClaimLine.view.xml",
+      "entity": "app.erp.fin.dao.entity.ErpFinExpenseClaimLine",
+      "field": "taxRate",
+      "surface": "form"
+     },
+     {
+      "file": "module-finance/erp-fin-meta/src/main/resources/_vfs/erp/fin/model/ErpFinExpenseClaimLine/ErpFinExpenseClaimLine.xmeta",
+      "entity": "app.erp.fin.dao.entity.ErpFinExpenseClaimLine",
+      "field": "taxRate",
+      "layer": "base"
+     }
+    ],
+    "severity": "info"
+   },
+   {
+    "check": "MC-01",
+    "code": "label-mismatch",
+    "message": "ErpFinExpenseClaimLine.amountWithTax (zh): view label \"金额(含税)\" vs xmeta displayName \"价税合计\"",
+    "backlinks": [
+     {
+      "file": "module-finance/erp-fin-web/src/main/resources/_vfs/erp/fin/pages/ErpFinExpenseClaimLine/ErpFinExpenseClaimLine.view.xml",
+      "entity": "app.erp.fin.dao.entity.ErpFinExpenseClaimLine",
+      "field": "amountWithTax",
+      "surface": "form"
+     },
+     {
+      "file": "module-finance/erp-fin-meta/src/main/resources/_vfs/erp/fin/model/ErpFinExpenseClaimLine/ErpFinExpenseClaimLine.xmeta",
+      "entity": "app.erp.fin.dao.entity.ErpFinExpenseClaimLine",
+      "field": "amountWithTax",
       "layer": "base"
      }
     ],
@@ -20868,106 +20130,6 @@
    {
     "check": "MC-01",
     "code": "label-mismatch",
-    "message": "ErpFinExpenseClaimLine.subjectId (zh): view label \"科目ID\" vs xmeta displayName \"费用科目\"",
-    "backlinks": [
-     {
-      "file": "module-finance/erp-fin-web/src/main/resources/_vfs/erp/fin/pages/ErpFinExpenseClaimLine/ErpFinExpenseClaimLine.view.xml",
-      "entity": "app.erp.fin.dao.entity.ErpFinExpenseClaimLine",
-      "field": "subjectId",
-      "surface": "form"
-     },
-     {
-      "file": "module-finance/erp-fin-meta/src/main/resources/_vfs/erp/fin/model/ErpFinExpenseClaimLine/ErpFinExpenseClaimLine.xmeta",
-      "entity": "app.erp.fin.dao.entity.ErpFinExpenseClaimLine",
-      "field": "subjectId",
-      "layer": "base"
-     }
-    ],
-    "severity": "warn"
-   },
-   {
-    "check": "MC-01",
-    "code": "label-mismatch",
-    "message": "ErpFinExpenseClaimLine.amountWithoutTax (zh): view label \"金额(不含税)\" vs xmeta displayName \"不含税金额\"",
-    "backlinks": [
-     {
-      "file": "module-finance/erp-fin-web/src/main/resources/_vfs/erp/fin/pages/ErpFinExpenseClaimLine/ErpFinExpenseClaimLine.view.xml",
-      "entity": "app.erp.fin.dao.entity.ErpFinExpenseClaimLine",
-      "field": "amountWithoutTax",
-      "surface": "form"
-     },
-     {
-      "file": "module-finance/erp-fin-meta/src/main/resources/_vfs/erp/fin/model/ErpFinExpenseClaimLine/ErpFinExpenseClaimLine.xmeta",
-      "entity": "app.erp.fin.dao.entity.ErpFinExpenseClaimLine",
-      "field": "amountWithoutTax",
-      "layer": "base"
-     }
-    ],
-    "severity": "warn"
-   },
-   {
-    "check": "MC-01",
-    "code": "label-substring-mismatch",
-    "message": "ErpFinExpenseClaimLine.taxRate (zh): view label \"税率(%)\" vs xmeta displayName \"税率\" (substring containment)",
-    "backlinks": [
-     {
-      "file": "module-finance/erp-fin-web/src/main/resources/_vfs/erp/fin/pages/ErpFinExpenseClaimLine/ErpFinExpenseClaimLine.view.xml",
-      "entity": "app.erp.fin.dao.entity.ErpFinExpenseClaimLine",
-      "field": "taxRate",
-      "surface": "form"
-     },
-     {
-      "file": "module-finance/erp-fin-meta/src/main/resources/_vfs/erp/fin/model/ErpFinExpenseClaimLine/ErpFinExpenseClaimLine.xmeta",
-      "entity": "app.erp.fin.dao.entity.ErpFinExpenseClaimLine",
-      "field": "taxRate",
-      "layer": "base"
-     }
-    ],
-    "severity": "info"
-   },
-   {
-    "check": "MC-01",
-    "code": "label-mismatch",
-    "message": "ErpFinExpenseClaimLine.amountWithTax (zh): view label \"金额(含税)\" vs xmeta displayName \"价税合计\"",
-    "backlinks": [
-     {
-      "file": "module-finance/erp-fin-web/src/main/resources/_vfs/erp/fin/pages/ErpFinExpenseClaimLine/ErpFinExpenseClaimLine.view.xml",
-      "entity": "app.erp.fin.dao.entity.ErpFinExpenseClaimLine",
-      "field": "amountWithTax",
-      "surface": "form"
-     },
-     {
-      "file": "module-finance/erp-fin-meta/src/main/resources/_vfs/erp/fin/model/ErpFinExpenseClaimLine/ErpFinExpenseClaimLine.xmeta",
-      "entity": "app.erp.fin.dao.entity.ErpFinExpenseClaimLine",
-      "field": "amountWithTax",
-      "layer": "base"
-     }
-    ],
-    "severity": "warn"
-   },
-   {
-    "check": "MC-01",
-    "code": "label-mismatch",
-    "message": "ErpFinExpenseClaimLine.subjectId (zh): view label \"科目ID\" vs xmeta displayName \"费用科目\"",
-    "backlinks": [
-     {
-      "file": "module-finance/erp-fin-web/src/main/resources/_vfs/erp/fin/pages/ErpFinExpenseClaimLine/ErpFinExpenseClaimLine.view.xml",
-      "entity": "app.erp.fin.dao.entity.ErpFinExpenseClaimLine",
-      "field": "subjectId",
-      "surface": "form"
-     },
-     {
-      "file": "module-finance/erp-fin-meta/src/main/resources/_vfs/erp/fin/model/ErpFinExpenseClaimLine/ErpFinExpenseClaimLine.xmeta",
-      "entity": "app.erp.fin.dao.entity.ErpFinExpenseClaimLine",
-      "field": "subjectId",
-      "layer": "base"
-     }
-    ],
-    "severity": "warn"
-   },
-   {
-    "check": "MC-01",
-    "code": "label-mismatch",
     "message": "ErpFinExpenseClaimLine.amountWithoutTax (zh): view label \"金额(不含税)\" vs xmeta displayName \"不含税金额\"",
     "backlinks": [
      {
@@ -21040,46 +20202,6 @@
       "file": "module-finance/erp-fin-meta/src/main/resources/_vfs/erp/fin/model/ErpFinExpenseClaimLine/ErpFinExpenseClaimLine.xmeta",
       "entity": "app.erp.fin.dao.entity.ErpFinExpenseClaimLine",
       "field": "amountWithTax",
-      "layer": "base"
-     }
-    ],
-    "severity": "warn"
-   },
-   {
-    "check": "MC-01",
-    "code": "label-mismatch",
-    "message": "ErpFinFundAccount.orgId (zh): view label \"业务组织\" vs xmeta displayName \"所属组织\"",
-    "backlinks": [
-     {
-      "file": "module-finance/erp-fin-web/src/main/resources/_vfs/erp/fin/pages/ErpFinFundAccount/ErpFinFundAccount.view.xml",
-      "entity": "app.erp.fin.dao.entity.ErpFinFundAccount",
-      "field": "orgId",
-      "surface": "grid"
-     },
-     {
-      "file": "module-finance/erp-fin-meta/src/main/resources/_vfs/erp/fin/model/ErpFinFundAccount/ErpFinFundAccount.xmeta",
-      "entity": "app.erp.fin.dao.entity.ErpFinFundAccount",
-      "field": "orgId",
-      "layer": "base"
-     }
-    ],
-    "severity": "warn"
-   },
-   {
-    "check": "MC-01",
-    "code": "label-mismatch",
-    "message": "ErpFinFundAccount.orgId (en): view label \"Business Org\" vs xmeta displayName \"Organization\"",
-    "backlinks": [
-     {
-      "file": "module-finance/erp-fin-web/src/main/resources/_vfs/erp/fin/pages/ErpFinFundAccount/ErpFinFundAccount.view.xml",
-      "entity": "app.erp.fin.dao.entity.ErpFinFundAccount",
-      "field": "orgId",
-      "surface": "grid"
-     },
-     {
-      "file": "module-finance/erp-fin-meta/src/main/resources/_vfs/erp/fin/model/ErpFinFundAccount/ErpFinFundAccount.xmeta",
-      "entity": "app.erp.fin.dao.entity.ErpFinFundAccount",
-      "field": "orgId",
       "layer": "base"
      }
     ],
@@ -21707,46 +20829,6 @@
    },
    {
     "check": "MC-01",
-    "code": "label-mismatch",
-    "message": "ErpFinNotesPayable.orgId (zh): view label \"业务组织\" vs xmeta displayName \"核算组织\"",
-    "backlinks": [
-     {
-      "file": "module-finance/erp-fin-web/src/main/resources/_vfs/erp/fin/pages/ErpFinNotesPayable/ErpFinNotesPayable.view.xml",
-      "entity": "app.erp.fin.dao.entity.ErpFinNotesPayable",
-      "field": "orgId",
-      "surface": "grid"
-     },
-     {
-      "file": "module-finance/erp-fin-meta/src/main/resources/_vfs/erp/fin/model/ErpFinNotesPayable/ErpFinNotesPayable.xmeta",
-      "entity": "app.erp.fin.dao.entity.ErpFinNotesPayable",
-      "field": "orgId",
-      "layer": "base"
-     }
-    ],
-    "severity": "warn"
-   },
-   {
-    "check": "MC-01",
-    "code": "label-mismatch",
-    "message": "ErpFinNotesPayable.orgId (en): view label \"Business Org\" vs xmeta displayName \"Organization\"",
-    "backlinks": [
-     {
-      "file": "module-finance/erp-fin-web/src/main/resources/_vfs/erp/fin/pages/ErpFinNotesPayable/ErpFinNotesPayable.view.xml",
-      "entity": "app.erp.fin.dao.entity.ErpFinNotesPayable",
-      "field": "orgId",
-      "surface": "grid"
-     },
-     {
-      "file": "module-finance/erp-fin-meta/src/main/resources/_vfs/erp/fin/model/ErpFinNotesPayable/ErpFinNotesPayable.xmeta",
-      "entity": "app.erp.fin.dao.entity.ErpFinNotesPayable",
-      "field": "orgId",
-      "layer": "base"
-     }
-    ],
-    "severity": "warn"
-   },
-   {
-    "check": "MC-01",
     "code": "label-substring-mismatch",
     "message": "ErpFinNotesPayable.partnerId (zh): view label \"收款方\" vs xmeta displayName \"收款方往来\" (substring containment)",
     "backlinks": [
@@ -21807,46 +20889,6 @@
    },
    {
     "check": "MC-01",
-    "code": "label-mismatch",
-    "message": "ErpFinNotesReceivable.orgId (zh): view label \"业务组织\" vs xmeta displayName \"核算组织\"",
-    "backlinks": [
-     {
-      "file": "module-finance/erp-fin-web/src/main/resources/_vfs/erp/fin/pages/ErpFinNotesReceivable/ErpFinNotesReceivable.view.xml",
-      "entity": "app.erp.fin.dao.entity.ErpFinNotesReceivable",
-      "field": "orgId",
-      "surface": "grid"
-     },
-     {
-      "file": "module-finance/erp-fin-meta/src/main/resources/_vfs/erp/fin/model/ErpFinNotesReceivable/ErpFinNotesReceivable.xmeta",
-      "entity": "app.erp.fin.dao.entity.ErpFinNotesReceivable",
-      "field": "orgId",
-      "layer": "base"
-     }
-    ],
-    "severity": "warn"
-   },
-   {
-    "check": "MC-01",
-    "code": "label-mismatch",
-    "message": "ErpFinNotesReceivable.orgId (en): view label \"Business Org\" vs xmeta displayName \"Organization\"",
-    "backlinks": [
-     {
-      "file": "module-finance/erp-fin-web/src/main/resources/_vfs/erp/fin/pages/ErpFinNotesReceivable/ErpFinNotesReceivable.view.xml",
-      "entity": "app.erp.fin.dao.entity.ErpFinNotesReceivable",
-      "field": "orgId",
-      "surface": "grid"
-     },
-     {
-      "file": "module-finance/erp-fin-meta/src/main/resources/_vfs/erp/fin/model/ErpFinNotesReceivable/ErpFinNotesReceivable.xmeta",
-      "entity": "app.erp.fin.dao.entity.ErpFinNotesReceivable",
-      "field": "orgId",
-      "layer": "base"
-     }
-    ],
-    "severity": "warn"
-   },
-   {
-    "check": "MC-01",
     "code": "label-substring-mismatch",
     "message": "ErpFinNotesReceivable.partnerId (zh): view label \"出票客户\" vs xmeta displayName \"出票客户往来\" (substring containment)",
     "backlinks": [
@@ -21880,46 +20922,6 @@
       "file": "module-finance/erp-fin-meta/src/main/resources/_vfs/erp/fin/model/ErpFinNotesReceivable/ErpFinNotesReceivable.xmeta",
       "entity": "app.erp.fin.dao.entity.ErpFinNotesReceivable",
       "field": "partnerId",
-      "layer": "base"
-     }
-    ],
-    "severity": "warn"
-   },
-   {
-    "check": "MC-01",
-    "code": "label-mismatch",
-    "message": "ErpFinPostingException.orgId (zh): view label \"业务组织\" vs xmeta displayName \"核算组织\"",
-    "backlinks": [
-     {
-      "file": "module-finance/erp-fin-web/src/main/resources/_vfs/erp/fin/pages/ErpFinPostingException/ErpFinPostingException.view.xml",
-      "entity": "app.erp.fin.dao.entity.ErpFinPostingException",
-      "field": "orgId",
-      "surface": "grid"
-     },
-     {
-      "file": "module-finance/erp-fin-meta/src/main/resources/_vfs/erp/fin/model/ErpFinPostingException/ErpFinPostingException.xmeta",
-      "entity": "app.erp.fin.dao.entity.ErpFinPostingException",
-      "field": "orgId",
-      "layer": "base"
-     }
-    ],
-    "severity": "warn"
-   },
-   {
-    "check": "MC-01",
-    "code": "label-mismatch",
-    "message": "ErpFinPostingException.orgId (en): view label \"Business Org\" vs xmeta displayName \"Organization\"",
-    "backlinks": [
-     {
-      "file": "module-finance/erp-fin-web/src/main/resources/_vfs/erp/fin/pages/ErpFinPostingException/ErpFinPostingException.view.xml",
-      "entity": "app.erp.fin.dao.entity.ErpFinPostingException",
-      "field": "orgId",
-      "surface": "grid"
-     },
-     {
-      "file": "module-finance/erp-fin-meta/src/main/resources/_vfs/erp/fin/model/ErpFinPostingException/ErpFinPostingException.xmeta",
-      "entity": "app.erp.fin.dao.entity.ErpFinPostingException",
-      "field": "orgId",
       "layer": "base"
      }
     ],
@@ -22041,8 +21043,8 @@
    },
    {
     "check": "MC-01",
-    "code": "label-mismatch",
-    "message": "ErpFinReconciliationLine.paymentItemId (zh): view label \"付款明细ID\" vs xmeta displayName \"付款/收款项(invoice or payment item)\"",
+    "code": "label-substring-mismatch",
+    "message": "ErpFinReconciliationLine.paymentItemId (zh): view label \"付款/收款项\" vs xmeta displayName \"付款/收款项(invoice or payment item)\" (substring containment)",
     "backlinks": [
      {
       "file": "module-finance/erp-fin-web/src/main/resources/_vfs/erp/fin/pages/ErpFinReconciliationLine/ErpFinReconciliationLine.view.xml",
@@ -22057,27 +21059,7 @@
       "layer": "base"
      }
     ],
-    "severity": "warn"
-   },
-   {
-    "check": "MC-01",
-    "code": "label-mismatch",
-    "message": "ErpFinReconciliationLine.invoiceItemId (zh): view label \"发票明细ID\" vs xmeta displayName \"被核销发票项\"",
-    "backlinks": [
-     {
-      "file": "module-finance/erp-fin-web/src/main/resources/_vfs/erp/fin/pages/ErpFinReconciliationLine/ErpFinReconciliationLine.view.xml",
-      "entity": "app.erp.fin.dao.entity.ErpFinReconciliationLine",
-      "field": "invoiceItemId",
-      "surface": "form"
-     },
-     {
-      "file": "module-finance/erp-fin-meta/src/main/resources/_vfs/erp/fin/model/ErpFinReconciliationLine/ErpFinReconciliationLine.xmeta",
-      "entity": "app.erp.fin.dao.entity.ErpFinReconciliationLine",
-      "field": "invoiceItemId",
-      "layer": "base"
-     }
-    ],
-    "severity": "warn"
+    "severity": "info"
    },
    {
     "check": "MC-01",
@@ -22101,8 +21083,8 @@
    },
    {
     "check": "MC-01",
-    "code": "label-mismatch",
-    "message": "ErpFinReconciliationLine.paymentItemId (zh): view label \"付款明细ID\" vs xmeta displayName \"付款/收款项(invoice or payment item)\"",
+    "code": "label-substring-mismatch",
+    "message": "ErpFinReconciliationLine.paymentItemId (zh): view label \"付款/收款项\" vs xmeta displayName \"付款/收款项(invoice or payment item)\" (substring containment)",
     "backlinks": [
      {
       "file": "module-finance/erp-fin-web/src/main/resources/_vfs/erp/fin/pages/ErpFinReconciliationLine/ErpFinReconciliationLine.view.xml",
@@ -22117,27 +21099,7 @@
       "layer": "base"
      }
     ],
-    "severity": "warn"
-   },
-   {
-    "check": "MC-01",
-    "code": "label-mismatch",
-    "message": "ErpFinReconciliationLine.invoiceItemId (zh): view label \"发票明细ID\" vs xmeta displayName \"被核销发票项\"",
-    "backlinks": [
-     {
-      "file": "module-finance/erp-fin-web/src/main/resources/_vfs/erp/fin/pages/ErpFinReconciliationLine/ErpFinReconciliationLine.view.xml",
-      "entity": "app.erp.fin.dao.entity.ErpFinReconciliationLine",
-      "field": "invoiceItemId",
-      "surface": "form"
-     },
-     {
-      "file": "module-finance/erp-fin-meta/src/main/resources/_vfs/erp/fin/model/ErpFinReconciliationLine/ErpFinReconciliationLine.xmeta",
-      "entity": "app.erp.fin.dao.entity.ErpFinReconciliationLine",
-      "field": "invoiceItemId",
-      "layer": "base"
-     }
-    ],
-    "severity": "warn"
+    "severity": "info"
    },
    {
     "check": "MC-01",
@@ -22161,8 +21123,8 @@
    },
    {
     "check": "MC-01",
-    "code": "label-mismatch",
-    "message": "ErpFinReconciliationLine.paymentItemId (zh): view label \"付款明细ID\" vs xmeta displayName \"付款/收款项(invoice or payment item)\"",
+    "code": "label-substring-mismatch",
+    "message": "ErpFinReconciliationLine.paymentItemId (zh): view label \"付款/收款项\" vs xmeta displayName \"付款/收款项(invoice or payment item)\" (substring containment)",
     "backlinks": [
      {
       "file": "module-finance/erp-fin-web/src/main/resources/_vfs/erp/fin/pages/ErpFinReconciliationLine/ErpFinReconciliationLine.view.xml",
@@ -22177,27 +21139,7 @@
       "layer": "base"
      }
     ],
-    "severity": "warn"
-   },
-   {
-    "check": "MC-01",
-    "code": "label-mismatch",
-    "message": "ErpFinReconciliationLine.invoiceItemId (zh): view label \"发票明细ID\" vs xmeta displayName \"被核销发票项\"",
-    "backlinks": [
-     {
-      "file": "module-finance/erp-fin-web/src/main/resources/_vfs/erp/fin/pages/ErpFinReconciliationLine/ErpFinReconciliationLine.view.xml",
-      "entity": "app.erp.fin.dao.entity.ErpFinReconciliationLine",
-      "field": "invoiceItemId",
-      "surface": "form"
-     },
-     {
-      "file": "module-finance/erp-fin-meta/src/main/resources/_vfs/erp/fin/model/ErpFinReconciliationLine/ErpFinReconciliationLine.xmeta",
-      "entity": "app.erp.fin.dao.entity.ErpFinReconciliationLine",
-      "field": "invoiceItemId",
-      "layer": "base"
-     }
-    ],
-    "severity": "warn"
+    "severity": "info"
    },
    {
     "check": "MC-01",
@@ -22221,8 +21163,8 @@
    },
    {
     "check": "MC-01",
-    "code": "label-mismatch",
-    "message": "ErpFinReconciliationLine.paymentItemId (zh): view label \"付款明细ID\" vs xmeta displayName \"付款/收款项(invoice or payment item)\"",
+    "code": "label-substring-mismatch",
+    "message": "ErpFinReconciliationLine.paymentItemId (zh): view label \"付款/收款项\" vs xmeta displayName \"付款/收款项(invoice or payment item)\" (substring containment)",
     "backlinks": [
      {
       "file": "module-finance/erp-fin-web/src/main/resources/_vfs/erp/fin/pages/ErpFinReconciliationLine/ErpFinReconciliationLine.view.xml",
@@ -22237,67 +21179,7 @@
       "layer": "base"
      }
     ],
-    "severity": "warn"
-   },
-   {
-    "check": "MC-01",
-    "code": "label-mismatch",
-    "message": "ErpFinReconciliationLine.invoiceItemId (zh): view label \"发票明细ID\" vs xmeta displayName \"被核销发票项\"",
-    "backlinks": [
-     {
-      "file": "module-finance/erp-fin-web/src/main/resources/_vfs/erp/fin/pages/ErpFinReconciliationLine/ErpFinReconciliationLine.view.xml",
-      "entity": "app.erp.fin.dao.entity.ErpFinReconciliationLine",
-      "field": "invoiceItemId",
-      "surface": "form"
-     },
-     {
-      "file": "module-finance/erp-fin-meta/src/main/resources/_vfs/erp/fin/model/ErpFinReconciliationLine/ErpFinReconciliationLine.xmeta",
-      "entity": "app.erp.fin.dao.entity.ErpFinReconciliationLine",
-      "field": "invoiceItemId",
-      "layer": "base"
-     }
-    ],
-    "severity": "warn"
-   },
-   {
-    "check": "MC-01",
-    "code": "label-mismatch",
-    "message": "ErpFinVoucher.orgId (zh): view label \"业务组织\" vs xmeta displayName \"核算组织\"",
-    "backlinks": [
-     {
-      "file": "module-finance/erp-fin-web/src/main/resources/_vfs/erp/fin/pages/ErpFinVoucher/ErpFinVoucher.view.xml",
-      "entity": "app.erp.fin.dao.entity.ErpFinVoucher",
-      "field": "orgId",
-      "surface": "grid"
-     },
-     {
-      "file": "module-finance/erp-fin-meta/src/main/resources/_vfs/erp/fin/model/ErpFinVoucher/ErpFinVoucher.xmeta",
-      "entity": "app.erp.fin.dao.entity.ErpFinVoucher",
-      "field": "orgId",
-      "layer": "base"
-     }
-    ],
-    "severity": "warn"
-   },
-   {
-    "check": "MC-01",
-    "code": "label-mismatch",
-    "message": "ErpFinVoucher.orgId (en): view label \"Business Org\" vs xmeta displayName \"Organization\"",
-    "backlinks": [
-     {
-      "file": "module-finance/erp-fin-web/src/main/resources/_vfs/erp/fin/pages/ErpFinVoucher/ErpFinVoucher.view.xml",
-      "entity": "app.erp.fin.dao.entity.ErpFinVoucher",
-      "field": "orgId",
-      "surface": "grid"
-     },
-     {
-      "file": "module-finance/erp-fin-meta/src/main/resources/_vfs/erp/fin/model/ErpFinVoucher/ErpFinVoucher.xmeta",
-      "entity": "app.erp.fin.dao.entity.ErpFinVoucher",
-      "field": "orgId",
-      "layer": "base"
-     }
-    ],
-    "severity": "warn"
+    "severity": "info"
    },
    {
     "check": "MC-01",
@@ -22522,46 +21404,6 @@
      }
     ],
     "severity": "info"
-   },
-   {
-    "check": "MC-01",
-    "code": "label-mismatch",
-    "message": "ErpFinVoucherLine.orgId (zh): view label \"业务组织\" vs xmeta displayName \"核算组织\"",
-    "backlinks": [
-     {
-      "file": "module-finance/erp-fin-web/src/main/resources/_vfs/erp/fin/pages/ErpFinVoucherLine/ErpFinVoucherLine.view.xml",
-      "entity": "app.erp.fin.dao.entity.ErpFinVoucherLine",
-      "field": "orgId",
-      "surface": "grid"
-     },
-     {
-      "file": "module-finance/erp-fin-meta/src/main/resources/_vfs/erp/fin/model/ErpFinVoucherLine/ErpFinVoucherLine.xmeta",
-      "entity": "app.erp.fin.dao.entity.ErpFinVoucherLine",
-      "field": "orgId",
-      "layer": "base"
-     }
-    ],
-    "severity": "warn"
-   },
-   {
-    "check": "MC-01",
-    "code": "label-mismatch",
-    "message": "ErpFinVoucherLine.orgId (en): view label \"Business Org\" vs xmeta displayName \"Organization\"",
-    "backlinks": [
-     {
-      "file": "module-finance/erp-fin-web/src/main/resources/_vfs/erp/fin/pages/ErpFinVoucherLine/ErpFinVoucherLine.view.xml",
-      "entity": "app.erp.fin.dao.entity.ErpFinVoucherLine",
-      "field": "orgId",
-      "surface": "grid"
-     },
-     {
-      "file": "module-finance/erp-fin-meta/src/main/resources/_vfs/erp/fin/model/ErpFinVoucherLine/ErpFinVoucherLine.xmeta",
-      "entity": "app.erp.fin.dao.entity.ErpFinVoucherLine",
-      "field": "orgId",
-      "layer": "base"
-     }
-    ],
-    "severity": "warn"
    },
    {
     "check": "MC-01",
@@ -22893,46 +21735,6 @@
    },
    {
     "check": "MC-01",
-    "code": "label-substring-mismatch",
-    "message": "ErpHrCompetency.parentId (zh): view label \"上级\" vs xmeta displayName \"上级胜任力\" (substring containment)",
-    "backlinks": [
-     {
-      "file": "module-hr/erp-hr-web/src/main/resources/_vfs/erp/hr/pages/ErpHrCompetency/ErpHrCompetency.view.xml",
-      "entity": "app.erp.hr.dao.entity.ErpHrCompetency",
-      "field": "parentId",
-      "surface": "grid"
-     },
-     {
-      "file": "module-hr/erp-hr-meta/src/main/resources/_vfs/erp/hr/model/ErpHrCompetency/ErpHrCompetency.xmeta",
-      "entity": "app.erp.hr.dao.entity.ErpHrCompetency",
-      "field": "parentId",
-      "layer": "base"
-     }
-    ],
-    "severity": "info"
-   },
-   {
-    "check": "MC-01",
-    "code": "label-mismatch",
-    "message": "ErpHrCompetency.parentId (en): view label \"Superior\" vs xmeta displayName \"Parent Competency\"",
-    "backlinks": [
-     {
-      "file": "module-hr/erp-hr-web/src/main/resources/_vfs/erp/hr/pages/ErpHrCompetency/ErpHrCompetency.view.xml",
-      "entity": "app.erp.hr.dao.entity.ErpHrCompetency",
-      "field": "parentId",
-      "surface": "grid"
-     },
-     {
-      "file": "module-hr/erp-hr-meta/src/main/resources/_vfs/erp/hr/model/ErpHrCompetency/ErpHrCompetency.xmeta",
-      "entity": "app.erp.hr.dao.entity.ErpHrCompetency",
-      "field": "parentId",
-      "layer": "base"
-     }
-    ],
-    "severity": "warn"
-   },
-   {
-    "check": "MC-01",
     "code": "label-mismatch",
     "message": "ErpHrCompetency.orgId (en): view label \"Business Org\" vs xmeta displayName \"Organization\"",
     "backlinks": [
@@ -23013,26 +21815,6 @@
    },
    {
     "check": "MC-01",
-    "code": "label-substring-mismatch",
-    "message": "ErpHrCompetency.parentId (zh): view label \"上级\" vs xmeta displayName \"上级胜任力\" (substring containment)",
-    "backlinks": [
-     {
-      "file": "module-hr/erp-hr-web/src/main/resources/_vfs/erp/hr/pages/ErpHrCompetency/ErpHrCompetency.view.xml",
-      "entity": "app.erp.hr.dao.entity.ErpHrCompetency",
-      "field": "parentId",
-      "surface": "form"
-     },
-     {
-      "file": "module-hr/erp-hr-meta/src/main/resources/_vfs/erp/hr/model/ErpHrCompetency/ErpHrCompetency.xmeta",
-      "entity": "app.erp.hr.dao.entity.ErpHrCompetency",
-      "field": "parentId",
-      "layer": "base"
-     }
-    ],
-    "severity": "info"
-   },
-   {
-    "check": "MC-01",
     "code": "label-mismatch",
     "message": "ErpHrCompetency.category (zh): view label \"类别\" vs xmeta displayName \"分类\"",
     "backlinks": [
@@ -23093,26 +21875,6 @@
    },
    {
     "check": "MC-01",
-    "code": "label-substring-mismatch",
-    "message": "ErpHrCompetency.parentId (zh): view label \"上级\" vs xmeta displayName \"上级胜任力\" (substring containment)",
-    "backlinks": [
-     {
-      "file": "module-hr/erp-hr-web/src/main/resources/_vfs/erp/hr/pages/ErpHrCompetency/ErpHrCompetency.view.xml",
-      "entity": "app.erp.hr.dao.entity.ErpHrCompetency",
-      "field": "parentId",
-      "surface": "form"
-     },
-     {
-      "file": "module-hr/erp-hr-meta/src/main/resources/_vfs/erp/hr/model/ErpHrCompetency/ErpHrCompetency.xmeta",
-      "entity": "app.erp.hr.dao.entity.ErpHrCompetency",
-      "field": "parentId",
-      "layer": "base"
-     }
-    ],
-    "severity": "info"
-   },
-   {
-    "check": "MC-01",
     "code": "label-mismatch",
     "message": "ErpHrCompetency.category (zh): view label \"类别\" vs xmeta displayName \"分类\"",
     "backlinks": [
@@ -23170,26 +21932,6 @@
      }
     ],
     "severity": "warn"
-   },
-   {
-    "check": "MC-01",
-    "code": "label-substring-mismatch",
-    "message": "ErpHrCompetency.parentId (zh): view label \"上级\" vs xmeta displayName \"上级胜任力\" (substring containment)",
-    "backlinks": [
-     {
-      "file": "module-hr/erp-hr-web/src/main/resources/_vfs/erp/hr/pages/ErpHrCompetency/ErpHrCompetency.view.xml",
-      "entity": "app.erp.hr.dao.entity.ErpHrCompetency",
-      "field": "parentId",
-      "surface": "form"
-     },
-     {
-      "file": "module-hr/erp-hr-meta/src/main/resources/_vfs/erp/hr/model/ErpHrCompetency/ErpHrCompetency.xmeta",
-      "entity": "app.erp.hr.dao.entity.ErpHrCompetency",
-      "field": "parentId",
-      "layer": "base"
-     }
-    ],
-    "severity": "info"
    },
    {
     "check": "MC-01",
@@ -25832,26 +24574,6 @@
    {
     "check": "MC-01",
     "code": "label-mismatch",
-    "message": "ErpInvPickingOrderLine.quantity (zh): view label \"需求数量\" vs xmeta displayName \"应拣数量\"",
-    "backlinks": [
-     {
-      "file": "module-inventory/erp-inv-web/src/main/resources/_vfs/erp/inv/pages/ErpInvPickingOrderLine/ErpInvPickingOrderLine.view.xml",
-      "entity": "app.erp.inv.dao.entity.ErpInvPickingOrderLine",
-      "field": "quantity",
-      "surface": "form"
-     },
-     {
-      "file": "module-inventory/erp-inv-meta/src/main/resources/_vfs/erp/inv/model/ErpInvPickingOrderLine/ErpInvPickingOrderLine.xmeta",
-      "entity": "app.erp.inv.dao.entity.ErpInvPickingOrderLine",
-      "field": "quantity",
-      "layer": "base"
-     }
-    ],
-    "severity": "warn"
-   },
-   {
-    "check": "MC-01",
-    "code": "label-mismatch",
     "message": "ErpInvPickingOrderLine.sourceLocationId (zh): view label \"源库位\" vs xmeta displayName \"拣货库位\"",
     "backlinks": [
      {
@@ -25872,26 +24594,6 @@
    {
     "check": "MC-01",
     "code": "label-mismatch",
-    "message": "ErpInvPickingOrderLine.quantity (zh): view label \"需求数量\" vs xmeta displayName \"应拣数量\"",
-    "backlinks": [
-     {
-      "file": "module-inventory/erp-inv-web/src/main/resources/_vfs/erp/inv/pages/ErpInvPickingOrderLine/ErpInvPickingOrderLine.view.xml",
-      "entity": "app.erp.inv.dao.entity.ErpInvPickingOrderLine",
-      "field": "quantity",
-      "surface": "form"
-     },
-     {
-      "file": "module-inventory/erp-inv-meta/src/main/resources/_vfs/erp/inv/model/ErpInvPickingOrderLine/ErpInvPickingOrderLine.xmeta",
-      "entity": "app.erp.inv.dao.entity.ErpInvPickingOrderLine",
-      "field": "quantity",
-      "layer": "base"
-     }
-    ],
-    "severity": "warn"
-   },
-   {
-    "check": "MC-01",
-    "code": "label-mismatch",
     "message": "ErpInvPickingOrderLine.sourceLocationId (zh): view label \"源库位\" vs xmeta displayName \"拣货库位\"",
     "backlinks": [
      {
@@ -25904,26 +24606,6 @@
       "file": "module-inventory/erp-inv-meta/src/main/resources/_vfs/erp/inv/model/ErpInvPickingOrderLine/ErpInvPickingOrderLine.xmeta",
       "entity": "app.erp.inv.dao.entity.ErpInvPickingOrderLine",
       "field": "sourceLocationId",
-      "layer": "base"
-     }
-    ],
-    "severity": "warn"
-   },
-   {
-    "check": "MC-01",
-    "code": "label-mismatch",
-    "message": "ErpInvPickingOrderLine.quantity (zh): view label \"需求数量\" vs xmeta displayName \"应拣数量\"",
-    "backlinks": [
-     {
-      "file": "module-inventory/erp-inv-web/src/main/resources/_vfs/erp/inv/pages/ErpInvPickingOrderLine/ErpInvPickingOrderLine.view.xml",
-      "entity": "app.erp.inv.dao.entity.ErpInvPickingOrderLine",
-      "field": "quantity",
-      "surface": "form"
-     },
-     {
-      "file": "module-inventory/erp-inv-meta/src/main/resources/_vfs/erp/inv/model/ErpInvPickingOrderLine/ErpInvPickingOrderLine.xmeta",
-      "entity": "app.erp.inv.dao.entity.ErpInvPickingOrderLine",
-      "field": "quantity",
       "layer": "base"
      }
     ],
@@ -26412,7 +25094,7 @@
    {
     "check": "MC-01",
     "code": "label-mismatch",
-    "message": "ErpLogCarrierConfig.apiSecret (zh): view label \"API Secret\" vs xmeta displayName \"API密钥\"",
+    "message": "ErpLogCarrierConfig.apiSecret (zh): view label \"API Secret\" vs xmeta displayName \"API密钥(Secret)\"",
     "backlinks": [
      {
       "file": "module-logistics/erp-log-web/src/main/resources/_vfs/erp/log/pages/ErpLogCarrierConfig/ErpLogCarrierConfig.view.xml",
@@ -28616,18 +27298,98 @@
    {
     "check": "MC-01",
     "code": "label-mismatch",
-    "message": "ErpMfgBatchGenealogy.jobCardId (zh): view label \"报工单\" vs xmeta displayName \"作业卡\"",
+    "message": "ErpMfgBatchGenealogy.inputLotId (zh): view label \"投入批次\" vs xmeta displayName \"输入批次\"",
     "backlinks": [
      {
       "file": "module-manufacturing/erp-mfg-web/src/main/resources/_vfs/erp/mfg/pages/ErpMfgBatchGenealogy/ErpMfgBatchGenealogy.view.xml",
       "entity": "app.erp.mfg.dao.entity.ErpMfgBatchGenealogy",
-      "field": "jobCardId",
+      "field": "inputLotId",
       "surface": "form"
      },
      {
       "file": "module-manufacturing/erp-mfg-meta/src/main/resources/_vfs/erp/mfg/model/ErpMfgBatchGenealogy/ErpMfgBatchGenealogy.xmeta",
       "entity": "app.erp.mfg.dao.entity.ErpMfgBatchGenealogy",
-      "field": "jobCardId",
+      "field": "inputLotId",
+      "layer": "base"
+     }
+    ],
+    "severity": "warn"
+   },
+   {
+    "check": "MC-01",
+    "code": "label-mismatch",
+    "message": "ErpMfgBatchGenealogy.inputMaterialId (zh): view label \"投入物料\" vs xmeta displayName \"输入物料\"",
+    "backlinks": [
+     {
+      "file": "module-manufacturing/erp-mfg-web/src/main/resources/_vfs/erp/mfg/pages/ErpMfgBatchGenealogy/ErpMfgBatchGenealogy.view.xml",
+      "entity": "app.erp.mfg.dao.entity.ErpMfgBatchGenealogy",
+      "field": "inputMaterialId",
+      "surface": "form"
+     },
+     {
+      "file": "module-manufacturing/erp-mfg-meta/src/main/resources/_vfs/erp/mfg/model/ErpMfgBatchGenealogy/ErpMfgBatchGenealogy.xmeta",
+      "entity": "app.erp.mfg.dao.entity.ErpMfgBatchGenealogy",
+      "field": "inputMaterialId",
+      "layer": "base"
+     }
+    ],
+    "severity": "warn"
+   },
+   {
+    "check": "MC-01",
+    "code": "label-mismatch",
+    "message": "ErpMfgBatchGenealogy.inputUoMId (zh): view label \"投入单位\" vs xmeta displayName \"投入计量单位\"",
+    "backlinks": [
+     {
+      "file": "module-manufacturing/erp-mfg-web/src/main/resources/_vfs/erp/mfg/pages/ErpMfgBatchGenealogy/ErpMfgBatchGenealogy.view.xml",
+      "entity": "app.erp.mfg.dao.entity.ErpMfgBatchGenealogy",
+      "field": "inputUoMId",
+      "surface": "form"
+     },
+     {
+      "file": "module-manufacturing/erp-mfg-meta/src/main/resources/_vfs/erp/mfg/model/ErpMfgBatchGenealogy/ErpMfgBatchGenealogy.xmeta",
+      "entity": "app.erp.mfg.dao.entity.ErpMfgBatchGenealogy",
+      "field": "inputUoMId",
+      "layer": "base"
+     }
+    ],
+    "severity": "warn"
+   },
+   {
+    "check": "MC-01",
+    "code": "label-mismatch",
+    "message": "ErpMfgBatchGenealogy.outputUoMId (zh): view label \"产出单位\" vs xmeta displayName \"产出计量单位\"",
+    "backlinks": [
+     {
+      "file": "module-manufacturing/erp-mfg-web/src/main/resources/_vfs/erp/mfg/pages/ErpMfgBatchGenealogy/ErpMfgBatchGenealogy.view.xml",
+      "entity": "app.erp.mfg.dao.entity.ErpMfgBatchGenealogy",
+      "field": "outputUoMId",
+      "surface": "form"
+     },
+     {
+      "file": "module-manufacturing/erp-mfg-meta/src/main/resources/_vfs/erp/mfg/model/ErpMfgBatchGenealogy/ErpMfgBatchGenealogy.xmeta",
+      "entity": "app.erp.mfg.dao.entity.ErpMfgBatchGenealogy",
+      "field": "outputUoMId",
+      "layer": "base"
+     }
+    ],
+    "severity": "warn"
+   },
+   {
+    "check": "MC-01",
+    "code": "label-mismatch",
+    "message": "ErpMfgBatchGenealogy.isInputConsumed (zh): view label \"投入已消耗\" vs xmeta displayName \"输入是否已消耗\"",
+    "backlinks": [
+     {
+      "file": "module-manufacturing/erp-mfg-web/src/main/resources/_vfs/erp/mfg/pages/ErpMfgBatchGenealogy/ErpMfgBatchGenealogy.view.xml",
+      "entity": "app.erp.mfg.dao.entity.ErpMfgBatchGenealogy",
+      "field": "isInputConsumed",
+      "surface": "form"
+     },
+     {
+      "file": "module-manufacturing/erp-mfg-meta/src/main/resources/_vfs/erp/mfg/model/ErpMfgBatchGenealogy/ErpMfgBatchGenealogy.xmeta",
+      "entity": "app.erp.mfg.dao.entity.ErpMfgBatchGenealogy",
+      "field": "isInputConsumed",
       "layer": "base"
      }
     ],
@@ -28736,26 +27498,6 @@
    {
     "check": "MC-01",
     "code": "label-mismatch",
-    "message": "ErpMfgBatchGenealogy.jobCardId (zh): view label \"报工单\" vs xmeta displayName \"作业卡\"",
-    "backlinks": [
-     {
-      "file": "module-manufacturing/erp-mfg-web/src/main/resources/_vfs/erp/mfg/pages/ErpMfgBatchGenealogy/ErpMfgBatchGenealogy.view.xml",
-      "entity": "app.erp.mfg.dao.entity.ErpMfgBatchGenealogy",
-      "field": "jobCardId",
-      "surface": "form"
-     },
-     {
-      "file": "module-manufacturing/erp-mfg-meta/src/main/resources/_vfs/erp/mfg/model/ErpMfgBatchGenealogy/ErpMfgBatchGenealogy.xmeta",
-      "entity": "app.erp.mfg.dao.entity.ErpMfgBatchGenealogy",
-      "field": "jobCardId",
-      "layer": "base"
-     }
-    ],
-    "severity": "warn"
-   },
-   {
-    "check": "MC-01",
-    "code": "label-mismatch",
     "message": "ErpMfgBatchGenealogy.inputLotId (zh): view label \"投入批次\" vs xmeta displayName \"输入批次\"",
     "backlinks": [
      {
@@ -28848,146 +27590,6 @@
       "file": "module-manufacturing/erp-mfg-meta/src/main/resources/_vfs/erp/mfg/model/ErpMfgBatchGenealogy/ErpMfgBatchGenealogy.xmeta",
       "entity": "app.erp.mfg.dao.entity.ErpMfgBatchGenealogy",
       "field": "isInputConsumed",
-      "layer": "base"
-     }
-    ],
-    "severity": "warn"
-   },
-   {
-    "check": "MC-01",
-    "code": "label-mismatch",
-    "message": "ErpMfgBatchGenealogy.jobCardId (zh): view label \"报工单\" vs xmeta displayName \"作业卡\"",
-    "backlinks": [
-     {
-      "file": "module-manufacturing/erp-mfg-web/src/main/resources/_vfs/erp/mfg/pages/ErpMfgBatchGenealogy/ErpMfgBatchGenealogy.view.xml",
-      "entity": "app.erp.mfg.dao.entity.ErpMfgBatchGenealogy",
-      "field": "jobCardId",
-      "surface": "form"
-     },
-     {
-      "file": "module-manufacturing/erp-mfg-meta/src/main/resources/_vfs/erp/mfg/model/ErpMfgBatchGenealogy/ErpMfgBatchGenealogy.xmeta",
-      "entity": "app.erp.mfg.dao.entity.ErpMfgBatchGenealogy",
-      "field": "jobCardId",
-      "layer": "base"
-     }
-    ],
-    "severity": "warn"
-   },
-   {
-    "check": "MC-01",
-    "code": "label-mismatch",
-    "message": "ErpMfgBatchGenealogy.inputLotId (zh): view label \"投入批次\" vs xmeta displayName \"输入批次\"",
-    "backlinks": [
-     {
-      "file": "module-manufacturing/erp-mfg-web/src/main/resources/_vfs/erp/mfg/pages/ErpMfgBatchGenealogy/ErpMfgBatchGenealogy.view.xml",
-      "entity": "app.erp.mfg.dao.entity.ErpMfgBatchGenealogy",
-      "field": "inputLotId",
-      "surface": "form"
-     },
-     {
-      "file": "module-manufacturing/erp-mfg-meta/src/main/resources/_vfs/erp/mfg/model/ErpMfgBatchGenealogy/ErpMfgBatchGenealogy.xmeta",
-      "entity": "app.erp.mfg.dao.entity.ErpMfgBatchGenealogy",
-      "field": "inputLotId",
-      "layer": "base"
-     }
-    ],
-    "severity": "warn"
-   },
-   {
-    "check": "MC-01",
-    "code": "label-mismatch",
-    "message": "ErpMfgBatchGenealogy.inputMaterialId (zh): view label \"投入物料\" vs xmeta displayName \"输入物料\"",
-    "backlinks": [
-     {
-      "file": "module-manufacturing/erp-mfg-web/src/main/resources/_vfs/erp/mfg/pages/ErpMfgBatchGenealogy/ErpMfgBatchGenealogy.view.xml",
-      "entity": "app.erp.mfg.dao.entity.ErpMfgBatchGenealogy",
-      "field": "inputMaterialId",
-      "surface": "form"
-     },
-     {
-      "file": "module-manufacturing/erp-mfg-meta/src/main/resources/_vfs/erp/mfg/model/ErpMfgBatchGenealogy/ErpMfgBatchGenealogy.xmeta",
-      "entity": "app.erp.mfg.dao.entity.ErpMfgBatchGenealogy",
-      "field": "inputMaterialId",
-      "layer": "base"
-     }
-    ],
-    "severity": "warn"
-   },
-   {
-    "check": "MC-01",
-    "code": "label-mismatch",
-    "message": "ErpMfgBatchGenealogy.inputUoMId (zh): view label \"投入单位\" vs xmeta displayName \"投入计量单位\"",
-    "backlinks": [
-     {
-      "file": "module-manufacturing/erp-mfg-web/src/main/resources/_vfs/erp/mfg/pages/ErpMfgBatchGenealogy/ErpMfgBatchGenealogy.view.xml",
-      "entity": "app.erp.mfg.dao.entity.ErpMfgBatchGenealogy",
-      "field": "inputUoMId",
-      "surface": "form"
-     },
-     {
-      "file": "module-manufacturing/erp-mfg-meta/src/main/resources/_vfs/erp/mfg/model/ErpMfgBatchGenealogy/ErpMfgBatchGenealogy.xmeta",
-      "entity": "app.erp.mfg.dao.entity.ErpMfgBatchGenealogy",
-      "field": "inputUoMId",
-      "layer": "base"
-     }
-    ],
-    "severity": "warn"
-   },
-   {
-    "check": "MC-01",
-    "code": "label-mismatch",
-    "message": "ErpMfgBatchGenealogy.outputUoMId (zh): view label \"产出单位\" vs xmeta displayName \"产出计量单位\"",
-    "backlinks": [
-     {
-      "file": "module-manufacturing/erp-mfg-web/src/main/resources/_vfs/erp/mfg/pages/ErpMfgBatchGenealogy/ErpMfgBatchGenealogy.view.xml",
-      "entity": "app.erp.mfg.dao.entity.ErpMfgBatchGenealogy",
-      "field": "outputUoMId",
-      "surface": "form"
-     },
-     {
-      "file": "module-manufacturing/erp-mfg-meta/src/main/resources/_vfs/erp/mfg/model/ErpMfgBatchGenealogy/ErpMfgBatchGenealogy.xmeta",
-      "entity": "app.erp.mfg.dao.entity.ErpMfgBatchGenealogy",
-      "field": "outputUoMId",
-      "layer": "base"
-     }
-    ],
-    "severity": "warn"
-   },
-   {
-    "check": "MC-01",
-    "code": "label-mismatch",
-    "message": "ErpMfgBatchGenealogy.isInputConsumed (zh): view label \"投入已消耗\" vs xmeta displayName \"输入是否已消耗\"",
-    "backlinks": [
-     {
-      "file": "module-manufacturing/erp-mfg-web/src/main/resources/_vfs/erp/mfg/pages/ErpMfgBatchGenealogy/ErpMfgBatchGenealogy.view.xml",
-      "entity": "app.erp.mfg.dao.entity.ErpMfgBatchGenealogy",
-      "field": "isInputConsumed",
-      "surface": "form"
-     },
-     {
-      "file": "module-manufacturing/erp-mfg-meta/src/main/resources/_vfs/erp/mfg/model/ErpMfgBatchGenealogy/ErpMfgBatchGenealogy.xmeta",
-      "entity": "app.erp.mfg.dao.entity.ErpMfgBatchGenealogy",
-      "field": "isInputConsumed",
-      "layer": "base"
-     }
-    ],
-    "severity": "warn"
-   },
-   {
-    "check": "MC-01",
-    "code": "label-mismatch",
-    "message": "ErpMfgBatchGenealogy.jobCardId (zh): view label \"报工单\" vs xmeta displayName \"作业卡\"",
-    "backlinks": [
-     {
-      "file": "module-manufacturing/erp-mfg-web/src/main/resources/_vfs/erp/mfg/pages/ErpMfgBatchGenealogy/ErpMfgBatchGenealogy.view.xml",
-      "entity": "app.erp.mfg.dao.entity.ErpMfgBatchGenealogy",
-      "field": "jobCardId",
-      "surface": "form"
-     },
-     {
-      "file": "module-manufacturing/erp-mfg-meta/src/main/resources/_vfs/erp/mfg/model/ErpMfgBatchGenealogy/ErpMfgBatchGenealogy.xmeta",
-      "entity": "app.erp.mfg.dao.entity.ErpMfgBatchGenealogy",
-      "field": "jobCardId",
       "layer": "base"
      }
     ],
@@ -29555,26 +28157,6 @@
    },
    {
     "check": "MC-01",
-    "code": "label-mismatch",
-    "message": "ErpMfgBomOperation.rate (zh): view label \"费率\" vs xmeta displayName \"效率系数\"",
-    "backlinks": [
-     {
-      "file": "module-manufacturing/erp-mfg-web/src/main/resources/_vfs/erp/mfg/pages/ErpMfgBomOperation/ErpMfgBomOperation.view.xml",
-      "entity": "app.erp.mfg.dao.entity.ErpMfgBomOperation",
-      "field": "rate",
-      "surface": "form"
-     },
-     {
-      "file": "module-manufacturing/erp-mfg-meta/src/main/resources/_vfs/erp/mfg/model/ErpMfgBomOperation/ErpMfgBomOperation.xmeta",
-      "entity": "app.erp.mfg.dao.entity.ErpMfgBomOperation",
-      "field": "rate",
-      "layer": "base"
-     }
-    ],
-    "severity": "warn"
-   },
-   {
-    "check": "MC-01",
     "code": "label-substring-mismatch",
     "message": "ErpMfgBomOperation.bomId (zh): view label \"BOM\" vs xmeta displayName \"BOM ID\" (substring containment)",
     "backlinks": [
@@ -29635,26 +28217,6 @@
    },
    {
     "check": "MC-01",
-    "code": "label-mismatch",
-    "message": "ErpMfgBomOperation.rate (zh): view label \"费率\" vs xmeta displayName \"效率系数\"",
-    "backlinks": [
-     {
-      "file": "module-manufacturing/erp-mfg-web/src/main/resources/_vfs/erp/mfg/pages/ErpMfgBomOperation/ErpMfgBomOperation.view.xml",
-      "entity": "app.erp.mfg.dao.entity.ErpMfgBomOperation",
-      "field": "rate",
-      "surface": "form"
-     },
-     {
-      "file": "module-manufacturing/erp-mfg-meta/src/main/resources/_vfs/erp/mfg/model/ErpMfgBomOperation/ErpMfgBomOperation.xmeta",
-      "entity": "app.erp.mfg.dao.entity.ErpMfgBomOperation",
-      "field": "rate",
-      "layer": "base"
-     }
-    ],
-    "severity": "warn"
-   },
-   {
-    "check": "MC-01",
     "code": "label-substring-mismatch",
     "message": "ErpMfgBomOperation.bomId (zh): view label \"BOM\" vs xmeta displayName \"BOM ID\" (substring containment)",
     "backlinks": [
@@ -29708,26 +28270,6 @@
       "file": "module-manufacturing/erp-mfg-meta/src/main/resources/_vfs/erp/mfg/model/ErpMfgBomOperation/ErpMfgBomOperation.xmeta",
       "entity": "app.erp.mfg.dao.entity.ErpMfgBomOperation",
       "field": "timeUnit",
-      "layer": "base"
-     }
-    ],
-    "severity": "warn"
-   },
-   {
-    "check": "MC-01",
-    "code": "label-mismatch",
-    "message": "ErpMfgBomOperation.rate (zh): view label \"费率\" vs xmeta displayName \"效率系数\"",
-    "backlinks": [
-     {
-      "file": "module-manufacturing/erp-mfg-web/src/main/resources/_vfs/erp/mfg/pages/ErpMfgBomOperation/ErpMfgBomOperation.view.xml",
-      "entity": "app.erp.mfg.dao.entity.ErpMfgBomOperation",
-      "field": "rate",
-      "surface": "form"
-     },
-     {
-      "file": "module-manufacturing/erp-mfg-meta/src/main/resources/_vfs/erp/mfg/model/ErpMfgBomOperation/ErpMfgBomOperation.xmeta",
-      "entity": "app.erp.mfg.dao.entity.ErpMfgBomOperation",
-      "field": "rate",
       "layer": "base"
      }
     ],
@@ -30076,26 +28618,6 @@
    {
     "check": "MC-01",
     "code": "label-mismatch",
-    "message": "ErpMfgCostRollupLine.materialId (en): view label \"Product\" vs xmeta displayName \"Material\"",
-    "backlinks": [
-     {
-      "file": "module-manufacturing/erp-mfg-web/src/main/resources/_vfs/erp/mfg/pages/ErpMfgCostRollupLine/ErpMfgCostRollupLine.view.xml",
-      "entity": "app.erp.mfg.dao.entity.ErpMfgCostRollupLine",
-      "field": "materialId",
-      "surface": "grid"
-     },
-     {
-      "file": "module-manufacturing/erp-mfg-meta/src/main/resources/_vfs/erp/mfg/model/ErpMfgCostRollupLine/ErpMfgCostRollupLine.xmeta",
-      "entity": "app.erp.mfg.dao.entity.ErpMfgCostRollupLine",
-      "field": "materialId",
-      "layer": "base"
-     }
-    ],
-    "severity": "warn"
-   },
-   {
-    "check": "MC-01",
-    "code": "label-mismatch",
     "message": "ErpMfgCostRollupLine.costRollup (en): view label \"Rolling Calc Order\" vs xmeta displayName \"Cost Rollup\"",
     "backlinks": [
      {
@@ -30168,26 +28690,6 @@
      }
     ],
     "severity": "info"
-   },
-   {
-    "check": "MC-01",
-    "code": "label-mismatch",
-    "message": "ErpMfgCostRollupLine.materialId (zh): view label \"物料\" vs xmeta displayName \"产品\"",
-    "backlinks": [
-     {
-      "file": "module-manufacturing/erp-mfg-web/src/main/resources/_vfs/erp/mfg/pages/ErpMfgCostRollupLine/ErpMfgCostRollupLine.view.xml",
-      "entity": "app.erp.mfg.dao.entity.ErpMfgCostRollupLine",
-      "field": "materialId",
-      "surface": "form"
-     },
-     {
-      "file": "module-manufacturing/erp-mfg-meta/src/main/resources/_vfs/erp/mfg/model/ErpMfgCostRollupLine/ErpMfgCostRollupLine.xmeta",
-      "entity": "app.erp.mfg.dao.entity.ErpMfgCostRollupLine",
-      "field": "materialId",
-      "layer": "base"
-     }
-    ],
-    "severity": "warn"
    },
    {
     "check": "MC-01",
@@ -30288,26 +28790,6 @@
    {
     "check": "MC-01",
     "code": "label-mismatch",
-    "message": "ErpMfgCostRollupLine.materialId (zh): view label \"物料\" vs xmeta displayName \"产品\"",
-    "backlinks": [
-     {
-      "file": "module-manufacturing/erp-mfg-web/src/main/resources/_vfs/erp/mfg/pages/ErpMfgCostRollupLine/ErpMfgCostRollupLine.view.xml",
-      "entity": "app.erp.mfg.dao.entity.ErpMfgCostRollupLine",
-      "field": "materialId",
-      "surface": "form"
-     },
-     {
-      "file": "module-manufacturing/erp-mfg-meta/src/main/resources/_vfs/erp/mfg/model/ErpMfgCostRollupLine/ErpMfgCostRollupLine.xmeta",
-      "entity": "app.erp.mfg.dao.entity.ErpMfgCostRollupLine",
-      "field": "materialId",
-      "layer": "base"
-     }
-    ],
-    "severity": "warn"
-   },
-   {
-    "check": "MC-01",
-    "code": "label-mismatch",
     "message": "ErpMfgCostRollupLine.unitCost (zh): view label \"单位成本\" vs xmeta displayName \"单位标准成本\"",
     "backlinks": [
      {
@@ -30348,26 +28830,6 @@
    {
     "check": "MC-01",
     "code": "label-mismatch",
-    "message": "ErpMfgCostRollupLine.materialId (zh): view label \"物料\" vs xmeta displayName \"产品\"",
-    "backlinks": [
-     {
-      "file": "module-manufacturing/erp-mfg-web/src/main/resources/_vfs/erp/mfg/pages/ErpMfgCostRollupLine/ErpMfgCostRollupLine.view.xml",
-      "entity": "app.erp.mfg.dao.entity.ErpMfgCostRollupLine",
-      "field": "materialId",
-      "surface": "form"
-     },
-     {
-      "file": "module-manufacturing/erp-mfg-meta/src/main/resources/_vfs/erp/mfg/model/ErpMfgCostRollupLine/ErpMfgCostRollupLine.xmeta",
-      "entity": "app.erp.mfg.dao.entity.ErpMfgCostRollupLine",
-      "field": "materialId",
-      "layer": "base"
-     }
-    ],
-    "severity": "warn"
-   },
-   {
-    "check": "MC-01",
-    "code": "label-mismatch",
     "message": "ErpMfgCostRollupLine.unitCost (zh): view label \"单位成本\" vs xmeta displayName \"单位标准成本\"",
     "backlinks": [
      {
@@ -30400,26 +28862,6 @@
       "file": "module-manufacturing/erp-mfg-meta/src/main/resources/_vfs/erp/mfg/model/ErpMfgCostRollupLine/ErpMfgCostRollupLine.xmeta",
       "entity": "app.erp.mfg.dao.entity.ErpMfgCostRollupLine",
       "field": "costRollupId",
-      "layer": "base"
-     }
-    ],
-    "severity": "warn"
-   },
-   {
-    "check": "MC-01",
-    "code": "label-mismatch",
-    "message": "ErpMfgCostRollupLine.materialId (zh): view label \"物料\" vs xmeta displayName \"产品\"",
-    "backlinks": [
-     {
-      "file": "module-manufacturing/erp-mfg-web/src/main/resources/_vfs/erp/mfg/pages/ErpMfgCostRollupLine/ErpMfgCostRollupLine.view.xml",
-      "entity": "app.erp.mfg.dao.entity.ErpMfgCostRollupLine",
-      "field": "materialId",
-      "surface": "form"
-     },
-     {
-      "file": "module-manufacturing/erp-mfg-meta/src/main/resources/_vfs/erp/mfg/model/ErpMfgCostRollupLine/ErpMfgCostRollupLine.xmeta",
-      "entity": "app.erp.mfg.dao.entity.ErpMfgCostRollupLine",
-      "field": "materialId",
       "layer": "base"
      }
     ],
@@ -31627,8 +30069,8 @@
    },
    {
     "check": "MC-01",
-    "code": "label-mismatch",
-    "message": "ErpMfgJobCardTimeLog.jobCardId (zh): view label \"报工单\" vs xmeta displayName \"作业卡ID\"",
+    "code": "label-substring-mismatch",
+    "message": "ErpMfgJobCardTimeLog.jobCardId (zh): view label \"作业卡\" vs xmeta displayName \"作业卡ID\" (substring containment)",
     "backlinks": [
      {
       "file": "module-manufacturing/erp-mfg-web/src/main/resources/_vfs/erp/mfg/pages/ErpMfgJobCardTimeLog/ErpMfgJobCardTimeLog.view.xml",
@@ -31643,7 +30085,7 @@
       "layer": "base"
      }
     ],
-    "severity": "warn"
+    "severity": "info"
    },
    {
     "check": "MC-01",
@@ -31807,8 +30249,8 @@
    },
    {
     "check": "MC-01",
-    "code": "label-mismatch",
-    "message": "ErpMfgJobCardTimeLog.jobCardId (zh): view label \"报工单\" vs xmeta displayName \"作业卡ID\"",
+    "code": "label-substring-mismatch",
+    "message": "ErpMfgJobCardTimeLog.jobCardId (zh): view label \"作业卡\" vs xmeta displayName \"作业卡ID\" (substring containment)",
     "backlinks": [
      {
       "file": "module-manufacturing/erp-mfg-web/src/main/resources/_vfs/erp/mfg/pages/ErpMfgJobCardTimeLog/ErpMfgJobCardTimeLog.view.xml",
@@ -31823,7 +30265,7 @@
       "layer": "base"
      }
     ],
-    "severity": "warn"
+    "severity": "info"
    },
    {
     "check": "MC-01",
@@ -31987,8 +30429,8 @@
    },
    {
     "check": "MC-01",
-    "code": "label-mismatch",
-    "message": "ErpMfgJobCardTimeLog.jobCardId (zh): view label \"报工单\" vs xmeta displayName \"作业卡ID\"",
+    "code": "label-substring-mismatch",
+    "message": "ErpMfgJobCardTimeLog.jobCardId (zh): view label \"作业卡\" vs xmeta displayName \"作业卡ID\" (substring containment)",
     "backlinks": [
      {
       "file": "module-manufacturing/erp-mfg-web/src/main/resources/_vfs/erp/mfg/pages/ErpMfgJobCardTimeLog/ErpMfgJobCardTimeLog.view.xml",
@@ -32003,7 +30445,7 @@
       "layer": "base"
      }
     ],
-    "severity": "warn"
+    "severity": "info"
    },
    {
     "check": "MC-01",
@@ -32027,8 +30469,8 @@
    },
    {
     "check": "MC-01",
-    "code": "label-mismatch",
-    "message": "ErpMfgJobCardTimeLog.jobCardId (zh): view label \"报工单\" vs xmeta displayName \"作业卡ID\"",
+    "code": "label-substring-mismatch",
+    "message": "ErpMfgJobCardTimeLog.jobCardId (zh): view label \"作业卡\" vs xmeta displayName \"作业卡ID\" (substring containment)",
     "backlinks": [
      {
       "file": "module-manufacturing/erp-mfg-web/src/main/resources/_vfs/erp/mfg/pages/ErpMfgJobCardTimeLog/ErpMfgJobCardTimeLog.view.xml",
@@ -32043,7 +30485,7 @@
       "layer": "base"
      }
     ],
-    "severity": "warn"
+    "severity": "info"
    },
    {
     "check": "MC-01",
@@ -32188,26 +30630,6 @@
    {
     "check": "MC-01",
     "code": "label-mismatch",
-    "message": "ErpMfgMaterialIssue.jobCardId (zh): view label \"报工单\" vs xmeta displayName \"作业卡\"",
-    "backlinks": [
-     {
-      "file": "module-manufacturing/erp-mfg-web/src/main/resources/_vfs/erp/mfg/pages/ErpMfgMaterialIssue/ErpMfgMaterialIssue.view.xml",
-      "entity": "app.erp.mfg.dao.entity.ErpMfgMaterialIssue",
-      "field": "jobCardId",
-      "surface": "form"
-     },
-     {
-      "file": "module-manufacturing/erp-mfg-meta/src/main/resources/_vfs/erp/mfg/model/ErpMfgMaterialIssue/ErpMfgMaterialIssue.xmeta",
-      "entity": "app.erp.mfg.dao.entity.ErpMfgMaterialIssue",
-      "field": "jobCardId",
-      "layer": "base"
-     }
-    ],
-    "severity": "warn"
-   },
-   {
-    "check": "MC-01",
-    "code": "label-mismatch",
     "message": "ErpMfgMaterialIssue.businessDate (zh): view label \"业务日期\" vs xmeta displayName \"领料日期\"",
     "backlinks": [
      {
@@ -32248,26 +30670,6 @@
    {
     "check": "MC-01",
     "code": "label-mismatch",
-    "message": "ErpMfgMaterialIssue.jobCardId (zh): view label \"报工单\" vs xmeta displayName \"作业卡\"",
-    "backlinks": [
-     {
-      "file": "module-manufacturing/erp-mfg-web/src/main/resources/_vfs/erp/mfg/pages/ErpMfgMaterialIssue/ErpMfgMaterialIssue.view.xml",
-      "entity": "app.erp.mfg.dao.entity.ErpMfgMaterialIssue",
-      "field": "jobCardId",
-      "surface": "form"
-     },
-     {
-      "file": "module-manufacturing/erp-mfg-meta/src/main/resources/_vfs/erp/mfg/model/ErpMfgMaterialIssue/ErpMfgMaterialIssue.xmeta",
-      "entity": "app.erp.mfg.dao.entity.ErpMfgMaterialIssue",
-      "field": "jobCardId",
-      "layer": "base"
-     }
-    ],
-    "severity": "warn"
-   },
-   {
-    "check": "MC-01",
-    "code": "label-mismatch",
     "message": "ErpMfgMaterialIssue.businessDate (zh): view label \"业务日期\" vs xmeta displayName \"领料日期\"",
     "backlinks": [
      {
@@ -32304,26 +30706,6 @@
      }
     ],
     "severity": "info"
-   },
-   {
-    "check": "MC-01",
-    "code": "label-mismatch",
-    "message": "ErpMfgMaterialIssue.jobCardId (zh): view label \"报工单\" vs xmeta displayName \"作业卡\"",
-    "backlinks": [
-     {
-      "file": "module-manufacturing/erp-mfg-web/src/main/resources/_vfs/erp/mfg/pages/ErpMfgMaterialIssue/ErpMfgMaterialIssue.view.xml",
-      "entity": "app.erp.mfg.dao.entity.ErpMfgMaterialIssue",
-      "field": "jobCardId",
-      "surface": "form"
-     },
-     {
-      "file": "module-manufacturing/erp-mfg-meta/src/main/resources/_vfs/erp/mfg/model/ErpMfgMaterialIssue/ErpMfgMaterialIssue.xmeta",
-      "entity": "app.erp.mfg.dao.entity.ErpMfgMaterialIssue",
-      "field": "jobCardId",
-      "layer": "base"
-     }
-    ],
-    "severity": "warn"
    },
    {
     "check": "MC-01",
@@ -32867,26 +31249,6 @@
    },
    {
     "check": "MC-01",
-    "code": "label-mismatch",
-    "message": "ErpMfgMrpPlanLine.orderType (zh): view label \"订单类型\" vs xmeta displayName \"建议类型\"",
-    "backlinks": [
-     {
-      "file": "module-manufacturing/erp-mfg-web/src/main/resources/_vfs/erp/mfg/pages/ErpMfgMrpPlanLine/ErpMfgMrpPlanLine.view.xml",
-      "entity": "app.erp.mfg.dao.entity.ErpMfgMrpPlanLine",
-      "field": "orderType",
-      "surface": "form"
-     },
-     {
-      "file": "module-manufacturing/erp-mfg-meta/src/main/resources/_vfs/erp/mfg/model/ErpMfgMrpPlanLine/ErpMfgMrpPlanLine.xmeta",
-      "entity": "app.erp.mfg.dao.entity.ErpMfgMrpPlanLine",
-      "field": "orderType",
-      "layer": "base"
-     }
-    ],
-    "severity": "warn"
-   },
-   {
-    "check": "MC-01",
     "code": "label-substring-mismatch",
     "message": "ErpMfgMrpPlanLine.onHand (zh): view label \"库存\" vs xmeta displayName \"现有库存\" (substring containment)",
     "backlinks": [
@@ -32920,26 +31282,6 @@
       "file": "module-manufacturing/erp-mfg-meta/src/main/resources/_vfs/erp/mfg/model/ErpMfgMrpPlanLine/ErpMfgMrpPlanLine.xmeta",
       "entity": "app.erp.mfg.dao.entity.ErpMfgMrpPlanLine",
       "field": "plannedDate",
-      "layer": "base"
-     }
-    ],
-    "severity": "warn"
-   },
-   {
-    "check": "MC-01",
-    "code": "label-mismatch",
-    "message": "ErpMfgMrpPlanLine.isFirmed (zh): view label \"已确认\" vs xmeta displayName \"是否已转正式单据\"",
-    "backlinks": [
-     {
-      "file": "module-manufacturing/erp-mfg-web/src/main/resources/_vfs/erp/mfg/pages/ErpMfgMrpPlanLine/ErpMfgMrpPlanLine.view.xml",
-      "entity": "app.erp.mfg.dao.entity.ErpMfgMrpPlanLine",
-      "field": "isFirmed",
-      "surface": "form"
-     },
-     {
-      "file": "module-manufacturing/erp-mfg-meta/src/main/resources/_vfs/erp/mfg/model/ErpMfgMrpPlanLine/ErpMfgMrpPlanLine.xmeta",
-      "entity": "app.erp.mfg.dao.entity.ErpMfgMrpPlanLine",
-      "field": "isFirmed",
       "layer": "base"
      }
     ],
@@ -33007,26 +31349,6 @@
    },
    {
     "check": "MC-01",
-    "code": "label-mismatch",
-    "message": "ErpMfgMrpPlanLine.orderType (zh): view label \"订单类型\" vs xmeta displayName \"建议类型\"",
-    "backlinks": [
-     {
-      "file": "module-manufacturing/erp-mfg-web/src/main/resources/_vfs/erp/mfg/pages/ErpMfgMrpPlanLine/ErpMfgMrpPlanLine.view.xml",
-      "entity": "app.erp.mfg.dao.entity.ErpMfgMrpPlanLine",
-      "field": "orderType",
-      "surface": "form"
-     },
-     {
-      "file": "module-manufacturing/erp-mfg-meta/src/main/resources/_vfs/erp/mfg/model/ErpMfgMrpPlanLine/ErpMfgMrpPlanLine.xmeta",
-      "entity": "app.erp.mfg.dao.entity.ErpMfgMrpPlanLine",
-      "field": "orderType",
-      "layer": "base"
-     }
-    ],
-    "severity": "warn"
-   },
-   {
-    "check": "MC-01",
     "code": "label-substring-mismatch",
     "message": "ErpMfgMrpPlanLine.onHand (zh): view label \"库存\" vs xmeta displayName \"现有库存\" (substring containment)",
     "backlinks": [
@@ -33060,26 +31382,6 @@
       "file": "module-manufacturing/erp-mfg-meta/src/main/resources/_vfs/erp/mfg/model/ErpMfgMrpPlanLine/ErpMfgMrpPlanLine.xmeta",
       "entity": "app.erp.mfg.dao.entity.ErpMfgMrpPlanLine",
       "field": "plannedDate",
-      "layer": "base"
-     }
-    ],
-    "severity": "warn"
-   },
-   {
-    "check": "MC-01",
-    "code": "label-mismatch",
-    "message": "ErpMfgMrpPlanLine.isFirmed (zh): view label \"已确认\" vs xmeta displayName \"是否已转正式单据\"",
-    "backlinks": [
-     {
-      "file": "module-manufacturing/erp-mfg-web/src/main/resources/_vfs/erp/mfg/pages/ErpMfgMrpPlanLine/ErpMfgMrpPlanLine.view.xml",
-      "entity": "app.erp.mfg.dao.entity.ErpMfgMrpPlanLine",
-      "field": "isFirmed",
-      "surface": "form"
-     },
-     {
-      "file": "module-manufacturing/erp-mfg-meta/src/main/resources/_vfs/erp/mfg/model/ErpMfgMrpPlanLine/ErpMfgMrpPlanLine.xmeta",
-      "entity": "app.erp.mfg.dao.entity.ErpMfgMrpPlanLine",
-      "field": "isFirmed",
       "layer": "base"
      }
     ],
@@ -33147,26 +31449,6 @@
    },
    {
     "check": "MC-01",
-    "code": "label-mismatch",
-    "message": "ErpMfgMrpPlanLine.orderType (zh): view label \"订单类型\" vs xmeta displayName \"建议类型\"",
-    "backlinks": [
-     {
-      "file": "module-manufacturing/erp-mfg-web/src/main/resources/_vfs/erp/mfg/pages/ErpMfgMrpPlanLine/ErpMfgMrpPlanLine.view.xml",
-      "entity": "app.erp.mfg.dao.entity.ErpMfgMrpPlanLine",
-      "field": "orderType",
-      "surface": "form"
-     },
-     {
-      "file": "module-manufacturing/erp-mfg-meta/src/main/resources/_vfs/erp/mfg/model/ErpMfgMrpPlanLine/ErpMfgMrpPlanLine.xmeta",
-      "entity": "app.erp.mfg.dao.entity.ErpMfgMrpPlanLine",
-      "field": "orderType",
-      "layer": "base"
-     }
-    ],
-    "severity": "warn"
-   },
-   {
-    "check": "MC-01",
     "code": "label-substring-mismatch",
     "message": "ErpMfgMrpPlanLine.onHand (zh): view label \"库存\" vs xmeta displayName \"现有库存\" (substring containment)",
     "backlinks": [
@@ -33200,26 +31482,6 @@
       "file": "module-manufacturing/erp-mfg-meta/src/main/resources/_vfs/erp/mfg/model/ErpMfgMrpPlanLine/ErpMfgMrpPlanLine.xmeta",
       "entity": "app.erp.mfg.dao.entity.ErpMfgMrpPlanLine",
       "field": "plannedDate",
-      "layer": "base"
-     }
-    ],
-    "severity": "warn"
-   },
-   {
-    "check": "MC-01",
-    "code": "label-mismatch",
-    "message": "ErpMfgMrpPlanLine.isFirmed (zh): view label \"已确认\" vs xmeta displayName \"是否已转正式单据\"",
-    "backlinks": [
-     {
-      "file": "module-manufacturing/erp-mfg-web/src/main/resources/_vfs/erp/mfg/pages/ErpMfgMrpPlanLine/ErpMfgMrpPlanLine.view.xml",
-      "entity": "app.erp.mfg.dao.entity.ErpMfgMrpPlanLine",
-      "field": "isFirmed",
-      "surface": "form"
-     },
-     {
-      "file": "module-manufacturing/erp-mfg-meta/src/main/resources/_vfs/erp/mfg/model/ErpMfgMrpPlanLine/ErpMfgMrpPlanLine.xmeta",
-      "entity": "app.erp.mfg.dao.entity.ErpMfgMrpPlanLine",
-      "field": "isFirmed",
       "layer": "base"
      }
     ],
@@ -33300,26 +31562,6 @@
       "file": "module-manufacturing/erp-mfg-meta/src/main/resources/_vfs/erp/mfg/model/ErpMfgMrpPlanLine/ErpMfgMrpPlanLine.xmeta",
       "entity": "app.erp.mfg.dao.entity.ErpMfgMrpPlanLine",
       "field": "mrpPlanId",
-      "layer": "base"
-     }
-    ],
-    "severity": "warn"
-   },
-   {
-    "check": "MC-01",
-    "code": "label-mismatch",
-    "message": "ErpMfgMrpPlanLine.orderType (zh): view label \"订单类型\" vs xmeta displayName \"建议类型\"",
-    "backlinks": [
-     {
-      "file": "module-manufacturing/erp-mfg-web/src/main/resources/_vfs/erp/mfg/pages/ErpMfgMrpPlanLine/ErpMfgMrpPlanLine.view.xml",
-      "entity": "app.erp.mfg.dao.entity.ErpMfgMrpPlanLine",
-      "field": "orderType",
-      "surface": "form"
-     },
-     {
-      "file": "module-manufacturing/erp-mfg-meta/src/main/resources/_vfs/erp/mfg/model/ErpMfgMrpPlanLine/ErpMfgMrpPlanLine.xmeta",
-      "entity": "app.erp.mfg.dao.entity.ErpMfgMrpPlanLine",
-      "field": "orderType",
       "layer": "base"
      }
     ],
@@ -33404,26 +31646,6 @@
      }
     ],
     "severity": "info"
-   },
-   {
-    "check": "MC-01",
-    "code": "label-mismatch",
-    "message": "ErpMfgMrpScenarioParam.scenarioId (en): view label \"Scene\" vs xmeta displayName \"Scenario\"",
-    "backlinks": [
-     {
-      "file": "module-manufacturing/erp-mfg-web/src/main/resources/_vfs/erp/mfg/pages/ErpMfgMrpScenarioParam/ErpMfgMrpScenarioParam.view.xml",
-      "entity": "app.erp.mfg.dao.entity.ErpMfgMrpScenarioParam",
-      "field": "scenarioId",
-      "surface": "grid"
-     },
-     {
-      "file": "module-manufacturing/erp-mfg-meta/src/main/resources/_vfs/erp/mfg/model/ErpMfgMrpScenarioParam/ErpMfgMrpScenarioParam.xmeta",
-      "entity": "app.erp.mfg.dao.entity.ErpMfgMrpScenarioParam",
-      "field": "scenarioId",
-      "layer": "base"
-     }
-    ],
-    "severity": "warn"
    },
    {
     "check": "MC-01",
@@ -33584,26 +31806,6 @@
      }
     ],
     "severity": "info"
-   },
-   {
-    "check": "MC-01",
-    "code": "label-mismatch",
-    "message": "ErpMfgMrpScenarioVersion.scenarioId (en): view label \"Scene\" vs xmeta displayName \"Scenario\"",
-    "backlinks": [
-     {
-      "file": "module-manufacturing/erp-mfg-web/src/main/resources/_vfs/erp/mfg/pages/ErpMfgMrpScenarioVersion/ErpMfgMrpScenarioVersion.view.xml",
-      "entity": "app.erp.mfg.dao.entity.ErpMfgMrpScenarioVersion",
-      "field": "scenarioId",
-      "surface": "grid"
-     },
-     {
-      "file": "module-manufacturing/erp-mfg-meta/src/main/resources/_vfs/erp/mfg/model/ErpMfgMrpScenarioVersion/ErpMfgMrpScenarioVersion.xmeta",
-      "entity": "app.erp.mfg.dao.entity.ErpMfgMrpScenarioVersion",
-      "field": "scenarioId",
-      "layer": "base"
-     }
-    ],
-    "severity": "warn"
    },
    {
     "check": "MC-01",
@@ -41353,26 +39555,6 @@
    },
    {
     "check": "MC-01",
-    "code": "label-mismatch",
-    "message": "ErpPurReceiveLine.rejectedQuantity (zh): view label \"不合格数量\" vs xmeta displayName \"拒收数量\"",
-    "backlinks": [
-     {
-      "file": "module-purchase/erp-pur-web/src/main/resources/_vfs/erp/pur/pages/ErpPurReceiveLine/ErpPurReceiveLine.view.xml",
-      "entity": "app.erp.pur.dao.entity.ErpPurReceiveLine",
-      "field": "rejectedQuantity",
-      "surface": "form"
-     },
-     {
-      "file": "module-purchase/erp-pur-meta/src/main/resources/_vfs/erp/pur/model/ErpPurReceiveLine/ErpPurReceiveLine.xmeta",
-      "entity": "app.erp.pur.dao.entity.ErpPurReceiveLine",
-      "field": "rejectedQuantity",
-      "layer": "base"
-     }
-    ],
-    "severity": "warn"
-   },
-   {
-    "check": "MC-01",
     "code": "label-substring-mismatch",
     "message": "ErpPurReceiveLine.unitPrice (zh): view label \"单价\" vs xmeta displayName \"单价(不含税)\" (substring containment)",
     "backlinks": [
@@ -41413,26 +39595,6 @@
    },
    {
     "check": "MC-01",
-    "code": "label-mismatch",
-    "message": "ErpPurReceiveLine.rejectedQuantity (zh): view label \"不合格数量\" vs xmeta displayName \"拒收数量\"",
-    "backlinks": [
-     {
-      "file": "module-purchase/erp-pur-web/src/main/resources/_vfs/erp/pur/pages/ErpPurReceiveLine/ErpPurReceiveLine.view.xml",
-      "entity": "app.erp.pur.dao.entity.ErpPurReceiveLine",
-      "field": "rejectedQuantity",
-      "surface": "form"
-     },
-     {
-      "file": "module-purchase/erp-pur-meta/src/main/resources/_vfs/erp/pur/model/ErpPurReceiveLine/ErpPurReceiveLine.xmeta",
-      "entity": "app.erp.pur.dao.entity.ErpPurReceiveLine",
-      "field": "rejectedQuantity",
-      "layer": "base"
-     }
-    ],
-    "severity": "warn"
-   },
-   {
-    "check": "MC-01",
     "code": "label-substring-mismatch",
     "message": "ErpPurReceiveLine.unitPrice (zh): view label \"单价\" vs xmeta displayName \"单价(不含税)\" (substring containment)",
     "backlinks": [
@@ -41470,26 +39632,6 @@
      }
     ],
     "severity": "info"
-   },
-   {
-    "check": "MC-01",
-    "code": "label-mismatch",
-    "message": "ErpPurReceiveLine.rejectedQuantity (zh): view label \"不合格数量\" vs xmeta displayName \"拒收数量\"",
-    "backlinks": [
-     {
-      "file": "module-purchase/erp-pur-web/src/main/resources/_vfs/erp/pur/pages/ErpPurReceiveLine/ErpPurReceiveLine.view.xml",
-      "entity": "app.erp.pur.dao.entity.ErpPurReceiveLine",
-      "field": "rejectedQuantity",
-      "surface": "form"
-     },
-     {
-      "file": "module-purchase/erp-pur-meta/src/main/resources/_vfs/erp/pur/model/ErpPurReceiveLine/ErpPurReceiveLine.xmeta",
-      "entity": "app.erp.pur.dao.entity.ErpPurReceiveLine",
-      "field": "rejectedQuantity",
-      "layer": "base"
-     }
-    ],
-    "severity": "warn"
    },
    {
     "check": "MC-01",
@@ -45170,26 +43312,6 @@
      }
     ],
     "severity": "info"
-   },
-   {
-    "check": "MC-01",
-    "code": "label-mismatch",
-    "message": "ErpQaRecall.sourceNcr (en): view label \"Source NCP\" vs xmeta displayName \"Source NCR\"",
-    "backlinks": [
-     {
-      "file": "module-quality/erp-qa-web/src/main/resources/_vfs/erp/qa/pages/ErpQaRecall/ErpQaRecall.view.xml",
-      "entity": "app.erp.qa.dao.entity.ErpQaRecall",
-      "field": "sourceNcr",
-      "surface": "grid"
-     },
-     {
-      "file": "module-quality/erp-qa-meta/src/main/resources/_vfs/erp/qa/model/ErpQaRecall/ErpQaRecall.xmeta",
-      "entity": "app.erp.qa.dao.entity.ErpQaRecall",
-      "field": "sourceNcr",
-      "layer": "base"
-     }
-    ],
-    "severity": "warn"
    },
    {
     "check": "MC-01",
@@ -50489,26 +48611,6 @@
    },
    {
     "check": "MC-01",
-    "code": "label-mismatch",
-    "message": "ErpSalOrderLine.deliveredQuantity (zh): view label \"已发货数量\" vs xmeta displayName \"已出库数量\"",
-    "backlinks": [
-     {
-      "file": "module-sales/erp-sal-web/src/main/resources/_vfs/erp/sal/pages/ErpSalOrderLine/ErpSalOrderLine.view.xml",
-      "entity": "app.erp.sal.dao.entity.ErpSalOrderLine",
-      "field": "deliveredQuantity",
-      "surface": "form"
-     },
-     {
-      "file": "module-sales/erp-sal-meta/src/main/resources/_vfs/erp/sal/model/ErpSalOrderLine/ErpSalOrderLine.xmeta",
-      "entity": "app.erp.sal.dao.entity.ErpSalOrderLine",
-      "field": "deliveredQuantity",
-      "layer": "base"
-     }
-    ],
-    "severity": "warn"
-   },
-   {
-    "check": "MC-01",
     "code": "label-substring-mismatch",
     "message": "ErpSalOrderLine.discountRate (zh): view label \"折扣率(%)\" vs xmeta displayName \"行折扣率(%)\" (substring containment)",
     "backlinks": [
@@ -50589,26 +48691,6 @@
    },
    {
     "check": "MC-01",
-    "code": "label-mismatch",
-    "message": "ErpSalOrderLine.deliveredQuantity (zh): view label \"已发货数量\" vs xmeta displayName \"已出库数量\"",
-    "backlinks": [
-     {
-      "file": "module-sales/erp-sal-web/src/main/resources/_vfs/erp/sal/pages/ErpSalOrderLine/ErpSalOrderLine.view.xml",
-      "entity": "app.erp.sal.dao.entity.ErpSalOrderLine",
-      "field": "deliveredQuantity",
-      "surface": "form"
-     },
-     {
-      "file": "module-sales/erp-sal-meta/src/main/resources/_vfs/erp/sal/model/ErpSalOrderLine/ErpSalOrderLine.xmeta",
-      "entity": "app.erp.sal.dao.entity.ErpSalOrderLine",
-      "field": "deliveredQuantity",
-      "layer": "base"
-     }
-    ],
-    "severity": "warn"
-   },
-   {
-    "check": "MC-01",
     "code": "label-substring-mismatch",
     "message": "ErpSalOrderLine.discountRate (zh): view label \"折扣率(%)\" vs xmeta displayName \"行折扣率(%)\" (substring containment)",
     "backlinks": [
@@ -50686,26 +48768,6 @@
      }
     ],
     "severity": "info"
-   },
-   {
-    "check": "MC-01",
-    "code": "label-mismatch",
-    "message": "ErpSalOrderLine.deliveredQuantity (zh): view label \"已发货数量\" vs xmeta displayName \"已出库数量\"",
-    "backlinks": [
-     {
-      "file": "module-sales/erp-sal-web/src/main/resources/_vfs/erp/sal/pages/ErpSalOrderLine/ErpSalOrderLine.view.xml",
-      "entity": "app.erp.sal.dao.entity.ErpSalOrderLine",
-      "field": "deliveredQuantity",
-      "surface": "form"
-     },
-     {
-      "file": "module-sales/erp-sal-meta/src/main/resources/_vfs/erp/sal/model/ErpSalOrderLine/ErpSalOrderLine.xmeta",
-      "entity": "app.erp.sal.dao.entity.ErpSalOrderLine",
-      "field": "deliveredQuantity",
-      "layer": "base"
-     }
-    ],
-    "severity": "warn"
    },
    {
     "check": "MC-01",
@@ -51908,7 +49970,22 @@
     "severity": "info"
    }
   ],
-  "MC-02": [],
+  "MC-02": [
+   {
+    "check": "MC-02",
+    "code": "missing-field",
+    "message": "app.erp.ast.dao.entity.ErpAstCipProgressBilling.paymentDate: xmeta prop has no ORM column",
+    "backlinks": [
+     {
+      "file": "module-assets/erp-ast-meta/src/main/resources/_vfs/erp/ast/model/ErpAstCipProgressBilling/ErpAstCipProgressBilling.xmeta",
+      "entity": "app.erp.ast.dao.entity.ErpAstCipProgressBilling",
+      "field": "paymentDate",
+      "layer": "base"
+     }
+    ],
+    "severity": "error"
+   }
+  ],
   "MC-03": [],
   "MC-04": [],
   "MC-05": [
@@ -80336,7 +78413,7 @@
  },
  "_generatedArtifact": {
   "generator": "tools/check-model-consistency.mjs 1.1.0 (ingest-model 1.2.0)",
-  "note": "refreshed 2026-12-21 after erp ErpInvLandedCost add-form status-group parity fix (add-edit-layout-divergence resolved); regen: node tools/ingest-model.mjs && node tools/check-model-consistency.mjs",
+  "note": "refreshed 2026-12-21 after erp billingDate→paymentDate ORM rename (WI-T8 follow-up commit 01e86fc9b); backlink paths now carry paymentDate",
   "copyOf": "analyzed/erp-model/consistency-report.json"
  }
 }
