@@ -45,7 +45,7 @@ audit-rounds: 0
 
 - [x] WI9 decision registry 工具化：`tools/decision-registry.mjs`（解析 markdown 表 + `decisions-json` 副本；校验 id 集合相等且各自唯一、status 两侧一致且 ∈ `decided|implemented|superseded|deferred`、JSON 必填字段；`--check`/`--list`/`--query`）+ `docs/guides/decision-registry.md`。验收：现有 erp 登记表 `--check` OK、`--query P3` 命中 D-02；篡改 JSON 副本 status、删除 id、重复 id、非法 status 均失败（6/6 测试）。
 - [x] WI10 convergence report：`tools/convergence.mjs`（`--consistency` + 可选 `--attributed` 名单与 `--benchmark`）输出 `{error, warn, info, problems, attributed, unexplained, deepQuestionsFailed, exitCode, unexplainedKeys}`；`info` 不是问题，`unexplained = problems - attributed`，失败题或未解释项使退出码为 1。验收：当前 erp 报告实测 `error=0 warn=0 info=3920 unexplained=0` exit 0；注入一条未归因 error → unexplained 1 且 exit 1；加入归因名单后归零；失败的 benchmark 题使 `deepQuestionsFailed=1`（6/6 测试）。
-- [ ] WI11 baseline-update discipline：`tools/baseline-check.mjs`：基线文件（failset/corpus fixture）变更必须同时给出 `added`/`removed` 列表与理由字段；缺理由即失败。验收：对本次 union 重基线（64→63）的回放能复算 added 2/removed 3。
+- [x] WI11 baseline-update discipline：`tools/baseline-check.mjs`（对比 before/after 的列表字段并按 canonical JSON 归一化；有 added/removed 时理由字段必须非空且与 before 不同，否则 exit 1）。验收：对 union 重基线回放（`git show c88fe57^:...failset-baseline.json` vs 当前）复算 **added 2 / removed 3**、exit 0；6/6 测试。
 
 ### G5 — 第二项目试点与收口
 
