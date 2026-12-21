@@ -34,7 +34,7 @@ audit-rounds: 0
 
 ### E0 — 基线清单
 
-- [ ] WI1 分析基线清单：对当前 erp checkout 重跑 ingest（model/orm/annotations）+ MC + fsm + gap/census，产出可复核的 inventory（数字、分类、每条 error 的 backlink），落 `docs/analysis/` 具名记录；之后所有收敛计数都以它为基线。
+- [x] WI1 分析基线清单：对当前 erp checkout 重跑 ingest（model/orm/annotations）+ MC + fsm + gap/census，产出可复核的 inventory（数字、分类、每条 error 的 backlink），落 `docs/analysis/` 具名记录；之后所有收敛计数都以它为基线。
 
 ### E1 — 错误面归零
 

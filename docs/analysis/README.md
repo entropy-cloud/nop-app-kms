@@ -11,6 +11,7 @@ Use this directory for research, design tradeoffs, comparisons, and conclusions 
 
 ## Reviews
 
+- [erp 分析基线清单（WI1）](2026-12-21-2307-erp-analysis-baseline-inventory.md) — 对 erp HEAD `4af084be3` 重跑 ingest/MC/fsm/census 的实测基线：3920 findings（43 error / 1360 warn / 2517 info）、64 fsm FAIL、2 条 annotations dangling、7 gaps；同时证实旧快照落后于 erp HEAD（`MC-02 paymentDate` 重跑后消失，不是 erp 缺陷）。
 - [nop 平台深度分析战略：KMS 的能力摄入、自省机制与独特价值](2026-12-19-0720-nop-platform-deep-analysis-strategy.md) — 4 个独立探索代理的只读调研综合：`_dump` 的真实定位（debug 运行期投影、非全套）、平台内省面与 actuator 式 opt-in 模块提案、nop-code 无 CLI 但已有确定性 JSON 导出、生命周期工件事清单与密钥风险、KMS 独有的跨工件证据能力与诚实局限、分层摄入架构与后续工作项建议。
 - [PDF OCR 识别方案调研报告](2026-12-07-1411-pdf-ocr-solution-research.md) — PaddleOCR-VL-1.8 / PP-OCRv6 / MinerU / 云端与开源方案比较；repo + KMS source PDF 扫描；本地 OCR 实验、准确率、环境版本漂移与 KMS S2 集成选型。附加卡组织官方 PDF 参考库见 [`docs/references/card-networks/README.md`](../references/card-networks/README.md)。
 - [WI5 measured superiority verdict — nop-wiki skill vs openwiki](2026-11-29-1100-wiki-skill-parity-measured-verdict.md) — 十维可证伪评分卡：openwiki 源码 file:line 基线 + 十条真实 CLI 场景（含退出码与实测值）；结果 surpass 3 / tie 7 / lose 0；明确声明 openwiki 未本地实跑。
