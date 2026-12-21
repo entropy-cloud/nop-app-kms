@@ -11,6 +11,7 @@ Use this directory for research, design tradeoffs, comparisons, and conclusions 
 
 ## Reviews
 
+- [erp 收敛决策登记表](2026-12-22-0700-erp-convergence-decision-registry.md) — 可查询的决策登记（稳定 id D-01…、状态 decided/implemented/superseded、证据指针、备选与被否原因、查询词与机器可读 JSON 副本）；用户授权「按最合适方式决策并登记，后续可查询、可系统化完善」。
 - [erp 深度业务问题基准（WI8）](2026-12-21-2318-erp-deep-question-benchmark.md) — 11 个跨模块业务问题（P2P/O2C 链路、库存事实源、审批状态面、展示未持久化字段、运行时覆盖、字典共享、资产、制造、凭证来源、模块耦合），每题带期望证据链与可接受答案形态，并给出可引用证据面代号（M/O/R/F/X/G/A/K）；WI9 用 KMS 查询面逐题验收。
 - [erp 分析基线清单（WI1）](2026-12-21-2307-erp-analysis-baseline-inventory.md) — 对 erp HEAD `4af084be3` 重跑 ingest/MC/fsm/census 的实测基线：3920 findings（43 error / 1360 warn / 2517 info）、64 fsm FAIL、2 条 annotations dangling、7 gaps；同时证实旧快照落后于 erp HEAD（`MC-02 paymentDate` 重跑后消失，不是 erp 缺陷）。
 - [nop 平台深度分析战略：KMS 的能力摄入、自省机制与独特价值](2026-12-19-0720-nop-platform-deep-analysis-strategy.md) — 4 个独立探索代理的只读调研综合：`_dump` 的真实定位（debug 运行期投影、非全套）、平台内省面与 actuator 式 opt-in 模块提案、nop-code 无 CLI 但已有确定性 JSON 导出、生命周期工件事清单与密钥风险、KMS 独有的跨工件证据能力与诚实局限、分层摄入架构与后续工作项建议。
