@@ -156,3 +156,14 @@ app.erp.sal.dao.entity.ErpSalInvoice: copyFromDelivery
 工具侧已完成的迭代：annotations 短名解析、form custom cell 归类、MC label-mismatch/状态列策略、`entityModules` 多模块归属（并据此撤回两条错误结论）。新增的登记面：`entityToModule` 的 last-writer 语义保留为兼容，消费者应用 `entityModules`。
 
 结论：**所有机器可判定面已归零**；收敛只因 3 项需要人工/erp owner 批准的口径裁决而未完成。
+
+## 15. 用户裁决与迁移清单（2026-12-22）
+
+- **裁决**：绕过状态机的状态写入必须迁回状态机建模；`REJECTED` 由 AI 按业务语义综合裁决；文档/模型/工具需要完善或修改的直接做（授权范围含 nop-entropy 模型定义）。
+- **P3 未单独裁决**：按「完善模型定义」的方向处理，不擅自把阻塞面降级。
+- **迁移清单（实测写入点）**：
+  1. **APS `ErpApsOperationOrder`**：`ErpApsSchedulingEngine` 4 处 `op.setStatus(OP_STATUS_PLANNED)`。erp 源码自述 DRAFT→PLANNED 是纯算法写、无守卫，但 `ErpApsOperationOrderStateMachine.transitions()` 已声明该边「仅供可达性分析」；生成的 fsm XML 来自 D.json 守卫表，缺这条边 → 属**提取器/模型定义缺口**，不是业务缺陷。
+  2. **B2B `ErpB2bEdiDoc`**：`ErpB2bAsnHandleInboundWebhookProcessor:107` 以 `state=RECEIVED` 直接创建 EdiDoc；SM 已声明 RECEIVED 状态与 `archive` 迁移，但没有进入 RECEIVED 的声明边。
+  3. **MFG 工单**：service 层未命中 `setStatus(<WORK_ORDER_STATUS_*>)`；需查 `setDocStatus` 或其它写法。
+  4. **PRJ Timesheet**：未发现直接写 `REJECTED`；不可达来自 SM 缺边而非直接写入。
+- **下一步**：优先修 erp 侧提取器（把 `transitions()` 声明的边并入生成模型）或人工补 fsm 边后重跑校验；再逐案把 Java 写入改为 SM 调用（无守卫的算法写保留并显式登记）。
