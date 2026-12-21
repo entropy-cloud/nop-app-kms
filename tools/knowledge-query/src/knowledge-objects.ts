@@ -55,6 +55,11 @@ export const KNOWLEDGE_OBJECT_TYPES = [
   // docs/design/model-check-ingestion.md) — one object per check-tool result / MC
   // finding, same WI1 envelope.
   'model-check-result',
+  // derived-knowledge: one object per knowledge-report-v1 entry (checks/facts/
+  // signals/judgments with their `epistemic` class); contract:
+  // docs/design/model-check-ingestion.md "knowledge-report ingestion",
+  // projection in src/knowledge-report.ts.
+  'derived-knowledge',
 ] as const;
 
 export const KNOWLEDGE_OBJECT_STATUSES = ['draft', 'accepted', 'superseded', 'deprecated'] as const;

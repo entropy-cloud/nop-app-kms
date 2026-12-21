@@ -3,8 +3,8 @@
 ## Purpose
 
 Defines how nop-model check-tool output enters the KMS knowledge-object store as
-`model-check-result` objects, and how the query face retrieves them. Two input formats are
-in scope:
+`model-check-result` / `derived-knowledge` objects, and how the query face retrieves them.
+Three input formats are in scope:
 
 1. **check-report projection** — the machine-readable `--report` JSON channel of the
    nop-app-erp state-machine proof tool (`tools/check-state-machine-proofs.mjs --report
@@ -17,6 +17,10 @@ in scope:
    `tools/check-model-consistency.mjs`): `{check, severity(error|warn|info), code, message,
    backlinks:[{file, entity, field, surface?, layer?}]}` per finding, inside a keyed
    `findings` container (`{MC-01: [...], ..., MC-05: [...]}`).
+3. **knowledge-report-v1 entries** — the four-channel envelope of
+   `docs/design/knowledge-surface-epistemics.md` §4 (`checks`/`facts`/`signals`/
+   `judgments` with their `epistemic` class), ingested as `derived-knowledge` objects
+   (see "knowledge-report ingestion" below).
 
 nop-app-erp is consumed read-only. Its reports land in this repo's gitignored runtime area
 (`analyzed/erp-orm/check-reports/`); the KMS ingests the files, never the erp repo.
@@ -136,6 +140,54 @@ unchanged; an erp-side proof-family tool that emits a `--report` JSON with the p
 above (models → checks → `{id, status, detail}`) ingests through the `--report` channel
 with a `--tool` name of its own. No KMS change is required for either; deviation from
 these shapes is a new contract, not a compatible extension.
+
+## knowledge-report ingestion
+
+`knowledge-report-v1` reports are ingested as knowledge objects of type
+`derived-knowledge` by `tools/knowledge-query/src/ingest-knowledge-report.ts`; the
+projection lives in `tools/knowledge-query/src/knowledge-report.ts`.
+
+- **Input**: one or more v1 JSON documents (`--report <file[,file...]>` and/or positional
+  files). Every entry of all four channels is ingested: `checks` (`proved`), `facts`
+  (`measured`), `signals` (`heuristic`), `judgments` (`judged`). The `epistemic` class is
+  object content and is never rewritten, dropped, or folded into another field
+  (`docs/design/knowledge-surface-epistemics.md` §5).
+- **Two-stage validation**: a document is accepted only when `schema` is
+  `knowledge-report-v1`, all four channels are arrays, and `summary` is present; a
+  failure exits 1 before any object is written. Entries are then re-validated against a
+  defensive subset (per-channel required fields, `epistemic` in the closed class set and
+  equal to the channel class). An invalid entry is reported in the envelope's `skipped`
+  list with file/channel/id/reason and never aborts the run. The subset is not the full
+  §4.4 validation owned by `tools/knowledge-report.mjs`.
+- **Object**: `type: derived-knowledge`, `status: accepted`, no anchors or links in this
+  slice. Title is `checks :: <id> :: <subject>`, `<channel> :: <kind> :: <subject>` for
+  facts/signals, or `judgments :: <question> :: <actor>`.
+- **Body line convention** (stable, parsed by the query face):
+
+  ```text
+  epistemic: "<class>"            # the entry's class, verbatim
+  channel: "<channel>"            # checks | facts | signals | judgments
+  source-format: "knowledge-report-v1"
+  <field>: <JSON value>           # channel fields in §4.2 declaration order
+  ```
+
+  The single encoding rule is `<key>: <JSON.stringify(value)>`: the query face splits on
+  the first `: ` and parses the remainder, so commas, colons and newlines inside free
+  text round-trip losslessly. Set-typed fields (`derivedFrom`, `inputs`, `suggests`) are
+  deduped and sorted (UTF-8 byte order) before encoding; every other array
+  (`assumptions`, arrays inside a fact `value`) keeps its declared order and duplicates
+  because order may be the measurement itself. Absent optional fields are omitted, never
+  written as placeholders.
+- **Identity and dedup**: `provenance.sourcePath` is the logical id
+  `knowledge-report:<domain>` (the `--domain` flag overrides the report's own `domain`),
+  and `provenance.contentHash` is the sha256 of the canonical JSON of the entry (object
+  keys sorted, no whitespace; not the full §4.3 `canonicalJson`). `provenance.capturedAt`
+  is injected (clock or `--captured-at`) and is excluded from the WI1 identity string, so
+  re-ingesting unchanged reports mints zero objects and a real entry change mints a new
+  one. `provenance.producer` defaults to `kms:knowledge-report-ingest`.
+- **Exit codes**: 0 clean run (an empty report is an honest pass), 1 usage/config error
+  (missing file, unreadable JSON, non-v1 report, store failure) with
+  `[ingest-knowledge-report] <message>` on stderr.
 
 ## Query face
 

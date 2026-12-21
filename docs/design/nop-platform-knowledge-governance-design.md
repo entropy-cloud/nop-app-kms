@@ -29,7 +29,8 @@ Related: `docs/design/library-registry-and-access-design.md`,
 KnowledgeObject
   id: ko_<hash>            # 内容寻址
   type: requirement | design | plan | workitem | test-result |
-        analysis-finding | decision | governance-state
+        analysis-finding | decision | governance-state |
+        derived-knowledge   # knowledge-report-v1 四通道条目摄取（契约：docs/design/model-check-ingestion.md）
   title, status            # draft|accepted|superseded|deprecated
   provenance: { sourcePath, contentHash, capturedAt, producer }
   body: blobRef            # 原文
