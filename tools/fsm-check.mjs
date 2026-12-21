@@ -22,7 +22,7 @@
 // extended 层在变量均为有限域时与显式状态判定一致，其余 unprovable；不依赖外部证明工具；
 // TLC/Lean 是可选的进阶验证通道（差分验证角色），不是本检查的依赖。
 
-import { readFile } from 'fs/promises';
+import { readFile, writeFile } from 'fs/promises';
 import { realpathSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { parseExpression, parseProgram, walk } from './xlang-expr-parser.mjs';
@@ -32,6 +32,7 @@ import { loadXdsl } from './xdsl-loader.mjs';
 import { buildReport, renderReport } from './fsm-lib/report.mjs';
 import { normalizeModel } from './fsm-lib/semantics.mjs';
 import { extendedChecks } from './fsm-lib/evaluator.mjs';
+import { buildKnowledgeReport, makeCheck, makeFact, serializeReport } from './knowledge-report.mjs';
 
 const BUILTIN_SCOPE_VARS = new Set(['ctx', 'this', 'entity', 'msg', 'err']);
 const WHITELIST_METHODS = new Set([
@@ -41,6 +42,20 @@ const WHITELIST_METHODS = new Set([
 ]);
 const BOOL_OPS = new Set(['==', '!=', '===', '!==', '<', '>', '<=', '>=', '&&', '||']);
 const ARITH_OPS = new Set(['+', '-', '*', '/', '%']);
+
+// ---- knowledge-report-v1 投影登记（权威：knowledge-surface-epistemics §4、§6；审计 F1）----
+const S_CHECK_ID = 'S 表达式解析+语义（AST 级）';
+// NA/VACUOUS 且 reason 属此集（或 nondomain:*）= measured(state:unprovable)，进 facts 而非 checks。
+// 新增 reason 必须先改 owner doc §6，再改这里；工具不得自行改类（§3/§5）。
+const UNPROVABLE_REASONS = [
+  'no-transitions',
+  'no-final-state',
+  'no-shadow-candidates',
+  'guard-completeness-swallowed',
+  'domain-too-large',
+];
+const isUnprovableReason = (reason) =>
+  typeof reason === 'string' && (UNPROVABLE_REASONS.includes(reason) || reason.startsWith('nondomain:'));
 
 function isBoolTyped(node) {
   if (node.type === 'binary') return BOOL_OPS.has(node.op);
@@ -218,6 +233,146 @@ export function verifyModel(data, modelName, opts = {}) {
 }
 
 /**
+ * projectSFact(sCheck, findings, model) — S 语义聚合 → measured fact。
+ * PASS/FAIL → state:present, value={verdict,count,findings[]}；
+ * no-expressions → state:absent, value:null, reason（不可判定不伪装成测量）。
+ * 其它 S 判定未登记：抛错，先改 owner doc §6。
+ */
+function projectSFact(sCheck, findings, model) {
+  const common = {
+    kind: 'semantics-findings',
+    subject: model,
+    provenance: 'fsm-check:S',
+    derivedFrom: [],
+    scope: 'AST subset + method whitelist',
+  };
+  if (sCheck.verdict === 'PASS' || sCheck.verdict === 'FAIL') {
+    return makeFact({
+      ...common,
+      value: { verdict: sCheck.verdict, count: findings.length, findings },
+      state: 'present',
+    });
+  }
+  if (sCheck.verdict === 'NOT-APPLICABLE' && sCheck.reason === 'no-expressions') {
+    return makeFact({ ...common, value: null, state: 'absent', reason: 'no-expressions' });
+  }
+  throw new Error(`toKnowledgeReport: 未登记的 S 判定 ${sCheck.verdict}(${sCheck.reason ?? ''})`);
+}
+
+/**
+ * toKnowledgeReport({ domain, models }) — 把 fsm-check 的原始判定对象逐条投影为
+ * knowledge-report-v1（信封权威：knowledge-surface-epistemics §4；类别登记：owner doc §6 + 审计 F1）。
+ *
+ * models: [{ model, checks, warns, stats, findings?, loadFailure? }]
+ * - checks 是 verifyModel 返回的原始判定对象（未过 buildReport/normalizeCheck，assumptions 仍是字段）
+ * - findings 是 S 组原始 finding 文本（S fact 的 value.findings；缺省 []）
+ * - loadFailure 是装载错误文本（装载失败时无 checks/stats）
+ *
+ * 按登记类别投影，不按通道好看：NA/VACUOUS 的 unprovable 分型 → facts(state:unprovable)；
+ * inferred-final 与 load-failure → checks(proved)；S 聚合、stats、warns → facts(measured)。
+ * 未登记的 NA/VACUOUS reason 抛错（先改 owner doc §6，工具不得改类）。
+ * scope 登记：全部 checks 与 unprovable-check facts 必须带 scope（§4.4 第 13 条谓词）。
+ */
+export function toKnowledgeReport({ domain, models } = {}) {
+  if (typeof domain !== 'string' || !domain) throw new Error('toKnowledgeReport: domain 必填');
+  if (!Array.isArray(models)) throw new Error('toKnowledgeReport: models 必须为数组');
+  const checks = [];
+  const facts = [];
+  for (const m of models) {
+    const model = m?.model;
+    if (typeof model !== 'string' || !model) throw new Error('toKnowledgeReport: model 必填');
+    if (m.loadFailure !== undefined) {
+      // 装载失败 = 审计 F1.10 登记的 proved 判定（每模型一条 FAIL check）
+      checks.push(makeCheck({
+        id: 'load-failure',
+        subject: model,
+        verdict: 'FAIL',
+        message: String(m.loadFailure) || 'load failure',
+        approx: 'exact',
+        assumptions: ['文件内容即证据；xdef 与解析器版本固定'],
+        polarity: 'safety',
+        scope: 'load',
+      }));
+      continue;
+    }
+    if (!m.stats) throw new Error(`toKnowledgeReport(${model}): stats 必填`);
+    const raw = Array.isArray(m.checks) ? m.checks : [];
+    const extended = raw.some((c) => /^E\d/.test(c.id));
+    const sCheck = raw.find((c) => c.id === S_CHECK_ID);
+    for (const c of raw) {
+      if (c.id === S_CHECK_ID) continue; // S 聚合单独投影为 fact
+      const scope = /^E\d/.test(c.id) ? 'extended' : 'control';
+      const vacuousLike = c.verdict === 'NOT-APPLICABLE' || c.verdict === 'VACUOUS-BY-CONSTRUCTION';
+      if (vacuousLike && c.reason === 'inferred-final') {
+        // 推断 final 依赖的 PASS 改标 VACUOUS(approx=under)：仍登记 proved
+        checks.push(makeCheck({
+          id: c.id,
+          subject: model,
+          verdict: c.verdict,
+          message: c.message || `${c.id}: ${c.verdict}`,
+          reason: c.reason,
+          approx: c.approx,
+          polarity: c.polarity,
+          scope,
+          assumptions: c.assumptions,
+        }));
+      } else if (vacuousLike && isUnprovableReason(c.reason)) {
+        // unprovable 分型：measured + state:unprovable，迁出阻塞面但保留可见性
+        facts.push(makeFact({
+          kind: 'unprovable-check',
+          subject: model,
+          value: { checkId: c.id, verdict: c.verdict, reason: c.reason },
+          provenance: `fsm-check:${c.id}`,
+          derivedFrom: [],
+          state: 'unprovable',
+          scope,
+          reason: c.reason,
+        }));
+      } else if (vacuousLike) {
+        throw new Error(`toKnowledgeReport(${model}): 未登记的 NA/VACUOUS reason "${c.reason}"（${c.id}）；先改 owner doc §6`);
+      } else {
+        checks.push(makeCheck({
+          id: c.id,
+          subject: model,
+          verdict: c.verdict,
+          message: c.message || `${c.id}: ${c.verdict}`,
+          reason: c.reason,
+          approx: c.approx,
+          polarity: c.polarity,
+          witness: c.witness,
+          scope,
+          assumptions: c.assumptions,
+        }));
+      }
+    }
+    if (sCheck) facts.push(projectSFact(sCheck, m.findings ?? [], model));
+    facts.push(makeFact({
+      kind: 'model-stats',
+      subject: model,
+      value: { states: m.stats.states, transitions: m.stats.transitions },
+      provenance: 'fsm-check',
+      derivedFrom: [],
+      state: 'present',
+      scope: 'control',
+    }));
+    const warns = Array.isArray(m.warns) ? m.warns : [];
+    facts.push(makeFact({
+      kind: 'warnings',
+      subject: model,
+      value: { count: warns.length, messages: warns },
+      provenance: 'fsm-check',
+      derivedFrom: [],
+      state: 'present',
+      scope: extended ? 'control+extended' : 'control',
+    }));
+  }
+  return buildKnowledgeReport(
+    { domain, checks, facts, signals: [], judgments: [] },
+    { scopeRequired: (entry, channel) => channel === 'checks' || entry.kind === 'unprovable-check' },
+  );
+}
+
+/**
  * buildControlGraph(model, rootInitial) — normalizeModel 产物 → graph-proofs 输入图。
  * - 状态集 = 非"带 initial 的复合状态"的 fullStateId（该类复合状态运行时沿 initial
  *   下降、不驻留，§4 事实 7；其上声明的事件迁移运行时不可见，不入图）。
@@ -268,16 +423,27 @@ const __is_main = (() => {
 if (__is_main) {
   const args = process.argv.slice(2);
   if (args.length < 2 && !args.includes('--methods') && !args.includes('--extended')) {
-    console.error('用法: node fsm-check.mjs [--methods <file>] [--extended] <xdef-file> <model.fsm.xml> [...]');
+    console.error('用法: node fsm-check.mjs [--methods <file>] [--extended] [--report <path>] <xdef-file> <model.fsm.xml> [...]');
     process.exit(2);
   }
   // --methods <file>：方法白名单外置（一行一个方法名，空行与 # 注释忽略）
   let methodWhitelist = null;
   let extended = false;
+  let reportPath = null;
   const rest = [];
   for (let i = 0; i < args.length; i++) {
     if (args[i] === '--extended') {
       extended = true;
+      continue;
+    }
+    if (args[i] === '--report') {
+      const file = args[i + 1];
+      if (!file) {
+        console.error('用法错误: --report 需要一个文件参数');
+        process.exit(2);
+      }
+      reportPath = file;
+      i++;
       continue;
     }
     if (args[i] === '--methods') {
@@ -302,11 +468,12 @@ if (__is_main) {
     }
   }
   if (rest.length < 2) {
-    console.error('用法: node fsm-check.mjs [--methods <file>] [--extended] <xdef-file> <model.fsm.xml> [...]');
+    console.error('用法: node fsm-check.mjs [--methods <file>] [--extended] [--report <path>] <xdef-file> <model.fsm.xml> [...]');
     process.exit(2);
   }
   const xdef = await readFile(rest[0], 'utf8');
   const modelReports = [];
+  const v1Models = [];
   let loadFailures = 0;
   let totalFailed = 0;
   for (const modelFile of rest.slice(1)) {
@@ -318,19 +485,32 @@ if (__is_main) {
         console.error(`[${modelFile}] xdef 装载失败:`);
         for (const e of r.report.errors) console.error(`  ${e}`);
         loadFailures += r.report.errors.length;
+        v1Models.push({ model: modelFile, loadFailure: r.report.errors.join('; ') });
         continue;
       }
       data = r.data;
     } catch (e) {
       console.error(`[${modelFile}] 解析失败: ${e.message}`);
       loadFailures++;
+      v1Models.push({ model: modelFile, loadFailure: e.message });
       continue;
     }
     const inferredFinal = xml.includes('<!-- final: inferred -->');
-    const { warns, checks, stats } = verifyModel(data, modelFile, { methodWhitelist, inferredFinal, extended });
+    const { findings, warns, checks, stats } = verifyModel(data, modelFile, { methodWhitelist, inferredFinal, extended });
     const report = buildReport({ domain: 'fsm-check', models: [{ model: modelFile, checks }] });
     modelReports.push({ report, warns });
+    v1Models.push({ model: modelFile, checks, warns, stats, findings });
     totalFailed += report.summary.fail;
+  }
+  // --report：增量 v1 通道，静默写出；不改变文本输出与退出码语义
+  if (reportPath) {
+    try {
+      const knowledge = toKnowledgeReport({ domain: 'fsm-check', models: v1Models });
+      await writeFile(reportPath, serializeReport(knowledge), 'utf8');
+    } catch (e) {
+      console.error(`[fsm-check] 报告写出失败: ${e.message}`);
+      process.exit(2);
+    }
   }
   for (const { report, warns } of modelReports) {
     console.log(renderReport(report, {

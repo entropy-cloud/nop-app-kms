@@ -17,7 +17,7 @@ audit-rounds: 0
 
 ### M1 — 信封落地与精确门
 
-- [ ] WI3 报告信封内核：共享报告模块实现 `checks/facts/signals/judgments` 四通道、稳定排序、内容身份与 `assumptions[]`；旧报告保持合法；`tools/fsm-check.mjs` 首个接入（deps: WI1）
+- [x] WI3 报告信封内核：共享报告模块实现 `checks/facts/signals/judgments` 四通道、稳定排序、内容身份与 `assumptions[]`；旧报告保持合法；`tools/fsm-check.mjs` 首个接入（deps: WI1）
 - [ ] WI4 精确门收窄：门禁只接受 `proved` + `exact` + 非空的 checks；把现有条目中属于 `measured`/`heuristic` 的输出迁出阻塞面但保留可见性（deps: WI1, WI3）
 - [ ] WI5 自由度账本：接入工具声明 `fixed/free/watched`；检查规则为 `fixed` 变化必须改 owner doc、`free` 变化不得触发 FAIL、`watched` 变化必须进入事实/信号面（deps: WI3）
 
