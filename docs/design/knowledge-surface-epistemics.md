@@ -321,6 +321,7 @@ epistemic := 不赋值                      // legacy 不是 v1，不断言类�
 | 阻塞点 | 位置 | 消费的条目与类别 | 合规性 | 判断者 / 负责人 |
 | --- | --- | --- | --- | --- |
 | fsm-check 退出码 | `tools/fsm-check.mjs` | 非空 `checks` 中 `proved ∧ approx: exact` 的 `FAIL`（`gateDecision`）；S 的 `measured` 输出投影为 fact；装载失败为 proved exact FAIL | 合规（WI4 收窄后）：S 的 FAIL 不阻塞、仅保留可见性 | 工具 owner |
+| 全链路演练 gate | `tools/full-chain-drill.mjs` | 混合报告 `checks` 的 `proved` `FAIL`（`gateDecision`）与四种情形（exact FAIL 阻塞；over/measured/clean 不阻塞；空 `checks` 不通过） | 合规：只阻塞非空 `checks` 中 `proved ∧ approx: exact` 的 `FAIL` | drill（判断者/负责人） |
 | fsm/task/wf 装载面 | `tools/fsm-check.mjs`、`tools/wf-check.mjs`、`tools/task-check.mjs` | 解析失败事实（`load-failure` 或 stderr + 退出码） | 合规 | 工具 owner |
 | wiki gate exit 2 | `tools/wiki-gen/lib/gate.mjs` | WG000–WG005、WG008（`proved`）；WG006/WG007（`measured`，非阻塞）；WG009（`heuristic`，永不阻塞）；EV004（`judged` 缺失裁决） | 合规（WI4 收窄后）：EV004 为登记的合法例外 | wiki owner；EV004 判断者为 claim owner / 人类 reviewer（复审入口：`decisions/claim-ruling-*.yaml`） |
 | wiki publish（G5） | `docs/design/wiki-generation-design.md` | 人工 page/claim ruling（`judged`） | 合法例外：人类 reviewer | 人类 reviewer |

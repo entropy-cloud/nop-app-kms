@@ -40,7 +40,7 @@ audit-rounds: 0
 
 ### M5 — 收口
 
-- [ ] WI14 全链路演练与收口：选一条真实链路（check-report → KMS → AI 查询 → 裁决）产出四类混合报告，验证"只有 proved 阻塞"；同步 owner docs、验证命令、roadmap README 与开发日志（deps: WI9, WI10, WI12）
+- [x] WI14 全链路演练与收口：选一条真实链路（check-report → KMS → AI 查询 → 裁决）产出四类混合报告，验证"只有 proved 阻塞"；同步 owner docs、验证命令、roadmap README 与开发日志（deps: WI9, WI10, WI12）
 
 ## Framework / Platform Reuse
 
