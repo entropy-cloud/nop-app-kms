@@ -1,0 +1,124 @@
+{
+  "schema": "analysis-benchmark-v1",
+  "project": "nop-app-erp",
+  "sourceRecord": "docs/analysis/2026-12-21-2318-erp-deep-question-benchmark.md",
+  "questions": [
+    {
+      "id": "Q1",
+      "question": "采购到付款链路的实体、状态机与页面全景：一笔采购业务从采购订单、收货、发票到付款跨哪些模块与实体？每个环节由哪个状态机驱动、在哪些页面可见？",
+      "evidence": [
+        "O",
+        "M",
+        "R",
+        "F"
+      ],
+      "answerForm": "table: stage | entity FQN | module | state machine | key states | page URL（每行可回指文件，计数给复算命令）",
+      "replay": "node -e \"const O=require('./analyzed/erp-orm/indexes.json'),em=O.entityToModule;const seen=new Set(['app.erp.pur.dao.entity.ErpPurOrder']);let f=['app.erp.pur.dao.entity.ErpPurOrder'];for(let d=0;d<3;d++){const nf=[];for(const e of f)for(const r of O.relations)if(r.from===e&&!seen.has(r.to)){seen.add(r.to);nf.push(r.to)}f=nf}console.log(seen.size)\""
+    },
+    {
+      "id": "Q2",
+      "question": "销售到收款链路的实体、状态机与页面全景：销售订单、发货、发票、收款、核销经过哪些实体与状态机？哪些状态是终态、哪些允许反向？",
+      "evidence": [
+        "O",
+        "M",
+        "R",
+        "F"
+      ],
+      "answerForm": "table: stage | entity FQN | module | state machine | final states | reversal events",
+      "replay": "node -e \"const O=require('./analyzed/erp-orm/indexes.json');const seen=new Set(['app.erp.sal.dao.entity.ErpSalOrder']);let f=['app.erp.sal.dao.entity.ErpSalOrder'];for(let d=0;d<3;d++){const nf=[];for(const e of f)for(const r of O.relations)if(r.from===e&&!seen.has(r.to)){seen.add(r.to);nf.push(r.to)}f=nf}console.log(seen.size)\""
+    },
+    {
+      "id": "Q3",
+      "question": "库存事实源：库存余额由哪些实体/台账共同决定？入库、出库、调拨、盘点分别写哪张表？哪些模块跨域引用它？",
+      "evidence": [
+        "O",
+        "R"
+      ],
+      "answerForm": "authoritative entity list（带模块）+ upstream reference edges（from→to, kind, fk）+ page list",
+      "replay": "node -e \"const O=require('./analyzed/erp-orm/indexes.json'),em=O.entityToModule;const inv=new Set(Object.keys(em).filter(e=>e.includes('.inv.')));const inc={};for(const r of O.relations)if(inv.has(r.to)&&!inv.has(r.from)){inc[em[r.from]||'?']=(inc[em[r.from]||'?']||0)+1}console.log(inv.size,inc)\""
+    },
+    {
+      "id": "Q4",
+      "question": "审批工作流的状态面：全系统有多少实体带审批状态（approveStatus/docStatus/status）？哪些状态机存在不可达状态或终态泄露？",
+      "evidence": [
+        "M",
+        "O",
+        "F"
+      ],
+      "answerForm": "count table（field × distinct entity）+ per state machine: model | unreachable/leaking states | attribution",
+      "replay": "node -e \"const M=require('./analyzed/erp-model/indexes.json'),O=require('./analyzed/erp-orm/indexes.json');const n=x=>x.slice(x.indexOf(':')+1);for(const f of ['status','approveStatus','docStatus'])console.log(f,new Set(M.metaFieldNames[f]).size,new Set(O.fieldNames[f].map(n)).size)\""
+    },
+    {
+      "id": "Q5",
+      "question": "展示但未持久化的字段：哪些实体字段在视图展示但没有对应 ORM 持久化列？按实体聚合的 top 清单？",
+      "evidence": [
+        "M",
+        "O"
+      ],
+      "answerForm": "table: entity | missingFields[] | displayedTotal | withOrmColumn, sorted by missing count, plus meta-sourced vs view-only split",
+      "replay": "node -e \"const M=require('./analyzed/erp-model/indexes.json'),O=require('./analyzed/erp-orm/indexes.json');const per={};for(const f of new Set([...Object.keys(M.metaFieldNames),...Object.keys(M.viewFieldNames)])){const orm=new Set((O.fieldNames[f]||[]).map(x=>x.slice(x.indexOf(':')+1)));for(const e of M.metaFieldNames[f]||[])if(!orm.has(e))(per[e]=per[e]||[]).push(f)}console.log(Object.keys(per).length,Object.values(per).flat().length)\""
+    },
+    {
+      "id": "Q6",
+      "question": "运行时页面与模型实体的覆盖缺口：345 个页面中哪些映射不到模型实体？43 个未映射组属于什么业务面？哪些页面实体存在但模块不一致？",
+      "evidence": [
+        "R",
+        "M"
+      ],
+      "answerForm": "coverage table（pages/withEntity/matched/unmatched/moduleMismatch）+ unmapped groups classified by business surface with a basis each",
+      "replay": "node -e \"const R=require('./analyzed/erp-runtime/runtime-analysis.json');const p=R.pages;console.log(p.length,p.filter(x=>x.entity).length,Object.keys(R.model.unmappedGroups).length,R.model.unmapped,p.filter(x=>x.moduleMismatch).length)\""
+    },
+    {
+      "id": "Q7",
+      "question": "字典引用的跨模块共享与悬挂：哪些 dict 被多个模块的字段引用？哪些 dict 引用在 ORM 中无法解析？",
+      "evidence": [
+        "O",
+        "G"
+      ],
+      "answerForm": "shared dict table（dict | modules | fields）+ dangling reference table（with gap id and status）",
+      "replay": "node -e \"const O=require('./analyzed/erp-orm/indexes.json');const d=O.dictToFields;console.log(Object.keys(d).length,Object.entries(d).filter(([k,v])=>new Set(v.map(x=>x.split(':')[0])).size>1).map(([k,v])=>k+':'+new Set(v.map(x=>x.split(':')[0])).size))\""
+    },
+    {
+      "id": "Q8",
+      "question": "资产生命周期与总账交互：购置、折旧、处置、合并、拆分、移动分别由哪些实体和状态机驱动？哪些动作生成财务凭证？",
+      "evidence": [
+        "O",
+        "R",
+        "F"
+      ],
+      "answerForm": "action table（action | entity | state machine | target state | voucher evidence），no evidence marked explicitly",
+      "replay": "node -e \"const O=require('./analyzed/erp-orm/indexes.json');const ast=new Set(Object.keys(O.entityToModule).filter(e=>e.includes('.ast.')));console.log(ast.size,O.relations.filter(r=>ast.has(r.from)&&r.to.includes('.fin.')).length)\""
+    },
+    {
+      "id": "Q9",
+      "question": "制造工单、BOM 与成本归集：制造工单从下达、领料、完工到成本归集的实体链路？BOM 展开与成本滚加读写哪些实体？",
+      "evidence": [
+        "O",
+        "R",
+        "F"
+      ],
+      "answerForm": "edge table（text-able graph）+ per state machine state set and unreachable states, separating declared transitions from direct writes",
+      "replay": "node -e \"const O=require('./analyzed/erp-orm/indexes.json'),em=O.entityToModule;const mfg=new Set(Object.keys(em).filter(e=>e.includes('.mfg.')));const seen=new Set();const q=[...mfg];while(q.length){const e=q.pop();if(seen.has(e))continue;seen.add(e);for(const r of O.relations)if(r.from===e)q.push(r.to)}console.log(mfg.size,seen.size)\""
+    },
+    {
+      "id": "Q10",
+      "question": "财务凭证的来源追溯：ErpFinVoucher 由哪些业务单据产生？一张凭证能追溯到哪些来源实体/模块？哪些模块没有凭证来源？",
+      "evidence": [
+        "O",
+        "M"
+      ],
+      "answerForm": "source table（source entity | module | relation field）+ modules without voucher source（ORM-level；模块宇宙同时取自 model 与 orm 的 entityToModule，差异可发现）",
+      "replay": "node -e \"const O=require('./analyzed/erp-orm/indexes.json');const em=O.entityToModule;const s={};for(const r of O.relations)if(r.to==='app.erp.fin.dao.entity.ErpFinVoucher'){s[em[r.from]||'?']=(s[em[r.from]||'?']||0)+1}console.log(s)\""
+    },
+    {
+      "id": "Q11",
+      "question": "模块耦合与系统边界：模块之间的 ORM 关系耦合矩阵？哪些模块是被最多模块依赖的核心域？哪些跨模块引用没有外键？",
+      "evidence": [
+        "O",
+        "K"
+      ],
+      "answerForm": "edge table（fromModule→toModule, count, fkTrue, fkFalse）+ top depended modules + strict/ambiguous split（module-coupling-summary fact）",
+      "replay": "node -e \"const O=require('./analyzed/erp-orm/indexes.json');const ems=O.entityModules||{};let strict=0,amb=0,cross=0;for(const r of O.relations){const A=ems[r.from]||[],B=ems[r.to]||[];if(A.length===1&&B.length===1){strict++;if(A[0]!==B[0])cross++}else amb++}console.log(strict,amb,cross,Object.values(ems).filter(v=>v.length>1).length)\""
+    }
+  ]
+}

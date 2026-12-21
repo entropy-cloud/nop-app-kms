@@ -37,7 +37,7 @@ audit-rounds: 0
 
 ### G3 — 深度问答基准（可复用方法）
 
-- [ ] WI6 benchmark schema + 校验器：新增 `tools/benchmark-check.mjs` 与 `docs/guides/analysis-benchmark.md`：每题必须含 `id`、`question`、`evidence[]`（≥2 个证据面）、`answerForm`、`replay`；校验器拒绝缺项、拒绝散文式答案形态。验收：现有 erp 11 题被校验器接受（允许个别题按新 schema 补字段）。
+- [x] WI6 benchmark schema + 校验器：`tools/benchmark-check.mjs`（`analysis-benchmark-v1` 封闭键校验：唯一 `Q<n>` id、question ≥10 字符、≥2 个不同证据面、answerForm、replay）+ `docs/guides/analysis-benchmark.md` + 结构化题集 `docs/analysis/2026-12-22-0730-erp-deep-question-benchmark.json`。验收：erp 11 题全部被接受（Q10 补了第二个证据面 M），测试 3/3；CLI `OK（11 题）` exit 0。
 - [ ] WI7 replay harness：`tools/benchmark-verify.mjs --benchmark <file>` 执行每题 `replay` 命令并核对声明的关键数字；失败即红并指出题号。验收：erp 11 题可重放；人为篡改一个数字必须被抓住。
 - [ ] WI8 第二个项目的问答集：在 `nop-entropy`（或 creditcard 试点语料）上写 ≥6 题跨模块业务问题并全部通过 harness；记录与 erp 基准的差异（数据面、证据面不可用时如何显式失败）。
 
