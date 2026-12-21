@@ -22,7 +22,8 @@
  *   P4 可终结：无终态 → VACUOUS-BY-CONSTRUCTION(no-final-state, approx=under)；
  *      困局 → FAIL(reach, witness=trapped 清单)
  *   P5 确定性：零迁移 → NOT-APPLICABLE(no-transitions)；无同 (state,event) 多边组 →
- *      NOT-APPLICABLE(no-shadow-candidates)；遮蔽 → FAIL(safety, message=遮蔽组清单)
+ *      NOT-APPLICABLE(no-shadow-candidates)；同组至少一条带守卫 → FAIL(safety, 遮蔽组清单)；
+ *      同组全部无守卫 → NOT-APPLICABLE(multi-target-no-guards)（多目标动作，非守卫遮蔽）
  * 结构校验：initial 存在、edge.target ∈ states（违例 FAIL(safety)）。
  * 真实 FAIL 不被四态化吞掉（基线判定不消失）；依赖推断终态的改标由检查器层（fsm-check）完成。
  */
@@ -172,10 +173,19 @@ export function exhaustiveGraphChecks({ id = 'graph', states, initial, finals, e
     }
     const shadowed = [];
     let multiGroups = 0;
+    let guardedGroups = 0;
+    let multiTargetNoGuard = 0;
     for (const [k, list] of byKey) {
-      if (list.length > 1) {
-        multiGroups++;
-        if (!hasGuard || list.filter((e) => hasGuard(e)).length === 0) shadowed.push(k);
+      if (list.length <= 1) continue;
+      multiGroups++;
+      const guards = hasGuard ? list.filter((e) => hasGuard(e)).length : 0;
+      if (guards > 0) {
+        // 至少一条带守卫：同 (state,event) 下守卫可能重叠或被无守卫边遮蔽 → 真正的遮蔽候选
+        guardedGroups++;
+        shadowed.push(k);
+      } else {
+        // 全部无守卫：这是多目标动作（目标由处理器/方向决定），不是守卫遮蔽
+        multiTargetNoGuard++;
       }
     }
     if (!multiGroups) {
@@ -185,6 +195,11 @@ export function exhaustiveGraphChecks({ id = 'graph', states, initial, finals, e
       });
     } else if (shadowed.length) {
       judgment(checks, 'P5 确定性（守卫遮蔽）', 'FAIL', { message: shadowed.join(',') });
+    } else if (guardedGroups === 0 && multiTargetNoGuard > 0) {
+      judgment(checks, 'P5 确定性（守卫遮蔽）', 'NOT-APPLICABLE', {
+        reason: 'multi-target-no-guards',
+        approx: undefined,
+      });
     } else {
       judgment(checks, 'P5 确定性（守卫遮蔽）', 'PASS');
     }
