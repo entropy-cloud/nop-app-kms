@@ -174,3 +174,4 @@ app.erp.sal.dao.entity.ErpSalInvoice: copyFromDelivery
 - **MFG 工单**：在 `module-manufacturing/erp-mfg-service` 中没有找到 `ErpMfgWorkOrderStateMachine.java`，也没有命中 `setStatus(<WORK_ORDER_STATUS_*>)` 的直接写入；该案仍**未定位**（需按 bean 名搜索真实 SM 类与状态写入点），不猜。
 - **MFG 工单归因（本轮实测）**：`ErpMfgWorkOrderProcessor:142` 用 `wo.setDocStatus(result.getResultingStatus())` 直接写；`ErpMfgWorkOrderDocumentStateMachine.transitions()` 已声明相应边（17 条）。在 `--include-declared` 模型下该机 P1 **PASS**（基线 6 个不可达）。因此它同属「提取器缺口 + 直接写入」：模型补边可解可达性，代码侧仍应改为调用 SM 方法。
 - **四案汇总**：APS、EdiDoc、MFG 的 P1 均可由声明边 union 解决（EdiDoc 另带 P5 多目标代价）；Timesheet 是死枚举。剩余工作 = P5 多目标口径 + 死枚举清理 + 把直接写入改为 SM 调用。
+- **声明边 union 已默认启用（erp `46d0a9d95`）**：failset 64 → **63** 对（移除 APS/EdiDoc/MFG 的 P1；新增 `ErpAstAsset`/`ErpQaNonConformance` 的 P3，属新可达终态带反向边的既有约定）。erp 单体与 KMS 的 P5 已对齐（vendor 副本按对照更新），`failset-equality` OK 且命中 63 条基线；KMS fixture `tools/tests/fixtures/failset-baseline.json` 已按新基线更新。

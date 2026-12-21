@@ -1,12 +1,12 @@
 {
-  "comment": "WI13 failset 基线（D 驱动全量重生成后，取代 WI4 基线）：erp 107 模型全量的 64 条 FAIL（44×P3 终态封闭 + 18×P1 可达性 + 1×P2 无死锁 + 1×P4 无困局），(model, checkId) 有序对。差异归因见 docs/logs/2026/12-20.md WI13 条目：D 合成边为权威口径（引擎声明边不入模型、终态取 terminalStatuses() 显式声明），verdict 面按 WI13 计划预期大面积变化。failset-equality 归一化规则不变：模型取 basename，checkId 取 FAIL 行双空格后的检查名（detail 自由文本不参与比较）。",
+  "comment": "WI14 failset 基线（声明边 union 默认启用后重算，63 条：15×P1 + 1×P2 + 46×P3 + 1×P4）：erp 107 模型全量的 FAIL，(model, checkId) 有序对。union 把 transitions() 声明边并入 D 合成边：移除 APS/EdiDoc/MFG 的 P1，新增 ErpAstAsset/ErpQaNonConformance 的 P3（新可达终态带反向边）。failset-equality 归一化规则不变：模型取 basename，checkId 取 FAIL 行首段。",
   "expectedPairs": [
     {
-      "model": "ErpApsOperationOrderStateMachine.fsm.xml",
-      "checkId": "P1 可达性"
+      "model": "ErpAstAssetCapitalizationApprovalStateMachine.fsm.xml",
+      "checkId": "P3 终态封闭"
     },
     {
-      "model": "ErpAstAssetCapitalizationApprovalStateMachine.fsm.xml",
+      "model": "ErpAstAssetStateMachine.fsm.xml",
       "checkId": "P3 终态封闭"
     },
     {
@@ -56,10 +56,6 @@
     {
       "model": "ErpAstValueAdjustmentDocumentStateMachine.fsm.xml",
       "checkId": "P3 终态封闭"
-    },
-    {
-      "model": "ErpB2bEdiDocStateMachine.fsm.xml",
-      "checkId": "P1 可达性"
     },
     {
       "model": "ErpCrmLeadStateMachine.fsm.xml",
@@ -120,10 +116,6 @@
     {
       "model": "ErpMfgWorkOrderApprovalStateMachine.fsm.xml",
       "checkId": "P3 终态封闭"
-    },
-    {
-      "model": "ErpMfgWorkOrderDocumentStateMachine.fsm.xml",
-      "checkId": "P1 可达性"
     },
     {
       "model": "ErpPrjProjectSettlementApprovalStateMachine.fsm.xml",
@@ -204,6 +196,10 @@
     {
       "model": "ErpPurRfqDocumentStateMachine.fsm.xml",
       "checkId": "P1 可达性"
+    },
+    {
+      "model": "ErpQaNonConformanceStateMachine.fsm.xml",
+      "checkId": "P3 终态封闭"
     },
     {
       "model": "ErpQaRecallApprovalStateMachine.fsm.xml",
