@@ -67,6 +67,8 @@ export const isAuditSystemField = (name) =>
   typeof name === 'string' && (AUDIT_SYSTEM_FIELDS.names.has(name) || AUDIT_SYSTEM_FIELDS.prefixes.some((p) => name.startsWith(p)));
 /** Workflow status columns: mandatory + readonly display is the legal pattern when updatable=false. */
 export const STATUS_WORKFLOW_FIELDS = new Set(['docStatus', 'approveStatus', 'status']);
+/** A status/workflow column: the declared set plus any `*Status` name (paymentStatus, calcStatus, ...). */
+export const isStatusWorkflowField = (name) => STATUS_WORKFLOW_FIELDS.has(name) || /Status$/.test(name);
 
 /* ------------------------------------------------------------------ *
  * Package loading + contexts
@@ -413,8 +415,9 @@ function mc05CrudContradiction(ctxs) {
         }
         if (fd.readonlyMarker && prop.mandatory === true) {
           formTriggers++;
-          // mk5c: workflow status columns with updatable=false are legal readonly displays
-          if (STATUS_WORKFLOW_FIELDS.has(fd.name) && prop.updatable === false) {
+          // mk5c + WI6: workflow status columns are legal readonly displays regardless of
+          // xmeta's updatable flag - the workflow writes them, not the form user.
+          if (isStatusWorkflowField(fd.name)) {
             statusWorkflowDemoted++;
             findings.push({ check: 'MC-05', code: 'status-workflow-readonly-info', message: `${ctx.bizObj}.${fd.name}: form ${f.id} readonly marker on workflow status column (updatable=false)`, backlinks: [src, prop.source] });
           } else {

@@ -45,7 +45,7 @@ audit-rounds: 0
 ### E2 — 警告面收敛
 
 - [x] WI5 `MC-01/label-mismatch` 分型（实测当前 1250，已降为 info）：按 owner doc 判为策略/展示问题（登记理由并降到 info）或真实缺陷（进 E1 的上游批次）（deps: WI1）。
-- [ ] WI6 `MC-05/readonly-mandatory-conflict` 110 分型并处理（deps: WI1）。
+- [x] WI6 `MC-05/readonly-mandatory-conflict` 分型并处理（已降为 status-workflow-readonly-info）（deps: WI1）。
 - [ ] WI7 fsm 64 FAIL 分型：区分工具口径/真实 erp 模型缺陷，真实缺陷进上游批次（deps: WI1）。
 
 ### E3 — 深度问答

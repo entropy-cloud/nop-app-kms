@@ -112,3 +112,7 @@ app.erp.sal.dao.entity.ErpSalInvoice: copyFromDelivery
 - `MC-01/label-substring-mismatch` 1170 与 MC-05 audit info 1311 本已是 `info`，不改。
 - `MC-05/readonly-mandatory-conflict` 110 仍是 `warn`（WI6 待分型）。
 - fsm 64 FAIL 待 WI7 分型。
+
+## 11. 警告面分型（WI6）
+
+- **`MC-05/readonly-mandatory-conflict` 110 → 策略/展示，已降为 `status-workflow-readonly-info`（info）**：全部是 status/workflow 列——`docStatus` 52、`approveStatus` 46、`status` 4，其余 `approvalStatus`/`calcStatus`/`matchStatus`/`paymentStatus`/`postedStatus`/`returnStatus` 各 1–2。这些列由工作流写入、表单只读展示是合法模式；旧规则只在 xmeta `updatable=false` 时才降级，现改为按「状态列」统一判定（`isStatusWorkflowField` = 声明集合 ∪ `*Status`）。重跑：**warn 110 → 0**，3920 条全部为 info（error 0 / warn 0）。
