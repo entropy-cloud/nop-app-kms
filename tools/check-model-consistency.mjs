@@ -428,7 +428,7 @@ function mc05CrudContradiction(ctxs) {
 }
 
 export const REGISTRY = [
-  { id: 'MC-01', sourcePair: ['erp-view', 'erp-xmeta'], mappingRule: 'field-membership+per-language-label+mandatory (mk5c: custom-view-field info, substring label info, cross-language count-only)', severityPolicy: { 'unknown-view-field': 'error', 'custom-view-field': 'info', 'label-mismatch': 'warn', 'label-substring-mismatch': 'info', 'mandatory-mismatch': 'warn' }, run: mc01ViewSubsetMeta },
+  { id: 'MC-01', sourcePair: ['erp-view', 'erp-xmeta'], mappingRule: 'field-membership+per-language-label+mandatory (mk5c: custom-view-field info, substring label info, cross-language count-only; label-mismatch info = view label override policy)', severityPolicy: { 'unknown-view-field': 'error', 'custom-view-field': 'info', 'label-mismatch': 'info', 'label-substring-mismatch': 'info', 'mandatory-mismatch': 'warn' }, run: mc01ViewSubsetMeta },
   { id: 'MC-02', sourcePair: ['erp-xmeta', 'erp-orm'], mappingRule: 'java-type→stdDataType table (TYPE_MAPPING) + precision/scale equality', severityPolicy: { 'missing-entity': 'error', 'missing-field': 'error', 'unmapped-type': 'warn', 'precision-mismatch': 'warn', 'scale-mismatch': 'warn' }, run: (c, orm) => mc02MetaSubsetOrm(c, TYPE_MAPPING, orm) },
   { id: 'MC-03', sourcePair: ['erp-xbiz', 'erp-xmeta'], mappingRule: 'arg-name→xmeta-prop, ServiceContext kind exempt', severityPolicy: { 'api-contract-drift': 'error' }, run: mc03ArgsSubsetMeta },
   { id: 'MC-04', sourcePair: ['erp-xmeta', 'erp-orm-dict-registry'], mappingRule: 'dict name→orm indexes.dictToFields', severityPolicy: { 'unknown-dict': 'warn' }, run: (c, orm) => mc04DictRefs(c, orm) },
@@ -685,7 +685,7 @@ export function selfTest() {
   writeFixture(fsub, { viewOvrXml: FIX_VIEW_OVR.replace('<grids>', '<grids><grid id="main"><cols><col id="total" label="订单总额"/><col id="remark" label="备注管理"/></cols></grid>') });
   const rsub = checkFixture(fsub, ormRoot, ['MC-01']);
   assert(rsub['MC-01'].findings.some((f) => f.code === 'label-substring-mismatch' && f.severity === 'info'), 'same-language substring containment → label-substring-mismatch info');
-  assert(rsub['MC-01'].findings.some((f) => f.code === 'label-mismatch' && f.severity === 'warn'), 'true paraphrase stays label-mismatch warn');
+  assert(rsub['MC-01'].findings.some((f) => f.code === 'label-mismatch' && f.severity === 'info'), 'true paraphrase is label-mismatch info (view label override policy)');
   assert(rsub['MC-01'].coverage.labelParaphraseWarns === 1, 'per-entity paraphrase counter counts the warn');
 
   // custom marker split: marked grid col → custom-view-field info; unmarked → unknown-view-field error

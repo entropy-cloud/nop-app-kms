@@ -105,3 +105,10 @@ app.erp.sal.dao.entity.ErpSalInvoice: copyFromDelivery
 - **43 条 `MC-01/unknown-view-field` → 37 条 `tool-false-positive`（已修 KMS 工具）**：这些是 form 的 `<cells><cell custom="true">` UI 控件（button 等），不是数据字段；`ingest-model` 没捕获 form cell 的 `custom`，`MC-01` 也只对 grid 豁免。修复：`ingest-model` 按 id 把 `custom="true"` 回贴到布局字段；`MC-01` 对任意 surface 的 `custom="true"` 记 `custom-view-field`（info）。重跑：error 43 → **6**，custom info 36 → **73**；新增 `ingest-model` 断言。
 - **剩余 6 条 error → `erp-defect`（已在上游修复）**：layout token 出现在**没有对应 `<cells>` 声明**的 form 中（`ErpPurReceive`/`ErpPurInvoice`/`ErpSalDelivery`/`ErpSalInvoice` 各 1，`ErpFinVoucher` 2）。修复 = 把 `edit` form 已有的 `<cell custom="true">` 声明镜像到 `add` form（按钮脚本只填子表，不依赖已保存记录）。erp 提交 `897bc85e5`（5 个 view 文件，+280 行）；erp 侧结构验证：`tools/xml-loose.mjs` 解析 5/5 通过（ElementTree 因既有的未绑定命名空间前缀而拒绝，不是本次改动引入）；KMS 重跑 `check-model-consistency`：**unknown-view-field error 0**。
 - **回归**：`ingest-model.test.mjs` 7/7、`ingest-annotations.test.mjs` 7/7、`check-model-consistency.test.mjs` 24/24、`check-model-consistency --self-test` 通过。MC 的 form-custom 分支已补 self-test fixture（form `<cells><cell custom="true">` → custom-view-field info；未标记字段仍为 error）。MC-01 的 owner doc 更新结论：`knowledge-surface-epistemics.md` §6 只按 check 登记类别、不逐 code 枚举，code 集合由工具 registry 拥有，因此无需改 owner doc（recorded as No owner-doc update required）。
+
+## 10. 警告面分型（WI5）
+
+- **`MC-01/label-mismatch` 1250 → 策略/展示问题，已降为 `info`**：实测分布 948 条 zh↔zh、292 条 en↔en、10 条 zh↔en；方向双向（view 更业务化如 `orgId: "Business Org"` vs xmeta `"Organization"`；也有 xmeta 带内部注记如 `"使用人(往来单位,旧字段保留)"`）。最高频字段 `orgId` 177、`businessDate` 65、`code` 40、`partnerId` 19。没有证据表明是拼写错误或坏引用：nop 的 view label 是对 xmeta displayName 的展示层覆盖，属展示自由度。处置：registry `severityPolicy['label-mismatch']` 由 `warn` 改为 `info`（owner doc §6 已声明 MC severity 是登记的策略判断），条目保留可见，不删除。重跑：warn 1360 → **110**，total 3920 不变。
+- `MC-01/label-substring-mismatch` 1170 与 MC-05 audit info 1311 本已是 `info`，不改。
+- `MC-05/readonly-mandatory-conflict` 110 仍是 `warn`（WI6 待分型）。
+- fsm 64 FAIL 待 WI7 分型。
