@@ -134,3 +134,27 @@
 - 结论：`sales` 是事实上的核心汇聚域（524 条入边，约为第二名的 11 倍），主要由各域引用 `ErpSal*` 实体造成；11 条跨模块关系没有外键，属弱引用，需单独登记。
 - 证据面：O（`relations`、`entityToModule`）。
 - 复算：`node -e "const O=require('./analyzed/erp-orm/indexes.json');const em=O.entityToModule;const e={};const d={};for(const r of O.relations){const a=em[r.from],b=em[r.to];if(!a||!b||a===b)continue;e[a+'->'+b]=(e[a+'->'+b]||0)+1;d[b]=(d[b]||0)+1}console.log(Object.values(e).reduce((x,y)=>x+y,0),Object.keys(e).length,Object.entries(e).sort((x,y)=>y[1]-x[1]).slice(0,5),Object.entries(d).sort((x,y)=>y[1]-x[1]).slice(0,3))"`
+
+### Q5 展示但未持久化的字段（已答）
+
+| 指标 | 值 |
+| --- | --- |
+| 存在缺失列的实体 | 351 / 368 |
+| 缺失 (entity, field) 对 | 1959 |
+| 歧义简单名 / 零匹配简单名 | 0 / 0 |
+
+- Top 实体（缺失字段数）：`ErpHrEmployee` 32、`ErpFinBudgetLine` 22、`ErpFinVoucherLine` 21、`ErpAstAsset` 19、`ErpAstMovement` 19、`ErpInvStockLedger` 18、`ErpCsTicket` 17、`ErpFinGlBalance` 17。
+- 证据面：M（`metaFieldNames`/`viewFieldNames`）、O（`fieldNames`）。简单名均可唯一解析（0 歧义），所以差集可信。
+- 结论边界：这是「展示面有、ORM 无同名列」的事实；它是 UI 计算字段还是遗漏的持久化列需逐实体看 view/xmeta（后续归因），本答案不猜。
+- 复算：`node -e "const M=require('./analyzed/erp-model/indexes.json'),O=require('./analyzed/erp-orm/indexes.json');const per={};for(const f of new Set([...Object.keys(M.metaFieldNames),...Object.keys(M.viewFieldNames)])){const orm=new Set((O.fieldNames[f]||[]).map(x=>x.slice(x.indexOf(':')+1)));for(const e of M.metaFieldNames[f]||[])if(!orm.has(e))(per[e]=per[e]||[]).push(f)}console.log(Object.keys(per).length,Object.values(per).flat().length)"`
+
+### Q10 财务凭证的来源追溯（已答，ORM 层）
+
+| 来源模块 | 指向 `ErpFinVoucher` 的 ORM 关系边 |
+| --- | --- |
+| `finance` | 9 |
+
+- 19 个模块中只有 `finance` 在 ORM 关系上直接指向 `ErpFinVoucher`；其余 18 个模块（`aps, assets, b2b, contract, crm, cs, drp, hr, inventory, logistics, maintenance, manufacturing, master-data, notify, projects, purchase, quality, sales`）**没有 ORM 关系入边**。
+- 证据面：O（`relations`、`entityToModule`）。
+- 诚实边界：ORM 关系只是「持久化外键」这一种证据面；业务模块可能通过 service 调用或间接凭证行（`ErpFinVoucherLine`）与总账交互，本答案**不**断言它们未打通，只断言 ORM 关系上不存在直接来源。要判定「业务与财务未打通」需再看 service 代码或凭证行来源。
+- 复算：`node -e "const O=require('./analyzed/erp-orm/indexes.json');const em=O.entityToModule;const s={};for(const r of O.relations)if(r.to==='app.erp.fin.dao.entity.ErpFinVoucher'){s[em[r.from]||'?']=(s[em[r.from]||'?']||0)+1}console.log(s)"`
