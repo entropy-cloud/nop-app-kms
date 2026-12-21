@@ -134,3 +134,25 @@ app.erp.sal.dao.entity.ErpSalInvoice: copyFromDelivery
 
 - **其余 P1 的实测归因**：这些状态在 erp 代码里确实被赋值，但不是经状态机迁移，而是直接写状态：`OP_STATUS_PLANNED`（`ErpApsSchedulingEngine` 4 处）、`SCHEDULE_STATUS_ARCHIVED`（`ErpApsScheduleBizModel`）、`WORK_ORDER_STATUS_STOCK_PARTIAL/STOCK_RESERVED`（`KitAvailabilityResult`）、EdiDoc `state=RECEIVED`（`ErpB2bAsnHandleInboundWebhookProcessor:107`）。结论：生成的 fsm 只含状态机声明的迁移，直接状态写入造成模型不可达；这是 erp 侧「状态变更绕过状态机」的真实信号（或提取器口径需扩展），需 erp owner 裁决，不是 KMS 工具误报。
 - **REJECTED 死锁/困局**：`ErpPrjProjectSettlementApprovalStateMachine.java:43` 明说「REJECTED 为可达汇（无出边），非声明终态」——这是有意的模型约定：拒绝状态是结构汇而不是 `final`。要么 erp 标 `final="true"`（并同步 terminalStatuses 期望），要么工具承认「汇」为合法终态；需裁决。
+
+## 14. 收敛评估（WI10 前置，2026-12-21）
+
+按本 roadmap 的「问题定义」逐类计数：
+
+| 类别 | 计数 | 状态 |
+| --- | --- | --- |
+| 未解释的 `error`（MC） | **0** | 已归零（44 → 0：1 陈旧快照、39 工具误报、6 erp 缺陷已上游修复） |
+| 未解释的 `warn`（MC） | **0** | 已归零（1360 → 0：1250 展示策略、110 状态列策略） |
+| annotations 违规 | **0** | 工具修复后 exit 0（原 2 条短名误报） |
+| fsm FAIL 未分型 | **0** | 64 条全部分型（P3 44 工具策略、P1 18 erp 状态、P2/P4 1 汇约定） |
+| 深度问题失败 | **0 / 11** | 11 题全答，含 3 次自我修正（Q4、Q11、Q5 口径） |
+
+仍待人工裁决（不是未分型，而是需要批准才能改口径/改模型）：
+
+1. **P3 终态封闭**：44 条 final 状态带反向边。证据表明这是合法业务模式（运行时只在 onDone 用 isFinal，erp 测试断言这些 terminal statuses）。把 P3 降为 measured = 移除阻塞面，`ai-autonomy-policy` 不允许 AI 自行放宽。
+2. **直接写状态**：4 个模型的不可达状态由 `setStatus` 直接写入（不经状态机）。erp 侧要么建模这些迁移，要么提取器扩口径。
+3. **REJECTED 汇约定**：erp 源码明说「可达汇、非声明终态」。要么标 `final`，要么工具承认汇为终态。
+
+工具侧已完成的迭代：annotations 短名解析、form custom cell 归类、MC label-mismatch/状态列策略、`entityModules` 多模块归属（并据此撤回两条错误结论）。新增的登记面：`entityToModule` 的 last-writer 语义保留为兼容，消费者应用 `entityModules`。
+
+结论：**所有机器可判定面已归零**；收敛只因 3 项需要人工/erp owner 批准的口径裁决而未完成。
