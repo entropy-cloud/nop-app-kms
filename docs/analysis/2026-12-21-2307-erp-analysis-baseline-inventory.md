@@ -116,3 +116,11 @@ app.erp.sal.dao.entity.ErpSalInvoice: copyFromDelivery
 ## 11. 警告面分型（WI6）
 
 - **`MC-05/readonly-mandatory-conflict` 110 → 策略/展示，已降为 `status-workflow-readonly-info`（info）**：全部是 status/workflow 列——`docStatus` 52、`approveStatus` 46、`status` 4，其余 `approvalStatus`/`calcStatus`/`matchStatus`/`paymentStatus`/`postedStatus`/`returnStatus` 各 1–2。这些列由工作流写入、表单只读展示是合法模式；旧规则只在 xmeta `updatable=false` 时才降级，现改为按「状态列」统一判定（`isStatusWorkflowField` = 声明集合 ∪ `*Status`）。重跑：**warn 110 → 0**，3920 条全部为 info（error 0 / warn 0）。
+
+## 12. fsm FAIL 分型（WI7，进行中）
+
+- 基线 64 FAIL：`P3 终态封闭` 44、`P1 可达性` 18、`P4 无困局（可终结）` 1、`P2 无死锁` 1。
+- **P3 全量证据**：44 个模型、47 个 final state 带出边；事件分布 `reverseApprove` 28、`approve` 4、`reverse` 3、`submit` 3、`convert` 2、`cancel` 2，其余 `reverseClose`/`renew`/`reverseCostAdjust`/`reverseConfirm`/`reverseCompletion` 各 1。
+- **运行时语义证据**（`nop-entropy` `nop-utils/nop-fsm/.../StateMachine.java`）：`isFinal()` 只在 `moveToNext` 里触发 `onDone` 完成后继；没有任何代码禁止 final state 上的事件迁移。因此「final 状态带反冲/重开边」是运行时可用的业务模式，不是死代码。
+- **暂定归因**：P3 的硬 FAIL 属工具策略过严（over-freezing），不是 erp 模型缺陷。需要在两种收口间裁决：(a) 改工具——把「final 带出边」降为 measured 事实（保留可见性）；(b) 改 erp——去掉这些状态的 `final="true"`。两种都有较大波及面（failset、corpus-inventory fixture、erp 侧基线），需单独一轮实施。
+- P1（18）、P2（1）、P4（1）尚未分型。
