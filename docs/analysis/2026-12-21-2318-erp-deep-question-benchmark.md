@@ -234,3 +234,11 @@
 ## WI9 验收状态
 
 11 题全部作答（Q1–Q11）。每题至少两个证据面，并附复算命令；其中 Q1/Q2 为闭包级、Q8/Q10 明确标注了证据边界（ORM 关系不等于业务调用）。残余深化项（逐环节状态机→关键状态表、凭证产生的 service 证据）归 WI10 的深度判据，而不是未答。
+
+### Q11 的第二次修正（用 entityModules 真实归属重算）
+
+- 工具改进：`tools/ingest-orm.mjs` 现在额外输出 `entityModules`（FQ → 升序模块数组），`entityToModule` 保持 last-writer 兼容语义；`tools/tests/ingest-orm.test.mjs` 断言重声明实体的集合。
+- 368 个实体中 **23 个被多模块重声明**：最广 `ErpMdOrganization` 19 个模块、`ErpMdPartner` 14、`ErpMdMaterial` 13、`ErpMdCurrency` 12、`ErpMdEmployee` 11、`ErpMdWarehouse` 9。
+- 1208 条 ORM 关系按真实归属分类：两端均单模块（strict）**465** 条，全部是同模块内部边；至少一端多模块（ambiguous）**743** 条；strict **跨模块边 0** 条。
+- 结论：先前「`sales` 524 条入边是核心汇聚域」完全由共享 master-data 实体的归属伪影造成。按真实所有权，**ORM 层不存在无歧义的跨模块外键关系**；所有跨模块链接都经共享实体（组织/往来单位/物料/币种等）中介或属归属歧义。这是业务结构上的重要结论，也是 WI10 收敛前必须固定的口径。
+- 复算：`node -e "const O=require('./analyzed/erp-orm/indexes.json');const ems=O.entityModules;let strict=0,amb=0,cross=0;for(const r of O.relations){const A=ems[r.from]||[],B=ems[r.to]||[];if(A.length===1&&B.length===1){strict++;if(A[0]!==B[0])cross++}else amb++}console.log(strict,amb,cross,Object.values(ems).filter(v=>v.length>1).length)"`

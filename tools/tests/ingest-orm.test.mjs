@@ -196,3 +196,11 @@ test('buildPackage: manifest totals, indexes, audit, gaps carry back-links', () 
   assert.equal(relBacklink.file, relFile);
   assert.equal(relBacklink.entity, 't.dao.entity.TOrder');
 });
+
+test('buildPackage: entityModules records every redeclaring module (entityToModule stays last-writer)', () => {
+  const a = parseOrmModule('t', relFile, FIX); a.sha256 = 'a';
+  const b = parseOrmModule('u', 'module-u/model/app-erp-u.orm.xml', FIX); b.sha256 = 'b';
+  const { indexes } = buildPackage([a, b], '/fake-input', '2026-12-20T00:00:00.000Z');
+  assert.deepEqual(indexes.entityModules['t.dao.entity.TOrder'], ['t', 'u']);
+  assert.equal(indexes.entityToModule['t.dao.entity.TOrder'], 'u', 'legacy field keeps last-writer semantics');
+});

@@ -219,12 +219,16 @@ export function buildPackage(modules, inputRoot, ingestedAt) {
 
   // indexes
   const entityToModule = {};
+  // 同一 FQ 实体可能被多个模块包重声明；entityToModule 是 last-writer-wins 的历史口径，
+  // entityModules 是 additively 暴露的真实归属集合（升序数组），供需要所有权的消费者使用。
+  const entityModules = {};
   const fieldNameToEntities = {};
   const dictToFields = {};
   const relationGraph = [];
   for (const m of modules) {
     for (const e of m.entities) {
       entityToModule[e.name] = m.module;
+      (entityModules[e.name] ||= new Set()).add(m.module);
       for (const f of e.fields) {
         (fieldNameToEntities[f.name] ||= []).push(`${m.module}:${e.name}`);
         if (f.dict) (dictToFields[f.dict] ||= []).push(`${m.module}:${e.name}.${f.name}`);
@@ -234,8 +238,10 @@ export function buildPackage(modules, inputRoot, ingestedAt) {
     }
   }
   for (const k of Object.keys(fieldNameToEntities)) fieldNameToEntities[k].sort();
+  for (const k of Object.keys(entityModules)) entityModules[k] = [...entityModules[k]].sort();
   const indexes = {
     entityToModule,
+    entityModules,
     fieldNames: fieldNameToEntities,
     dictToFields,
     relations: relationGraph,
