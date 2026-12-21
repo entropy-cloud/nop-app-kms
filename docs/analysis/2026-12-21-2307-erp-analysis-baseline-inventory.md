@@ -131,3 +131,6 @@ app.erp.sal.dao.entity.ErpSalInvoice: copyFromDelivery
 - 其余 P1：`ErpApsOperationOrder`（5 状态）、`ErpB2bEdiDoc`（2）、`ErpMfgWorkOrder`（6）、`ErpPrjTimesheet`（1）待逐个查。
 - **P2/P4 各 1 条**：`ErpPrjProjectSettlementApprovalStateMachine` 的 `REJECTED` 同时是死锁与困局，待查（可能是真实模型缺陷：REJECTED 无出边且非终态）。
 - P3 的收口需要人工批准（降级 = 移除阻塞面，autonomy policy 不允许 AI 自行放宽），已记录在 §12。
+
+- **其余 P1 的实测归因**：这些状态在 erp 代码里确实被赋值，但不是经状态机迁移，而是直接写状态：`OP_STATUS_PLANNED`（`ErpApsSchedulingEngine` 4 处）、`SCHEDULE_STATUS_ARCHIVED`（`ErpApsScheduleBizModel`）、`WORK_ORDER_STATUS_STOCK_PARTIAL/STOCK_RESERVED`（`KitAvailabilityResult`）、EdiDoc `state=RECEIVED`（`ErpB2bAsnHandleInboundWebhookProcessor:107`）。结论：生成的 fsm 只含状态机声明的迁移，直接状态写入造成模型不可达；这是 erp 侧「状态变更绕过状态机」的真实信号（或提取器口径需扩展），需 erp owner 裁决，不是 KMS 工具误报。
+- **REJECTED 死锁/困局**：`ErpPrjProjectSettlementApprovalStateMachine.java:43` 明说「REJECTED 为可达汇（无出边），非声明终态」——这是有意的模型约定：拒绝状态是结构汇而不是 `final`。要么 erp 标 `final="true"`（并同步 terminalStatuses 期望），要么工具承认「汇」为合法终态；需裁决。
