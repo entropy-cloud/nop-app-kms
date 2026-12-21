@@ -98,6 +98,7 @@ On-demand (do NOT create until first real content exists — empty shells are th
 | `docs/input/` | raw external material (PM notes, cards, prototypes) must be kept | keep original name, add date prefix if ambiguous |
 | `docs/testing/` | manual/exploratory testing needs durable records | `YYYY/MM-DD.md` |
 | `docs/references/` | stable lookup material that is not a rule (external doc transcriptions, stack guides) | stable name |
+| `docs/articles/` | a long-form explanatory article synthesizes project practice for readers beyond the immediate task (theory plus practice, not a rule) | stable topic name (`model-driven-ai-native-development-best-practices.md`) |
 | `docs/retrospectives/` | a landed result materially missed expectation and the pipeline needs diagnosis | `YYYY-MM-DD-HHmm-topic.md` |
 | `docs/examples/` | copyable skeletons prove their value | `.example.md` suffix |
 | `docs/archive/` | a human decides a doc is inactive | keeps original relative path |

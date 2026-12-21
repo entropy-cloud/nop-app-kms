@@ -16,7 +16,7 @@
 | `docs/requirements/` · `docs/design/` · `docs/architecture/` | implementation-ready requirement synthesis · owner docs: app-layer behavior baseline · technical structure baseline |
 | `docs/audits/` · `docs/analysis/` · `docs/lessons/` · `docs/bugs/` · `docs/logs/{year}/` | stored audit records (non-trivial only) · investigations, tradeoffs, rejected directions · numbered durable lessons · regression and root-cause notes · append-only daily dev log |
 | `docs/skills/common/` (+ your shelf) · `.agents/skills/` | reusable method/audit prompts · operational skills (nop-git, nop-grillme) |
-| on-demand: `discussions/ input/ testing/ references/ retrospectives/ examples/ archive/` | created only when first real content exists (`docs/guides/doc-organization.md`) |
+| on-demand: `discussions/ input/ testing/ references/ retrospectives/ examples/ articles/ archive/` | created only when first real content exists (`docs/guides/doc-organization.md`) |
 
 ## Task Routing
 

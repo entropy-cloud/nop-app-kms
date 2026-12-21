@@ -73,7 +73,7 @@ Default skeleton:
 - `docs/logs/` - dated implementation memory
 - `docs/skills/common/` (+ your shelf) - reusable prompts and playbooks
 
-On-demand (see `docs/guides/doc-organization.md`): `docs/discussions/`, `docs/input/`, `docs/testing/`, `docs/references/` (reference-project research reports; created for the knowledge-query platform design), `docs/retrospectives/`, `docs/examples/`, `docs/archive/`.
+On-demand (see `docs/guides/doc-organization.md`): `docs/discussions/`, `docs/input/`, `docs/testing/`, `docs/references/` (reference-project research reports; created for the knowledge-query platform design), `docs/retrospectives/`, `docs/examples/`, `docs/articles/` (long-form explanatory articles synthesizing project practice; first entry: [模型驱动架构下AI原生开发的最佳实践](articles/model-driven-ai-native-development-best-practices.md)), `docs/archive/`.
 
 ## Core Principle
 
