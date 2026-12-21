@@ -13,7 +13,7 @@ audit-rounds: 0
 ### M0 — 契约基线
 
 - [x] WI1 认识论契约落地：把 §2–§5 的类别判据、准入测试、报告信封与消费规则定稿为规范，并登记为 owner doc（Owner: `docs/design/knowledge-surface-epistemics.md`；Deliverable: 规范文本 + 信封 schema 段）
-- [ ] WI2 现有产物归类审计：对 fsm-check、check-model-consistency、wiki-gen gate、ingest state、claims、acceptance、gap-registry/census、golden fixtures 的每条输出标类，纠正错类并记录依据（deps: WI1；Owner: `docs/design/knowledge-surface-epistemics.md` §6）
+- [x] WI2 现有产物归类审计：对 fsm-check、check-model-consistency、wiki-gen gate、ingest state、claims、acceptance、gap-registry/census、golden fixtures 的每条输出标类，纠正错类并记录依据（deps: WI1；Owner: `docs/design/knowledge-surface-epistemics.md` §6）
 
 ### M1 — 信封落地与精确门
 

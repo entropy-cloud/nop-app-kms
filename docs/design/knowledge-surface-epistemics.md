@@ -306,22 +306,71 @@ epistemic := 不赋值                      // legacy 不是 v1，不断言类�
 - **KMS**：MUST 把四类都作为知识对象摄取，`epistemic` 是对象体的一部分；查询面 MUST 能按类别过滤。MUST NOT 在摄取时改类、丢类或把类别折进别的字段。
 - **任何消费方**：MUST NOT 升级或降级类别，MUST NOT 把 heuristic 当门，MUST NOT 把 judged 表现为自动结论。升级/降级 MUST 是本 owner doc 的显式修订并留下假定账本记录（§2.1）。
 
+### 5.1 门禁消费面登记
+
+实际阻塞点逐个登记它消费的类别与判断者。合规判据是上一条「门禁」义务：只允许 `proved ∧ approx: exact` 且非空 `checks` 的 `FAIL`；`judged` 门只有在表中登记为合法例外时才成立。登记不改行为：分类错误的阻塞面在精确门收窄（WI4）之前保持现状可见。
+
+| 阻塞点 | 位置 | 消费的条目与类别 | 合规性 | 判断者 / 负责人 |
+| --- | --- | --- | --- | --- |
+| fsm-check 退出码 | `tools/fsm-check.mjs` | control/extended 的 `proved` checks；S 的 `measured` check；装载失败 | S 的 FAIL 阻塞是分类错误；control/extended 合规 | 工具 owner；收窄归 WI4 |
+| fsm/task/wf 装载面 | `tools/fsm-check.mjs`、`tools/wf-check.mjs`、`tools/task-check.mjs` | 解析失败事实（`load-failure` 或 stderr + 退出码） | 合规 | 工具 owner |
+| wiki gate exit 2 | `tools/wiki-gen/lib/gate.mjs` | WG000–WG007（`proved`/`measured`）、EV004（`judged` 缺失裁决）、severity 政策 | WG006/WG007 与 EV004 阻塞是分类错误或待登记例外；WG009 永不阻塞 | wiki owner；收窄归 WI4 |
+| wiki publish（G5） | `docs/design/wiki-generation-design.md` | 人工 page/claim ruling（`judged`） | 合法例外：人类 reviewer | 人类 reviewer |
+| claims exit 2 | `tools/wiki-gen/lib/claims.mjs` | stale 证据（`measured`）+ 缺失 ruling（`judged`） | 混合：无 ruling 即阻塞，需登记例外或收窄 | wiki owner |
+| S6 acceptance halt | `tools/ingest-pipeline/src/core/stages/s6-gate.mjs` | `acceptance.yaml` status（`judged`） | 合法例外：acceptance agent 写 status，模型复核只是输入 | acceptance agent / 人类 |
+| S6 stale claim halt | `tools/ingest-pipeline/src/core/stages/s6-gate.mjs` | stale 证据（`measured`）+ accepted/rejected ruling（`judged`） | 混合：裁决缺失即阻塞 | 人类 / acceptance agent |
+| ingest state 写入拒绝 | `tools/ingest-pipeline/src/core/state.mjs` | 非法 stage 顺序（`proved`） | 合规 | 工具 owner |
+| golden 契约测试 | `tools/knowledge-query/tests/golden.test.ts` | 比较（`measured`）+ fixture/normalizer（`judged`） | 当前红（漂移）；修复归具名 successor，登记于 `docs/plans/knowledge-surface/2026-12-21-1236-wi2-classification-audit-plan.md` | knowledge-query owner |
+| model-check-result KMS 摄取 | `docs/design/model-check-ingestion.md` | 四类原样摄取（`proved`/`measured`/`judged`） | 非门禁：不改类、不丢弃 | KMS |
+
 ## 6. 现有产物的归类
 
-| 产物 | 现有形态 | 类别 | 说明 |
-| --- | --- | --- | --- |
-| `tools/fsm-check.mjs` P1–P5 | PASS/FAIL | `proved`（control 层，相对于图模型） | 图性质对给定图精确；图构造的假设见设计权威 §6 |
-| fsm-check 语义 findings | FAIL 文本 | `measured` / `unprovable` | 守卫完全性在 extended 层之前只是近似 |
-| `tools/check-model-consistency.mjs` MC findings | severity error/warn/info | `measured`（severity 是登记的策略判断） | 一致性关系是事实；error 等级是 registry 里的判断 |
-| `tools/wiki-gen/lib/check.mjs` WG000–WG008 | finding codes | 按 code 分：结构规则 `proved`，compileKey 漂移 `measured` | 每条 code 的类别应在工具内声明 |
-| `tools/ingest-pipeline/src/core/state.mjs` checkOrder | 写入时抛错 | `proved` | 顺序合法性是状态机的结构性质 |
-| claims stale | halt 阻塞 | `measured`（hash 不匹配是事实）；处置是 `judged` | 证据是否过期可算，是否接受裁决在人 |
-| acceptance.yaml | status accepted | `judged` | agent 判断；模型复核只是输入 |
-| gap-registry / census / consistency-report | JSON 快照 | `measured`（含假设清单） | 供 AI 决策的事实面，不是待办门禁 |
-| golden fixtures | 冻结输出 | `judged`（被冻结的契约决定） | 它是被接受的判断，不是物理真理；更新即重新判断 |
-| `tools/knowledge-query/src/vecpack.ts` 的 identity 注释 | 注释 | `proved`（若实现逐条检查） | model+dim、embed_key、business key 是恒等式 |
+下表逐输出族登记。每行的完整证据（producer / shape / consumer / blocks / class / evidence）在 `docs/analysis/2026-12-21-1235-existing-output-classification-audit.md`；类别按 §3 程序裁决，`unprovable` 不是类别。
 
-表中分类是目标类别。当前以 check 形态存在、却标为 `measured` / `unprovable` 的行（如 fsm-check 语义 findings）是待迁移的 legacy 例外：迁移只能由产出工具的 owner doc 修订完成（归类审计工作项 M0-WI2），任何消费方不得改写类别（§5）。legacy 报告不做 v1 归一化（§4.4），因此不会被断言为 `proved`。
+| 产物族 | 输出形态 | 类别 | scope | 依据 / 证据指针 |
+| --- | --- | --- | --- | --- |
+| fsm-check / graph-proofs control 图性质（C0、C0b、P0–P5） | check 四态 + approx/polarity/witness | `proved` | control 层（归一化图） | 审计 F1.3；`tools/graph-proofs.mjs`、`tools/fsm-lib/report.mjs`；领域权威 `docs/design/fsm-proof-toolchain.md` §6 |
+| fsm-check extended E1–E5 | check 四态 | `proved` | extended 层（显式有限域） | 审计 F1.5；`tools/fsm-lib/evaluator.mjs`；`docs/design/fsm-proof-toolchain.md` §6 |
+| fsm-check S 表达式解析+语义（S1–S5） | check 四态 | `measured` | AST 子集 + 调用方方法白名单 | 审计 F1.2；`tools/fsm-check.mjs` |
+| fsm-check 判定面的 unprovable 分型（nondomain、domain-too-large、no-transitions、no-final-state、no-shadow-candidates、guard-completeness-swallowed） | `NOT-APPLICABLE` / `VACUOUS-BY-CONSTRUCTION` + reason | `measured`（`state: unprovable`） | 按产出工具的最窄范围 | 审计 F1.6；§2.2 |
+| fsm-check summary、WARN 行与进程退出码 | 计数对象 + 文本 + 进程码 | `measured` | 派生控制面 | 审计 F1.7–F1.9；`tools/fsm-lib/report.mjs` |
+| semantics 归一化 findings / unsupported | `{code, where, message}` | `proved` | 模型归一化 | 审计 F1.11；`tools/fsm-lib/semantics.mjs`（fsm-check CLI 当前不渲染该 findings，消费方为测试） |
+| semantics `step()` 六类结果 | 封闭结果集 | `measured`（`state: unprovable`：运行时等价未差分） | 运行时语义模型 | 审计 F1.12；`docs/design/fsm-proof-toolchain.md` §4–§5 |
+| semantics `mergeDelta` findings / operators | 对象 | `proved` | 声明式合并算法 | 审计 F1.13；`tools/fsm-lib/semantics.mjs`、`tools/wf-check.mjs` |
+| check-model-consistency MC-01..05 finding 行 | `{check, code, message, backlinks, severity}` | `measured` | 声明包投影 | 审计 F2.1；`tools/check-model-consistency.mjs`；摄取契约 `docs/design/model-check-ingestion.md` |
+| MC severity 等级（error/warn/info） | 字段值 | `judged` | registry 策略 | 审计 F2.2–F2.3；`REGISTRY.severityPolicy` |
+| MC coverage / checkCounts / 退出码 | 计数对象 + 进程码 | `measured` | 派生；仅工具错误退出 1 | 审计 F2.4–F2.5 |
+| wiki-gen 结构类 code：WG000、WG001、WG002、WG003、WG004、WG005、WG008 | finding code + severity | `proved` | 页集 / 磁盘结构 | 审计 F3.1–F3.6、F3.9；`tools/wiki-gen/lib/check.mjs` |
+| wiki-gen WG006 compileKey 漂移、WG007 记录页缺失 | finding | `measured` | 编译键身份 / 状态-磁盘对照 | 审计 F3.7–F3.8；`tools/wiki-gen/lib/check.mjs` |
+| wiki-gen WG009 密度 | warning | `heuristic` | 词数阈值 + anchor 模式 | 审计 F3.10；`tools/wiki-gen/lib/gate.mjs` |
+| wiki-gen severity 政策 | error / warning | `judged` | 策略 | 审计 F3.11 |
+| wiki-gen rework queue 与退出码 2 | 有序数组 + 进程码 | `measured` | 派生控制面 | 审计 F3.12–F3.13；`docs/design/wiki-generation-design.md` |
+| ingest state `checkOrder` 与 `StateError` 结构校验 | 异常 / 字符串数组 | `proved` | 封闭 stage 集 | 审计 F4.1–F4.3；`tools/ingest-pipeline/src/core/state.mjs` |
+| ingest `state.yaml` 快照字段 | YAML | `measured` | 持久化 | 审计 F4.4–F4.5 |
+| claims 证据版本差异与 stale/conflict 状态 | 记录字段 | `measured` | 证据字节契约 | 审计 F5.1–F5.2；`tools/wiki-gen/lib/claims.mjs`、`tools/ingest-pipeline/src/core/claims.mjs` |
+| claims ruling 五值（accepted、rejected、confirm、revise、retract） | ruling 文件 status | `judged` | 人工裁决 | 审计 F5.3；`VALID_RULINGS` |
+| claims 证据有效性警告 EV002 / EV003 / EV005 | warning | `proved` | 证据契约 | 审计 F5.6 |
+| claims summary-evidence 警告 EV001 | warning | `measured` | 证据策略 | 审计 F5.6 |
+| claims 无 ruling 阻塞（EV004，exit 2） | error + 进程码 | `judged` | 门禁政策 | 审计 F5.5；§5.1 |
+| S6 claim-rework 队列 | 有序 YAML | `measured` | 派生 | 审计 F5.7 |
+| acceptance `status: accepted` 与 S6 halt | YAML 字段 + halt 文本 | `judged` | 显式判断门 | 审计 F6.1–F6.2；§5.1 合法例外 |
+| S6 模型复核 verdict 与 confidence | decision 记录 | `judged` | 非阻塞 | 审计 F6.3 |
+| S6 判定分歧 workitem | workitem 条目 | `measured` | 分歧记录 | 审计 F6.4 |
+| census 计数、dualCount、businessCensus 常量 | JSON 字段 / 常量 | `measured` | 机械扫描 + 外部日志普查 | 审计 F7.1、F7.3；`tools/fsm-lib/census.mjs`；`docs/design/fsm-proof-toolchain.md` §7 |
+| census hypotheses（H6 不可判定） | `{id, statement, verified, evidence}` | `measured`（H6 `state: unprovable`） | 外部语料 | 审计 F7.2 |
+| census 退出码 0/1/2 | 进程码 | `measured` | 零输出即失败 | 审计 F7.4；`tools/census.mjs` |
+| gap-registry gap 行 | JSON 记录 | `measured` | 覆盖缺口 | 审计 F7.5；`docs/reports/model-knowledge-ingestion/gap-registry.json` |
+| gap-registry status / resolvedBy | 字段值 | `judged` | 裁决 | 审计 F7.6 |
+| consistency-report / check-results-report 快照 | JSON | `measured` | 派生快照 | 审计 F7.7–F7.8；`docs/reports/model-knowledge-ingestion/` |
+| golden fixture 冻结内容 | JSON | `judged` | 被接受的契约 | 审计 F8.1；`tools/knowledge-query/tests/fixtures/golden-legacy.json`；`docs/context/ai-autonomy-policy.md` 的 plan-first 保护面 |
+| golden 比较结果 | 断言 | `measured` | 归一化后比较 | 审计 F8.2；`tools/knowledge-query/tests/golden.test.ts` |
+| golden normalizer 掩蔽表 | 代码列表 | `judged` | 契约决定 | 审计 F8.3 |
+| `KQS_GOLDEN_UPDATE=1` 重生成开关 | 环境变量分支 | `judged` | 有意重生成 | 审计 F8.4 |
+| vecpack identity：model + dim | 注释声称 | `proved` | 向量包导入（`--force` 为显式逃逸口） | 审计 F9.1；`tools/knowledge-query/src/vecpack.ts`、`tools/knowledge-query/tests/vecpack.test.ts` |
+| vecpack identity：embed_key | 注释声称 | `proved` | 嵌入输入身份 | 审计 F9.2 |
+| vecpack identity：business key | 注释声称 | `proved` | chunk 行定位 | 审计 F9.3；`tools/knowledge-query/src/store.ts` 的 UNIQUE 键 |
+
+表中类别是审计裁决，不是目标口号。仍以 check 形态存在、类别为 `measured` 的条目（fsm-check S、wiki-gen WG006/WG007、legacy check-report 的 measured/unprovable 行）是已登记的 legacy 例外：它们的迁移只能由产出工具的 owner doc 修订完成，任何消费方不得改写类别（§5）。legacy 报告不做 v1 归一化（§4.4），因此不会被断言为 `proved`。
 
 ## 7. 自由度账本
 
