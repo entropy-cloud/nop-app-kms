@@ -1,0 +1,93 @@
+---
+audit-rounds: 0
+---
+
+# Roadmap：分析证据链的通用化与硬化（Analysis Evidence Generalization）
+
+> Format rules: `docs/guides/roadmap-authoring.md`. 执行指南：`docs/guides/roadmap-goal-execution.md`。
+> 目的：把 knowledge-surface 与 erp 分析过程中验证过的机制，从「本项目/本语料可用」提升为**其它项目也能直接复用、且实测有效**的工具、模板与验收流程。
+> 适用范围：任何被本仓工具分析的代码库（示例与第二试点：`nop-entropy`；领域语料：`nop-app-erp`）。
+> 判据：每个工作项必须有**真实语料上的实测证据**（命令 + 数字 + 可复算），不接受只写文档或只在 fixture 上通过。
+
+## 当前基线（2026-12-22 实测）
+
+- 已存在且经过验证的通用机制（本仓 `tools/`）：`knowledge-report.mjs`（v1 信封 + `gateDecision`）、`freedom-ledger.mjs`、`derived-facts.mjs`、`correlation-facts.mjs`、`assumption-ledger.mjs`、`signal-calibration.mjs`、`counterexample-library.mjs`、`full-chain-drill.mjs`。
+- 仍只在单项目/单语料里验证过的机制：
+  - 声明边 union、declared-only 状态登记：只存在于 `nop-app-erp/tools/extract-state-machines.mjs`。
+  - 决策登记表：只有 markdown 约定（`docs/analysis/2026-12-22-0700-erp-convergence-decision-registry.md`），没有工具与一致性校验。
+  - 深度问答基准：只有 erp 专用的 11 题与散文式验收规则，没有 schema/自动复算。
+  - 收敛问题定义与计数：只有 erp roadmap 的散文定义，没有可执行报告。
+- 已实测的口径陷阱（本 roadmap 的回归用例）：
+  1. `fieldNames`/`entityToModule` 的值是**逐声明条目**，同一实体跨模块重声明会重复；直接 `.length` 会得出错误结论。曾据此错误声称 `sales` 是 524 边汇聚中心，以及「42 个实体有 status 列而无 xmeta 属性」；按 distinct FQ 重算后分别撤回（真实为 0 跨模块无歧义边、差集 0）。
+  2. `entityToModule` 是 last-writer-wins；真实归属需 `entityModules`（WI5 已加，`nop-app-erp` 侧索引）。
+- 工作区：main checkout；存在他人在途改动，执行时先看 `git status --porcelain`。
+
+## Work Item Status
+
+### G1 — 证据计数与所有权（通用口径）
+
+- [ ] WI1 distinct-id 计数守卫：新增 `tools/evidence-count.mjs`：把「实体 → 模块/字段」类索引归一为 distinct FQ（`module:FQ` 去前缀、多模块取集合、可选 `entityModules`），并提供 `countDistinct(index, {field})` 与「同一声明重复 N 次」的检测。验收：在 `analyzed/erp-orm` 与第二个项目（`nop-entropy` 的 xbiz/orm 或 fsm 索引）的真实数据上运行；以两条被撤回的结论为回归用例（必须能指出旧口径的重复来源）。测试：`tools/tests/evidence-count.test.mjs`。
+- [ ] WI2 多模块所有权进入关联面：`correlation-facts.mjs` 使用 `entityModules` 输出 `ambiguousAttribution` 计数，并在 Q11 类模块耦合问题中强制报告 strict / ambiguous 两组数字。验收：真实 erp 数据 + 一个非 erp fixture；strict 跨模块边为 0 时必须明示，不得再用 last-writer 单值结论。
+
+### G2 — 状态机模型完整性（跨项目机制）
+
+- [ ] WI3 declared-edge union 通用化：把 erp 提取器的规则提炼为可复用文档 + 可移植函数（`transitions()` 声明边并入 D 驱动模型、coverage 计数、`--no-include-declared` 退路），并在 `nop-entropy` 的 fsm 语料上实测（不依赖 erp）：记录并集前后 failset 与可达状态变化。验收：至少一个 entropy 状态机因并集而消除不可达，且无新增守卫遮蔽误报。
+- [ ] WI4 declared-only 状态的 P1 排除面：`state-machine.xdef` 增 `state@declaredOnly`（nop-entropy 模型定义，人工批准范围内），KMS loader/校验接受该属性，`graph-proofs` P1 对 declared-only 状态记 `NOT-APPLICABLE(declared-only)` 而不是 FAIL；vendored 副本按对照同步。验收：erp（15 个 bean）与 entropy 各一个真实模型；P1 计数前后对比；未被标记为 declared-only 的不可达状态仍 FAIL。
+- [ ] WI5 P5 多目标口径跨项目回归：在 entropy 的 fsm 语料上验证「全无守卫多目标 → NOT-APPLICABLE(multi-target-no-guards)」与「带守卫 → FAIL」，并补一个非 fsm 的 graph 调用方测试（wf/task）。
+
+### G3 — 深度问答基准（可复用方法）
+
+- [ ] WI6 benchmark schema + 校验器：新增 `tools/benchmark-check.mjs` 与 `docs/guides/analysis-benchmark.md`：每题必须含 `id`、`question`、`evidence[]`（≥2 个证据面）、`answerForm`、`replay`；校验器拒绝缺项、拒绝散文式答案形态。验收：现有 erp 11 题被校验器接受（允许个别题按新 schema 补字段）。
+- [ ] WI7 replay harness：`tools/benchmark-verify.mjs --benchmark <file>` 执行每题 `replay` 命令并核对声明的关键数字；失败即红并指出题号。验收：erp 11 题可重放；人为篡改一个数字必须被抓住。
+- [ ] WI8 第二个项目的问答集：在 `nop-entropy`（或 creditcard 试点语料）上写 ≥6 题跨模块业务问题并全部通过 harness；记录与 erp 基准的差异（数据面、证据面不可用时如何显式失败）。
+
+### G4 — 决策与收敛（通用流程）
+
+- [ ] WI9 decision registry 工具化：`tools/decision-registry.mjs`（append-only、id 唯一、状态枚举 `decided|implemented|superseded|deferred`、`--query`、markdown 与 JSON 副本一致性校验）+ `docs/guides/decision-registry.md` 模板。验收：现有 erp 决策表通过校验；故意篡改 JSON 副本必须失败。
+- [ ] WI10 convergence report：`tools/convergence.mjs` 读各 checker 报告 + 归因登记（decision registry / inventory），输出 `{error, warn, attributed, unexplained, deepQuestionsFailed}` 与退出码（unexplained>0 → 1）。验收：用当前 erp 数据跑出实测数字（error 0/warn 0），并构造一个未归因 finding 使其退出 1。
+- [ ] WI11 baseline-update discipline：`tools/baseline-check.mjs`：基线文件（failset/corpus fixture）变更必须同时给出 `added`/`removed` 列表与理由字段；缺理由即失败。验收：对本次 union 重基线（64→63）的回放能复算 added 2/removed 3。
+
+### G5 — 第二项目试点与收口
+
+- [ ] WI12 第二项目试点：在一个非 erp 项目（`nop-entropy`）上完整跑 G1–G4 的机制，记录水土不服点与修复，产出试点报告（`docs/analysis/`）；任何不能跨项目复用的机制必须要么修复、要么登记为具名 successor 并说明理由。
+- [ ] WI13 收口：汇总每个 WI 的实测证据（命令 + 数字），把未完成项登记 successor，运行 docs hygiene 与全量工具测试，更新 `docs/roadmaps/README.md` 状态。
+
+## Dependency Graph
+
+```mermaid
+WI1 --> WI2
+WI1 --> WI10
+WI3 --> WI4
+WI3 --> WI12
+WI4 --> WI12
+WI5 --> WI12
+WI6 --> WI7
+WI7 --> WI8
+WI9 --> WI10
+WI10 --> WI12
+WI11 --> WI12
+WI8 --> WI12
+WI12 --> WI13
+```
+
+## Cross-Cutting
+
+- **实测有效**：每个工作项的验收必须包含真实语料命令与可复算数字；只有 fixture 或只有文档的项不算完成。
+- **跨项目**：G1–G4 的每个机制至少要在第二个项目上跑过一次（WI12 汇总），不能只写「适用于其它项目」。
+- **承认错误**：被撤回的结论保留在基线与回归用例中，不删除历史。
+- **一个事实一个面**：工作项状态只在 checkbox；决策在 decision registry；基线数字在分析记录里。
+- **不猜**：不可投影 / 不可观测的数据显式 `state: unprovable` + reason。
+
+## Framework / Platform Reuse
+
+- 复用本仓已交付的 `knowledge-report.mjs`、`freedom-ledger.mjs`、`assumption-ledger.mjs`、`counterexample-library.mjs`、`full-chain-drill.mjs`，不重建。
+- erp 侧的 `extract-state-machines.mjs` 与 vendor 纪律是 G2 的输入先例。
+- 第二试点的数据来自 `nop-entropy`（只读）；不修改它，除非工作项明确要求模型定义修复且经过其受保护流程。
+
+## 登记说明
+
+- `docs/roadmaps/README.md` 行在本 roadmap 创建时登记（该文件当时干净）；若执行期间被其它会话改动，追加时只暂存本 roadmap 的行。
+
+## Deep Audit Record
+
+（空——尚无 mission 级深审轮次。）
