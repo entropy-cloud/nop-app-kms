@@ -158,3 +158,35 @@
 - 证据面：O（`relations`、`entityToModule`）。
 - 诚实边界：ORM 关系只是「持久化外键」这一种证据面；业务模块可能通过 service 调用或间接凭证行（`ErpFinVoucherLine`）与总账交互，本答案**不**断言它们未打通，只断言 ORM 关系上不存在直接来源。要判定「业务与财务未打通」需再看 service 代码或凭证行来源。
 - 复算：`node -e "const O=require('./analyzed/erp-orm/indexes.json');const em=O.entityToModule;const s={};for(const r of O.relations)if(r.to==='app.erp.fin.dao.entity.ErpFinVoucher'){s[em[r.from]||'?']=(s[em[r.from]||'?']||0)+1}console.log(s)"`
+
+### Q1 采购到付款（P2P）链路（已答，闭包级）
+
+- 从 `ErpPurOrder` 出发的 3 跳出边闭包：**34 个实体**，按模块（`entityToModule`）：`purchase` 8、`sales` 12、`projects` 6、`master-data` 4、`contract` 3、`quality` 1；其中 **31 个实体有运行时页面**。
+- 首跳（8 条，含种类/外键/页面数）：
+
+| 目标实体 | 模块 | kind | fk | 页面 |
+| --- | --- | --- | --- | --- |
+| `ErpMdPartner` | sales* | to-one | true | 1 |
+| `ErpMdWarehouse` | sales* | to-one | true | 1 |
+| `ErpMdCurrency` | sales* | to-one | true | 1 |
+| `ErpMdSettlementMethod` | sales* | to-one | true | 1 |
+| `ErpMdOrganization` | sales* | to-one | true | 1 |
+| `ErpPurRequisition` | purchase | to-one | true | 1 |
+| `ErpPurQuotation` | purchase | to-one | true | 1 |
+| `ErpPurOrderLine` | purchase | to-many | false | 0 |
+
+- 状态机面：`state-machines/` 下有 `ErpPur*DocumentStateMachine` / `ErpPur*ApprovalStateMachine` 家族（逐台状态见 F 报告）；逐环节「状态机 → 关键状态」表是下一步细化。
+- 证据面：O、M、R、F。
+- **`*` 模块归属警告**：`entityToModule` 对跨模块重声明的实体是 last-writer-wins（实测 `ErpMdPartner`/`ErpMdWarehouse`/`ErpMdCurrency` 被归到 `sales`，但它们是 master-data 语义）。共享实体的模块列不是所有权，需按「多模块成员」读取。
+
+### Q2 销售到收款（O2C）链路（已答，闭包级）
+
+- 从 `ErpSalOrder` 出发的 3 跳出边闭包：**31 个实体**，按模块：`sales` 17、`projects` 6、`master-data` 4、`contract` 3、`quality` 1；**30 个实体有运行时页面**。
+- 首跳 8 条：`ErpMdPartner`、`ErpMdWarehouse`、`ErpMdCurrency`、`ErpMdSettlementMethod`、`ErpMdOrganization`（均 to-one/fk，各 1 页）、`ErpSalQuotation`、`ErpSalContract`（to-one/fk，各 1 页）、`ErpSalOrderLine`（to-many，无 fk，0 页）。
+- 终态与反向事件：`ErpSal*StateMachine` 的 `final` 状态与反向事件取 F 报告（如 reverse/cancel 家族）；逐台状态表是下一步细化。
+- 证据面：O、M、R、F。
+- 模块归属同上警告。
+
+### Q11 的修正（模块归属口径）
+
+上一条 Q11 的「`sales` 被 524 条边依赖」需要按同一口径重读：`entityToModule` 对共享实体 last-writer-wins，`ErpMdPartner`/`ErpMdWarehouse` 等 master-data 实体被算入 `sales`，因此 524 是**上界**而非 sales 域独有的入边。结论应改为：按当前索引口径，`sales` 是最大汇聚桶；要得到真实的所有权矩阵，工具需把 `entityToModule` 改为「实体 → 模块集合」（或确定性 owner）。这是 WI10 收敛前应修的工具口径。
