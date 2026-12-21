@@ -167,3 +167,4 @@ app.erp.sal.dao.entity.ErpSalInvoice: copyFromDelivery
   3. **MFG 工单**：service 层未命中 `setStatus(<WORK_ORDER_STATUS_*>)`；需查 `setDocStatus` 或其它写法。
   4. **PRJ Timesheet**：未发现直接写 `REJECTED`；不可达来自 SM 缺边而非直接写入。
 - **下一步**：优先修 erp 侧提取器（把 `transitions()` 声明的边并入生成模型）或人工补 fsm 边后重跑校验；再逐案把 Java 写入改为 SM 调用（无守卫的算法写保留并显式登记）。
+- **进展（本轮）**：已在 erp 上游补 APS `DRAFT→PLANNED` 声明边（`nop-app-erp` `5c92a9226`）：该模型 P1 不可达状态 **5 → 1**（只剩 `ON_HOLD`）。`ON_HOLD` 无任何入边、也不在 `ErpApsOperationOrderStateMachine.transitions()` 中，属死枚举状态，登记待清理。按 (model, check) 计的 failset 不变（P1 仍因 ON_HOLD 失败），所以基线文件无需移动。
