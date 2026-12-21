@@ -11,6 +11,7 @@ Use this directory for research, design tradeoffs, comparisons, and conclusions 
 
 ## Reviews
 
+- [第二项目试点报告（WI12）](2026-12-22-0800-second-project-pilot.md) — 在 nop-entropy（HEAD `1ab3348c0a`，只读）上实跑通用化机制：P5 口径、benchmark harness、可达性规则真正可迁移；ORM/模型索引、xdef 源、收敛产物不可得的原因逐项实测登记。
 - [nop-entropy 深度问题基准（WI8）](2026-12-22-0745-entropy-deep-question-benchmark.json) — 第二项目 6 题（`analysis-benchmark-v1`），证据面 `FSM`/`KERNEL`/`TREE`，每题带 `replay` 与 `expect`；全部通过 `benchmark-check` 与 `benchmark-verify`。
 - [erp 收敛决策登记表](2026-12-22-0700-erp-convergence-decision-registry.md) — 可查询的决策登记（稳定 id D-01…、状态 decided/implemented/superseded、证据指针、备选与被否原因、查询词与机器可读 JSON 副本）；用户授权「按最合适方式决策并登记，后续可查询、可系统化完善」。
 - [erp 深度业务问题基准（WI8）](2026-12-21-2318-erp-deep-question-benchmark.md) — 11 个跨模块业务问题（P2P/O2C 链路、库存事实源、审批状态面、展示未持久化字段、运行时覆盖、字典共享、资产、制造、凭证来源、模块耦合），每题带期望证据链与可接受答案形态，并给出可引用证据面代号（M/O/R/F/X/G/A/K）；WI9 用 KMS 查询面逐题验收。

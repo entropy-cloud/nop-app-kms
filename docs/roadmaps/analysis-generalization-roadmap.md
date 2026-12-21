@@ -49,7 +49,7 @@ audit-rounds: 0
 
 ### G5 — 第二项目试点与收口
 
-- [ ] WI12 第二项目试点：在一个非 erp 项目（`nop-entropy`）上完整跑 G1–G4 的机制，记录水土不服点与修复，产出试点报告（`docs/analysis/`）；任何不能跨项目复用的机制必须要么修复、要么登记为具名 successor 并说明理由。
+- [x] WI12 第二项目试点：`docs/analysis/2026-12-22-0800-second-project-pilot.md`（nop-entropy HEAD `1ab3348c0a`，只读）。实测：P5 口径/kernel 判定、benchmark schema+harness、可达性规则**真正可跨项目**；依赖 ORM/模型索引的计数、声明边 union、xdef 属性、收敛计数因**结构性缺语料**不可演练（各有实测命令）。未发现只在 erp 成立的机制；摩擦（`_tmp` symlink、`<when>` 子元素、witness 不排序）已记录并修复。
 - [ ] WI13 收口：汇总每个 WI 的实测证据（命令 + 数字），把未完成项登记 successor，运行 docs hygiene 与全量工具测试，更新 `docs/roadmaps/README.md` 状态。
 
 ## Dependency Graph
