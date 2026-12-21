@@ -80,3 +80,57 @@
 - 答案中的每个实体名必须是 FQN 且出现在 M 或 O；每个状态名必须出现在对应 fsm 文件；每个页面来自 R。
 - 任一题答不出或证据不足 → 记为该题的问题（进入修复循环），不得用散文补足。
 - 计数一律给分母与来源，禁止「约」「多数」这类不可复算措辞。
+
+## 答案与验收（WI9）
+
+> 每题：结论 + 证据面 + 复算命令。当前已答 4/11（Q4、Q6、Q7、Q11）；其余待答。
+> 计数均为 2026-12-21 对 `analyzed/` 实测（erp HEAD `4af084be3`）。
+
+### Q4 审批工作流的状态面（已答）
+
+| 字段 | xmeta 实体数 | view 引用实体数 | ORM 列实体数 |
+| --- | --- | --- | --- |
+| `approveStatus` | 46 | 235 | 46 |
+| `docStatus` | 51 | 261 | 51 |
+| `status` | 90 | 472 | 132 |
+
+- 证据面：M（`metaFieldNames`/`viewFieldNames`）、O（`fieldNames`）、F（fsm P1/P3 分型见 `docs/analysis/2026-12-21-2307-erp-analysis-baseline-inventory.md` §12–13）。
+- 观察：`status` 在 ORM 有 132 个实体列而 xmeta 只有 90 个同名属性 → **42 个实体有持久化状态列但 xmeta 未声明同名属性**；需归因（命名差异或 xmeta 缺口）。`approveStatus`/`docStatus` 两侧一致（46/46、51/51）。
+- 复算：`node -e "const M=require('./analyzed/erp-model/indexes.json'),O=require('./analyzed/erp-orm/indexes.json');for(const f of ['approveStatus','docStatus','status'])console.log(f,M.metaFieldNames[f].length,M.viewFieldNames[f].length,(O.fieldNames[f]||[]).length)"`
+
+### Q6 运行时页面与模型实体的覆盖缺口（已答）
+
+| 指标 | 值 |
+| --- | --- |
+| 运行时页面 | 345 |
+| 有 entity 的页面 | 259 |
+| distinct entity | 251 |
+| 命中 model / ORM 实体 | 259 / 259（0 未命中） |
+| 模块不一致 | 0 |
+| 未映射组 / 页面 | 43 / 86 |
+
+- 未映射组的业务面（按组名）：`report` 25、`dashboard` 20，其余 41 组各 1（`bank-ledger-line`、`bank-reconciliation`、`bank-statement`、`cost-center`、`disposal-wizard`、`ErpCsQualityDashboard`、`expense-claim`、`gl-distribution`、`lead-conversion`、`ncr-disposal`、`NopAuthDept` 等）。结论：未映射面主要是**报表/看板**与向导/平台页，不是缺失的领域实体。
+- 证据面：R（`pages`、`model.unmappedGroups`）。
+- 复算：`node -e "const R=require('./analyzed/erp-runtime/runtime-analysis.json');const p=R.pages;console.log(p.length,p.filter(x=>x.entity).length,Object.keys(R.model.unmappedGroups).length,R.model.unmapped,p.filter(x=>x.moduleMismatch).length)"`
+
+### Q7 字典引用的跨模块共享与悬挂（已答）
+
+| dict | 引用模块数 | 字段数 |
+| --- | --- | --- |
+| `wf/approve-status` | 11 | 48 |
+| `erp/doc-status` | 6 | 28 |
+| `erp-md/cost-method` | 2 | 5 |
+
+- 293 个 dict 中只有 3 个跨模块共享：审批状态与单据状态是全局耦合点。
+- gap-registry 8 条：`GAP-retrieval`、`GAP-cross-consistency`、`GAP-dimension-xmeta-view-api`、`GAP-axis-acctSchemaId`、`GAP-axis-posted`、`GAP-axis-ui-visibility`、`GAP-axis-tenant`、`GAP-dangling-dict-refs:resolved-false-positive`。
+- 证据面：O（`dictToFields`）、G。
+- 复算：`node -e "const O=require('./analyzed/erp-orm/indexes.json');const d=O.dictToFields;console.log(Object.keys(d).length,Object.entries(d).filter(([k,v])=>new Set(v.map(x=>x.split(':')[0])).size>1).map(([k,v])=>k+':'+new Set(v.map(x=>x.split(':')[0])).size+':'+v.length))"`
+
+### Q11 模块耦合与系统边界（已答）
+
+- 跨模块 ORM 关系边 **632** 条、45 个模块对，其中 `fk=false` **11** 条。
+- 边数 top：`finance→sales` 75、`inventory→sales` 66、`manufacturing→sales` 64、`purchase→sales` 58、`crm→sales` 37、`assets→sales` 32、`hr→sales` 31、`drp→sales` 26、`projects→sales` 25、`finance→master-data` 19。
+- 被依赖 top：`sales` **524**、`master-data` 47、`projects` 21、`quality` 20、`maintenance` 13、`contract` 3。
+- 结论：`sales` 是事实上的核心汇聚域（524 条入边，约为第二名的 11 倍），主要由各域引用 `ErpSal*` 实体造成；11 条跨模块关系没有外键，属弱引用，需单独登记。
+- 证据面：O（`relations`、`entityToModule`）。
+- 复算：`node -e "const O=require('./analyzed/erp-orm/indexes.json');const em=O.entityToModule;const e={};const d={};for(const r of O.relations){const a=em[r.from],b=em[r.to];if(!a||!b||a===b)continue;e[a+'->'+b]=(e[a+'->'+b]||0)+1;d[b]=(d[b]||0)+1}console.log(Object.values(e).reduce((x,y)=>x+y,0),Object.keys(e).length,Object.entries(e).sort((x,y)=>y[1]-x[1]).slice(0,5),Object.entries(d).sort((x,y)=>y[1]-x[1]).slice(0,3))"`
