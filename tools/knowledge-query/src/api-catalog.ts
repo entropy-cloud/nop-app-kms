@@ -149,6 +149,21 @@ export function apiCatalog(): ApiCatalog {
       },
       {
         m: 'GET',
+        p: '/v1/knowledge/derived',
+        d: 'M3-WI9 derived-knowledge retrieval over the knowledge-object store: knowledge-report-v1 entries (checks/facts/signals/judgments) with their epistemic class, judgment entries read-only with actor/rationale; thin adapter over KnowledgeQueryApi__derivedKnowledge; empty answers are answers, never errors',
+        params: {
+          epistemic: 'epistemic class filter: proved|measured|heuristic|judged (str)',
+          channel: 'report channel filter: checks|facts|signals|judgments (str)',
+          kind: 'entry kind filter (str)',
+          subject: 'entry subject filter (str)',
+          scope: 'entry scope filter (str)',
+        },
+        returns:
+          '{filters:{epistemic,channel,kind,subject,scope},items:[{objectId,epistemic,channel,kind?,subject?,scope?,question?,verdict?,actor?,rationale?}],counts:{byEpistemic,byChannel},malformed,skipped,total}',
+        ex: '/v1/knowledge/derived?epistemic=judged',
+      },
+      {
+        m: 'GET',
         p: '/docs',
         d: 'list indexed documents',
         params: {
@@ -289,6 +304,20 @@ export function apiCatalog(): ApiCatalog {
         },
         returns: '{filters:{tool,status,model},checks:[{objectId,tool,model,checkId,status,sourceFormat,modelFile,detail,anchors}],counts,total}',
       },
+      {
+        m: 'GET,POST',
+        p: '/r/KnowledgeQueryApi__derivedKnowledge',
+        d: 'M3-WI9 canonical derived-knowledge retrieval over the knowledge-object store: exact-match filters epistemic/channel/kind/subject/scope, post-filter counts, malformed body lines and skipped objects counted honestly; judgment entries read-only with actor/rationale; an absent store or unknown filter value is an empty envelope, not an error; requires the search scope; supports @selection',
+        params: {
+          epistemic: 'epistemic class filter (optional)',
+          channel: 'report channel filter (optional)',
+          kind: 'entry kind filter (optional)',
+          subject: 'entry subject filter (optional)',
+          scope: 'entry scope filter (optional)',
+        },
+        returns:
+          '{filters,items,counts:{byEpistemic,byChannel},malformed,skipped,total}',
+      },
     ],
   };
 }
@@ -309,4 +338,6 @@ export const USAGE = {
     'WI8 coverage questions over the knowledge-object store (absent store = honest empty answer). requirement/{id} = one chain; gaps?kind= = per-requirement gap report; symbol/{ref} = reverse trace from an anchor ref. Canonical forms: /r/KnowledgeQueryApi__traceability(-Gaps), /r/KnowledgeQueryApi__symbolTrace.',
   modelChecks:
     'M-K6 check-result retrieval over the knowledge-object store (absent store / un-ingested tool / unknown status = honest empty answer): proof four-state + consistency error|warn results with tool provenance and model anchors. Filters: tool, status, model. Canonical form: /r/KnowledgeQueryApi__modelChecks.',
+  derivedKnowledge:
+    'M3-WI9 derived-knowledge retrieval over the knowledge-object store (absent store / unknown filter value = honest empty answer): checks/facts/signals/judgments with their epistemic class, exact-match filters epistemic/channel/kind/subject/scope, post-filter counts, malformed lines and skipped objects counted; judgment entries are READ-ONLY and carry actor/rationale. Canonical form: /r/KnowledgeQueryApi__derivedKnowledge.',
 } as const;

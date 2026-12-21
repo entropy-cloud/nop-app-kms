@@ -67,6 +67,7 @@ Alien to ad-hoc wrappers; match the nop-entropy `io.nop.api.core.beans.ApiRespon
 | `KnowledgeQueryApi__traceabilityGaps` | `GET /v1/traceability/gaps?kind=...` | WI8 per-requirement gap report; optional `kind` filter over the closed gap union |
 | `KnowledgeQueryApi__symbolTrace` | `GET /v1/traceability/symbol/{ref}` | WI8 reverse trace: objects anchoring or linking to a `nop-code:`/`vfs:` ref or ko id |
 | `KnowledgeQueryApi__modelChecks` | `GET /v1/model/checks?tool=&status=&model=` | M-K6 check-result retrieval over the knowledge-object store: optional flat `tool` / `status` / `model` filters; returns `{filters, checks[], counts, total}` |
+| `KnowledgeQueryApi__derivedKnowledge` | `GET /v1/knowledge/derived?epistemic=&channel=&kind=&subject=&scope=` | M3-WI9 derived-knowledge retrieval over the knowledge-object store: optional flat filters; judgment entries read-only with `actor` / `rationale` |
 
 `__libraries` is delivered: it returns the registry's `default` id and the visible library beans
 with read-only `indexReady` derived from the bound index file, requires the `search` scope, and
@@ -188,6 +189,20 @@ are honest query answers, never beautified or dropped. An absent knowledge-objec
 an un-ingested tool, or a status nothing holds is the honest empty envelope
 (`checks: []`, `counts: {}`, `total: 0`) with the per-status `counts` of the filtered
 set — never an error; there is no enum gate on `status` at query time.
+
+`KnowledgeQueryApi__derivedKnowledge` is delivered (M3-WI9): it is a read-only,
+knowledge-object-store operation that requires the `search` scope and answers
+`{filters, items, counts{byEpistemic,byChannel}, malformed, skipped, total}` over the
+`derived-knowledge` objects written by the M3-WI8 knowledge-report ingest. The optional
+flat filters `epistemic` (the closed §2 class set), `channel`
+(`checks|facts|signals|judgments`), `kind`, `subject` and `scope` match exactly; an
+unknown value is the honest empty set, not an error. `counts` and `total` describe the
+filtered set (`total = items.length`), `malformed` counts unparseable body lines and
+`skipped` counts objects without a valid `epistemic`/`channel`. `items[]` is
+`{objectId, epistemic, channel, kind?, subject?, scope?, question?, verdict?, actor?, rationale?}`:
+judgment rows carry `question`/`verdict`/`actor`/`rationale`, and no query path rewrites
+them (judgments are citable, never re-classified). An absent store is the honest empty
+envelope, never an error.
 
 
 Adapters translate legacy parameter names into `SearchRequestBean` / etc. and project the result back to the legacy shape. A legacy client that sends no `@selection` keeps receiving the historical snippet-only payload; an opt-in client can request richer attributes without a version bump.

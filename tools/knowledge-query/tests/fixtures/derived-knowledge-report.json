@@ -1,0 +1,73 @@
+{
+  "schema": "knowledge-report-v1",
+  "domain": "wi9-query-face-fixture",
+  "checks": [
+    {
+      "id": "C1",
+      "subject": "svc/order",
+      "scope": "module-order",
+      "verdict": "FAIL",
+      "message": "terminal state unreachable from initial",
+      "epistemic": "proved",
+      "approx": "exact",
+      "polarity": "reach",
+      "assumptions": []
+    }
+  ],
+  "facts": [
+    {
+      "id": "fact-32d96c3a3a4f758f",
+      "kind": "coverage",
+      "subject": "svc/order",
+      "scope": "module-order",
+      "unit": "states",
+      "epistemic": "measured",
+      "value": 6,
+      "provenance": "fsm-check P1 census",
+      "derivedFrom": [
+        "C1"
+      ]
+    }
+  ],
+  "signals": [
+    {
+      "id": "signal-9450c3a10cb0452e",
+      "kind": "risk-rank",
+      "subject": "svc/order",
+      "epistemic": "heuristic",
+      "score": 0.8,
+      "confidence": 0.6,
+      "reason": "C1 ranks above average risk",
+      "provenance": "fsm-check P1",
+      "suggests": [
+        "review:C1"
+      ]
+    }
+  ],
+  "judgments": [
+    {
+      "id": "judgment-e65c5291e3b238dd",
+      "question": "Is the C1 failure a real defect?",
+      "verdict": "accept",
+      "epistemic": "judged",
+      "actor": "human:maintainer",
+      "rationale": "the witness replays against the declared model",
+      "inputs": [
+        "fact-32d96c3a3a4f758f"
+      ],
+      "observedAt": "2026-12-21T04:02:00Z"
+    }
+  ],
+  "summary": {
+    "checks": {
+      "applicable": 1,
+      "pass": 0,
+      "fail": 1,
+      "notApplicable": 0,
+      "vacuous": 0
+    },
+    "facts": 1,
+    "signals": 1,
+    "judgments": 1
+  }
+}

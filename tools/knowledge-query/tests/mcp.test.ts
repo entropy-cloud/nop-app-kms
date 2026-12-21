@@ -137,6 +137,7 @@ void test('MCP handshake: initialize -> tools/list -> tools/call runs a real sea
       'traceability_gaps',
       'symbol_trace',
       'model_checks',
+      'derived_knowledge',
     ],
   );
   assert.equal(tools.result.tools[0].inputSchema.required[0], 'q');
@@ -342,9 +343,11 @@ import {
   traceabilityRequirementData,
   traceabilityGapsData,
   symbolTraceData,
+  derivedKnowledgeData,
   parseSelection,
   applySelection,
 } from '../src/http.ts';
+import { knowledgeEntryInput } from '../src/knowledge-report.ts';
 
 const WI12_CAPTURED_AT = '2026-12-18T00:00:00.000Z';
 
@@ -640,4 +643,175 @@ void test('WI12 absent-store honesty: empty envelopes, never errors', async (t) 
   });
   assert.equal(unknownId.result.isError, true);
   assert.match(unknownId.result.content[0].text, /requirement not found/);
+});
+
+// ---- M3-WI9: derived_knowledge tool (hermetic temp store, mirror parity) ----
+
+const WI9_CAPTURED_AT = '2026-12-21T00:00:00.000Z';
+
+/** In-process handler over an explicitly configured TEMP knowledge-object store:
+ *  never the developer's default index-data/knowledge-objects.sqlite. */
+async function buildDerivedKnowledgeFixture(t: any) {
+  const root = mkdtempSync(path.join(tmpdir(), 'kqs-mcp-wi9-'));
+  t.after(() => {
+    rmSync(root, { recursive: true, force: true });
+  });
+  const koDb = path.join(root, 'ko.sqlite');
+  const koBlobs = path.join(root, 'ko-blobs');
+  const seed = new KnowledgeObjectStore(koDb, koBlobs);
+  const entries: [('checks' | 'facts' | 'signals' | 'judgments'), Record<string, unknown>][] = [
+    [
+      'checks',
+      {
+        id: 'C1',
+        subject: 'svc/order',
+        scope: 'module-order',
+        verdict: 'FAIL',
+        message: 'terminal unreachable',
+        epistemic: 'proved',
+        approx: 'exact',
+        assumptions: [],
+      },
+    ],
+    [
+      'facts',
+      {
+        id: 'F1',
+        kind: 'coverage',
+        subject: 'svc/order',
+        scope: 'module-order',
+        epistemic: 'measured',
+        value: 6,
+        provenance: 'fsm-check P1 census',
+        derivedFrom: ['C1'],
+      },
+    ],
+    [
+      'signals',
+      {
+        id: 'S1',
+        kind: 'risk-rank',
+        subject: 'svc/order',
+        epistemic: 'heuristic',
+        score: 0.8,
+        confidence: 0.6,
+        reason: 'C1 ranks above average risk',
+        provenance: 'fsm-check P1',
+        suggests: ['review:C1'],
+      },
+    ],
+    [
+      'judgments',
+      {
+        id: 'J1',
+        question: 'Is the C1 failure a real defect?',
+        verdict: 'accept',
+        epistemic: 'judged',
+        actor: 'human:maintainer',
+        rationale: 'the witness replays',
+        inputs: ['F1'],
+        observedAt: '2026-12-21T04:02:00Z',
+      },
+    ],
+  ];
+  for (const [channel, entry] of entries)
+    seed.put(knowledgeEntryInput(entry, channel, { capturedAt: WI9_CAPTURED_AT, domain: 'wi9-mcp' }));
+  seed.close();
+
+  const cfgPath = path.join(root, 'config.yaml');
+  writeFileSync(
+    cfgPath,
+    [
+      `corpus: ${root}`,
+      `index:\n  root: ${path.join(root, 'index-data')}`,
+      'embedding:\n  adapter: none',
+    ].join('\n'),
+  );
+  const config = await loadConfig({ userConfig: cfgPath });
+  // explicit store wiring (the plan forbids reading the default database)
+  config['knowledge-objects'] = { db: koDb, 'blob-root': koBlobs };
+  const state = await ServiceState.open({
+    config,
+    root,
+    indexRoot: path.join(root, 'index-data'),
+    log: () => {},
+  });
+  t.after(() => {
+    state.close();
+  });
+  const handle = createMcpHandler({ getState: () => state, log: () => {} });
+  return {
+    state,
+    async call(name: string, args: any) {
+      return handle({
+        jsonrpc: '2.0',
+        id: 1,
+        method: 'tools/call',
+        params: { name, arguments: args },
+      }) as any;
+    },
+    async ok(name: string, args: any) {
+      const reply = await this.call(name, args);
+      if (reply.error) throw new Error(`tool error: ${reply.error.message}`);
+      return JSON.parse(reply.result.content[0].text);
+    },
+  };
+}
+
+void test('M3-WI9 derived_knowledge: registered read-only, mirrors canonical, projects', async (t) => {
+  const fx = await buildDerivedKnowledgeFixture(t);
+  const handle = createMcpHandler({ getState: () => fx.state, log: () => {} });
+  const list: any = await handle({ jsonrpc: '2.0', id: 1, method: 'tools/list', params: {} });
+  const names = list.result.tools.map((tool: any) => tool.name);
+  assert.ok(names.includes('derived_knowledge'));
+  // exactly one derived-knowledge tool, and no mutation verb anywhere on the surface
+  assert.deepEqual(
+    names.filter((name: string) => name.startsWith('derived')),
+    ['derived_knowledge'],
+  );
+  assert.equal(
+    names.filter((name: string) =>
+      /(^|_)(put|write|delete|update|set|add|remove|mint|revoke)($|_)/.test(name),
+    ).length,
+    0,
+  );
+  const tool = list.result.tools.find((x: any) => x.name === 'derived_knowledge');
+  assert.match(tool.description, /READ-ONLY/);
+  assert.deepEqual(Object.keys(tool.inputSchema.properties).sort(), [
+    '@selection',
+    'channel',
+    'epistemic',
+    'kind',
+    'scope',
+    'subject',
+  ]);
+  assert.equal(tool.inputSchema.required, undefined);
+
+  // mirror parity with the canonical operation's data envelope (JSON round-trip: the
+  // MCP wire is JSON, so undefined-valued keys are not observable differences)
+  const canonical = JSON.parse(
+    JSON.stringify(derivedKnowledgeData(fx.state, { subject: 'svc/order' })),
+  );
+  const viaMcp = await fx.ok('derived_knowledge', { subject: 'svc/order' });
+  assert.deepEqual(viaMcp, canonical);
+  assert.equal(viaMcp.total, 3);
+  // judgment actor/rationale stay readable and unrewritten
+  const judgment = await fx.ok('derived_knowledge', { epistemic: 'judged' });
+  assert.equal(judgment.items[0].actor, 'human:maintainer');
+  assert.equal(judgment.items[0].rationale, 'the witness replays');
+
+  // @selection projects the envelope exactly like the canonical face
+  const projected = await fx.ok('derived_knowledge', {
+    '@selection': 'total,counts{byEpistemic,byChannel}',
+  });
+  assert.deepEqual(projected, {
+    total: 4,
+    counts: {
+      byEpistemic: { proved: 1, measured: 1, heuristic: 1, judged: 1 },
+      byChannel: { checks: 1, facts: 1, signals: 1, judgments: 1 },
+    },
+  });
+  const badSelection = await fx.call('derived_knowledge', { '@selection': 'total,nope' });
+  assert.equal(badSelection.error.code, -32602);
+  assert.match(badSelection.error.message, /nope/);
 });

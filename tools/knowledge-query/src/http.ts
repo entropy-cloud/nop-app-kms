@@ -76,6 +76,7 @@ import {
   type TraceabilityGapKind,
 } from './traceability.ts';
 import { modelChecksFor, type ModelCheckFilters } from './check-results.ts';
+import { derivedKnowledgeFor, type DerivedKnowledgeFilters } from './derived-knowledge.ts';
 import { bearerFrom, corsHeadersFor, RateLimiter } from './auth.ts';
 import type { RegistryDb } from './registry-db.ts';
 import { RegistryError } from './registry-db.ts';
@@ -1874,6 +1875,15 @@ async function serveRpc(state: any, req: any, res: any, url: URL): Promise<void>
       ok(project(modelChecksData(state, parseModelCheckArgs(query, body))));
       return;
     }
+    if (operation === 'KnowledgeQueryApi__derivedKnowledge') {
+      // M3-WI9: read-only retrieval over `derived-knowledge` objects, filtered by
+      // epistemic class, channel, kind, subject and/or scope. Same store-backed
+      // contract as __modelChecks: no ready index needed, an absent store is the
+      // honest empty envelope, and unknown filter values are the honest empty set.
+      // Judgment entries are returned with actor/rationale and are never rewritten.
+      ok(project(derivedKnowledgeData(state, parseDerivedKnowledgeArgs(query, body))));
+      return;
+    }
     if (operation === 'KnowledgeQueryApi__graphNeighbors') {
       namedLibrary(query, body);
       const g = rpcGraph(state, query, body);
@@ -2828,7 +2838,8 @@ function requiredRpcScope(operation: string): string | null {
     operation.endsWith('__traceability') ||
     operation.endsWith('__traceabilityGaps') ||
     operation.endsWith('__symbolTrace') ||
-    operation.endsWith('__modelChecks')
+    operation.endsWith('__modelChecks') ||
+    operation.endsWith('__derivedKnowledge')
   )
     return 'search';
   if (operation.endsWith('__deepsearch') || operation.endsWith('__synthesize')) return 'deepsearch';
@@ -2844,6 +2855,7 @@ function requiredScope(pathname: string): string | null {
   if (pathname.startsWith('/v1/graph')) return 'graph';
   if (pathname.startsWith('/v1/traceability/')) return 'search';
   if (pathname.startsWith('/v1/model/')) return 'search';
+  if (pathname.startsWith('/v1/knowledge/')) return 'search';
   if (pathname.startsWith('/v1/domain')) return 'domain';
   if (pathname === '/v1/stats' || pathname === '/v1/chapter') return 'search';
   return null;
@@ -3620,6 +3632,12 @@ async function serveV1(
       serveModelChecksAdapter(state, url.searchParams, res);
       return;
     }
+    // M3-WI9 compatibility adapter over the same internals as the canonical
+    // KnowledgeQueryApi__derivedKnowledge operation (flat query args).
+    if (sub === '/knowledge/derived' && req.method === 'GET') {
+      serveDerivedKnowledgeAdapter(state, url.searchParams, res);
+      return;
+    }
     const legacyGet = sub === '/stats' || sub === '/chapter' || sub.startsWith('/domain/');
     if (legacyGet && req.method !== 'GET') {
       sendV1Error(res, 404, 'not-found', `no route: ${req.method} ${url.pathname}`);
@@ -4020,6 +4038,45 @@ function serveModelChecksAdapter(state: any, params: URLSearchParams, res: any):
   const q: Record<string, string> = {};
   for (const [k, v] of params) q[k] = v;
   send(res, 200, { usage: USAGE.modelChecks, ...modelChecksData(state, parseModelCheckArgs(q, null)) });
+}
+
+// ---- M3-WI9 derived knowledge (canonical + /v1 adapter internals) ----
+//
+// Derivation lives in src/derived-knowledge.ts; the transport faces only parse flat
+// filters (epistemic/channel/kind/subject/scope). An absent ko store is the honest empty
+// envelope, never an error (contract: docs/design/knowledge-surface-epistemics.md §5).
+
+export function parseDerivedKnowledgeArgs(query: any, body: any): DerivedKnowledgeFilters {
+  const pick = (k: string) => {
+    const v = body?.[k] ?? query?.[k];
+    const s = v === undefined || v === null ? '' : String(v).trim();
+    return s === '' ? undefined : s;
+  };
+  const filters: DerivedKnowledgeFilters = {};
+  const epistemic = pick('epistemic');
+  const channel = pick('channel');
+  const kind = pick('kind');
+  const subject = pick('subject');
+  const scope = pick('scope');
+  if (epistemic) filters.epistemic = epistemic;
+  if (channel) filters.channel = channel;
+  if (kind) filters.kind = kind;
+  if (subject) filters.subject = subject;
+  if (scope) filters.scope = scope;
+  return filters;
+}
+
+export function derivedKnowledgeData(state: any, filters: DerivedKnowledgeFilters = {}) {
+  return derivedKnowledgeFor(state.koStoreFor(), filters);
+}
+
+function serveDerivedKnowledgeAdapter(state: any, params: URLSearchParams, res: any): void {
+  const q: Record<string, string> = {};
+  for (const [k, v] of params) q[k] = v;
+  send(res, 200, {
+    usage: USAGE.derivedKnowledge,
+    ...derivedKnowledgeData(state, parseDerivedKnowledgeArgs(q, null)),
+  });
 }
 
 // sanitized effective-config summary for the console service card (§9.2): adapter/model

@@ -29,7 +29,7 @@ audit-rounds: 0
 ### M3 — 供给 AI
 
 - [x] WI8 知识对象摄取：`facts`/`signals`/`judgments` 带 `epistemic` 类别进入 KMS 知识对象存储，幂等去重（deps: WI3；Owner: `docs/design/model-check-ingestion.md`）
-- [ ] WI9 查询面：按 class/kind/subject/scope 过滤；AI 读事实与信号，`judgment` 只读且带 actor/rationale（deps: WI8）
+- [x] WI9 查询面：按 class/kind/subject/scope 过滤；AI 读事实与信号，`judgment` 只读且带 actor/rationale（deps: WI8）
 - [ ] WI10 决策记录：AI 裁决把所消费的 facts/signals 记为输入，类别不可由消费方改写；人工复核入口保留（deps: WI9）
 
 ### M4 — 校准与防固化

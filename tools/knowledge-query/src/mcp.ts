@@ -27,6 +27,7 @@ import {
 import { runDeepsearch } from './http.ts';
 import { traceabilityToolSchemas } from './openapi.ts';
 import { modelChecksFor, type ModelCheckFilters } from './check-results.ts';
+import { derivedKnowledgeFor, type DerivedKnowledgeFilters } from './derived-knowledge.ts';
 import { buildGuidance } from './v1.ts';
 import {
   loadGlossary,
@@ -274,6 +275,39 @@ const TOOL_DEFINITIONS = [
           type: 'string',
           description:
             'optional nop-style field projection over the envelope, e.g. "checks{model,status},counts,total"; an unknown field is a hard -32602 error',
+        },
+      },
+    },
+  },
+  {
+    name: 'derived_knowledge',
+    description:
+      'READ-ONLY derived-knowledge retrieval (M3-WI9) over the knowledge-object store: ' +
+      'entries ingested from knowledge-report-v1 (checks|facts|signals|judgments) with ' +
+      'their epistemic class (proved|measured|heuristic|judged). Filters (all optional): ' +
+      'epistemic, channel, kind, subject, scope. Judgment entries are returned with their ' +
+      'actor and rationale and are never rewritten. An absent store or unknown filter ' +
+      'value is the honest empty answer (items: [], total: 0), never an error. Returns ' +
+      '{filters, items, counts: {byEpistemic, byChannel}, malformed, skipped, total}. ' +
+      'Optional @selection projects the envelope (unknown fields are a hard error).',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        epistemic: {
+          type: 'string',
+          description: 'epistemic class filter: proved|measured|heuristic|judged',
+        },
+        channel: {
+          type: 'string',
+          description: 'report channel filter: checks|facts|signals|judgments',
+        },
+        kind: { type: 'string', description: 'entry kind filter (facts/signals)' },
+        subject: { type: 'string', description: 'entry subject filter' },
+        scope: { type: 'string', description: 'entry scope filter' },
+        '@selection': {
+          type: 'string',
+          description:
+            'optional nop-style field projection over the envelope, e.g. "items{epistemic,channel},total"; an unknown field is a hard -32602 error',
         },
       },
     },
@@ -581,6 +615,15 @@ function callModelChecks(state: any, args: any) {
   return mcpProjection(modelChecksFor(state.koStoreFor(), filters), args['@selection']);
 }
 
+// M3-WI9: forward to the shared derived-knowledge helper (same zero-logic-here rule);
+// filters are plain strings and unknown values just filter to the honest empty set.
+function callDerivedKnowledge(state: any, args: any) {
+  const filters: DerivedKnowledgeFilters = {};
+  for (const key of ['epistemic', 'channel', 'kind', 'subject', 'scope'] as const)
+    if (args[key] !== undefined) filters[key] = String(args[key]);
+  return mcpProjection(derivedKnowledgeFor(state.koStoreFor(), filters), args['@selection']);
+}
+
 export function createMcpHandler({
   getState,
   log = () => {},
@@ -670,6 +713,8 @@ export function createMcpHandler({
               return textResult(id, callSymbolTrace(state, args));
             case 'model_checks':
               return textResult(id, callModelChecks(state, args));
+            case 'derived_knowledge':
+              return textResult(id, callDerivedKnowledge(state, args));
             default:
               return fail(id, -32602, `unknown tool: ${name}`);
           }
