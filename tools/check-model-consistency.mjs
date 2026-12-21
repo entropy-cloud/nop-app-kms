@@ -695,6 +695,16 @@ export function selfTest() {
   assert(rcust['MC-01'].findings.some((f) => f.code === 'custom-view-field' && f.severity === 'info'), 'custom="true" col → custom-view-field info');
   assert(rcust['MC-01'].findings.some((f) => f.code === 'unknown-view-field' && f.severity === 'error'), 'unmarked col → unknown-view-field error');
   assert(rcust['MC-01'].coverage.customViewFields === 1, 'customViewFields counter');
+  // form <cells><cell custom="true"> is the same UI-only marker -> custom-view-field info
+  const fformcust = path.join(tmp, 'form-custom-marker');
+  writeFixture(fformcust, {
+    viewOvrXml: FIX_VIEW_OVR
+      .replace(' remark[备注]', ' remark[备注] ghostC[幽灵C] ghostRaw[幽灵R]')
+      .replace('</layout></form>', '</layout><cells><cell id="ghostC" custom="true"/></cells></form>'),
+  });
+  const rformcust = checkFixture(fformcust, ormRoot, ['MC-01']);
+  assert(rformcust['MC-01'].findings.some((f) => f.code === 'custom-view-field' && f.severity === 'info' && /view form/.test(f.message)), 'form custom cell -> custom-view-field info');
+  assert(rformcust['MC-01'].findings.some((f) => f.code === 'unknown-view-field' && f.severity === 'error'), 'unmarked form field -> unknown-view-field error');
 
   // audit allowlist: double-false audit field → info; partial-false audit field → original severity; business double-false → original
   const faud = path.join(tmp, 'audit-allowlist');
