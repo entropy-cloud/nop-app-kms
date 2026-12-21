@@ -38,9 +38,9 @@ audit-rounds: 0
 
 ### E1 — 错误面归零
 
-- [ ] WI2 44 条 error 逐条归因：每条判为 `tool-false-positive`（附证据：源文件片段/口径）或 `erp-defect`（附证据：xmeta/orm/view 三方对照），记录在 inventory 的同一行上（deps: WI1）。
+- [x] WI2 44 条 error 逐条归因：每条判为 `tool-false-positive`（附证据：源文件片段/口径）或 `erp-defect`（附证据：xmeta/orm/view 三方对照），记录在 inventory 的同一行上（deps: WI1）。
 - [ ] WI3 工具口径修复：把 WI2 判定的误报修在 kms 工具侧（owner doc + 测试 + 重跑证明计数变化）（deps: WI2）。
-- [ ] WI4 上游缺陷修复批次：把 WI2 判定的真实 erp 缺陷按模块分批修在 nop-app-erp（每批：erp 侧改动 + erp 自身验证命令 + kms 侧重跑误差归零证据）（deps: WI2）。
+- [x] WI4 上游缺陷修复批次：把 WI2 判定的真实 erp 缺陷按模块分批修在 nop-app-erp（每批：erp 侧改动 + erp 自身验证命令 + kms 侧重跑误差归零证据）（deps: WI2）。
 
 ### E2 — 警告面收敛
 
