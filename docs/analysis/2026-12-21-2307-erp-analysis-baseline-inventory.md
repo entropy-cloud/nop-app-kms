@@ -182,3 +182,4 @@ app.erp.sal.dao.entity.ErpSalInvoice: copyFromDelivery
 - 全量工具测试：`node --test 'tools/tests/*.test.mjs'` **411 tests / 409 pass / 0 fail / 2 known skips**（exit 0）。
 - P5 口径收紧后新增的真实候选：`creditcard-lifecycle.validated` 的 `[underReview::approve]`（已入 corpus-inventory fixture）。
 - 仍未完成：把直接状态写入改为 SM 调用（APS 4 处、MFG 1 处、EdiDoc 建单）、死枚举状态清理（`ON_HOLD`/`TO_CANCEL`/`ACTIVE`/`REJECTED`）、WI7/WI9/WI10 的最终勾选。
+- **APS 直接写入的迁移边界（实测）**：`ErpApsOperationOrderStateMachine` **没有** `plan` 方法；erp 源码明确裁定 `ErpApsSchedulingEngine` 的 `DRAFT↔PLANNED` 写是「纯算法 POJO 按可行性写状态，无可集中守卫」，并说明 `transitions()` 声明该边仅供可达性分析。因此「迁移到状态机建模」在这一处不是改调用点，而是要新增 SM 迁移方法（如 `plan()`）并让引擎依赖 SM 实例——属 erp 设计变更，需要 erp owner 的设计裁决。声明边 union（已启用）已经让**分析模型**包含该边，是当前可做的最诚实一步。
