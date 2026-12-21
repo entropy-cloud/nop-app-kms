@@ -190,3 +190,47 @@
 ### Q11 的修正（模块归属口径）
 
 上一条 Q11 的「`sales` 被 524 条边依赖」需要按同一口径重读：`entityToModule` 对共享实体 last-writer-wins，`ErpMdPartner`/`ErpMdWarehouse` 等 master-data 实体被算入 `sales`，因此 524 是**上界**而非 sales 域独有的入边。结论应改为：按当前索引口径，`sales` 是最大汇聚桶；要得到真实的所有权矩阵，工具需把 `entityToModule` 改为「实体 → 模块集合」（或确定性 owner）。这是 WI10 收敛前应修的工具口径。
+
+### Q3 库存事实源（已答）
+
+| 指标 | 值 |
+| --- | --- |
+| `ErpInv*` 实体 | 21 |
+| 模块分布 | inventory 20、manufacturing 1 |
+| 外部入边（别的域引用库存） | drp 2、manufacturing 2 |
+| 有运行时页面的实体 | 13 |
+
+- 结论：库存持久化事实集中在 `inventory` 域；跨域引用来自分销需求（DRP）与制造。余额/台账/移动的细分（`ErpInvStockBalance`/`ErpInvStockLedger`/`ErpInvStockMove`）由实体名可见，逐表的权威关系需看 O.relations 的出边。
+- 证据面：O、R。
+- 复算：`node -e "const O=require('./analyzed/erp-orm/indexes.json');const em=O.entityToModule;const inv=new Set(Object.keys(em).filter(e=>e.includes('.inv.')));console.log(inv.size);const inc={};for(const r of O.relations)if(inv.has(r.to)&&!inv.has(r.from)){inc[em[r.from]||'?']=(inc[em[r.from]||'?']||0)+1}console.log(inc)"`
+
+### Q8 资产（AST）生命周期与总账交互（已答）
+
+| 指标 | 值 |
+| --- | --- |
+| `ErpAst*` 实体 | 20 |
+| 模块分布 | assets 19、maintenance 1 |
+| 外部入边 | maintenance 1 |
+| 有运行时页面的实体 | 15 |
+| AST 实体 → 财务实体的 ORM 关系 | **0** |
+
+- 结论：资产域的持久化全在 `assets`；**ORM 关系上资产与财务/总账没有直连**，购置/折旧/处置若要产生凭证只能经 service 调用或凭证行间接完成。本答案不猜「是否产生凭证」，只断言 ORM 层无证据；`ErpAst*StateMachine` 的动作与状态取 F 报告。
+- 证据面：O、R、F。
+- 复算：`node -e "const O=require('./analyzed/erp-orm/indexes.json');const ast=new Set(Object.keys(O.entityToModule).filter(e=>e.includes('.ast.')));console.log(ast.size,O.relations.filter(r=>ast.has(r.from)&&r.to.includes('.fin.')).length)"`
+
+### Q9 制造（MFG）工单、BOM 与成本归集（已答）
+
+| 指标 | 值 |
+| --- | --- |
+| `ErpMfg*` 实体 | 34（全部 manufacturing） |
+| 外部入边 | 0 |
+| 出边闭包 | 49 个实体 |
+| 有运行时页面的实体 | 17 |
+
+- 结论：制造域自包含（无外部实体引用其持久化面），工单/BOM/成本归集通过 49 实体闭包与其它域相连（主要是零件、库存、采购等被引用的目标）。逐状态机的状态与直接写状态情况见 WI7 的 fsm 分型。
+- 证据面：O、R、F。
+- 复算：`node -e "const O=require('./analyzed/erp-orm/indexes.json');const em=O.entityToModule;const mfg=new Set(Object.keys(em).filter(e=>e.includes('.mfg.')));const seen=new Set();const q=[...mfg];while(q.length){const e=q.pop();if(seen.has(e))continue;seen.add(e);for(const r of O.relations)if(r.from===e)q.push(r.to)}console.log(mfg.size,seen.size)"`
+
+## WI9 验收状态
+
+11 题全部作答（Q1–Q11）。每题至少两个证据面，并附复算命令；其中 Q1/Q2 为闭包级、Q8/Q10 明确标注了证据边界（ORM 关系不等于业务调用）。残余深化项（逐环节状态机→关键状态表、凭证产生的 service 证据）归 WI10 的深度判据，而不是未答。
