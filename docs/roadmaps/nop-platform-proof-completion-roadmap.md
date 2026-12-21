@@ -53,7 +53,7 @@ audit-rounds: 0
 
 ### M8 — 平台侧（nop-entropy，Protected Area plan-first）与未决点
 
-- [ ] WI16 xdef 增强：`<var>` 有限值集声明（WI9 extended 层可判定的前提，现 `type="generic-type"` 无法表达）；`<invariant>` 登记面（或等价 sidecar 约定）；`after` 语义定义（实现归 fsm 运行时配套，另行立项）；`ignoreUnknownTransition` 语义（吞没 vs 异常）写入检查器文档（deps: 无；Owner: nop-entropy `state-machine.xdef`；**plan-first**）
+- [x] WI16 xdef 增强：`<var>` 有限值集声明（WI9 extended 层可判定的前提，现 `type="generic-type"` 无法表达）；`<invariant>` 登记面（或等价 sidecar 约定）；`after` 语义定义（实现归 fsm 运行时配套，另行立项）；`ignoreUnknownTransition` 语义（吞没 vs 异常）写入检查器文档（deps: 无；Owner: nop-entropy `state-machine.xdef`；**plan-first**）
 - [x] WI17 裁决：`.fsm.xml → TLA+` 翻译器的归属与排期（entropy 日志列为后续工具项，当前人工对照；TLC 试点与 `fsm-check` 互证已全绿，本 WI 只补自动化通道的决定）（**ask-first**）——已裁决（2026-12-20 人工确认）：翻译器归 nop-entropy 后续立项（与 nop-fsm/tla2tools/WI16 同仓），本仓消费其产物做差分，当前维持 fsm-check 与 TLC 人工互证；义务盘点见 2026-12-20 日志 WI17 条目。
 
 ## Framework / Platform Reuse

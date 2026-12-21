@@ -15,8 +15,8 @@
  *                           （§6 钉死方向 (a)：不可判定即 nondomain，不冒充 PASS）
  *
  * extended 判定面（fsm-check --extended 接线消费）：
- *   resolveDomains(data)  — domain-resolver：仅识别 var 显式 boolean 声明域（§6 契约），
- *                           其余 var → nondomain:<var>；枚举字面域插槽留 WI16
+ *   resolveDomains(data)  — domain-resolver：识别 var 显式 boolean 声明域与 WI16 显式值集域
+ *                           （§6 契约），其余 var → nondomain:<var>
  *   extendedChecks(model, data, opts) — 判定对象数组 + warns（封闭键，同 graph-proofs 形态）：
  *     E1 守卫完全（析取恒真 PASS / 显式吞没 NOT-APPLICABLE + WARN）
  *     E2 死迁移（∀env 无真守卫且无通配迁移；吞没配置下降级 WARN）
@@ -154,13 +154,15 @@ export function evalBool(source, env = {}) {
 
 // ---------------- domain-resolver（§6 契约） ----------------
 
-/** 显式 boolean 声明域的封闭识别集（WI16 前仅此一类；枚举字面域插槽留 WI16）。 */
+/** 显式 boolean 声明域的封闭识别集。 */
 const BOOLEAN_TYPES = new Set(['boolean', 'java.lang.boolean']);
 
 /**
  * resolveDomains(data) — 从 xdef data 的 var 声明解析变量域。
  * 返回 Map<name, { domain: [false, true] } | { nondomain: true, type }>：
- * 仅显式 boolean 声明入域；守卫字面量反推域不权威（禁用，§6）。
+ * 入域两类（§6 契约，WI16 起）：① 显式 boolean 声明；② WI16 xdef `<var valueSet="...">`
+ * 显式有限值集声明（装载形态：Java Set<String> / 本仓 xdsl-loader string[]，字面集；
+ * 权威注释见 entropy state-machine.xdef var 值集声明约定）。守卫字面量反推域不权威（禁用，§6）。
  */
 export function resolveDomains(data) {
   const domains = new Map();
@@ -170,8 +172,16 @@ export function resolveDomains(data) {
     if (!v) continue;
     const name = v.name ?? key;
     const type = String(v.type ?? v.dataType ?? '').toLowerCase();
-    if (BOOLEAN_TYPES.has(type)) domains.set(name, { domain: [false, true] });
-    else domains.set(name, { nondomain: true, type: v.type ?? v.dataType ?? null });
+    if (BOOLEAN_TYPES.has(type)) {
+      domains.set(name, { domain: [false, true] });
+    } else {
+      const vs = v.valueSet;
+      const values = Array.isArray(vs) ? vs.map(String)
+        : typeof vs === 'string' && vs.trim() !== '' ? vs.split(',').map((s) => s.trim())
+        : null;
+      if (values && values.length) domains.set(name, { domain: [...new Set(values)] });
+      else domains.set(name, { nondomain: true, type: v.type ?? v.dataType ?? null });
+    }
   }
   return domains;
 }
@@ -182,7 +192,7 @@ export function resolveDomains(data) {
 export const DOMAIN_PRODUCT_LIMIT = 1024;
 
 const EXT_ASSUMPTIONS = [
-  'domain-resolver 契约（§6）：枚举域 = xdef var 显式 boolean 声明，守卫字面量反推禁用',
+  'domain-resolver 契约（§6）：枚举域 = xdef var 显式 boolean 声明或 WI16 显式值集声明（valueSet），守卫字面量反推禁用',
   '首匹配 = 声明序第一条事件匹配且守卫为真（§4 事实 1）',
   'guard 求值经 evaluator 子集（方法调用 → nondomain，§6 方向 (a)）',
 ];

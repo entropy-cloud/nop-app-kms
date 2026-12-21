@@ -18,7 +18,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { parseExpression } from '../xlang-expr-parser.mjs';
-import { xlangEq, evalExpr, evalBool, NondomainError } from '../fsm-lib/evaluator.mjs';
+import { xlangEq, evalExpr, evalBool, resolveDomains, NondomainError } from '../fsm-lib/evaluator.mjs';
 
 const ev = (text, env) => evalExpr(parseExpression(text), env);
 
@@ -127,4 +127,23 @@ test('evalBool：JS 式真值 + 文本/AST 双形态', () => {
   assert.equal(evalBool('"x"', {}), true);
   assert.equal(evalBool(parseExpression('0 || 3'), {}), true);
   assert.equal(evalBool('flag == false', { flag: false }), true);
+});
+
+// ---- WI16 显式值集域（domain-resolver 消费契约） ----
+
+test('WI16 domain-resolver：valueSet 声明 → 有限枚举域（string[] 形态）；无声明仍 nondomain', () => {
+  const d = resolveDomains({
+    var: {
+      status: { name: 'status', type: 'java.lang.String', valueSet: ['a', 'b', 'c'] },
+      flag: { name: 'flag', type: 'boolean' },
+      plain: { name: 'plain', type: 'java.lang.String' },
+      csvStr: { name: 'csvStr', type: 'String', valueSet: 'x,y' },
+      empty: { name: 'empty', type: 'String', valueSet: [] },
+    },
+  });
+  assert.deepEqual(d.get('status').domain, ['a', 'b', 'c']);
+  assert.deepEqual(d.get('flag').domain, [false, true]);
+  assert.equal(d.get('plain').nondomain, true);
+  assert.deepEqual(d.get('csvStr').domain, ['x', 'y']); // csv 字符串形态同样接受
+  assert.equal(d.get('empty').nondomain, true); // 空值集不构成域（不冒充）
 });

@@ -121,6 +121,45 @@ test('M3 非显式 boolean 域：E 组全 NOT-APPLICABLE(nondomain:<var>)，不�
   assert.equal(report.models[0].summary.applicable, 0);
 });
 
+// ---- WI16 显式值集域：可判定切换 ----
+
+test('WI16 显式 valueSet 域：同一模型由全量 NOT-APPLICABLE(nondomain) 切换为可判定', () => {
+  const model = {
+    stateValueType: 'STRING',
+    var: { status: { name: 'status', type: 'java.lang.String', valueSet: ['a', 'b'] } },
+    state: {
+      A: { transition: { t1: { id: 't1', event: 'go', target: 'B', when: "status == 'a'" },
+                         t2: { id: 't2', event: 'go', target: 'B', when: "status == 'b'" } } },
+      B: { final: true },
+    },
+  };
+  // 反事实基线（无 valueSet 声明）→ M3 形态：全量 NOT-APPLICABLE(nondomain:status)
+  const noVs = { ...model, var: { status: { name: 'status', type: 'java.lang.String' } } };
+  const base = extendedChecks(normalizeModel(noVs), noVs);
+  for (const c of base.checks) {
+    assert.equal(c.verdict, 'NOT-APPLICABLE');
+    assert.equal(c.reason, 'nondomain:status');
+  }
+  // 显式值集声明后 → E1 析取恒真 PASS（域内枚举 {a,b} 下两守卫并集覆盖全环境）
+  const { checks } = extendedChecks(normalizeModel(model), model);
+  const e1 = checks.find((c) => c.id.startsWith('E1'));
+  assert.equal(e1.verdict, 'PASS');
+});
+
+test('WI16 显式 valueSet 域：守卫不完全在值集枚举下显形（PASS→FAIL）', () => {
+  const model = {
+    stateValueType: 'STRING',
+    var: { status: { name: 'status', type: 'java.lang.String', valueSet: ['a', 'b', 'c'] } },
+    state: {
+      A: { transition: { t1: { id: 't1', event: 'go', target: 'B', when: "status == 'a'" } } },
+      B: { final: true },
+    },
+  };
+  const { checks } = extendedChecks(normalizeModel(model), model);
+  const e1 = checks.find((c) => c.id.startsWith('E1'));
+  assert.equal(e1.verdict, 'FAIL'); // 'b'/'c' 环境无真守卫
+});
+
 test('M3 内建作用域标识符（ctx）同样 nondomain，不冒充 PASS', () => {
   const model = {
     stateValueType: 'STRING',

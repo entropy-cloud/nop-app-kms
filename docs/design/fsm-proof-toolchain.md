@@ -121,13 +121,15 @@ wf/task 检查器不变式登记（WI14，转移纪律同上）：下表条目�
 - **control 层**：`graph-proofs.mjs` 五个图性质（可达、无死锁（无汇）、终态封闭、可终结、迁移 id 唯一），对**给定图**精确；图构造必须经第 4 节归一化，否则无方向保证（嵌套迁移不进图时"不可达"不可信）。
 - **control 层 P1 may-reachable 口径（钉死）**：图中存在带守卫边时，守卫真值不可静态判定——可达性 PASS/FAIL 统一标 `approx=over`（may-reachable：PASS 只保证"域内任意值下可能可达"，FAIL witness 同样只是 candidate-counterexample）。witness 文本与 approx 一致化：凡 witness 声明"守卫按域内任意值处理"，approx 必须为 over，不得标 exact；图中无守卫边时 P1 仍为 exact。
 - **extended 层**：变量均为有限域（boolean / 枚举 / 显式值集）时，施加守卫完全（析取永真或显式拒绝；**含死迁移与首匹配遮蔽**两种 finding）、终态吸收（对全部边含开边）、may-reachable（approx=over：守卫在显式域上枚举，结论仍是"域内存在使迁移可走的环境值"方向的过近似）；判定方式为有限域显式枚举，此时对相同性质与显式状态判定一致。
-- **domain-resolver 契约（钉死）**：WI16 交付前仅接受 var 声明中**显式 `boolean` 域**（`boolean` / `java.lang.Boolean`）；守卫字面量反推域不权威，禁用；枚举字面域插槽留 WI16 xdef 有限值集声明。非显式 boolean 域的 var 一律 `nondomain:<var>`。域积上限：枚举环境数超过工具上限（1024）时 `unprovable(domain-too-large)`，不截断枚举。
+- **domain-resolver 契约（钉死；WI16 起契约启用）**：接受 var 声明中两类显式域——① 显式 `boolean` 域（`boolean` / `java.lang.Boolean`）；② WI16 显式有限值集声明（entropy state-machine.xdef `<var valueSet="csv-set">`，装载形态 Java `Set<String>` / 本仓 xdsl-loader `string[]`，字面集；entropy 侧权威注释与本条互引，任一变更同步复核）。守卫字面量反推域不权威，禁用；其余 var 一律 `nondomain:<var>`。域积上限：枚举环境数超过工具上限（1024）时 `unprovable(domain-too-large)`，不截断枚举。
+- **`after` 时间迁移语义（声明层钉死，WI16）**：`after` 语义 = 进入当前状态后经过指定时长仍未被其他事件迁出则触发（XState after / SCXML delay 一致的时间迁移意图）。当前 nop-fsm 运行时不实现、schema 不声明 `after` 属性（entropy state-machine.xdef transition 注释权威钉死，与本条及 §10 互引）；检查器遇到 `after` 声明一律标 `unsupported`（不冒充可判定）。运行时实现归 fsm 运行时配套，另行立项（§10）。
 - **守卫位置白名单方法近似方向（钉死）**：守卫（when）中的方法调用返回值未知 → 该守卫 `nondomain`（保守方向 (a)：不可判定即不判定，不冒充 PASS）。(b) 方向（白名单方法布尔域变量化近似）不做，留 WI8 差分背书后的后续裁决。
 - **EQ-05 open 登记**：§5(2) 整数溢出行的回绕位宽为 open——求值器按 JS Number 语义实现（无固定位宽回绕），wrap 模拟待 WI8 差分确认位宽后补；差分结论回填前，求值器对该行按"已登记 open 的已知偏差"显式标注，不伪装通过。
 - **其余**：`unprovable(nondomain:<var>)` 等封闭分型，不冒充 PASS。量恒等式 / 线性不变量证书、时序与活性义务、多实体与编排健全性属后续扩展面，登记于 roadmap，不在本轮封闭集内。
 - **unprovable 分型映射（§8 同步）**：extended 层的 `unprovable(nondomain:<var>)` 与 `unprovable(domain-too-large)` 在判定报告中输出为 `NOT-APPLICABLE(reason)`（reason = `nondomain:<var>` / `domain-too-large`），不计入 pass，不冒充可判定。
 - **公开声明口径**（对三处旧表述的替代）："control 层五图性质，对图精确；extended 层在变量均为有限域时与显式状态判定一致；其余 unprovable。"不出现无限定的"与 TLC 等价（完备判定）"。
 - **现行落地（WI9，收窄版）**：extended 判定随 `fsm-check --extended` 落地（E1–E5，判定单位 = (叶子状态, 事件等价类) 域积枚举；恒假守卫死迁移与首匹配遮蔽两种 finding 补 control P5"同组全无守卫"判定的漏检面）；显式 `ignoreUnknownTransition` 吞没时 E1 记 `NOT-APPLICABLE(guard-completeness-swallowed)` 不冒充完全、E2 死迁移降级 WARN；变异类判据见 `tools/tests/extended.test.mjs`（§9.2）。
+- **`ignoreUnknownTransition` 互引确认（WI16）**：吞没语义的权威描述 = entropy state-machine.xdef 根属性注释（true 吞没 / false 抛 `ERR_FSM_STATE_NO_TRANSITION_FOR_EVENT`），与本节 E1/E2 降级分型及第 4 节事实 8 互引一致，两处任一变更必须同步复核另一处（WI16 已双向核对）。
 - **现行验收（WI11 实测口径）**：真实语料清单（erp 4 手写 + `_tmp` 试点 2，erp 白名单 `--methods`）落地于 `tools/tests/corpus-inventory.test.mjs`（fixture 固化 + 漂移即红）：control 层 4 手写全 PASS（sal-approval P3/P4 空态、submit() 走 WARN）；extended 可判定面 = ct-contract 空守卫平凡 PASS，其余逐 var `NOT-APPLICABLE(nondomain:…)`；试点 2 为真实语料缺陷结论（approval-axis S FAIL 未声明 `audit`、creditcard-lifecycle P1/P2/P4 结构 FAIL），非判定器偏差。
 
 ## 7. 普查账本（`census.mjs` 输出，封闭键）
