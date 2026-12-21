@@ -3,10 +3,15 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { createReadStream } from 'node:fs';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { Writable } from 'node:stream';
 
 import { errorFor } from '../src/errors.mjs';
-import { sendJson } from '../src/envelope.mjs';
+import { sendFile, sendJson } from '../src/envelope.mjs';
 import { createRequestHandler } from '../src/router.mjs';
 
 function route(overrides) {
@@ -55,6 +60,14 @@ const routes = [
     operationId: 'getItem',
     summary: 'Get item',
     handler: ({ res, params, requestId }) => sendJson(res, 200, { id: params.id }, requestId),
+  }),
+  route({
+    method: 'GET',
+    path: '/assets/{path}',
+    catchAll: true,
+    operationId: 'getAsset',
+    summary: 'Get asset',
+    handler: ({ res, params, requestId }) => sendJson(res, 200, { path: params.path }, requestId),
   }),
   route({
     method: 'GET',
@@ -206,4 +219,101 @@ test('a plain thrown Error maps to 500 internal-error without leaking its messag
   assert.equal(body.error.code, 'internal-error');
   assert.equal(body.error.message, 'Internal server error');
   assert.ok(!JSON.stringify(body).includes('secret'));
+});
+
+
+test('a catch-all route matches slashes and decodes the whole remainder', async (t) => {
+  const url = await startServer(t);
+  const body = await (await fetch(`${url}/assets/a/b%20c/d.txt`)).json();
+  assert.equal(body.data.path, 'a/b c/d.txt');
+});
+
+test('a single-segment route is unchanged: it never matches across a slash', async (t) => {
+  const url = await startServer(t);
+  assert.equal((await fetch(`${url}/items/a%20b`)).status, 200);
+  assert.equal((await fetch(`${url}/items/a/b`)).status, 404);
+});
+
+test('a catch-all route without a final parameter is a compile error', () => {
+  assert.throws(
+    () =>
+      createRequestHandler({
+        routes: [
+          route({
+            method: 'GET',
+            path: '/bad/{id}/tail',
+            catchAll: true,
+            operationId: 'bad',
+            summary: 'Bad',
+            handler: () => {},
+          }),
+        ],
+      }),
+    /catch-all route must end with a parameter/,
+  );
+});
+
+function captureSink() {
+  const state = { status: null, headers: {}, body: '' };
+  const sink = new Writable({
+    write(chunk, _encoding, callback) {
+      state.body += chunk.toString();
+      callback();
+    },
+  });
+  sink.writeHead = (status, headers) => {
+    state.status = status;
+    state.headers = headers;
+  };
+  sink.setHeader = (name, value) => {
+    state.headers[String(name).toLowerCase()] = value;
+  };
+  sink.getHeader = (name) => state.headers[String(name).toLowerCase()];
+  return { sink, state };
+}
+
+test('sendFile: HEAD writes the headers and never opens the file; GET streams it', async (t) => {
+  const dir = await mkdtemp(path.join(tmpdir(), 'pdf-pipeline-envelope-'));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const file = path.join(dir, 'payload.bin');
+  const content = 'hello binary world';
+  await writeFile(file, content);
+
+  const head = captureSink();
+  let headOpened = false;
+  await sendFile(head.sink, 200, file, {
+    method: 'HEAD',
+    contentType: 'application/octet-stream',
+    requestId: 'req_head_1',
+    createStream: () => {
+      headOpened = true;
+      throw new Error('HEAD must never read');
+    },
+  });
+  assert.equal(headOpened, false, 'the injected createStream is the no-read observable');
+  assert.equal(head.state.status, 200);
+  assert.equal(head.state.headers['content-length'], Buffer.byteLength(content));
+  assert.equal(head.state.headers['content-type'], 'application/octet-stream');
+  assert.equal(head.state.headers['x-request-id'], 'req_head_1');
+  assert.equal(head.state.body, '');
+
+  const get = captureSink();
+  await sendFile(get.sink, 200, file, {
+    method: 'GET',
+    contentType: 'application/octet-stream',
+    createStream: createReadStream,
+  });
+  assert.equal(get.state.body, content);
+});
+
+test('sendFile: a stat error before headers is an HttpError for the router', async () => {
+  const sink = captureSink();
+  await assert.rejects(
+    sendFile(sink.sink, 200, path.join(tmpdir(), 'definitely-missing-file-xyz'), { method: 'GET' }),
+    (error) => {
+      assert.equal(error.name, 'HttpError');
+      assert.equal(error.code, 'internal-error');
+      return true;
+    },
+  );
 });

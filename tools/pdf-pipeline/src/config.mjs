@@ -32,6 +32,7 @@ export const LIMIT_KEYS = Object.freeze([
   'maxQueueDepth',
   'maxJobDurationMs',
   'retentionMs',
+  'retentionSweepMs',
   'minFreeBytes',
   'maxAttempts',
 ]);
@@ -207,6 +208,7 @@ export function validateConfig(config) {
   }
 
   requirePositiveInteger(workers?.pollMs, 'workers.pollMs');
+  requirePositiveInteger(workers?.idlePollMs, 'workers.idlePollMs');
   requirePositiveInteger(workers?.killGraceMs, 'workers.killGraceMs');
 
   for (const key of LIMIT_KEYS) {

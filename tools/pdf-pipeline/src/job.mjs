@@ -3,6 +3,7 @@
 // only status authority; this module is the one place that defines its shape.
 
 import { createHash, randomBytes } from 'node:crypto';
+import path from 'node:path';
 
 import { JOB_STATES } from './contract.mjs';
 
@@ -47,7 +48,7 @@ const TRANSITIONS = Object.freeze({
 // Fields a caller may pass to withStatus for a target status. Everything else
 // is either auto-set by the transition or cleared by it.
 const ALLOWED_FIELDS = Object.freeze({
-  queued: Object.freeze([]),
+  queued: Object.freeze(['expiresAt']),
   running: Object.freeze(['progress']),
   succeeded: Object.freeze(['exitCode', 'result']),
   failed: Object.freeze(['exitCode', 'error']),
@@ -63,6 +64,7 @@ const RETRY_CLEARED_FIELDS = Object.freeze([
   'exitCode',
   'error',
   'result',
+  'progress',
   'expiredAt',
   'cancelRequested',
 ]);
@@ -243,13 +245,42 @@ function validateErrorObject(error) {
   check(error.details === undefined || isPlainObject(error.details), 'error.details must be an object when present');
 }
 
+// A workdir is the sanitized PDF stem: one path segment that may contain
+// spaces and Unicode. It is never a path, so separators and control characters
+// are refused and the byte length is bounded.
+export function isSafeWorkdirSegment(value) {
+  return (
+    typeof value === 'string' &&
+    value !== '' &&
+    path.basename(value) === value &&
+    !path.isAbsolute(value) &&
+    value !== '.' &&
+    value !== '..' &&
+    !/[/\\\u0000-\u001f\u007f]/.test(value) &&
+    Buffer.byteLength(value, 'utf8') <= 255
+  );
+}
+
+// The ZIP filename is served in Content-Disposition, so it is a confined
+// basename with no header-splitting characters.
+function isSafeZipFilename(value) {
+  return (
+    typeof value === 'string' &&
+    value !== '' &&
+    value.endsWith('.zip') &&
+    path.basename(value) === value &&
+    !/[/\\\u0000-\u001f\u007f"]/.test(value) &&
+    Buffer.byteLength(value, 'utf8') <= 255
+  );
+}
+
 function validateResult(result) {
   check(isPlainObject(result), 'result must be an object');
-  check(typeof result.workdir === 'string' && result.workdir !== '', 'result.workdir must be a non-empty string');
+  check(isSafeWorkdirSegment(result.workdir), 'result.workdir must be one safe path segment');
   check(isPlainObject(result.zip), 'result.zip must be an object');
   check(Number.isInteger(result.zip.size) && result.zip.size >= 0, 'result.zip.size must be a non-negative integer');
   check(isHash(result.zip.sha256), 'result.zip.sha256 must be 64 lowercase hex characters');
-  check(typeof result.zip.filename === 'string' && result.zip.filename !== '', 'result.zip.filename must be a non-empty string');
+  check(isSafeZipFilename(result.zip.filename), 'result.zip.filename must be a safe .zip basename');
   check(isPlainObject(result.files), 'result.files must be an object');
   check(Number.isInteger(result.files.count) && result.files.count >= 0, 'result.files.count must be a non-negative integer');
   check(Number.isInteger(result.files.bytes) && result.files.bytes >= 0, 'result.files.bytes must be a non-negative integer');

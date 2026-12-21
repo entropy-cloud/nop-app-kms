@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync } from 'node:fs';
-import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { chmod, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
@@ -40,6 +40,7 @@ import {
   JobConflictError,
   JobNotFoundError,
   JobStore,
+  RetryExhaustedError,
 } from '../src/store.mjs';
 
 const AT = Date.parse('2026-12-21T13:55:00.123Z');
@@ -838,7 +839,7 @@ test('store: explicit key replays any status, content dedupe only active/succeed
   assert.equal(deduped.replayed, true);
   assert.equal(deduped.record.id, created.record.id);
 
-  await store.cancel(created.record.id, { actor: 'test' });
+  await store.requestCancel(created.record.id, { actor: 'test' });
   const afterCancel = await createViaStore(store, { id: nextId(), sha256: SHA });
   assert.equal(afterCancel.replayed, false, 'a cancelled job is not a content-dedupe target');
 });
@@ -1051,7 +1052,7 @@ test('store: missingInput records stay visible, counted and are warned about', a
   assert.ok(log.entries.some((entry) => entry.event === 'store.input-missing'));
 });
 
-test('store: cancel is queued-only, returns the record and appends its event', async (t) => {
+test('store: requestCancel cancels queued, flags running and refuses terminal jobs', async (t) => {
   const root = await tempRoot(t);
   const queued = baseRecord();
   const running = runningRecord();
@@ -1060,7 +1061,7 @@ test('store: cancel is queued-only, returns the record and appends its event', a
   await seedJob(root, running);
 
   const { store } = await openStore(t, { dataRoot: root });
-  const cancelled = await store.cancel(queued.id, { actor: 'api' });
+  const cancelled = await store.requestCancel(queued.id, { actor: 'api' });
   assert.equal(cancelled.status, 'cancelled');
   assert.deepEqual(cancelled.error, {
     reason: 'cancelled',
@@ -1082,13 +1083,22 @@ test('store: cancel is queued-only, returns the record and appends its event', a
   assert.equal(lines[0].jobId, queued.id);
   assert.deepEqual(lines[0].data, { actor: 'api' });
 
-  await assert.rejects(store.cancel(running.id, { actor: 'api' }), (err) => {
-    assert.ok(err instanceof IllegalTransitionError);
-    assert.deepEqual(err.details, { from: 'running', to: 'cancelled' });
-    return true;
-  });
-  await assert.rejects(store.cancel('job_20261221135500_eeeeeeee', { actor: 'api' }), JobNotFoundError);
-  await assert.rejects(store.cancel('bad-id', { actor: 'api' }), InvalidJobIdError);
+  // A running job is never cancelled by the store: it only gets the durable
+  // flag the worker polls, and the worker writes the terminal record.
+  const flagged = await store.requestCancel(running.id, { actor: 'api' });
+  assert.equal(flagged.status, 'running');
+  assert.equal(flagged.cancelRequested, true);
+  assert.equal(flagged.finishedAt, null);
+  const events = (await readFile(path.join(jobDir(root, running.id), 'events.jsonl'), 'utf8'))
+    .split('\n')
+    .filter(Boolean)
+    .map((line) => JSON.parse(line));
+  assert.equal(events.at(-1).type, 'job.cancel-requested');
+  assert.deepEqual(events.at(-1).data, { actor: 'api' });
+
+  await assert.rejects(store.requestCancel(cancelled.id, { actor: 'api' }), IllegalTransitionError);
+  await assert.rejects(store.requestCancel('job_20261221135500_eeeeeeee', { actor: 'api' }), JobNotFoundError);
+  await assert.rejects(store.requestCancel('bad-id', { actor: 'api' }), InvalidJobIdError);
 });
 
 test('store: list orders, filters, pages and rejects malformed input', async (t) => {
@@ -1120,7 +1130,7 @@ test('store: list orders, filters, pages and rejects malformed input', async (t)
 
   assert.equal((await store.list({ limit: 2, cursor: third.nextCursor })).total, 5, 'null cursor is the first page');
 
-  await store.cancel(created[1].id, { actor: 'test' });
+  await store.requestCancel(created[1].id, { actor: 'test' });
   assert.deepEqual(
     (await store.list({ status: 'cancelled' })).items.map((item) => item.id),
     [created[1].id],
@@ -1185,7 +1195,7 @@ test('store: close releases the lock, rejects mutations and lets a new writer op
   for (const operation of [
     () => createViaStore(store, { id: nextId() }),
     () => store.update(made.record.id, (record) => record),
-    () => store.cancel(made.record.id, { actor: 'test' }),
+    () => store.requestCancel(made.record.id, { actor: 'test' }),
   ]) {
     await assert.rejects(operation, (err) => err.message === 'store is closed');
   }
@@ -1214,7 +1224,7 @@ test('store: a corrupt events file never changes status and restarts its sequenc
   const eventPath = path.join(jobDir(dataRoot, id), 'events.jsonl');
   await writeFile(eventPath, 'this is not json\n');
 
-  const cancelled = await store.cancel(id, { actor: 'test' });
+  const cancelled = await store.requestCancel(id, { actor: 'test' });
   assert.equal(cancelled.status, 'cancelled');
   assert.equal((await store.get(id)).status, 'cancelled');
 
@@ -1230,7 +1240,7 @@ test('store: summary is a frozen count of the index plus scan counters', async (
   const { store } = await openStore(t, { now });
   const first = await createViaStore(store, { id: nextId(), sha256: '1'.repeat(64) });
   await createViaStore(store, { id: nextId(), sha256: '2'.repeat(64) });
-  await store.cancel(first.record.id, { actor: 'test' });
+  await store.requestCancel(first.record.id, { actor: 'test' });
 
   const summary = store.summary();
   assert.deepEqual(summary, {
@@ -1511,4 +1521,202 @@ test('store: every lifecycle primitive rejects after close', async (t) => {
   for (const operation of operations) {
     await assert.rejects(operation, (err) => err.message === 'store is closed');
   }
+});
+
+
+// ---------------------------------------------------------------------------
+// retry, running cancel and retention (M1-WI4)
+// ---------------------------------------------------------------------------
+
+test('store: retry requeues failed/cancelled, refreshes expiresAt, clears progress and caps attempts', async (t) => {
+  const now = clock(AT);
+  const nextId = idGenerator();
+  const { store } = await openStore(t, { now });
+
+  const queued = await createViaStore(store, { id: nextId() });
+  await store.claimNext({ at: AT + 1000, totalStages: 8 });
+  await store.updateProgress(queued.record.id, { stage: 'S1-classify', stageIndex: 2, totalStages: 8 }, { at: AT + 2000 });
+  const failed = await store.finish(queued.record.id, {
+    status: 'failed',
+    at: AT + 3000,
+    exitCode: 3,
+    error: { reason: 'pipeline-failed', message: 'boom', exitCode: 3 },
+  });
+  assert.notEqual(failed.progress, null);
+
+  const expiresAt = new Date(AT + 100000).toISOString();
+  const retried = await store.retry(failed.id, { at: AT + 4000, expiresAt });
+  assert.equal(retried.status, 'queued');
+  assert.equal(retried.attempts, failed.attempts, 'retry keeps attempts');
+  assert.equal(retried.progress, null, 'retry clears the stale stage pointer');
+  assert.equal(retried.startedAt, null);
+  assert.equal(retried.finishedAt, null);
+  assert.equal(retried.exitCode, null);
+  assert.equal(retried.error, null);
+  assert.equal(retried.expiresAt, expiresAt);
+  assert.equal(retried.updatedAt, new Date(AT + 4000).toISOString());
+
+  const events = (await readFile(path.join(jobDir(store.dataRoot, failed.id), 'events.jsonl'), 'utf8'))
+    .split('\n')
+    .filter(Boolean)
+    .map((line) => JSON.parse(line));
+  assert.equal(events.at(-1).type, 'job.retried');
+
+  await assert.rejects(store.retry(retried.id, { at: AT + 5000, expiresAt: new Date(AT + 200000).toISOString() }), IllegalTransitionError);
+
+  // Exhausted attempts are refused with the dedicated error.
+  const claimedAgain = await store.claimNext({ at: AT + 6000, totalStages: 8 });
+  assert.equal(claimedAgain.id, failed.id, 'the retried job is claimable again');
+  const secondFailed = await store.finish(claimedAgain.id, {
+    status: 'failed',
+    at: AT + 7000,
+    exitCode: 3,
+    error: { reason: 'pipeline-failed', message: 'boom', exitCode: 3 },
+  });
+  await store.update(secondFailed.id, (record) => ({ ...record, attempts: record.maxAttempts }));
+  await assert.rejects(
+    store.retry(secondFailed.id, { at: AT + 8000, expiresAt: new Date(AT + 200000).toISOString() }),
+    (error) => {
+      assert.ok(error instanceof RetryExhaustedError);
+      assert.equal(error.code, 'retry-exhausted');
+      assert.deepEqual(error.details, { id: secondFailed.id, attempts: 3, maxAttempts: 3 });
+      return true;
+    },
+  );
+
+  // The expiresAt must be an ISO timestamp strictly later than `at`.
+  for (const bad of [undefined, 'not-a-date', new Date(AT + 8000).toISOString(), new Date(AT + 7000).toISOString()]) {
+    await assert.rejects(
+      store.retry(failed.id, { at: AT + 8000, expiresAt: bad }),
+      TypeError,
+      String(bad),
+    );
+  }
+});
+
+test('store: expire is TTL-bounded, deletes artifacts then tombstones, and is idempotent', async (t) => {
+  const now = clock(AT);
+  const nextId = idGenerator();
+  const { store, dataRoot } = await openStore(t, { now });
+
+  const made = await createViaStore(store, { id: nextId() });
+  await store.claimNext({ at: AT + 1000, totalStages: 8 });
+  const succeeded = await store.finish(made.record.id, {
+    status: 'succeeded',
+    at: AT + 2000,
+    exitCode: 0,
+    result: structuredClone(RESULT),
+  });
+  const jobDirPath = jobDir(dataRoot, succeeded.id);
+  await mkdir(path.join(jobDirPath, 'work', 'manual'), { recursive: true });
+  await writeFile(path.join(jobDirPath, 'work', 'manual', 'a.md'), 'x');
+  await writeFile(path.join(jobDirPath, 'result.zip'), 'zip');
+  await writeFile(path.join(jobDirPath, 'result-manifest.json'), '{}');
+  await writeFile(path.join(jobDirPath, 'worker.log'), 'log');
+
+  const expiresMs = Date.parse(succeeded.expiresAt);
+  await assert.rejects(store.expire(succeeded.id, { at: expiresMs - 1 }), IllegalTransitionError);
+
+  const active = await createViaStore(store, { id: nextId(), sha256: 'c'.repeat(64) });
+  await assert.rejects(store.expire(active.record.id, { at: AT + 999999999 }), IllegalTransitionError);
+
+  const outcome = await store.expire(succeeded.id, { at: expiresMs });
+  assert.deepEqual(outcome.failed, []);
+  assert.equal(outcome.record.status, 'expired');
+  assert.equal(outcome.record.result, null);
+  assert.equal(outcome.record.expiredAt, new Date(expiresMs).toISOString());
+  assert.equal(outcome.record.finishedAt, succeeded.finishedAt, 'the tombstone keeps finishedAt');
+  validateJobRecord(outcome.record);
+  assert.deepEqual(await store.get(succeeded.id), outcome.record);
+  for (const artifact of ['result.zip', 'result-manifest.json', 'worker.log', 'work', 'input']) {
+    assert.equal(existsSync(path.join(jobDirPath, artifact)), false, artifact);
+  }
+
+  const again = await store.expire(succeeded.id, { at: expiresMs + 1 });
+  assert.equal(again.record.status, 'expired');
+  assert.deepEqual(again.deleted, []);
+  assert.deepEqual(again.failed, []);
+
+  await assert.rejects(store.expire('job_20261221135500_eeeeeeee', { at: AT }), JobNotFoundError);
+  await assert.rejects(store.expire('bad-id', { at: AT }), InvalidJobIdError);
+});
+
+test('store: a deletion failure leaves the record retryable', async (t) => {
+  const now = clock(AT);
+  const nextId = idGenerator();
+  const { store, dataRoot } = await openStore(t, { now });
+  const made = await createViaStore(store, { id: nextId() });
+  await store.claimNext({ at: AT + 1000, totalStages: 8 });
+  const succeeded = await store.finish(made.record.id, {
+    status: 'succeeded',
+    at: AT + 2000,
+    exitCode: 0,
+    result: structuredClone(RESULT),
+  });
+
+  const workDir = path.join(jobDir(dataRoot, succeeded.id), 'work');
+  await mkdir(path.join(workDir, 'manual'), { recursive: true });
+  await writeFile(path.join(workDir, 'manual', 'a.md'), 'x');
+  await chmod(workDir, 0o500);
+  t.after(() => chmod(workDir, 0o700).catch(() => {}));
+
+  const expiresMs = Date.parse(succeeded.expiresAt);
+  const failed = await store.expire(succeeded.id, { at: expiresMs });
+  assert.ok(failed.failed.some((entry) => entry.path === workDir), JSON.stringify(failed.failed));
+  assert.equal(failed.record.status, 'succeeded', 'the record is unchanged when an artifact survives');
+  assert.equal((await store.get(succeeded.id)).status, 'succeeded');
+
+  await chmod(workDir, 0o700);
+  const retried = await store.expire(succeeded.id, { at: expiresMs + 1 });
+  assert.equal(retried.record.status, 'expired');
+  assert.deepEqual(retried.failed, []);
+});
+
+test('store: purgeExpired orders by expiresAt then id, honors the limit and skips retried jobs', async (t) => {
+  const root = await tempRoot(t);
+  const failed = failedRecord();
+  failed.id = 'job_20261221135500_00000001';
+  failed.expiresAt = new Date(AT + 1000).toISOString();
+  const succeeded = succeededRecord();
+  succeeded.id = 'job_20261221135500_00000002';
+  succeeded.expiresAt = new Date(AT + 3000).toISOString();
+  const cancelled = cancelledRecord();
+  cancelled.id = 'job_20261221135500_00000003';
+  cancelled.expiresAt = new Date(AT + 2000).toISOString();
+  for (const record of [failed, succeeded, cancelled]) await seedJob(root, record);
+
+  const { store } = await openStore(t, { dataRoot: root, now: clock(AT) });
+  // The failed job is retried before the sweep, so it is queued and ineligible.
+  await store.retry(failed.id, { at: AT + 500, expiresAt: new Date(AT + 999999).toISOString() });
+
+  const outcome = await store.purgeExpired({ at: AT + 4000, limit: 2 });
+  assert.deepEqual(outcome.purged, [cancelled.id, succeeded.id], 'oldest expiresAt first, limit 2');
+  assert.deepEqual(outcome.failed, []);
+  assert.equal((await store.get(failed.id)).status, 'queued', 'a retried job is untouched');
+  assert.equal((await store.get(cancelled.id)).status, 'expired');
+  assert.equal((await store.get(succeeded.id)).status, 'expired');
+
+  const rest = await store.purgeExpired({ at: AT + 4000, limit: 10 });
+  assert.deepEqual(rest.purged, []);
+  await assert.rejects(store.purgeExpired({ at: AT, limit: 0 }), TypeError);
+  await assert.rejects(store.purgeExpired({ at: Number.NaN }), TypeError);
+});
+
+
+test('store: purgeExpired reports a tombstone write failure per id instead of rejecting', async (t) => {
+  const root = await tempRoot(t);
+  const record = succeededRecord();
+  record.expiresAt = new Date(AT + 1000).toISOString();
+  await seedJob(root, record);
+
+  const { store } = await openStore(t, { dataRoot: root, now: clock(AT) });
+  // The job directory disappears behind the store's back: artifacts delete as
+  // no-ops, then the tombstone write cannot land.
+  await rm(path.join(root, 'jobs', record.id), { recursive: true, force: true });
+
+  const outcome = await store.purgeExpired({ at: AT + 2000 });
+  assert.deepEqual(outcome.purged, []);
+  assert.equal(outcome.failed.length, 1);
+  assert.equal(outcome.failed[0].id, record.id);
+  assert.equal(outcome.failed[0].reason, 'ENOENT');
 });

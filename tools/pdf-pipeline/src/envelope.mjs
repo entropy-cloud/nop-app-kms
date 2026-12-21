@@ -2,6 +2,11 @@
 // Success: { ok: true, data, requestId }
 // Error:   { ok: false, error: { code, message, details? }, requestId }
 
+import { createReadStream } from 'node:fs';
+import { stat } from 'node:fs/promises';
+
+import { HttpError } from './errors.mjs';
+
 const JSON_TYPE = 'application/json; charset=utf-8';
 
 function writeBody(res, status, body, contentType, requestId, headers = {}) {
@@ -35,6 +40,86 @@ export function sendError(res, error, requestId) {
 
 export function sendText(res, status, text, requestId, contentType = 'text/plain; charset=utf-8') {
   writeBody(res, status, String(text), contentType, requestId);
+}
+
+// Raw binary body (ZIP and friends). HEAD writes the same headers and no body.
+export function sendBinary(
+  res,
+  status,
+  body,
+  { headers = {}, contentType = 'application/octet-stream', method = 'GET', requestId } = {},
+) {
+  const buffer = Buffer.isBuffer(body) ? body : Buffer.from(body);
+  res.writeHead(status, {
+    'content-type': contentType,
+    'content-length': buffer.length,
+    ...(requestId !== undefined ? { 'x-request-id': requestId } : {}),
+    ...headers,
+  });
+  if (method === 'HEAD') {
+    res.end();
+    return;
+  }
+  res.end(buffer);
+}
+
+// Stream one file with its real size. The file is stat'ed before any header is
+// written, so a stat error is still a standard 500 envelope from the router.
+// HEAD ends after the headers and never calls createStream (the no-read seam).
+// A stream error after the headers destroys the response and is logged; it can
+// never become an unhandled rejection.
+export async function sendFile(
+  res,
+  status,
+  filePath,
+  { headers = {}, contentType, method = 'GET', requestId, log, createStream = createReadStream } = {},
+) {
+  let info;
+  try {
+    info = await stat(filePath);
+  } catch {
+    throw new HttpError('internal-error', 'Internal server error', { reason: 'stat-failed' });
+  }
+
+  res.writeHead(status, {
+    ...(contentType ? { 'content-type': contentType } : {}),
+    'content-length': info.size,
+    ...(requestId !== undefined ? { 'x-request-id': requestId } : {}),
+    ...headers,
+  });
+
+  if (method === 'HEAD') {
+    res.end();
+    return;
+  }
+
+  await new Promise((resolve) => {
+    let settled = false;
+    const done = () => {
+      if (settled) return;
+      settled = true;
+      resolve();
+    };
+
+    let stream;
+    try {
+      stream = createStream(filePath);
+    } catch (error) {
+      log?.error?.({ event: 'result.stream-error', path: filePath, message: error.message });
+      res.destroy?.(error);
+      done();
+      return;
+    }
+
+    stream.on('error', (error) => {
+      log?.error?.({ event: 'result.stream-error', path: filePath, message: error.message });
+      res.destroy?.(error);
+      done();
+    });
+    res.on('close', done);
+    res.on('finish', done);
+    stream.pipe(res);
+  });
 }
 
 export function sendNoContent(res, status, requestId) {

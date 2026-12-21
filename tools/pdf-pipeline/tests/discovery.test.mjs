@@ -239,6 +239,23 @@ test('/ links are fetchable paths', async (t) => {
   }
 });
 
+test('health projects the runner worker status and pause state', (t) => {
+  const { config } = makeConfig(t);
+
+  const busy = probeHealth({
+    config,
+    startedAt,
+    now: fixedNow,
+    workerStatus: () => ({ total: 3, busy: 2, paused: true }),
+  });
+  assert.deepEqual(busy.workers, { total: 3, busy: 2 });
+  assert.equal(busy.queue.paused, true);
+
+  const idle = probeHealth({ config, startedAt, now: fixedNow });
+  assert.deepEqual(idle.workers, { total: config.workers.concurrency, busy: 0 });
+  assert.equal(idle.queue.paused, false);
+});
+
 test('a missing ingest CLI is a 503 with the full health object in details', (t) => {
   const { config, root } = makeConfig(t);
   const missingConfig = {

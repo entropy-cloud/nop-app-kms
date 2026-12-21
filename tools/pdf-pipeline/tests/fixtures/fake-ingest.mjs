@@ -5,10 +5,14 @@
 // `--output`, `--target`, `--until`, `--config`, `--resume`; a workdir at
 // `<output>/<pdf-stem>/` with state.yaml; `>>> S<d>-<name>` / `<<< ... done`
 // stage markers; and 0 / 2 / 3 / 1 exit codes. Behavior is driven by env:
-//   FAKE_INGEST_MODE=success|halt|fail|usage-fail|hang|slow|nonsense
+//   FAKE_INGEST_MODE=success|halt|fail|usage-fail|hang|hold|slow|nonsense
 //   FAKE_INGEST_STAGES=<comma separated full stage names>
 //   FAKE_INGEST_SLEEP_MS=<ms between markers in slow mode>
-//   FAKE_INGEST_IGNORE_TERM=1  (SIGTERM writes the marker but does not exit)
+//   FAKE_INGEST_IGNORE_TERM=1  (SIGTERM writes the marker but does not exit; not
+//                              honored by hold mode, which stays TERM-responsive)
+//   FAKE_INGEST_MARKER_DIR=<dir>  (writes <token>-start.json / <token>-end.json
+//                              carrying pid, timestamps, target and mode so
+//                              concurrency, overlap and wake are observable)
 
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { mkdir, writeFile } from 'node:fs/promises';
@@ -32,11 +36,29 @@ const stages = (process.env.FAKE_INGEST_STAGES ?? 'S0-structure-source,S1-classi
   .filter(Boolean);
 const sleepMs = Number(process.env.FAKE_INGEST_SLEEP_MS ?? 0);
 const ignoreTerm = process.env.FAKE_INGEST_IGNORE_TERM === '1';
+const markerDir = process.env.FAKE_INGEST_MARKER_DIR ?? null;
 
 const stem = path.basename(args.input ?? 'upload.pdf').replace(/\.pdf$/i, '');
 const workdir = path.join(args.output ?? '.', stem);
+const markerToken = `${process.pid}-${Date.now().toString(36)}-${Math.random().toString(16).slice(2, 8)}`;
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+function writeMarker(kind, extra = {}) {
+  if (!markerDir) return;
+  try {
+    mkdirSync(markerDir, { recursive: true });
+    writeFileSync(
+      path.join(markerDir, `${markerToken}-${kind}.json`),
+      JSON.stringify({ pid: process.pid, at: Date.now(), target: args.target ?? stem, mode, ...extra }),
+    );
+  } catch {
+    // Markers are observability only; they never change the fixture's exit.
+  }
+}
+
+writeMarker('start');
+process.on('exit', (code) => writeMarker('end', { code }));
 
 // Same line shape as the real CLI's log(): `[HH:MM:SS analyzed-pipeline] ...`.
 function log(message) {
@@ -77,7 +99,7 @@ async function main() {
     log(`<<< ${stage} done in 0s`);
   }
 
-  if (mode === 'hang') {
+  if (mode === 'hang' || mode === 'hold') {
     setInterval(() => {}, 1000);
     return;
   }
@@ -94,7 +116,9 @@ async function main() {
 process.on('SIGTERM', () => {
   mkdirSync(workdir, { recursive: true });
   writeFileSync(path.join(workdir, 'term-received'), `${Date.now()}\n`);
-  if (!ignoreTerm) process.exit(143);
+  // hold mode is always TERM-responsive; hang honors the ignore flag.
+  if (mode !== 'hold' && ignoreTerm) return;
+  process.exit(143);
 });
 
 main().catch((error) => {

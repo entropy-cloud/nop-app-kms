@@ -13,6 +13,7 @@
     "maxQueueDepth": 1000,
     "maxJobDurationMs": 7200000,
     "retentionMs": 604800000,
+    "retentionSweepMs": 3600000,
     "minFreeBytes": 1073741824,
     "maxAttempts": 3
   },
@@ -33,6 +34,7 @@
   },
   "workers": {
     "concurrency": 1,
+    "idlePollMs": 1000,
     "pollMs": 250,
     "killGraceMs": 5000
   },

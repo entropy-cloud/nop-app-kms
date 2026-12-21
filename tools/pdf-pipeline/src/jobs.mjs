@@ -1,10 +1,12 @@
 // src/jobs.mjs — the job API service over the durable store: option validation,
-// bounded intake, idempotent creation, listing and queued cancellation.
+// bounded intake, idempotent creation, listing, cancellation, retry, queue
+// administration and result delivery.
 //
 // Every `job` value in every response body is toJobResource(record); internal
 // fields (contentKey, idempotencyKeyHash, schemaVersion) never leave the store.
 
-import { unlink } from 'node:fs/promises';
+import { lstat, open, readFile, realpath, stat, unlink } from 'node:fs/promises';
+import path from 'node:path';
 
 import { untilOptions } from './config.mjs';
 import { JOB_STATES } from './contract.mjs';
@@ -16,6 +18,7 @@ import {
   contentKey,
   createJobRecord,
   idempotencyKeyHash,
+  isSafeWorkdirSegment,
   newJobId,
   normalizeTarget,
 } from './job.mjs';
@@ -25,6 +28,7 @@ import {
   InvalidCursorError,
   JobConflictError,
   JobNotFoundError,
+  RetryExhaustedError,
 } from './store.mjs';
 import { receivePdf, sanitizeFilename } from './upload.mjs';
 
@@ -33,6 +37,21 @@ const DEFAULT_FILENAME = 'upload.pdf';
 const DEFAULT_PROFILE = 'default';
 const DEFAULT_LIMIT = 20;
 const MAX_LIMIT = 100;
+const DEFAULT_LOG_TAIL = 200;
+const MAX_LOG_TAIL = 2000;
+const MAX_LOG_READ_BYTES = 256 * 1024;
+const MANIFEST_SCHEMA_VERSION = 1;
+const SHA256_RE = /^[a-f0-9]{64}$/;
+
+const FILE_CONTENT_TYPES = new Map([
+  ['.md', 'text/markdown'],
+  ['.json', 'application/json'],
+  ['.png', 'image/png'],
+  ['.jpg', 'image/jpeg'],
+  ['.jpeg', 'image/jpeg'],
+]);
+
+const TERMINAL_WITH_LOG = new Set(['succeeded', 'failed', 'cancelled']);
 
 function firstValue(value) {
   return Array.isArray(value) ? value[0] : value;
@@ -58,13 +77,93 @@ function pdfStem(filename) {
   return filename.toLowerCase().endsWith('.pdf') ? filename.slice(0, -4) : filename;
 }
 
+function isPlainObject(value) {
+  if (value === null || typeof value !== 'object') return false;
+  const proto = Object.getPrototypeOf(value);
+  return proto === Object.prototype || proto === null;
+}
+
+// A manifest path is relative, POSIX, normalized and inside the workdir.
+function isSafeRelativePath(value) {
+  if (typeof value !== 'string' || value === '') return false;
+  if (value.startsWith('/') || value.includes('\\')) return false;
+  if (/[\u0000-\u001f\u007f]/.test(value)) return false;
+  return value.split('/').every((segment) => segment !== '' && segment !== '.' && segment !== '..');
+}
+
+function validateManifest(manifest, id) {
+  if (!isPlainObject(manifest)) throw new Error('manifest is not an object');
+  if (manifest.schemaVersion !== MANIFEST_SCHEMA_VERSION) {
+    throw new Error(`unsupported manifest schemaVersion: ${JSON.stringify(manifest.schemaVersion)}`);
+  }
+  if (manifest.jobId !== id) throw new Error('manifest jobId does not match the job');
+  if (!Array.isArray(manifest.files)) throw new Error('manifest files must be an array');
+  const seen = new Set();
+  for (const file of manifest.files) {
+    if (!isPlainObject(file)) throw new Error('manifest file entry is not an object');
+    if (!isSafeRelativePath(file.path)) {
+      throw new Error(`unsafe manifest path: ${JSON.stringify(file.path)}`);
+    }
+    if (seen.has(file.path)) throw new Error(`duplicate manifest path: ${file.path}`);
+    seen.add(file.path);
+    if (!Number.isInteger(file.size) || file.size < 0) {
+      throw new Error(`invalid manifest size for ${file.path}`);
+    }
+    if (typeof file.sha256 !== 'string' || !SHA256_RE.test(file.sha256)) {
+      throw new Error(`invalid manifest sha256 for ${file.path}`);
+    }
+  }
+  return manifest;
+}
+
+// Bounded tail: a huge log is read from its last MAX_LOG_READ_BYTES only.
+async function readTailLines(filePath, tail) {
+  let handle;
+  try {
+    handle = await open(filePath, 'r');
+  } catch (error) {
+    if (error.code === 'ENOENT') return '';
+    throw error;
+  }
+  try {
+    const info = await handle.stat();
+    if (info.size === 0) return '';
+    const bytes = Math.min(info.size, MAX_LOG_READ_BYTES);
+    const buffer = Buffer.alloc(bytes);
+    await handle.read(buffer, 0, bytes, info.size - bytes);
+    let text = buffer.toString('utf8');
+    if (info.size > bytes) {
+      const newline = text.indexOf('\n');
+      text = newline >= 0 ? text.slice(newline + 1) : '';
+    }
+    const lines = text.split('\n');
+    if (lines.at(-1) === '') lines.pop();
+    const selected = lines.slice(-tail);
+    return selected.length > 0 ? `${selected.join('\n')}\n` : '';
+  } finally {
+    await handle.close();
+  }
+}
+
 export function toJobResource(record) {
-  const links = { self: `/v1/jobs/${record.id}` };
-  // Link capabilities are gated by registered routes: WI2 has cancel only, and
-  // only a queued job can be cancelled.
-  if (record.status === 'queued') links.cancel = `/v1/jobs/${record.id}`;
+  const id = record.id;
+  const links = { self: `/v1/jobs/${id}` };
+  // Capability-gated: a link appears only when its route exists and applies to
+  // the job's current state.
+  if (record.status === 'queued' || record.status === 'running') links.cancel = `/v1/jobs/${id}`;
+  if (record.status === 'running' || TERMINAL_WITH_LOG.has(record.status)) links.log = `/v1/jobs/${id}/log`;
+  if (record.status === 'succeeded') {
+    links.result = `/v1/jobs/${id}/result`;
+    links.files = `/v1/jobs/${id}/files`;
+  }
+  if (
+    (record.status === 'failed' || record.status === 'cancelled') &&
+    record.attempts < record.maxAttempts
+  ) {
+    links.retry = `/v1/jobs/${id}/retry`;
+  }
   return {
-    id: record.id,
+    id,
     status: record.status,
     createdAt: record.createdAt,
     updatedAt: record.updatedAt,
@@ -84,8 +183,31 @@ export function toJobResource(record) {
   };
 }
 
-export function createJobsService({ store, config, log, now = Date.now }) {
+export function createJobsService({
+  store,
+  config,
+  log,
+  now = Date.now,
+  notify = () => {},
+  runner = null,
+  retention = null,
+}) {
   const clock = typeof now === 'function' ? now : () => now;
+
+  // Intake wakes execution, but a broken listener never turns a durable create
+  // into an error: the record is already committed.
+  function safeNotify(record) {
+    try {
+      const outcome = notify(record);
+      if (outcome && typeof outcome.catch === 'function') {
+        outcome.catch((error) => {
+          log?.warn?.({ event: 'jobs.notify-failed', id: record.id, message: error?.message ?? String(error) });
+        });
+      }
+    } catch (error) {
+      log?.warn?.({ event: 'jobs.notify-failed', id: record.id, message: error?.message ?? String(error) });
+    }
+  }
 
   function translate(error) {
     if (error instanceof HttpError) return error;
@@ -111,6 +233,65 @@ export function createJobsService({ store, config, log, now = Date.now }) {
       });
     }
     return error;
+  }
+
+  function runnerStatus() {
+    if (runner) return runner.status();
+    return {
+      running: false,
+      paused: false,
+      total: config.workers.concurrency,
+      busy: 0,
+      slots: [],
+      currentJobIds: [],
+      claimed: 0,
+      completed: 0,
+      failed: 0,
+    };
+  }
+
+  async function requireJob(id) {
+    assertJobId(id);
+    const record = await store.get(id);
+    if (!record) throw errorFor('not-found', `Job not found: ${id}`, { id });
+    return record;
+  }
+
+  async function requireResult(record) {
+    if (record.status !== 'succeeded' || record.result === null) {
+      throw errorFor('result-unavailable', 'Result is not available', { status: record.status });
+    }
+    return store.jobPaths(record);
+  }
+
+  async function loadManifest(record, paths) {
+    let text;
+    try {
+      text = await readFile(paths.manifestPath, 'utf8');
+    } catch (error) {
+      if (error.code === 'ENOENT') {
+        throw errorFor('result-unavailable', 'Result manifest is not available', {
+          status: record.status,
+        });
+      }
+      log?.error?.({ event: 'jobs.manifest-read-failed', id: record.id, message: error.message });
+      throw errorFor('internal-error', 'Internal server error', { id: record.id });
+    }
+    try {
+      return validateManifest(JSON.parse(text), record.id);
+    } catch (error) {
+      log?.error?.({ event: 'jobs.manifest-corrupt', id: record.id, message: error.message });
+      throw errorFor('internal-error', 'Internal server error', { id: record.id });
+    }
+  }
+
+  function assertManifestFile(manifest, requested) {
+    if (!isSafeRelativePath(requested)) {
+      throw errorFor('path-not-allowed', 'Requested path is not allowed', { path: requested });
+    }
+    const entry = manifest.files.find((file) => file.path === requested);
+    if (!entry) throw errorFor('not-found', `File not found: ${requested}`, { path: requested });
+    return entry;
   }
 
   async function createJob({ req, url, query, requestId }) {
@@ -200,6 +381,7 @@ export function createJobsService({ store, config, log, now = Date.now }) {
           }),
       });
       if (outcome.replayed) await unlink(received.path).catch(() => {});
+      else safeNotify(outcome.record);
       return { job: toJobResource(outcome.record), replayed: outcome.replayed };
     } catch (error) {
       await unlink(received.path).catch(() => {});
@@ -239,23 +421,243 @@ export function createJobsService({ store, config, log, now = Date.now }) {
   async function getJob({ params }) {
     const id = params?.id;
     try {
+      const record = await requireJob(id);
+      return toJobResource(record);
+    } catch (error) {
+      throw translate(error);
+    }
+  }
+
+  async function cancelJob({ params }) {
+    try {
+      const record = await store.requestCancel(params?.id, { actor: 'api', at: clock() });
+      return toJobResource(record);
+    } catch (error) {
+      throw translate(error);
+    }
+  }
+
+  async function retryJob({ params }) {
+    const id = params?.id;
+    try {
+      const at = clock();
+      const expiresAt = new Date(at + config.limits.retentionMs).toISOString();
+      const record = await store.retry(id, { at, expiresAt });
+      // A retried job is claimable again: wake the loop instead of waiting for
+      // the idle poll.
+      safeNotify(record);
+      return toJobResource(record);
+    } catch (error) {
+      if (error instanceof RetryExhaustedError || error instanceof IllegalTransitionError) {
+        const message =
+          error instanceof RetryExhaustedError
+            ? `Job has exhausted its attempts (${error.details.attempts}/${error.details.maxAttempts})`
+            : `Job is not retryable in status ${error.details?.from ?? 'unknown'}`;
+        throw errorFor('job-not-retryable', message, {
+          ...(error.details ?? {}),
+        });
+      }
+      throw translate(error);
+    }
+  }
+
+  // Delivery methods return a descriptor: the pinned signatures carry no
+  // response object, so the route performs the actual sendFile.
+  async function getResult({ params, req }) {
+    try {
+      const record = await requireJob(params?.id);
+      const paths = await requireResult(record);
+      let info;
+      try {
+        info = await stat(paths.resultPath);
+      } catch (error) {
+        if (error.code === 'ENOENT') {
+          throw errorFor('result-unavailable', 'Result is not available', {
+            status: record.status,
+          });
+        }
+        throw error;
+      }
+      if (info.size !== record.result.zip.size) {
+        throw errorFor('result-unavailable', 'Result ZIP does not match the record', {
+          reason: 'size-mismatch',
+        });
+      }
+      return {
+        status: 200,
+        filePath: paths.resultPath,
+        contentType: 'application/zip',
+        method: req?.method === 'HEAD' ? 'HEAD' : 'GET',
+        headers: {
+          'Content-Disposition': `attachment; filename="${record.result.zip.filename}"`,
+          'Content-Length': String(info.size),
+          'X-Content-Sha256': record.result.zip.sha256,
+        },
+      };
+    } catch (error) {
+      throw translate(error);
+    }
+  }
+
+  async function getFiles({ params }) {
+    try {
+      const record = await requireJob(params?.id);
+      const paths = await requireResult(record);
+      const manifest = await loadManifest(record, paths);
+      return {
+        jobId: record.id,
+        files: manifest.files.map((file) => ({
+          path: file.path,
+          size: file.size,
+          sha256: file.sha256,
+        })),
+        total: manifest.files.length,
+        manifest: {
+          createdAt: manifest.createdAt,
+          generator: manifest.generator,
+          zip: structuredClone(record.result.zip),
+        },
+      };
+    } catch (error) {
+      throw translate(error);
+    }
+  }
+
+  async function getFile({ params, req }) {
+    const id = params?.id;
+    const requested = params?.path;
+    try {
+      const record = await requireJob(id);
+      const paths = await requireResult(record);
+      const manifest = await loadManifest(record, paths);
+      const entry = assertManifestFile(manifest, requested);
+
+      if (!isSafeWorkdirSegment(record.result.workdir)) {
+        throw errorFor('internal-error', 'Internal server error', { id });
+      }
+      const workdir = path.resolve(paths.jobDir, 'work', record.result.workdir);
+      const joined = path.resolve(workdir, requested);
+      if (!joined.startsWith(`${workdir}${path.sep}`)) {
+        throw errorFor('path-not-allowed', 'Requested path is not allowed', { path: requested });
+      }
+
+      let linkInfo;
+      try {
+        linkInfo = await lstat(joined);
+      } catch (error) {
+        if (error.code === 'ENOENT') {
+          throw errorFor('not-found', `File not found: ${requested}`, { path: requested });
+        }
+        throw error;
+      }
+      if (linkInfo.isSymbolicLink() || !linkInfo.isFile()) {
+        throw errorFor('path-not-allowed', 'Requested path is not allowed', { path: requested });
+      }
+
+      let realBase;
+      let realTarget;
+      try {
+        realBase = await realpath(workdir);
+        realTarget = await realpath(joined);
+      } catch (error) {
+        if (error.code === 'ENOENT') {
+          throw errorFor('not-found', `File not found: ${requested}`, { path: requested });
+        }
+        throw error;
+      }
+      if (
+        realTarget !== path.resolve(realBase, requested) ||
+        !realTarget.startsWith(`${realBase}${path.sep}`)
+      ) {
+        throw errorFor('path-not-allowed', 'Requested path is not allowed', { path: requested });
+      }
+
+      const info = await stat(joined);
+      if (info.size !== entry.size) {
+        throw errorFor('result-unavailable', 'Result file does not match the manifest', {
+          reason: 'size-mismatch',
+        });
+      }
+
+      return {
+        status: 200,
+        filePath: joined,
+        contentType:
+          FILE_CONTENT_TYPES.get(path.extname(entry.path).toLowerCase()) ??
+          'application/octet-stream',
+        method: req?.method === 'HEAD' ? 'HEAD' : 'GET',
+        headers: {
+          'Content-Length': String(info.size),
+          'X-Content-Sha256': entry.sha256,
+        },
+      };
+    } catch (error) {
+      throw translate(error);
+    }
+  }
+
+  function getQueue() {
+    const status = runnerStatus();
+    return {
+      paused: status.paused,
+      counts: store.summary(),
+      workers: { total: status.total, busy: status.busy },
+      oldestQueuedAt: store.oldestQueuedAt(),
+      activeJobIds: [...status.currentJobIds],
+    };
+  }
+
+  function getWorkers() {
+    const status = runnerStatus();
+    return { total: status.total, busy: status.busy, workers: status.slots.map((slot) => ({ ...slot })) };
+  }
+
+  async function getLog({ params, query }) {
+    const id = params?.id;
+    try {
       assertJobId(id);
       const record = await store.get(id);
       if (!record) throw errorFor('not-found', `Job not found: ${id}`, { id });
-      return toJobResource(record);
+      const rawTail = firstValue(query?.tail);
+      const tail =
+        rawTail === undefined
+          ? DEFAULT_LOG_TAIL
+          : parseStrictInteger(rawTail, { field: 'tail', min: 1, max: MAX_LOG_TAIL });
+      const paths = await store.jobPaths(record);
+      return readTailLines(paths.logPath, tail);
     } catch (error) {
       throw translate(error);
     }
   }
 
-  async function cancelJob({ params, requestId }) {
-    try {
-      const record = await store.cancel(params?.id, { actor: 'api' });
-      return toJobResource(record);
-    } catch (error) {
-      throw translate(error);
-    }
+  function pauseQueue() {
+    return { paused: runner ? runner.pause() : false };
   }
 
-  return { createJob, listJobs, getJob, cancelJob, toJobResource };
+  function resumeQueue() {
+    return { paused: runner ? runner.resume() : false };
+  }
+
+  async function runPurge() {
+    if (!retention) return { purged: [], failed: [] };
+    return retention.sweep();
+  }
+
+  return {
+    createJob,
+    listJobs,
+    getJob,
+    cancelJob,
+    retryJob,
+    getResult,
+    getFiles,
+    getFile,
+    getQueue,
+    getWorkers,
+    getLog,
+    pauseQueue,
+    resumeQueue,
+    runPurge,
+    toJobResource,
+  };
 }

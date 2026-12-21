@@ -43,7 +43,10 @@ function operationResponses(route) {
     const contentTypes = declared.contentTypes?.length
       ? declared.contentTypes
       : ['application/json'];
-    const schema = Number(status) >= 400 ? { $ref: ERROR_ENVELOPE_REF } : { type: 'object' };
+    const schema =
+      Number(status) >= 400
+        ? { $ref: ERROR_ENVELOPE_REF }
+        : (declared.schema ?? { type: 'object' });
     const response = {
       description: declared.description ?? responses[status]?.description ?? 'Response',
       content: Object.fromEntries(contentTypes.map((type) => [type, { schema }])),

@@ -1,12 +1,14 @@
 # pdf-pipeline
 
 Zero-dependency REST service that exposes the ingest pipeline as an asynchronous PDF
-processing service on one LAN host. This slice delivers the service skeleton, durable
-job intake (configuration loading, the discovery surface, a single-writer job store,
-bounded PDF upload, idempotent job creation, listing, reading and queued cancellation)
-and the worker-level execution path: claiming a job, running the ingest CLI as a child,
-tracking stage progress, enforcing timeout and cancel escalation, classifying the exit
-and packaging a successful workdir into a deterministic ZIP with a manifest.
+processing service on one LAN host. It owns the durable job intake (configuration
+loading, the discovery surface, a single-writer job store, bounded PDF upload,
+idempotent job creation, listing, reading, cancellation and retry), the runner that
+executes jobs in a bounded worker pool, the worker that runs the ingest CLI as a child
+(stage progress, timeout, cancel escalation, exit classification), the packager that
+turns a successful workdir into a deterministic ZIP plus manifest, and the delivery
+surface (ZIP download, manifest, one path-confined file, queue/worker views, log tail,
+pause/resume and retention purge).
 
 ## Quick start
 
@@ -48,20 +50,57 @@ curl 'http://127.0.0.1:8130/v1/jobs?cursor=<nextCursor>'
 # read one job
 curl http://127.0.0.1:8130/v1/jobs/<jobId>
 
-# cancel a queued job
+# cancel a queued job, or request cancellation of a running one
 curl -X DELETE http://127.0.0.1:8130/v1/jobs/<jobId>
+
+# retry a failed/cancelled job while attempts remain
+curl -X POST http://127.0.0.1:8130/v1/jobs/<jobId>/retry
+
+# wait by polling the job resource (long-poll `wait` is a later work item)
+curl http://127.0.0.1:8130/v1/jobs/<jobId>
+
+# download the finished result
+curl -OJ http://127.0.0.1:8130/v1/jobs/<jobId>/result
+curl http://127.0.0.1:8130/v1/jobs/<jobId>/files
+curl http://127.0.0.1:8130/v1/jobs/<jobId>/files/<path/inside/workdir>
+
+# worker log tail and queue administration
+curl 'http://127.0.0.1:8130/v1/jobs/<jobId>/log?tail=50'
+curl http://127.0.0.1:8130/v1/queue
+curl http://127.0.0.1:8130/v1/workers
+curl -X POST http://127.0.0.1:8130/v1/queue/pause
+curl -X POST http://127.0.0.1:8130/v1/queue/resume
+curl -X POST http://127.0.0.1:8130/v1/admin/purge
 ```
 
 `POST /v1/jobs` returns `202` with `Location: /v1/jobs/<jobId>` for a new job, or
 `200` with `Idempotent-Replayed: true` when an idempotency key or identical content
-replays an existing job. Long-poll `wait`, worker logs, result files and ZIP download
-are later work items and are not served by this package yet.
+replays an existing job.
 
-## Worker execution and packaging
+## Download flow
 
-The execution path is library-level for now; the runner and the HTTP delivery routes
-are the next work item:
+1. Upload a PDF (`POST /v1/jobs`) and keep the returned job id.
+2. Poll `GET /v1/jobs/<id>` (or list with `?status=`) until `succeeded`.
+   `GET /v1/jobs/<id>/log` shows what the worker is doing.
+3. `GET /v1/jobs/<id>/result` returns the deterministic ZIP
+   (`application/zip`, `Content-Disposition: attachment`, `X-Content-Sha256`).
+   `HEAD` returns the same headers without reading the file.
+4. `GET /v1/jobs/<id>/files` returns the manifest projection; fetch one archived
+   file with `GET /v1/jobs/<id>/files/<path>` (nested paths are allowed, path
+   traversal and symlinks are refused).
 
+`GET /v1/queue` is the queue view and `GET /v1/workers` the slot view. A paused queue
+keeps new jobs queued while running jobs continue. `POST /v1/admin/purge` runs one
+retention sweep: expired terminal jobs lose their artifacts and keep an `expired`
+tombstone.
+
+## Runner, worker and packaging
+
+- `createRunner({ store, config, log, now, worker })` runs the loop over
+  `workers.concurrency` slots. It recovers `running` records to `failed`
+  `worker-lost` at startup, claims only into a free slot, refills a freed slot
+  immediately, pauses/resumes claiming, and `stop()` aborts every run and waits for
+  every child. `workers.idlePollMs` bounds the idle wait.
 - `JobStore.claimNext({ at, totalStages })` is the only claim. It picks the highest
   priority, then oldest, then lowest id among queued records, sets `running`,
   increments `attempts` and writes the initial progress pointer.
@@ -75,8 +114,17 @@ are the next work item:
   workdir plus `_pipeline/manifest.json`, and `result-manifest.json` mirrors the
   manifest. A packaging failure is `packaging-failed`, never a success.
 
-`tests/fixtures/fake-ingest.mjs` is the scripted ingest CLI used by the worker tests;
-no MinerU or model endpoint is needed.
+`tests/fixtures/fake-ingest.mjs` is the scripted ingest CLI used by the worker and
+runner tests (stage markers, exit codes, `hold` mode and pid/timestamp markers); no
+MinerU or model endpoint is needed.
+
+## Retention
+
+Terminal jobs expire after `limits.retentionMs`. The sweep (`limits.retentionSweepMs`,
+one at startup and one per `POST /v1/admin/purge`) deletes the result ZIP, manifest,
+worker log, workdir and input, then writes an `expired` tombstone: the record keeps
+its `finishedAt` and error, loses its result and is excluded from replay. Active jobs
+are never touched, and a failed deletion leaves the record for the next sweep.
 
 The service owns one data root (default `pipeline-data/`): `server.lock` allows a
 single writer, `jobs/<jobId>/job.json` is the durable record, and `tmp/` holds
@@ -96,7 +144,9 @@ Precedence, lowest to highest:
    `--log-level`, `--log-dir`)
 
 Relative config and data paths resolve against the repository root. Invalid
-configuration fails fast with `invalid-config` and a dotted field.
+configuration fails fast with `invalid-config` and a dotted field. `workers.idlePollMs`
+(default 1000) is the runner's idle wait; `limits.retentionSweepMs` (default 3600000)
+is the retention sweep interval.
 
 ```bash
 node tools/pdf-pipeline/server.mjs check-config

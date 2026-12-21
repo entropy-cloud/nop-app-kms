@@ -11,18 +11,24 @@ function escapeRegExp(text) {
   return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
-function compilePath(pattern) {
+function compilePath(pattern, { catchAll = false } = {}) {
   const names = [];
-  const parts = String(pattern)
-    .split('/')
-    .map((segment) => {
-      const param = /^\{([^{}]+)\}$/.exec(segment);
-      if (param) {
-        names.push(param[1]);
-        return '([^/]+)';
-      }
-      return escapeRegExp(segment);
-    });
+  const segments = String(pattern).split('/');
+  if (catchAll) {
+    const last = segments.at(-1);
+    if (!/^\{[^{}]+\}$/.test(last)) {
+      throw new TypeError(`a catch-all route must end with a parameter: ${pattern}`);
+    }
+  }
+  const parts = segments.map((segment, index) => {
+    const param = /^\{([^{}]+)\}$/.exec(segment);
+    if (param) {
+      names.push(param[1]);
+      // Only the final segment of a catch-all route spans slashes.
+      return catchAll && index === segments.length - 1 ? '(.+)' : '([^/]+)';
+    }
+    return escapeRegExp(segment);
+  });
   return { regex: new RegExp(`^${parts.join('/')}$`), names };
 }
 
@@ -50,7 +56,7 @@ export function compileRoutes(routes) {
     const key = `${method} ${route.path}`;
     if (seen.has(key)) throw new Error(`duplicate route: ${key}`);
     seen.add(key);
-    return { ...route, method, ...compilePath(route.path) };
+    return { ...route, method, ...compilePath(route.path, { catchAll: route.catchAll === true }) };
   });
   return {
     routes: compiled,

@@ -21,6 +21,7 @@ import { resolveRepoPath } from './config.mjs';
 import {
   ACTIVE_STATUSES,
   JOB_ID_RE,
+  TERMINAL_STATUSES,
   assertJobId,
   IllegalTransitionError,
   InvalidJobIdError,
@@ -67,6 +68,15 @@ export class InvalidCursorError extends Error {
     this.name = 'InvalidCursorError';
     this.code = 'invalid-cursor';
     this.details = { field: 'cursor' };
+  }
+}
+
+export class RetryExhaustedError extends Error {
+  constructor(id, attempts, maxAttempts) {
+    super(`Job ${id} has exhausted its attempts (${attempts}/${maxAttempts})`);
+    this.name = 'RetryExhaustedError';
+    this.code = 'retry-exhausted';
+    this.details = { id, attempts, maxAttempts };
   }
 }
 
@@ -313,6 +323,71 @@ export const JobStore = Object.freeze({
       return counts;
     }
 
+    // Delete-then-tombstone, shared by expire() and purgeExpired(). Assumes the
+    // mutex is already held (so purgeExpired can never deadlock on itself).
+    //
+    // Artifacts are deleted first: if a deletion fails the record stays a
+    // terminal record whose result routes answer 409, and the next sweep
+    // retries the idempotent deletes. A crash between the deletes and the
+    // tombstone has the same outcome. The tombstone is built by hand (the
+    // expired transition accepts no fields), validated, and written atomically.
+    async function expireLocked(record, { at }) {
+      if (record.status === 'expired') {
+        return { record: clone(record), deleted: [], failed: [] };
+      }
+      if (!TERMINAL_STATUSES.includes(record.status)) {
+        throw new IllegalTransitionError(record.status, 'expired');
+      }
+      if (!(Date.parse(record.expiresAt) <= at)) {
+        throw new IllegalTransitionError(record.status, 'expired');
+      }
+
+      const jobDir = jobDirOf(record.id);
+      const artifacts = [
+        path.join(jobDir, 'result.zip'),
+        path.join(jobDir, 'result-manifest.json'),
+        path.join(jobDir, 'worker.log'),
+        path.join(jobDir, 'work'),
+        path.join(jobDir, 'input'),
+      ];
+      const deleted = [];
+      const failed = [];
+      for (const artifact of artifacts) {
+        try {
+          await rm(artifact, { recursive: true, force: true });
+          deleted.push(artifact);
+        } catch (error) {
+          failed.push({ path: artifact, reason: error.code ?? error.message });
+        }
+      }
+
+      if (failed.length > 0) {
+        return { record: clone(record), deleted, failed };
+      }
+
+      const stamp = new Date(at).toISOString();
+      const tombstone = {
+        ...clone(record),
+        status: 'expired',
+        expiredAt: stamp,
+        // Artifacts are gone: the outcome pointers must not survive them.
+        result: null,
+        updatedAt: stamp,
+      };
+      validateJobRecord(tombstone);
+      await writeRecordAtomic(jobDir, tombstone);
+      index.set(record.id, clone(tombstone));
+      await appendEventBestEffort({
+        jobDir,
+        jobId: record.id,
+        type: 'job.expired',
+        data: {},
+        at,
+        log,
+      });
+      return { record: clone(tombstone), deleted, failed };
+    }
+
     const store = {
       dataRoot: root,
       tmpDir,
@@ -461,34 +536,170 @@ export const JobStore = Object.freeze({
         });
       },
 
-      async cancel(id, { actor } = {}) {
+      // One cancellation authority: a queued job is cancelled here, a running
+      // job only gets the durable flag the worker polls (it writes the terminal
+      // cancelled record when the child is gone).
+      async requestCancel(id, { actor, at = clock() } = {}) {
         assertJobId(id);
-        if (typeof actor !== 'string' || actor === '') throw new TypeError('cancel requires an actor');
-        const at = clock();
+        if (typeof actor !== 'string' || actor === '') throw new TypeError('requestCancel requires an actor');
+        if (!Number.isFinite(at)) throw new TypeError('requestCancel requires a numeric `at` (milliseconds)');
         return withMutex(async () => {
           assertOpen();
           const current = index.get(id);
           if (!current) throw new JobNotFoundError(id);
-          // WI2 cancels queued jobs only; running-job cancellation needs the worker.
-          if (current.status !== 'queued') throw new IllegalTransitionError(current.status, 'cancelled');
-          const next = withStatus(
-            current,
-            'cancelled',
-            { error: { reason: 'cancelled', message: 'Job cancelled', exitCode: null, details: { actor } } },
-            { at },
-          );
 
+          if (current.status === 'queued') {
+            const next = withStatus(
+              current,
+              'cancelled',
+              { error: { reason: 'cancelled', message: 'Job cancelled', exitCode: null, details: { actor } } },
+              { at },
+            );
+            await writeRecordAtomic(jobDirOf(id), next);
+            index.set(id, clone(next));
+            await appendEventBestEffort({
+              jobDir: jobDirOf(id),
+              jobId: id,
+              type: 'job.cancelled',
+              data: { actor },
+              at,
+              log,
+            });
+            return clone(next);
+          }
+
+          if (current.status === 'running') {
+            const next = clone(current);
+            next.cancelRequested = true;
+            next.updatedAt = new Date(at).toISOString();
+            validateJobRecord(next);
+            await writeRecordAtomic(jobDirOf(id), next);
+            index.set(id, clone(next));
+            await appendEventBestEffort({
+              jobDir: jobDirOf(id),
+              jobId: id,
+              type: 'job.cancel-requested',
+              data: { actor },
+              at,
+              log,
+            });
+            return clone(next);
+          }
+
+          throw new IllegalTransitionError(current.status, 'cancelled');
+        });
+      },
+
+      // Requeue a failed/cancelled job. The caller owns the new expiresAt (the
+      // store is opened without config); attempts are kept so the retry cap is
+      // enforced here.
+      async retry(id, { at = clock(), expiresAt } = {}) {
+        assertJobId(id);
+        if (!Number.isFinite(at)) throw new TypeError('retry requires a numeric `at` (milliseconds)');
+        const expiryMs = Date.parse(expiresAt);
+        if (typeof expiresAt !== 'string' || !Number.isFinite(expiryMs) || expiryMs <= at) {
+          throw new TypeError('retry requires an ISO expiresAt later than at');
+        }
+        return withMutex(async () => {
+          assertOpen();
+          const current = index.get(id);
+          if (!current) throw new JobNotFoundError(id);
+          if (current.status !== 'failed' && current.status !== 'cancelled') {
+            throw new IllegalTransitionError(current.status, 'queued');
+          }
+          if (current.attempts >= current.maxAttempts) {
+            throw new RetryExhaustedError(id, current.attempts, current.maxAttempts);
+          }
+          const next = withStatus(current, 'queued', { expiresAt }, { at });
           await writeRecordAtomic(jobDirOf(id), next);
           index.set(id, clone(next));
           await appendEventBestEffort({
             jobDir: jobDirOf(id),
             jobId: id,
-            type: 'job.cancelled',
-            data: { actor },
+            type: 'job.retried',
+            data: { attempts: next.attempts, maxAttempts: next.maxAttempts },
             at,
             log,
           });
           return clone(next);
+        });
+      },
+
+      oldestQueuedAt() {
+        let oldest = null;
+        for (const record of index.values()) {
+          if (record.status !== 'queued') continue;
+          if (oldest === null || record.createdAt < oldest) oldest = record.createdAt;
+        }
+        return oldest;
+      },
+
+      // Public retention primitive: one record, one mutex acquisition.
+      async expire(id, { at = clock() } = {}) {
+        assertJobId(id);
+        if (!Number.isFinite(at)) throw new TypeError('expire requires a numeric `at` (milliseconds)');
+        return withMutex(async () => {
+          assertOpen();
+          const current = index.get(id);
+          if (!current) throw new JobNotFoundError(id);
+          return expireLocked(current, { at });
+        });
+      },
+
+      // One retention sweep: eligible terminal records ordered by expiresAt then
+      // id, at most `limit` attempts. Never touches queued/running records.
+      async purgeExpired({ at = clock(), limit = 100 } = {}) {
+        if (!Number.isFinite(at)) throw new TypeError('purgeExpired requires a numeric `at` (milliseconds)');
+        if (!Number.isInteger(limit) || limit < 1) {
+          throw new TypeError(`purgeExpired requires a positive integer limit, got ${JSON.stringify(limit)}`);
+        }
+        return withMutex(async () => {
+          assertOpen();
+          const eligible = [...index.values()]
+            .filter(
+              (record) =>
+                TERMINAL_STATUSES.includes(record.status) &&
+                record.status !== 'expired' &&
+                Date.parse(record.expiresAt) <= at,
+            )
+            .sort(
+              (a, b) =>
+                Date.parse(a.expiresAt) - Date.parse(b.expiresAt) ||
+                (a.id < b.id ? -1 : a.id > b.id ? 1 : 0),
+            );
+
+          const purged = [];
+          const failed = [];
+          for (const candidate of eligible.slice(0, limit)) {
+            // Re-check: a retry may have moved the record back to queued.
+            const current = index.get(candidate.id);
+            if (
+              !current ||
+              current.status === 'expired' ||
+              !TERMINAL_STATUSES.includes(current.status) ||
+              !(Date.parse(current.expiresAt) <= at)
+            ) {
+              continue;
+            }
+            let outcome;
+            try {
+              outcome = await expireLocked(current, { at });
+            } catch (error) {
+              // A tombstone write failure (for example a job directory removed
+              // behind the store's back) is per-id evidence, not a dead sweep.
+              failed.push({ id: current.id, reason: error.code ?? error.message });
+              continue;
+            }
+            if (outcome.failed.length > 0) {
+              failed.push({
+                id: current.id,
+                reason: outcome.failed.map((entry) => `${entry.path}: ${entry.reason}`).join('; '),
+              });
+            } else {
+              purged.push(current.id);
+            }
+          }
+          return { purged, failed };
         });
       },
 

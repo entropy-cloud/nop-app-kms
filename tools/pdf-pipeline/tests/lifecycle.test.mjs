@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { readFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -262,6 +263,56 @@ test('close drains an in-flight request before resolving', async (t) => {
   assert.equal(status, 200);
   assert.deepEqual(body.data, { drained: true });
   await closing;
+});
+
+test('serve runs an uploaded job to success, writes worker.log and stops cleanly', { timeout: 30000 }, async (t) => {
+  const f = fixture(t);
+  // The scripted ingest CLI: no MinerU or model endpoint is needed.
+  const fakeCli = path.join(PACKAGE_ROOT, 'tests', 'fixtures', 'fake-ingest.mjs');
+  const proc = spawnServe([
+    '--port',
+    '0',
+    '--data-root',
+    f.dataRoot,
+    '--ingest-cli',
+    fakeCli,
+    '--config',
+    f.configFile,
+  ]);
+  t.after(() => {
+    if (proc.child.exitCode === null) proc.child.kill('SIGKILL');
+  });
+
+  const info = await proc.started;
+  const base = `http://127.0.0.1:${info.port}`;
+  const pdf = Buffer.from(
+    '%PDF-1.4\n1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\ntrailer\n<< /Root 1 0 R >>\n%%EOF\n',
+    'latin1',
+  );
+  const created = await fetch(`${base}/v1/jobs`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/pdf', 'x-filename': 'lifecycle.pdf' },
+    body: pdf,
+  });
+  assert.equal(created.status, 202);
+  const job = (await created.json()).data.job;
+
+  const deadline = Date.now() + 20000;
+  let current = job;
+  while (!['succeeded', 'failed', 'cancelled'].includes(current.status) && Date.now() < deadline) {
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    current = (await (await fetch(`${base}/v1/jobs/${job.id}`)).json()).data.job;
+  }
+  assert.equal(current.status, 'succeeded', JSON.stringify(current.error));
+
+  const logPath = path.join(f.dataRoot, 'jobs', job.id, 'worker.log');
+  assert.ok(existsSync(logPath), 'the worker log exists');
+  assert.match(await readFile(logPath, 'utf8'), />>> S0-structure-source/);
+
+  proc.child.kill('SIGTERM');
+  const { code } = await proc.exited;
+  assert.equal(code, 0);
+  assert.equal(existsSync(path.join(f.dataRoot, 'server.lock')), false);
 });
 
 test('a second server on the same data root exits 2 without starting', async (t) => {

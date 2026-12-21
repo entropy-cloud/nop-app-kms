@@ -3,19 +3,37 @@
 // projections.
 
 import { buildCapabilities } from './capabilities.mjs';
-import { sendError, sendJson } from './envelope.mjs';
+import { sendError, sendFile, sendJson, sendText } from './envelope.mjs';
 import { errorFor } from './errors.mjs';
 import { buildOpenApi } from './openapi.mjs';
 import { SERVICE_DESCRIPTION, SERVICE_NAME, VERSION } from './version.mjs';
 
 const jsonResponse = (description) => ({ description, contentTypes: ['application/json'] });
+const textResponse = (description) => ({
+  description,
+  contentTypes: ['text/plain'],
+  schema: { type: 'string' },
+});
+const binaryResponse = (description, contentTypes, schema = { type: 'string', format: 'binary' }) => ({
+  description,
+  contentTypes,
+  schema,
+});
 
 const locationHeader = {
   description: 'Canonical path of the job resource',
   schema: { type: 'string' },
 };
 
-export function buildRoutes({ config, health, jobs, now = Date.now }) {
+const RESULT_FILE_CONTENT_TYPES = [
+  'text/markdown',
+  'application/json',
+  'image/png',
+  'image/jpeg',
+  'application/octet-stream',
+];
+
+export function buildRoutes({ config, health, jobs, now = Date.now, log = null }) {
   // `health` is a function/closure, not a snapshot: the ingest CLI can disappear
   // after start and the next /health must observe that.
   const probeHealth = typeof health === 'function' ? health : () => health;
@@ -102,8 +120,6 @@ export function buildRoutes({ config, health, jobs, now = Date.now }) {
     },
   });
 
-  // The four job routes are always registered in WI2; capabilities and OpenAPI
-  // project them from this same array.
   routes.push({
     method: 'POST',
     path: '/v1/jobs',
@@ -199,20 +215,222 @@ export function buildRoutes({ config, health, jobs, now = Date.now }) {
     method: 'DELETE',
     path: '/v1/jobs/{id}',
     operationId: 'cancelJob',
-    summary: 'Cancel a queued job',
+    summary: 'Cancel a queued job or request cancellation of a running job',
     scope: 'jobs:write',
     tags: ['jobs'],
     requestContentTypes: [],
     query: [],
     headers: [],
     responses: {
-      202: jsonResponse('The cancelled job'),
+      202: jsonResponse('The cancelled or cancel-requested job'),
       400: jsonResponse('Invalid job id'),
       404: jsonResponse('Job not found'),
-      409: jsonResponse('Job is not queued'),
+      409: jsonResponse('Job is not active'),
     },
     handler: async ({ res, params, requestId }) => {
       sendJson(res, 202, { job: await jobs.cancelJob({ params, requestId }) }, requestId);
+    },
+  });
+
+  routes.push({
+    method: 'POST',
+    path: '/v1/jobs/{id}/retry',
+    operationId: 'retryJob',
+    summary: 'Requeue a failed or cancelled job',
+    scope: 'jobs:write',
+    tags: ['jobs'],
+    requestContentTypes: [],
+    query: [],
+    headers: [],
+    responses: {
+      202: jsonResponse('The requeued job'),
+      400: jsonResponse('Invalid job id'),
+      404: jsonResponse('Job not found'),
+      409: jsonResponse('Job is not retryable'),
+    },
+    handler: async ({ res, params, requestId }) => {
+      sendJson(res, 202, { job: await jobs.retryJob({ params }) }, requestId);
+    },
+  });
+
+  routes.push({
+    method: 'GET',
+    path: '/v1/jobs/{id}/log',
+    operationId: 'getJobLog',
+    summary: 'Worker log tail (plain text)',
+    scope: 'jobs:read',
+    tags: ['jobs'],
+    requestContentTypes: [],
+    query: ['tail'],
+    headers: [],
+    paramDocs: {
+      tail: 'Number of trailing lines 1..2000; defaults to 200.',
+    },
+    responses: {
+      200: textResponse('Worker log tail; empty when the worker has not written yet'),
+      400: jsonResponse('Invalid job id or tail'),
+      404: jsonResponse('Job not found'),
+    },
+    handler: async ({ res, params, query, requestId }) => {
+      sendText(res, 200, await jobs.getLog({ params, query }), requestId);
+    },
+  });
+
+  routes.push({
+    method: 'GET',
+    path: '/v1/jobs/{id}/result',
+    operationId: 'getJobResult',
+    summary: 'ZIP download of the finished workdir',
+    scope: 'jobs:read',
+    tags: ['jobs'],
+    requestContentTypes: [],
+    query: [],
+    headers: [],
+    responses: {
+      200: binaryResponse('The packaged workdir ZIP', ['application/zip']),
+      400: jsonResponse('Invalid job id'),
+      404: jsonResponse('Job not found'),
+      409: jsonResponse('Job has no available result'),
+    },
+    handler: async ({ req, res, params, requestId }) => {
+      const delivery = await jobs.getResult({ params, req });
+      await sendFile(res, delivery.status, delivery.filePath, {
+        contentType: delivery.contentType,
+        headers: delivery.headers,
+        method: delivery.method,
+        requestId,
+        log: log ?? undefined,
+      });
+    },
+  });
+
+  routes.push({
+    method: 'GET',
+    path: '/v1/jobs/{id}/files',
+    operationId: 'getJobFiles',
+    summary: 'Result file manifest',
+    scope: 'jobs:read',
+    tags: ['jobs'],
+    requestContentTypes: [],
+    query: [],
+    headers: [],
+    responses: {
+      200: jsonResponse('The result manifest projected for clients'),
+      400: jsonResponse('Invalid job id'),
+      404: jsonResponse('Job not found'),
+      409: jsonResponse('Job has no available result'),
+    },
+    handler: async ({ res, params, requestId }) => {
+      sendJson(res, 200, await jobs.getFiles({ params }), requestId);
+    },
+  });
+
+  routes.push({
+    method: 'GET',
+    path: '/v1/jobs/{id}/files/{path}',
+    catchAll: true,
+    operationId: 'getJobFile',
+    summary: 'One result file, path-confined',
+    scope: 'jobs:read',
+    tags: ['jobs'],
+    requestContentTypes: [],
+    query: [],
+    headers: [],
+    responses: {
+      200: binaryResponse('The requested result file', RESULT_FILE_CONTENT_TYPES),
+      400: jsonResponse('Invalid job id or path'),
+      404: jsonResponse('Job or file not found'),
+      409: jsonResponse('Job has no available result or the file does not match the manifest'),
+    },
+    handler: async ({ req, res, params, requestId }) => {
+      const delivery = await jobs.getFile({ params, req });
+      await sendFile(res, delivery.status, delivery.filePath, {
+        contentType: delivery.contentType,
+        headers: delivery.headers,
+        method: delivery.method,
+        requestId,
+        log: log ?? undefined,
+      });
+    },
+  });
+
+  routes.push({
+    method: 'GET',
+    path: '/v1/queue',
+    operationId: 'getQueue',
+    summary: 'Queue and worker summary',
+    scope: 'jobs:read',
+    tags: ['queue'],
+    requestContentTypes: [],
+    query: [],
+    headers: [],
+    responses: { 200: jsonResponse('Queue, worker and pause state') },
+    handler: ({ res, requestId }) => {
+      sendJson(res, 200, jobs.getQueue(), requestId);
+    },
+  });
+
+  routes.push({
+    method: 'GET',
+    path: '/v1/workers',
+    operationId: 'getWorkers',
+    summary: 'Worker slots and current assignments',
+    scope: 'jobs:read',
+    tags: ['queue'],
+    requestContentTypes: [],
+    query: [],
+    headers: [],
+    responses: { 200: jsonResponse('Worker slot summary') },
+    handler: ({ res, requestId }) => {
+      sendJson(res, 200, jobs.getWorkers(), requestId);
+    },
+  });
+
+  routes.push({
+    method: 'POST',
+    path: '/v1/queue/pause',
+    operationId: 'pauseQueue',
+    summary: 'Stop claiming new jobs',
+    scope: 'queue:admin',
+    tags: ['queue'],
+    requestContentTypes: [],
+    query: [],
+    headers: [],
+    responses: { 200: jsonResponse('The paused state') },
+    handler: ({ res, requestId }) => {
+      sendJson(res, 200, jobs.pauseQueue(), requestId);
+    },
+  });
+
+  routes.push({
+    method: 'POST',
+    path: '/v1/queue/resume',
+    operationId: 'resumeQueue',
+    summary: 'Resume claiming jobs',
+    scope: 'queue:admin',
+    tags: ['queue'],
+    requestContentTypes: [],
+    query: [],
+    headers: [],
+    responses: { 200: jsonResponse('The paused state') },
+    handler: ({ res, requestId }) => {
+      sendJson(res, 200, jobs.resumeQueue(), requestId);
+    },
+  });
+
+  routes.push({
+    method: 'POST',
+    path: '/v1/admin/purge',
+    operationId: 'purgeJobs',
+    summary: 'Run one retention sweep',
+    scope: 'queue:admin',
+    tags: ['queue'],
+    requestContentTypes: [],
+    query: [],
+    headers: [],
+    responses: { 200: jsonResponse('One sweep result') },
+    handler: async ({ res, requestId }) => {
+      sendJson(res, 200, await jobs.runPurge(), requestId);
     },
   });
 

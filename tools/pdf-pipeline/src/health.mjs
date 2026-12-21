@@ -53,12 +53,18 @@ export function probeHealth({
   now = Date.now,
   statfs = statfsSync,
   summary = () => emptySummary(),
+  workerStatus = () => ({ total: config?.workers?.concurrency ?? 1, busy: 0, paused: false }),
 }) {
   const clock = typeof now === 'function' ? now : () => now;
   const dataRoot = resolveRepoPath(String(config?.storage?.dataRoot ?? 'pipeline-data'));
   const ingestCli = resolveRepoPath(String(config?.pipeline?.ingestCli ?? ''));
   const minFreeBytes = Number(config?.limits?.minFreeBytes ?? 0);
   const counts = summary() ?? emptySummary();
+  const workers = workerStatus() ?? {
+    total: Number(config?.workers?.concurrency ?? 1),
+    busy: 0,
+    paused: false,
+  };
 
   const writable = probeWritable(dataRoot);
   const freeBytes = freeBytesOf(dataRoot, statfs);
@@ -79,9 +85,12 @@ export function probeHealth({
     queue: {
       queued: Number(counts.queued ?? 0),
       running: Number(counts.running ?? 0),
-      paused: false,
+      paused: Boolean(workers.paused),
     },
-    workers: { total: Number(config?.workers?.concurrency ?? 1), busy: 0 },
+    workers: {
+      total: Number(workers.total ?? config?.workers?.concurrency ?? 1),
+      busy: Number(workers.busy ?? 0),
+    },
     // Corrupt/orphan/missingInput are informational: they never add a reason.
     jobs: {
       succeeded: Number(counts.succeeded ?? 0),

@@ -12,8 +12,11 @@ import { createJobsService } from './src/jobs.mjs';
 import { startServer } from './src/lifecycle.mjs';
 import { createLogger } from './src/log.mjs';
 import { buildRoutes } from './src/routes.mjs';
+import { createRetentionSweeper } from './src/retention.mjs';
+import { createRunner } from './src/runner.mjs';
 import { DataRootLockedError, JobStore } from './src/store.mjs';
 import { VERSION } from './src/version.mjs';
+import { createWorker } from './src/worker.mjs';
 
 const USAGE = `Usage: node server.mjs <command> [options]
 
@@ -96,10 +99,32 @@ async function serve(config) {
     return 1;
   }
 
+  const worker = createWorker({ store, config, log, now });
+  const runner = createRunner({ store, config, log, now, worker });
+  const retention = createRetentionSweeper({
+    store,
+    intervalMs: config.limits.retentionSweepMs,
+    log,
+    now,
+  });
   const health = () =>
-    probeHealth({ config, startedAt, now, summary: () => store.summary() });
-  const jobs = createJobsService({ store, config, log, now });
-  const routes = buildRoutes({ config, health, jobs, now });
+    probeHealth({
+      config,
+      startedAt,
+      now,
+      summary: () => store.summary(),
+      workerStatus: () => runner.status(),
+    });
+  const jobs = createJobsService({
+    store,
+    config,
+    log,
+    now,
+    notify: () => runner.wake(),
+    runner,
+    retention,
+  });
+  const routes = buildRoutes({ config, health, jobs, now, log });
 
   let running;
   try {
@@ -111,6 +136,22 @@ async function serve(config) {
       message: error.message,
       code: error.details?.code ?? error.code ?? null,
     });
+    return 1;
+  }
+
+  try {
+    await runner.start();
+    // One sweep after recovery, then the unref'ed interval.
+    await retention.sweep();
+    retention.start();
+  } catch (error) {
+    // A runner that cannot start means no job will ever run: close the HTTP
+    // server and the store instead of serving a dead queue.
+    log.error({ event: 'server.failed', message: error.message, code: error.code ?? null });
+    await running.close().catch(() => {});
+    retention.stop();
+    await runner.stop().catch(() => {});
+    await store.close().catch(() => {});
     return 1;
   }
 
@@ -129,6 +170,13 @@ async function serve(config) {
         await running.close();
       } catch (error) {
         log.error({ event: 'server.close-failed', message: error.message });
+      }
+      // Stop the sweep timer before the runner and the store it reads.
+      retention.stop();
+      try {
+        await runner.stop();
+      } catch (error) {
+        log.error({ event: 'server.runner-stop-failed', message: error.message });
       }
       try {
         await store.close();
