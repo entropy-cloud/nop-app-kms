@@ -55,6 +55,8 @@
 
 机器可读证据：`score` + `confidence` + `reason` + `suggests[]` + `provenance`。
 
+实现指针：信号校准的机制是 `tools/signal-calibration.mjs`（抽取、配对、precision/recall、建议）与 `tools/signal-calibrate.mjs`（CLI）；规则仍只在 §2.3，建议只写为 `judgment`，不改任何类别。
+
 ### 2.4 judged
 
 需要目的、权衡或责任。必须记录 `actor`、`rationale`、消费的输入、以及复审路径。判断可以消费事实与信号，但不得把自己表现为自动结论；模型复核是判断的输入，不是判断本身。
