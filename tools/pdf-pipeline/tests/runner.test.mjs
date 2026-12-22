@@ -355,6 +355,10 @@ test('runner: onSettled runs once per settled run and a throwing hook cannot bre
   await waitFor(async () => (await h.store.get(first.id)).status === 'succeeded', { label: 'first' });
   const second = await h.createJob({ target: 'second' });
   await waitFor(async () => (await h.store.get(second.id)).status === 'succeeded', { label: 'second' });
+  // The worker writes the terminal record before the runner's settle() calls the
+  // hook, so under load the status wait can resolve inside that window: wait for
+  // the hook calls themselves instead.
+  await waitFor(() => calls.length === 2, { label: 'both settled hooks' });
 
   assert.deepEqual(
     calls.map((call) => call.id).sort(),

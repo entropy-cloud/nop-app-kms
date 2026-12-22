@@ -77,6 +77,7 @@ Non-goals:
 | QueueScheduler | In-memory priority/FIFO index over durable records; claim, pause/resume, dispatch to workers. |
 | WorkerPool | Bounded child processes, log capture, progress parsing, timeout, cancel escalation, exit classification. |
 | Packager | Deterministic ZIP of a finished workdir plus a manifest; result identity (size, sha256). |
+| Publisher | Opt-in copy of a succeeded workdir into the analyzed corpus, the bounded retrieval-index handoff, and the per-job mutex that serializes them. |
 | Retention | TTL sweep of terminal jobs; never touches published corpus workdirs. |
 | EventBus | Append-only per-job event trail and the SSE feed. |
 
@@ -138,6 +139,7 @@ The service is a single process that owns one data root. A process lock prevents
 | GET | `/v1/batches/{id}/result` | `jobs:read` | Grouped ZIP of a finished batch with its manifest |
 | DELETE | `/v1/jobs/{id}` | `jobs:write` | Cancel a queued job (running cancel and terminal purge belong to the worker/retention surfaces) |
 | POST | `/v1/jobs/{id}/retry` | `jobs:write` | Requeue a failed or cancelled job |
+| POST | `/v1/jobs/{id}/publish` | `queue:admin` | Publish a succeeded workdir or repair its index handoff |
 | GET | `/v1/queue` | `jobs:read` | Queue and worker summary |
 | POST | `/v1/queue/pause` | `queue:admin` | Stop claiming new jobs |
 | POST | `/v1/queue/resume` | `queue:admin` | Resume claiming |
@@ -235,13 +237,15 @@ A terminal job carries `finishedAt`, `exitCode` and either `result` or `error`:
 "error": { "reason": "pipeline-halt", "message": "Pipeline halted for agent arbitration", "exitCode": 2, "details": { "workitems": ["S1-classify.yaml"] } }
 ```
 
-`error.reason` is a closed set: `pipeline-halt`, `pipeline-failed`, `timeout`, `cancelled`, `worker-lost`, `packaging-failed`, `publish-failed`, `invalid-input`.
+`error.reason` is a closed set: `pipeline-halt`, `pipeline-failed`, `timeout`, `cancelled`, `worker-lost`, `packaging-failed`, `publish-failed`, `invalid-input`. `publish-failed` is reserved: publication failures never fail the job, they are recorded in `result.published` instead.
 
 `progress` is the worker's stage pointer: `stage` is the full configured stage name, `stageIndex` is 1-based over `pipeline.stages` (`S0-structure-source` is 1), `totalStages` is the configured stage count, and `updatedAt` is written by the store from its own clock. `stage` is null exactly when `stageIndex` is 0 (nothing has run yet).
 
 The result is a public projection: `workdir` is the workdir directory name, never a filesystem path; `zip` carries only `size`, `sha256` and the filename `<target>-<id8>.zip` (`id8` is the last 8 hex characters of the job id); `files` counts the archived workdir files and their bytes; `published` is null until publication runs. `details.workitems` of a halt are sorted POSIX paths relative to `<workdir>/workitems/` (empty when the halt wrote none).
 
-`links` is capability-gated: a link appears only when its route exists and applies to the job's current state. `self` and `wait` are always present; `cancel` appears for `queued` and `running`; `log` for `running` and terminal non-expired jobs; `result` and `files` for `succeeded`; `retry` for `failed`/`cancelled` while `attempts < maxAttempts`.
+`published` is the path-free publication summary (see §KMS Integration): `null`, or `{status, target, at, index, error}` where `status` is `succeeded|failed` for the corpus copy, `target` is the analyzed directory name, `at` is the ISO publication instant, `index` is `{status: skipped|succeeded|failed, exitCode: int|null, durationMs: int, error: string|null}` and `error` is the copy outcome. Both error fields draw from the closed vocabulary `target-exists`, `copy-failed`, `index-failed`, `index-timeout`, `index-spawn-failed`, `publication-changed`, `unknown`; raw filesystem errors, stderr tails and paths are never stored (they go to the service log with the job id), and `toJobResource` clones the result so the enum is the only error text a client sees.
+
+`links` is capability-gated: a link appears only when its route exists and applies to the job's current state. `self` and `wait` are always present; `cancel` appears for `queued` and `running`; `log` for `running` and terminal non-expired jobs; `result` and `files` for `succeeded`; `retry` for `failed`/`cancelled` while `attempts < maxAttempts`. The admin publication route is deliberately not linked from the resource.
 
 ### Job states
 
@@ -540,6 +544,8 @@ Environment variables (all optional except as noted):
 
 `callbacks` holds the webhook settings: `enabled` (default false), `secretEnv` (the closed name `PDF_PIPELINE_CALLBACK_SECRET`), `allowedHosts` (SSRF allow-list entries `host[:port]` or `[ipv6][:port]`), `maxDeliveries` (1..10), `baseDelayMs`, `maxDelayMs` (at least `baseDelayMs`), `timeoutMs`, and `pollMs` (the dispatcher's idle scan interval). `events` holds the SSE lifecycle: `followPollMs`, `heartbeatMs` (at least 100 and less than `maxFollowMs`) and `maxFollowMs`. Enabling callbacks with an empty `allowedHosts` is `invalid-config`, and enabling them without a resolved secret exits 2 before bind. `pipeline.profiles` maps a profile name to an ingest pipeline YAML config path; `limits.maxAttempts` bounds how many worker starts a job may have; `limits.maxJobDurationMs` bounds one child run. `workers.pollMs` is the interval at which a running child is checked for the durable cancel flag, `workers.killGraceMs` is the SIGTERM-to-SIGKILL grace, `workers.idlePollMs` is the runner's idle wait (the wake-latency bound) and `limits.retentionSweepMs` is the retention sweep interval; all four are validated positive integers. `limits.uploadRatePerMinute` and `limits.uploadBurst` are the upload token bucket, `limits.maxQueueDepth` bounds active jobs for create and retry, and `limits.maxBatchFiles`/`limits.maxBatchBytes` bound one multipart batch (all in `LIMIT_KEYS`, validated as positive integers). `auth.tokens` is validated as described in §Authentication. `server.bodyLimitBytes` bounds JSON request bodies on non-upload routes, while the PDF upload body is bounded by `limits.maxUploadBytes` per part and `limits.maxBatchBytes` per batch.
 
+`publish` holds the KMS publication settings: `enabled` (default false), `analyzedRoot` (default `analyzed`; `PDF_PIPELINE_ANALYZED_ROOT` overrides it), `onConflict` (`fail` or `suffix`), and `index` with `enabled` (default false), `command` (an argv array), `timeoutMs` (default 1800000) and `routeTimeoutMs` (default 20000). Enabling the index with an empty command is `invalid-config`.
+
 Config validation is fail-fast: unknown enum values, negative limits, a missing ingest CLI, or an unwritable data root stop the process with a named error.
 
 ## Operations
@@ -565,11 +571,31 @@ Verbs: `upload`, `status`, `wait`, `list`, `cancel`, `retry`, `queue`, `pause`, 
 
 ## KMS Integration
 
-Publication is opt-in (`publish.enabled`, default false):
+Publication is opt-in (`publish.enabled`, default false) and runs on the worker slot after the job's ZIP exists:
 
-1. On success, the workdir is moved (or copied) to `<analyzed-root>/<target>`; an existing target is a `publish-failed` conflict rather than an overwrite.
-2. When `publish.index` is true, the service runs the query indexer for that target with a bounded timeout and records `published.index` as succeeded, failed or skipped in the job result.
-3. A publication failure never changes a pipeline success into a pipeline failure; it is recorded separately and can be retried.
+1. **Copy, never move.** The succeeded workdir `<jobDir>/work/<result.workdir>` is copied to `<analyzedRoot>/<target>` (the root resolved with `resolveRepoPath`). The job keeps its workdir, so `/result`, `/files` and `/files/{path}` stay valid after publication. An existing destination follows `publish.onConflict`: `fail` records `target-exists`, while `suffix` trims the base so `<base>-<id8>` fits the 64-character target pattern and probes `<base>-<id8>-<n>` for n=1..3 before giving up with `target-exists`.
+2. **A target is absent or complete.** The copy is staged in a unique `<dest>.tmp.<pid>.<8 hex>` directory (`fs.cp` with `force:false, errorOnExist:true`) and renamed into place; `EEXIST` and `ENOTEMPTY` are both a conflict, and a failure removes only that call's staging directory.
+3. **Index handoff, only after a successful copy.** When `publish.index.enabled`, the configured argv runs for the published target with `{target}`, `{repoRoot}`, `{analyzedRoot}` (absolute analyzed root) and `{analyzedPath}` (absolute published directory) substituted per element. The canonical command names the corpus explicitly:
+
+   ```text
+   node tools/knowledge-query/index.ts --target <target> --corpus <analyzedRoot> --root <repo>
+   ```
+
+   Without `--corpus` the indexer walks the real `analyzed/` and writes the real `index-data/`; the service never runs it that way. The index child inherits the operator environment except `PDF_PIPELINE_TOKEN`, `PDF_PIPELINE_TOKEN_PREVIOUS` and the callback secret. It is bounded by `publish.index.timeoutMs` on the automatic path and by `min(publish.index.timeoutMs, publish.index.routeTimeoutMs)` on the manual route; expiry SIGKILLs the child. At most 4 KiB of its output tail is kept for the log.
+4. **Recorded, never fatal.** The outcome goes into `result.published` through one `store.update` whose mutator compare-and-sets the observed `published.target`/`status`/`index.status`, so a concurrent writer is never clobbered. A publication failure never changes the pipeline's `succeeded` status; `maxJobDurationMs` bounds the ingest child only and the handoff is bounded by the index timeouts.
+
+**Single index authority.** For service runs the service owns the retrieval handoff. When publication is enabled, a default-profile job receives a service-written JSON overlay `<jobDir>/service-overlay.json` with `{"retrieval":{"index":false}}` as its `--config` (JSON is valid YAML, so the ingest loader accepts it). A named profile cannot be merged without a YAML parser, so its config MUST set `retrieval.index: false` itself. With publication disabled the overlay is not written and the ingest config's own retrieval behavior is unchanged. Residual risk: a misconfigured profile can still trigger the ingest pipeline's own post-S5 handoff.
+
+**Manual repair.** `POST /v1/jobs/{id}/publish` (`queue:admin`, no query) applies this state table under a per-job promise mutex, re-reading the record inside the lock before any copy:
+
+| Current `result.published` | Action |
+| --- | --- |
+| `null` or `status: failed` | full publication (copy + index) |
+| `status: succeeded`, `index.status: succeeded` | `409 conflict` `{reason: "already-published"}` |
+| `status: succeeded`, `index.status: skipped\|failed`, index enabled | index-only for the recorded target: no copy, target/status untouched |
+| `status: succeeded`, index disabled | `409 conflict` `{reason: "index-disabled"}` |
+
+The route answers `200 {job}` with the updated resource; `publish.enabled: false` is `409 conflict` `{reason: "publication-disabled"}`, a non-succeeded job is `409` `{reason: "job-not-succeeded"}`, an unknown job `404` and a malformed id `400`. A publication that changed between the read and the write answers `409 conflict` `{reason: "publication-changed"}` instead of overwriting. The handoff is bounded by `routeTimeoutMs`; the client verb is `publish <id>` and its `--request-timeout` may need raising for a large copy. A client disconnect does not cancel the publication, and a shutdown that destroys the socket after `server.shutdownGraceMs` can lose the record write (the published copy stays on disk and the next publish reports `target-exists`).
 
 The ZIP remains available either way, so a client that never wants publication is unaffected.
 
@@ -579,5 +605,10 @@ The ZIP remains available either way, so a client that never wants publication i
 - integration tests start the server on an ephemeral port with a fake ingest CLI
 - end-to-end acceptance runs a real PDF through the real ingest pipeline and checks the downloaded ZIP
 - doc hygiene: `npm run check:docs`
+- real-stack acceptance probe (slow: minutes; needs MinerU and the model endpoints; skipped unless `PDF_PIPELINE_ACCEPTANCE=1`, and it writes only temp analyzed roots):
+  - designed halt: `PDF_PIPELINE_ACCEPTANCE=1 node tools/pdf-pipeline/tests/acceptance/real-stack-probe.mjs --mode halt`
+  - MinerU conversion slice + publication: `PDF_PIPELINE_ACCEPTANCE=1 node tools/pdf-pipeline/tests/acceptance/real-stack-probe.mjs --mode mineru --source <tcp-ip-programming-manual.pdf>`
+- restart/resume, running-cancel and concurrency drills: `node --test --test-name-pattern='restart recovery|running cancel|concurrency' tools/pdf-pipeline/tests/lifecycle.test.mjs`
+- acceptance record: `docs/reports/pdf-pipeline-service/2026-12-22-acceptance.md`
 
 The service must never be reported green from unit tests alone; the acceptance work item requires a live upload → queue → process → download round trip.

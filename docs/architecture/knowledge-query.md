@@ -141,6 +141,8 @@ Each subdomain owns one SQLite index, a projection of that library's documents. 
 
 Indexing walks each library through its provider and layout, applies the library's indexing options, and writes chunks in transactions. Incremental semantics stay hash-based: unchanged chunks cost zero; changed chunks are rewritten with embedding pending; vanished chunks are deleted. Full rebuilds build a temporary database and rename it into place.
 
+**Upstream producer.** The PDF pipeline service (`tools/pdf-pipeline/`, owner doc `docs/architecture/pdf-pipeline-service.md`) can publish a finished workdir into the analyzed corpus and then hand off to this indexer for that single target: `node tools/knowledge-query/index.ts --target <target> --corpus <analyzedRoot> --root <repo>`. The service only hands off; the index stays owned here, and the handoff always names its corpus so a publication never walks or writes the production corpus by accident.
+
 The schema keeps a `library_id` discriminator and a `source_uri` on documents and chunks for forward compatibility. The first deployment binds one library per index file; cross-library federation is deferred.
 
 ### Store Seam And Direct-SQL Gate

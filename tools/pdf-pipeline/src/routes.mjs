@@ -336,6 +336,27 @@ export function buildRoutes({ config, health, jobs, now = Date.now, log = null }
   });
 
   routes.push({
+    method: 'POST',
+    path: '/v1/jobs/{id}/publish',
+    operationId: 'publishJob',
+    summary: 'Publish a succeeded workdir or repair its index handoff',
+    scope: 'queue:admin',
+    tags: ['jobs'],
+    requestContentTypes: [],
+    query: [],
+    headers: [],
+    responses: {
+      200: jsonResponse('The job with its publication outcome'),
+      400: jsonResponse('Invalid job id'),
+      404: jsonResponse('Job not found'),
+      409: jsonResponse('The job is not publishable in its current publication state'),
+    },
+    handler: async ({ res, params, requestId }) => {
+      sendJson(res, 200, { job: await jobs.publishJob({ params }) }, requestId);
+    },
+  });
+
+  routes.push({
     method: 'GET',
     path: '/v1/jobs/{id}/log',
     operationId: 'getJobLog',

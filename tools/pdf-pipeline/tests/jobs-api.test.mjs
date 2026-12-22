@@ -24,6 +24,7 @@ import { startServer } from '../src/lifecycle.mjs';
 import { createLogger } from '../src/log.mjs';
 import { createMetrics } from '../src/metrics.mjs';
 import { buildOpenApi } from '../src/openapi.mjs';
+import { createPublisher } from '../src/publish.mjs';
 import { buildRoutes } from '../src/routes.mjs';
 import { createRetentionSweeper } from '../src/retention.mjs';
 import { failClosedAuthenticate } from '../src/router.mjs';
@@ -82,6 +83,8 @@ async function harness(
   config.pipeline.ingestCli = stubCli;
   config.limits.minFreeBytes = 0;
   config.server.port = 0;
+  // Every test's analyzed root is a temp directory; the real corpus is never in reach.
+  config.publish.analyzedRoot = path.join(root, 'analyzed');
   configPatch?.(config);
 
   if (seed) await seed(dataRoot);
@@ -113,6 +116,7 @@ async function harness(
     statfs: statfs ?? (() => ({ bavail: 1024 * 1024, bsize: 4096 })),
     log,
   });
+  const publisher = createPublisher({ store, config, log, now });
   const jobs = createJobsService({
     store,
     config,
@@ -124,6 +128,7 @@ async function harness(
     metrics,
     rateLimiter,
     diskGuard,
+    publisher,
   });
   const health = () =>
     probeHealth({ config, startedAt, now, summary: () => store.summary(), workerStatus: () => runner.status() });
@@ -159,6 +164,7 @@ async function harness(
     metrics,
     rateLimiter,
     diskGuard,
+    publisher,
     url: running.url,
   };
 }
@@ -2639,4 +2645,172 @@ test('deadletter: limit, cursor and query validation', { timeout: 20000 }, async
   const unknown = await fetch(`${h.url}/v1/deadletter?bogus=1`);
   assert.equal(unknown.status, 400);
   assert.deepEqual((await unknown.json()).error.details.allowed, ['limit', 'cursor']);
+});
+
+// --- M3-WI10: the admin publication route -----------------------------------
+
+async function makeSucceededJob(h, { target = 'manual', body = PDF } = {}) {
+  const job = (await upload(h, { body, headers: { 'x-filename': `${target}.pdf` } })).body.data.job;
+  await h.store.claimNext({ at: h.now(), totalStages: 8 });
+  const paths = await h.store.jobPaths(await h.store.get(job.id));
+  await mkdir(path.join(paths.outputRoot, target), { recursive: true });
+  await writeFile(path.join(paths.outputRoot, target, 'state.yaml'), 'pipeline: analyzed-pipeline-v1\n');
+  await writeFile(path.join(paths.outputRoot, target, 'chapter.md'), '# chapter\n');
+  return h.store.finish(job.id, {
+    status: 'succeeded',
+    at: h.now(),
+    exitCode: 0,
+    result: {
+      workdir: target,
+      zip: { size: 10, sha256: 'b'.repeat(64), filename: `${target}-${job.id.slice(-8)}.zip` },
+      files: { count: 2, bytes: 20 },
+      published: null,
+    },
+  });
+}
+
+async function postPublish(h, id) {
+  const response = await fetch(`${h.url}/v1/jobs/${id}/publish`, { method: 'POST' });
+  return { response, body: await response.json() };
+}
+
+test('publish route: a succeeded job publishes; the path-free result is projected', { timeout: 20000 }, async (t) => {
+  const h = await harness(t, {
+    configPatch: (config) => {
+      config.publish.enabled = true;
+    },
+  });
+  const record = await makeSucceededJob(h);
+
+  const { response, body } = await postPublish(h, record.id);
+  assert.equal(response.status, 200);
+  const job = body.data.job;
+  assert.equal(job.status, 'succeeded');
+  assert.equal(job.result.published.status, 'succeeded');
+  assert.equal(job.result.published.target, 'manual');
+  assert.deepEqual(job.result.published.index, {
+    status: 'skipped',
+    exitCode: null,
+    durationMs: 0,
+    error: null,
+  });
+  assert.equal(JSON.stringify(job).includes(h.root), false);
+  assert.equal(existsSync(path.join(h.root, 'analyzed', 'manual', 'state.yaml')), true);
+
+  // With the index handoff disabled a repeated publish has nothing to repair.
+  const again = await postPublish(h, record.id);
+  assert.equal(again.response.status, 409);
+  assert.equal(again.body.error.details.reason, 'index-disabled');
+});
+
+test('publish route: a second publish after a successful index is already-published', { timeout: 20000 }, async (t) => {
+  const h = await harness(t, {
+    configPatch: (config) => {
+      config.publish.enabled = true;
+      config.publish.index = {
+        ...config.publish.index,
+        enabled: true,
+        command: [process.execPath, '-e', 'process.exit(0)'],
+      };
+    },
+  });
+  const record = await makeSucceededJob(h);
+
+  const first = await postPublish(h, record.id);
+  assert.equal(first.response.status, 200);
+  assert.equal(first.body.data.job.result.published.index.status, 'succeeded');
+
+  const second = await postPublish(h, record.id);
+  assert.equal(second.response.status, 409);
+  assert.equal(second.body.error.details.reason, 'already-published');
+  assert.equal((await h.store.get(record.id)).result.published.status, 'succeeded');
+});
+
+test('publish route: a failed index is repaired index-only, without a second copy', { timeout: 20000 }, async (t) => {
+  const h = await harness(t, {
+    configPatch: (config) => {
+      config.publish.enabled = true;
+    },
+  });
+  const control = path.join(h.root, 'index-control');
+  const calls = path.join(h.root, 'index-calls');
+  const stub = path.join(h.root, 'index-stub.mjs');
+  await writeFile(control, 'fail');
+  await writeFile(
+    stub,
+    [
+      "import { appendFileSync, readFileSync } from 'node:fs';",
+      `appendFileSync(${JSON.stringify(calls)}, 'call\\n');`,
+      `process.exit(readFileSync(${JSON.stringify(control)}, 'utf8').trim() === 'fail' ? 3 : 0);`,
+      '',
+    ].join('\n'),
+  );
+  h.config.publish.index = {
+    ...h.config.publish.index,
+    enabled: true,
+    command: [process.execPath, stub],
+  };
+
+  const record = await makeSucceededJob(h);
+  const first = await postPublish(h, record.id);
+  assert.equal(first.response.status, 200);
+  const firstPublished = first.body.data.job.result.published;
+  assert.equal(firstPublished.status, 'succeeded');
+  assert.equal(firstPublished.index.status, 'failed');
+  assert.equal(firstPublished.index.exitCode, 3);
+
+  await writeFile(control, 'ok');
+  const second = await postPublish(h, record.id);
+  assert.equal(second.response.status, 200);
+  const secondPublished = second.body.data.job.result.published;
+  assert.equal(secondPublished.status, 'succeeded');
+  assert.equal(secondPublished.target, firstPublished.target);
+  assert.equal(secondPublished.at, firstPublished.at, 'no second copy: the publication instant is unchanged');
+  assert.equal(secondPublished.index.status, 'succeeded');
+
+  const callLines = (await readFile(calls, 'utf8')).trim().split('\n');
+  assert.equal(callLines.length, 2, 'the stub ran once per publication, the copy only once');
+});
+
+test('publish route: two concurrent requests give one 200 and one 409', { timeout: 20000 }, async (t) => {
+  const h = await harness(t, {
+    configPatch: (config) => {
+      config.publish.enabled = true;
+      config.publish.index = {
+        ...config.publish.index,
+        enabled: true,
+        command: [process.execPath, '-e', 'process.exit(0)'],
+      };
+    },
+  });
+  const record = await makeSucceededJob(h);
+
+  const [a, b] = await Promise.all([postPublish(h, record.id), postPublish(h, record.id)]);
+  assert.deepEqual([a.response.status, b.response.status].sort(), [200, 409]);
+  const recordAfter = await h.store.get(record.id);
+  assert.equal(recordAfter.result.published.status, 'succeeded');
+  assert.equal(recordAfter.result.published.index.status, 'succeeded');
+});
+
+test('publish route: a non-succeeded job is 409, unknown 404, malformed 400', { timeout: 20000 }, async (t) => {
+  const h = await harness(t, {
+    configPatch: (config) => {
+      config.publish.enabled = true;
+    },
+  });
+  const queued = (await upload(h)).body.data.job;
+  const conflict = await postPublish(h, queued.id);
+  assert.equal(conflict.response.status, 409);
+  assert.equal(conflict.body.error.details.reason, 'job-not-succeeded');
+  assert.equal((await postPublish(h, 'job_20261221135500_00000000')).response.status, 404);
+  assert.equal((await postPublish(h, 'not-an-id')).response.status, 400);
+});
+
+test('publish route: publication disabled is an explicit 409', { timeout: 20000 }, async (t) => {
+  const h = await harness(t);
+  const record = await makeSucceededJob(h);
+  const { response, body } = await postPublish(h, record.id);
+  assert.equal(response.status, 409);
+  assert.equal(body.error.details.reason, 'publication-disabled');
+  assert.equal((await h.store.get(record.id)).result.published, null);
 });

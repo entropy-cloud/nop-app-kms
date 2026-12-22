@@ -7,7 +7,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { AUTH_SCOPES } from './contract.mjs';
+import { AUTH_SCOPES, PUBLISH_CONFLICT_POLICIES } from './contract.mjs';
 
 const SRC_DIR = path.dirname(fileURLToPath(import.meta.url));
 
@@ -64,6 +64,7 @@ const ENV_OVERRIDES = Object.freeze([
   ['PDF_PIPELINE_LOG_LEVEL', ['log', 'level'], 'string'],
   ['PDF_PIPELINE_LOG_DIR', ['log', 'dir'], 'string'],
   ['PDF_PIPELINE_AUTH_REQUIRED', ['auth', 'required'], 'boolean'],
+  ['PDF_PIPELINE_ANALYZED_ROOT', ['publish', 'analyzedRoot'], 'string'],
 ]);
 
 // [CLI flag without dashes, dotted config path, value kind]
@@ -360,6 +361,47 @@ export function validateAuthTokens(tokens) {
   });
 }
 
+// KMS publication: opt-in copy into the analyzed corpus plus an optional index
+// handoff. `onConflict` is the only overwrite policy and an enabled index
+// without a command could never run, so it is a startup error.
+export function validatePublishConfig(publish) {
+  if (!isPlainObject(publish)) throw new ConfigError('publish', 'publish must be an object');
+  if (typeof publish.enabled !== 'boolean') {
+    throw new ConfigError('publish.enabled', 'publish.enabled must be a boolean');
+  }
+  if (typeof publish.analyzedRoot !== 'string' || publish.analyzedRoot.trim() === '') {
+    throw new ConfigError(
+      'publish.analyzedRoot',
+      'publish.analyzedRoot must be a non-empty string path',
+    );
+  }
+  if (!PUBLISH_CONFLICT_POLICIES.includes(publish.onConflict)) {
+    throw new ConfigError(
+      'publish.onConflict',
+      `publish.onConflict must be one of ${PUBLISH_CONFLICT_POLICIES.join(', ')}, got ${JSON.stringify(publish.onConflict)}`,
+    );
+  }
+  const index = publish.index;
+  if (!isPlainObject(index)) throw new ConfigError('publish.index', 'publish.index must be an object');
+  if (typeof index.enabled !== 'boolean') {
+    throw new ConfigError('publish.index.enabled', 'publish.index.enabled must be a boolean');
+  }
+  if (!Array.isArray(index.command) || !index.command.every((entry) => typeof entry === 'string' && entry !== '')) {
+    throw new ConfigError(
+      'publish.index.command',
+      'publish.index.command must be an array of non-empty strings',
+    );
+  }
+  if (index.enabled && index.command.length === 0) {
+    throw new ConfigError(
+      'publish.index.command',
+      'publish.index.command must not be empty when publish.index.enabled is true',
+    );
+  }
+  requirePositiveInteger(index.timeoutMs, 'publish.index.timeoutMs');
+  requirePositiveInteger(index.routeTimeoutMs, 'publish.index.routeTimeoutMs');
+}
+
 export function validateConfig(config) {
   if (!isPlainObject(config)) throw new ConfigError('', 'config must be a JSON object');
 
@@ -443,4 +485,5 @@ export function validateConfig(config) {
 
   validateEventsConfig(config.events);
   validateCallbacksConfig(config.callbacks);
+  validatePublishConfig(config.publish);
 }

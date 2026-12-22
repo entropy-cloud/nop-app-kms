@@ -16,7 +16,7 @@
 //   FAKE_INGEST_FAIL_NAME=<filename>  (exit 3 for exactly the child whose input
 //                              basename matches; lets one batch child fail)
 
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, renameSync, writeFileSync } from 'node:fs';
 import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
@@ -50,10 +50,10 @@ function writeMarker(kind, extra = {}) {
   if (!markerDir) return;
   try {
     mkdirSync(markerDir, { recursive: true });
-    writeFileSync(
-      path.join(markerDir, `${markerToken}-${kind}.json`),
-      JSON.stringify({ pid: process.pid, at: Date.now(), target: args.target ?? stem, mode, ...extra }),
-    );
+    const finalPath = path.join(markerDir, `${markerToken}-${kind}.json`);
+    const tmpPath = `${finalPath}.tmp`;
+    writeFileSync(tmpPath, JSON.stringify({ pid: process.pid, at: Date.now(), target: args.target ?? stem, mode, ...extra }));
+    renameSync(tmpPath, finalPath);
   } catch {
     // Markers are observability only; they never change the fixture's exit.
   }

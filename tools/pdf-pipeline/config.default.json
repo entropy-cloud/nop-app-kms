@@ -36,6 +36,17 @@
     ],
     "defaultUntil": "S6"
   },
+  "publish": {
+    "enabled": false,
+    "analyzedRoot": "analyzed",
+    "onConflict": "fail",
+    "index": {
+      "enabled": false,
+      "command": [],
+      "timeoutMs": 1800000,
+      "routeTimeoutMs": 20000
+    }
+  },
   "workers": {
     "concurrency": 1,
     "idlePollMs": 1000,

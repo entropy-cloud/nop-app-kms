@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
 import { once } from 'node:events';
-import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { appendFileSync, existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
@@ -495,4 +495,256 @@ test('check-config reports callback resolution without the secret value', async 
   assert.equal(withoutSecret.status, 2);
   assert.match(withoutSecret.stderr, /callbacks enabled=true secretPresent=false/);
   assert.match(withoutSecret.stderr, /invalid-config at callbacks\.secretEnv/);
+});
+
+// --- M3-WI10: restart/resume, running cancel and concurrency drills ---------
+
+const FAKE_CLI = path.join(PACKAGE_ROOT, 'tests', 'fixtures', 'fake-ingest.mjs');
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+function drillConfig(t, dir, value) {
+  const file = path.join(dir, `drill-${Date.now()}-${Math.random().toString(16).slice(2)}.json`);
+  writeFileSync(file, JSON.stringify(value));
+  return file;
+}
+
+function fakeEnv(t, markerDir, extra = {}) {
+  const env = childEnv();
+  env.FAKE_INGEST_MARKER_DIR = markerDir;
+  for (const [key, value] of Object.entries(extra)) env[key] = String(value);
+  t.after(() => {
+    for (const key of Object.keys(extra)) delete env[key];
+  });
+  return env;
+}
+
+function readMarkers(markerDir, kind) {
+  if (!existsSync(markerDir)) return [];
+  const out = [];
+  for (const name of readdirSync(markerDir).filter((entry) => entry.endsWith(`-${kind}.json`))) {
+    try {
+      out.push(JSON.parse(readFileSync(path.join(markerDir, name), 'utf8')));
+    } catch {
+      // A marker caught mid-write is simply not ready yet; waitForMarkers retries.
+    }
+  }
+  return out;
+}
+
+async function waitForMarkers(markerDir, kind, count, { timeout = 15000 } = {}) {
+  const deadline = Date.now() + timeout;
+  while (Date.now() < deadline) {
+    const found = readMarkers(markerDir, kind);
+    if (found.length >= count) return found;
+    await sleep(50);
+  }
+  throw new Error(`timed out waiting for ${count} ${kind} marker(s) in ${markerDir}`);
+}
+
+function killMarkerPid(marker) {
+  if (!marker?.pid) return;
+  try {
+    process.kill(marker.pid, 'SIGKILL');
+  } catch {
+    // already gone
+  }
+}
+
+async function uploadPdf(base, name = 'drill.pdf', content = null) {
+  const pdf = content ?? Buffer.from(`%PDF-1.4\n% ${name}\n%%EOF\n`);
+  const created = await fetch(`${base}/v1/jobs`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/pdf', 'x-filename': name },
+    body: pdf,
+  });
+  const text = await created.text();
+  assert.equal(created.status, 202, text);
+  return JSON.parse(text).data.job;
+}
+
+async function getJob(base, id) {
+  const response = await fetch(`${base}/v1/jobs/${id}`, { signal: AbortSignal.timeout(10000) });
+  return (await response.json()).data.job;
+}
+
+// One owner for a drill server: graceful stop first, SIGKILL only when it does
+// not exit in time, so no hold child is left behind.
+async function stopSpawned(proc, { graceMs = 10000 } = {}) {
+  if (!proc || proc.child.exitCode !== null || proc.child.signalCode !== null) return;
+  proc.child.kill('SIGTERM');
+  const outcome = await Promise.race([proc.exited, sleep(graceMs).then(() => 'timeout')]);
+  if (outcome === 'timeout') proc.child.kill('SIGKILL');
+}
+
+async function waitForJobState(base, id, predicate, { timeout = 30000, label = 'job state' } = {}) {
+  const deadline = Date.now() + timeout;
+  let job = null;
+  while (Date.now() < deadline) {
+    job = await getJob(base, id);
+    if (predicate(job)) return job;
+    await sleep(50);
+  }
+  throw new Error(`timed out waiting for ${label}: ${JSON.stringify(job)}`);
+}
+
+async function waitFor(predicate, { timeout = 15000, label = 'condition' } = {}) {
+  const deadline = Date.now() + timeout;
+  while (Date.now() < deadline) {
+    if (await predicate()) return;
+    await sleep(50);
+  }
+  throw new Error(`timed out waiting for ${label}`);
+}
+
+test('restart recovery marks a running job worker-lost, retry resumes with --resume', { timeout: 120000 }, async (t) => {
+  const f = fixture(t);
+  const markerDir = path.join(f.root, 'markers');
+  const configFile = drillConfig(t, f.root, {
+    limits: { minFreeBytes: 1, maxJobDurationMs: 600000 },
+    workers: { concurrency: 1, killGraceMs: 500, pollMs: 50, idlePollMs: 50 },
+  });
+  const env = fakeEnv(t, markerDir, { FAKE_INGEST_MODE: 'hold' });
+  const args = ['--port', '0', '--data-root', f.dataRoot, '--ingest-cli', FAKE_CLI, '--config', configFile];
+  const statePath = (id) => path.join(f.dataRoot, 'jobs', id, 'work', 'drill-c', 'state.yaml');
+
+  const first = spawnServe(args, { env });
+  const info = await first.started;
+  const job = await uploadPdf(`http://127.0.0.1:${info.port}`, 'drill-c.pdf');
+  // The start marker is written before the workdir: wait for state.yaml too,
+  // or recovery would judge the job non-resumable.
+  await waitFor(() => existsSync(statePath(job.id)), { label: 'the held workdir state.yaml' });
+  const [held] = await waitForMarkers(markerDir, 'start', 1);
+
+  // kill -9 the server: the hold child is orphaned, identified by its marker pid.
+  first.child.kill('SIGKILL');
+  await first.exited;
+  killMarkerPid(held);
+
+  const restarted = spawnServe(args, { env });
+  try {
+    const info2 = await restarted.started;
+  const base = `http://127.0.0.1:${info2.port}`;
+
+  const lost = await waitForJobState(base, job.id, (current) => current.status === 'failed', {
+    timeout: 30000,
+    label: 'worker-lost recovery',
+  });
+  assert.equal(lost.error.reason, 'worker-lost');
+  assert.equal(lost.error.details.resumable, true);
+
+  const retried = await fetch(`${base}/v1/jobs/${job.id}/retry`, {
+    method: 'POST',
+    signal: AbortSignal.timeout(10000),
+  });
+  assert.equal(retried.status, 202);
+
+  // The fake CLI writes its parsed --resume into state.yaml.
+  await waitFor(
+    async () => {
+      try {
+        return (await readFile(statePath(job.id), 'utf8')).includes('resume: true');
+      } catch {
+        return false;
+      }
+    },
+    { timeout: 60000, label: 'the retried child running with --resume' },
+  );
+  } finally {
+    await stopSpawned(restarted);
+    for (const marker of readMarkers(markerDir, 'start')) killMarkerPid(marker);
+  }
+});
+
+test('running cancel: DELETE requests cancellation and the worker completes it', { timeout: 60000 }, async (t) => {
+  const f = fixture(t);
+  const markerDir = path.join(f.root, 'markers');
+  const configFile = drillConfig(t, f.root, {
+    limits: { minFreeBytes: 1, maxJobDurationMs: 600000 },
+    workers: { concurrency: 1, killGraceMs: 500, pollMs: 50, idlePollMs: 50 },
+  });
+  const env = fakeEnv(t, markerDir, {
+    FAKE_INGEST_MODE: 'hang',
+    FAKE_INGEST_IGNORE_TERM: '1',
+  });
+  const proc = spawnServe(
+    ['--port', '0', '--data-root', f.dataRoot, '--ingest-cli', FAKE_CLI, '--config', configFile],
+    { env },
+  );
+  try {
+    const info = await proc.started;
+    const base = `http://127.0.0.1:${info.port}`;
+    const job = await uploadPdf(base, 'drill-d.pdf');
+    await waitForMarkers(markerDir, 'start', 1);
+
+    const deleted = await fetch(`${base}/v1/jobs/${job.id}`, { method: 'DELETE' });
+    assert.equal(deleted.status, 202);
+    assert.equal((await deleted.json()).data.job.cancelRequested, true);
+
+    const startedAt = Date.now();
+    const cancelled = await waitForJobState(
+      base,
+      job.id,
+      (current) => current.status === 'cancelled',
+      { timeout: 500 + 10000, label: 'running cancel' },
+    );
+    assert.ok(Date.now() - startedAt <= 500 + 10000);
+    assert.equal(cancelled.error.details.actor, 'api');
+    assert.equal(
+      existsSync(path.join(f.dataRoot, 'jobs', job.id, 'work', 'drill-d', 'term-received')),
+      true,
+      'the child received SIGTERM before SIGKILL',
+    );
+  } finally {
+    await stopSpawned(proc);
+  }
+});
+
+test('concurrency: two hold jobs run in parallel and the third stays queued', { timeout: 90000 }, async (t) => {
+  const f = fixture(t);
+  const markerDir = path.join(f.root, 'markers');
+  const configFile = drillConfig(t, f.root, {
+    limits: { minFreeBytes: 1, maxJobDurationMs: 600000 },
+    workers: { concurrency: 2, killGraceMs: 500, pollMs: 50, idlePollMs: 50 },
+  });
+  const env = fakeEnv(t, markerDir, { FAKE_INGEST_MODE: 'hold' });
+  const proc = spawnServe(
+    ['--port', '0', '--data-root', f.dataRoot, '--ingest-cli', FAKE_CLI, '--config', configFile],
+    { env },
+  );
+  try {
+    const info = await proc.started;
+    const base = `http://127.0.0.1:${info.port}`;
+
+    const jobs = [];
+    for (const name of ['drill-e1.pdf', 'drill-e2.pdf', 'drill-e3.pdf']) {
+      jobs.push(await uploadPdf(base, name));
+    }
+
+    const starts = (await waitForMarkers(markerDir, 'start', 2, { timeout: 20000 })).sort(
+      (a, b) => a.at - b.at,
+    );
+    // Both children are alive at the same time: the later start happened while
+    // the earlier one was still running, and both pids answer signal 0.
+    for (const marker of starts) process.kill(marker.pid, 0);
+    assert.ok(starts[1].at >= starts[0].at, 'the markers overlap in time');
+
+    const workers = (
+      await (await fetch(`${base}/v1/workers`, { signal: AbortSignal.timeout(10000) })).json()
+    ).data;
+    assert.equal(workers.busy, 2);
+
+    const third = jobs[2];
+    const queued = await waitForJobState(
+      base,
+      third.id,
+      (current) => current.status === 'queued',
+      { timeout: 10000, label: 'the third job queued' },
+    );
+    assert.equal(queued.status, 'queued');
+  } finally {
+    // The body owns its server: a completed or failed drill never leaves a
+    // hold child (or its pipes) behind, independently of the hook machinery.
+    await stopSpawned(proc);
+    for (const marker of readMarkers(markerDir, 'start')) killMarkerPid(marker);
+  }
 });

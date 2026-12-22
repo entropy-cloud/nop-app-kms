@@ -5,7 +5,7 @@
 import { createHash, randomBytes } from 'node:crypto';
 import path from 'node:path';
 
-import { JOB_STATES } from './contract.mjs';
+import { JOB_STATES, PUBLISH_ERRORS, PUBLISH_INDEX_STATUSES, PUBLISH_STATUSES } from './contract.mjs';
 
 export const SCHEMA_VERSION = 1;
 
@@ -44,6 +44,7 @@ export const ERROR_REASONS = Object.freeze([
   'cancelled',
   'worker-lost',
   'packaging-failed',
+  // Reserved: publication failures live in result.published, never here.
   'publish-failed',
   'invalid-input',
 ]);
@@ -404,6 +405,45 @@ function isSafeZipFilename(value) {
   );
 }
 
+// `result.published` is a path-free summary of the KMS handoff: the corpus
+// target, the copy outcome, and the bounded index outcome. Both error fields
+// draw from the closed vocabulary; details live only in the log.
+function validatePublished(published) {
+  check(PUBLISH_STATUSES.includes(published.status), `published.status must be one of ${PUBLISH_STATUSES.join(', ')}`);
+  check(TARGET_RE.test(published.target), 'published.target must match the safe target pattern');
+  check(isIsoTimestamp(published.at), 'published.at must be an ISO-8601 UTC timestamp with milliseconds');
+  check(
+    published.error === null || PUBLISH_ERRORS.includes(published.error),
+    `published.error must be null or one of ${PUBLISH_ERRORS.join(', ')}`,
+  );
+  check(
+    (published.status === 'succeeded') === (published.error === null),
+    'published.error must be set exactly when the publication failed',
+  );
+
+  check(isPlainObject(published.index), 'published.index must be an object');
+  const index = published.index;
+  check(PUBLISH_INDEX_STATUSES.includes(index.status), `published.index.status must be one of ${PUBLISH_INDEX_STATUSES.join(', ')}`);
+  check(index.exitCode === null || Number.isInteger(index.exitCode), 'published.index.exitCode must be null or an integer');
+  check(
+    Number.isInteger(index.durationMs) && index.durationMs >= 0,
+    'published.index.durationMs must be a non-negative integer',
+  );
+  check(
+    index.error === null || PUBLISH_ERRORS.includes(index.error),
+    `published.index.error must be null or one of ${PUBLISH_ERRORS.join(', ')}`,
+  );
+  if (index.status === 'succeeded') {
+    check(index.exitCode === 0 && index.error === null, 'succeeded index: exitCode 0 and no error');
+  }
+  if (index.status === 'failed') {
+    check(index.error !== null, 'failed index: error must be set');
+  }
+  if (index.status === 'skipped') {
+    check(index.exitCode === null && index.error === null, 'skipped index: no exit code and no error');
+  }
+}
+
 function validateResult(result) {
   check(isPlainObject(result), 'result must be an object');
   check(isSafeWorkdirSegment(result.workdir), 'result.workdir must be one safe path segment');
@@ -415,6 +455,7 @@ function validateResult(result) {
   check(Number.isInteger(result.files.count) && result.files.count >= 0, 'result.files.count must be a non-negative integer');
   check(Number.isInteger(result.files.bytes) && result.files.bytes >= 0, 'result.files.bytes must be a non-negative integer');
   check(result.published === null || isPlainObject(result.published), 'result.published must be null or an object');
+  if (result.published !== null) validatePublished(result.published);
 }
 
 // The progress record is the worker's stage pointer. `stageIndex` is 1-based

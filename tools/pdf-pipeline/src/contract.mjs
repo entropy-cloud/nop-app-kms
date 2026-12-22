@@ -14,3 +14,23 @@ export const JOB_STATES = Object.freeze([
   'cancelled',
   'expired',
 ]);
+
+// How a publication treats an existing analyzed target: refuse, or pick the
+// first free suffixed name.
+export const PUBLISH_CONFLICT_POLICIES = Object.freeze(['fail', 'suffix']);
+
+// The closed, path-free vocabulary of `result.published`. Raw filesystem
+// errors, stderr tails and paths never enter the record.
+export const PUBLISH_ERRORS = Object.freeze([
+  'target-exists',
+  'copy-failed',
+  'index-failed',
+  'index-timeout',
+  'index-spawn-failed',
+  'publication-changed',
+  'unknown',
+]);
+
+export const PUBLISH_STATUSES = Object.freeze(['succeeded', 'failed']);
+
+export const PUBLISH_INDEX_STATUSES = Object.freeze(['skipped', 'succeeded', 'failed']);

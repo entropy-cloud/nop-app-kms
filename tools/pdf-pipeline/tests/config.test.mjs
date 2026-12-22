@@ -467,3 +467,69 @@ test('resolveCallbackSecret is null when disabled and fails closed when enabled'
     's3cret',
   );
 });
+
+// --- M3-WI10: the publish config section ------------------------------------
+
+test('publish defaults are pinned', () => {
+  const { config } = loadConfig({ env: {} });
+  assert.deepEqual(config.publish, {
+    enabled: false,
+    analyzedRoot: 'analyzed',
+    onConflict: 'fail',
+    index: {
+      enabled: false,
+      command: [],
+      timeoutMs: 1800000,
+      routeTimeoutMs: 20000,
+    },
+  });
+});
+
+test('PDF_PIPELINE_ANALYZED_ROOT overrides publish.analyzedRoot', () => {
+  const { config, sources } = loadConfig({
+    env: { PDF_PIPELINE_ANALYZED_ROOT: '/tmp/acceptance-analyzed' },
+  });
+  assert.equal(config.publish.analyzedRoot, '/tmp/acceptance-analyzed');
+  assert.deepEqual(sources, ['defaults', 'env:PDF_PIPELINE_ANALYZED_ROOT']);
+  // an empty value is not applied, like every other env override
+  const { config: empty } = loadConfig({ env: { PDF_PIPELINE_ANALYZED_ROOT: '' } });
+  assert.equal(empty.publish.analyzedRoot, 'analyzed');
+});
+
+test('publish config validates every field and the enabled-with-empty-command rule', () => {
+  const base = baseConfig();
+  const withPublish = (patch) =>
+    validateConfig({
+      ...base,
+      publish: {
+        ...base.publish,
+        ...patch,
+        index: { ...base.publish.index, ...(patch.index ?? {}) },
+      },
+    });
+
+  assertConfigError(() => withPublish({ enabled: 'yes' }), 'publish.enabled');
+  assertConfigError(() => withPublish({ analyzedRoot: '' }), 'publish.analyzedRoot');
+  assertConfigError(() => withPublish({ analyzedRoot: 42 }), 'publish.analyzedRoot');
+  assertConfigError(() => withPublish({ onConflict: 'overwrite' }), 'publish.onConflict');
+  assertConfigError(() => withPublish({ index: { enabled: 'yes' } }), 'publish.index.enabled');
+  assertConfigError(() => withPublish({ index: { command: 'node' } }), 'publish.index.command');
+  assertConfigError(() => withPublish({ index: { command: [''] } }), 'publish.index.command');
+  assertConfigError(() => withPublish({ index: { command: [42] } }), 'publish.index.command');
+  assertConfigError(
+    () => withPublish({ index: { enabled: true, command: [] } }),
+    'publish.index.command',
+  );
+  assertConfigError(() => withPublish({ index: { timeoutMs: 0 } }), 'publish.index.timeoutMs');
+  assertConfigError(() => withPublish({ index: { timeoutMs: 1.5 } }), 'publish.index.timeoutMs');
+  assertConfigError(
+    () => withPublish({ index: { routeTimeoutMs: -1 } }),
+    'publish.index.routeTimeoutMs',
+  );
+
+  withPublish({
+    enabled: true,
+    onConflict: 'suffix',
+    index: { enabled: true, command: ['node', 'tools/knowledge-query/index.ts'] },
+  });
+});

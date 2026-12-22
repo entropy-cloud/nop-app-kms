@@ -14,6 +14,7 @@ import path from 'node:path';
 import { REPO_ROOT, loadConfig } from '../src/config.mjs';
 import { createJobRecord, validateJobRecord } from '../src/job.mjs';
 import { PackagingError } from '../src/packager.mjs';
+import { createPublisher } from '../src/publish.mjs';
 import { JobStore } from '../src/store.mjs';
 import { createWorker } from '../src/worker.mjs';
 
@@ -410,4 +411,59 @@ test('worker: a packager throw is packaging-failed and never succeeded', { timeo
   const record = await store.get(job.id);
   assert.equal(record.status, 'failed');
   assert.equal(record.result, null);
+});
+
+// --- M3-WI10: publication handoff -------------------------------------------
+
+test('worker: a succeeded job publishes and keeps the succeeded status', { timeout: 15000 }, async (t) => {
+  setEnv(t, { FAKE_INGEST_MODE: 'success' });
+  const { root, store, config, log, job } = await setup(t);
+  config.publish.enabled = true;
+  config.publish.analyzedRoot = path.join(root, 'analyzed');
+  const publisher = createPublisher({ store, config, log, now: Date.now });
+  const worker = createWorker({ store, config, log, now: Date.now, publisher });
+
+  const result = await worker.run(job);
+  assert.equal(result.status, 'succeeded');
+  const record = await store.get(job.id);
+  assert.equal(record.status, 'succeeded');
+  assert.equal(record.result.published.status, 'succeeded');
+  assert.equal(record.result.published.target, 'manual');
+  assert.equal(existsSync(path.join(root, 'analyzed', 'manual', 'state.yaml')), true);
+});
+
+test('worker: a publication failure is recorded, never thrown', { timeout: 15000 }, async (t) => {
+  setEnv(t, { FAKE_INGEST_MODE: 'success' });
+  const { root, store, config, log, job } = await setup(t);
+  config.publish.enabled = true;
+  config.publish.analyzedRoot = path.join(root, 'analyzed');
+  await mkdir(path.join(root, 'analyzed', 'manual'), { recursive: true });
+  const publisher = createPublisher({ store, config, log, now: Date.now });
+  const worker = createWorker({ store, config, log, now: Date.now, publisher });
+
+  const result = await worker.run(job);
+  assert.equal(result.status, 'succeeded');
+  const record = await store.get(job.id);
+  assert.equal(record.status, 'succeeded');
+  assert.equal(record.result.published.status, 'failed');
+  assert.equal(record.result.published.error, 'target-exists');
+});
+
+test('worker: publish.enabled writes the retrieval overlay for a default-profile job', { timeout: 15000 }, async (t) => {
+  setEnv(t, { FAKE_INGEST_MODE: 'success' });
+  let captured = null;
+  const spawnImpl = (command, argv, options) => {
+    captured = { command, argv, options };
+    return spawn(command, argv, options);
+  };
+  const { root, store, config, log, job, paths, worker } = await setup(t, { workerOptions: { spawnImpl } });
+  config.publish.enabled = true;
+  config.publish.analyzedRoot = path.join(root, 'analyzed');
+  const publisher = createPublisher({ store, config, log, now: Date.now });
+  const publishing = createWorker({ store, config, log, now: Date.now, spawnImpl, publisher });
+
+  await publishing.run(job);
+  const overlayPath = path.join(paths.jobDir, 'service-overlay.json');
+  assert.deepEqual(captured.argv.slice(-2), ['--config', overlayPath]);
+  assert.deepEqual(JSON.parse(await readFile(overlayPath, 'utf8')), { retrieval: { index: false } });
 });

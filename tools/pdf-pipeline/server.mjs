@@ -15,6 +15,7 @@ import { createJobsService } from './src/jobs.mjs';
 import { startServer } from './src/lifecycle.mjs';
 import { createLogger } from './src/log.mjs';
 import { createMetrics } from './src/metrics.mjs';
+import { createPublisher } from './src/publish.mjs';
 import { buildRoutes } from './src/routes.mjs';
 import { createRetentionSweeper } from './src/retention.mjs';
 import { createRunner } from './src/runner.mjs';
@@ -157,7 +158,10 @@ async function serve(config) {
     return 1;
   }
 
-  const worker = createWorker({ store, config, log, now });
+  // One publisher per server: the worker and the admin route share the
+  // per-job mutex, so they serialize instead of copying twice.
+  const publisher = createPublisher({ store, config, log, now });
+  const worker = createWorker({ store, config, log, now, publisher });
   // Declared before the runner: the settle hook reads it at call time, so the
   // dispatcher can be created after the runner without a TDZ hole.
   let dispatcher = null;
@@ -196,6 +200,7 @@ async function serve(config) {
     metrics,
     rateLimiter,
     diskGuard,
+    publisher,
     callbacks: () =>
       dispatcher?.status() ?? { pending: 0, delivered: 0, failed: 0, inFlight: 0 },
   });

@@ -158,6 +158,9 @@ function defaultHandler(call) {
   if (pathname === `/v1/jobs/${JOB_ID}/retry`) {
     return jsonResponse(envelope({ job: jobResource() }), { status: 202 });
   }
+  if (pathname === `/v1/jobs/${JOB_ID}/publish` && call.method === 'POST') {
+    return jsonResponse(envelope({ job: jobResource({ status: 'succeeded' }) }));
+  }
   if (pathname === '/v1/queue' && call.method === 'GET') {
     return jsonResponse(
       envelope({
@@ -270,6 +273,7 @@ test('verbs send the pinned method, path, query and headers', async (t) => {
     },
     { argv: ['cancel', JOB_ID], method: 'DELETE', pathname: `/v1/jobs/${JOB_ID}` },
     { argv: ['retry', JOB_ID], method: 'POST', pathname: `/v1/jobs/${JOB_ID}/retry` },
+    { argv: ['publish', JOB_ID], method: 'POST', pathname: `/v1/jobs/${JOB_ID}/publish` },
     { argv: ['queue'], method: 'GET', pathname: '/v1/queue' },
     { argv: ['pause'], method: 'POST', pathname: '/v1/queue/pause' },
     { argv: ['resume'], method: 'POST', pathname: '/v1/queue/resume' },
@@ -328,6 +332,7 @@ test('--json prints the parsed server envelope verbatim', async (t) => {
     ['list'],
     ['cancel', JOB_ID],
     ['retry', JOB_ID],
+    ['publish', JOB_ID],
     ['queue'],
     ['pause'],
     ['resume'],

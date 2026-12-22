@@ -362,3 +362,18 @@ test('an unknown query parameter on /health is 400 invalid-parameter', async (t)
   assert.equal(body.error.code, 'invalid-parameter');
   assert.deepEqual(body.error.details, { field: 'x', allowed: [] });
 });
+
+test('the publication route is admin-scoped and discoverable', (t) => {
+  const { config } = makeConfig(t);
+  const registry = buildRegistry(config);
+  const capabilities = buildCapabilities({ registry, config, version: VERSION });
+  const openapi = buildOpenApi({ registry, config, version: VERSION });
+
+  const route = registry.find((entry) => entry.path === '/v1/jobs/{id}/publish');
+  assert.equal(route.method, 'POST');
+  assert.equal(route.scope, 'queue:admin');
+
+  const endpoint = capabilities.endpoints.find((entry) => entry.path === '/v1/jobs/{id}/publish');
+  assert.equal(endpoint.scope, 'queue:admin');
+  assert.equal(openapi.paths['/v1/jobs/{id}/publish'].post.operationId, 'publishJob');
+});

@@ -36,7 +36,7 @@ When facts conflict or it is unclear which doc is authoritative, read `docs/guid
 ## Current Technical Baseline
 
 - Frontend stack: React 19 + Vite + TypeScript console (`tools/knowledge-query/web/`), pnpm workspace tooling aligned with the `nop-chaos-flux` baseline (`~/app/nop-chaos-flux`); React 19 is the only supported React baseline
-- Backend stack: first version is TypeScript on Node.js ESM >= 25, installed and orchestrated with pnpm; `tools/ingest-pipeline` (LangGraph orchestrator, js-yaml, pdfjs-dist, MinerU CLI for S2 conversion, Python venv provisioned per machine) and `tools/knowledge-query` (TypeScript, SQLite FTS5 + vector dual-channel retrieval). A Java server implementation is the planned later version; contracts and provider seams stay language-neutral.
+- Backend stack: first version is TypeScript on Node.js ESM >= 25, installed and orchestrated with pnpm; `tools/ingest-pipeline` (LangGraph orchestrator, js-yaml, pdfjs-dist, MinerU CLI for S2 conversion, Python venv provisioned per machine), `tools/knowledge-query` (TypeScript, SQLite FTS5 + vector dual-channel retrieval) and `tools/pdf-pipeline` (zero-dependency Node REST service that wraps the ingest CLI, packages workdirs and optionally publishes them into the analyzed corpus with an index handoff). A Java server implementation is the planned later version; contracts and provider seams stay language-neutral.
 - Database/model source: file-first — `analyzed/` workdirs are the sole state authority (`state.yaml` per document); the query index (`tools/knowledge-query/index-data/`) is disposable and rebuildable
 - AI models: OpenAI-compatible endpoints configured in each package's `config.*.yaml` (classifier / arbiter / vision / summarizer / namer roles)
 - Verification commands: see `## Verification` below
@@ -56,6 +56,7 @@ Replace every placeholder before implementation work starts.
 | Unit tests                | `pnpm -C tools/ingest-pipeline test` + `pnpm -C tools/knowledge-query test` |
 | Knowledge-surface drill tests | `node --test tools/tests/full-chain-drill.test.mjs` |
 | PDF pipeline service tests | `node --test 'tools/pdf-pipeline/tests/**/*.test.mjs'` |
+| PDF pipeline real-stack probe (slow; needs MinerU + model endpoints) | `PDF_PIPELINE_ACCEPTANCE=1 node tools/pdf-pipeline/tests/acceptance/real-stack-probe.mjs --mode halt` |
 | E2E / integration tests   | `tools/knowledge-query/tests/e2e.test.ts` in knowledge-query (same `pnpm test` run) |
 | Proof self-checks         | `npm run check:proofs` (repo root: task/wf `--self-test` + `node --test tools/tests/checker-cli.test.mjs`) |
 | Proof cross-repo reconciliation (local only, needs sibling erp checkout) | `npm run check:proofs:erp` (`ERP_DIR` env overrides the erp path; default `/Volumes/data2/app/nop-app-erp`) |

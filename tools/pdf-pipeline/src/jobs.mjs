@@ -44,6 +44,7 @@ import {
   normalizeTarget,
 } from './job.mjs';
 import { multipartBoundary, parseMultipart } from './multipart.mjs';
+import { PublicationError } from './publish.mjs';
 import {
   CorruptJobRecordError,
   IllegalTransitionError,
@@ -249,6 +250,7 @@ export function createJobsService({
   rateLimiter = null,
   diskGuard = null,
   callbacks = null,
+  publisher = null,
 }) {
   const clock = typeof now === 'function' ? now : () => now;
 
@@ -305,6 +307,12 @@ export function createJobsService({
     }
     if (error instanceof QueueFullError) {
       return errorFor('queue-full', error.message, { ...error.details });
+    }
+    if (error instanceof PublicationError) {
+      if (error.reason === 'not-found') {
+        return errorFor('not-found', error.message, { ...error.details });
+      }
+      return errorFor('conflict', error.message, { ...error.details });
     }
     return error;
   }
@@ -1034,8 +1042,29 @@ export function createJobsService({
     }
   }
 
-  async function cancelJob({ params }) {
+  // Manual publication / handoff repair: the admin route. The state table and
+  // the per-job mutex live in the publisher; this method only resolves the job
+  // and translates its refusals into the closed HTTP envelope.
+  async function publishJob({ params }) {
     try {
+      const record = await requireJob(params?.id);
+      if (publisher === null) {
+        throw errorFor('service-unavailable', 'Publication is not configured', {
+          reason: 'publication-unavailable',
+        });
+      }
+      // A manual publish when publication is disabled could only be a silent
+      // no-op; refuse it explicitly instead.
+      if (config.publish?.enabled !== true) {
+        throw errorFor('conflict', 'Publication is disabled', { reason: 'publication-disabled' });
+      }
+      return toJobResource(await publisher.publish(record, { route: true }));
+    } catch (error) {
+      throw translate(error);
+    }
+  }
+
+  async function cancelJob({ params }) {    try {
       const record = await store.requestCancel(params?.id, { actor: 'api', at: clock() });
       return toJobResource(record);
     } catch (error) {
@@ -1414,6 +1443,7 @@ export function createJobsService({
     getBatch,
     waitForBatch,
     getBatchResult,
+    publishJob,
     cancelJob,
     retryJob,
     getResult,

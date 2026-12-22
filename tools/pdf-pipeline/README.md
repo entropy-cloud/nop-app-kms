@@ -8,8 +8,9 @@ executes jobs in a bounded worker pool, the worker that runs the ingest CLI as a
 (stage progress, timeout, cancel escalation, exit classification), the packager that
 turns a successful workdir into a deterministic ZIP plus manifest, and the delivery
 surface (ZIP download, manifest, one path-confined file, queue/worker views, log tail,
-pause/resume and retention purge). `client.mjs` is the zero-dependency agent client
-over that surface.
+pause/resume and retention purge), and the opt-in publication of a succeeded workdir
+into the analyzed corpus with a bounded retrieval-index handoff. `client.mjs` is the
+zero-dependency agent client over that surface.
 
 ## Quick start
 
@@ -56,6 +57,9 @@ curl -X DELETE http://127.0.0.1:8130/v1/jobs/<jobId>
 
 # retry a failed/cancelled job while attempts remain
 curl -X POST http://127.0.0.1:8130/v1/jobs/<jobId>/retry
+
+# publish a succeeded job into the analyzed corpus, or repair its index handoff
+curl -X POST http://127.0.0.1:8130/v1/jobs/<jobId>/publish
 
 # long-poll until terminal (or ?timeout=<seconds>, 1..120, default 30)
 curl 'http://127.0.0.1:8130/v1/jobs/<jobId>/wait?timeout=60'
@@ -183,6 +187,59 @@ keeps new jobs queued while running jobs continue. `POST /v1/admin/purge` runs o
 retention sweep: expired terminal jobs lose their artifacts and keep an `expired`
 tombstone.
 
+## Publication (KMS integration)
+
+Publication is opt-in (`publish.enabled`, default false). After a job's ZIP exists the
+worker copies `<jobDir>/work/<workdir>` (a copy, never a move) to
+`<publish.analyzedRoot>/<target>` and, when `publish.index.enabled`, runs the configured
+index command for that target. The result is recorded in `result.published` and never
+changes the job's `succeeded` status:
+
+```json
+{
+  "status": "succeeded",
+  "target": "manual",
+  "at": "2026-12-22T03:32:54.645Z",
+  "index": { "status": "succeeded", "exitCode": 0, "durationMs": 55, "error": null },
+  "error": null
+}
+```
+
+The record is path-free: both error fields use the closed vocabulary
+`target-exists`, `copy-failed`, `index-failed`, `index-timeout`, `index-spawn-failed`,
+`publication-changed`, `unknown`, and details stay in the service log. An existing target
+follows `publish.onConflict` (`fail` or `suffix`). The index argv substitutes
+`{target}`, `{repoRoot}`, `{analyzedRoot}` and `{analyzedPath}`; always name the corpus:
+
+```json
+{
+  "publish": {
+    "enabled": true,
+    "analyzedRoot": "analyzed",
+    "onConflict": "fail",
+    "index": {
+      "enabled": true,
+      "command": [
+        "node", "tools/knowledge-query/index.ts",
+        "--target", "{target}", "--corpus", "{analyzedRoot}", "--root", "{repoRoot}"
+      ],
+      "timeoutMs": 1800000,
+      "routeTimeoutMs": 20000
+    }
+  }
+}
+```
+
+`POST /v1/jobs/<id>/publish` (`queue:admin`) re-runs the state table under a per-job mutex:
+an unpublished or failed publication is re-run fully, a succeeded publication with a
+succeeded index is `409 already-published`, a succeeded publication with a failed/skipped
+index is repaired index-only, and a disabled index is `409 index-disabled`. The client
+verb is `publish <id>`.
+
+For service runs the service is the single index authority: a default-profile job gets a
+JSON overlay that sets `retrieval.index: false`, and a named profile config must set it
+itself. `PDF_PIPELINE_ANALYZED_ROOT` overrides `publish.analyzedRoot`.
+
 ## Agent client
 
 `client.mjs` covers the whole agent loop and the queue-management verbs. It is
@@ -304,7 +361,7 @@ Precedence, lowest to highest:
 3. environment variables (`PDF_PIPELINE_HOST`, `PDF_PIPELINE_PORT`,
    `PDF_PIPELINE_DATA_ROOT`, `PDF_PIPELINE_INGEST_CLI`, `PDF_PIPELINE_WORKERS`,
    `PDF_PIPELINE_LOG_LEVEL`, `PDF_PIPELINE_LOG_DIR`, `PDF_PIPELINE_AUTH_REQUIRED`,
-   `PDF_PIPELINE_CONFIG`)
+   `PDF_PIPELINE_ANALYZED_ROOT`, `PDF_PIPELINE_CONFIG`)
 4. CLI flags (`--host`, `--port`, `--data-root`, `--ingest-cli`, `--workers`,
    `--log-level`, `--log-dir`)
 

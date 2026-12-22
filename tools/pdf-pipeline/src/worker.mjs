@@ -6,7 +6,7 @@
 // The scheduler that claims jobs and the HTTP runner are M1-WI4.
 
 import { spawn } from 'node:child_process';
-import { open, readdir, stat } from 'node:fs/promises';
+import { open, readdir, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
 import { REPO_ROOT, resolveRepoPath } from './config.mjs';
@@ -62,6 +62,7 @@ export function createWorker({
   now = Date.now,
   spawnImpl = spawn,
   packager = packageJob,
+  publisher = null,
 } = {}) {
   if (!store) throw new TypeError('createWorker requires the job store');
   if (!config) throw new TypeError('createWorker requires the service config');
@@ -116,12 +117,20 @@ export function createWorker({
     if (typeof job.options.until === 'string' && job.options.until !== '') {
       argv.push('--until', job.options.until);
     }
+    // One index authority per service run: a named profile must carry its own
+    // `retrieval.index: false`, and a default-profile run gets a service-owned
+    // JSON overlay (JSON is valid YAML) that disables the ingest post-hook.
+    // Only when publication owns the handoff; with it off the ingest config
+    // keeps its own retrieval behavior unchanged.
+    let configPath = null;
     if (job.options.profile !== 'default') {
       const profileConfig = config.pipeline.profiles?.[job.options.profile];
-      if (typeof profileConfig === 'string' && profileConfig !== '') {
-        argv.push('--config', profileConfig);
-      }
+      if (typeof profileConfig === 'string' && profileConfig !== '') configPath = profileConfig;
+    } else if (config.publish?.enabled) {
+      configPath = path.join(paths.jobDir, 'service-overlay.json');
+      await writeFile(configPath, `${JSON.stringify({ retrieval: { index: false } })}\n`);
     }
+    if (configPath !== null) argv.push('--config', configPath);
     if (job.attempts > 1 && (await pathExists(path.join(expectedWorkdir, 'state.yaml')))) {
       argv.push('--resume');
     }
@@ -372,7 +381,24 @@ export function createWorker({
         published: null,
       };
       const record = await store.finish(job.id, { status: 'succeeded', at, exitCode: 0, result });
-      return summarize(record, { durationMs, signalName: exit.signal, workdir: packaged.workdir });
+      // Publication runs after the ZIP exists and before the slot is released.
+      // `limits.maxJobDurationMs` bounds the child only; the handoff is bounded
+      // by `publish.index.timeoutMs`, and its failure is recorded on the record,
+      // never thrown at the runner.
+      let published = record;
+      if (publisher !== null && config.publish?.enabled) {
+        try {
+          published = await publisher.publish(record);
+        } catch (error) {
+          log?.warn?.({
+            event: 'worker.publish-failed',
+            id: job.id,
+            reason: error?.reason ?? null,
+            message: error?.message ?? String(error),
+          });
+        }
+      }
+      return summarize(published, { durationMs, signalName: exit.signal, workdir: packaged.workdir });
     }
 
     if (exit.code === 2) {

@@ -38,6 +38,7 @@ const VERBS = new Set([
   'batch',
   'events',
   'deadletter',
+  'publish',
   'doctor',
 ]);
 
@@ -79,6 +80,7 @@ Commands:
   list [--status s] [--limit n] [--cursor c]
   cancel <id>              Cancel a queued job or request cancellation of a running one
   retry <id>               Requeue a failed or cancelled job
+  publish <id>             Publish a succeeded job or repair its index handoff (admin)
   queue                    Queue and worker summary
   pause | resume           Pause or resume claiming
   purge                    Run one retention sweep
@@ -914,6 +916,18 @@ export async function main(
       case 'retry': {
         const id = requirePositional(1, 'id');
         const envelope = await request(`/v1/jobs/${encodeURIComponent(id)}/retry`, {
+          method: 'POST',
+        });
+        if (json) printJson(envelope);
+        else writeOut(jobBlock(envelope.data.job));
+        return 0;
+      }
+
+      case 'publish': {
+        const id = requirePositional(1, 'id');
+        // The handoff is bounded by publish.index.routeTimeoutMs on the
+        // server; --request-timeout raises the client's own deadline if needed.
+        const envelope = await request(`/v1/jobs/${encodeURIComponent(id)}/publish`, {
           method: 'POST',
         });
         if (json) printJson(envelope);
