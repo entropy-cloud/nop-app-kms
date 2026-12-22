@@ -13,7 +13,7 @@ audit-rounds: 0
 
 ### M0 — Conversion Foundation And Evidence
 
-- [ ] WI1 Validation corpus acquisition (Owner: `docs/architecture/ingest-pipeline.md`; Deliverable: a fetch script plus provenance manifest (source URL, license, sha256, format) under `tools/ingest-pipeline/tests/corpus/office/` and a small committed fixture per family, covering dev documentation in docx/xlsx/pptx/doc/xls/ppt/odt and HTML/markdown; deps: none)
+- [x] WI1 Validation corpus acquisition (Owner: `docs/architecture/ingest-pipeline.md`; Deliverable: a fetch script plus provenance manifest (source URL, license, sha256, format) under `tools/ingest-pipeline/tests/corpus/office/` and a small committed fixture per family, covering dev documentation in docx/xlsx/pptx/doc/xls/ppt/odt and HTML/markdown; deps: none)
 - [ ] WI2 Format support matrix (Owner: `docs/architecture/ingest-pipeline.md`; Deliverable: a per-format matrix over the WI1 corpus recording what converts, what loses structure and what fails today, with the exact command and engine version for every row; deps: WI1)
 - [ ] WI3 Conversion engine adapter contract (Owner: `docs/architecture/ingest-pipeline.md`; Deliverable: one adapter module with a configured engine endpoint, pinned version, temp-dir confinement, timeout, output validation (a zero exit code is not proof), closed error vocabulary and conversion provenance, tested against a fake engine script; deps: none)
 - [ ] WI4 OOXML conversion with complete asset extraction (Owner: `docs/architecture/ingest-pipeline.md`; Deliverable: docx/pptx/xlsx convert to canonical markdown with a `media/` directory and a per-document asset manifest for all three formats, not only docx; sheet and slide structure preserved; deps: WI2, WI3)

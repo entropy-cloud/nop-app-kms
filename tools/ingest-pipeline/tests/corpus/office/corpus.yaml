@@ -1,0 +1,178 @@
+# Validation corpus for the multi-format document pipeline (roadmap M0-WI1).
+#
+# Every URL embeds its immutable revision. Two downloads per format; exactly
+# one entry per format is the small committed fixture (fixture: true).
+# See README.md for usage and NOTICE.md for fixture provenance.
+corpusMaxBytes: 41943040
+sources:
+  # docx
+  - id: requirements
+    format: docx
+    family: ooxml
+    url: https://raw.githubusercontent.com/entropy-cloud/nop-entropy/45146e1c14c111ac0ddae9707d25a90c2c7cfa15/nop-ai/nop-ai-coder/src/test/resources/io/nop/ai/coder/requirements.docx
+    revision: 45146e1c14c111ac0ddae9707d25a90c2c7cfa15
+    license: Apache-2.0
+    sourcePath: nop-ai/nop-ai-coder/src/test/resources/io/nop/ai/coder/requirements.docx
+    maxBytes: 262144
+    fixture: true
+  - id: bug60341
+    format: docx
+    family: ooxml
+    url: https://raw.githubusercontent.com/apache/poi/ecfbf38970c73cc48e33dab65238af509dfbe74a/test-data/document/Bug60341.docx
+    revision: ecfbf38970c73cc48e33dab65238af509dfbe74a
+    license: Apache-2.0
+    sourcePath: test-data/document/Bug60341.docx
+    maxBytes: 5242880
+    fixture: false
+  # xlsx
+  - id: nop-file-orm
+    format: xlsx
+    family: ooxml
+    url: https://raw.githubusercontent.com/entropy-cloud/nop-entropy/45146e1c14c111ac0ddae9707d25a90c2c7cfa15/nop-file/model/nop-file.orm.xlsx
+    revision: 45146e1c14c111ac0ddae9707d25a90c2c7cfa15
+    license: Apache-2.0
+    sourcePath: nop-file/model/nop-file.orm.xlsx
+    maxBytes: 262144
+    fixture: true
+  - id: '59021'
+    format: xlsx
+    family: ooxml
+    url: https://raw.githubusercontent.com/apache/poi/ecfbf38970c73cc48e33dab65238af509dfbe74a/test-data/spreadsheet/59021.xlsx
+    revision: ecfbf38970c73cc48e33dab65238af509dfbe74a
+    license: Apache-2.0
+    sourcePath: test-data/spreadsheet/59021.xlsx
+    maxBytes: 5242880
+    fixture: false
+  # pptx
+  - id: crop-to-0
+    format: pptx
+    family: ooxml
+    url: https://raw.githubusercontent.com/apache/poi/ecfbf38970c73cc48e33dab65238af509dfbe74a/test-data/slideshow/crop-to-0.pptx
+    revision: ecfbf38970c73cc48e33dab65238af509dfbe74a
+    license: Apache-2.0
+    sourcePath: test-data/slideshow/crop-to-0.pptx
+    maxBytes: 262144
+    fixture: true
+  - id: xlang-intro
+    format: pptx
+    family: ooxml
+    url: https://raw.githubusercontent.com/entropy-cloud/nop-entropy/45146e1c14c111ac0ddae9707d25a90c2c7cfa15/docs/ppt/xlang-intro.pptx
+    revision: 45146e1c14c111ac0ddae9707d25a90c2c7cfa15
+    license: Apache-2.0
+    sourcePath: docs/ppt/xlang-intro.pptx
+    maxBytes: 5242880
+    fixture: false
+  # doc
+  - id: bug60942b
+    format: doc
+    family: legacy-binary
+    url: https://raw.githubusercontent.com/apache/poi/ecfbf38970c73cc48e33dab65238af509dfbe74a/test-data/document/Bug60942b.doc
+    revision: ecfbf38970c73cc48e33dab65238af509dfbe74a
+    license: Apache-2.0
+    sourcePath: test-data/document/Bug60942b.doc
+    maxBytes: 262144
+    fixture: true
+  - id: '52117'
+    format: doc
+    family: legacy-binary
+    url: https://raw.githubusercontent.com/apache/poi/ecfbf38970c73cc48e33dab65238af509dfbe74a/test-data/document/52117.doc
+    revision: ecfbf38970c73cc48e33dab65238af509dfbe74a
+    license: Apache-2.0
+    sourcePath: test-data/document/52117.doc
+    maxBytes: 5242880
+    fixture: false
+  # xls
+  - id: '48325'
+    format: xls
+    family: legacy-binary
+    url: https://raw.githubusercontent.com/apache/poi/ecfbf38970c73cc48e33dab65238af509dfbe74a/test-data/spreadsheet/48325.xls
+    revision: ecfbf38970c73cc48e33dab65238af509dfbe74a
+    license: Apache-2.0
+    sourcePath: test-data/spreadsheet/48325.xls
+    maxBytes: 262144
+    fixture: true
+  - id: 12561-1
+    format: xls
+    family: legacy-binary
+    url: https://raw.githubusercontent.com/apache/poi/ecfbf38970c73cc48e33dab65238af509dfbe74a/test-data/spreadsheet/12561-1.xls
+    revision: ecfbf38970c73cc48e33dab65238af509dfbe74a
+    license: Apache-2.0
+    sourcePath: test-data/spreadsheet/12561-1.xls
+    maxBytes: 5242880
+    fixture: false
+  # ppt
+  - id: single-coloured-page
+    format: ppt
+    family: legacy-binary
+    url: https://raw.githubusercontent.com/apache/poi/ecfbf38970c73cc48e33dab65238af509dfbe74a/test-data/slideshow/Single_Coloured_Page.ppt
+    revision: ecfbf38970c73cc48e33dab65238af509dfbe74a
+    license: Apache-2.0
+    sourcePath: test-data/slideshow/Single_Coloured_Page.ppt
+    maxBytes: 262144
+    fixture: true
+  - id: incorrect-slide-order
+    format: ppt
+    family: legacy-binary
+    url: https://raw.githubusercontent.com/apache/poi/ecfbf38970c73cc48e33dab65238af509dfbe74a/test-data/slideshow/incorrect_slide_order.ppt
+    revision: ecfbf38970c73cc48e33dab65238af509dfbe74a
+    license: Apache-2.0
+    sourcePath: test-data/slideshow/incorrect_slide_order.ppt
+    maxBytes: 5242880
+    fixture: false
+  # odt
+  - id: odf-text-document
+    format: odt
+    family: odf
+    url: https://raw.githubusercontent.com/tdf/odftoolkit/9fb07960d9a841cdb7a440d9f02f3da315f800a6/odfdom/src/main/resources/OdfTextDocument.odt
+    revision: 9fb07960d9a841cdb7a440d9f02f3da315f800a6
+    license: Apache-2.0
+    sourcePath: odfdom/src/main/resources/OdfTextDocument.odt
+    maxBytes: 262144
+    fixture: true
+  - id: character-styles
+    format: odt
+    family: odf
+    url: https://raw.githubusercontent.com/tdf/odftoolkit/9fb07960d9a841cdb7a440d9f02f3da315f800a6/docs/docs/presentations/character-styles.odt
+    revision: 9fb07960d9a841cdb7a440d9f02f3da315f800a6
+    license: Apache-2.0
+    sourcePath: docs/docs/presentations/character-styles.odt
+    maxBytes: 5242880
+    fixture: false
+  # html
+  - id: flex-layout
+    format: html
+    family: text
+    url: https://raw.githubusercontent.com/entropy-cloud/nop-entropy/45146e1c14c111ac0ddae9707d25a90c2c7cfa15/docs/frontend/examples/flex-layout.html
+    revision: 45146e1c14c111ac0ddae9707d25a90c2c7cfa15
+    license: Apache-2.0
+    sourcePath: docs/frontend/examples/flex-layout.html
+    maxBytes: 262144
+    fixture: true
+  - id: template-ppt
+    format: html
+    family: text
+    url: https://raw.githubusercontent.com/entropy-cloud/nop-entropy/45146e1c14c111ac0ddae9707d25a90c2c7cfa15/docs/ppt/prompts/template.ppt.html
+    revision: 45146e1c14c111ac0ddae9707d25a90c2c7cfa15
+    license: Apache-2.0
+    sourcePath: docs/ppt/prompts/template.ppt.html
+    maxBytes: 5242880
+    fixture: false
+  # md
+  - id: custom-dsl
+    format: md
+    family: text
+    url: https://raw.githubusercontent.com/entropy-cloud/nop-entropy/45146e1c14c111ac0ddae9707d25a90c2c7cfa15/docs/tutorial/simple/13-custom-dsl.md
+    revision: 45146e1c14c111ac0ddae9707d25a90c2c7cfa15
+    license: Apache-2.0
+    sourcePath: docs/tutorial/simple/13-custom-dsl.md
+    maxBytes: 262144
+    fixture: true
+  - id: tutorial-en
+    format: md
+    family: text
+    url: https://raw.githubusercontent.com/entropy-cloud/nop-entropy/45146e1c14c111ac0ddae9707d25a90c2c7cfa15/docs/tutorial/tutorial_en.md
+    revision: 45146e1c14c111ac0ddae9707d25a90c2c7cfa15
+    license: Apache-2.0
+    sourcePath: docs/tutorial/tutorial_en.md
+    maxBytes: 5242880
+    fixture: false

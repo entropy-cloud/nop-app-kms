@@ -56,6 +56,8 @@ Only packages declaring `pipeline: model-package-v1` in `manifest.json` are reco
 
 `pnpm -C tools/ingest-pipeline test` — node:test suites covering S0-S6, naming, config merge, providers, and the query walker; PDFs are generated programmatically (`tools/ingest-pipeline/tests/helpers/build-pdf.mjs`).
 
+Multi-format validation corpus: `tools/ingest-pipeline/tests/corpus/office/` holds `corpus.yaml` (pinned source URLs, revisions, formats and licenses) plus `corpus.lock.json` (reviewed size + sha256), covering docx/xlsx/pptx/doc/xls/ppt/odt/html/md with two downloads per format and one committed fixture per format. Fetch and verify with `node tools/ingest-pipeline/tests/corpus/office/fetch.mjs --fetch` then `--check` (`--report` prints per-format coverage); `downloads/` is gitignored and never committed, and its offline suite runs in the package test glob. Every source carries a license, every committed fixture needs a `NOTICE.md` entry, and a changed upstream file surfaces as `hash-mismatch` rather than silent drift.
+
 ## MinerU Provisioning
 
 S2 needs the MinerU CLI (Python). Provision a venv at `tools/ingest-pipeline/vendor/mineru-venv/` or point `MINERU_CLI` at any CLI path / HTTP service URL. The venv itself is machine-local and never committed.

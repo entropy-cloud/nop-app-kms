@@ -1,0 +1,115 @@
+{
+  "lockVersion": 1,
+  "sources": {
+    "doc/52117": {
+      "bytes": 7168,
+      "sha256": "39dc33af3d370cb9ad5f1742298c5d657e8ed65d4c2251e789a38172e51735ff"
+    },
+    "doc/bug60942b": {
+      "bytes": 6144,
+      "sha256": "183379e7c855aeed2c496f1170e4e2bec16bfde9fddc49ae0fa14f765947430f"
+    },
+    "docx/bug60341": {
+      "bytes": 2297,
+      "sha256": "56147fba379742c9b73e98787ff171c7ed37b038e623ed26749dab6b90a009ab"
+    },
+    "docx/requirements": {
+      "bytes": 16325,
+      "sha256": "b2037a9641fb602e55a769f23f5d5af27788cbb0c52f661a7204a01f14020b92"
+    },
+    "html/flex-layout": {
+      "bytes": 1829,
+      "sha256": "58d7b040c08c61e4c56847b64f9b4dac8c4cab7d1181d89d4b29780dfeba94b4"
+    },
+    "html/template-ppt": {
+      "bytes": 27701,
+      "sha256": "f15478aec7004833661980d7d5fc1a62843dad861524ac09ce80146d30a4422c"
+    },
+    "md/custom-dsl": {
+      "bytes": 7312,
+      "sha256": "559c92324e17608e034a7f634c6917f8ab3b2c0c59e21bfc5e7b9c1247ab9b91"
+    },
+    "md/tutorial-en": {
+      "bytes": 40384,
+      "sha256": "f839ea55abe5d01cbc13338ff0f88f41e302d76c56f1de570a933263bbf4f8b0"
+    },
+    "odt/character-styles": {
+      "bytes": 13370,
+      "sha256": "e617eabb05960877117f1a5a59ced577eeeb220545e47b7f4febe7fc0febe88f"
+    },
+    "odt/odf-text-document": {
+      "bytes": 9897,
+      "sha256": "9e2cf4332458d2d3670be9343e9d0ff1c9c98fcad785d34bec0e0e3c9fb6b4a5"
+    },
+    "ppt/incorrect-slide-order": {
+      "bytes": 9728,
+      "sha256": "c9fcede64db56c68d7a2c34667800ee96eae6e4f36a07290c4b47793c7a8bb40"
+    },
+    "ppt/single-coloured-page": {
+      "bytes": 9728,
+      "sha256": "120fd65304563887738ae9cfa1f366389acf9bddb40fefab4693e4653b50f9d0"
+    },
+    "pptx/crop-to-0": {
+      "bytes": 10314,
+      "sha256": "5d6aa3a226c6257592e3d97d4a4a4e4832c16411116d97e70676f38dc5a525c5"
+    },
+    "pptx/xlang-intro": {
+      "bytes": 941106,
+      "sha256": "30728b4a809d24a2913943b967fe105742a016f30c7aa21c0fdf8419a3113b25"
+    },
+    "xls/12561-1": {
+      "bytes": 32768,
+      "sha256": "17db7f43fc978d4038a6cb1255d57fddcbb802e2c874199ba84cdf669ee35018"
+    },
+    "xls/48325": {
+      "bytes": 4096,
+      "sha256": "a8d04adb8523ba6ef02e731aeebb988da8540f7e7fa523662bec5c34140a67c2"
+    },
+    "xlsx/59021": {
+      "bytes": 1933,
+      "sha256": "997e89569a755137fe27ada119ab2850ed88b7ec1d2592e613567c3ad562de46"
+    },
+    "xlsx/nop-file-orm": {
+      "bytes": 20932,
+      "sha256": "01139d62962021489a6a364bf4d57c8428376347d0d81a99ac2ebeac79cf1d80"
+    }
+  },
+  "fixtures": {
+    "doc/bug60942b": {
+      "bytes": 6144,
+      "sha256": "183379e7c855aeed2c496f1170e4e2bec16bfde9fddc49ae0fa14f765947430f"
+    },
+    "docx/requirements": {
+      "bytes": 16325,
+      "sha256": "b2037a9641fb602e55a769f23f5d5af27788cbb0c52f661a7204a01f14020b92"
+    },
+    "html/flex-layout": {
+      "bytes": 1829,
+      "sha256": "58d7b040c08c61e4c56847b64f9b4dac8c4cab7d1181d89d4b29780dfeba94b4"
+    },
+    "md/custom-dsl": {
+      "bytes": 7312,
+      "sha256": "559c92324e17608e034a7f634c6917f8ab3b2c0c59e21bfc5e7b9c1247ab9b91"
+    },
+    "odt/odf-text-document": {
+      "bytes": 9897,
+      "sha256": "9e2cf4332458d2d3670be9343e9d0ff1c9c98fcad785d34bec0e0e3c9fb6b4a5"
+    },
+    "ppt/single-coloured-page": {
+      "bytes": 9728,
+      "sha256": "120fd65304563887738ae9cfa1f366389acf9bddb40fefab4693e4653b50f9d0"
+    },
+    "pptx/crop-to-0": {
+      "bytes": 10314,
+      "sha256": "5d6aa3a226c6257592e3d97d4a4a4e4832c16411116d97e70676f38dc5a525c5"
+    },
+    "xls/48325": {
+      "bytes": 4096,
+      "sha256": "a8d04adb8523ba6ef02e731aeebb988da8540f7e7fa523662bec5c34140a67c2"
+    },
+    "xlsx/nop-file-orm": {
+      "bytes": 20932,
+      "sha256": "01139d62962021489a6a364bf4d57c8428376347d0d81a99ac2ebeac79cf1d80"
+    }
+  }
+}
