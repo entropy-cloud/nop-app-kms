@@ -302,6 +302,17 @@ epistemic := 不赋值                      // legacy 不是 v1，不断言类�
 
 这个演算只演示 v1 的 `subject` 能承载 model 身份，不构成适配器规范；转换若发生，由具名适配器与其 owner doc 拥有（见上）。
 
+### 4.5 customization-registry 映射
+
+`tools/customization-registry.mjs` 把 erp checkout 的 20 份定制指南机械抽取为定制点 registry，并投影为本信封（`domain: customization-registry`）。它是只使用 `measured` 与 `heuristic` 两个通道的生产者：
+
+- **measured → `facts`**：条目字段全部来自显式表格单元或显式段落原文，且升级影响不是推断出来的（`upgradeImpact.basis` 为 `declared` 或 `absent`）。条目 `kind: customization-point`，`subject` 是需求类别，`value` 为 `{registryId, entry}`，`provenance` 为 `customization-registry:<file>#L<line>`，`derivedFrom` 是来源文档。
+- **heuristic → `signals`**：升级影响只能由关键词映射推断的条目（`upgradeImpact.basis: inferred`）。`score` 是按来源类型的固定序（表格映射 1.0、段落推断 0.6、关键词映射 0.4，未校准），`confidence` 是未校准常量，`suggests` 引用 registry 条目 id。
+- **不产生 `proved`**：没有封闭结构可做精确推导；registry 是文档的结构化投影，不是模型上的必然判定。**不产生 `judged`**：升级影响是文档作者的判断，工具不冒充判断者；把文档判断包装成 judgment 会伪造 `actor`。
+- **“derived” 不是类别**：roadmap 里的 “derived fact” 指“由 owner 文档派生出的 registry 条目”。可机械抽取的条目是 `measured`，需要推断的条目是 `heuristic`；§2 的四类封闭集不变。
+- **查询面**：摄取后的对象类型是 `derived-knowledge`，经 `derived_knowledge` MCP 工具或 `GET /v1/knowledge/derived` 读取（投影在 `tools/knowledge-query/src/derived-knowledge.ts`）。对象不自动进入 FTS chunk 索引：摄取只写知识对象库，检索面需另行索引。
+- **重跑与摄取**：`node tools/customization-registry.mjs --input <erp-root> --output analyzed/erp-customization-registry --verify` 生成 `registry.json` 与 `registry-report.json`（确定性字节，重复运行逐字节相同）；`node tools/knowledge-query/src/ingest-knowledge-report.ts --report analyzed/erp-customization-registry/registry-report.json` 写入知识对象库，重跑同一报告 `minted=0`（内容哈希去重）。
+
 ## 5. 消费规则
 
 类别只由 owner doc 登记，任何消费方不得改写。以下义务是规范性的（MUST / MUST NOT）：
