@@ -39,11 +39,14 @@ node tools/ingest-pipeline/tests/corpus/office/fetch.mjs --list
 # download every entry (safe to re-run: verified files are skipped)
 node tools/ingest-pipeline/tests/corpus/office/fetch.mjs --fetch [--retries 3]
 
-# pin the reviewed hashes (never re-pins a mismatching file)
+# pin the reviewed source hashes (never re-pins a mismatching file)
 node tools/ingest-pipeline/tests/corpus/office/fetch.mjs --record-hash
 
 # copy the fixture entries into fixtures/ (after --fetch and --record-hash)
 node tools/ingest-pipeline/tests/corpus/office/fetch.mjs --fetch-fixtures
+
+# pin the fixture hashes once the fixture files exist
+node tools/ingest-pipeline/tests/corpus/office/fetch.mjs --record-hash
 
 # verify downloads, fixtures, lock and NOTICE entries
 node tools/ingest-pipeline/tests/corpus/office/fetch.mjs --check
@@ -71,9 +74,11 @@ Stable failure codes (printed by `--check`/`--fetch` and in JSON output):
 
 Notes:
 
-- `--record-hash` pins a verified download; for a fixture entry it also pins
-  the expected copy hash (the fixture is a byte copy of its source), and
-  `--check` confirms the real fixture file against it.
+- A fresh format is locked in four steps: `--fetch` (download the sources) →
+  `--record-hash` (pin the source hashes) → `--fetch-fixtures` (copy the
+  verified fixture entries) → `--record-hash` (pin the fixture hashes).
+  `--record-hash` only records a fixture hash when the fixture file exists, so
+  the second pass is required; it never pins a hash for a file that is absent.
 - `--check` needs the downloads present; in a fresh clone run `--fetch` first.
 
 ## Consumption by later work items

@@ -207,6 +207,24 @@ export async function readManifest(root) {
     seen.add(key);
     return entry;
   });
+  // The corpus contract is two entries per format, exactly one of them the
+  // small committed fixture: --report and the format matrix both rely on it.
+  const byFormat = new Map();
+  for (const entry of sources) {
+    const list = byFormat.get(entry.format) ?? [];
+    list.push(entry);
+    byFormat.set(entry.format, list);
+  }
+  for (const [format, entries] of byFormat) {
+    const fixtures = entries.filter((entry) => entry.fixture).length;
+    if (entries.length !== 2 || fixtures !== 1) {
+      throw new CorpusError(
+        'manifest-invalid',
+        `${format}: expected exactly 2 entries with exactly 1 fixture, got ${entries.length} entries and ${fixtures} fixture(s)`,
+        'format-invariant',
+      );
+    }
+  }
   return { corpusMaxBytes: parsed.corpusMaxBytes, sources };
 }
 
@@ -422,6 +440,21 @@ function hasNoticeId(text, id) {
   return new RegExp(`(?<![A-Za-z0-9._-])${escaped}(?![A-Za-z0-9._-])`).test(text);
 }
 
+/**
+ * Check one fixture's NOTICE entry: the line carrying its id must also carry
+ * the pinned source URL and the license. Returns the failure detail, or null.
+ */
+function noticeEntryDetail(text, entry) {
+  const lines = text.split(/\r?\n/).filter((line) => hasNoticeId(line, entry.id));
+  if (lines.length === 0) return 'notice-entry';
+  const license = typeof entry.license === 'string' ? entry.license.trim() : '';
+  for (const line of lines) {
+    if (!line.includes(entry.url)) return 'notice-url';
+    if (license === '' || !line.includes(license)) return 'notice-license';
+  }
+  return null;
+}
+
 // ---------------------------------------------------------------------------
 // Commands
 // ---------------------------------------------------------------------------
@@ -575,8 +608,12 @@ async function commandCheck(root, options) {
       if (sourceLock && fixtureLock && sourceLock.sha256 !== fixtureLock.sha256) {
         failures.push(failure('hash-mismatch', entry, 'fixture-source', `${key}: fixture is not a copy of its source`));
       }
-      if (!notice) failures.push(failure('missing-notice', entry, 'notice-file', `${key}: NOTICE.md is missing`));
-      else if (!hasNoticeId(notice, entry.id)) failures.push(failure('missing-notice', entry, 'notice-entry', `${key}: no NOTICE.md entry`));
+      if (!notice) {
+        failures.push(failure('missing-notice', entry, 'notice-file', `${key}: NOTICE.md is missing`));
+      } else {
+        const detail = noticeEntryDetail(notice, entry);
+        if (detail) failures.push(failure('missing-notice', entry, detail, `${key}: NOTICE.md entry ${detail}`));
+      }
     }
     if (!sourceLock || !download) checked.push({ id: key, ok: false });
     else checked.push({ id: key, ok: sourceLock.sha256 === download.sha256 && (!entry.fixture || Boolean(lock.fixtures[key])) });
@@ -634,16 +671,6 @@ async function commandRecordHash(root, options) {
             next.fixtures[key] = { bytes: fixture.bytes, sha256: fixture.sha256 };
             recorded.push({ id: key, kind: 'fixture', ...fixture });
           }
-        }
-      } else if (download) {
-        // The fixture is a byte copy of its verified source: pin the expected
-        // copy now, --check confirms it against the real file after --fetch-fixtures.
-        const expected = next.fixtures[key];
-        if (expected && (expected.sha256 !== download.sha256 || expected.bytes !== download.bytes)) {
-          failures.push(failure('hash-mismatch', entry, 'fixture', `${key}: fixture lock does not match the download`));
-        } else {
-          next.fixtures[key] = { bytes: download.bytes, sha256: download.sha256 };
-          recorded.push({ id: key, kind: 'fixture-expected', ...download });
         }
       }
     }

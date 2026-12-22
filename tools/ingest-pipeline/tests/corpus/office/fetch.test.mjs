@@ -2,7 +2,9 @@
 //
 // Every source is served by a local node:http server over in-memory bytes; no
 // test reaches the external network. The CLI's test-only allowInsecureLoopback
-// option is what permits plain HTTP against 127.0.0.1 here.
+// option is what permits plain HTTP against 127.0.0.1 here. Manifests follow the
+// corpus contract (two entries per format, exactly one fixture) unless a test
+// deliberately breaks it.
 import assert from 'node:assert/strict';
 import http from 'node:http';
 import { access, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
@@ -60,12 +62,35 @@ function entry(overrides = {}) {
   };
 }
 
+/**
+ * A manifest-valid pair for one format: `a` is a plain download, `b` is the
+ * fixture. Per-entry overrides go in `a` / `b`.
+ */
+function pair({ format = 'docx', sourcePath = 'a.docx', a = {}, b = {} } = {}) {
+  const ext = sourcePath.split('.').pop();
+  return [
+    entry({ id: 'a', format, sourcePath, url: `https://example.com/${REVISION}/a.${ext}`, ...a }),
+    entry({ id: 'b', format, sourcePath, fixture: true, url: `https://example.com/${REVISION}/b.${ext}`, ...b }),
+  ];
+}
+
 async function writeCorpus(root, { corpusMaxBytes = 1024 * 1024, sources }) {
   await writeFile(join(root, 'corpus.yaml'), dump({ corpusMaxBytes, sources }));
 }
 
 async function writeLock(root, lock = {}) {
   await writeFile(join(root, 'corpus.lock.json'), JSON.stringify({ lockVersion: 1, sources: {}, fixtures: {}, ...lock }, null, 2));
+}
+
+async function writeNotice(root, lines) {
+  await writeFile(join(root, 'NOTICE.md'), `${lines.join('\n')}\n`);
+}
+
+/** The NOTICE line for one entry; `url`/`license` switch the provenance off. */
+function noticeLine(entry, { url = true, license = true } = {}) {
+  const origin = url ? entry.url : '(no url)';
+  const terms = license ? entry.license : '(no license)';
+  return `- \`${entry.id}\` (${entry.format}): ${origin} @ ${REVISION} · ${terms}`;
 }
 
 async function run(root, command, extra = {}) {
@@ -97,10 +122,16 @@ async function exists(path) {
   }
 }
 
+async function readLockFile(root) {
+  return JSON.parse(await readFile(join(root, 'corpus.lock.json'), 'utf8'));
+}
+
 test('first fetch downloads the entry and writes it under downloads/<format>/', async (t) => {
   const root = await makeRoot(t);
-  const server = await startServer(t, { [`/${REVISION}/a.docx`]: serve(BODY) });
-  await writeCorpus(root, { sources: [entry({ url: `${server.base}/${REVISION}/a.docx` })] });
+  const server = await startServer(t, { [`/${REVISION}/a.docx`]: serve(BODY), [`/${REVISION}/b.docx`]: serve(BODY) });
+  await writeCorpus(root, {
+    sources: pair({ a: { url: `${server.base}/${REVISION}/a.docx` }, b: { url: `${server.base}/${REVISION}/b.docx` } }),
+  });
 
   const result = await run(root, 'fetch');
 
@@ -111,8 +142,10 @@ test('first fetch downloads the entry and writes it under downloads/<format>/', 
 
 test('cached fetch skips a file that already verifies', async (t) => {
   const root = await makeRoot(t);
-  const server = await startServer(t, { [`/${REVISION}/a.docx`]: serve(BODY) });
-  await writeCorpus(root, { sources: [entry({ url: `${server.base}/${REVISION}/a.docx` })] });
+  const server = await startServer(t, { [`/${REVISION}/a.docx`]: serve(BODY), [`/${REVISION}/b.docx`]: serve(BODY) });
+  await writeCorpus(root, {
+    sources: pair({ a: { url: `${server.base}/${REVISION}/a.docx` }, b: { url: `${server.base}/${REVISION}/b.docx` } }),
+  });
 
   assert.equal((await run(root, 'fetch')).code, 0);
   assert.equal((await run(root, 'record-hash')).code, 0);
@@ -125,9 +158,13 @@ test('cached fetch skips a file that already verifies', async (t) => {
 
 test('--check reports a tampered download as hash-mismatch', async (t) => {
   const root = await makeRoot(t);
-  const server = await startServer(t, { [`/${REVISION}/a.docx`]: serve(BODY) });
-  await writeCorpus(root, { sources: [entry({ url: `${server.base}/${REVISION}/a.docx` })] });
+  const server = await startServer(t, { [`/${REVISION}/a.docx`]: serve(BODY), [`/${REVISION}/b.docx`]: serve(BODY) });
+  const sources = pair({ a: { url: `${server.base}/${REVISION}/a.docx` }, b: { url: `${server.base}/${REVISION}/b.docx` } });
+  await writeCorpus(root, { sources });
   assert.equal((await run(root, 'fetch')).code, 0);
+  assert.equal((await run(root, 'record-hash')).code, 0);
+  assert.equal((await run(root, 'fetch-fixtures')).code, 0);
+  await writeNotice(root, [noticeLine(sources[1])]);
   assert.equal((await run(root, 'record-hash')).code, 0);
   await writeFile(join(root, 'downloads', 'docx', 'a.docx'), 'tampered');
 
@@ -139,8 +176,10 @@ test('--check reports a tampered download as hash-mismatch', async (t) => {
 
 test('an oversize entry fails with too-large and leaves no partial file', async (t) => {
   const root = await makeRoot(t);
-  const server = await startServer(t, { [`/${REVISION}/a.docx`]: serve(Buffer.alloc(32, 1)) });
-  await writeCorpus(root, { sources: [entry({ url: `${server.base}/${REVISION}/a.docx`, maxBytes: 8 })] });
+  const server = await startServer(t, { [`/${REVISION}/a.docx`]: serve(Buffer.alloc(32, 1)), [`/${REVISION}/b.docx`]: serve(BODY) });
+  await writeCorpus(root, {
+    sources: pair({ a: { url: `${server.base}/${REVISION}/a.docx`, maxBytes: 8 }, b: { url: `${server.base}/${REVISION}/b.docx` } }),
+  });
 
   const result = await run(root, 'fetch');
 
@@ -157,10 +196,10 @@ test('the corpus cap fails with corpus-too-large while the first entry stays int
   });
   await writeCorpus(root, {
     corpusMaxBytes: 10,
-    sources: [
-      entry({ id: 'a', url: `${server.base}/${REVISION}/a.docx`, maxBytes: 100 }),
-      entry({ id: 'b', url: `${server.base}/${REVISION}/b.docx`, maxBytes: 100 }),
-    ],
+    sources: pair({
+      a: { url: `${server.base}/${REVISION}/a.docx`, maxBytes: 100 },
+      b: { url: `${server.base}/${REVISION}/b.docx` },
+    }),
   });
 
   const result = await run(root, 'fetch');
@@ -173,8 +212,10 @@ test('the corpus cap fails with corpus-too-large while the first entry stays int
 
 test('404 fails with http-status and is not retried', async (t) => {
   const root = await makeRoot(t);
-  const server = await startServer(t, {});
-  await writeCorpus(root, { sources: [entry({ url: `${server.base}/${REVISION}/missing.docx` })] });
+  const server = await startServer(t, { [`/${REVISION}/b.docx`]: serve(BODY) });
+  await writeCorpus(root, {
+    sources: pair({ a: { url: `${server.base}/${REVISION}/missing.docx` }, b: { url: `${server.base}/${REVISION}/b.docx` } }),
+  });
 
   const result = await run(root, 'fetch');
 
@@ -197,8 +238,11 @@ test('a transient 500 is retried and then succeeds', async (t) => {
       res.writeHead(200);
       res.end(BODY);
     },
+    [`/${REVISION}/b.docx`]: serve(BODY),
   });
-  await writeCorpus(root, { sources: [entry({ url: `${server.base}/${REVISION}/a.docx` })] });
+  await writeCorpus(root, {
+    sources: pair({ a: { url: `${server.base}/${REVISION}/a.docx` }, b: { url: `${server.base}/${REVISION}/b.docx` } }),
+  });
 
   const result = await run(root, 'fetch');
 
@@ -214,8 +258,11 @@ test('retry exhaustion reports http-status after retries + 1 attempts', async (t
       res.writeHead(503);
       res.end('unavailable');
     },
+    [`/${REVISION}/b.docx`]: serve(BODY),
   });
-  await writeCorpus(root, { sources: [entry({ url: `${server.base}/${REVISION}/a.docx` })] });
+  await writeCorpus(root, {
+    sources: pair({ a: { url: `${server.base}/${REVISION}/a.docx` }, b: { url: `${server.base}/${REVISION}/b.docx` } }),
+  });
 
   const result = await run(root, 'fetch', { retries: 3 });
 
@@ -226,7 +273,10 @@ test('retry exhaustion reports http-status after retries + 1 attempts', async (t
 
 test('an invalid manifest is rejected with manifest-invalid', async (t) => {
   const root = await makeRoot(t);
-  await writeFile(join(root, 'corpus.yaml'), dump({ corpusMaxBytes: 100, sources: [entry({ url: `https://example.com/${REVISION}/a.docx` })], unexpected: true }));
+  await writeFile(
+    join(root, 'corpus.yaml'),
+    dump({ corpusMaxBytes: 100, sources: pair({ a: { url: `https://example.com/${REVISION}/a.docx` } }), unexpected: true }),
+  );
 
   const result = await run(root, 'list');
 
@@ -234,9 +284,33 @@ test('an invalid manifest is rejected with manifest-invalid', async (t) => {
   assert.deepEqual(codes(result), ['manifest-invalid']);
 });
 
+test('a format with three entries is rejected as format-invariant', async (t) => {
+  const root = await makeRoot(t);
+  const sources = [...pair({ a: { url: `https://example.com/${REVISION}/a.docx` } }), entry({ id: 'c', url: `https://example.com/${REVISION}/c.docx` })];
+  await writeCorpus(root, { sources });
+
+  const result = await run(root, 'list');
+
+  assert.equal(result.code, 1);
+  assert.deepEqual(codes(result), ['manifest-invalid']);
+  assert.equal(result.failures[0].detail, 'format-invariant');
+});
+
+test('a format with two fixtures is rejected as format-invariant', async (t) => {
+  const root = await makeRoot(t);
+  const sources = pair({ a: { fixture: true, url: `https://example.com/${REVISION}/a.docx` } });
+  await writeCorpus(root, { sources });
+
+  const result = await run(root, 'list');
+
+  assert.equal(result.code, 1);
+  assert.deepEqual(codes(result), ['manifest-invalid']);
+  assert.equal(result.failures[0].detail, 'format-invariant');
+});
+
 test('an invalid lock is treated as missing-lock', async (t) => {
   const root = await makeRoot(t);
-  await writeCorpus(root, { sources: [entry({ url: `https://example.com/${REVISION}/a.docx` })] });
+  await writeCorpus(root, { sources: pair({ a: { url: `https://example.com/${REVISION}/a.docx` } }) });
   await writeFile(join(root, 'corpus.lock.json'), '{not json');
 
   const result = await run(root, 'check');
@@ -247,10 +321,10 @@ test('an invalid lock is treated as missing-lock', async (t) => {
 
 test('a source without a license fails with missing-license', async (t) => {
   const root = await makeRoot(t);
-  const server = await startServer(t, { [`/${REVISION}/a.docx`]: serve(BODY) });
-  const source = entry({ url: `${server.base}/${REVISION}/a.docx` });
-  delete source.license;
-  await writeCorpus(root, { sources: [source] });
+  const server = await startServer(t, { [`/${REVISION}/a.docx`]: serve(BODY), [`/${REVISION}/b.docx`]: serve(BODY) });
+  const sources = pair({ a: { url: `${server.base}/${REVISION}/a.docx` }, b: { url: `${server.base}/${REVISION}/b.docx` } });
+  delete sources[1].license;
+  await writeCorpus(root, { sources });
 
   const result = await run(root, 'fetch');
 
@@ -260,8 +334,9 @@ test('a source without a license fails with missing-license', async (t) => {
 
 test('a fixture without a NOTICE entry fails check; adding it passes', async (t) => {
   const root = await makeRoot(t);
-  const server = await startServer(t, { [`/${REVISION}/a.docx`]: serve(BODY) });
-  await writeCorpus(root, { sources: [entry({ url: `${server.base}/${REVISION}/a.docx`, fixture: true })] });
+  const server = await startServer(t, { [`/${REVISION}/a.docx`]: serve(BODY), [`/${REVISION}/b.docx`]: serve(BODY) });
+  const sources = pair({ a: { url: `${server.base}/${REVISION}/a.docx` }, b: { url: `${server.base}/${REVISION}/b.docx` } });
+  await writeCorpus(root, { sources });
 
   assert.equal((await run(root, 'fetch')).code, 0);
   assert.equal((await run(root, 'record-hash')).code, 0);
@@ -271,16 +346,96 @@ test('a fixture without a NOTICE entry fails check; adding it passes', async (t)
   assert.equal(withoutNotice.code, 1);
   assert.ok(codes(withoutNotice).includes('missing-notice'));
 
-  await writeFile(join(root, 'NOTICE.md'), `- a: ${server.base}/${REVISION}/a.docx @ ${REVISION} (Apache-2.0)\n`);
+  await writeNotice(root, [noticeLine(sources[1])]);
+  assert.equal((await run(root, 'record-hash')).code, 0);
   const withNotice = await run(root, 'check');
 
   assert.equal(withNotice.code, 0);
-  assert.deepEqual(await readFile(join(root, 'fixtures', 'docx', 'a.docx')), BODY);
+  assert.deepEqual(await readFile(join(root, 'fixtures', 'docx', 'b.docx')), BODY);
+});
+
+test('a NOTICE line missing the pinned URL fails as notice-url', async (t) => {
+  const root = await makeRoot(t);
+  const server = await startServer(t, { [`/${REVISION}/a.docx`]: serve(BODY), [`/${REVISION}/b.docx`]: serve(BODY) });
+  const sources = pair({ a: { url: `${server.base}/${REVISION}/a.docx` }, b: { url: `${server.base}/${REVISION}/b.docx` } });
+  await writeCorpus(root, { sources });
+  assert.equal((await run(root, 'fetch')).code, 0);
+  assert.equal((await run(root, 'record-hash')).code, 0);
+  assert.equal((await run(root, 'fetch-fixtures')).code, 0);
+  assert.equal((await run(root, 'record-hash')).code, 0);
+  await writeNotice(root, [noticeLine(sources[1], { url: false })]);
+
+  const result = await run(root, 'check');
+
+  assert.equal(result.code, 1);
+  assert.deepEqual(codes(result), ['missing-notice']);
+  assert.equal(result.failures[0].detail, 'notice-url');
+});
+
+test('a NOTICE line missing the license fails as notice-license', async (t) => {
+  const root = await makeRoot(t);
+  const server = await startServer(t, { [`/${REVISION}/a.docx`]: serve(BODY), [`/${REVISION}/b.docx`]: serve(BODY) });
+  const sources = pair({ a: { url: `${server.base}/${REVISION}/a.docx` }, b: { url: `${server.base}/${REVISION}/b.docx` } });
+  await writeCorpus(root, { sources });
+  assert.equal((await run(root, 'fetch')).code, 0);
+  assert.equal((await run(root, 'record-hash')).code, 0);
+  assert.equal((await run(root, 'fetch-fixtures')).code, 0);
+  assert.equal((await run(root, 'record-hash')).code, 0);
+  await writeNotice(root, [noticeLine(sources[1], { license: false })]);
+
+  const result = await run(root, 'check');
+
+  assert.equal(result.code, 1);
+  assert.deepEqual(codes(result), ['missing-notice']);
+  assert.equal(result.failures[0].detail, 'notice-license');
+});
+
+test('record-hash leaves the fixtures section untouched when no fixture exists', async (t) => {
+  const root = await makeRoot(t);
+  const server = await startServer(t, { [`/${REVISION}/a.docx`]: serve(BODY), [`/${REVISION}/b.docx`]: serve(BODY) });
+  await writeCorpus(root, {
+    sources: pair({ a: { url: `${server.base}/${REVISION}/a.docx` }, b: { url: `${server.base}/${REVISION}/b.docx` } }),
+  });
+
+  assert.equal((await run(root, 'fetch')).code, 0);
+  assert.equal((await run(root, 'record-hash')).code, 0);
+  const sourcesOnly = await readLockFile(root);
+  assert.deepEqual(Object.keys(sourcesOnly.sources).sort(), ['docx/a', 'docx/b']);
+  assert.deepEqual(sourcesOnly.fixtures, {});
+
+  assert.equal((await run(root, 'fetch-fixtures')).code, 0);
+  assert.equal((await run(root, 'record-hash')).code, 0);
+  const pinned = (await readLockFile(root)).fixtures['docx/b'];
+  assert.ok(pinned);
+
+  await rm(join(root, 'fixtures', 'docx', 'b.docx'));
+  assert.equal((await run(root, 'record-hash')).code, 0);
+  assert.deepEqual((await readLockFile(root)).fixtures['docx/b'], pinned);
+});
+
+test('the fresh-format flow is fetch, record sources, fetch fixtures, record fixtures', async (t) => {
+  const root = await makeRoot(t);
+  const server = await startServer(t, { [`/${REVISION}/a.docx`]: serve(BODY), [`/${REVISION}/b.docx`]: serve(BODY) });
+  const sources = pair({ a: { url: `${server.base}/${REVISION}/a.docx` }, b: { url: `${server.base}/${REVISION}/b.docx` } });
+  await writeCorpus(root, { sources });
+
+  assert.equal((await run(root, 'fetch')).code, 0);
+  assert.equal((await run(root, 'record-hash')).code, 0);
+  assert.deepEqual((await readLockFile(root)).fixtures, {});
+
+  assert.equal((await run(root, 'fetch-fixtures')).code, 0);
+  assert.deepEqual(await readFile(join(root, 'fixtures', 'docx', 'b.docx')), BODY);
+  assert.deepEqual((await readLockFile(root)).fixtures, {});
+
+  assert.equal((await run(root, 'record-hash')).code, 0);
+  assert.ok((await readLockFile(root)).fixtures['docx/b']);
+  await writeNotice(root, [noticeLine(sources[1])]);
+  assert.equal((await run(root, 'check')).code, 0);
 });
 
 test('a traversal id is refused with manifest-invalid', async (t) => {
   const root = await makeRoot(t);
-  await writeCorpus(root, { sources: [entry({ id: '../x', url: `https://example.com/${REVISION}/a.docx` })] });
+  await writeCorpus(root, { sources: pair({ a: { id: '../x', url: `https://example.com/${REVISION}/a.docx` } }) });
 
   const result = await run(root, 'list');
 
@@ -290,7 +445,10 @@ test('a traversal id is refused with manifest-invalid', async (t) => {
 
 test('a non-HTTPS URL is rejected even with the loopback option', async (t) => {
   const root = await makeRoot(t);
-  await writeCorpus(root, { sources: [entry({ url: `http://example.com/${REVISION}/a.docx` })] });
+  const server = await startServer(t, { [`/${REVISION}/b.docx`]: serve(BODY) });
+  await writeCorpus(root, {
+    sources: pair({ a: { url: `http://example.com/${REVISION}/a.docx` }, b: { url: `${server.base}/${REVISION}/b.docx` } }),
+  });
 
   const result = await run(root, 'fetch');
 
@@ -306,8 +464,11 @@ test('an HTTPS-to-HTTP redirect is rejected', async (t) => {
       res.writeHead(302, { location: `http://example.com/${REVISION}/a.docx` });
       res.end();
     },
+    [`/${REVISION}/b.docx`]: serve(BODY),
   });
-  await writeCorpus(root, { sources: [entry({ url: `${server.base}/${REVISION}/a.docx` })] });
+  await writeCorpus(root, {
+    sources: pair({ a: { url: `${server.base}/${REVISION}/a.docx` }, b: { url: `${server.base}/${REVISION}/b.docx` } }),
+  });
 
   const result = await run(root, 'fetch');
 
@@ -318,8 +479,13 @@ test('an HTTPS-to-HTTP redirect is rejected', async (t) => {
 
 test('check fails closed when a download is missing', async (t) => {
   const root = await makeRoot(t);
-  await writeCorpus(root, { sources: [entry({ url: `https://example.com/${REVISION}/a.docx` })] });
-  await writeLock(root, { sources: { 'docx/a': { bytes: BODY.length, sha256: '0'.repeat(64) } } });
+  await writeCorpus(root, { sources: pair({ a: { url: `https://example.com/${REVISION}/a.docx` } }) });
+  await writeLock(root, {
+    sources: {
+      'docx/a': { bytes: BODY.length, sha256: '0'.repeat(64) },
+      'docx/b': { bytes: BODY.length, sha256: '0'.repeat(64) },
+    },
+  });
 
   const result = await run(root, 'check');
 
@@ -329,8 +495,10 @@ test('check fails closed when a download is missing', async (t) => {
 
 test('record-hash never re-pins a tampered file over the reviewed lock', async (t) => {
   const root = await makeRoot(t);
-  const server = await startServer(t, { [`/${REVISION}/a.docx`]: serve(BODY) });
-  await writeCorpus(root, { sources: [entry({ url: `${server.base}/${REVISION}/a.docx` })] });
+  const server = await startServer(t, { [`/${REVISION}/a.docx`]: serve(BODY), [`/${REVISION}/b.docx`]: serve(BODY) });
+  await writeCorpus(root, {
+    sources: pair({ a: { url: `${server.base}/${REVISION}/a.docx` }, b: { url: `${server.base}/${REVISION}/b.docx` } }),
+  });
   assert.equal((await run(root, 'fetch')).code, 0);
   assert.equal((await run(root, 'record-hash')).code, 0);
   const reviewed = await readFile(join(root, 'corpus.lock.json'), 'utf8');
@@ -349,16 +517,13 @@ test('report exits 1 for a short format and 0 for a complete corpus', async (t) 
     [`/${REVISION}/a.docx`]: serve(BODY),
     [`/${REVISION}/b.docx`]: serve(Buffer.from('second entry')),
   });
-  await writeCorpus(root, {
-    sources: [
-      entry({ id: 'a', url: `${server.base}/${REVISION}/a.docx`, fixture: true }),
-      entry({ id: 'b', url: `${server.base}/${REVISION}/b.docx` }),
-    ],
-  });
+  const sources = pair({ a: { url: `${server.base}/${REVISION}/a.docx` }, b: { url: `${server.base}/${REVISION}/b.docx` } });
+  await writeCorpus(root, { sources });
   await run(root, 'fetch');
   await run(root, 'record-hash');
   await run(root, 'fetch-fixtures');
-  await writeFile(join(root, 'NOTICE.md'), '- a: fixture notice\n');
+  await writeNotice(root, [noticeLine(sources[1])]);
+  await run(root, 'record-hash');
 
   const complete = await run(root, 'report');
   assert.equal(complete.code, 0);
