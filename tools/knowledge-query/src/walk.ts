@@ -16,6 +16,11 @@ const yaml = require('js-yaml');
 
 export const PIPELINE_ID = 'analyzed-pipeline-v1';
 export const MODEL_PACKAGE_PIPELINE = 'model-package-v1';
+// Runtime capture workdirs are the second package pipeline (src/runtime-corpus.ts
+// owns their chunk projection). They are opt-in: the default walker stays
+// model-package-only so existing index runs are unchanged.
+export const RUNTIME_PACKAGE_PIPELINE = 'runtime-capture-v1';
+const DEFAULT_PACKAGE_PIPELINES = [MODEL_PACKAGE_PIPELINE];
 export const DONE = new Set(['done', 'skipped']);
 
 export async function readState(dir: string): Promise<Record<string, any> | null> {
@@ -39,11 +44,14 @@ export function isS5Done(state: any): boolean {
   return DONE.has(state?.stages?.['S5-fidelity-review']?.status);
 }
 
-// M-K5 model-package walker: a package root carries manifest.json with
-// pipeline 'model-package-v1' (e.g. analyzed/erp-annotations). Manifest-less
-// half-built dirs skip naturally; package roots are never descended into, the
-// same rule walkDocs applies to document roots.
-export async function readManifest(dir: string): Promise<Record<string, any> | null> {
+// M-K5 package walker: a package root carries manifest.json whose pipeline is one
+// of `pipelines` (default 'model-package-v1', e.g. analyzed/erp-annotations).
+// Manifest-less half-built dirs skip naturally; package roots are never descended
+// into, the same rule walkDocs applies to document roots.
+export async function readManifest(
+  dir: string,
+  pipelines: readonly string[] = DEFAULT_PACKAGE_PIPELINES,
+): Promise<Record<string, any> | null> {
   let raw;
   try {
     raw = await readFile(path.join(dir, 'manifest.json'), 'utf8');
@@ -52,7 +60,7 @@ export async function readManifest(dir: string): Promise<Record<string, any> | n
   }
   try {
     const manifest = JSON.parse(raw);
-    if (!manifest || manifest.pipeline !== MODEL_PACKAGE_PIPELINE) return null;
+    if (!manifest || !pipelines.includes(String(manifest.pipeline))) return null;
     return manifest as Record<string, any>;
   } catch {
     return null;
@@ -61,21 +69,26 @@ export async function readManifest(dir: string): Promise<Record<string, any> | n
 
 export async function* walkPackages(
   root: string,
-  { minDepth = 0, maxDepth = 6 }: { minDepth?: number; maxDepth?: number } = {},
+  {
+    minDepth = 0,
+    maxDepth = 6,
+    pipelines = DEFAULT_PACKAGE_PIPELINES,
+  }: { minDepth?: number; maxDepth?: number; pipelines?: readonly string[] } = {},
 ): AsyncGenerator<{ dir: string; manifest: Record<string, any> }, void, undefined> {
   if (!existsSync(root)) return;
   if (minDepth <= 0 && existsSync(path.join(root, 'manifest.json'))) {
-    const manifest = await readManifest(root);
+    const manifest = await readManifest(root, pipelines);
     if (manifest) yield { dir: root, manifest };
     return;
   }
-  yield* recPackages(root, 1, maxDepth);
+  yield* recPackages(root, 1, maxDepth, pipelines);
 }
 
 async function* recPackages(
   dir: string,
   depth: number,
   maxDepth: number,
+  pipelines: readonly string[],
 ): AsyncGenerator<{ dir: string; manifest: Record<string, any> }, void, undefined> {
   if (depth > maxDepth) return;
   let entries;
@@ -88,11 +101,11 @@ async function* recPackages(
     if (!e.isDirectory()) continue;
     const p = path.join(dir, e.name);
     if (existsSync(path.join(p, 'manifest.json'))) {
-      const manifest = await readManifest(p);
+      const manifest = await readManifest(p, pipelines);
       if (manifest) yield { dir: p, manifest };
       // package root found: do not descend further
     } else {
-      yield* recPackages(p, depth + 1, maxDepth);
+      yield* recPackages(p, depth + 1, maxDepth, pipelines);
     }
   }
 }
