@@ -17,6 +17,7 @@ import path from 'node:path';
 import { promisify } from 'node:util';
 import { writeYamlFile, readYamlFile } from '../../config.mjs';
 import { isNonPdfFormat } from '../source-adapter.mjs';
+import { registryFromMineru } from '../asset-registry.mjs';
 
 const pexecFile = promisify(execFile);
 
@@ -216,22 +217,23 @@ export async function run(ctx) {
 
   await atomicWriteText(path.join(convDir, 'full.md'), chunks.join('\n'));
   await rm(pagesDir, { recursive: true, force: true });
-  const reg = {
-    doc: ctx.target,
-    'source-sha256': createHash('sha256').update(pdfBytes).digest('hex').slice(0, 12),
-    'source-pdf': ctx.input,
-    'generated-at': new Date().toISOString(),
-    'tool-version': 'analyzed-pipeline s2 v1 (mineru standard)',
-    images,
-    discarded: [],
-    stats: {
-      'total-extracted': images.length,
-      kept: images.length,
-      discarded: 0,
-      verified: 0,
-      'avg-confidence': images.length ? 0.5 : 0,
+  // The unified registry: locator-derived ids, full source hash, no timestamp or
+  // absolute input path. This PDF path is always `pdf` (ctx.sourceFormat is null
+  // for a PDF source), so the format is passed explicitly.
+  const reg = registryFromMineru({
+    workdir: ctx.outDir,
+    registry: {
+      doc: ctx.target,
+      'tool-version': 'analyzed-pipeline s2 v1 (mineru standard)',
+      images,
+      discarded: [],
     },
-  };
+    source: {
+      name: path.basename(ctx.input),
+      sha256Full: createHash('sha256').update(pdfBytes).digest('hex'),
+    },
+    sourceFormat: 'pdf',
+  });
   await mkdir(path.join(ctx.outDir, 'images'), { recursive: true });
   await writeYamlFile(path.join(ctx.outDir, 'images', 'image-registry.yaml'), reg);
   ctx.log(`conversion/full.md: ${nPages} pages, ${images.length} image ref(s)`);

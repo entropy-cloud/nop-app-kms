@@ -46,13 +46,11 @@ async function makeS4Env(log) {
   // directory masquerading as the crop: pass-1 access() succeeds, pass-2 readFile throws —
   // the crash vehicle that kills the run after image 1 is fully dispositioned
   await mkdir(path.join(assetsDir, 'img-002.png'));
-  await writeYamlFile(path.join(ctx.outDir, 'images', 'image-registry.yaml'), {
-    doc: 'doc',
-    images: [
-      { seq: 1, file: 'mineru-locator::doc:x/page:0/a.png', page: 1 },
-      { seq: 2, file: 'mineru-locator::doc:x/page:0/b.png', page: 1 },
-    ],
-  });
+  // Producer and consumer share one committed fixture: S4 consumes the S2 sample.
+  const sample = await readYamlFile(path.join(import.meta.dirname, 'fixtures', 's2-image-registry.yaml'));
+  const images = sample.images.filter((image) => /\/(?:a|b)\.png$/.test(image.file));
+  assert.equal(images.length, 2, 'the S2 sample carries the two locators this test drives');
+  await writeYamlFile(path.join(ctx.outDir, 'images', 'image-registry.yaml'), { ...sample, images });
   return {
     ctx,
     assetsDir,
@@ -87,9 +85,9 @@ test('S4: mid-run crash journals finished images; resume replays without re-burn
   assert.match(full, /!\[\]\(images\/assets\/img-002\.png\)/);
   await assert.rejects(readFile(journalPath), /ENOENT/, 'journal removed once S4 completes');
   const reg = await readYamlFile(registryPath);
-  assert.equal(reg.stats.converted, 1);
-  assert.equal(reg.stats.kept, 1);
-  assert.equal(reg.stats.unclassified, 0);
+  assert.equal(reg.stats.disposition.converted, 1);
+  assert.equal(reg.stats.disposition.kept, 1);
+  assert.equal(reg.stats.disposition.unclassified, 0);
   assert.equal(reg.images[0].converted.kind, 'mermaid');
 });
 
@@ -120,8 +118,8 @@ test('S4: trailing partial journal line is discarded; earlier lines replay', asy
   assert.match(full, /flowChart: replayed/);
   await assert.rejects(readFile(journalPath), /ENOENT/);
   const reg = await readYamlFile(registryPath);
-  assert.equal(reg.stats.converted, 1);
-  assert.equal(reg.stats.kept, 1);
+  assert.equal(reg.stats.disposition.converted, 1);
+  assert.equal(reg.stats.disposition.kept, 1);
 });
 
 test('S4: re-split re-applies the naming table so English chapter filenames survive S4', async () => {

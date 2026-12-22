@@ -12,6 +12,7 @@
 // (`images/assets/img-NNN.png`) — the same path recorded in the sidecar contract.
 
 import { mkdir, writeFile, readFile, access, readdir, appendFile, rm } from 'node:fs/promises';
+import { existsSync } from 'node:fs';
 import { execFile } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import path from 'node:path';
@@ -23,6 +24,16 @@ import { writeYamlFile, readYamlFile } from '../../config.mjs';
 import { isNonPdfFormat } from '../source-adapter.mjs';
 import { outlineFromMarkdown } from '../conversion-workdir.mjs';
 import { atomicWriteText } from './s2-convert.mjs';
+import {
+  dispositionOf,
+  emptyRegistry,
+  mergeRegistry,
+  normalizeRegistry,
+  refreshRefs,
+  registryFromManifest,
+  resolveRef,
+  validateRegistry,
+} from '../asset-registry.mjs';
 
 const require = createRequire(import.meta.url);
 const pexecFile = promisify(execFile);
@@ -115,6 +126,25 @@ function replaceAssetRef(md, ref, replacement) {
   }).filter((l) => l !== null).join('\n');
 }
 
+async function readRegistryIfPresent(regPath) {
+  if (!existsSync(regPath)) return null;
+  return readYamlFile(regPath);
+}
+
+/**
+ * Re-count refs against the final markdown, rebuild the S4 disposition block and
+ * refresh the registry-owned base counters through validateRegistry. Problems
+ * are logged, never thrown: the counters are the recorded evidence.
+ */
+async function settleStats(ctx, registry, md) {
+  refreshRefs(registry, md);
+  registry.stats = { ...registry.stats, disposition: dispositionOf(registry) };
+  const { stats, problems } = await validateRegistry(registry, { workdir: ctx.outDir, fullMd: md });
+  registry.stats = stats;
+  for (const item of problems) ctx.log(`s4: registry problem ${item.code}: ${item.message}`);
+  return problems;
+}
+
 /**
  * S4 for a converted non-PDF source: the assets are already extracted by the
  * converter (assets/manifest.yaml + media/), so there is no MinerU crop export.
@@ -132,22 +162,22 @@ async function runFromManifest(ctx) {
   const manifest = await readYamlFile(path.join(ctx.outDir, 'assets', 'manifest.yaml'));
   const assets = Array.isArray(manifest?.assets) ? manifest.assets : [];
 
+  // Pinned path for both branches: read the existing registry (if any) ->
+  // normalize (legacy entries get an assetId on read, seq/asset-ref kept) ->
+  // build from the manifest -> merge -> write.
+  const existing = await readRegistryIfPresent(regPath);
+  const normalized = existing === null ? null : await normalizeRegistry(existing, { workdir: ctx.outDir });
+  const incoming = await registryFromManifest({ workdir: ctx.outDir, manifest });
+  const registry = mergeRegistry(normalized, incoming);
+
   const imgCfg = ctx.config.images || {};
   const removeClasses = new Set(imgCfg.remove_classes || ['logo', 'decorative']);
   const convertClasses = new Set(imgCfg.convert_classes || ['table', 'form', 'flow']);
   const confFloor = Number(imgCfg.confidence_floor ?? 0.5);
 
-  const registry = {
-    doc: ctx.target,
-    'source-sha256': String(manifest?.source?.sha256 || sha256Hex(md)),
-    source: path.basename(String(ctx.input)),
-    'tool-version': 'analyzed-pipeline s4-nonpdf v1',
-    images: [],
-    discarded: [],
-    stats: { total: assets.length, byClass: {}, textified: 0, kept: 0, removed: 0, unsupported: 0 },
-  };
   await mkdir(path.join(ctx.outDir, 'images'), { recursive: true });
   if (!assets.length) {
+    await settleStats(ctx, registry, md);
     await writeYamlFile(regPath, registry);
     ctx.log('s4: no image assets in the manifest');
     return { skipped: 'no image assets' };
@@ -157,27 +187,24 @@ async function runFromManifest(ctx) {
   const convertPrompt = await loadPrompt(ctx.promptsDir, 's4-image-convert');
   const reviewItems = [];
 
-  let seq = 0;
-  for (const asset of assets) {
-    seq += 1;
-    const name = String(asset?.name ?? '');
-    const ref = `media/${name}`;
+  for (const entry of registry.images) {
+    const ref = entry.file;
+    if (!ref?.startsWith('media/')) continue; // this branch owns manifest assets only
+    const name = path.basename(ref);
+    if (entry.classification && entry.verification?.status !== 'pending') {
+      // A prior S4 verdict is authoritative for an unchanged content-addressed
+      // asset: keep it (and its seq/asset-ref) instead of re-burning a vision call.
+      ctx.log(`s4: ${name}: prior ${entry.classification} (${entry.verification.status}) kept; no vision call`);
+      continue;
+    }
     const absPath = path.join(ctx.outDir, 'media', name);
     const mimeType = mimeTypeOf(name);
-    const entry = {
-      seq,
-      file: ref,
-      origin: asset?.origin ?? null,
-      mimeType,
-      page: null,
-      verification: { status: 'pending', confidence: null, notes: '' },
-    };
-    registry.images.push(entry);
+    // The manifest asset is already published at its workdir-relative path.
+    entry['asset-ref'] = ref;
 
     if (VISION_UNSUPPORTED_MIMES.has(mimeType)) {
       entry.verification = { status: 'unsupported', confidence: null, notes: `vision provider does not accept ${mimeType}; kept as-is` };
-      registry.stats.unsupported += 1;
-      registry.stats.kept += 1;
+      entry.action = 'kept';
       md = replaceAssetRef(md, ref, `![](${ref})`);
       ctx.log(`s4: ${name}: ${mimeType} unsupported by vision - kept, never textified`);
       continue;
@@ -203,18 +230,18 @@ async function runFromManifest(ctx) {
     }
     if (!cls) {
       entry.verification = { status: 'unclassified', confidence: null, notes: 'vision classification unavailable or malformed; kept' };
-      registry.stats.kept += 1;
-      reviewItems.push({ seq, file: ref, reason: 'vision classification unavailable or malformed' });
+      entry.action = 'kept';
+      reviewItems.push({ seq: entry.seq, file: ref, reason: 'vision classification unavailable or malformed' });
       md = replaceAssetRef(md, ref, `![](${ref})`);
       continue;
     }
+    entry.classification = cls;
     entry.verification = { status: 'classified', confidence: conf, notes: rationale };
-    registry.stats.byClass[cls] = (registry.stats.byClass[cls] || 0) + 1;
 
     if (removeClasses.has(cls)) {
-      entry.verification.status = 'removed';
-      registry.discarded.push({ seq, file: ref, classification: cls });
-      registry.stats.removed += 1;
+      entry.action = 'removed';
+      entry.verification = { status: 'removed', confidence: conf, notes: rationale };
+      registry.discarded.push({ assetId: entry.assetId, seq: entry.seq, file: ref, classification: cls });
       md = replaceAssetRef(md, ref, '');
     } else if (convertClasses.has(cls)) {
       const convRendered = renderSegments(convertPrompt, {
@@ -225,22 +252,23 @@ async function runFromManifest(ctx) {
       try {
         const completion = await ctx.complete('vision', convRendered, { images: [image] });
         const body = String(completion.text).trim();
-        entry.verification.status = 'textified';
-        registry.stats.textified += 1;
+        entry.action = 'converted';
+        entry.converted = { kind: cls === 'flow' ? 'mermaid' : 'html-table', target: ref };
+        entry.verification = { status: 'textified', confidence: conf, notes: rationale };
         md = replaceAssetRef(md, ref, `${body}\n\n<details><summary>source image</summary>\n\n![](${ref})\n\n</details>`);
       } catch (e) {
-        entry.verification.status = 'kept';
-        registry.stats.kept += 1;
-        reviewItems.push({ seq, file: ref, reason: `textify failed: ${String(e.message).slice(0, 120)}` });
+        entry.action = 'kept';
+        entry.verification = { status: 'kept', confidence: conf, notes: `textify failed: ${String(e.message).slice(0, 120)}` };
+        reviewItems.push({ seq: entry.seq, file: ref, reason: `textify failed: ${String(e.message).slice(0, 120)}` });
         md = replaceAssetRef(md, ref, `![](${ref})`);
       }
     } else {
-      entry.verification.status = 'kept';
-      registry.stats.kept += 1;
+      entry.action = 'kept';
+      entry.verification = { status: 'kept', confidence: conf, notes: rationale };
       md = replaceAssetRef(md, ref, `![](${ref})`);
     }
     if (conf < confFloor && !removeClasses.has(cls)) {
-      reviewItems.push({ seq, file: ref, reason: `low classification confidence ${conf.toFixed(2)} (${cls})` });
+      reviewItems.push({ seq: entry.seq, file: ref, reason: `low classification confidence ${conf.toFixed(2)} (${cls})` });
     }
     ctx.log(`s4: ${name}: ${cls} (conf ${conf.toFixed(2)}) -> ${entry.verification.status}`);
   }
@@ -257,12 +285,13 @@ async function runFromManifest(ctx) {
     path.join(ctx.outDir, 'outline.yaml'),
     outlineFromMarkdown(md, { target: meta?.target, source: meta?.source?.name }),
   );
+  await settleStats(ctx, registry, md);
   await writeYamlFile(regPath, registry);
 
   const { reSplitNative } = await import('./s3-split.mjs');
   await reSplitNative(ctx);
 
-  ctx.log(`s4 done (non-PDF): ${registry.stats.textified} textified, ${registry.stats.kept} kept, ${registry.stats.removed} removed, ${registry.stats.unsupported} unsupported`);
+  ctx.log(`s4 done (non-PDF): ${registry.stats.disposition.textified} textified, ${registry.stats.disposition.kept} kept, ${registry.stats.disposition.removed} removed, ${registry.stats.disposition.unsupported} unsupported`);
   return {};
 }
 
@@ -271,7 +300,13 @@ export async function run(ctx) {
   // Branch before any converter path is resolved so the MinerU sentinel is never hit.
   if (isNonPdfFormat(ctx.sourceFormat)) return runFromManifest(ctx);
   const regPath = path.join(ctx.outDir, 'images', 'image-registry.yaml');
-  const reg = await readYamlFile(regPath);
+  // Same pinned path as the non-PDF branch: read -> normalize -> (no manifest for
+  // a PDF; S2 already produced the registry) -> merge -> write.
+  const rawRegistry = await readRegistryIfPresent(regPath);
+  const normalized = rawRegistry === null ? null : await normalizeRegistry(rawRegistry, { workdir: ctx.outDir });
+  const registry = normalized === null
+    ? emptyRegistry({ doc: ctx.target, source: path.basename(String(ctx.input)), 'source-format': 'pdf' })
+    : mergeRegistry(normalized, null);
   const fullMdPath = path.join(ctx.outDir, 'conversion', 'full.md');
   let md = await readFile(fullMdPath, 'utf8');
 
@@ -290,7 +325,6 @@ export async function run(ctx) {
   const classifyPrompt = await loadPrompt(ctx.promptsDir, 's4-image-classify');
   const convertPrompt = await loadPrompt(ctx.promptsDir, 's4-image-convert');
 
-  const entriesByLocator = new Map((reg.images || []).map((im) => [im.file, im]));
   const reviewItems = [];
 
   // Per-image disposition journal (images/.s4-journal.jsonl): one JSON line per
@@ -316,20 +350,32 @@ export async function run(ctx) {
   ctx.log(`s4: ${refs.length} image reference(s) in conversion/full.md`);
   const assets = []; // { entry, locator, refPath, absPath }
   for (const r of refs) {
-    const entry = entriesByLocator.get(`mineru-locator::${r.locator}`);
+    const entry = resolveRef(r.locator, registry);
     if (!entry) continue;
     const name = `img-${String(entry.seq).padStart(3, '0')}.png`;
     const absPath = path.join(assetsDir, name);
     let ok = true;
+    let exported = false;
     try {
       await access(absPath);
     } catch {
       ok = await exportCrop(cli, r.locator, absPath, cropTimeout);
+      exported = ok;
     }
     if (!ok) {
       ctx.log(`crop export failed for seq ${entry.seq}: ${r.locator}`);
       reviewItems.push({ seq: entry.seq, reason: 'crop export failed; locator kept as-is' });
       continue;
+    }
+    if (exported) {
+      // The exported bytes are recorded separately from the locator identity.
+      try {
+        const data = await readFile(absPath);
+        entry.bytes = data.length;
+        entry.sha256 = sha256Hex(data);
+      } catch {
+        // Leave it to validation: an unreadable export is reported there.
+      }
     }
     assets.push({ entry, locator: r.locator, refPath: `images/assets/${name}`, absPath });
   }
@@ -341,8 +387,11 @@ export async function run(ctx) {
     if (j && j.refPath === refPath) {
       entry['asset-ref'] = refPath;
       entry.classification = j.classification;
-      entry['classification-confidence'] = j.confidence;
-      entry['classification-rationale'] = j.rationale;
+      entry.verification = {
+        status: j.action === 'converted' ? 'textified' : j.action === 'removed' ? 'removed' : j.classification ? 'classified' : 'kept',
+        confidence: Number.isFinite(j.confidence) ? j.confidence : null,
+        notes: j.rationale ?? '',
+      };
       entry.action = j.action;
       if (j.converted) entry.converted = j.converted;
       md = replaceRef(md, locator, j.replacement);
@@ -376,15 +425,17 @@ export async function run(ctx) {
       reviewItems.push({ seq: entry.seq, reason: 'vision classification unavailable or malformed' });
       entry.classification = null;
       entry.action = 'kept';
+      entry.verification = { status: 'unclassified', confidence: null, notes: 'vision classification unavailable or malformed' };
       continue;
     }
     entry.classification = cls;
-    entry['classification-confidence'] = conf;
-    entry['classification-rationale'] = rationale;
+    entry.verification = { status: 'classified', confidence: conf, notes: rationale };
 
     let replacement;
     if (removeClasses.has(cls)) {
       entry.action = 'removed';
+      entry.verification = { status: 'removed', confidence: conf, notes: rationale };
+      registry.discarded.push({ assetId: entry.assetId, seq: entry.seq, file: entry.file, classification: cls });
       replacement = '';
     } else if (convertClasses.has(cls)) {
       const convRendered = renderSegments(convertPrompt, {
@@ -397,15 +448,18 @@ export async function run(ctx) {
         const body = String(completion.text).trim();
         entry.action = 'converted';
         entry.converted = { kind: cls === 'flow' ? 'mermaid' : 'html-table', target: refPath };
+        entry.verification = { status: 'textified', confidence: conf, notes: rationale };
         replacement = `${body}\n\n<details><summary>source image</summary>\n\n![](${refPath})\n\n</details>`;
       } catch (e) {
         ctx.log(`textify failed for img seq ${entry.seq}: ${e.message}`);
         entry.action = 'kept';
+        entry.verification = { status: 'kept', confidence: conf, notes: `textify failed: ${String(e.message).slice(0, 120)}` };
         replacement = `![](${refPath})`;
         reviewItems.push({ seq: entry.seq, reason: `textify failed: ${String(e.message).slice(0, 120)}` });
       }
     } else {
       entry.action = 'kept';
+      entry.verification = { status: 'kept', confidence: conf, notes: rationale };
       replacement = `![](${refPath})`;
     }
     md = replaceRef(md, locator, replacement);
@@ -430,16 +484,9 @@ export async function run(ctx) {
 
   await atomicWriteText(fullMdPath, md);
 
-  const all = reg.images || [];
-  reg.stats = {
-    'total-extracted': all.length,
-    kept: all.filter((x) => x.action === 'kept').length,
-    converted: all.filter((x) => x.action === 'converted').length,
-    removed: all.filter((x) => x.action === 'removed').length,
-    unclassified: all.filter((x) => !x.classification).length,
-    discarded: 0,
-  };
-  await writeYamlFile(regPath, reg);
+  const all = registry.images;
+  await settleStats(ctx, registry, md);
+  await writeYamlFile(regPath, registry);
 
   // pass 3: re-split so the chapters reflect the rewritten markdown (deterministic:
   // same outline + anchors -> same boundaries), then attach image entries to sidecars.
@@ -486,6 +533,6 @@ export async function run(ctx) {
   }
 
   await rm(journalPath, { force: true });
-  ctx.log(`s4 done: ${reg.stats.kept} kept, ${reg.stats.converted} converted, ${reg.stats.removed} removed, ${reg.stats.unclassified} unclassified, ${attached} image ref(s) attached to sidecars`);
+  ctx.log(`s4 done: ${registry.stats.disposition.kept} kept, ${registry.stats.disposition.converted} converted, ${registry.stats.disposition.removed} removed, ${registry.stats.disposition.unclassified} unclassified, ${attached} image ref(s) attached to sidecars`);
   return {};
 }

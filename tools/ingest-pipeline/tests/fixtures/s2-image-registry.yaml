@@ -1,0 +1,86 @@
+# Small S2 registry sample (committed fixture for asset-registry + S4 tests).
+# Shape: the unified registry registryFromMineru produces; entries keep locator identity.
+doc: sample
+source: sample.pdf
+source-format: pdf
+source-sha256: 9f2c4d7e1a6b
+source-sha256-full: 9f2c4d7e1a6b8c0d3e5f7a9b1c2d4e6f8a0b1c3d5e7f9a1b2c4d6e8f0a1b3c5d
+tool-version: analyzed-pipeline s2 v1 (mineru standard)
+images:
+  - assetId: asset-loc-46c1067a761c518175f0ee9ed7815c277395361c27cd7a12b0719e930c7e49d3
+    shortId: 46c1067a761c
+    file: mineru-locator::doc:x/page:0/a.png
+    aliases: []
+    origin: doc:x/page:0/a.png
+    bytes: null
+    sha256: null
+    format: png
+    role: image
+    page: 1
+    refs: 0
+    seq: 1
+    asset-ref: null
+    classification: null
+    action: null
+    converted: null
+    verification:
+      status: extracted
+      confidence: 0.5
+      notes: crop not exported by mineru export; locator kept
+  - assetId: asset-loc-4c3c2c884781ee4a7b4493b59aa9fa7c9e9c49c6bf567e9e3d5dbce35d7aa28c
+    shortId: 4c3c2c884781
+    file: mineru-locator::doc:x/page:0/b.png
+    aliases: []
+    origin: doc:x/page:0/b.png
+    bytes: null
+    sha256: null
+    format: png
+    role: image
+    page: 1
+    refs: 0
+    seq: 2
+    asset-ref: null
+    classification: null
+    action: null
+    converted: null
+    verification:
+      status: extracted
+      confidence: 0.5
+      notes: crop not exported by mineru export; locator kept
+  - assetId: asset-loc-9df2faec721b12047e72c8b98058a8bf5202274d8426b8c52b8bf11b0da95e90
+    shortId: 9df2faec721b
+    file: mineru-locator::doc:imgs/page:1/fig.png
+    aliases: []
+    origin: doc:imgs/page:1/fig.png
+    bytes: null
+    sha256: null
+    format: png
+    role: image
+    page: 2
+    refs: 0
+    seq: 3
+    asset-ref: null
+    classification: null
+    action: null
+    converted: null
+    verification:
+      status: extracted
+      confidence: 0.5
+      notes: crop not exported by mineru export; locator kept
+discarded: []
+stats:
+  total: 3
+  by-format:
+    png: 3
+  deduped: 0
+  dangling: 0
+  missing: 0
+  disposition:
+    converted: 0
+    textified: 0
+    kept: 0
+    removed: 0
+    unclassified: 0
+    unsupported: 0
+    byClass: {}
+    discarded: 0

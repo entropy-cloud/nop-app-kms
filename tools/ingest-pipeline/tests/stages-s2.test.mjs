@@ -2,6 +2,7 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { chmod, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -88,6 +89,17 @@ test('S2: fresh run — full.md bytes, image registry, checkpoint dir cleaned up
   assert.equal(reg.images.length, 1);
   assert.equal(reg.images[0].seq, 1);
   assert.equal(reg.images[0].page, 2, 'locator page:1 maps to pdf page 2');
+  // The unified S2 registry: explicit source identity, no timestamp, no absolute path.
+  const sha256Full = createHash('sha256').update('pdf-bytes').digest('hex');
+  assert.equal(reg.source, 'in.pdf');
+  assert.equal(reg['source-format'], 'pdf');
+  assert.equal(reg['source-sha256-full'], sha256Full);
+  assert.equal(reg['source-sha256'], sha256Full.slice(0, 12));
+  assert.equal(reg['source-pdf'], undefined);
+  assert.equal(reg['generated-at'], undefined);
+  assert.equal(reg.images[0].file, 'mineru-locator::doc:imgs/page:1/fig.png');
+  assert.match(reg.images[0].assetId, /^asset-loc-[0-9a-f]{64}$/);
+  assert.equal(reg.images[0].verification.status, 'extracted');
   await assert.rejects(readFile(path.join(pagesDir, 'p0001.md')), /ENOENT/);
   assert.deepEqual(await readCount(logFile), [1, 2, 3, 4, 5]);
 });

@@ -5,6 +5,7 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { chmod, mkdir, readFile, readdir, writeFile } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import path from 'node:path';
@@ -16,11 +17,13 @@ import { executeStage } from '../src/orchestrator/node-runner.mjs';
 import { run as s2 } from '../src/core/stages/s2-convert.mjs';
 import { run as s4, mimeTypeOf } from '../src/core/stages/s4-images.mjs';
 import { run as s5 } from '../src/core/stages/s5-summaries.mjs';
+import { REGISTRY_TOOL_VERSION } from '../src/core/asset-registry.mjs';
 
 const PNG = Buffer.from(
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
   'base64',
 );
+const sha256 = (data) => createHash('sha256').update(data).digest('hex');
 
 /** A MinerU CLI stand-in: records the call and fails, so a marker means "was called". */
 async function mineruSentinel(dir) {
@@ -77,8 +80,10 @@ async function makeNativeEnv({ markdown, assets = [], vision = makeVision([]), i
   );
   const records = [];
   for (const asset of assets) {
-    await writeFile(path.join(ctx.outDir, 'media', asset.name), PNG);
-    records.push({ name: asset.name, path: `media/${asset.name}`, origin: asset.origin || `archive/${asset.name}`, bytes: PNG.length, sha256: 'b'.repeat(64), status: 'referenced', refs: 1 });
+    // Distinct bytes per name: identical content would dedupe into one entry.
+    const bytes = Buffer.concat([PNG, Buffer.from(asset.name)]);
+    await writeFile(path.join(ctx.outDir, 'media', asset.name), bytes);
+    records.push({ name: asset.name, path: `media/${asset.name}`, origin: asset.origin || `archive/${asset.name}`, bytes: bytes.length, sha256: sha256(bytes), status: 'referenced', refs: 1 });
   }
   await writeYamlFile(path.join(ctx.outDir, 'assets', 'manifest.yaml'), {
     version: 1,
@@ -165,18 +170,25 @@ test('S4 non-PDF: manifest assets are classified, textified/kept/removed and re-
   assert.ok(full.includes('<details><summary>source image</summary>'));
 
   const reg = await readYamlFile(path.join(ctx.outDir, 'images', 'image-registry.yaml'));
-  assert.equal(reg.doc, 'doc');
+  assert.equal(reg.doc, path.basename(ctx.outDir));
   assert.equal(reg.source, 'sample.docx');
-  assert.equal(reg['source-sha256'], 'a'.repeat(64));
-  assert.equal(reg['tool-version'], 'analyzed-pipeline s4-nonpdf v1');
-  assert.deepEqual(reg.images.map((i) => [i.seq, i.file, i.origin, i.mimeType, i.page]), [
-    [1, 'media/a.png', 'archive/a.png', 'image/png', null],
-    [2, 'media/b.png', 'archive/b.png', 'image/png', null],
-    [3, 'media/c.png', 'archive/c.png', 'image/png', null],
+  assert.equal(reg['source-sha256'], 'a'.repeat(12));
+  assert.equal(reg['source-sha256-full'], 'a'.repeat(64));
+  assert.equal(reg['tool-version'], REGISTRY_TOOL_VERSION);
+  assert.deepEqual(reg.images.slice().sort((a, b) => a.seq - b.seq).map((i) => [i.seq, i.file, i.origin, i.format, i.page]), [
+    [1, 'media/a.png', 'archive/a.png', 'png', null],
+    [2, 'media/b.png', 'archive/b.png', 'png', null],
+    [3, 'media/c.png', 'archive/c.png', 'png', null],
   ]);
-  assert.deepEqual(reg.images.map((i) => i.verification.status), ['textified', 'kept', 'removed']);
+  const byFile = new Map(reg.images.map((i) => [i.file, i]));
+  assert.deepEqual(['media/a.png', 'media/b.png', 'media/c.png'].map((file) => byFile.get(file).verification.status), ['textified', 'kept', 'removed']);
+  assert.deepEqual(['media/a.png', 'media/b.png', 'media/c.png'].map((file) => byFile.get(file).action), ['converted', 'kept', 'removed']);
   assert.deepEqual(reg.discarded.map((d) => d.file), ['media/c.png']);
-  assert.deepEqual(reg.stats, { total: 3, byClass: { table: 1, photo: 1, logo: 1 }, textified: 1, kept: 1, removed: 1, unsupported: 0 });
+  assert.deepEqual(reg.stats.disposition, { converted: 1, textified: 1, kept: 1, removed: 1, unclassified: 0, unsupported: 0, byClass: { logo: 1, photo: 1, table: 1 }, discarded: 1 });
+  assert.equal(reg.stats.total, 3);
+  assert.deepEqual(reg.stats['by-format'], { png: 3 });
+  assert.equal(reg.stats.dangling, 0);
+  assert.equal(reg.stats.missing, 0);
 
   // outline regenerated from the final markdown (the adapter's resume check compares them)
   const outline = await readYamlFile(path.join(ctx.outDir, 'outline.yaml'));
@@ -203,7 +215,9 @@ test('S4 non-PDF: zero assets writes the empty registry and skips with the expli
   const reg = await readYamlFile(path.join(ctx.outDir, 'images', 'image-registry.yaml'));
   assert.deepEqual(reg.images, []);
   assert.deepEqual(reg.discarded, []);
-  assert.deepEqual(reg.stats, { total: 0, byClass: {}, textified: 0, kept: 0, removed: 0, unsupported: 0 });
+  assert.equal(reg.stats.total, 0);
+  assert.deepEqual(reg.stats['by-format'], {});
+  assert.deepEqual(reg.stats.disposition, { converted: 0, textified: 0, kept: 0, removed: 0, unclassified: 0, unsupported: 0, byClass: {}, discarded: 0 });
   assert.equal(await readFile(path.join(ctx.outDir, 'conversion', 'full.md'), 'utf8'), fullBefore);
   assert.equal(existsSync(path.join(ctx.outDir, 'split')), false, 'nothing changed, so no re-split');
 });
@@ -220,12 +234,42 @@ test('S4 non-PDF: an unsupported mime is kept, counted and never sent to vision'
 
   assert.deepEqual(log, [], 'no vision call for emf');
   const reg = await readYamlFile(path.join(ctx.outDir, 'images', 'image-registry.yaml'));
-  assert.equal(reg.images[0].mimeType, 'image/emf');
+  assert.equal(reg.images[0].format, 'emf');
   assert.equal(reg.images[0].verification.status, 'unsupported');
-  assert.equal(reg.stats.unsupported, 1);
-  assert.equal(reg.stats.textified, 0);
-  assert.equal(reg.stats.kept, 1);
+  assert.equal(reg.stats.disposition.unsupported, 1);
+  assert.equal(reg.stats.disposition.textified, 0);
+  assert.equal(reg.stats.disposition.kept, 1);
   assert.match(await readFile(path.join(ctx.outDir, 'conversion', 'full.md'), 'utf8'), /!\[\]\(media\/e\.emf\)/);
+});
+
+test('S4 non-PDF: a second run preserves the prior classification and seq without new vision calls', async () => {
+  const log = [];
+  const markdown = [
+    '# Doc', '',
+    'TABLE-CONTEXT', '![t](media/a.png)', '',
+    'PHOTO-CONTEXT', '![p](media/b.png)', '',
+  ].join('\n');
+  const ctx = await makeNativeEnv({
+    markdown,
+    assets: [{ name: 'a.png' }, { name: 'b.png' }],
+    vision: makeVision(log),
+  });
+  const registryPath = path.join(ctx.outDir, 'images', 'image-registry.yaml');
+
+  await s4(ctx);
+  const first = await readYamlFile(registryPath);
+  const prior = new Map(first.images.map((image) => [image.file, { seq: image.seq, classification: image.classification }]));
+  const calls = log.length;
+
+  await s4(ctx);
+
+  const second = await readYamlFile(registryPath);
+  for (const image of second.images) {
+    assert.equal(image.seq, prior.get(image.file).seq, `${image.file}: seq unchanged`);
+    assert.equal(image.classification, prior.get(image.file).classification, `${image.file}: classification preserved`);
+  }
+  assert.equal(log.length, calls, 'no second vision pass for already dispositioned assets');
+  assert.deepEqual(second.stats.disposition, first.stats.disposition);
 });
 
 test('S4 non-PDF: the fixed extension -> mime map', () => {

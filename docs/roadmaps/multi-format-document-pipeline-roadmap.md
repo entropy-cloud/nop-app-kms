@@ -30,7 +30,7 @@ audit-rounds: 0
 
 ### M2 — Image Understanding And Expression
 
-- [ ] WI12 Asset registry normalization across formats (Owner: `docs/architecture/ingest-pipeline.md`; Deliverable: stable asset ids, checksums and dedupe for docx/pptx/xlsx/legacy media in the existing `images/image-registry.yaml` schema shared with the MinerU path, with no dangling references; deps: WI4, WI5)
+- [x] WI12 Asset registry normalization across formats (Owner: `docs/architecture/ingest-pipeline.md`; Deliverable: stable asset ids, checksums and dedupe for docx/pptx/xlsx/legacy media in the existing `images/image-registry.yaml` schema shared with the MinerU path, with no dangling references; deps: WI4, WI5)
 - [ ] WI13 Image triage and disposition policy (Owner: `docs/architecture/ingest-pipeline.md`; Deliverable: vision classification into a closed class set with deterministic fallbacks by origin and size, a disposition table (keep/textify/remove), and a work item for low confidence instead of a silent guess; deps: WI12)
 - [ ] WI14 Mermaid synthesis and validation (Owner: `docs/architecture/ingest-pipeline.md`; Deliverable: diagram candidates (flow, sequence, class, ER, state, mindmap) become Mermaid, validated by parsing with one repair retry, and a recorded failure reason when still invalid; deps: WI13)
 - [ ] WI15 ASCII and inline-HTML fallbacks plus table textification (Owner: `docs/architecture/ingest-pipeline.md`; Deliverable: one decision tree Mermaid > ASCII > inline HTML > kept image; ASCII box drawings for terminal/UI screenshots, inline HTML tables for complex tables, and the source image link always retained; deps: WI14)

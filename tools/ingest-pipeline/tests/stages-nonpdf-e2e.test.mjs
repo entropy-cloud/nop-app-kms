@@ -17,6 +17,8 @@ import test from 'node:test';
 
 import { load as parseYaml } from 'js-yaml';
 
+import { REGISTRY_TOOL_VERSION } from '../src/core/asset-registry.mjs';
+
 const PKG_ROOT = path.resolve(import.meta.dirname, '..');
 const CLI = path.join(PKG_ROOT, 'cli.mjs');
 const FIXTURES = path.join(PKG_ROOT, 'tests', 'corpus', 'office', 'fixtures');
@@ -141,9 +143,11 @@ test('a legacy document runs to S5 with recorded reasons and no MinerU/PDF/index
   assert.match(classify['request-variables'].content_signals, /^c\d+: /, 'S1 sampled the markdown');
 
   const registry = parseYaml(await readFile(path.join(workdir, 'images', 'image-registry.yaml'), 'utf8'));
-  assert.equal(registry['tool-version'], 'analyzed-pipeline s4-nonpdf v1');
+  assert.equal(registry['tool-version'], REGISTRY_TOOL_VERSION);
   assert.deepEqual(registry.images, []);
-  assert.deepEqual(registry.stats, { total: 0, byClass: {}, textified: 0, kept: 0, removed: 0, unsupported: 0 });
+  assert.equal(registry.stats.total, 0);
+  assert.deepEqual(registry.stats['by-format'], {});
+  assert.deepEqual(registry.stats.disposition, { converted: 0, textified: 0, kept: 0, removed: 0, unclassified: 0, unsupported: 0, byClass: {}, discarded: 0 });
 
   const summary = await readFile(path.join(workdir, 'summary.md'), 'utf8');
   assert.match(summary, /# Document Summary - Legacy Doc/);
