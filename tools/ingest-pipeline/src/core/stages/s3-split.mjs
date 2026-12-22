@@ -339,8 +339,26 @@ export async function run(ctx) {
 // when the markdown still contains <a id="pdf-page-N"> anchors (md identity copies
 // the input bytes), because those anchors are not the source's page model.
 async function runMarkdownNative(ctx, format) {
-  const src = path.join(ctx.outDir, 'conversion', 'full.md');
-  const md = await readFile(src, 'utf8');
+  ctx.log(`native markdown source (${format}): headings are authoritative - no strip, no headingize`);
+  await reSplitNative(ctx, format);
+  ctx.log('split done');
+  return {};
+}
+
+/**
+ * Re-run the native split from conversion/full.md against the state's source
+ * format (S4 rewrites the markdown after image dispositions and needs the
+ * chapters rebuilt). Same contract as the S3 native branch: no strip, no
+ * full-stripped.md, no headingize; naming keeps its two-pass contract and is
+ * skipped entirely when pipeline.naming.enabled is false; sidecars record null
+ * pages. `format` is an optimization for a caller that already resolved it.
+ */
+export async function reSplitNative(ctx, format = null) {
+  const nativeFormat = format ?? nativeModeOf(await readState(ctx.outDir));
+  if (!nativeFormat) {
+    throw new SourceSplitError('source-format-invalid', `native re-split needs a non-PDF source-format (${ctx.target})`, 'source-format');
+  }
+  const md = await readFile(path.join(ctx.outDir, 'conversion', 'full.md'), 'utf8');
   // split-chapters would emit one (preamble) chapter for an empty input; refuse the
   // empty source before the subprocess so the failure names the real cause.
   if (!md.trim()) {
@@ -348,18 +366,15 @@ async function runMarkdownNative(ctx, format) {
   }
   const splitDir = path.join(ctx.outDir, 'split');
   await mkdir(splitDir, { recursive: true });
-  ctx.log(`native markdown source (${format}): headings are authoritative - no strip, no headingize`);
-  await execSplit(ctx, { mode: 'native', format });
+  await execSplit(ctx, { mode: 'native', format: nativeFormat });
   // Naming keeps its two-pass contract; when naming is disabled the namer is never
   // reached and no naming line is logged.
   const namingCfg = ctx.config?.pipeline?.naming || {};
   if (namingCfg.enabled !== false) {
     const names = await ensureChapterNames(ctx, splitDir);
-    if (names?.entries?.length) await execSplit(ctx, { mode: 'native', format, names: true });
+    if (names?.entries?.length) await execSplit(ctx, { mode: 'native', format: nativeFormat, names: true });
   }
   await writeChapterSidecars(ctx, { pages: false });
-  ctx.log('split done');
-  return {};
 }
 
 // Shared split invocation (S3 initial split + S4 re-split after md rewrites + the

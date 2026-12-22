@@ -13,6 +13,7 @@ import { createRequire } from 'node:module';
 import { listChapters, readChapterBody, writeSidecar } from '../chapterio.mjs';
 import { loadPrompt, renderSegments } from '../prompts.mjs';
 import { loadPdf, pageText } from '../pdfio.mjs';
+import { isNonPdfFormat } from '../source-adapter.mjs';
 import { writeYamlFile } from '../../config.mjs';
 
 const require = createRequire(import.meta.url);
@@ -76,6 +77,29 @@ function extractFieldsFallback(text) {
   }
   if (!summary) return null;
   return { title, summary, keywords };
+}
+
+/**
+ * The markdown-native replacement for the PDF first-pages block: the first
+ * `firstPages * 3000` characters of conversion/full.md, delimited as
+ * `--- section N ---` at every heading. A document without headings is one
+ * section; `firstPages <= 0` disables the block.
+ */
+export function markdownFirstSections(text, { firstPages = 5, charsPerPage = 3000 } = {}) {
+  const cap = Math.max(0, firstPages) * charsPerPage;
+  if (cap === 0) return '';
+  const excerpt = String(text ?? '').slice(0, cap);
+  const sections = [];
+  let current = [];
+  for (const line of excerpt.split('\n')) {
+    if (/^#{1,6} /.test(line) && current.length) {
+      sections.push(current.join('\n'));
+      current = [];
+    }
+    current.push(line);
+  }
+  if (current.length) sections.push(current.join('\n'));
+  return sections.map((section, i) => `--- section ${i + 1} ---\n${section}`).join('\n\n');
 }
 
 export async function run(ctx) {
@@ -166,10 +190,19 @@ export async function run(ctx) {
   // document summary: chapter summaries + first N pages, one call
   const docPrompt = await loadPrompt(ctx.promptsDir, 's5-doc-summary');
   const nFirst = Number(sumCfg['first-pages'] || 5);
-  const { doc } = await loadPdf(ctx.input);
-  const firstPages = [];
-  for (let p = 1; p <= Math.min(nFirst, doc.numPages); p++) {
-    firstPages.push(`--- page ${p} ---\n${await pageText(doc, p, { maxChars: 3000 })}`);
+  let firstPages;
+  if (isNonPdfFormat(ctx.sourceFormat)) {
+    // No PDF exists for a converted source: the opening block is the markdown head,
+    // sectioned at headings (a heading-less document is one section).
+    const fullMd = await readFile(path.join(ctx.outDir, 'conversion', 'full.md'), 'utf8');
+    const block = markdownFirstSections(fullMd, { firstPages: nFirst });
+    firstPages = block ? [block] : [];
+  } else {
+    const { doc } = await loadPdf(ctx.input);
+    firstPages = [];
+    for (let p = 1; p <= Math.min(nFirst, doc.numPages); p++) {
+      firstPages.push(`--- page ${p} ---\n${await pageText(doc, p, { maxChars: 3000 })}`);
+    }
   }
   // document summary: chapter summaries + first N pages, one call.
   // The chapter list must be bounded: a 486-chapter code table (formats-tc) fed in

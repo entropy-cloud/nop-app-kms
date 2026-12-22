@@ -1,0 +1,298 @@
+// tests/stages-nonpdf.test.mjs — the non-PDF stage contract:
+// S2 no-op, node-runner {skipped}, S4 asset-manifest branch (registry, dispositions,
+// native re-split) and S5 markdown first pages. All offline: fake providers and a
+// MinerU sentinel prove the PDF tooling is never reached.
+
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { chmod, mkdir, readFile, readdir, writeFile } from 'node:fs/promises';
+import { existsSync } from 'node:fs';
+import path from 'node:path';
+import { makeCtx, fakeProviders } from './helpers/ctx.mjs';
+import { initialState, markDone, readState, writeState } from '../src/core/state.mjs';
+import { writeYamlFile, readYamlFile } from '../src/config.mjs';
+import { outlineFromMarkdown } from '../src/core/conversion-workdir.mjs';
+import { executeStage } from '../src/orchestrator/node-runner.mjs';
+import { run as s2 } from '../src/core/stages/s2-convert.mjs';
+import { run as s4, mimeTypeOf } from '../src/core/stages/s4-images.mjs';
+import { run as s5 } from '../src/core/stages/s5-summaries.mjs';
+
+const PNG = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
+  'base64',
+);
+
+/** A MinerU CLI stand-in: records the call and fails, so a marker means "was called". */
+async function mineruSentinel(dir) {
+  const marker = path.join(dir, 'mineru-was-called');
+  const cli = path.join(dir, 'sentinel-mineru.sh');
+  await writeFile(cli, `#!/bin/sh\necho called > "${marker}"\nexit 1\n`);
+  await chmod(cli, 0o755);
+  return { cli, marker };
+}
+
+/** Fake vision role: classifies by a context token; the convert call keeps the src ref. */
+function makeVision(log, { failOn = [] } = {}) {
+  const byContext = { 'TABLE-CONTEXT': 'table', 'PHOTO-CONTEXT': 'photo', 'LOGO-CONTEXT': 'logo' };
+  return {
+    adapter: 'fake',
+    async complete(call) {
+      if (call.system.includes('transcription')) {
+        log.push('convert');
+        const name = (call.userData.match(/Source image reference to preserve: !\[\]\(media\/([^)]+)\)/) || [])[1] || '?';
+        return { text: `<table data-src="${name}"><tbody><tr><td>cell</td></tr></tbody></table>`, usage: null };
+      }
+      log.push('classify');
+      const token = Object.keys(byContext).find((k) => call.userData.includes(k));
+      const cls = byContext[token] || 'photo';
+      if (failOn.includes(cls)) throw new Error(`vision down for ${cls}`);
+      return { text: `classification: ${cls}\nconfidence: 0.9\nrationale: ${cls} because test`, usage: null };
+    },
+  };
+}
+
+/**
+ * One native workdir at S3-done with canonical artifacts, a manifest and media.
+ * `assets` are `{name, origin}`; every media file gets PNG bytes.
+ */
+async function makeNativeEnv({ markdown, assets = [], vision = makeVision([]), input = 'sample.docx', format = 'docx' } = {}) {
+  const ctx = await makeCtx({
+    providers: { ...fakeProviders(), vision },
+    config: {
+      models: { classifier: {}, arbiter: {} },
+      images: {},
+      pipeline: { split: { 'max-level': 5 }, naming: { enabled: false } },
+    },
+    input,
+  });
+  ctx.sourceFormat = format;
+  await mkdir(path.join(ctx.outDir, 'conversion'), { recursive: true });
+  await mkdir(path.join(ctx.outDir, 'assets'), { recursive: true });
+  await mkdir(path.join(ctx.outDir, 'media'), { recursive: true });
+  await writeFile(path.join(ctx.outDir, 'conversion', 'full.md'), markdown, 'utf8');
+  await writeFile(
+    path.join(ctx.outDir, 'conversion', 'meta.yaml'),
+    `format: ${format}\ntarget: md\nconverter: {engine: fake, version: "1", argvTemplate: []}\nsource: {name: ${input}, sha256: ${'a'.repeat(64)}}\nsummary: {sourceMedia: 0, engineMedia: 0, extracted: 0, referenced: 0, unreferenced: 0, totalRefs: 0}\nhtml: false\n`,
+    'utf8',
+  );
+  const records = [];
+  for (const asset of assets) {
+    await writeFile(path.join(ctx.outDir, 'media', asset.name), PNG);
+    records.push({ name: asset.name, path: `media/${asset.name}`, origin: asset.origin || `archive/${asset.name}`, bytes: PNG.length, sha256: 'b'.repeat(64), status: 'referenced', refs: 1 });
+  }
+  await writeYamlFile(path.join(ctx.outDir, 'assets', 'manifest.yaml'), {
+    version: 1,
+    format,
+    target: 'md',
+    converter: { engine: 'fake', version: '1', argvTemplate: [] },
+    source: { name: input, sha256: 'a'.repeat(64) },
+    assets: records,
+    summary: { sourceMedia: records.length, engineMedia: 0, extracted: records.length, referenced: records.length, unreferenced: 0, totalRefs: records.length },
+  });
+  const state = initialState({ target: 'doc', source: input });
+  state['source-format'] = format;
+  for (const stage of ['S0-structure-source', 'S1-classify', 'S2-convert', 'S3-split']) markDone(state, stage);
+  await writeState(ctx.outDir, state);
+  return ctx;
+}
+
+// --- S2 no-op --------------------------------------------------------------
+
+test('S2: a non-PDF source returns immediately with the recorded line and no MinerU spawn', async () => {
+  const dir = await makeCtx({});
+  const sentinel = await mineruSentinel(dir.outDir);
+  const ctx = await makeCtx({
+    config: { models: { classifier: {}, arbiter: {} }, images: {}, pipeline: {}, engines: { converter: { endpoint: sentinel.cli } } },
+    input: 'source.md',
+  });
+  ctx.sourceFormat = 'md';
+
+  const res = await s2(ctx);
+
+  assert.deepEqual(res, {});
+  assert.ok(ctx.logs.includes('non-PDF source: already converted by the source adapter; MinerU not called'));
+  assert.equal(existsSync(sentinel.marker), false, 'MinerU was never spawned');
+});
+
+// --- node-runner {skipped} -------------------------------------------------
+
+test('node-runner: {skipped} records the reason and a later stage still runs', async () => {
+  const ctx = await makeCtx({});
+  await writeState(ctx.outDir, initialState({ target: 'doc', source: 'doc.md' }));
+
+  await executeStage({ name: 'S0-structure-source', run: async () => ({ skipped: 'nothing to do' }) }, ctx);
+  let state = await readState(ctx.outDir);
+  assert.equal(state.stages['S0-structure-source'].status, 'skipped');
+  assert.equal(state.stages['S0-structure-source'].reason, 'nothing to do');
+
+  // checkOrder treats skipped like done for the preceding stage, so S1 may run.
+  const res = await executeStage({ name: 'S1-classify', run: async () => ({}) }, ctx);
+  assert.deepEqual(res, {});
+  state = await readState(ctx.outDir);
+  assert.equal(state.stages['S1-classify'].status, 'done');
+});
+
+// --- S4 non-PDF ------------------------------------------------------------
+
+test('S4 non-PDF: manifest assets are classified, textified/kept/removed and re-split natively', async () => {
+  const log = [];
+  const filler = 'filler '.repeat(60); // keeps each 300-char context window local to its ref
+  const markdown = [
+    '# Doc', '', 'Intro.', '',
+    'TABLE-CONTEXT', '![t](media/a.png)', '', filler, '',
+    'PHOTO-CONTEXT', '![p](media/b.png)', '', filler, '',
+    'LOGO-CONTEXT', '![l](media/c.png)', '',
+    'End.', '',
+  ].join('\n');
+  const ctx = await makeNativeEnv({
+    markdown,
+    assets: [{ name: 'a.png' }, { name: 'b.png' }, { name: 'c.png' }],
+    vision: makeVision(log),
+  });
+  const sentinel = await mineruSentinel(ctx.outDir);
+  ctx.config.engines = { converter: { endpoint: sentinel.cli } };
+
+  const res = await s4(ctx);
+
+  assert.deepEqual(res, {});
+  assert.equal(existsSync(sentinel.marker), false, 'MinerU was never spawned');
+  assert.deepEqual(log, ['classify', 'convert', 'classify', 'classify']);
+
+  const full = await readFile(path.join(ctx.outDir, 'conversion', 'full.md'), 'utf8');
+  assert.match(full, /<table data-src="a\.png">/);
+  assert.match(full, /!\[\]\(media\/b\.png\)/, 'photo kept as an image link');
+  assert.equal(full.includes('media/c.png'), false, 'logo ref removed');
+  assert.ok(full.includes('<details><summary>source image</summary>'));
+
+  const reg = await readYamlFile(path.join(ctx.outDir, 'images', 'image-registry.yaml'));
+  assert.equal(reg.doc, 'doc');
+  assert.equal(reg.source, 'sample.docx');
+  assert.equal(reg['source-sha256'], 'a'.repeat(64));
+  assert.equal(reg['tool-version'], 'analyzed-pipeline s4-nonpdf v1');
+  assert.deepEqual(reg.images.map((i) => [i.seq, i.file, i.origin, i.mimeType, i.page]), [
+    [1, 'media/a.png', 'archive/a.png', 'image/png', null],
+    [2, 'media/b.png', 'archive/b.png', 'image/png', null],
+    [3, 'media/c.png', 'archive/c.png', 'image/png', null],
+  ]);
+  assert.deepEqual(reg.images.map((i) => i.verification.status), ['textified', 'kept', 'removed']);
+  assert.deepEqual(reg.discarded.map((d) => d.file), ['media/c.png']);
+  assert.deepEqual(reg.stats, { total: 3, byClass: { table: 1, photo: 1, logo: 1 }, textified: 1, kept: 1, removed: 1, unsupported: 0 });
+
+  // outline regenerated from the final markdown (the adapter's resume check compares them)
+  const outline = await readYamlFile(path.join(ctx.outDir, 'outline.yaml'));
+  assert.deepEqual(outline, outlineFromMarkdown(full, { target: 'md', source: 'sample.docx' }));
+
+  // native re-split consumed the rewritten markdown and wrote page-less sidecars
+  const chaptersDir = path.join(ctx.outDir, 'split', 'chapters');
+  const chapters = (await readdir(chaptersDir)).filter((f) => f.endsWith('.md'));
+  assert.ok(chapters.length >= 1, 'the native split produced chapters');
+  assert.equal(existsSync(path.join(ctx.outDir, 'split', 'full-stripped.md')), false);
+  for (const file of chapters) {
+    const sidecar = await readYamlFile(path.join(chaptersDir, file.replace(/\.md$/, '.yaml')));
+    assert.equal(sidecar.source.pages, null);
+  }
+});
+
+test('S4 non-PDF: zero assets writes the empty registry and skips with the explicit reason', async () => {
+  const ctx = await makeNativeEnv({ markdown: '# Doc\n\nbody\n', assets: [] });
+  const fullBefore = await readFile(path.join(ctx.outDir, 'conversion', 'full.md'), 'utf8');
+
+  const res = await s4(ctx);
+
+  assert.deepEqual(res, { skipped: 'no image assets' });
+  const reg = await readYamlFile(path.join(ctx.outDir, 'images', 'image-registry.yaml'));
+  assert.deepEqual(reg.images, []);
+  assert.deepEqual(reg.discarded, []);
+  assert.deepEqual(reg.stats, { total: 0, byClass: {}, textified: 0, kept: 0, removed: 0, unsupported: 0 });
+  assert.equal(await readFile(path.join(ctx.outDir, 'conversion', 'full.md'), 'utf8'), fullBefore);
+  assert.equal(existsSync(path.join(ctx.outDir, 'split')), false, 'nothing changed, so no re-split');
+});
+
+test('S4 non-PDF: an unsupported mime is kept, counted and never sent to vision', async () => {
+  const log = [];
+  const ctx = await makeNativeEnv({
+    markdown: '# Doc\n\n![e](media/e.emf)\n',
+    assets: [{ name: 'e.emf' }],
+    vision: makeVision(log),
+  });
+
+  await s4(ctx);
+
+  assert.deepEqual(log, [], 'no vision call for emf');
+  const reg = await readYamlFile(path.join(ctx.outDir, 'images', 'image-registry.yaml'));
+  assert.equal(reg.images[0].mimeType, 'image/emf');
+  assert.equal(reg.images[0].verification.status, 'unsupported');
+  assert.equal(reg.stats.unsupported, 1);
+  assert.equal(reg.stats.textified, 0);
+  assert.equal(reg.stats.kept, 1);
+  assert.match(await readFile(path.join(ctx.outDir, 'conversion', 'full.md'), 'utf8'), /!\[\]\(media\/e\.emf\)/);
+});
+
+test('S4 non-PDF: the fixed extension -> mime map', () => {
+  assert.equal(mimeTypeOf('x.png'), 'image/png');
+  assert.equal(mimeTypeOf('x.JPG'), 'image/jpeg');
+  assert.equal(mimeTypeOf('x.jpeg'), 'image/jpeg');
+  assert.equal(mimeTypeOf('x.gif'), 'image/gif');
+  assert.equal(mimeTypeOf('x.svg'), 'image/svg+xml');
+  assert.equal(mimeTypeOf('x.webp'), 'image/webp');
+  assert.equal(mimeTypeOf('x.bmp'), 'image/bmp');
+  assert.equal(mimeTypeOf('x.tif'), 'image/tiff');
+  assert.equal(mimeTypeOf('x.tiff'), 'image/tiff');
+  assert.equal(mimeTypeOf('x.emf'), 'image/emf');
+  assert.equal(mimeTypeOf('x.wmf'), 'image/wmf');
+  assert.equal(mimeTypeOf('x.bin'), 'application/octet-stream');
+  assert.equal(mimeTypeOf('noextension'), 'application/octet-stream');
+});
+
+// --- S5 non-PDF ------------------------------------------------------------
+
+test('S5 non-PDF: the document summary reads markdown sections, never a PDF, capped at first-pages*3000', async () => {
+  const docInputs = [];
+  const ctx = await makeCtx({
+    providers: fakeProviders({
+      replies: {
+        complete: (call) => {
+          if (call.userData.includes('Chapter title:')) {
+            return 'title: T\nsummary: A quiet English summary.\nkeywords: []';
+          }
+          docInputs.push(call.userData);
+          return '# Document Summary - Demo\n\n## Overview\nEnglish overview.';
+        },
+      },
+    }),
+    config: {
+      models: { classifier: {}, arbiter: {} },
+      images: {},
+      pipeline: { summaries: { 'first-pages': 1, 'chapter-max-chars': 5000, 'trivial-max-chars': 0 } },
+    },
+    // Not a PDF: loadPdf on this path would throw, so a pass proves it is never called.
+    input: 'source.md',
+  });
+  ctx.sourceFormat = 'md';
+  await mkdir(path.join(ctx.outDir, 'conversion'), { recursive: true });
+  const markdown = [
+    '# Alpha', 'alpha body',
+    '## Beta', 'beta body',
+    'x'.repeat(3500), 'BEYOND-CAP',
+    '# Gamma', 'gamma body', '',
+  ].join('\n');
+  await writeFile(path.join(ctx.outDir, 'conversion', 'full.md'), markdown, 'utf8');
+
+  const chDir = path.join(ctx.outDir, 'split', 'chapters');
+  await mkdir(chDir, { recursive: true });
+  await writeFile(path.join(chDir, '001-a.md'), '---\ntitle: "A"\npages: 1-2\nsha256: x\n---\nChapter body A.');
+  await writeYamlFile(path.join(chDir, '001-a.yaml'), { seq: 1, file: '001-a.md', title: 'A', 'ai-status': 'split' });
+
+  await s5(ctx);
+
+  assert.equal(docInputs.length, 1);
+  const input = docInputs[0];
+  assert.match(input, /--- section 1 ---/);
+  assert.match(input, /# Alpha/);
+  assert.match(input, /--- section 2 ---/);
+  assert.match(input, /## Beta/);
+  assert.doesNotMatch(input, /--- page 1 ---/);
+  assert.equal(input.includes('BEYOND-CAP'), false, 'the excerpt is capped at first-pages * 3000 chars');
+  const document = await readYamlFile(path.join(ctx.outDir, 'document.yaml'));
+  assert.equal(document['chapter-count'], 1);
+});

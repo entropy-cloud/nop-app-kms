@@ -11,16 +11,20 @@
 //
 // A non-PDF conversion writes the canonical workdir (conversion/full.md,
 // conversion/meta.yaml, outline.yaml, assets/manifest.yaml) through
-// materializeConversion and then pins the stage plan: S0 done (the outline comes
-// from the converted headings), S1 skipped (a non-PDF source needs no PDF page
-// classification; WI9 owns the fuller behavior), S2 done (converted without
-// MinerU). The effective `--until` for such a source is capped at S3 by the CLI
-// (S3 reads the converted markdown and ignores page anchors); S4/S5 wait for WI9.
+// materializeConversion and then pins the stage plan: only S0 done (the outline
+// comes from the converted headings and the canonical artifacts are in place).
+// S1 and S2 stay for the orchestrator: S1 classifies samples of the converted
+// markdown and S2 is a no-op that records done, so a classification halt follows
+// the normal node-runner path (S1 running, exit 2, --resume legal) instead of a
+// pre-written illegal state. The effective `--until` for such a source is capped
+// at S5 by the CLI (S3 splits natively, S4 is asset-backed and S5 reads the
+// markdown); S6 acceptance waits for WI20.
 //
-// Resumability is state-driven: when state.yaml says S2-convert is done the
-// canonical artifacts are re-validated instead of reconverted; when it is not
-// done and canonical artifacts already exist the workdir is refused. A workdir
-// is never silently overwritten.
+// Resumability is state-driven: when state.yaml carries `source-format` and
+// S0-structure-source is done the canonical artifacts are re-validated instead
+// of reconverted (a resume after an S1 halt, or after --until S0/S1); otherwise
+// an existing canonical workdir is refused. A workdir is never silently
+// overwritten.
 //
 // Error contract: SourceAdapterError with its own closed vocabulary
 // (unsupported-format, output-invalid) or the converter's own error code.
@@ -66,13 +70,12 @@ export const DISPATCH = Object.freeze({
 
 /**
  * Stages a non-PDF source occupies before the orchestrator runs.
- * S0 done because the converted headings produced outline.yaml; S1 skipped with
- * the prefix-necessity reason; S2 done because the conversion replaced MinerU.
+ * Only S0 is done: the converted headings produced outline.yaml and every
+ * canonical artifact is written. S1 (markdown samples) and S2 (no-op) run in
+ * the orchestrator like any other stage.
  */
 export const SOURCE_STAGE_PLAN = Object.freeze({
   'S0-structure-source': Object.freeze({ status: 'done' }),
-  'S1-classify': Object.freeze({ status: 'skipped', reason: 'non-PDF source: structure comes from converted headings' }),
-  'S2-convert': Object.freeze({ status: 'done' }),
 });
 
 /**
@@ -94,8 +97,17 @@ export const FORMAT_FAMILY = Object.freeze({
   md: 'prose',
 });
 
-/** The stage a non-PDF run stops after: S3 is page-less, S4/S5 wait for WI9. */
-export const SOURCE_UNTIL_CAP = 'S3-split';
+/** The stage a non-PDF run stops after: S5 summarizes the markdown; S6 acceptance waits for WI20. */
+export const SOURCE_UNTIL_CAP = 'S5-fidelity-review';
+
+/**
+ * True when a workdir's `source-format` names a converted non-PDF source.
+ * An absent value (or the explicit `pdf`) is the PDF path; the stages branch on
+ * this helper instead of repeating the comparison.
+ */
+export function isNonPdfFormat(format) {
+  return format !== undefined && format !== null && format !== '' && format !== 'pdf';
+}
 
 /** The summary of a conversion that extracted nothing (the md identity). */
 export const ZERO_SUMMARY = Object.freeze({
@@ -403,11 +415,17 @@ export async function prepareSource(ctx, { converters = {} } = {}) {
     throw new SourceAdapterError('output-invalid', `no state.yaml in ${path.resolve(ctx.outDir)}`, 'state-missing');
   }
 
-  // State is the authority, not --resume: a done S2 means "validate", anything
-  // else means "convert (but never overwrite an existing canonical workdir)".
-  if (state.stages['S2-convert']?.status === 'done') {
+  // State is the authority, not --resume: a prepared workdir (source-format
+  // pinned, S0 done) means "validate"; anything else means "convert (but never
+  // overwrite an existing canonical workdir)". S1/S2 may still be pending or
+  // running here (a halt, or an --until S0/S1 run): validation is exactly what
+  // makes the resume legal.
+  const prepared = state['source-format'] !== undefined
+    && state['source-format'] !== null
+    && state.stages['S0-structure-source']?.status === 'done';
+  if (prepared) {
     await validateCanonicalSource({ input, outDir: ctx.outDir });
-    ctx.log?.(`source: ${format} already at S2 — canonical artifacts re-validated (MinerU not called)`);
+    ctx.log?.(`source: ${format} already prepared (S0 done) — canonical artifacts re-validated (MinerU not called)`);
     return { format, pdf: false, converted: false, validated: true };
   }
 

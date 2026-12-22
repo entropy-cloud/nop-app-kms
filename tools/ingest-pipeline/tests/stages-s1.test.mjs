@@ -3,6 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
+import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { makeCtx, fakeProviders } from './helpers/ctx.mjs';
 import { run as s1 } from '../src/core/stages/s1-classify.mjs';
@@ -242,4 +243,34 @@ test('S1: class D routes to mineru, class C to legacy-pipeline', async () => {
     const cls = await readYamlFile(path.join(ctx.outDir, 'classify.yaml'));
     assert.equal(cls['engine-route'], route, choice);
   }
+});
+
+test('S1: a non-PDF source samples conversion/full.md at 25/50/75% character offsets', async () => {
+  const providers = fakeProviders({
+    decisions: [{ answers: { q_class: { choice: 'A', confidence: 0.95, probabilities: { A: 0.95 } } } }],
+  });
+  const ctx = await makeCtx({ providers, input: 'doc.md' });
+  ctx.sourceFormat = 'md';
+  const text = [
+    'a'.repeat(100), 'ALPHA25', 'b'.repeat(93),
+    'BETA50', 'c'.repeat(94), 'GAMMA75', 'd'.repeat(93),
+  ].join('');
+  assert.equal(text.length, 400);
+  await mkdir(path.join(ctx.outDir, 'conversion'), { recursive: true });
+  await writeFile(path.join(ctx.outDir, 'conversion', 'full.md'), text, 'utf8');
+  const { writeYamlFile } = await import('../src/config.mjs');
+  await writeYamlFile(path.join(ctx.outDir, 'outline.yaml'), {
+    'total-pages': 0,
+    stats: { entries: 0, 'max-depth': 0, 'unresolved-pages': 0 },
+  });
+
+  await s1(ctx);
+
+  const cls = await readYamlFile(path.join(ctx.outDir, 'classify.yaml'));
+  const signals = cls['request-variables'].content_signals;
+  assert.match(signals, /^c100: /, 'first sample at 25% of the character count');
+  assert.match(signals, /\| c200: /);
+  assert.match(signals, /\| c300: /);
+  for (const marker of ['ALPHA25', 'BETA50', 'GAMMA75']) assert.ok(signals.includes(marker), marker);
+  assert.equal(signals.includes('(unreadable)'), false, 'the markdown path did not fall back to the page reader');
 });

@@ -168,10 +168,8 @@ test('the source contract constants are the pinned dispatch and stage plan', () 
   });
   assert.deepEqual(SOURCE_STAGE_PLAN, {
     'S0-structure-source': { status: 'done' },
-    'S1-classify': { status: 'skipped', reason: 'non-PDF source: structure comes from converted headings' },
-    'S2-convert': { status: 'done' },
   });
-  assert.equal(SOURCE_UNTIL_CAP, 'S3-split');
+  assert.equal(SOURCE_UNTIL_CAP, 'S5-fidelity-review');
   assert.deepEqual(SOURCE_ADAPTER_ERROR_CODES, ['unsupported-format', 'output-invalid']);
   assert.deepEqual(IDENTITY_CONVERTER, { engine: 'identity', version: '1', argvTemplate: [] });
   assert.deepEqual(ZERO_SUMMARY, {
@@ -353,7 +351,7 @@ test('an unknown extension without PDF magic is unsupported-format', async (t) =
 
 // --- stage plan ------------------------------------------------------------
 
-test('a converted source pins source-format and the S0/S1/S2 stage plan', async (t) => {
+test('a converted source pins source-format and only the S0 stage', async (t) => {
   const env = await makeEnv(t, { inputName: 'sample.docx' });
   const office = fakeConverter();
 
@@ -362,12 +360,33 @@ test('a converted source pins source-format and the S0/S1/S2 stage plan', async 
   const state = await readState(env.outDir);
   assert.equal(state['source-format'], 'docx');
   assert.equal(state.stages['S0-structure-source'].status, 'done');
-  assert.equal(state.stages['S1-classify'].status, 'skipped');
-  assert.equal(state.stages['S1-classify'].reason, 'non-PDF source: structure comes from converted headings');
-  assert.equal(state.stages['S2-convert'].status, 'done');
-  assert.equal(state.stages['S3-split'].status, 'pending', 'the plan stops at S2');
+  assert.equal(state.stages['S1-classify'].status, 'pending', 'S1 runs in the orchestrator');
+  assert.equal(state.stages['S2-convert'].status, 'pending', 'S2 runs in the orchestrator (no-op)');
+  assert.equal(state.stages['S3-split'].status, 'pending');
   assert.equal(await exists(path.join(env.outDir, 'classify.yaml')), false, 'no classify.yaml is fabricated');
   assert.ok(env.logs.some((line) => line.includes('docx') && line.includes('MinerU not called')));
+});
+
+test('a halt or an --until S0/S1 stop still validates on resume instead of refusing', async (t) => {
+  const { markRunning } = await import('../src/core/state.mjs');
+  for (const [name, stop] of [
+    ['S1 halt', async (outDir) => {
+      const state = await readState(outDir);
+      markRunning(state, 'S1-classify');
+      await writeState(outDir, state);
+    }],
+    ['--until S0', async () => { /* S1 stays pending after the orchestrator stopped at S0 */ }],
+  ]) {
+    const env = await makeEnv(t, { inputName: 'sample.odt' });
+    const legacy = fakeConverter();
+    await prepareSource(env.ctx, { converters: { convertLegacy: legacy.convert } });
+    await stop(env.outDir);
+
+    const resumed = await prepareSource(env.ctx, { converters: { convertLegacy: legacy.convert } });
+
+    assert.equal(resumed.validated, true, `${name}: resume validates`);
+    assert.equal(legacy.calls.length, 1, `${name}: no reconversion`);
+  }
 });
 
 // --- resume / idempotency --------------------------------------------------

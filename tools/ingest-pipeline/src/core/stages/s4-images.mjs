@@ -13,12 +13,15 @@
 
 import { mkdir, writeFile, readFile, access, readdir, appendFile, rm } from 'node:fs/promises';
 import { execFile } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import path from 'node:path';
 import { promisify } from 'node:util';
 import { createRequire } from 'node:module';
 import { loadPrompt, renderSegments } from '../prompts.mjs';
 import { readNames } from '../naming.mjs';
 import { writeYamlFile, readYamlFile } from '../../config.mjs';
+import { isNonPdfFormat } from '../source-adapter.mjs';
+import { outlineFromMarkdown } from '../conversion-workdir.mjs';
 import { atomicWriteText } from './s2-convert.mjs';
 
 const require = createRequire(import.meta.url);
@@ -28,6 +31,34 @@ const yaml = require('js-yaml');
 const IMG_REF_RE = /!\[([^\]]*)\]\((doc:[^)]+)\)/g;
 const CLASSES = ['diagram', 'table', 'form', 'flow', 'photo', 'logo', 'decorative'];
 const FENCE_YAML_RE = /```yaml\s*\n([\s\S]*?)```/;
+
+/**
+ * Fixed extension -> MIME map for the non-PDF asset registry. A converter never
+ * invents a type: an unknown extension is `application/octet-stream`.
+ */
+export const MIME_BY_EXTENSION = Object.freeze({
+  png: 'image/png',
+  jpg: 'image/jpeg',
+  jpeg: 'image/jpeg',
+  gif: 'image/gif',
+  svg: 'image/svg+xml',
+  webp: 'image/webp',
+  bmp: 'image/bmp',
+  tif: 'image/tiff',
+  tiff: 'image/tiff',
+  emf: 'image/emf',
+  wmf: 'image/wmf',
+});
+
+export function mimeTypeOf(name) {
+  return MIME_BY_EXTENSION[path.extname(String(name)).slice(1).toLowerCase()] || 'application/octet-stream';
+}
+
+// Mimes the multimodal vision provider cannot take: the asset is kept untouched
+// (never textified) and recorded as unsupported.
+const VISION_UNSUPPORTED_MIMES = new Set(['image/emf', 'image/wmf']);
+
+const sha256Hex = (data) => createHash('sha256').update(data).digest('hex');
 
 async function exportCrop(cli, locator, outFile, timeoutMs) {
   await mkdir(path.dirname(outFile), { recursive: true });
@@ -69,7 +100,176 @@ function replaceRef(md, locator, replacement) {
   }).filter((l) => l !== null).join('\n');
 }
 
+// Replace every `![alt](ref)` (an optional title is tolerated). Empty replacement
+// drops lines that only held the ref; non-empty replacement is inlined.
+function replaceAssetRef(md, ref, replacement) {
+  const esc = ref.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const refRe = new RegExp(`!\\[[^\\]]*\\]\\(${esc}(?:\\s+"[^"]*")?\\)`, 'g');
+  return md.split('\n').map((line) => {
+    refRe.lastIndex = 0;
+    if (!refRe.test(line)) return line;
+    refRe.lastIndex = 0;
+    const replaced = line.replace(refRe, replacement);
+    if (replacement === '' && replaced.trim() === '') return null;
+    return replaced;
+  }).filter((l) => l !== null).join('\n');
+}
+
+/**
+ * S4 for a converted non-PDF source: the assets are already extracted by the
+ * converter (assets/manifest.yaml + media/), so there is no MinerU crop export.
+ * Every asset is vision-classified once, table/form/flow are textified,
+ * photos stay, logo/decorative refs are removed and every ref is rewritten to
+ * the workdir-root-relative `media/<name>`. The chapters are then re-split from
+ * the final markdown and outline.yaml is regenerated so a later resume validates
+ * like with like. An empty asset list writes the empty registry and skips the
+ * stage with an explicit reason (S5 still runs).
+ */
+async function runFromManifest(ctx) {
+  const regPath = path.join(ctx.outDir, 'images', 'image-registry.yaml');
+  const fullMdPath = path.join(ctx.outDir, 'conversion', 'full.md');
+  let md = await readFile(fullMdPath, 'utf8');
+  const manifest = await readYamlFile(path.join(ctx.outDir, 'assets', 'manifest.yaml'));
+  const assets = Array.isArray(manifest?.assets) ? manifest.assets : [];
+
+  const imgCfg = ctx.config.images || {};
+  const removeClasses = new Set(imgCfg.remove_classes || ['logo', 'decorative']);
+  const convertClasses = new Set(imgCfg.convert_classes || ['table', 'form', 'flow']);
+  const confFloor = Number(imgCfg.confidence_floor ?? 0.5);
+
+  const registry = {
+    doc: ctx.target,
+    'source-sha256': String(manifest?.source?.sha256 || sha256Hex(md)),
+    source: path.basename(String(ctx.input)),
+    'tool-version': 'analyzed-pipeline s4-nonpdf v1',
+    images: [],
+    discarded: [],
+    stats: { total: assets.length, byClass: {}, textified: 0, kept: 0, removed: 0, unsupported: 0 },
+  };
+  await mkdir(path.join(ctx.outDir, 'images'), { recursive: true });
+  if (!assets.length) {
+    await writeYamlFile(regPath, registry);
+    ctx.log('s4: no image assets in the manifest');
+    return { skipped: 'no image assets' };
+  }
+
+  const classifyPrompt = await loadPrompt(ctx.promptsDir, 's4-image-classify');
+  const convertPrompt = await loadPrompt(ctx.promptsDir, 's4-image-convert');
+  const reviewItems = [];
+
+  let seq = 0;
+  for (const asset of assets) {
+    seq += 1;
+    const name = String(asset?.name ?? '');
+    const ref = `media/${name}`;
+    const absPath = path.join(ctx.outDir, 'media', name);
+    const mimeType = mimeTypeOf(name);
+    const entry = {
+      seq,
+      file: ref,
+      origin: asset?.origin ?? null,
+      mimeType,
+      page: null,
+      verification: { status: 'pending', confidence: null, notes: '' },
+    };
+    registry.images.push(entry);
+
+    if (VISION_UNSUPPORTED_MIMES.has(mimeType)) {
+      entry.verification = { status: 'unsupported', confidence: null, notes: `vision provider does not accept ${mimeType}; kept as-is` };
+      registry.stats.unsupported += 1;
+      registry.stats.kept += 1;
+      md = replaceAssetRef(md, ref, `![](${ref})`);
+      ctx.log(`s4: ${name}: ${mimeType} unsupported by vision - kept, never textified`);
+      continue;
+    }
+
+    const image = { dataBase64: (await readFile(absPath)).toString('base64'), mimeType };
+    const idx = md.indexOf(`](${ref})`);
+    const imageContext = idx >= 0 ? surroundingContext(md, idx) : '(reference position not found)';
+    const rendered = renderSegments(classifyPrompt, { page_number: null, image_context: imageContext });
+    let cls = null;
+    let conf = 0;
+    let rationale = '';
+    try {
+      const completion = await ctx.complete('vision', rendered, { images: [image] });
+      const parsed = parseYamlLoose(completion.text) || {};
+      if (CLASSES.includes(parsed.classification)) {
+        cls = parsed.classification;
+        conf = Number(parsed.confidence) || 0;
+        rationale = String(parsed.rationale || '').slice(0, 300);
+      }
+    } catch (e) {
+      ctx.log(`vision classify failed for ${name}: ${e.message}`);
+    }
+    if (!cls) {
+      entry.verification = { status: 'unclassified', confidence: null, notes: 'vision classification unavailable or malformed; kept' };
+      registry.stats.kept += 1;
+      reviewItems.push({ seq, file: ref, reason: 'vision classification unavailable or malformed' });
+      md = replaceAssetRef(md, ref, `![](${ref})`);
+      continue;
+    }
+    entry.verification = { status: 'classified', confidence: conf, notes: rationale };
+    registry.stats.byClass[cls] = (registry.stats.byClass[cls] || 0) + 1;
+
+    if (removeClasses.has(cls)) {
+      entry.verification.status = 'removed';
+      registry.discarded.push({ seq, file: ref, classification: cls });
+      registry.stats.removed += 1;
+      md = replaceAssetRef(md, ref, '');
+    } else if (convertClasses.has(cls)) {
+      const convRendered = renderSegments(convertPrompt, {
+        image_kind: cls,
+        image_ref: `![](${ref})`,
+        image_context: imageContext,
+      });
+      try {
+        const completion = await ctx.complete('vision', convRendered, { images: [image] });
+        const body = String(completion.text).trim();
+        entry.verification.status = 'textified';
+        registry.stats.textified += 1;
+        md = replaceAssetRef(md, ref, `${body}\n\n<details><summary>source image</summary>\n\n![](${ref})\n\n</details>`);
+      } catch (e) {
+        entry.verification.status = 'kept';
+        registry.stats.kept += 1;
+        reviewItems.push({ seq, file: ref, reason: `textify failed: ${String(e.message).slice(0, 120)}` });
+        md = replaceAssetRef(md, ref, `![](${ref})`);
+      }
+    } else {
+      entry.verification.status = 'kept';
+      registry.stats.kept += 1;
+      md = replaceAssetRef(md, ref, `![](${ref})`);
+    }
+    if (conf < confFloor && !removeClasses.has(cls)) {
+      reviewItems.push({ seq, file: ref, reason: `low classification confidence ${conf.toFixed(2)} (${cls})` });
+    }
+    ctx.log(`s4: ${name}: ${cls} (conf ${conf.toFixed(2)}) -> ${entry.verification.status}`);
+  }
+
+  if (reviewItems.length) {
+    await ctx.workitem('S4-image-review', { stage: 'S4-images', kind: 'image-review', detail: reviewItems });
+  }
+
+  await atomicWriteText(fullMdPath, md);
+  // The source adapter re-validates outline.yaml against full.md on resume; the ref
+  // rewrite changed the text, so regenerate the outline from the final markdown.
+  const meta = await readYamlFile(path.join(ctx.outDir, 'conversion', 'meta.yaml'));
+  await writeYamlFile(
+    path.join(ctx.outDir, 'outline.yaml'),
+    outlineFromMarkdown(md, { target: meta?.target, source: meta?.source?.name }),
+  );
+  await writeYamlFile(regPath, registry);
+
+  const { reSplitNative } = await import('./s3-split.mjs');
+  await reSplitNative(ctx);
+
+  ctx.log(`s4 done (non-PDF): ${registry.stats.textified} textified, ${registry.stats.kept} kept, ${registry.stats.removed} removed, ${registry.stats.unsupported} unsupported`);
+  return {};
+}
+
 export async function run(ctx) {
+  // A converted source already owns its assets: no MinerU locator, no crop export.
+  // Branch before any converter path is resolved so the MinerU sentinel is never hit.
+  if (isNonPdfFormat(ctx.sourceFormat)) return runFromManifest(ctx);
   const regPath = path.join(ctx.outDir, 'images', 'image-registry.yaml');
   const reg = await readYamlFile(regPath);
   const fullMdPath = path.join(ctx.outDir, 'conversion', 'full.md');

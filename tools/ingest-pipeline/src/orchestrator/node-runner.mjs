@@ -35,6 +35,15 @@ export async function executeStage(stageDef, ctx) {
         ctx.log(`HALT ${stageDef.name}: ${res.halt}`);
         return res;
       }
+      if (res.skipped) {
+        // A stage that has nothing to do records skipped with its reason instead of
+        // pretending to be done. A later stage may still run: checkOrder treats
+        // skipped like done for the preceding stage.
+        markSkipped(state, stageDef.name, String(res.skipped));
+        await writeState(ctx.outDir, state);
+        ctx.log(`<<< ${stageDef.name} skipped: ${res.skipped}`);
+        return {};
+      }
       markDone(state, stageDef.name);
       await writeState(ctx.outDir, state);
       ctx.log(`<<< ${stageDef.name} done in ${Math.round((Date.now() - started) / 1000)}s`);

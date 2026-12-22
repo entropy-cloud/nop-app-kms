@@ -16,6 +16,7 @@ import { createHash } from 'node:crypto';
 import path from 'node:path';
 import { promisify } from 'node:util';
 import { writeYamlFile, readYamlFile } from '../../config.mjs';
+import { isNonPdfFormat } from '../source-adapter.mjs';
 
 const pexecFile = promisify(execFile);
 
@@ -64,6 +65,13 @@ async function mineru(cli, args, timeoutMs) {
 }
 
 export async function run(ctx) {
+  // The source adapter already converted a non-PDF input into the canonical
+  // workdir (conversion/full.md, outline.yaml, assets/manifest.yaml): S2 only
+  // records that fact. Return before any MinerU path is resolved or spawned.
+  if (isNonPdfFormat(ctx.sourceFormat)) {
+    ctx.log('non-PDF source: already converted by the source adapter; MinerU not called');
+    return {};
+  }
   const conv = ctx.config.engines?.converter || {};
   if (conv.mode && conv.mode !== 'cli') {
     throw new Error(`engines.converter.mode "${conv.mode}" is not implemented (use mode: cli)`);

@@ -8,10 +8,12 @@
 // through to the low-confidence escalation path.
 
 import path from 'node:path';
+import { readFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { loadPrompt, renderSegments } from '../prompts.mjs';
 import { loadPdf, pageText } from '../pdfio.mjs';
 import { ProviderError } from '../http.mjs';
+import { isNonPdfFormat } from '../source-adapter.mjs';
 import { writeYamlFile, readYamlFile } from '../../config.mjs';
 
 const require = createRequire(import.meta.url);
@@ -27,7 +29,7 @@ function extractSystemoneBody(userData, promptFile) {
 
 // Body text signals: 200-char samples at 25/50/75% of the page count (D-class evidence),
 // whitespace-collapsed (graph.py parity).
-async function contentSignals(ctx, nPages) {
+export async function contentSignalsFromPages(ctx, nPages) {
   try {
     const { doc } = await loadPdf(ctx.input);
     const picks = [...new Set([0.25, 0.5, 0.75].map((f) => Math.max(1, Math.floor(nPages * f))))].sort((a, b) => a - b);
@@ -37,6 +39,25 @@ async function contentSignals(ctx, nPages) {
       parts.push(`p${p}: ${txt}`);
     }
     return parts.join(' | ');
+  } catch {
+    return '(unreadable)';
+  }
+}
+
+// A markdown-native source has no pages: the same 25/50/75% picks become character
+// offsets into conversion/full.md, each sampled for 200 whitespace-collapsed chars.
+export function contentSignalsFromMarkdown(text) {
+  const source = String(text ?? '');
+  const picks = [...new Set([0.25, 0.5, 0.75].map((f) => Math.max(1, Math.floor(source.length * f))))].sort((a, b) => a - b);
+  return picks
+    .map((offset) => `c${offset}: ${source.slice(offset, offset + 200).replace(/\s+/g, ' ').trim()}`)
+    .join(' | ');
+}
+
+async function contentSignals(ctx, nPages) {
+  if (!isNonPdfFormat(ctx.sourceFormat)) return contentSignalsFromPages(ctx, nPages);
+  try {
+    return contentSignalsFromMarkdown(await readFile(path.join(ctx.outDir, 'conversion', 'full.md'), 'utf8'));
   } catch {
     return '(unreadable)';
   }

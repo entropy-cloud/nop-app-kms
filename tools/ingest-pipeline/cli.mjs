@@ -67,7 +67,8 @@ Options:
   --target <t>           record this target id in state/records (default: source stem)
   --help                 this text
 
-Non-PDF sources are capped at S3 until WI9 (no MinerU call; S1 is skipped).
+Non-PDF sources are capped at S5 until S6 acceptance is adapted (S1 classifies
+markdown samples, S2 is a no-op and S4/S5 read the converted workdir; no MinerU call).
 
 Exit codes: 0 complete / until reached · 2 halt (agent arbitration) · 3 stage or source failed`);
 }
@@ -147,13 +148,20 @@ async function main() {
   if (args.until && !until) return die(`unknown --until stage ${args.until}`);
 
   // Source dispatch: a PDF is a no-op here (the S0-S2 path runs unchanged); every
-  // other format is converted first and pinned up to S3 (page-less split). S4/S5
-  // stay beyond the cap until WI9.
+  // other format is converted first and pinned up to S5 (S1 markdown samples, S2
+  // no-op, native S3, asset-backed S4, markdown S5). S6 acceptance stays beyond
+  // the cap until WI20.
   const source = await prepareSource(ctx);
   if (!source.pdf && (!until || STAGES.indexOf(until) > STAGES.indexOf(SOURCE_UNTIL_CAP))) {
     until = SOURCE_UNTIL_CAP;
-    log('non-PDF source: capping at S3 until WI9');
+    log('non-PDF source: capping at S5 until S6 acceptance is adapted');
   }
+
+  // The stage implementations branch on the workdir's source format (S1 samples
+  // markdown instead of PDF pages, S2 is a no-op, S4 reads the asset manifest,
+  // S5 reads the markdown first pages). state.yaml is the single authority.
+  state = (await readState(outDir)) || state;
+  ctx.sourceFormat = state?.['source-format'] ?? null;
 
   const implName = args.orchestrator ? String(args.orchestrator) : (config.orchestrator?.impl || 'langgraph');
   let orchestrator;
@@ -202,11 +210,7 @@ async function main() {
   // (knowledge-query/src/walk.ts isS5Done: pipeline id + S5 done/skipped). A run that
   // halted earlier must not pretend to have produced indexable content.
   const finalState = await readState(outDir);
-  if (isRetrievalIndexable(finalState)) {
-    await runRetrievalHandoff(config, target, log);
-  } else {
-    log('retrieval handoff skipped: S5 is not done/skipped (nothing indexable yet)');
-  }
+  await maybeRunRetrievalHandoff(finalState, config, target, log);
 }
 
 // Mirrors the consumer-side walk gate. Kept local rather than imported so the pipeline
@@ -216,15 +220,44 @@ function isRetrievalIndexable(state) {
     && ['done', 'skipped'].includes(state?.stages?.['S5-fidelity-review']?.status);
 }
 
+/**
+ * Whether the post-S5 retrieval handoff may run for one finished workdir.
+ *
+ * Three independent gates: the workdir reached S5 (the walk contract), the
+ * config enables indexing, and the source is a PDF. A non-PDF workdir is not
+ * indexed until WI19 validates Office indexing, even when `retrieval.index`
+ * is true; the index is disposable either way.
+ */
+export function retrievalDecision(state, config = {}) {
+  if (!isRetrievalIndexable(state)) {
+    return { run: false, reason: 'S5 is not done/skipped (nothing indexable yet)' };
+  }
+  if ((config.retrieval || {}).index === false) {
+    return { run: false, reason: 'retrieval handoff disabled by config (retrieval.index: false)' };
+  }
+  const format = state?.['source-format'];
+  if (format && format !== 'pdf') {
+    return { run: false, reason: `non-PDF source (${format}): retrieval indexing is not validated until WI19` };
+  }
+  return { run: true, reason: null };
+}
+
+/** Apply the decision; the indexer is spawned only when every gate passes. */
+export async function maybeRunRetrievalHandoff(state, config, target, log, spawnImpl = spawn) {
+  const decision = retrievalDecision(state, config);
+  if (!decision.run) {
+    log(`retrieval handoff skipped: ${decision.reason}`);
+    return { ...decision, spawned: false };
+  }
+  await runRetrievalHandoff(config, target, log, spawnImpl);
+  return { ...decision, spawned: true };
+}
+
 // Hands the finished document to the knowledge-query pre-index. The index is a disposable
 // artifact owned by that tool, so a failure here degrades retrieval without touching the
 // workdir or the pipeline verdict — unless retrieval.on-failure is set to `fail`.
-async function runRetrievalHandoff(config, target, log) {
+async function runRetrievalHandoff(config, target, log, spawnImpl = spawn) {
   const cfg = config.retrieval || {};
-  if (cfg.index === false) {
-    log('retrieval handoff disabled by config (retrieval.index: false)');
-    return;
-  }
   // `{target}` is the analyzed doc target; `{project-root}` lets the config reference the
   // index CLI without assuming the caller's cwd (spawn runs from the project root, so a
   // bare relative command path would resolve against the project root and escape it).
@@ -248,7 +281,7 @@ async function runRetrievalHandoff(config, target, log) {
   log(`retrieval handoff: ${bin} ${rest.join(' ')} ${args.join(' ')}`);
 
   const code = await new Promise((resolve) => {
-    const child = spawn(bin, [...rest, ...args], {
+    const child = spawnImpl(bin, [...rest, ...args], {
       cwd: repoRoot,
       stdio: ['ignore', 'inherit', 'inherit'],
     });
