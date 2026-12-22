@@ -201,7 +201,7 @@ export function mcAggregateByEntity(
   };
   for (const findings of Object.values(report?.findings ?? {})) {
     if (!Array.isArray(findings)) continue;
-    for (const f of findings as any[]) {
+    for (const f of findings) {
       for (const b of (f.backlinks || []).filter((b: any) => b.entity)) bump(String(b.entity), String(f.code || f.severity || 'finding'));
     }
   }

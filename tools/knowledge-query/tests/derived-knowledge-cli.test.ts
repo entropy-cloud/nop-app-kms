@@ -88,7 +88,7 @@ function workspace(): { root: string; db: string; blobs: string; close: () => vo
     root,
     db: path.join(root, 'ko.sqlite'),
     blobs: path.join(root, 'blobs'),
-    close: () => rmSync(root, { recursive: true, force: true }),
+    close: () => { rmSync(root, { recursive: true, force: true }); },
   };
 }
 
@@ -186,7 +186,7 @@ test('derivedKnowledgeData filters over data ingested by the real WI8 CLI', () =
 
 test('missing search scope: canonical and /v1 adapter both deny (403), search scope passes', async (t) => {
   const ws = workspace();
-  t.after(() => ws.close());
+  t.after(() => { ws.close(); });
   ingest(ws);
   const cfgPath = path.join(ws.root, 'config.yaml');
   writeFileSync(

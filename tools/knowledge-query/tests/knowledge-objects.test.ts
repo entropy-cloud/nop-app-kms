@@ -281,7 +281,7 @@ void test('rebuild includes object rows in FTS and the type filter narrows corre
   });
   // object rows are retrievable through the FTS path
   const fts = (q: string) =>
-    // eslint-disable-next-line @typescript-eslint/no-deprecated -- FTS channel probe, same pattern as tests/store.test.ts
+     
     (
       fresh.db
         .prepare('SELECT COUNT(*) n FROM chunks_fts WHERE chunks_fts MATCH ?')

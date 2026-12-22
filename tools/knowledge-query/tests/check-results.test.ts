@@ -164,7 +164,7 @@ test('MC findings (keyed JSON container): native error|warn scale verbatim, back
   // detail is the message only — backlink lines sit in the meta block
   assert.equal(input.body?.split('\n\n')[1], 'DemoOrder.x: view label "x" vs xmeta displayName "x-old"');
   const noBacklinks = mcFindingObjectInput(loaded.findings[1], DEFAULT_MC_TOOL);
-  assert.match(noBacklinks.title!, /^MC-01 :: MC-01\/unknown-view-field/);
+  assert.match(noBacklinks.title, /^MC-01 :: MC-01\/unknown-view-field/);
 });
 
 test('flat findings list is accepted as a compatible extension of the keyed container', () => {

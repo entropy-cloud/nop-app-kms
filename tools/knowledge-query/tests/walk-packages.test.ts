@@ -94,7 +94,7 @@ void test('walkDocs regression: unchanged by the package walker addition (doc co
     for (const { dir } of pkgs) {
       let hits = 0;
       for await (const hit of walkDocs(dir)) {
-        void hit;
+        hit;
         hits += 1;
       }
       assert.equal(hits, 0);
