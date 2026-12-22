@@ -1,9 +1,17 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import {
   REGISTRY, runChecks, buildContexts, buildReport, TYPE_MAPPING, selfTest, listChecks, unionOrmEntities,
+  loadContexts, resolvePaths, selectChecks, requiredContexts,
   AUDIT_SYSTEM_FIELDS, STATUS_WORKFLOW_FIELDS, isAuditSystemField,
 } from '../check-model-consistency.mjs';
+
+const CHECKER = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../check-model-consistency.mjs');
 
 /** Synthetic isomorphic model + orm packages (no filesystem). */
 function makeCtx(overrides = {}) {
@@ -39,7 +47,7 @@ const ormStub = { indexes: { entityToModule: { 't.dao.entity.T': 't' }, dictToFi
 const codes = (res, id) => res[id].findings.map((f) => `${f.severity}:${f.code}`);
 
 test('clean synthetic pair produces zero findings across MC-01..MC-05', () => {
-  const res = runChecks([makeCtx()], ormStub);
+  const res = runChecks({ model: [makeCtx()], orm: ormStub });
   for (const id of ['MC-01', 'MC-02', 'MC-03', 'MC-04', 'MC-05']) {
     assert.deepEqual(res[id].findings, [], `${id} expected clean, got ${JSON.stringify(res[id].findings)}`);
   }
@@ -49,19 +57,19 @@ test('MC-01: unknown view field = error; label mismatch = info; mandatory mismat
   const ctx = makeCtx();
   ctx.view.grids[0].cols.push({ id: 'ghost', label: 'G', source: { file: 'v.xml', field: 'ghost' } });
   ctx.view.grids[0].cols.push({ id: 'total', label: ' wrong label ', source: { file: 'v.xml', field: 'total' } });
-  const res = runChecks([ctx], ormStub, ['MC-01']);
+  const res = runChecks({ model: [ctx], orm: ormStub }, ['MC-01']);
   assert.ok(codes(res, 'MC-01').includes('error:unknown-view-field'));
   assert.ok(codes(res, 'MC-01').includes('info:label-mismatch'));
   // mandatory mismatch: grid mandatory=true but meta mandatory=false
   ctx.view.grids[0].cols.push({ id: 'remark', label: 'REMARK', mandatory: true, source: { file: 'v.xml', field: 'remark' } });
-  const res2 = runChecks([ctx], ormStub, ['MC-01']);
+  const res2 = runChecks({ model: [ctx], orm: ormStub }, ['MC-01']);
   assert.ok(codes(res2, 'MC-01').includes('warn:mandatory-mismatch'));
 });
 
 test('MC-01: layout group markers are structural, never field membership', () => {
   const ctx = makeCtx();
   ctx.view.forms.push({ id: 'edit', fields: [{ name: 'total', label: 'T', group: 'amt', source: { file: 'v.xml', field: 'total' } }], groups: [{ id: 'amt', label: '金额', kind: 'open', source: {} }] });
-  const res = runChecks([ctx], ormStub, ['MC-01']);
+  const res = runChecks({ model: [ctx], orm: ormStub }, ['MC-01']);
   assert.ok(!res['MC-01'].findings.some((f) => f.backlinks[0]?.field === 'amt'), 'group id must not be treated as a field');
 });
 
@@ -73,7 +81,7 @@ test('MC-02: missing-field error, unmapped-type warn, precision/scale equality, 
   ctx.ormEntity.fields.push({ name: 'flag', stdDataType: 'string' });
   ctx.ormEntity.fields.push({ name: 'totalBad', stdDataType: 'decimal', precision: 18, scale: 2 });
   ctx.meta.fields.push({ name: 'totalBad', type: 'java.math.BigDecimal', precision: '20', scale: '4', source: { file: 'm.xmeta', field: 'totalBad' } });
-  const res = runChecks([ctx], ormStub, ['MC-02']);
+  const res = runChecks({ model: [ctx], orm: ormStub }, ['MC-02']);
   const f = res['MC-02'].findings;
   assert.ok(f.some((x) => x.code === 'missing-field' && x.backlinks[0].field === 'noCol'), 'plain prop without ORM column = error');
   assert.ok(!f.some((x) => x.backlinks[0]?.field === 'org'), 'to-one relation prop exempt from missing-field');
@@ -84,21 +92,21 @@ test('MC-02: missing-field error, unmapped-type warn, precision/scale equality, 
 
 test('MC-02: entityName unresolvable in orm index = missing-entity error', () => {
   const ctx = makeCtx({ ormModule: undefined, ormEntity: undefined });
-  const res = runChecks([ctx], ormStub, ['MC-02']);
+  const res = runChecks({ model: [ctx], orm: ormStub }, ['MC-02']);
   assert.ok(codes(res, 'MC-02').includes('error:missing-entity'));
 });
 
 test('MC-03: non-exempt undeclared arg = api-contract-drift error; ServiceContext always exempt', () => {
   const ctx = makeCtx();
   ctx.biz.actions[0].args.push({ name: 'mystery', type: 'String', source: { file: 'b.xbiz', field: 'mystery' } });
-  const res = runChecks([ctx], ormStub, ['MC-03']);
+  const res = runChecks({ model: [ctx], orm: ormStub }, ['MC-03']);
   assert.ok(codes(res, 'MC-03').includes('error:api-contract-drift'));
   assert.equal(res['MC-03'].coverage.argsExempt, 1);
 });
 
 test('MC-04: dangling dict ref = warn with backlink', () => {
   const ctx = makeCtx();
-  const res = runChecks([ctx], { indexes: { dictToFields: {} } }, ['MC-04']);
+  const res = runChecks({ model: [ctx], orm: { indexes: { dictToFields: {} } } }, ['MC-04']);
   assert.ok(codes(res, 'MC-04').includes('warn:unknown-dict'));
 });
 
@@ -107,31 +115,32 @@ test('MC-05: list grids are not write surfaces; add-form insertable=false = erro
   ctx.meta.fields.push({ name: 'lock', insertable: false, updatable: false, source: { file: 'm.xmeta', field: 'lock' } });
   // list grid col: NOT a write surface → no finding even though updatable=false
   ctx.view.grids[0].cols.push({ id: 'lock', mandatory: true, source: { file: 'v.xml', field: 'lock' } });
-  const res0 = runChecks([ctx], ormStub, ['MC-05']);
+  const res0 = runChecks({ model: [ctx], orm: ormStub }, ['MC-05']);
   assert.deepEqual(res0['MC-05'].findings, []);
   // add form showing insertable=false field → error
   ctx.view.forms[0].fields.push({ name: 'lock', label: 'L', readonlyMarker: false, source: { file: 'v.xml', field: 'lock' } });
-  const res1 = runChecks([ctx], ormStub, ['MC-05']);
+  const res1 = runChecks({ model: [ctx], orm: ormStub }, ['MC-05']);
   assert.ok(codes(res1, 'MC-05').includes('error:crud-insert-contradiction'));
   // readonly marker on mandatory field → warn
   const ctx2 = makeCtx();
   ctx2.view.forms[0].fields[0].readonlyMarker = true;
-  const res2 = runChecks([ctx2], ormStub, ['MC-05']);
+  const res2 = runChecks({ model: [ctx2], orm: ormStub }, ['MC-05']);
   assert.ok(codes(res2, 'MC-05').includes('warn:readonly-mandatory-conflict'));
 });
 
-test('registry is pluggable: five shipped entries, --checks selection filters', () => {
-  assert.deepEqual(REGISTRY.map((r) => r.id), ['MC-01', 'MC-02', 'MC-03', 'MC-04', 'MC-05']);
-  assert.ok(REGISTRY.every((r) => Array.isArray(r.sourcePair) && typeof r.mappingRule === 'string' && typeof r.run === 'function'));
-  const res = runChecks([makeCtx()], ormStub, ['MC-04']);
+test('registry is pluggable: eight shipped entries, --checks selection filters', () => {
+  assert.deepEqual(REGISTRY.map((r) => r.id), ['MC-01', 'MC-02', 'MC-03', 'MC-04', 'MC-05', 'MC-06', 'MC-07', 'MC-08']);
+  assert.ok(REGISTRY.every((r) => Array.isArray(r.sourcePair) && Array.isArray(r.contexts) && r.contexts.length > 0 && typeof r.mappingRule === 'string' && typeof r.run === 'function'));
+  const res = runChecks({ model: [makeCtx()], orm: ormStub }, ['MC-04']);
   assert.deepEqual(Object.keys(res), ['MC-04']);
   assert.ok(listChecks().includes('MC-01'));
+  assert.ok(listChecks().includes('contexts: fsm,config,orm'), '--list-checks shows each entry contexts');
 });
 
 test('buildReport aggregates per-check counts and coverage', () => {
   const ctx = makeCtx();
   ctx.view.grids[0].cols.push({ id: 'ghost', label: 'G', source: { file: 'v.xml', field: 'ghost' } });
-  const res = runChecks([ctx], ormStub);
+  const res = runChecks({ model: [ctx], orm: ormStub });
   const report = buildReport(res, { bizObjEntities: 1 }, { generatedAt: 't', modelDir: 'm', ormDir: 'o', checks: 'all' });
   assert.equal(report.checkCounts['MC-01'].total, 1);
   assert.equal(report.checkCounts['MC-01'].codes['unknown-view-field'], 1);
@@ -167,7 +176,7 @@ test('mk5c: severityPolicy is the single severity source — every registry code
   // rule functions never carry severity
   const ctx = makeCtx();
   ctx.view.grids[0].cols.push({ id: 'ghost', label: 'G', source: { file: 'v.xml', field: 'ghost' } });
-  const raw = REGISTRY.find((r) => r.id === 'MC-01').run([ctx], ormStub);
+  const raw = REGISTRY.find((r) => r.id === 'MC-01').run({ model: [ctx], orm: ormStub });
   assert.ok(raw.findings.every((f) => f.severity === undefined), 'rule functions must not push severity');
 });
 
@@ -178,7 +187,7 @@ test('mk5c MC-01: custom col info / substring info / cross-language count-only v
   const ctx2 = makeCtx();
   ctx2.view.grids[0].cols[0].label = '编码子串';
   ctx2.meta.fields[1].displayName = '编码';
-  const res = runChecks([ctx, ctx2], ormStub, ['MC-01']);
+  const res = runChecks({ model: [ctx, ctx2], orm: ormStub }, ['MC-01']);
   const codes = res['MC-01'].findings.map((f) => `${f.severity}:${f.code}`);
   assert.ok(codes.includes('info:custom-view-field'), 'custom col → info custom-view-field');
   assert.ok(codes.includes('info:label-substring-mismatch'), '编码子串 vs 编码 substring → info');
@@ -189,7 +198,7 @@ test('mk5c MC-01: custom col info / substring info / cross-language count-only v
   const ctx3 = makeCtx();
   ctx3.meta.fields[1].displayName = undefined;
   ctx3.meta.fields[1]['i18n-en:displayName'] = 'Code';
-  const res3 = runChecks([ctx3], ormStub, ['MC-01']);
+  const res3 = runChecks({ model: [ctx3], orm: ormStub }, ['MC-01']);
   assert.deepEqual(res3['MC-01'].findings, []);
   // 2 = grid col + add form field, both zh-only vs en-only displayName — count-only, zero findings
   assert.equal(res3['MC-01'].coverage.labelCrossLanguageIncomparable, 2, 'zh-only view label vs en-only displayName → count-only');
@@ -206,7 +215,7 @@ test('mk5c MC-05: audit allowlist demotes double-false only; status workflow dem
     { name: 'createTime', source: { file: 'v.xml', field: 'createTime' } },
     { name: 'docStatus', readonlyMarker: true, source: { file: 'v.xml', field: 'docStatus' } },
   ], groups: [] });
-  const res = runChecks([ctx], ormStub, ['MC-05']);
+  const res = runChecks({ model: [ctx], orm: ormStub }, ['MC-05']);
   const codes = res['MC-05'].findings.map((f) => `${f.severity}:${f.code}`);
   assert.ok(codes.includes('info:audit-update-info'), 'edit form double-false audit field → audit-update-info');
   assert.ok(codes.includes('info:status-workflow-readonly-info'), 'docStatus readonly+updatable=false → status-workflow-readonly-info');
@@ -216,7 +225,7 @@ test('mk5c MC-05: audit allowlist demotes double-false only; status workflow dem
   const ctx2 = makeCtx();
   ctx2.meta.fields.push({ name: 'createTime', insertable: false, updatable: true, source: { file: 'm.xmeta', field: 'createTime' } });
   ctx2.view.forms[0].fields.push({ name: 'createTime', source: { file: 'v.xml', field: 'createTime' } });
-  const res2 = runChecks([ctx2], ormStub, ['MC-05']);
+  const res2 = runChecks({ model: [ctx2], orm: ormStub }, ['MC-05']);
   assert.ok(res2['MC-05'].findings.some((f) => f.severity === 'error' && f.code === 'crud-insert-contradiction'), 'partial-false audit field keeps original severity');
 });
 
@@ -233,7 +242,7 @@ test('mk5c MC-05: all-custom grid exempt; add-edit-layout-divergence fires on de
   ctx.meta.fields.push({ name: 'createTime', insertable: false, updatable: false, source: { file: 'm.xmeta', field: 'createTime' } });
   ctx.view.forms.push({ id: 'add', declaredPrototype: 'edit', fields: [{ name: 'code', source: { file: 'v.xml', field: 'code' } }], groups: [] });
   ctx.view.forms.push({ id: 'edit', fields: [{ name: 'code', source: { file: 'v.xml', field: 'code' } }, { name: 'remark', source: { file: 'v.xml', field: 'remark' } }], groups: [] });
-  const res = runChecks([ctx], ormStub, ['MC-05']);
+  const res = runChecks({ model: [ctx], orm: ormStub }, ['MC-05']);
   const surfaces = res['MC-05'].findings.map((f) => f.backlinks[0]?.surface);
   assert.ok(!surfaces.some((s) => s === 'grid:archive'), 'all-custom grid exempt');
   assert.ok(surfaces.some((s) => s === 'grid:mixed'), 'mixed grid still checked');
@@ -278,11 +287,108 @@ test('MC-02 regression: multi-declared entities resolve to the UNION across all 
   const fld = (name, extra = {}) => ({ name, type: 'java.lang.String', source: { file: 'm.xmeta', entity: 't.dao.entity.T', field: name }, ...extra });
   model.modules['home-mod'].meta.T = { entityName: 't.dao.entity.T', fields: [fld('id'), fld('code'), fld('accountType'), fld('total', { type: 'java.math.BigDecimal' }), fld('remark', { dict: 't-app/kind', mandatory: false })] };
   const ctxs = buildContexts(model, orm);
-  const res = runChecks(ctxs, orm, ['MC-02']);
+  const res = runChecks({ model: ctxs, orm }, ['MC-02']);
   assert.deepEqual(res['MC-02'].findings.map((f) => f.message), [], `union resolution must yield zero MC-02 findings, got ${JSON.stringify(res['MC-02'].findings)}`);
 
   // and a genuinely missing column still errors under union resolution
   model.modules['home-mod'].meta.T.fields.push(fld('trulyMissing'));
-  const res2 = runChecks(buildContexts(model, orm), orm, ['MC-02']);
+  const res2 = runChecks({ model: buildContexts(model, orm), orm }, ['MC-02']);
   assert.ok(res2['MC-02'].findings.some((f) => f.code === 'missing-field' && f.backlinks[0].field === 'trulyMissing'));
+});
+
+// ---- 1.2.0 multi-context framework ----
+
+function writeMinimalOrm(dir) {
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(path.join(dir, 't.json'), JSON.stringify({ module: 't', entities: {} }));
+  fs.writeFileSync(path.join(dir, 'indexes.json'), JSON.stringify({ entityToModule: {}, dictToFields: {} }));
+}
+
+function writeMinimalConfig(dir) {
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(path.join(dir, 'dictionaries.json'), JSON.stringify({ dictionaries: [] }));
+  fs.writeFileSync(path.join(dir, 'config-keys.json'), JSON.stringify({ keys: [] }));
+}
+
+test('1.2.0: a missing env/default context skips the checks that need it and counts them', () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'mc-ctx-'));
+  try {
+    const ormDir = path.join(tmp, 'orm');
+    const cfgDir = path.join(tmp, 'cfg');
+    writeMinimalOrm(ormDir);
+    writeMinimalConfig(cfgDir);
+    const paths = resolvePaths({ '--orm': ormDir, '--config': cfgDir }, { ERP_DIR: path.join(tmp, 'no-erp') });
+    assert.equal(paths.fsm.source, 'env', 'fsm default derives from ERP_DIR and records source=env');
+    const { contexts, skipped } = loadContexts({ selected: selectChecks(['MC-06']), paths });
+    assert.deepEqual(skipped, [{ check: 'MC-06', context: 'fsm', source: 'env' }]);
+    assert.equal(contexts.fsm, undefined);
+    const res = runChecks(contexts, ['MC-06']);
+    assert.equal(res['MC-06'].skipped, true, 'check is marked skipped, not errored');
+    assert.deepEqual(res['MC-06'].findings, []);
+    const report = buildReport(res, { skipped }, { generatedAt: 't', modelDir: 'm', ormDir: 'o', checks: 'MC-06' });
+    assert.equal(report.checkCounts['MC-06'].total, 0);
+    assert.equal(report.checkCounts['MC-06'].skipped, true, 'checkCounts carries the skip flag');
+    assert.deepEqual(report.coverage.skipped, [{ check: 'MC-06', context: 'fsm', source: 'env' }]);
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+test('1.2.0: an explicitly flagged missing context path is a tooling error', () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'mc-ctx-flag-'));
+  try {
+    const ormDir = path.join(tmp, 'orm');
+    const cfgDir = path.join(tmp, 'cfg');
+    writeMinimalOrm(ormDir);
+    writeMinimalConfig(cfgDir);
+    const paths = resolvePaths({ '--fsm': path.join(tmp, 'no-fsm'), '--orm': ormDir, '--config': cfgDir });
+    assert.equal(paths.fsm.source, 'flag');
+    assert.throws(() => loadContexts({ selected: selectChecks(['MC-06']), paths }), /--fsm directory not found/);
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+test('1.2.0: only the contexts of the selected checks are loaded', () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'mc-ctx-lazy-'));
+  try {
+    const erpRoot = path.join(tmp, 'erp');
+    fs.mkdirSync(erpRoot, { recursive: true });
+    assert.deepEqual([...requiredContexts(selectChecks(['MC-01']))], ['model', 'orm']);
+    const paths = resolvePaths({
+      '--erp': erpRoot,
+      '--fsm': path.join(tmp, 'no-fsm'),
+      '--config': path.join(tmp, 'no-cfg'),
+      '--model': path.join(tmp, 'no-model'),
+      '--orm': path.join(tmp, 'no-orm'),
+    });
+    // MC-08 declares only the erp context: the explicitly invalid fsm/config/model/orm paths are never resolved
+    const { contexts } = loadContexts({ selected: selectChecks(['MC-08']), paths });
+    assert.deepEqual(Object.keys(contexts), ['erp']);
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+test('1.2.0: --no-default-report leaves the canonical consistency report untouched', () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'mc-report-owner-'));
+  try {
+    const modelDir = path.join(tmp, 'model');
+    const ormDir = path.join(tmp, 'orm');
+    fs.mkdirSync(modelDir, { recursive: true });
+    fs.writeFileSync(path.join(modelDir, 'manifest.json'), JSON.stringify({ pipeline: 'model-package-v1' }));
+    fs.writeFileSync(path.join(modelDir, 'indexes.json'), JSON.stringify({ bizObjToEntity: {}, entityToModule: {} }));
+    writeMinimalOrm(ormDir);
+    const canonical = path.join(modelDir, 'consistency-report.json');
+    const scoped = path.join(tmp, 'scoped.json');
+    const r1 = spawnSync(process.execPath, [CHECKER, '--model', modelDir, '--orm', ormDir, '--checks', 'MC-01', '--no-default-report', '--report', scoped], { encoding: 'utf8' });
+    assert.equal(r1.status, 0, r1.stderr);
+    assert.equal(fs.existsSync(canonical), false, 'scoped run must not write the canonical report');
+    assert.equal(fs.existsSync(scoped), true, '--report target is still written');
+    const r2 = spawnSync(process.execPath, [CHECKER, '--model', modelDir, '--orm', ormDir, '--checks', 'MC-01'], { encoding: 'utf8' });
+    assert.equal(r2.status, 0, r2.stderr);
+    assert.equal(fs.existsSync(canonical), true, 'default run still owns the canonical report');
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
 });

@@ -1,10 +1,20 @@
 #!/usr/bin/env node
 /**
  * check-model-consistency.mjs — MC-NN cross-consistency analyzer family over
- * analyzed/erp-model (M-K3) + analyzed/erp-orm (M-K1) knowledge packages (M-K4).
+ * analyzed/erp-model (M-K3) + analyzed/erp-orm (M-K1) knowledge packages (M-K4),
+ * extended in 1.2.0 with the erp cross-model contexts: FSM state machines,
+ * dictionary config, the Maven module graph and BOM seed data.
  *
  * Pluggable framework: each analyzer is a registry entry
- *   { id, sourcePair, mappingRule, severityPolicy, run(leftCtx, rightCtx, rule) -> findings[] }
+ *   { id, sourcePair, contexts, mappingRule, severityPolicy, run(contexts, rule) -> { findings, coverage } }
+ * contexts = { model, orm, fsm?, config?, erp? }:
+ *   model  = entity quadrant context array (buildContexts(model, orm))
+ *   orm    = analyzed/erp-orm package
+ *   fsm    = state-machines/ flat-parsed models
+ *   config = analyzed/erp-config dictionaries + config keys
+ *   erp    = read-only erp checkout inventory (poms, java api refs, BOM seed)
+ * A check runs only when every one of its declared contexts is loaded; otherwise it is
+ * skipped and counted (coverage.skipped[], checkCounts[id].skipped) — never silently dropped.
  * finding = { check, code, message, backlinks: [source] } — severity is assigned solely
  * from the registry severityPolicy (error|warn|info); an unregistered code fails fast (mk5c).
  * New analyzers are added by declaring a registry entry + mapping rule — no framework change.
@@ -18,21 +28,33 @@
  *         kind="ServiceContext" args always exempt; std-CRUD generated surface allowlisted)
  *   MC-04 dict reference existence vs M-K1 dict registry (indexes.json dictToFields)
  *   MC-05 CRUD contradiction: mandatory-in-view vs insertable/updatable=false; readonly-vs-mandatory
+ *   MC-06 FSM stateProp/stateValue domain vs ORM field dict option domain
+ *   MC-07 module dependency DAG: Maven pom deps + IErp*Biz cross-module refs -> topo order + cycles
+ *   MC-08 BOM cycle: static DFS over BOM seed data -> full cycle paths
  *
  * CLI:
  *   node tools/check-model-consistency.mjs [--model <dir>] [--orm <dir>] [--checks MC-01,MC-03]
- *                                          [--report <path>] [--list-checks] [--self-test]
+ *                                          [--fsm <dir>] [--config <dir>] [--erp <root>]
+ *                                          [--no-default-report] [--report <path>]
+ *                                          [--list-checks] [--self-test]
+ * Path precedence: explicit flag > ERP_DIR environment (fsm/erp defaults) > built-in default.
  * Exit codes: 0 when the tool ran (findings are data); 1 on tooling errors (missing package,
- * parse/validation error).
+ * parse/validation error, explicitly flagged context path that does not exist).
  */
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
 import { ingestDir, collectFiles, buildPackage, IngestError, parseLayoutTokens, TOOL as INGEST_TOOL } from './ingest-model.mjs';
+import { parseXmlLoose } from './xml-loose.mjs';
+import { walkFiles } from './fsm-lib/census.mjs';
+import { convertStateValue } from './fsm-lib/semantics.mjs';
 
-export const TOOL = { name: 'check-model-consistency', version: '1.1.0' };
+export const TOOL = { name: 'check-model-consistency', version: '1.2.0' };
 export const DEFAULT_MODEL = 'analyzed/erp-model';
 export const DEFAULT_ORM = 'analyzed/erp-orm';
+export const DEFAULT_CONFIG = 'analyzed/erp-config';
+export const DEFAULT_ERP = '/Volumes/data2/app/nop-app-erp';
+export const CONTEXTS = ['model', 'orm', 'fsm', 'config', 'erp'];
 
 /** Declared java-type → ORM stdDataType mapping table (MC-02 rule). */
 export const TYPE_MAPPING = {
@@ -161,6 +183,171 @@ export function buildContexts(model, orm) {
 }
 
 /* ------------------------------------------------------------------ *
+ * Multi-context loaders (1.2.0): fsm / config / erp
+ * ------------------------------------------------------------------ */
+
+const isDir = (p) => {
+  try { return fs.statSync(p).isDirectory(); } catch { return false; }
+};
+const readText = (p) => fs.readFileSync(p, 'utf8');
+/** FSM file reference carried in backlinks: <fsm-dir-basename>/<relative path>. */
+const fsmLinkPath = (dir, rel) => path.join(path.basename(path.resolve(dir)), rel);
+
+/**
+ * loadFsmContext(dir) -> { dir, models: [{ file, modelName, stateProp, stateValueType,
+ *   entityVar, states: [{ id, stateValue, composite }], compositeStateIds }] }
+ *
+ * Flat parse only (xml-loose, never the erp `_dump`): composite (nested) states are
+ * recorded but not descended into; MC-06 skips those models with a registered info finding.
+ */
+export function loadFsmContext(dir) {
+  const models = [];
+  const files = walkFiles(dir).filter((f) => f.endsWith('.fsm.xml')).sort();
+  for (const rel of files) {
+    const root = parseXmlLoose(readText(path.join(dir, rel)));
+    const states = [];
+    const compositeStateIds = [];
+    for (const s of root.elements('state')) {
+      const composite = s.elements('state').length > 0;
+      if (composite) compositeStateIds.push(s.attr('id') ?? null);
+      states.push({ id: s.attr('id') ?? null, stateValue: s.attr('stateValue') ?? null, composite });
+    }
+    models.push({
+      file: fsmLinkPath(dir, rel),
+      modelName: path.basename(rel).replace(/\.fsm\.xml$/, ''),
+      stateProp: root.attr('stateProp') ?? null,
+      stateValueType: root.attr('stateValueType') ?? null,
+      entityVar: root.elements('var').find((v) => v.attr('name') === 'entity')?.attr('type') ?? null,
+      states,
+      compositeStateIds,
+    });
+  }
+  return { dir, models };
+}
+
+/**
+ * loadConfigContext(dir) -> { dir, dictionaries: { name: record }, dictionaryCount, configKeys }
+ * Reads only dictionaries.json + config-keys.json (never voucher-templates.json).
+ */
+export function loadConfigContext(dir) {
+  const dictionariesDoc = JSON.parse(readText(path.join(dir, 'dictionaries.json')));
+  const configKeys = JSON.parse(readText(path.join(dir, 'config-keys.json')));
+  const dictionaries = {};
+  const list = Array.isArray(dictionariesDoc.dictionaries) ? dictionariesDoc.dictionaries : [];
+  for (const d of list) if (d?.name) dictionaries[d.name] = d;
+  return { dir, dictionaries, dictionaryCount: list.length, configKeys };
+}
+
+/** Quote-aware CSV line split (no dependency; commas inside "..." survive). */
+export function splitCsvLine(line) {
+  const out = [];
+  let cur = '';
+  let quoted = false;
+  for (let i = 0; i < line.length; i++) {
+    const ch = line[i];
+    if (quoted) {
+      if (ch === '"') {
+        if (line[i + 1] === '"') { cur += '"'; i++; } else quoted = false;
+      } else cur += ch;
+    } else if (ch === '"') quoted = true;
+    else if (ch === ',') { out.push(cur); cur = ''; }
+    else cur += ch;
+  }
+  out.push(cur);
+  return out;
+}
+
+/** parseCsv(text) -> { header, rows } with rows keyed by header column name (trimmed). */
+export function parseCsv(text) {
+  const lines = String(text).replace(/^\uFEFF/, '').replace(/\r\n/g, '\n').split('\n').filter((l) => l.trim() !== '');
+  if (!lines.length) return { header: [], rows: [] };
+  const header = splitCsvLine(lines[0]).map((h) => h.trim());
+  const rows = lines.slice(1).map((line) => {
+    const cells = splitCsvLine(line);
+    const row = {};
+    header.forEach((h, j) => { row[h] = (cells[j] ?? '').trim(); });
+    return row;
+  });
+  return { header, rows };
+}
+
+function loadBomGraph(root, rels) {
+  const read = (rel) => (rel ? parseCsv(readText(path.join(root, rel))) : null);
+  const materialDoc = read(rels.material);
+  return {
+    bomFile: rels.bom,
+    lineFile: rels.line,
+    materialFile: rels.material,
+    boms: (read(rels.bom)?.rows ?? []).map((r) => ({ id: r.ID, productId: r.PRODUCT_ID, row: r })),
+    lines: (read(rels.line)?.rows ?? []).map((r) => ({ id: r.ID, bomId: r.BOM_ID, lineNo: r.LINE_NO, materialId: r.MATERIAL_ID, row: r })),
+    materials: materialDoc ? new Set(materialDoc.rows.map((r) => r.ID)) : null,
+  };
+}
+
+/**
+ * loadErpContext(root) -> read-only inventory of the erp checkout:
+ *   { root, pomFiles, pomByDir, bizRefs, interfaces, bomGraph }
+ * pomFiles: { file, artifactId, groupId, parentArtifactId, modules: [dir], dependencies: [{ groupId, artifactId, scope }] }
+ * bizRefs:  { file, fromModule, interfaceName, toModule } for every `import app.erp.<domain>.biz.IErp*Biz;` line
+ * bomGraph: BOM header (ID -> PRODUCT_ID), BOM line (BOM_ID -> MATERIAL_ID + LINE_NO) and material seed ids
+ */
+export function loadErpContext(root) {
+  const files = walkFiles(root, ['target', '_dump', '_tmp', '.git', 'node_modules']).sort();
+  const pomRels = files.filter((f) => f === 'pom.xml' || f.endsWith('/pom.xml'));
+  const javaRels = files.filter((f) => f.endsWith('.java'));
+  const pomFiles = [];
+  const pomByDir = new Map();
+  for (const rel of pomRels) {
+    const doc = parseXmlLoose(readText(path.join(root, rel)));
+    const artifactId = doc.elements('artifactId')[0]?.texts() ?? null;
+    const groupId = doc.elements('groupId')[0]?.texts() ?? null;
+    const parent = doc.elements('parent')[0];
+    const dir = path.dirname(rel);
+    const modules = doc.elements('modules').flatMap((m) => m.elements('module').map((x) => path.normalize(path.join(dir, x.texts().trim()))));
+    const dependencies = doc.elements('dependencies').flatMap((d) => d.elements('dependency').map((dep) => ({
+      groupId: dep.elements('groupId')[0]?.texts() ?? null,
+      artifactId: dep.elements('artifactId')[0]?.texts() ?? null,
+      scope: dep.elements('scope')[0]?.texts() ?? null,
+    })));
+    pomFiles.push({ file: rel, artifactId, groupId, parentArtifactId: parent?.elements('artifactId')[0]?.texts() ?? null, modules, dependencies });
+    if (artifactId) pomByDir.set(dir, artifactId);
+  }
+  const nearestModule = (file) => {
+    let dir = path.dirname(file);
+    for (;;) {
+      if (pomByDir.has(dir)) return pomByDir.get(dir);
+      const parent = path.dirname(dir);
+      if (parent === dir || dir === '.') return null;
+      dir = parent;
+    }
+  };
+  const interfaces = new Map(); // IErp*Biz simple name -> declaring java file + module
+  for (const rel of javaRels) {
+    const base = path.basename(rel, '.java');
+    if (!/^IErp\w*Biz$/.test(base) || interfaces.has(base)) continue;
+    interfaces.set(base, { file: rel, module: nearestModule(rel) });
+  }
+  const bizRefs = [];
+  for (const rel of javaRels) {
+    const text = readText(path.join(root, rel));
+    if (!text.includes('.biz.IErp')) continue;
+    const fromModule = nearestModule(rel);
+    for (const line of text.split('\n')) {
+      const m = line.match(/^\s*import\s+app\.erp\.[a-z0-9_]+\.biz\.(IErp\w*Biz)\s*;/);
+      if (m) bizRefs.push({ file: rel, fromModule, interfaceName: m[1], toModule: interfaces.get(m[1])?.module ?? null });
+    }
+  }
+  // BOM / material seed CSVs: first match under any _init-data directory (target/_dump excluded above)
+  const initData = (name) => files.find((f) => path.basename(f) === name && path.basename(path.dirname(f)) === '_init-data') ?? null;
+  const bomGraph = loadBomGraph(root, {
+    bom: initData('erp_mfg_bom.csv'),
+    line: initData('erp_mfg_bom_line.csv'),
+    material: initData('erp_md_material.csv'),
+  });
+  return { root, pomFiles, pomByDir, bizRefs, interfaces, bomGraph };
+}
+
+/* ------------------------------------------------------------------ *
  * Analyzers (pure functions over contexts + declared rules)
  * ------------------------------------------------------------------ */
 
@@ -177,7 +364,7 @@ const metaByName = (ctx) => {
   return map;
 };
 
-function mc01ViewSubsetMeta(ctxs) {
+function mc01ViewSubsetMeta({ model: ctxs }) {
   const findings = [];
   let checked = 0;
   let permissionAttrsSeen = 0; // adjudicated-empty surface: recorded, never invented
@@ -238,7 +425,7 @@ function mc01ViewSubsetMeta(ctxs) {
   return { findings, coverage: { viewFieldsChecked: checked, permissionAttrsSeen, customViewFields, labelCrossLanguageIncomparable, labelParaphraseWarns, labelParaphraseWarnsByEntity: paraphraseByEntity } };
 }
 
-function mc02MetaSubsetOrm(ctxs, rule = TYPE_MAPPING, orm) {
+function mc02MetaSubsetOrm({ model: ctxs, orm }, rule = TYPE_MAPPING) {
   const findings = [];
   let propsChecked = 0;
   let typeChecked = 0;
@@ -290,7 +477,7 @@ function mc02MetaSubsetOrm(ctxs, rule = TYPE_MAPPING, orm) {
   return { findings, coverage: { propsChecked, typeChecked, typeInconclusive, relationProps, metaLessOrmEntities } };
 }
 
-function mc03ArgsSubsetMeta(ctxs) {
+function mc03ArgsSubsetMeta({ model: ctxs }) {
   const findings = [];
   let actionsChecked = 0;
   let argsChecked = 0;
@@ -313,7 +500,7 @@ function mc03ArgsSubsetMeta(ctxs) {
   return { findings, coverage: { actionsChecked, argsChecked, argsExempt } };
 }
 
-function mc04DictRefs(ctxs, orm) {
+function mc04DictRefs({ model: ctxs, orm }) {
   const findings = [];
   let refsChecked = 0;
   const registry = orm.indexes.dictToFields ?? {};
@@ -335,7 +522,7 @@ function mc04DictRefs(ctxs, orm) {
   return { findings, coverage: { refsChecked, viewSideDictRefs: 0 } };
 }
 
-function mc05CrudContradiction(ctxs) {
+function mc05CrudContradiction({ model: ctxs }) {
   const findings = [];
   let gridTriggers = 0;
   let formTriggers = 0;
@@ -430,23 +617,347 @@ function mc05CrudContradiction(ctxs) {
   return { findings, coverage: { gridTriggers, formTriggers, auditAllowlistDemoted, statusWorkflowDemoted, gridCustomExempt, prototypeResolvedForms } };
 }
 
+/* ---- graph helpers shared by MC-07 / MC-08 ---- */
+
+const edgeKey = (from, to) => `${from}\u0000${to}`;
+
+/** Canonical cycle label: rotate so the smallest node is first (dedupes rotations). */
+function canonicalCycle(nodes) {
+  const key = (n) => (Number.isNaN(Number(n)) ? n : Number(n));
+  let min = nodes[0];
+  for (const n of nodes) if (key(n) < key(min)) min = n;
+  const i = nodes.indexOf(min);
+  return [...nodes.slice(i), ...nodes.slice(0, i)].join(' -> ');
+}
+
+/**
+ * Iterative DFS three-color cycle enumeration over an adjacency Map (node -> [{ to }]).
+ * Every back edge yields one full cycle path ([...path, start] closed); rotations deduped.
+ */
+function findCycles(adjacency) {
+  const WHITE = 0, GRAY = 1, BLACK = 2;
+  const color = new Map([...adjacency.keys()].sort().map((n) => [n, WHITE]));
+  const cycles = [];
+  const seen = new Set();
+  for (const start of [...color.keys()]) {
+    if (color.get(start) !== WHITE) continue;
+    const stack = [{ node: start, index: 0, path: [start] }];
+    color.set(start, GRAY);
+    while (stack.length) {
+      const top = stack[stack.length - 1];
+      const edges = adjacency.get(top.node) ?? [];
+      if (top.index < edges.length) {
+        const next = edges[top.index++].to;
+        const c = color.get(next);
+        if (c === WHITE) {
+          color.set(next, GRAY);
+          stack.push({ node: next, index: 0, path: [...top.path, next] });
+        } else if (c === GRAY) {
+          const cycle = top.path.slice(top.path.indexOf(next));
+          const key = canonicalCycle(cycle);
+          if (!seen.has(key)) {
+            seen.add(key);
+            cycles.push([...cycle, next]);
+          }
+        }
+      } else {
+        color.set(top.node, BLACK);
+        stack.pop();
+      }
+    }
+  }
+  return cycles;
+}
+
+/** Deterministic Kahn topological order (ready set kept sorted by artifactId). */
+function topoOrder(adjacency) {
+  const indeg = new Map([...adjacency.keys()].map((n) => [n, 0]));
+  for (const edges of adjacency.values()) for (const e of edges) indeg.set(e.to, (indeg.get(e.to) ?? 0) + 1);
+  const ready = [...indeg.entries()].filter(([, d]) => d === 0).map(([n]) => n).sort();
+  const order = [];
+  while (ready.length) {
+    const n = ready.shift();
+    order.push(n);
+    for (const e of [...(adjacency.get(n) ?? [])].sort((a, b) => a.to.localeCompare(b.to))) {
+      const d = indeg.get(e.to) - 1;
+      indeg.set(e.to, d);
+      if (d === 0) {
+        let i = ready.findIndex((x) => x > e.to);
+        if (i < 0) i = ready.length;
+        ready.splice(i, 0, e.to);
+      }
+    }
+  }
+  return order;
+}
+
+/* ---- MC-06: ORM↔FSM value-domain cross-check ---- */
+
+function mc06FsmStateValues({ fsm, config, orm }) {
+  const findings = [];
+  const union = orm.entityUnion ?? unionOrmEntities(orm);
+  const shortToFull = {};
+  for (const full of Object.keys(union)) {
+    const short = full.split('.').pop();
+    if (!(short in shortToFull)) shortToFull[short] = full;
+  }
+  const coverage = {
+    modelsTotal: 0, modelsChecked: 0, modelsSkipped: 0, fieldsResolved: 0, dictsResolved: 0,
+    stateValuesChecked: 0, stateValuesOutOfDict: 0,
+    // step-by-step entity resolution record (pinned order); extra counter, never a replacement
+    resolvedBy: { 'entity-var': 0, 'model-name': 0, 'strip-state-machine': 0, 'strip-approval-document': 0, unmapped: 0, 'unknown-entity': 0 },
+  };
+  const resolvedDicts = new Set();
+  for (const m of fsm.models) {
+    coverage.modelsTotal++;
+    const fsmLink = { surface: 'fsm', file: m.file };
+    if (m.compositeStateIds.length) {
+      findings.push({ check: 'MC-06', code: 'fsm-composite-state-unsupported', message: `${m.file}: composite state(s) [${m.compositeStateIds.join(', ')}] need normalizeModel; flat parse skipped the model`, backlinks: [fsmLink] });
+      coverage.modelsSkipped++;
+      continue;
+    }
+    // pinned resolution order: entity var short name -> modelName -> -StateMachine -> -Approval/-Document
+    const candidates = [];
+    const push = (name, via) => { if (name && !candidates.some((c) => c.name === name)) candidates.push({ name, via }); };
+    if (m.entityVar) push(m.entityVar.split('.').pop(), 'entity-var');
+    push(m.modelName, 'model-name');
+    const stripped = m.modelName.replace(/StateMachine$/, '');
+    push(stripped, 'strip-state-machine');
+    push(stripped.replace(/(Approval|Document)$/, ''), 'strip-approval-document');
+    if (m.entityVar && !shortToFull[m.entityVar.split('.').pop()]) {
+      // a declared entity is authoritative: report it and stop trying later candidates
+      coverage.resolvedBy['unknown-entity']++;
+      coverage.modelsSkipped++;
+      findings.push({ check: 'MC-06', code: 'fsm-unknown-entity', message: `${m.file}: declared entity var "${m.entityVar}" exists in no ORM entity; model skipped`, backlinks: [fsmLink] });
+      continue;
+    }
+    const resolved = candidates.find((c) => shortToFull[c.name] !== undefined);
+    if (!resolved) {
+      coverage.resolvedBy.unmapped++;
+      coverage.modelsSkipped++;
+      findings.push({ check: 'MC-06', code: 'fsm-entity-name-unmapped', message: `${m.file}: none of [${candidates.map((c) => c.name).join(', ')}] is an ORM entity short name; model skipped`, backlinks: [fsmLink] });
+      continue;
+    }
+    coverage.resolvedBy[resolved.via]++;
+    coverage.modelsChecked++;
+    const entityName = shortToFull[resolved.name];
+    const fields = new Map((union[entityName]?.fields ?? []).map((f) => [f.name, f]));
+    const field = m.stateProp != null ? fields.get(m.stateProp) : undefined;
+    const ormLink = m.stateProp != null ? { surface: 'orm-field', entity: entityName, field: m.stateProp } : null;
+    const withOrm = ormLink ? [fsmLink, ormLink] : [fsmLink];
+    if (!field) {
+      findings.push({ check: 'MC-06', code: 'fsm-unknown-state-prop', message: `${m.file}: stateProp "${m.stateProp}" is not a field of ORM entity ${entityName}`, backlinks: withOrm });
+      continue;
+    }
+    coverage.fieldsResolved++;
+    const dictName = field.dict;
+    if (!dictName) {
+      findings.push({ check: 'MC-06', code: 'fsm-missing-dict', message: `${m.file}: ORM field ${entityName}.${m.stateProp} carries no ext:dict`, backlinks: withOrm });
+      continue;
+    }
+    const dictLink = { surface: 'dict', name: dictName };
+    const dict = config.dictionaries[dictName];
+    if (!dict) {
+      const platform = /^(wf|nop)\//.test(dictName) ? ' (platform dictionary, not shipped in the erp config package)' : '';
+      findings.push({ check: 'MC-06', code: 'fsm-dict-missing', message: `${m.file}: dict "${dictName}" is not in dictionaries.json${platform}`, backlinks: [...withOrm, dictLink] });
+      continue;
+    }
+    resolvedDicts.add(dictName);
+    const optionValues = new Set((dict.options ?? []).map((o) => String(o.value)));
+    for (const state of m.states) {
+      const raw = state.stateValue ?? state.id;
+      const converted = convertStateValue(raw, m.stateValueType);
+      // a convert error is compared by its raw string, never silently dropped
+      const value = converted && typeof converted === 'object' && converted.__error ? String(raw) : String(converted);
+      coverage.stateValuesChecked++;
+      if (!optionValues.has(value)) {
+        coverage.stateValuesOutOfDict++;
+        findings.push({ check: 'MC-06', code: 'fsm-state-value-not-in-dict', message: `${m.file}: state "${state.id}" value "${value}" (${m.stateValueType ?? 'STRING'}) is not an option of dict "${dictName}" [${[...optionValues].join(', ')}]`, backlinks: [...withOrm, dictLink] });
+      }
+    }
+  }
+  coverage.dictsResolved = resolvedDicts.size;
+  return { findings, coverage };
+}
+
+/* ---- MC-07: Maven module dependency DAG ---- */
+
+function mc07ModuleDag({ erp }) {
+  const findings = [];
+  const modules = new Set(erp.pomFiles.map((p) => p.artifactId).filter(Boolean));
+  const adjacency = new Map([...modules].map((m) => [m, []]));
+  const edgeSources = new Map(); // edge key -> [{ surface, file, interface? }]
+  const addEdge = (from, to, source) => {
+    if (!from || !to) return;
+    if (!adjacency.has(from)) adjacency.set(from, []);
+    if (!adjacency.has(to)) adjacency.set(to, []);
+    const key = edgeKey(from, to);
+    if (!edgeSources.has(key)) {
+      edgeSources.set(key, []);
+      adjacency.get(from).push({ from, to });
+    }
+    edgeSources.get(key).push(source);
+  };
+  const backlinksOf = (from, to) => (edgeSources.get(edgeKey(from, to)) ?? []).map((s) =>
+    s.surface === 'pom' ? { surface: 'pom', file: s.file } : { surface: 'biz-ref', file: s.file, interface: s.interface });
+  for (const p of erp.pomFiles) {
+    for (const m of p.modules) {
+      if (!erp.pomByDir.has(m)) findings.push({ check: 'MC-07', code: 'module-pom-missing', message: `${p.file}: declared module "${m}" has no pom.xml`, backlinks: [{ surface: 'pom', file: p.file }] });
+    }
+    for (const d of p.dependencies) {
+      if (!d.artifactId) continue;
+      if (d.groupId === 'io.nop.app' || modules.has(d.artifactId)) {
+        addEdge(p.artifactId, d.artifactId, { surface: 'pom', file: p.file });
+        if (d.groupId === 'io.nop.app' && !modules.has(d.artifactId)) {
+          findings.push({ check: 'MC-07', code: 'module-pom-missing', message: `${p.file}: dependency ${d.groupId}:${d.artifactId} has no pom.xml in the checkout`, backlinks: [{ surface: 'pom', file: p.file }] });
+        }
+      } else if (d.groupId === 'io.github.entropy-cloud') {
+        // platform (nop-entropy) modules collapse into one external node, never expanded
+        addEdge(p.artifactId, 'platform', { surface: 'pom', file: p.file });
+      }
+    }
+  }
+  const bizPairs = new Set();
+  for (const r of erp.bizRefs) {
+    if (r.fromModule == null || r.toModule == null) {
+      findings.push({ check: 'MC-07', code: 'module-unknown', message: `${r.file}: biz ref ${r.interfaceName} cannot be mapped (from=${r.fromModule ?? 'unknown'}, to=${r.toModule ?? 'unknown'})`, backlinks: [{ surface: 'biz-ref', file: r.file, interface: r.interfaceName }] });
+      continue;
+    }
+    bizPairs.add(edgeKey(r.fromModule, r.toModule));
+    addEdge(r.fromModule, r.toModule, { surface: 'biz-ref', file: r.file, interface: r.interfaceName });
+  }
+  for (const [from, edges] of adjacency) {
+    for (const e of edges) {
+      if (from === e.to) findings.push({ check: 'MC-07', code: 'module-self-edge', message: `module ${from} references itself`, backlinks: backlinksOf(from, e.to) });
+    }
+  }
+  const cycles = findCycles(adjacency);
+  const topo = topoOrder(adjacency);
+  for (const cycle of cycles) {
+    const backlinks = [];
+    const sources = [];
+    for (let i = 0; i + 1 < cycle.length; i++) {
+      backlinks.push(...backlinksOf(cycle[i], cycle[i + 1]));
+      for (const s of edgeSources.get(edgeKey(cycle[i], cycle[i + 1])) ?? []) sources.push(s.surface === 'pom' ? `pom:${s.file}` : `biz:${s.file}`);
+    }
+    findings.push({ check: 'MC-07', code: 'module-dep-cycle', message: `module dependency cycle: ${cycle.join(' -> ')} (edge sources: ${[...new Set(sources)].join(', ')})`, backlinks });
+  }
+  const pomPairs = new Set([...edgeSources.keys()].filter((k) => edgeSources.get(k).some((s) => s.surface === 'pom')));
+  return {
+    findings,
+    coverage: {
+      modules: modules.size,
+      pomEdges: pomPairs.size,
+      bizEdges: bizPairs.size,
+      bizImportLines: erp.bizRefs.length,
+      cycles: cycles.length,
+      topoOrderFirst20: topo.slice(0, 20),
+    },
+  };
+}
+
+/* ---- MC-08: BOM cycle / seed integrity ---- */
+
+function mc08BomCycles({ erp }) {
+  const g = erp.bomGraph;
+  const findings = [];
+  const bomById = new Map(g.boms.map((b) => [String(b.id), b]));
+  const coverage = { boms: g.boms.length, lines: g.lines.length, nodes: 0, edges: 0, cycles: 0 };
+  const bomFile = g.bomFile ?? 'erp_mfg_bom.csv';
+  const lineFile = g.lineFile ?? 'erp_mfg_bom_line.csv';
+  if (!g.materialFile) {
+    findings.push({ check: 'MC-08', code: 'bom-material-seed-missing', message: 'material seed CSV not found; product/material existence checks skipped', backlinks: [{ surface: 'bom-seed', file: bomFile }] });
+  }
+  if (g.materials) {
+    for (const b of g.boms) {
+      if (!g.materials.has(String(b.productId))) {
+        findings.push({ check: 'MC-08', code: 'bom-product-missing', message: `BOM ${b.id}: PRODUCT_ID ${b.productId} is not in the material seed`, backlinks: [{ surface: 'bom-seed', file: bomFile, id: String(b.id) }] });
+      }
+    }
+  }
+  const seen = new Set();
+  const adjacency = new Map();
+  const edgeProv = new Map();
+  for (const line of g.lines) {
+    const bom = bomById.get(String(line.bomId));
+    const lineLinks = [{ surface: 'bom-seed', file: bomFile, id: String(line.bomId) }, { surface: 'bom-line', file: lineFile, lineNo: String(line.lineNo) }];
+    if (!bom) {
+      findings.push({ check: 'MC-08', code: 'bom-line-orphan', message: `line ${line.lineNo}: BOM_ID ${line.bomId} does not exist in ${bomFile}`, backlinks: lineLinks });
+    }
+    const dupKey = `${line.bomId}\u0000${line.lineNo}\u0000${line.materialId}`;
+    if (seen.has(dupKey)) {
+      findings.push({ check: 'MC-08', code: 'bom-duplicate-line', message: `duplicate BOM line (BOM ${line.bomId}, LINE_NO ${line.lineNo}, MATERIAL_ID ${line.materialId})`, backlinks: lineLinks });
+    }
+    seen.add(dupKey);
+    if (g.materials && !g.materials.has(String(line.materialId))) {
+      findings.push({ check: 'MC-08', code: 'bom-product-missing', message: `line ${line.lineNo}: MATERIAL_ID ${line.materialId} is not in the material seed`, backlinks: lineLinks });
+    }
+    if (!bom) continue;
+    const from = String(bom.productId);
+    const to = String(line.materialId);
+    if (!adjacency.has(from)) adjacency.set(from, []);
+    if (!adjacency.has(to)) adjacency.set(to, []);
+    if (!adjacency.get(from).some((e) => e.to === to)) adjacency.get(from).push({ from, to });
+    const key = edgeKey(from, to);
+    if (!edgeProv.has(key)) edgeProv.set(key, []);
+    edgeProv.get(key).push({ bomId: bom.id, lineNo: line.lineNo, bomFile, lineFile });
+  }
+  coverage.nodes = adjacency.size;
+  coverage.edges = edgeProv.size;
+  const cycles = findCycles(adjacency);
+  coverage.cycles = cycles.length;
+  for (const cycle of cycles) {
+    const backlinks = [];
+    const prov = [];
+    for (let i = 0; i + 1 < cycle.length; i++) {
+      for (const p of edgeProv.get(edgeKey(cycle[i], cycle[i + 1])) ?? []) {
+        backlinks.push({ surface: 'bom-seed', file: p.bomFile, id: String(p.bomId) }, { surface: 'bom-line', file: p.lineFile, lineNo: String(p.lineNo) });
+        prov.push(`bom ${p.bomId} line ${p.lineNo}`);
+      }
+    }
+    findings.push({ check: 'MC-08', code: 'bom-cycle', message: `BOM cycle: ${cycle.join(' -> ')} (${prov.join('; ')})`, backlinks });
+  }
+  return { findings, coverage };
+}
+
 export const REGISTRY = [
-  { id: 'MC-01', sourcePair: ['erp-view', 'erp-xmeta'], mappingRule: 'field-membership+per-language-label+mandatory (mk5c: custom-view-field info, substring label info, cross-language count-only; label-mismatch info = view label override policy)', severityPolicy: { 'unknown-view-field': 'error', 'custom-view-field': 'info', 'label-mismatch': 'info', 'label-substring-mismatch': 'info', 'mandatory-mismatch': 'warn' }, run: mc01ViewSubsetMeta },
-  { id: 'MC-02', sourcePair: ['erp-xmeta', 'erp-orm'], mappingRule: 'java-type→stdDataType table (TYPE_MAPPING) + precision/scale equality', severityPolicy: { 'missing-entity': 'error', 'missing-field': 'error', 'unmapped-type': 'warn', 'precision-mismatch': 'warn', 'scale-mismatch': 'warn' }, run: (c, orm) => mc02MetaSubsetOrm(c, TYPE_MAPPING, orm) },
-  { id: 'MC-03', sourcePair: ['erp-xbiz', 'erp-xmeta'], mappingRule: 'arg-name→xmeta-prop, ServiceContext kind exempt', severityPolicy: { 'api-contract-drift': 'error' }, run: mc03ArgsSubsetMeta },
-  { id: 'MC-04', sourcePair: ['erp-xmeta', 'erp-orm-dict-registry'], mappingRule: 'dict name→orm indexes.dictToFields', severityPolicy: { 'unknown-dict': 'warn' }, run: (c, orm) => mc04DictRefs(c, orm) },
-  { id: 'MC-05', sourcePair: ['erp-view', 'erp-xmeta'], mappingRule: 'mandatory-in-view vs insertable/updatable constraints + readonly markers (mk5c: audit/status allowlists, all-custom grid exemption, add-edit-layout-divergence)', severityPolicy: { 'crud-insert-contradiction': 'error', 'crud-update-contradiction': 'warn', 'readonly-mandatory-conflict': 'warn', 'audit-insert-info': 'info', 'audit-update-info': 'info', 'status-workflow-readonly-info': 'info', 'add-edit-layout-divergence': 'warn' }, run: mc05CrudContradiction },
+  { id: 'MC-01', contexts: ['model', 'orm'], sourcePair: ['erp-view', 'erp-xmeta'], mappingRule: 'field-membership+per-language-label+mandatory (mk5c: custom-view-field info, substring label info, cross-language count-only; label-mismatch info = view label override policy)', severityPolicy: { 'unknown-view-field': 'error', 'custom-view-field': 'info', 'label-mismatch': 'info', 'label-substring-mismatch': 'info', 'mandatory-mismatch': 'warn' }, run: mc01ViewSubsetMeta },
+  { id: 'MC-02', contexts: ['model', 'orm'], sourcePair: ['erp-xmeta', 'erp-orm'], mappingRule: 'java-type→stdDataType table (TYPE_MAPPING) + precision/scale equality', severityPolicy: { 'missing-entity': 'error', 'missing-field': 'error', 'unmapped-type': 'warn', 'precision-mismatch': 'warn', 'scale-mismatch': 'warn' }, run: (contexts) => mc02MetaSubsetOrm(contexts, TYPE_MAPPING) },
+  { id: 'MC-03', contexts: ['model', 'orm'], sourcePair: ['erp-xbiz', 'erp-xmeta'], mappingRule: 'arg-name→xmeta-prop, ServiceContext kind exempt', severityPolicy: { 'api-contract-drift': 'error' }, run: mc03ArgsSubsetMeta },
+  { id: 'MC-04', contexts: ['model', 'orm'], sourcePair: ['erp-xmeta', 'erp-orm-dict-registry'], mappingRule: 'dict name→orm indexes.dictToFields', severityPolicy: { 'unknown-dict': 'warn' }, run: mc04DictRefs },
+  { id: 'MC-05', contexts: ['model', 'orm'], sourcePair: ['erp-view', 'erp-xmeta'], mappingRule: 'mandatory-in-view vs insertable/updatable constraints + readonly markers (mk5c: audit/status allowlists, all-custom grid exemption, add-edit-layout-divergence)', severityPolicy: { 'crud-insert-contradiction': 'error', 'crud-update-contradiction': 'warn', 'readonly-mandatory-conflict': 'warn', 'audit-insert-info': 'info', 'audit-update-info': 'info', 'status-workflow-readonly-info': 'info', 'add-edit-layout-divergence': 'warn' }, run: mc05CrudContradiction },
+  { id: 'MC-06', contexts: ['fsm', 'config', 'orm'], sourcePair: ['erp-fsm', 'erp-orm-dict'], mappingRule: 'fsm stateProp field → orm field dict → dictionary options (stateValue normalized by stateValueType)', severityPolicy: { 'fsm-unknown-entity': 'error', 'fsm-entity-name-unmapped': 'warn', 'fsm-unknown-state-prop': 'error', 'fsm-missing-dict': 'warn', 'fsm-dict-missing': 'info', 'fsm-state-value-not-in-dict': 'warn', 'fsm-composite-state-unsupported': 'info' }, run: mc06FsmStateValues },
+  { id: 'MC-07', contexts: ['erp'], sourcePair: ['erp-pom', 'erp-java-api'], mappingRule: 'maven dependency ∪ IErp*Biz module refs → DAG (deterministic topological order + all cycles with edge sources)', severityPolicy: { 'module-dep-cycle': 'error', 'module-pom-missing': 'warn', 'module-unknown': 'warn', 'module-self-edge': 'info' }, run: mc07ModuleDag },
+  { id: 'MC-08', contexts: ['erp'], sourcePair: ['erp-mfg-bom-seed', 'erp-mfg-material-seed'], mappingRule: 'BOM header product → BOM line material graph: static DFS full validation', severityPolicy: { 'bom-cycle': 'error', 'bom-line-orphan': 'warn', 'bom-product-missing': 'warn', 'bom-material-seed-missing': 'info', 'bom-duplicate-line': 'info' }, run: mc08BomCycles },
 ];
 
 export function listChecks() {
-  return REGISTRY.map((r) => `${r.id}  ${r.sourcePair.join(' ⊆ ')}  rule: ${r.mappingRule}  severities: ${Object.entries(r.severityPolicy).map(([k, v]) => `${k}=${v}`).join(', ')}`).join('\n');
+  return REGISTRY.map((r) => `${r.id}  ${r.sourcePair.join(' ⊆ ')}  contexts: ${r.contexts.join(',')}  rule: ${r.mappingRule}  severities: ${Object.entries(r.severityPolicy).map(([k, v]) => `${k}=${v}`).join(', ')}`).join('\n');
 }
 
-export function runChecks(ctxs, orm, checks) {
-  const selected = checks?.length ? REGISTRY.filter((r) => checks.includes(r.id)) : REGISTRY;
+/** Selected registry entries for a `--checks` list (undefined/empty = all). */
+export function selectChecks(checks) {
+  return checks?.length ? REGISTRY.filter((r) => checks.includes(r.id)) : REGISTRY;
+}
+
+/** Union of the contexts required by the selected checks. */
+export function requiredContexts(selected) {
+  const out = new Set();
+  for (const r of selected) for (const c of r.contexts ?? []) out.add(c);
+  return out;
+}
+
+export function runChecks(contexts, checks) {
+  const selected = selectChecks(checks);
   const results = {};
   for (const r of selected) {
-    const out = r.run(ctxs, orm, r.mappingRule);
+    const missing = (r.contexts ?? []).filter((c) => contexts[c] === undefined);
+    if (missing.length) {
+      // declared context not loaded: visible skip, never a silent no-op and never an error
+      results[r.id] = { findings: [], coverage: {}, skipped: true, missingContexts: missing };
+      continue;
+    }
+    const out = r.run(contexts, r.mappingRule);
     // mk5c single-source severities: the registry severityPolicy is the ONLY authority.
     // Rule functions never carry severity; an unknown code fails fast instead of being
     // silently rewritten (the 1.0.0 registry-overrides-code double-source defect).
@@ -468,6 +979,7 @@ export function buildReport(results, coverage, extra = {}) {
   const counts = {};
   for (const [id, r] of Object.entries(results)) {
     counts[id] = { total: r.findings.length };
+    if (r.skipped) counts[id].skipped = true;
     for (const f of r.findings) counts[id][f.severity] = (counts[id][f.severity] ?? 0) + 1;
     counts[id].codes = {};
     for (const f of r.findings) counts[id].codes[f.code] = (counts[id].codes[f.code] ?? 0) + 1;
@@ -569,22 +1081,51 @@ export function writeFixture(root, { extraProps = '', extraCol = '', extraArg = 
   w('module-t/erp-t-service/src/main/resources/_vfs/erp/t/model/TOrder/TOrder.xbiz', bizOvrXml ?? FIX_BIZ_OVR);
 }
 
-function writeOrmFixture(root, { entityFields, dicts } = {}) {
+function writeOrmFixture(root, { entityFields, dicts, entities } = {}) {
   const fields = entityFields ?? [
     { name: 'id', stdDataType: 'string', stdSqlType: 'BIGINT', primary: true, mandatory: true },
     { name: 'code', stdDataType: 'string', stdSqlType: 'VARCHAR' },
     { name: 'total', stdDataType: 'decimal', stdSqlType: 'DECIMAL', precision: 20, scale: 4 },
     { name: 'remark', stdDataType: 'string', stdSqlType: 'VARCHAR' },
   ];
+  const entityMapObj = entities ?? { 't.dao.entity.TOrder': { name: 't.dao.entity.TOrder', fields } };
   fs.mkdirSync(root, { recursive: true });
-  fs.writeFileSync(path.join(root, 't.json'), JSON.stringify({ module: 't', entities: { 't.dao.entity.TOrder': { name: 't.dao.entity.TOrder', fields } } }));
-  fs.writeFileSync(path.join(root, 'indexes.json'), JSON.stringify({ entityToModule: { 't.dao.entity.TOrder': 't' }, dictToFields: dicts ?? { 't-app/kind': ['t:TOrder.total'] } }));
+  fs.writeFileSync(path.join(root, 't.json'), JSON.stringify({ module: 't', entities: entityMapObj }));
+  fs.writeFileSync(path.join(root, 'indexes.json'), JSON.stringify({ entityToModule: Object.fromEntries(Object.keys(entityMapObj).map((n) => [n, 't'])), dictToFields: dicts ?? { 't-app/kind': ['t:TOrder.total'] } }));
 }
+
+/* ---- 1.2.0 multi-context fixture writers ---- */
+
+function writeFileAt(root, rel, text) {
+  fs.mkdirSync(path.dirname(path.join(root, rel)), { recursive: true });
+  fs.writeFileSync(path.join(root, rel), text);
+}
+
+function writeFsmFixture(root, files) {
+  for (const [rel, text] of Object.entries(files)) writeFileAt(root, rel, text);
+}
+
+function writeConfigFixture(root, { dictionaries = [], configKeys = { keys: [] } } = {}) {
+  fs.mkdirSync(root, { recursive: true });
+  fs.writeFileSync(path.join(root, 'dictionaries.json'), JSON.stringify({ dictionaries }));
+  fs.writeFileSync(path.join(root, 'config-keys.json'), JSON.stringify(configKeys));
+}
+
+function pomXml({ artifactId, groupId = 'io.nop.app', parentArtifactId = null, modules = [], dependencies = [] }) {
+  const parent = parentArtifactId ? `<parent><groupId>io.nop.app</groupId><artifactId>${parentArtifactId}</artifactId></parent>` : '';
+  const mods = modules.length ? `<modules>${modules.map((m) => `<module>${m}</module>`).join('')}</modules>` : '';
+  const deps = dependencies.length
+    ? `<dependencies>${dependencies.map((d) => `<dependency><groupId>${d.groupId}</groupId><artifactId>${d.artifactId}</artifactId>${d.scope ? `<scope>${d.scope}</scope>` : ''}</dependency>`).join('')}</dependencies>`
+    : '';
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<project>${parent}<groupId>${groupId}</groupId><artifactId>${artifactId}</artifactId>${mods}${deps}</project>\n`;
+}
+
+const fsmXml = (body, attrs = '') => `<?xml version="1.0" encoding="UTF-8"?>\n<state-machine ${attrs}>${body}</state-machine>\n`;
 
 function checkFixture(erpRoot, ormRoot, checks) {
   const model = loadModelPackage(ingestTo(erpRoot));
   const orm = loadOrmPackage(ormRoot);
-  return runChecks(buildContexts(model, orm), orm, checks);
+  return runChecks({ model: buildContexts(model, orm), orm }, checks);
 }
 
 function ingestTo(erpRoot) {
@@ -780,7 +1321,7 @@ export function selfTest() {
   assert(threw, 'fault malformed XML → IngestError (exit 1 path)');
 
   // registry selection
-  const sel = runChecks(buildContexts(loadModelPackage(ingestTo(clean)), loadOrmPackage(ormRoot)), loadOrmPackage(ormRoot), ['MC-03']);
+  const sel = runChecks({ model: buildContexts(loadModelPackage(ingestTo(clean)), loadOrmPackage(ormRoot)), orm: loadOrmPackage(ormRoot) }, ['MC-03']);
   assert(Object.keys(sel).length === 1 && sel['MC-03'], '--checks selection filters registry');
 
   // single-source severity: unregistered code fails fast
@@ -788,9 +1329,111 @@ export function selfTest() {
   const saved = badRegistry.severityPolicy;
   badRegistry.severityPolicy = { ...saved, 'label-mismatch': undefined };
   let threwPolicy = false;
-  try { runChecks(buildContexts(loadModelPackage(ingestTo(fsub)), loadOrmPackage(ormRoot)), loadOrmPackage(ormRoot), ['MC-01']); } catch (e) { threwPolicy = /severityPolicy has no entry/.test(e.message); }
+  try { runChecks({ model: buildContexts(loadModelPackage(ingestTo(fsub)), loadOrmPackage(ormRoot)), orm: loadOrmPackage(ormRoot) }, ['MC-01']); } catch (e) { threwPolicy = /severityPolicy has no entry/.test(e.message); }
   badRegistry.severityPolicy = saved;
   assert(threwPolicy, 'unregistered severity code fails fast (single-source severityPolicy)');
+
+  // ---- 1.2.0 multi-context fixtures ----
+
+  // MC-06: ORM↔FSM value-domain cross-check
+  const fsmRoot = path.join(tmp, 'fsm');
+  writeFsmFixture(fsmRoot, {
+    'ErpOrder.fsm.xml': fsmXml('<state id="DRAFT"/><state id="GHOST"/>', 'stateProp="docStatus" stateValueType="string"'),
+    'ErpInvoiceApprovalStateMachine.fsm.xml': fsmXml('<state id="DRAFT"/>', 'stateProp="approveStatus" stateValueType="string"'),
+    'ErpNoteStateMachine.fsm.xml': fsmXml('<state id="DRAFT"/>', 'stateProp="docStatus" stateValueType="string"'),
+    'ErpPayment.fsm.xml': fsmXml('<var name="entity" type="ErpPayment"/><state id="PAID"/>', 'stateProp="payStatus" stateValueType="string"'),
+    'ErpShipping.fsm.xml': fsmXml('<state id="DRAFT"/>', 'stateProp="unknownProp" stateValueType="string"'),
+    'ErpRefund.fsm.xml': fsmXml('<state id="SUBMITTED"/>', 'stateProp="approveStatus" stateValueType="string"'),
+    'ErpInt.fsm.xml': fsmXml('<state id="010"/><state id="99"/>', 'stateProp="docStatus" stateValueType="INT"'),
+    'GhostMachine.fsm.xml': fsmXml('<state id="DRAFT"/>', 'stateProp="docStatus" stateValueType="string"'),
+    'ErpBad.fsm.xml': fsmXml('<var name="entity" type="ErpNope"/><state id="DRAFT"/>', 'stateProp="docStatus" stateValueType="string"'),
+    'ErpComposite.fsm.xml': fsmXml('<state id="A"><state id="A1"/></state>', 'stateProp="docStatus" stateValueType="string"'),
+  });
+  const ormEntity = (name, fields) => ({ name, fields });
+  const fsmOrm = path.join(tmp, 'orm-fsm');
+  writeOrmFixture(fsmOrm, { entities: {
+    'app.t.dao.entity.ErpOrder': ormEntity('app.t.dao.entity.ErpOrder', [{ name: 'docStatus', dict: 't-app/doc-status' }]),
+    'app.t.dao.entity.ErpInvoice': ormEntity('app.t.dao.entity.ErpInvoice', [{ name: 'approveStatus' }]),
+    'app.t.dao.entity.ErpNote': ormEntity('app.t.dao.entity.ErpNote', [{ name: 'docStatus', dict: 't-app/doc-status' }]),
+    'app.t.dao.entity.ErpPayment': ormEntity('app.t.dao.entity.ErpPayment', [{ name: 'payStatus', dict: 't-app/pay-status' }]),
+    'app.t.dao.entity.ErpShipping': ormEntity('app.t.dao.entity.ErpShipping', [{ name: 'status' }]),
+    'app.t.dao.entity.ErpRefund': ormEntity('app.t.dao.entity.ErpRefund', [{ name: 'approveStatus', dict: 'wf/approve-status' }]),
+    'app.t.dao.entity.ErpInt': ormEntity('app.t.dao.entity.ErpInt', [{ name: 'docStatus', dict: 't-app/int-status' }]),
+  } });
+  const fsmCfg = path.join(tmp, 'cfg-fsm');
+  writeConfigFixture(fsmCfg, { dictionaries: [
+    { name: 't-app/doc-status', options: [{ value: 'DRAFT' }, { value: 'ACTIVE' }] },
+    { name: 't-app/pay-status', options: [{ value: 'PAID' }] },
+    { name: 't-app/int-status', options: [{ value: '10' }, { value: '20' }] },
+  ] });
+  const fsmRes = runChecks({ fsm: loadFsmContext(fsmRoot), config: loadConfigContext(fsmCfg), orm: loadOrmPackage(fsmOrm) }, ['MC-06'])['MC-06'];
+  const fsmCodes = new Set(fsmRes.findings.map((f) => f.code));
+  for (const code of ['fsm-unknown-entity', 'fsm-entity-name-unmapped', 'fsm-unknown-state-prop', 'fsm-missing-dict', 'fsm-dict-missing', 'fsm-state-value-not-in-dict', 'fsm-composite-state-unsupported']) {
+    assert(fsmCodes.has(code), `MC-06 fixture emits ${code}`);
+  }
+  assert(fsmRes.coverage.modelsTotal === 10 && fsmRes.coverage.modelsChecked + fsmRes.coverage.modelsSkipped === fsmRes.coverage.modelsTotal, `MC-06 modelsChecked+modelsSkipped=modelsTotal (got ${JSON.stringify(fsmRes.coverage)})`);
+  assert(fsmRes.coverage.resolvedBy['entity-var'] === 1 && fsmRes.coverage.resolvedBy['strip-state-machine'] === 1 && fsmRes.coverage.resolvedBy['strip-approval-document'] === 1, 'MC-06 resolution order recorded per candidate step');
+  assert(!fsmRes.findings.some((f) => f.code === 'fsm-state-value-not-in-dict' && f.message.includes('"010"')), 'INT stateValue 010 converts to 10 before domain compare');
+  assert(fsmRes.findings.some((f) => f.code === 'fsm-state-value-not-in-dict' && f.message.includes('"99"')), 'INT stateValue 99 stays out of dict');
+  assert(fsmRes.coverage.dictsResolved === 3 && fsmRes.coverage.stateValuesOutOfDict >= 2, 'MC-06 dict/value counters');
+
+  // MC-07: module dependency DAG over pom deps + IErp*Biz refs
+  const erpCycles = path.join(tmp, 'erp-cycles');
+  writeFileAt(erpCycles, 'pom.xml', pomXml({ artifactId: 'app-fix', modules: ['mod-a', 'mod-b', 'mod-c', 'mod-d'] }));
+  writeFileAt(erpCycles, 'mod-a/pom.xml', pomXml({ artifactId: 'mod-a', parentArtifactId: 'app-fix', dependencies: [{ groupId: 'io.nop.app', artifactId: 'mod-b' }] }));
+  writeFileAt(erpCycles, 'mod-b/pom.xml', pomXml({ artifactId: 'mod-b', parentArtifactId: 'app-fix', dependencies: [{ groupId: 'io.nop.app', artifactId: 'mod-a' }, { groupId: 'io.nop.app', artifactId: 'mod-ghost' }] }));
+  writeFileAt(erpCycles, 'mod-c/pom.xml', pomXml({ artifactId: 'mod-c', parentArtifactId: 'app-fix' }));
+  writeFileAt(erpCycles, 'mod-d/pom.xml', pomXml({ artifactId: 'mod-d', parentArtifactId: 'app-fix' }));
+  writeFileAt(erpCycles, 'mod-d/src/main/java/app/erp/d/biz/IErpDBiz.java', 'package app.erp.d.biz;\npublic interface IErpDBiz {}\n');
+  writeFileAt(erpCycles, 'mod-c/src/main/java/app/erp/c/biz/IErpCBiz.java', 'package app.erp.c.biz;\npublic interface IErpCBiz {}\n');
+  writeFileAt(erpCycles, 'mod-c/src/main/java/app/erp/c/service/C.java', 'package app.erp.c.service;\nimport app.erp.d.biz.IErpDBiz;\nimport app.erp.c.biz.IErpCBiz;\nimport app.erp.x.biz.IErpGhostBiz;\npublic class C {}\n');
+  writeFileAt(erpCycles, 'mod-d/src/main/java/app/erp/d/service/D.java', 'package app.erp.d.service;\nimport app.erp.c.biz.IErpCBiz;\npublic class D {}\n');
+  const cycRes = runChecks({ erp: loadErpContext(erpCycles) }, ['MC-07'])['MC-07'];
+  const cycCodes = new Set(cycRes.findings.map((f) => f.code));
+  for (const code of ['module-dep-cycle', 'module-pom-missing', 'module-unknown', 'module-self-edge']) {
+    assert(cycCodes.has(code), `MC-07 fixture emits ${code}`);
+  }
+  const cycleFindings = cycRes.findings.filter((f) => f.code === 'module-dep-cycle');
+  assert(cycleFindings.length === 3, `pom cycle + biz cycle + self cycle (got ${cycleFindings.map((f) => f.message).join(' | ')})`);
+  assert(cycleFindings.some((f) => f.message.includes('mod-a -> mod-b -> mod-a') && f.backlinks.length >= 2 && f.backlinks.every((b) => b.surface === 'pom')), 'pom cycle reports the full path with pom edge sources');
+  assert(cycleFindings.some((f) => f.message.includes('mod-c -> mod-d -> mod-c') && f.backlinks.some((b) => b.surface === 'biz-ref' && b.interface)), 'biz cycle reports the full path with biz-ref edge sources');
+  assert(cycRes.coverage.modules === 5 && cycRes.coverage.bizEdges === 3 && cycRes.coverage.bizImportLines === 4, `MC-07 fixture coverage (got ${JSON.stringify(cycRes.coverage)})`);
+  // fixed (acyclic) graph -> complete deterministic topological order, zero findings
+  const erpDag = path.join(tmp, 'erp-dag');
+  writeFileAt(erpDag, 'pom.xml', pomXml({ artifactId: 'app-dag', modules: ['x', 'y', 'z'] }));
+  writeFileAt(erpDag, 'x/pom.xml', pomXml({ artifactId: 'mod-x', dependencies: [{ groupId: 'io.nop.app', artifactId: 'mod-y' }] }));
+  writeFileAt(erpDag, 'y/pom.xml', pomXml({ artifactId: 'mod-y', dependencies: [{ groupId: 'io.nop.app', artifactId: 'mod-z' }] }));
+  writeFileAt(erpDag, 'z/pom.xml', pomXml({ artifactId: 'mod-z' }));
+  const dagRes = runChecks({ erp: loadErpContext(erpDag) }, ['MC-07'])['MC-07'];
+  assert(dagRes.findings.length === 0 && dagRes.coverage.cycles === 0, `acyclic module graph: zero findings (got ${JSON.stringify(dagRes.findings)})`);
+  assert(dagRes.coverage.topoOrderFirst20.join(',') === 'app-dag,mod-x,mod-y,mod-z', `deterministic topological order (got ${dagRes.coverage.topoOrderFirst20.join(',')})`);
+
+  // MC-08: BOM cycle / seed integrity
+  const bomSeed = 'app/src/main/resources/_vfs/_init-data';
+  const erpBom = path.join(tmp, 'erp-bom');
+  writeFileAt(erpBom, `${bomSeed}/erp_mfg_bom.csv`, 'ID,CODE,PRODUCT_ID\n1,B1,1\n2,B2,2\n');
+  writeFileAt(erpBom, `${bomSeed}/erp_mfg_bom_line.csv`, 'ID,BOM_ID,LINE_NO,MATERIAL_ID\n1,1,10,2\n2,2,20,1\n3,9,30,3\n4,1,10,2\n5,1,40,99\n');
+  writeFileAt(erpBom, `${bomSeed}/erp_md_material.csv`, 'ID,CODE\n1,M1\n2,M2\n');
+  const bomRes = runChecks({ erp: loadErpContext(erpBom) }, ['MC-08'])['MC-08'];
+  const bomCodes = new Set(bomRes.findings.map((f) => f.code));
+  for (const code of ['bom-cycle', 'bom-line-orphan', 'bom-product-missing', 'bom-duplicate-line']) {
+    assert(bomCodes.has(code), `MC-08 fixture emits ${code}`);
+  }
+  assert(bomRes.findings.some((f) => f.code === 'bom-cycle' && f.message.includes('1 -> 2 -> 1') && f.backlinks.some((b) => b.surface === 'bom-line')), 'BOM cycle reports the full path with BOM/line provenance');
+  assert(bomRes.coverage.cycles === 1 && bomRes.coverage.boms === 2 && bomRes.coverage.lines === 5, `MC-08 fixture coverage (got ${JSON.stringify(bomRes.coverage)})`);
+  // missing material seed -> info finding instead of product-missing noise
+  const erpBomNoMat = path.join(tmp, 'erp-bom-nomat');
+  writeFileAt(erpBomNoMat, `${bomSeed}/erp_mfg_bom.csv`, 'ID,PRODUCT_ID\n1,1\n');
+  writeFileAt(erpBomNoMat, `${bomSeed}/erp_mfg_bom_line.csv`, 'ID,BOM_ID,LINE_NO,MATERIAL_ID\n1,1,10,2\n');
+  const noMatRes = runChecks({ erp: loadErpContext(erpBomNoMat) }, ['MC-08'])['MC-08'];
+  assert(noMatRes.findings.some((f) => f.code === 'bom-material-seed-missing' && f.severity === 'info'), 'missing material seed → bom-material-seed-missing info');
+  // fixed BOM seed -> zero findings, zero cycles
+  const erpBomOk = path.join(tmp, 'erp-bom-ok');
+  writeFileAt(erpBomOk, `${bomSeed}/erp_mfg_bom.csv`, 'ID,PRODUCT_ID\n1,1\n2,2\n');
+  writeFileAt(erpBomOk, `${bomSeed}/erp_mfg_bom_line.csv`, 'ID,BOM_ID,LINE_NO,MATERIAL_ID\n1,1,10,2\n2,2,20,3\n');
+  writeFileAt(erpBomOk, `${bomSeed}/erp_md_material.csv`, 'ID\n1\n2\n3\n');
+  const bomOk = runChecks({ erp: loadErpContext(erpBomOk) }, ['MC-08'])['MC-08'];
+  assert(bomOk.findings.length === 0 && bomOk.coverage.cycles === 0, `fixed BOM seed: zero findings (got ${JSON.stringify(bomOk.findings)})`);
 
   fs.rmSync(tmp, { recursive: true, force: true });
   return results;
@@ -802,12 +1445,71 @@ export function selfTest() {
 
 function parseArgs(argv) {
   const out = {};
+  const booleanFlags = ['--list-checks', '--self-test', '--no-default-report'];
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
-    if (a === '--list-checks' || a === '--self-test') out[a] = true;
+    if (booleanFlags.includes(a)) out[a] = true;
     else if (a.startsWith('--')) out[a] = argv[i + 1] && !argv[i + 1].startsWith('--') ? argv[i + 1] : true;
   }
   return out;
+}
+
+/**
+ * resolvePaths(args, env) -> per-context { path, source }.
+ * Pinned precedence: explicit flag > ERP_DIR environment (fsm/erp defaults) > built-in default.
+ */
+export function resolvePaths(args, env = process.env) {
+  const erpBase = env.ERP_DIR ?? DEFAULT_ERP;
+  const pick = (flag, fallback, envDriven = false) => (args[flag] !== undefined
+    ? { path: args[flag], source: 'flag' }
+    : { path: fallback, source: envDriven && env.ERP_DIR !== undefined ? 'env' : 'default' });
+  return {
+    model: pick('--model', DEFAULT_MODEL),
+    orm: pick('--orm', DEFAULT_ORM),
+    fsm: pick('--fsm', path.join(erpBase, 'state-machines'), true),
+    config: pick('--config', DEFAULT_CONFIG),
+    erp: pick('--erp', erpBase, true),
+  };
+}
+
+/**
+ * loadContexts({ selected, paths }) -> { contexts, skipped }.
+ * Loads only the union of contexts the selected checks declare. A missing context path
+ * given by an explicit flag is a tooling error (exit 1); a missing environment/default
+ * path marks the context missing and every check needing it is skipped with one
+ * { check, context, source } entry (logged as missing-context:<ctx>:<source>).
+ */
+export function loadContexts({ selected, paths }) {
+  const needed = requiredContexts(selected);
+  const contexts = {};
+  const skipped = [];
+  const markMissing = (ctx, source) => {
+    for (const r of selected) if ((r.contexts ?? []).includes(ctx)) skipped.push({ check: r.id, context: ctx, source });
+  };
+  if (needed.has('model') || needed.has('orm')) {
+    if (needed.has('model')) {
+      const model = loadModelPackage(paths.model.path);
+      const orm = loadOrmPackage(paths.orm.path);
+      contexts.orm = orm;
+      contexts.model = buildContexts(model, orm);
+    } else {
+      contexts.orm = loadOrmPackage(paths.orm.path);
+    }
+  }
+  const loadDir = (ctx, load) => {
+    if (!needed.has(ctx)) return;
+    const { path: p, source } = paths[ctx];
+    if (!isDir(p)) {
+      if (source === 'flag') throw new Error(`--${ctx} directory not found: ${p}`);
+      markMissing(ctx, source);
+      return;
+    }
+    contexts[ctx] = load(p);
+  };
+  loadDir('fsm', loadFsmContext);
+  loadDir('config', loadConfigContext);
+  loadDir('erp', loadErpContext);
+  return { contexts, skipped };
 }
 
 function main(argv) {
@@ -827,46 +1529,58 @@ function main(argv) {
     }
     return;
   }
-  const modelDir = args['--model'] ?? DEFAULT_MODEL;
-  const ormDir = args['--orm'] ?? DEFAULT_ORM;
   const checks = args['--checks'] ? args['--checks'].split(',').map((s) => s.trim()) : undefined;
-  let model, orm;
+  const selected = selectChecks(checks);
+  const paths = resolvePaths(args);
+  let loaded;
   try {
-    model = loadModelPackage(modelDir);
-    orm = loadOrmPackage(ormDir);
+    loaded = loadContexts({ selected, paths });
   } catch (e) {
     console.error(`tooling error: ${e.message}`);
     process.exitCode = 1;
     return;
   }
-  const ctxs = buildContexts(model, orm);
-  const results = runChecks(ctxs, orm, checks);
-  const entityCoverage = {
-    bizObjEntities: ctxs.length,
-    fullTriple: ctxs.filter((c) => c.meta && c.view && c.biz).length,
-    metaBacked: ctxs.filter((c) => c.meta).length,
-    ormEntitiesTotal: Object.values(orm.modules).reduce((n, m) => n + Object.keys(entityMap(m)).length, 0),
-    metaLessOrmEntities: null,
-  };
-  entityCoverage.metaLessOrmEntities = entityCoverage.ormEntitiesTotal - ctxs.filter((c) => c.ormEntity).length;
-  const report = buildReport(results, entityCoverage, {
+  const { contexts, skipped } = loaded;
+  const results = runChecks(contexts, checks);
+  const coverage = { skipped };
+  if (contexts.model && contexts.orm) {
+    const ctxs = contexts.model;
+    Object.assign(coverage, {
+      bizObjEntities: ctxs.length,
+      fullTriple: ctxs.filter((c) => c.meta && c.view && c.biz).length,
+      metaBacked: ctxs.filter((c) => c.meta).length,
+      ormEntitiesTotal: Object.values(contexts.orm.modules).reduce((n, m) => n + Object.keys(entityMap(m)).length, 0),
+      metaLessOrmEntities: null,
+    });
+    coverage.metaLessOrmEntities = coverage.ormEntitiesTotal - ctxs.filter((c) => c.ormEntity).length;
+  }
+  const report = buildReport(results, coverage, {
     generatedAt: new Date().toISOString().replace(/\.\d+Z$/, 'Z'),
-    modelDir,
-    ormDir,
+    modelDir: paths.model.path,
+    ormDir: paths.orm.path,
     checks: checks ?? 'all',
   });
-  const reportPath = path.join(modelDir, 'consistency-report.json');
-  fs.mkdirSync(modelDir, { recursive: true });
-  fs.writeFileSync(reportPath, JSON.stringify(report, null, 2) + '\n');
+  const json = JSON.stringify(report, null, 2) + '\n';
+  const written = [];
+  // canonical report ownership: a scoped run passes --no-default-report and never
+  // overwrites analyzed/erp-model/consistency-report.json (read by the query walker)
+  if (!args['--no-default-report']) {
+    const reportPath = path.join(paths.model.path, 'consistency-report.json');
+    fs.mkdirSync(paths.model.path, { recursive: true });
+    fs.writeFileSync(reportPath, json);
+    written.push(reportPath);
+  }
   if (args['--report']) {
     fs.mkdirSync(path.dirname(args['--report']), { recursive: true });
-    fs.writeFileSync(args['--report'], JSON.stringify(report, null, 2) + '\n');
+    fs.writeFileSync(args['--report'], json);
+    written.push(args['--report']);
   }
   for (const [id, c] of Object.entries(report.checkCounts)) {
-    console.log(`${id}: ${c.total} findings (${Object.entries(c.codes).map(([k, v]) => `${k}=${v}`).join(', ') || 'none'})`);
+    console.log(c.skipped ? `${id}: skipped` : `${id}: ${c.total} findings (${Object.entries(c.codes).map(([k, v]) => `${k}=${v}`).join(', ') || 'none'})`);
   }
-  console.log(`coverage: ${JSON.stringify(entityCoverage)}`);
-  console.log(`report: ${reportPath}${args['--report'] ? ` + ${args['--report']}` : ''}`);
+  if (skipped.length) console.log(`skipped: ${skipped.map((s) => `${s.check} missing-context:${s.context}:${s.source}`).join(', ')}`);
+  console.log(`coverage: ${JSON.stringify(coverage)}`);
+  console.log(`report: ${written.join(' + ') || '(none)'}`);
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) main(process.argv.slice(2));

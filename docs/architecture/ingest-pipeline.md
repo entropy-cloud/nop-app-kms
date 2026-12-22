@@ -48,6 +48,28 @@ A halt (exit 2) is a designed stop, not an error: the run parks the decision, re
 
 Only packages declaring `pipeline: model-package-v1` in `manifest.json` are recognized by the knowledge-query `walkPackages()` retriever (see `docs/architecture/knowledge-query.md` §Model Package Walker). Snapshot copies of delivery conclusions live under `docs/reports/model-knowledge-ingestion/` with `_generatedArtifact` provenance headers.
 
+### Model consistency checker (1.2.0)
+
+`tools/check-model-consistency.mjs` is the MC-NN analyzer family over those model packages and the read-only erp checkout. Every registry entry declares the contexts it reads — `model` (the entity quadrant contexts built from `analyzed/erp-model` + `analyzed/erp-orm`), `orm`, `fsm`, `config`, `erp` — and one run loads only the union of contexts declared by the selected checks:
+
+```bash
+node tools/check-model-consistency.mjs [--model <dir>] [--orm <dir>] [--checks MC-01,MC-06]
+    [--fsm <dir>] [--config <dir>] [--erp <root>] [--no-default-report] [--report <path>]
+```
+
+- Inputs and defaults: `--fsm` defaults to `<erp-root>/state-machines`, `--config` to `analyzed/erp-config`, `--erp` to the erp checkout; precedence is explicit flag > `ERP_DIR` environment > built-in default.
+- Report ownership: a full run writes the canonical analyzed/erp-model/consistency-report.json (the file the query walker aggregates per entity) plus `--report`; `--no-default-report` suppresses the canonical write, so a scoped run cannot overwrite it.
+- Missing contexts: a flag-supplied path that does not exist is a tooling error (exit 1). An environment/default path that does not exist marks its context missing — every check needing it is skipped with one `{check, context, source}` entry in `coverage.skipped[]` and `checkCounts[id].skipped = true`, which is neither a silent no-op nor an error.
+- Exit code 0 means the selected checks ran (findings are data, not failure); MC-NN findings never change the exit code.
+
+| Check | Contexts | Mapping rule | Codes (severity) |
+| --- | --- | --- | --- |
+| MC-06 | fsm, config, orm | fsm `stateProp` field → ORM field dict → dictionary options; `stateValue ?? state.id` normalized by `convertStateValue(..., stateValueType)`; entity resolved in pinned order entity var → file name → minus `StateMachine` → minus `Approval`/`Document` | `fsm-unknown-entity` (error), `fsm-entity-name-unmapped` (warn), `fsm-unknown-state-prop` (error), `fsm-missing-dict` (warn), `fsm-dict-missing` (info), `fsm-state-value-not-in-dict` (warn), `fsm-composite-state-unsupported` (info) |
+| MC-07 | erp | Maven pom dependencies (erp group or known artifact) ∪ `IErp*Biz` import module pairs; three-color DFS reports every cycle path with its `pom:<file>` / `biz:<file>` edge sources, Kahn emits the deterministic topological order | `module-dep-cycle` (error), `module-pom-missing` (warn), `module-unknown` (warn), `module-self-edge` (info) |
+| MC-08 | erp | BOM header product → BOM line material graph; static DFS reports full cycle paths with BOM/line provenance | `bom-cycle` (error), `bom-line-orphan` (warn), `bom-product-missing` (warn), `bom-material-seed-missing` (info), `bom-duplicate-line` (info) |
+
+Per-check coverage records what was actually read: MC-06 `modelsTotal` / `modelsChecked` / `modelsSkipped` / `fieldsResolved` / `dictsResolved` / `stateValuesChecked` / `stateValuesOutOfDict` (plus the per-step `resolvedBy` record), MC-07 `modules` / `pomEdges` / `bizEdges` / `bizImportLines` / `cycles` / `topoOrderFirst20`, MC-08 `boms` / `lines` / `nodes` / `edges` / `cycles`. `--list-checks` prints each entry's source pair, contexts, mapping rule and severities.
+
 ## Configuration
 
 `config.default.yaml` ships defaults; user configs deep-merge over it (lists replace wholesale). Batch runs use `config.batch.yaml`-style overrides for per-target classification rulings and split parameters. LLM endpoints come from env vars with `${VAR:-fallback}` syntax.
