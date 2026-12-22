@@ -52,9 +52,57 @@ Only packages declaring `pipeline: model-package-v1` in `manifest.json` are reco
 
 `config.default.yaml` ships defaults; user configs deep-merge over it (lists replace wholesale). Batch runs use `config.batch.yaml`-style overrides for per-target classification rulings and split parameters. LLM endpoints come from env vars with `${VAR:-fallback}` syntax.
 
+## Office Conversion Engine Adapter
+
+`tools/ingest-pipeline/src/core/office-engine.mjs` is the single process boundary for Office (docx/pptx/xlsx) conversion. Callers pass the resolved `engines.office` object and never spawn the engine themselves; the pair table is the extension point (WI4/WI5 add formats, the adapter stays unchanged).
+
+```js
+const engine = createOfficeEngine({ config, log, env });
+const result = await engine.convert({ inputPath, format, target, outDir, signal, validateOutput });
+```
+
+- Request: `format` is one of `docx | pptx | xlsx`, `target` one of `md | shtml`; `outDir` is created recursively; `signal` is an optional `AbortSignal`; `validateOutput` is an optional sync or async `(text) => { ok, reason }`.
+- Result: `{ outputPath, assetsDir, outputBytes, outputSha256, assets, provenance }`. `outputPath` is the absolute `<outDir>/out.<target>` (the target is the only extension authority), `assetsDir` is `<outDir>/media` when a docx conversion extracted assets (else `null`), and `assets` is `[{ name, bytes, sha256 }]` sorted by name with single-segment names.
+- Provenance: `{ engine, engineVersion, format, target, argvTemplate, outputBytes, outputSha256 }`. `engine` is the resolved command's basename, `engineVersion` is the parsed numeric version, and `argvTemplate` holds relative names only. No timestamp, duration or absolute path is recorded, so the same conversion always yields the same provenance.
+
+Supported pairs:
+
+| Format | Targets | Engine argv |
+| --- | --- | --- |
+| docx | md | `convert -a media -o out.md input.docx` |
+| pptx | md | `convert -o out.md input.pptx` |
+| xlsx | md, shtml | `convert -o out.<target> input.xlsx` |
+
+Anything else is `unsupported-pair`; the argv is a fixed array per pair (`buildArgv`), never an interpolated filename or shell string.
+
+### Error Vocabulary
+
+Every failure is one `OfficeEngineError` of `engine-missing`, `spawn-failed`, `engine-version`, `input-invalid`, `unsupported-pair`, `timeout`, `cancelled`, `engine-failed`, `empty-output`, `output-too-large` or `output-invalid`, carrying `{ code, message, detail?, exitCode?, signal?, stderrTail? }`. `stderrTail` is bounded to 4 KiB, `message` never contains a temp path, and a `validateOutput` reason lands in `detail`.
+
+### Configuration
+
+| Key | Default | Meaning |
+| --- | --- | --- |
+| `command` | `${NOP_CLI:-nop-cli}` | one executable, no arguments, no shell |
+| `min-version` | `"2.0"` | numeric dot segments compared segment-wise |
+| `timeout-ms` | `120000` | one conversion, enforced on the process group |
+| `kill-grace-ms` | `2000` | SIGTERM to SIGKILL escalation delay |
+| `max-input-bytes` | `134217728` | input size ceiling |
+| `max-output-bytes` | `67108864` | converted output ceiling |
+| `max-stdio-bytes` | `65536` | captured stdout/stderr per stream |
+
+`command` must be one executable string: whitespace, quotes and shell metacharacters are rejected, a value containing a path separator resolves against the package root then the repo root, and a bare name is looked up on `PATH`. `min-version` must be a quoted dotted string. `validateConfig` rejects every invalid value with its dotted field; the section is optional in a caller-supplied partial config and shipped defaults fill it in.
+
+### Process Discipline
+
+- The version is probed once per adapter instance (`command --version`, stdout and stderr combined, 10 s timeout) and cached by resolved command; a missing command is `engine-missing`, any other spawn error `spawn-failed`, and an unparsable, too-low or timed-out probe `engine-version`.
+- The input is validated first (regular file, not a symlink, extension matching `format`, size 1..`max-input-bytes`), then copied into a per-call `mkdtemp(<outDir>/.office-engine-)`; the child runs there with `shell: false` and that directory is removed in `finally` on every path.
+- The child is spawned `detached` on POSIX; a timeout or abort signals the whole process group (SIGTERM, wait `kill-grace-ms`, SIGKILL) with `child.kill` as the Windows/fallback path, so a grandchild started by the engine does not survive.
+- Output validation is ordered: missing file, trimmed-empty content, symlink, over `max-output-bytes`, existing destination, then `validateOutput` rejection. A zero exit code is never proof by itself. Outputs and assets move into `outDir` by rename and an existing destination is `output-invalid`, never overwritten.
+
 ## Testing
 
-`pnpm -C tools/ingest-pipeline test` — node:test suites covering S0-S6, naming, config merge, providers, and the query walker; PDFs are generated programmatically (`tools/ingest-pipeline/tests/helpers/build-pdf.mjs`).
+`pnpm -C tools/ingest-pipeline test` — node:test suites covering S0-S6, naming, config merge, providers, the query walker, and the Office engine adapter; PDFs are generated programmatically (`tools/ingest-pipeline/tests/helpers/build-pdf.mjs`). The adapter suite (`tools/ingest-pipeline/tests/office-engine.test.mjs`) drives `tools/ingest-pipeline/tests/fixtures/fake-nop-cli.sh`, so it needs no Java, `nop-cli` or network.
 
 Multi-format validation corpus: `tools/ingest-pipeline/tests/corpus/office/` holds `corpus.yaml` (pinned source URLs, revisions, formats and licenses) plus `corpus.lock.json` (reviewed size + sha256), covering docx/xlsx/pptx/doc/xls/ppt/odt/html/md with two downloads per format and one committed fixture per format. Fetch and verify with `node tools/ingest-pipeline/tests/corpus/office/fetch.mjs --fetch` then `--check` (`--report` prints per-format coverage); `downloads/` is gitignored and never committed, and its offline suite runs in the package test glob. Every source carries a license, every committed fixture needs a `NOTICE.md` entry, and a changed upstream file surfaces as `hash-mismatch` rather than silent drift.
 

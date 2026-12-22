@@ -57,6 +57,14 @@ engines:
     poll-max: 60
     prime-pages: 100            # whole-doc priming batch size (0: disable priming, per-page fallback only)
     prime-poll-max: 240         # settle polls after enqueueing all prime batches (--no-wait jobs)
+  office:                       # Office (docx/pptx/xlsx) conversion engine (src/core/office-engine.mjs)
+    command: ${NOP_CLI:-nop-cli} # one executable: no arguments, no shell; bare names are looked up on PATH
+    min-version: "2.0"          # numeric dot segments; the adapter probes `command --version`
+    timeout-ms: 120000          # one conversion, enforced on the whole process group
+    kill-grace-ms: 2000         # SIGTERM -> grace -> SIGKILL
+    max-input-bytes: 134217728  # 128 MiB
+    max-output-bytes: 67108864  # 64 MiB
+    max-stdio-bytes: 65536      # captured stdout/stderr per stream (truncated with a marker)
 
 prompts:
   dir: prompts                  # default prompt library shipped with the tool

@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import path from 'node:path';
-import { deepMerge, interpolate, loadConfig, validateConfig, resolveModelRole, ConfigError } from '../src/config.mjs';
+import { deepMerge, interpolate, loadConfig, validateConfig, resolveModelRole, ConfigError, OFFICE_ENGINE_DEFAULTS } from '../src/config.mjs';
 
 test('deepMerge: dicts recurse, lists and scalars replace', () => {
   const base = {
@@ -94,4 +94,93 @@ test('retrieval handoff: shipped command resolves to an existing file from proje
   const [bin, script] = command.split(/\s+/);
   assert.equal(bin, 'node');
   assert.ok(existsSync(script), `handoff script does not exist: ${script}`);
+});
+
+// --- engines.office -------------------------------------------------------
+
+const validPipeline = () => ({
+  models: {
+    classifier: { adapter: 'startlux', endpoint: 'e', model: 'm' },
+    summarizer: { adapter: 'openai-compat', endpoint: 'e', model: 'm' },
+  },
+  pipeline: { split: {} },
+});
+
+const withOffice = (office) => ({ ...validPipeline(), engines: { office } });
+
+test('engines.office: shipped defaults are the pinned adapter defaults', async () => {
+  const cfg = await loadConfig({ env: {} });
+  assert.deepEqual(cfg.engines.office, {
+    command: 'nop-cli',
+    'min-version': '2.0',
+    'timeout-ms': 120000,
+    'kill-grace-ms': 2000,
+    'max-input-bytes': 134217728,
+    'max-output-bytes': 67108864,
+    'max-stdio-bytes': 65536,
+  });
+  assert.deepEqual(cfg.engines.office, { ...OFFICE_ENGINE_DEFAULTS });
+});
+
+test('engines.office: NOP_CLI overrides the command through interpolation', async () => {
+  const cfg = await loadConfig({ env: { NOP_CLI: '/opt/nop/bin/nop-cli' } });
+  assert.equal(cfg.engines.office.command, '/opt/nop/bin/nop-cli');
+});
+
+test('engines.office: the section is optional in a caller-supplied partial config', () => {
+  assert.ok(validateConfig(validPipeline()));
+  // partial objects are merged over the defaults and validated field by field
+  assert.ok(validateConfig(withOffice({ command: '/opt/nop-cli' })));
+  assert.ok(validateConfig(withOffice({ 'min-version': '3.1.4' })));
+});
+
+test('engines.office: command must be one non-blank executable string', () => {
+  for (const command of [123, null, '', '   ', 'nop cli', 'nop\tcli', 'nop\ncli']) {
+    assert.throws(() => validateConfig(withOffice({ command })), /engines\.office\.command/, JSON.stringify(command));
+  }
+});
+
+test('engines.office: a command with any shell metacharacter is rejected with a dotted field', () => {
+  const metacharacters = [';', '|', '&', '$', '<', '>', '(', ')', '{', '}', '[', ']', '*', '?', '!', '#', '~', "'", '"', '\\', '`'];
+  for (const ch of metacharacters) {
+    assert.throws(
+      () => validateConfig(withOffice({ command: `nop-cli${ch}extra` })),
+      /engines\.office\.command/,
+      `character ${JSON.stringify(ch)} must be rejected`,
+    );
+  }
+});
+
+test('engines.office: min-version must be a string of numeric dot segments', () => {
+  for (const minVersion of [2.0, 2, null, true, '', 'v2.0', '2.0-beta', '2..0', '.2', '2.', 'latest']) {
+    assert.throws(
+      () => validateConfig(withOffice({ 'min-version': minVersion })),
+      /engines\.office\.min-version/,
+      JSON.stringify(minVersion),
+    );
+  }
+  for (const minVersion of ['2', '2.0', '10.20.30']) {
+    assert.ok(validateConfig(withOffice({ 'min-version': minVersion })), minVersion);
+  }
+});
+
+test('engines.office: every limit must be a finite positive integer', () => {
+  const keys = ['timeout-ms', 'kill-grace-ms', 'max-input-bytes', 'max-output-bytes', 'max-stdio-bytes'];
+  const badValues = [0, -1, 1.5, NaN, Infinity, '1000', null, true];
+  for (const key of keys) {
+    for (const value of badValues) {
+      assert.throws(
+        () => validateConfig(withOffice({ [key]: value })),
+        new RegExp(`engines\\.office\\.${key}`),
+        `${key} = ${String(value)} must be rejected`,
+      );
+    }
+    assert.ok(validateConfig(withOffice({ [key]: 1 })), `${key} = 1 is valid`);
+  }
+});
+
+test('engines.office: a non-mapping section is rejected', () => {
+  for (const office of ['nop-cli', 42, ['nop-cli'], null]) {
+    assert.throws(() => validateConfig(withOffice(office)), /engines\.office/, JSON.stringify(office));
+  }
 });

@@ -19,6 +19,35 @@ export const PACKAGE_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.
 
 export const REQUIRED_MODEL_ROLES = ['classifier', 'summarizer'];
 
+// engines.office defaults mirror config.default.yaml; the adapter applies them so
+// a caller holding only a partial engines.office object still gets one full config.
+export const OFFICE_ENGINE_DEFAULTS = Object.freeze({
+  command: 'nop-cli',
+  'min-version': '2.0',
+  'timeout-ms': 120000,
+  'kill-grace-ms': 2000,
+  'max-input-bytes': 134217728,
+  'max-output-bytes': 67108864,
+  'max-stdio-bytes': 65536,
+});
+
+export const OFFICE_ENGINE_LIMIT_KEYS = Object.freeze([
+  'timeout-ms', 'kill-grace-ms', 'max-input-bytes', 'max-output-bytes', 'max-stdio-bytes',
+]);
+
+// One executable only: whitespace separates arguments and these characters let a
+// shell reinterpret the string. The adapter always spawns with shell: false.
+const OFFICE_COMMAND_FORBIDDEN_RE = /[\s;|&$<>(){}[\]*?!#~'"\\`]/;
+const DOTTED_NUMERIC_RE = /^\d+(?:\.\d+)*$/;
+
+export function officeEngineConfig(office = {}) {
+  const merged = { ...OFFICE_ENGINE_DEFAULTS };
+  if (isPlainObject(office)) {
+    for (const [k, v] of Object.entries(office)) if (v !== undefined) merged[k] = v;
+  }
+  return merged;
+}
+
 const ENV_RE = /\$\{([A-Za-z_][A-Za-z0-9_]*)(?::-([^}]*))?\}/g;
 
 export function interpolate(value, env = process.env) {
@@ -90,6 +119,34 @@ export function resolveModelRole(models, role, seen = new Set()) {
   return cfg;
 }
 
+// engines.office: optional section; when present every field is validated against
+// the defaults (command and min-version included), so a partial object is fine but
+// a bad value always fails fast with its dotted field.
+export function validateOfficeConfig(office) {
+  if (!isPlainObject(office)) throw new ConfigError('engines.office must be a mapping');
+  const cfg = officeEngineConfig(office);
+  const prefix = 'engines.office';
+  if (typeof cfg.command !== 'string' || cfg.command.trim() === '') {
+    throw new ConfigError(`${prefix}.command must be a non-blank executable string`);
+  }
+  if (OFFICE_COMMAND_FORBIDDEN_RE.test(cfg.command)) {
+    throw new ConfigError(`${prefix}.command must be one executable: no whitespace, quotes or shell metacharacters`);
+  }
+  if (typeof cfg['min-version'] !== 'string') {
+    throw new ConfigError(`${prefix}.min-version must be a dotted string such as "2.0" (quote it in YAML)`);
+  }
+  if (!DOTTED_NUMERIC_RE.test(cfg['min-version'])) {
+    throw new ConfigError(`${prefix}.min-version must contain numeric dot segments only`);
+  }
+  for (const key of OFFICE_ENGINE_LIMIT_KEYS) {
+    const value = cfg[key];
+    if (typeof value !== 'number' || !Number.isInteger(value) || value <= 0) {
+      throw new ConfigError(`${prefix}.${key} must be a positive integer`);
+    }
+  }
+  return cfg;
+}
+
 export function validateConfig(config) {
   if (!config.models || typeof config.models !== 'object') {
     throw new ConfigError('models section is missing');
@@ -98,6 +155,7 @@ export function validateConfig(config) {
     resolveModelRole(config.models, role);
   }
   if (!config.pipeline?.split) throw new ConfigError('pipeline.split section is missing');
+  if (config.engines?.office !== undefined) validateOfficeConfig(config.engines.office);
   return config;
 }
 
