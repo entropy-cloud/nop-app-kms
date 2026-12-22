@@ -13,6 +13,7 @@ All skills shipped by this template carry the **`nop-` prefix** (`nop-git`, `nop
 | `nop-git/` | daily git discipline: commits, rebase, history search, worktree policy |
 | `nop-grillme/` | relentless interview that stress-tests a requirement, plan, or design; outcome recorded under `docs/discussions/` |
 | `nop-wiki/` | operate the wiki generation pipeline: plan, generate, check, verify-evidence, publish; humans rule before publish |
+| `nop-customization-qa/` | answer erp customization requirements with evidence paths: classify the customization face, locate the point, give steps and upgrade impact, cite completeness proofs |
 
 ## Boundary With `docs/skills/`
 

@@ -173,8 +173,8 @@
       "expect": [
         "fsm-models=107",
         "fsm-fail=64",
-        "mc-total=3920",
-        "mc-errors=0"
+        "mc-total=4064",
+        "mc-errors=38"
       ]
     },
     {

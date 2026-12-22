@@ -616,6 +616,15 @@ Analysis jobs use a separate job database, journaling, replay safety, streaming,
 
 The golden wire contract is pinned by `tools/knowledge-query/tests/golden.test.ts` and `tools/knowledge-query/tests/fixtures/golden-legacy.json`; regenerate only deliberately with `KQS_GOLDEN_UPDATE=1`. The `/health` and `/stats` shots include live domain counts from the loaded glossary (`domain.glossary.terms`, `domain.glossary_terms`), so glossary data changes require a deliberate regeneration rather than signalling wire drift. Conformance for the Java migration compares `ApiResponse.data` of each canonical operation after applying `@selection`.
 
+## Customization Q&A Evidence Surface (C4-WI11)
+
+The customization Q&A skill (`.agents/skills/nop-customization-qa/SKILL.md`) answers erp customization requirements from the generated `analyzed/` data plane through the deterministic helper `tools/customization-qa.mjs`; it never calls an LLM and never writes the data plane.
+
+- **Evidence surfaces**: `K` analyzed/erp-customization-registry/registry.json; `C` analyzed/erp-config/{config-keys,dictionaries,voucher-templates}.json; `S` analyzed/erp-assembly/{beans,xlib,tasks,actions,indexes}.json; `M` analyzed/erp-model/{indexes.json,consistency-report.json}; `O` analyzed/erp-orm/{indexes.json,check-reports/state-machine-proofs.json}; `F` analyzed/erp-orm/check-reports/state-machine-proofs.json; `X` analyzed/erp-model/consistency-report.json. Every declared path is reported `exists|missing`; a missing surface is honest failure, never fabricated evidence.
+- **Report contract**: five sections (`1. 定制面归类`, `2. 定制点定位`, `3. 定制步骤`, `4. 影响面`, `5. 完备性证明引用`), each carrying at least one `Evidence (<codes>): <path>` line and one `Epistemic:` line. Labels are the closed set of `docs/design/knowledge-surface-epistemics.md` §2: `proved | measured | heuristic | judged`. Absence is written `measured (state: absent|unprovable, reason: ...)`; there is no fifth label.
+- **Matching is heuristic**: `--requirement` tokenizes ASCII alphanumeric runs plus CJK bigrams and ranks candidates by distinct-token substring hits (N=5, minimum score 1 by default). It proposes surfaces; it does not decide the customization face.
+- **Retrievability boundary**: `/search`'s kind whitelist does not register package chunks for these surfaces, so the skill reads the `analyzed/` JSON directly and makes no claim that `/search` can retrieve them. `index-data/kb.sqlite` graph counts are not delta evidence: an index older than the delta collector returns zero, which is stale, not "no delta".
+
 ## Configuration
 
 `config.default.yaml` remains the global default and deep-merges with a user config. Library definitions, option bundles, and analysis profiles are versioned configuration fragments with `${ENV}` interpolation. Changing chunker identity, tokenizer, embedding model, or dimension invalidates the affected index projection rather than silently reusing incompatible data.

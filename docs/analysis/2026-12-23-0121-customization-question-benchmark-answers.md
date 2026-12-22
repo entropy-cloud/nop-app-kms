@@ -110,11 +110,11 @@ Evidence: `analyzed/erp-customization-registry/registry.json`, `analyzed/erp-ass
 
 Joins: F=`analyzed/erp-orm/check-reports/state-machine-proofs.json`, X=`analyzed/erp-model/consistency-report.json`
 
-Tool: `fsm-models=107 fsm-fail=64 mc-total=3920 mc-errors=0`
+Tool: `fsm-models=107 fsm-fail=64 mc-total=4064 mc-errors=38`
 
-Answer: fsm 报告覆盖 107 个状态机、64 个 FAIL；模型一致性报告累计 3920 个检查项、error 级 finding 为 0。可引用“状态机已逐模型检查并固化 FAIL 基线”与“模型一致性无 error 级结论”，不可引用“全部状态机通过”。
+Answer: fsm 报告覆盖 107 个状态机、64 个 FAIL；模型一致性报告 MC-01..09 累计 4064 个检查项、error 级 finding 为 38（全部来自 MC-06 的 ORM↔FSM 值域交叉）。可引用“状态机已逐模型检查并固化 FAIL 基线”，不可引用“全部状态机通过”；38 条 error 未裁定前也不可引用“模型一致性无 error 级结论”。
 
-Evidence: `analyzed/erp-orm/check-reports/state-machine-proofs.json`, `analyzed/erp-model/consistency-report.json`, `fsm-fail=64`
+Evidence: `analyzed/erp-orm/check-reports/state-machine-proofs.json`, `analyzed/erp-model/consistency-report.json`, `mc-errors=38`
 
 ### Q12 模型一致性验证项的引用（完备性证明引用）
 

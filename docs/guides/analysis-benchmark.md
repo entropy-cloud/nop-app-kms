@@ -104,6 +104,12 @@ Customization surfaces used as evidence codes:
 - Depth rule: a question must join at least two artifacts; a single-artifact lookup or a pure count is not a deep question.
 - Negative protocol: a negative question only uses a registry category whose recommended means is not `config` and whose alternatives contain no `config`. Its replay reads both the registry and the config-key list, prints `registry-rows`, `config-capable`, `config-key-hits`, `means`, and prints `NO-CONFIG-PATH` only when `config-capable=0 && config-key-hits=0`. `config-key-hits` is a name-pattern heuristic over config key names, not a proof about configuration semantics.
 
+### Aggregate Questions And Re-Baselining
+
+An aggregate question sums a checker-family report (`checkCounts` across every registered check, or a similar whole-report total). Adding a checker, widening its scope, or fixing a counter changes the aggregate even when nothing regressed: the question is then stale, not failed. Rule: run the question's replay first, then update the benchmark `expect` and BOTH companion records (`sourceRecord` and the AI answer record's `Tool`/`Evidence`/`Answer`) to the live values in the same change. Never copy old numbers, and never narrow the aggregate to the checks that happen to be green. Record the decision and why the drift is legitimate. The Q11 `mc-total`/`mc-errors` re-baseline after MC-06..09 is the first instance.
+
+The customization Q&A skill (`.agents/skills/nop-customization-qa/SKILL.md`) is accepted against these gates: the benchmark drill plus `benchmark-verify` plus `check-answer-record`; AI narrative quality is not machine-scored.
+
 ## AI Answer Record
 
 The AI answer record is a markdown companion to the replay record: one `### Q<n>` section per benchmark question carrying the interpretation that the harness must not store.
