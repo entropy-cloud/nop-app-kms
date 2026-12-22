@@ -28,6 +28,24 @@ export const MEDIA_EXTENSIONS = Object.freeze([
 ]);
 
 /**
+ * Asset roles the canonical manifest can carry (optional field).
+ * WI13 owns the wider semantic set; this plan defines only these two.
+ */
+export const ASSET_ROLES = Object.freeze(['image', 'unknown']);
+
+/** Closed set of role provenance values. `extension` is the only one defined here. */
+export const ROLE_SOURCES = Object.freeze(['extension']);
+
+/**
+ * Default role for one media extension: `image` for representable media,
+ * `unknown` otherwise. The canonical conversion copy always records a role,
+ * so this is the single extension-to-role rule.
+ */
+export function defaultRole(extension) {
+  return MEDIA_EXTENSIONS.includes(String(extension ?? '').toLowerCase()) ? 'image' : 'unknown';
+}
+
+/**
  * Source media part per format, keyed by file extension.
  * A format without an entry has no embedded media part (non-ZIP formats).
  */
@@ -214,6 +232,15 @@ export function assertManifestRepresentable(manifest) {
     if (typeof asset.sha256 !== 'string' || !HEX64.test(asset.sha256)) fail(`sha256 ${asset.sha256}`);
     if (!Number.isInteger(asset.refs) || asset.refs < 0) fail(`refs ${asset.refs}`);
     if (asset.status !== (asset.refs > 0 ? 'referenced' : 'unreferenced')) fail(`status ${asset.status}`);
+    // role/role-source are optional together: a WI4/WI5 manifest carries neither,
+    // the canonical conversion copy carries both. A half pair is never valid.
+    const hasRole = asset.role !== undefined;
+    const hasRoleSource = asset['role-source'] !== undefined;
+    if (hasRole !== hasRoleSource) fail(`role pairing ${asset.name}`);
+    if (hasRole) {
+      if (!ASSET_ROLES.includes(asset.role)) fail(`role ${asset.name}`);
+      if (!ROLE_SOURCES.includes(asset['role-source'])) fail(`role-source ${asset.name}`);
+    }
   }
   const sortedNames = manifest.assets.map((asset) => asset.name);
   if (sortedNames.join('\n') !== [...sortedNames].sort().join('\n')) fail('sort order');
@@ -258,6 +285,10 @@ export async function writeManifest({
       sha256: asset.sha256,
       status: asset.refs > 0 ? 'referenced' : 'unreferenced',
       refs: asset.refs,
+      // Optional canonical fields: kept only when the caller supplied them, so the
+      // WI4/WI5 converters keep writing the exact version-1 shape.
+      ...(asset.role !== undefined ? { role: asset.role } : {}),
+      ...(asset['role-source'] !== undefined ? { 'role-source': asset['role-source'] } : {}),
     })),
     summary,
   };

@@ -11,13 +11,16 @@ import test from 'node:test';
 import { load as parseYaml } from 'js-yaml';
 
 import {
+  ASSET_ROLES,
   CONVERT_TARGETS,
   FORMATS,
   MANIFEST_VERSION,
   MEDIA_EXTENSIONS,
   OFFICE_MEDIA_PREFIXES,
+  ROLE_SOURCES,
   OfficeConvertError,
   assertManifestRepresentable,
+  defaultRole,
   isAllowedMediaName,
   publishAtomically,
   scanImageRefs,
@@ -146,6 +149,67 @@ test('assertManifestRepresentable refuses a summary that disagrees with the asse
   const manifest = validManifest();
   manifest.summary.totalRefs = 2;
   assert.throws(() => assertManifestRepresentable(manifest), manifestError('asset-set'));
+});
+
+// --- optional canonical role fields --------------------------------------
+
+test('defaultRole maps representable media to image and everything else to unknown', () => {
+  assert.deepEqual(ASSET_ROLES, ['image', 'unknown']);
+  assert.deepEqual(ROLE_SOURCES, ['extension']);
+  for (const extension of MEDIA_EXTENSIONS) assert.equal(defaultRole(extension), 'image', extension);
+  assert.equal(defaultRole('.PNG'), 'image', 'the extension is compared case-insensitively');
+  for (const extension of ['.svm', '.bin', '', null, undefined, 'png']) assert.equal(defaultRole(extension), 'unknown', String(extension));
+});
+
+test('the optional role and role-source pair is validated together', () => {
+  const withRole = (role, roleSource) => validManifest({
+    assets: [{
+      ...asset('a.png', 1),
+      ...(role === undefined ? {} : { role }),
+      ...(roleSource === undefined ? {} : { 'role-source': roleSource }),
+    }],
+  });
+
+  assert.doesNotThrow(() => assertManifestRepresentable(validManifest()), 'the WI4/WI5 shape carries neither field');
+  assert.doesNotThrow(() => assertManifestRepresentable(withRole('image', 'extension')));
+  assert.doesNotThrow(() => assertManifestRepresentable(withRole('unknown', 'extension')));
+
+  for (const [role, roleSource] of [
+    ['image', undefined],
+    [undefined, 'extension'],
+    ['video', 'extension'],
+    ['image', 'vision'],
+    [null, 'extension'],
+    ['image', null],
+  ]) {
+    assert.throws(() => assertManifestRepresentable(withRole(role, roleSource)), manifestError('asset-set'), `${role}/${roleSource}`);
+  }
+});
+
+test('writeManifest keeps the role fields only when the caller supplies them', async (t) => {
+  const root = await makeWorkdir(t);
+  const fields = {
+    format: 'odt',
+    target: 'md',
+    converter: { engine: 'officeparser', version: '8.4.1', argvTemplate: [] },
+    source: { name: 'input.odt', sha256: 'c'.repeat(64) },
+    summary: { sourceMedia: 1, engineMedia: 0, extracted: 1, referenced: 0, unreferenced: 1, totalRefs: 0 },
+  };
+  const plain = await writeManifest({ outDir: path.join(root, 'plain'), ...fields, assets: [asset('a.png', 0)] });
+  assert.deepEqual(Object.keys(parseYaml(await readFile(plain, 'utf8')).assets[0]), [
+    'name', 'path', 'origin', 'bytes', 'sha256', 'status', 'refs',
+  ]);
+
+  const withRole = await writeManifest({
+    outDir: path.join(root, 'role'),
+    ...fields,
+    assets: [{ ...asset('a.png', 0), role: 'image', 'role-source': 'extension' }],
+  });
+  const parsed = parseYaml(await readFile(withRole, 'utf8'));
+  assert.deepEqual(
+    [parsed.assets[0].role, parsed.assets[0]['role-source']],
+    ['image', 'extension'],
+  );
 });
 
 test('writeManifest is deterministic, path-free and parses back to the schema', async (t) => {

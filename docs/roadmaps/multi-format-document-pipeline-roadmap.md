@@ -18,7 +18,7 @@ audit-rounds: 0
 - [x] WI3 Conversion engine adapter contract (Owner: `docs/architecture/ingest-pipeline.md`; Deliverable: one adapter module with a configured engine endpoint, pinned version, temp-dir confinement, timeout, output validation (a zero exit code is not proof), closed error vocabulary and conversion provenance, tested against a fake engine script; deps: none)
 - [x] WI4 OOXML conversion with complete asset extraction (Owner: `docs/architecture/ingest-pipeline.md`; Deliverable: docx/pptx/xlsx convert to canonical markdown with a `media/` directory and a per-document asset manifest for all three formats, not only docx; sheet and slide structure preserved; deps: WI2, WI3)
 - [x] WI5 Legacy and ODF conversion through JS parsers (Owner: `docs/architecture/ingest-pipeline.md`; Deliverable: doc/xls/ppt/odt/ods/odp/rtf adapters using one vetted JS library per family, a recorded support matrix per format, stable refusal codes for anything unsupported, and no native binary dependency; deps: WI2, WI3)
-- [ ] WI6 Canonical conversion output contract (Owner: `docs/architecture/ingest-pipeline.md`; Deliverable: `conversion/full.md` as the primary text, optional `conversion/full.html`, `assets/manifest.yaml` with role/checksum/origin, and `outline.yaml` derived from the converted headings, with a determinism test over the corpus; deps: WI4, WI5)
+- [x] WI6 Canonical conversion output contract (Owner: `docs/architecture/ingest-pipeline.md`; Deliverable: `conversion/full.md` as the primary text, optional `conversion/full.html`, `assets/manifest.yaml` with role/checksum/origin, and `outline.yaml` derived from the converted headings, with a determinism test over the corpus; deps: WI4, WI5)
 
 ### M1 — Deterministic Splitting And Service Intake
 

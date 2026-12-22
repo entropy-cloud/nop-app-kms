@@ -15,6 +15,8 @@ A halt (exit 2) is a designed stop, not an error: the run parks the decision, re
 
 `<output>/<pdf-stem>/`: `state.yaml` (sole state authority) · `outline.yaml` · `classify.yaml` · `analyzed/<doc>/conversion/full.md` · `split/chapters/` (markdown + YAML sidecars) · `images/` (registry + assets) · `document.yaml` · `summary.md` · `decisions/` · `workitems/` · `acceptance.yaml`.
 
+`conversion/` is canonical for every format, not only PDF: `full.md` is the primary text, `full.html` an optional HTML artifact, `meta.yaml` the converter provenance; `media/` holds the assets and their `manifest.yaml`, and `outline.yaml` sits at the workdir root with `page-model: none` for a page-less source. See §Canonical Conversion Workdir.
+
 ## Stages
 
 | Stage | What happens | Executor |
@@ -151,6 +153,56 @@ Per format: `doc` supports Word 97+ binary documents and refuses Word 6/95 as `p
 
 Every failure is one `LegacyConvertError` of `unsupported-format` (dispatch with no library), `parse-failed` (the library throws), `empty-output` (no text), `asset-unsafe` / `asset-too-large` / `archive-invalid` (ODF `Pictures/` entry through the shared ZIP reader), `asset-missing` (markdown reference without an asset), `manifest-invalid` (manifest shape or an unresolvable image form), `output-invalid` (publish, target, outDir or a pre-existing destination) or `input-invalid` (regular file, symlink, extension, size). Word 6/95 `.doc` files are `parse-failed`: their FIB magic is `0xA5DC` and no evaluated JS library reads them. An ODF `Pictures/` entry with a non-media extension (for example `.svm`) is skipped and counted, never published.
 
+## Canonical Conversion Workdir
+
+`tools/ingest-pipeline/src/core/conversion-workdir.mjs` turns one WI4/WI5 conversion result into the workdir layout every downstream stage reads. It is the single definition of the canonical artifacts; the converters keep their `out.md` staging contract.
+
+| Path | Content |
+| --- | --- |
+| `<workdir>/conversion/full.md` | primary text (the converted `out.md`, moved at the commit point) |
+| `<workdir>/conversion/full.html` | optional HTML artifact, written only when the caller supplies `htmlPath` |
+| `<workdir>/conversion/meta.yaml` | converter provenance and the v1 summary |
+| `media/<name>` | assets, already in place from the conversion; the materializer never moves, copies or rolls them back |
+| `<workdir>/assets/manifest.yaml` | the v1 manifest plus the optional `role` / `role-source` |
+| `outline.yaml` | S0's outline schema derived from the markdown headings |
+
+`materializeConversion({ conversion, outDir, htmlPath = null })` reads `format` / `target` from `conversion.provenance` (no parameter overrides them) and requires the conversion result to live in `outDir`: `outputPath` directly under it, `mediaDir` equal to `<outDir>/media`, `manifestPath` equal to `<outDir>/assets/manifest.yaml`, else `source-mismatch`. `htmlPath` is an explicit external file (regular, not a symlink, `.html` / `.htm` / `.shtml`, at most `engines.office.max-input-bytes`, outside `outDir`) that is copied, never moved. It resolves to `{fullMdPath, fullHtmlPath|null, metaPath, outlinePath, manifestPath}`.
+
+Image references in `full.md` stay workdir-root-relative (`media/<name>`): the markdown file lives under `conversion/`, but a consumer resolves references against the workdir root.
+
+### Outline Schema
+
+`outlineFromMarkdown(text, {target, source})` emits S0's schema:
+
+```yaml
+target: md
+source: requirements.docx
+outline-source: markdown-headings
+total-pages: 0
+page-model: none
+entries:
+  - {title: One, depth: 1, page: null}
+stats: {entries: 1, max-depth: 1, unresolved-pages: 1}
+```
+
+- `source` is the input basename (`manifest.source.name`), never absolute; `target` is the conversion target.
+- ATX headings only; fenced code is ignored, empty titles are dropped and the first of a duplicate title is kept (case-insensitive, like S0's dedupe).
+- Every entry is page-less: `page: null`, `total-pages: 0` (a number, so S2-style arithmetic is safe), `page-model: none` (distinguishing it from a real zero-page PDF) and `unresolved-pages` equal to the entry count (S0's null-page rule, not an error signal). `max-depth` is 0 for an empty outline; page-less consumers ignore `page`.
+- `outline-source` is one of the closed enum `pdf-outline | ai-reconstruct | markdown-headings`.
+- S2 never runs in this mode: the source adapter marks it done before S3, so `total-pages: 0` is never fed to MinerU.
+
+### Meta Schema
+
+`<workdir>/conversion/meta.yaml` is `{format, target, converter: {engine, version, argvTemplate}, source: {name, sha256}, summary, html: true|false}`. `converter.version` is `provenance.engineVersion`, `source.name` the manifest's source name, `source.sha256` `provenance.sourceSha256`, and `summary` the v1 manifest summary with legacy `skippedAssets` stripped. No timestamp or absolute path enters it, `outline.yaml` or the manifest.
+
+### Asset Role
+
+A canonical manifest asset carries the optional pair `role` (`image | unknown`; the image work items extend the set) and `role-source` (`extension`). `role-source` is required exactly when `role` is present, and the WI4/WI5 converters keep emitting the unchanged v1 shape. `defaultRole(extension)` is the single extension-to-role rule: `image` for representable media, `unknown` otherwise.
+
+### Publish Order And Rollback
+
+Publishing is in-place and ordered: `outline.yaml` -> `<workdir>/conversion/meta.yaml` -> `<workdir>/conversion/full.html` (when supplied) -> atomic manifest replace -> `rename(out.md, <workdir>/conversion/full.md)` as the commit point. The four canonical destinations must be absent first (`destination`), and the original manifest bytes are backed up in memory. A failure before the commit restores the manifest and removes every file already published in reverse order; the staging directory `<outDir>/.canonical-tmp-*` is always removed. A failure is one `ConversionWorkdirError` of `destination`, `source-mismatch`, `html-invalid`, `manifest-invalid`, `rollback` (rollback left residue) or `publish-failed` (rollback completed).
+
 ## Testing
 
 `pnpm -C tools/ingest-pipeline test` — node:test suites covering S0-S6, naming, config merge, providers, the query walker, and the Office conversion layer; PDFs are generated programmatically (`tools/ingest-pipeline/tests/helpers/build-pdf.mjs`). The Office suites (`tools/ingest-pipeline/tests/office-engine.test.mjs`, `office-assets.test.mjs`, `office-convert.test.mjs`, `office-manifest.test.mjs`, `zip-reader.test.mjs`) drive `tools/ingest-pipeline/tests/fixtures/fake-nop-cli.sh` and in-memory archives built by `tools/ingest-pipeline/tests/helpers/build-zip.mjs`, so they need no Java, `nop-cli` or network. The legacy suite `node --test tools/ingest-pipeline/tests/legacy-convert.test.mjs` converts the committed corpus fixtures through the installed JS libraries and needs no network after install.
@@ -162,6 +214,8 @@ Real-stack smoke: `OFFICE_REAL_STACK=1 node --test tools/ingest-pipeline/tests/o
 Multi-format validation corpus: `tools/ingest-pipeline/tests/corpus/office/` holds `corpus.yaml` (pinned source URLs, revisions, formats and licenses) plus `corpus.lock.json` (reviewed size + sha256), covering docx/xlsx/pptx/doc/xls/ppt/odt/ods/odp/rtf/html/md with two downloads per format and one committed fixture per format. Fetch and verify with `node tools/ingest-pipeline/tests/corpus/office/fetch.mjs --fetch` then `--check` (`--report` prints per-format coverage); `downloads/` is gitignored and never committed, and its offline suite runs in the package test glob. Every source carries a license, every committed fixture needs a `NOTICE.md` entry, and a changed upstream file surfaces as `hash-mismatch` rather than silent drift.
 
 Format support matrix: `node tools/ingest-pipeline/tests/corpus/office/matrix.mjs --run` converts the corpus and writes the committed `matrix.md` + `matrix.json`; raw conversion output stays in the gitignored `matrix-out/`. OOXML rows go through `nop-cli` (`NOP_CLI` or `--engine` overrides the command); legacy/ODF/RTF rows go through `convertLegacy` in process, recording the JS library as `engine` and its version. The header lists every engine with its version and each row carries its own `engine` field, so mixed rows are explicit. Every row records the exact argv (null for in-process rows), engine and version, exit code, output statistics, a verdict (`converts` / `loses` / `fails` / `unsupported`), a concrete loss note (a legacy refusal records its closed error code) and the successor work item that owns the gap. `--verify` re-runs the matrix and exits non-zero on any projected drift (exit 2 when the engine cannot be spawned), so a converter change surfaces as a diff instead of silent drift; re-baseline deliberately with `--run` after reviewing the new rows. This matrix is the conversion baseline WI4 (OOXML), WI5 (legacy/ODF) and WI7 (source adapter) inherit, and `tools/ingest-pipeline/src/core/zip-reader.mjs` (node:zlib only, bounded ZIP reader) is the shared reader behind the source inventory (`ooxml-inventory.mjs`) and the Office asset extractor.
+
+Canonical conversion suites: `node --test tools/ingest-pipeline/tests/conversion-workdir.test.mjs` proves the materializer contract (canonical layout, HTML pass-through, role extension, destination refusal, rollback when a rename fails, manifest restore at the commit point, byte-identical repeated runs). `node --test tools/ingest-pipeline/tests/conversion-corpus.test.mjs` is the determinism command for the canonical output contract: it pins one row per committed corpus fixture (12 rows: 3 OOXML rows gated by `OFFICE_REAL_STACK=1`, 7 legacy/ODF/RTF rows converted, html/md refused as `unsupported-format`), converts every converted row twice, materializes both and asserts byte-identical `<workdir>/conversion/full.md`, `outline.yaml`, `<workdir>/assets/manifest.yaml` and `<workdir>/conversion/meta.yaml`, plus content assertions (root-relative refs, outline equal to the headings, asset bytes/sha256/origin against the source media, meta provenance); a deliberately corrupted artifact must fail a content assertion. The default run never invokes `nop-cli`, Java or the network.
 
 ## MinerU Provisioning
 
