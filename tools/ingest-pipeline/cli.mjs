@@ -20,6 +20,9 @@ import {
   STAGES, initialState, readState, writeState, nextPendingStage, shortStage,
 } from './src/core/state.mjs';
 import { STAGE_TABLE } from './src/core/stages/index.mjs';
+import {
+  SourceAdapterError, prepareSource, resolveSourceFormat, sourceStem,
+} from './src/core/source-adapter.mjs';
 
 const TOOL = 'analyzed-pipeline';
 
@@ -46,34 +49,42 @@ function parseArgs(argv) {
 }
 
 function usage() {
-  console.log(`analyzed-pipeline — single PDF in, analyzed workdir out (S0-S6)
+  console.log(`analyzed-pipeline — one source document in, analyzed workdir out (S0-S6)
 
 Usage:
-  node cli.mjs --input <pdf> --output <dir> [options]
+  node cli.mjs --input <source> --output <dir> [options]
 
 Options:
   --config <yaml>        user config deep-merged over config.default.yaml
-  --input <pdf>          source PDF (required)
-  --output <dir>         output root; the workdir is <dir>/<pdf-stem>/ (required)
+  --input <source>       source document (required): pdf, docx, pptx, xlsx,
+                         doc, xls, ppt, odt, ods, odp, rtf or md (html is refused);
+                         an extension-less or unknown-extension path is sniffed for %PDF-
+  --output <dir>         output root; the workdir is <dir>/<source-stem>/ (required)
   --resume               continue from state.yaml (skip done stages)
   --until S<N>           stop after the given stage (e.g. --until S3)
   --strict-prefix        fail on any prefix-cache violation (overrides config)
   --orchestrator <impl>  langgraph | sequential (overrides config)
-  --target <t>           record this target id in state/records (default: pdf stem)
+  --target <t>           record this target id in state/records (default: source stem)
   --help                 this text
 
-Exit codes: 0 complete / until reached · 2 halt (agent arbitration) · 3 stage failed`);
+Non-PDF sources are capped at S2 until WI8 (no MinerU call; S1 is skipped).
+
+Exit codes: 0 complete / until reached · 2 halt (agent arbitration) · 3 stage or source failed`);
 }
 
 async function main() {
   const args = parseArgs(process.argv.slice(2));
   if (args.help) return usage();
   if (!args.input || !args.output) {
-    return die('--input <pdf> and --output <dir> are required (see --help)');
+    return die('--input <source> and --output <dir> are required (see --help)');
   }
   const input = path.resolve(String(args.input));
   const outRoot = path.resolve(String(args.output));
-  const stem = path.basename(input).replace(/\.pdf$/i, '');
+  const sourceFormat = await resolveSourceFormat(input);
+  if (sourceFormat === null) {
+    return die(`unsupported source format: ${path.basename(input)} (see --help)`, 3);
+  }
+  const stem = sourceStem(input);
   const outDir = path.join(outRoot, stem);
   const target = args.target ? String(args.target) : stem;
 
@@ -132,8 +143,17 @@ async function main() {
     await writeState(outDir, state);
   }
 
-  const until = args.until ? shortStage(String(args.until)) : (config.run?.until ? shortStage(String(config.run.until)) : null);
+  let until = args.until ? shortStage(String(args.until)) : (config.run?.until ? shortStage(String(config.run.until)) : null);
   if (args.until && !until) return die(`unknown --until stage ${args.until}`);
+
+  // Source dispatch: a PDF is a no-op here (the S0-S2 path runs unchanged); every
+  // other format is converted first and pinned up to S2 until WI8 makes S3 page-less.
+  const source = await prepareSource(ctx);
+  if (!source.pdf && (!until || STAGES.indexOf(until) > STAGES.indexOf('S2-convert'))) {
+    until = 'S2-convert';
+    log('non-PDF source: capping at S2 until WI8');
+  }
+
   const implName = args.orchestrator ? String(args.orchestrator) : (config.orchestrator?.impl || 'langgraph');
   let orchestrator;
   if (implName === 'langgraph') {
@@ -144,6 +164,7 @@ async function main() {
     return die(`unknown orchestrator impl "${implName}" (langgraph | sequential)`);
   }
 
+  state = (await readState(outDir)) || state;
   const startedAt = Date.now();
   let prevSnapshot = JSON.stringify(state.stages);
   for (let iter = 0; iter < 20; iter++) {
@@ -281,7 +302,13 @@ const isMain = (() => {
 })();
 
 if (isMain) {
-  main().catch((e) => die(e?.stack || e?.message || String(e)));
+  main().catch((e) => {
+    if (e instanceof SourceAdapterError) {
+      process.stderr.write(`[FATAL ${TOOL}] source ${e.code}: ${e.message}${e.detail !== undefined ? ` (${JSON.stringify(e.detail)})` : ''}\n`);
+      process.exit(3);
+    }
+    die(e?.stack || e?.message || String(e));
+  });
 }
 
 export { main };

@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import {
   STAGES, checkOrder, initialState, readState, writeState,
-  markRunning, markDone, markFailed, resetDownstream, nextPendingStage, shortStage, StateError,
+  markRunning, markDone, markFailed, markSkipped, resetDownstream, nextPendingStage, shortStage, StateError,
 } from '../src/core/state.mjs';
 
 test('checkOrder: done stage after pending/running/failed is illegal', () => {
@@ -72,4 +72,23 @@ test('shortStage maps S3/S5 forms to enum names', () => {
   assert.equal(shortStage('S5'), 'S5-fidelity-review');
   assert.equal(shortStage('S3-split'), 'S3-split');
   assert.equal(shortStage('S9'), null);
+});
+
+test('source-format and the non-PDF stage plan survive the persistence round-trip', async () => {
+  const dir = await mkdtemp(path.join(tmpdir(), 'ap-state-'));
+  const st = initialState({ target: 't', source: 's' });
+  markDone(st, 'S0-structure-source');
+  markSkipped(st, 'S1-classify', 'non-PDF source: structure comes from converted headings');
+  markDone(st, 'S2-convert');
+  st['source-format'] = 'docx';
+  await writeState(dir, st);
+
+  const loaded = await readState(dir);
+  assert.equal(loaded['source-format'], 'docx', 'source-format is an ordinary top-level field');
+  assert.equal(loaded.stages['S0-structure-source'].status, 'done');
+  assert.equal(loaded.stages['S1-classify'].status, 'skipped');
+  assert.equal(loaded.stages['S1-classify'].reason, 'non-PDF source: structure comes from converted headings');
+  assert.equal(loaded.stages['S2-convert'].status, 'done');
+  assert.equal(loaded.stages['S3-split'].status, 'pending');
+  assert.deepEqual(checkOrder(loaded.stages), []);
 });
