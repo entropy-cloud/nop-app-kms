@@ -84,8 +84,11 @@ function transitionEntries(transitions) {
 /**
  * normalizeModel(input) — input: loadXdsl 结果（{data}）或裸 data。
  * 返回封闭键模型：
- *   { stateValueType, ignoreUnknownTransition, states[], byId, stateValueIndex, edges[],
+ *   { stateValueType, ignoreUnknownTransition, meta, states[], byId, stateValueIndex, edges[],
  *     findings[], unsupported[], stats }
+ * meta: { root: <根级 meta 值或 null>, byState: {<fullStateId>: <状态级 meta 值>} } —— 只搬运
+ *       xdsl-loader 已解析的 xjson-map，不解释内容；byState 只含带 meta 的状态。
+ *       消费方用 rootMeta() / stateMeta() 空安全访问。
  * findings 封闭码：duplicate-state-value | state-value-convert-error | unknown-stateValueType
  *                | composite-transition-invisible
  * unsupported 封闭码：always-semantics-unconfirmed（§4 事实 9：不参与判定、不 PASS）
@@ -99,6 +102,7 @@ export function normalizeModel(input) {
   const states = [];
   const byId = new Map();          // fullStateId → state
   const stateValueIndex = new Map();
+  const byStateMeta = {};
 
   const stateValueType = data.stateValueType;
   if (stateValueType != null && !STATE_VALUE_TYPES.includes(String(stateValueType).toUpperCase())) {
@@ -147,6 +151,10 @@ export function normalizeModel(input) {
       };
       states.push(state);
       byId.set(fullStateId, state);
+      if (raw.meta !== undefined) {
+        // defineProperty keeps keys like "__proto__" as ordinary own entries
+        Object.defineProperty(byStateMeta, fullStateId, { value: raw.meta, enumerable: true, configurable: true, writable: true });
+      }
       addStateValue(state);
       if (state.isComposite) {
         walk(childEntries, fullStateId, fullStateId);
@@ -225,6 +233,7 @@ export function normalizeModel(input) {
   return {
     stateValueType: stateValueType == null ? null : String(stateValueType).toUpperCase(),
     ignoreUnknownTransition: data.ignoreUnknownTransition === true,
+    meta: { root: data.meta !== undefined ? data.meta : null, byState: byStateMeta },
     states,
     byId,
     stateValueIndex,
@@ -239,6 +248,22 @@ export function normalizeModel(input) {
       edges: edges.length,
     },
   };
+}
+
+/** Root-level meta value (null when the model declares none or carries no meta carrier). */
+export function rootMeta(model) {
+  const value = model?.meta?.root;
+  return value === undefined ? null : value;
+}
+
+/** State-level meta value by fullStateId (null when absent; never reads `state.meta`). */
+export function stateMeta(model, fullStateId) {
+  const byState = model?.meta?.byState;
+  if (!byState || typeof byState !== 'object') return null;
+  const key = String(fullStateId);
+  if (!Object.prototype.hasOwnProperty.call(byState, key)) return null;
+  const value = byState[key];
+  return value === undefined ? null : value;
 }
 
 // ---------------- step ----------------

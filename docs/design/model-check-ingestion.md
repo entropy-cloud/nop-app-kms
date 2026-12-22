@@ -16,7 +16,7 @@ Three input formats are in scope:
    ingested model packages (committed copy: `docs/reports/model-knowledge-ingestion/consistency-report.json`; data-plane original analyzed/erp-model/consistency-report.json, produced by
    `tools/check-model-consistency.mjs`): `{check, severity(error|warn|info), code, message,
    backlinks:[{file, entity, field, surface?, layer?}]}` per finding, inside a keyed
-   `findings` container (`{MC-01: [...], ..., MC-05: [...]}`).
+   `findings` container (`{MC-01: [...], ..., MC-09: [...]}`).
 3. **knowledge-report-v1 entries** — the four-channel envelope of
    `docs/design/knowledge-surface-epistemics.md` §4 (`checks`/`facts`/`signals`/
    `judgments` with their `epistemic` class), ingested as `derived-knowledge` objects
@@ -57,7 +57,7 @@ MC findings JSON (committed copy `docs/reports/model-knowledge-ingestion/consist
 (`tool`, `ingestsWith`, `generatedAt`, `modelPackage`, `ormPackage`, `checksRequested`,
 `coverage`, `checkCounts`) is report-level and ignored for object identity; the `findings`
 container is the unit of ingestion. It is a JSON **object keyed by check id**
-(`MC-01`..`MC-08`), not a flat list — each value is that check's finding rows. A flat
+(`MC-01`..`MC-09`), not a flat list — each value is that check's finding rows. A flat
 `findings` list with the same row shape is accepted as a compatible extension.
 
 ## Object mapping

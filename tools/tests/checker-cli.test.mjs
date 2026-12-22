@@ -24,7 +24,9 @@ const FSM_CHECK = path.join(REPO, 'tools', 'fsm-check.mjs');
 
 // 最小测试语料：xdef + 一个含非白名单方法的模型 + 一个绿模型
 const XDEF = `<state-machine initial="!name" stateValueType="!std-data-type">
+  <meta>xjson-map</meta>
   <state id="!name" xdef:unique-attr="id" final="boolean=false">
+    <meta>xjson-map</meta>
     <transition id="!name" xdef:unique-attr="id" event="!" target="!" when="xpl-predicate" invoke="xpl"/>
   </state>
 </state-machine>`;
@@ -81,9 +83,12 @@ function runFsmCheck(cwd, args, tool = FSM_CHECK) {
 // 顶层收边旧实现漏收 B1 的迁移 → P2 假 FAIL（B 无出边）+ B1/B2 不可达假象。
 // 递归 xdef：state 内允许嵌套 state（与 erp 单体 XDEF 同构的最小子集）。
 const NESTED_XDEF = `<state-machine initial="!name" stateValueType="!std-data-type">
+  <meta>xjson-map</meta>
   <state id="!name" xdef:unique-attr="id" initial="string" final="boolean=false">
+    <meta>xjson-map</meta>
     <transition id="!name" xdef:unique-attr="id" event="!" target="!" when="xpl-predicate"/>
     <state id="!name" xdef:unique-attr="id" initial="string" final="boolean=false">
+      <meta>xjson-map</meta>
       <transition id="!name" xdef:unique-attr="id" event="!" target="!" when="xpl-predicate"/>
     </state>
   </state>
@@ -295,6 +300,128 @@ test('投影失败：同一模型重复传入 → stderr 投影失败 + exit 2�
     assert.equal(r.status, 2, `实际退出码 ${r.status}\n${r.stderr}`);
     assert.ok(r.stderr.includes('[fsm-check] knowledge-report 投影失败:'), r.stderr);
     assert.ok(r.stdout.includes('总计失败项'), '投影失败前已渲染的文本必须保留');
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+// ---- meta.invariants（I1–I3）----
+
+const invariantModel = (metaJson) => `<?xml version="1.0"?>
+<state-machine initial="A" stateValueType="java.lang.String">
+  <meta>${metaJson}</meta>
+  <state id="A">
+    <transition id="go" event="go" target="B" when="1 == 1"/>
+  </state>
+  <state id="B" final="true"/>
+</state-machine>`;
+
+function writeModel(dir, name, xml) {
+  writeFileSync(path.join(dir, name), xml);
+}
+
+test('meta.invariants：合法声明不产生 I 组、退出码 0', () => {
+  const dir = makeCorpus(mkdtempSync(path.join(tmpdir(), 'checker-inv-ok-')));
+  try {
+    writeModel(dir, 'inv-ok.fsm.xml', invariantModel('{"invariants":[{"id":"r1","assert":"ctx.flag"}]}'));
+    const r = runFsmCheck(dir, ['state-machine.xdef', 'inv-ok.fsm.xml']);
+    assert.equal(r.status, 0, r.stdout + r.stderr);
+    assert.ok(!/FAIL {2}I\d/.test(r.stdout), r.stdout);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('meta.invariants：shape 错误投影为 I1 exact FAIL → 退出码 1', () => {
+  const dir = makeCorpus(mkdtempSync(path.join(tmpdir(), 'checker-inv-i1-')));
+  try {
+    writeModel(dir, 'inv-shape.fsm.xml', invariantModel('{"invariants":[{"id":"bad"}]}'));
+    writeModel(dir, 'inv-nonarray.fsm.xml', invariantModel('{"invariants":{}}'));
+    const r = runFsmCheck(dir, ['state-machine.xdef', 'inv-shape.fsm.xml']);
+    assert.equal(r.status, 1, r.stdout + r.stderr);
+    assert.ok(r.stdout.includes('FAIL  I1'), r.stdout);
+    assert.ok(r.stdout.includes('门禁阻塞项: 1'), r.stdout);
+    const r2 = runFsmCheck(dir, ['state-machine.xdef', 'inv-nonarray.fsm.xml']);
+    assert.equal(r2.status, 1, r2.stdout + r2.stderr);
+    assert.ok(r2.stdout.includes('FAIL  I1'), r2.stdout);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('meta.invariants：未知字段投影为 I1 exact FAIL → 退出码 1', () => {
+  const dir = makeCorpus(mkdtempSync(path.join(tmpdir(), 'checker-inv-unknown-')));
+  try {
+    writeModel(dir, 'inv-extra.fsm.xml', invariantModel('{"invariants":[{"id":"r1","assert":"ctx.flag","extra":1}]}'));
+    const r = runFsmCheck(dir, ['state-machine.xdef', 'inv-extra.fsm.xml']);
+    assert.equal(r.status, 1, r.stdout + r.stderr);
+    assert.ok(r.stdout.includes('FAIL  I1'), r.stdout);
+    assert.ok(r.stdout.includes('门禁阻塞项: 1'), r.stdout);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('meta.invariants：坏表达式投影为 I2 exact FAIL → 退出码 1', () => {
+  const dir = makeCorpus(mkdtempSync(path.join(tmpdir(), 'checker-inv-i2-')));
+  try {
+    writeModel(dir, 'inv-parse.fsm.xml', invariantModel('{"invariants":[{"id":"bad","assert":"x >"}]}'));
+    const r = runFsmCheck(dir, ['state-machine.xdef', 'inv-parse.fsm.xml']);
+    assert.equal(r.status, 1, r.stdout + r.stderr);
+    assert.ok(r.stdout.includes('FAIL  I2'), r.stdout);
+    assert.ok(r.stdout.includes('门禁阻塞项: 1'), r.stdout);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('meta.invariants：未知标识符投影为 I3 under FAIL → 文本 FAIL 但不阻塞（退出码 0）', () => {
+  const dir = makeCorpus(mkdtempSync(path.join(tmpdir(), 'checker-inv-i3-')));
+  try {
+    writeModel(dir, 'inv-ident.fsm.xml', invariantModel('{"invariants":[{"id":"bad","assert":"ghostVar > 0"}]}'));
+    const r = runFsmCheck(dir, ['state-machine.xdef', 'inv-ident.fsm.xml']);
+    assert.equal(r.status, 0, r.stdout + r.stderr);
+    assert.ok(r.stdout.includes('FAIL  I3'), r.stdout);
+    assert.ok(r.stdout.includes('ghostVar'), r.stdout);
+    assert.ok(r.stdout.includes('门禁阻塞项: 0'), r.stdout);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('meta.invariants：坏 JSON 回退为原串 → I1（不是静默丢弃）', () => {
+  const dir = makeCorpus(mkdtempSync(path.join(tmpdir(), 'checker-inv-json-')));
+  try {
+    writeModel(dir, 'inv-json.fsm.xml', invariantModel('{oops}'));
+    const r = runFsmCheck(dir, ['state-machine.xdef', 'inv-json.fsm.xml']);
+    assert.equal(r.status, 1, r.stdout + r.stderr);
+    assert.ok(r.stdout.includes('FAIL  I1'), r.stdout);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('meta.invariants：嵌套状态声明用 fullStateId 作为 scope', () => {
+  const dir = mkdtempSync(path.join(tmpdir(), 'checker-inv-nested-'));
+  try {
+    writeFileSync(path.join(dir, 'state-machine.xdef'), NESTED_XDEF);
+    writeFileSync(path.join(dir, 'nested-inv.fsm.xml'), `<?xml version="1.0"?>
+<state-machine initial="A" stateValueType="java.lang.String">
+  <state id="A">
+    <transition id="open" event="open" target="B"/>
+  </state>
+  <state id="B" initial="B1">
+    <state id="B1">
+      <meta>{"invariants":[{"id":"n1","assert":"ghostNested > 0"}]}</meta>
+      <transition id="go" event="go" target="B2"/>
+    </state>
+    <state id="B2" final="true"/>
+  </state>
+</state-machine>`);
+    const r = runFsmCheck(dir, ['state-machine.xdef', 'nested-inv.fsm.xml']);
+    assert.equal(r.status, 0, r.stdout + r.stderr);
+    assert.ok(r.stdout.includes('FAIL  I3'), r.stdout);
+    assert.ok(r.stdout.includes('state:B/B1'), r.stdout);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

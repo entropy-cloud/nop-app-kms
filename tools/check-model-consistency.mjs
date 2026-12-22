@@ -3,7 +3,8 @@
  * check-model-consistency.mjs — MC-NN cross-consistency analyzer family over
  * analyzed/erp-model (M-K3) + analyzed/erp-orm (M-K1) knowledge packages (M-K4),
  * extended in 1.2.0 with the erp cross-model contexts: FSM state machines,
- * dictionary config, the Maven module graph and BOM seed data.
+ * dictionary config, the Maven module graph and BOM seed data; extended in 1.3.0
+ * with the voucher-template seed context and MC-09 static debit/credit balancing.
  *
  * Pluggable framework: each analyzer is a registry entry
  *   { id, sourcePair, contexts, mappingRule, severityPolicy, run(contexts, rule) -> { findings, coverage } }
@@ -31,6 +32,8 @@
  *   MC-06 FSM stateProp/stateValue domain vs ORM field dict option domain
  *   MC-07 module dependency DAG: Maven pom deps + IErp*Biz cross-module refs -> topo order + cycles
  *   MC-08 BOM cycle: static DFS over BOM seed data -> full cycle paths
+ *   MC-09 voucher template static balance: seed head/line rows -> per-template
+ *         balanced | unproven | vacuous | invalid verdict (direction from erp-fin/dc-direction)
  *
  * CLI:
  *   node tools/check-model-consistency.mjs [--model <dir>] [--orm <dir>] [--checks MC-01,MC-03]
@@ -39,7 +42,8 @@
  *                                          [--list-checks] [--self-test]
  * Path precedence: explicit flag > ERP_DIR environment (fsm/erp defaults) > built-in default.
  * Exit codes: 0 when the tool ran (findings are data); 1 on tooling errors (missing package,
- * parse/validation error, explicitly flagged context path that does not exist).
+ * parse/validation error, explicitly flagged context path that does not exist, unknown
+ * --checks id).
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -49,7 +53,7 @@ import { parseXmlLoose } from './xml-loose.mjs';
 import { walkFiles } from './fsm-lib/census.mjs';
 import { convertStateValue } from './fsm-lib/semantics.mjs';
 
-export const TOOL = { name: 'check-model-consistency', version: '1.2.0' };
+export const TOOL = { name: 'check-model-consistency', version: '1.3.0' };
 export const DEFAULT_MODEL = 'analyzed/erp-model';
 export const DEFAULT_ORM = 'analyzed/erp-orm';
 export const DEFAULT_CONFIG = 'analyzed/erp-config';
@@ -285,11 +289,52 @@ function loadBomGraph(root, rels) {
 }
 
 /**
+ * Voucher template seed CSVs, found by basename under any `_init-data` directory
+ * (target/_dump are already excluded by the caller's walk). Columns are read by
+ * header name. Both files are required for a usable seed: when either is missing
+ * the context is `seedPresent:false` with zero templates and MC-09 reports it.
+ */
+function loadVoucherTemplates(root, files) {
+  const initData = (name) => files.find((f) => path.basename(f) === name && path.basename(path.dirname(f)) === '_init-data') ?? null;
+  const templateFile = initData('erp_fin_voucher_template.csv');
+  const lineFile = initData('erp_fin_voucher_template_line.csv');
+  if (!templateFile || !lineFile) {
+    return { seedPresent: false, templateFile, lineFile, templates: [], lines: [] };
+  }
+  const head = parseCsv(readText(path.join(root, templateFile)));
+  const body = parseCsv(readText(path.join(root, lineFile)));
+  const templates = head.rows.map((r, i) => ({
+    id: r.ID,
+    code: r.CODE,
+    name: r.NAME,
+    businessType: r.BUSINESS_TYPE,
+    isActive: r.IS_ACTIVE,
+    file: templateFile,
+    line: i + 2, // 1-based source line including the header row
+  }));
+  const lines = body.rows.map((r, i) => ({
+    id: r.ID,
+    templateId: r.TEMPLATE_ID,
+    lineNo: r.LINE_NO,
+    subjectCode: r.SUBJECT_CODE,
+    dcDirection: r.DC_DIRECTION,
+    accountKey: r.ACCOUNT_KEY,
+    amountKey: r.AMOUNT_KEY,
+    memo: r.MEMO_TEMPLATE,
+    file: lineFile,
+    line: i + 2,
+  }));
+  return { seedPresent: true, templateFile, lineFile, templates, lines };
+}
+
+/**
  * loadErpContext(root) -> read-only inventory of the erp checkout:
- *   { root, pomFiles, pomByDir, bizRefs, interfaces, bomGraph }
+ *   { root, pomFiles, pomByDir, bizRefs, interfaces, bomGraph, voucherTemplates }
  * pomFiles: { file, artifactId, groupId, parentArtifactId, modules: [dir], dependencies: [{ groupId, artifactId, scope }] }
  * bizRefs:  { file, fromModule, interfaceName, toModule } for every `import app.erp.<domain>.biz.IErp*Biz;` line
  * bomGraph: BOM header (ID -> PRODUCT_ID), BOM line (BOM_ID -> MATERIAL_ID + LINE_NO) and material seed ids
+ * voucherTemplates: { seedPresent, templateFile, lineFile, templates[], lines[] } from the
+ *   `_init-data` voucher template seed CSVs (columns read by name; file/line provenance kept)
  */
 export function loadErpContext(root) {
   const files = walkFiles(root, ['target', '_dump', '_tmp', '.git', 'node_modules']).sort();
@@ -344,7 +389,8 @@ export function loadErpContext(root) {
     line: initData('erp_mfg_bom_line.csv'),
     material: initData('erp_md_material.csv'),
   });
-  return { root, pomFiles, pomByDir, bizRefs, interfaces, bomGraph };
+  const voucherTemplates = loadVoucherTemplates(root, files);
+  return { root, pomFiles, pomByDir, bizRefs, interfaces, bomGraph, voucherTemplates };
 }
 
 /* ------------------------------------------------------------------ *
@@ -920,6 +966,151 @@ function mc08BomCycles({ erp }) {
   return { findings, coverage };
 }
 
+/* ---- MC-09: voucher template static debit/credit balance ---- */
+
+/**
+ * mc09VoucherBalance({ erp, config }) — per voucher-template head verdict.
+ *
+ * Pinned verdict precedence: invalid > vacuous > unproven > balanced.
+ * - token = AMOUNT_KEY trim+upper; side = DC_DIRECTION trim+upper.
+ * - side outside the erp-fin/dc-direction option set -> invalid line
+ *   (the dictionary is the only direction authority; DEBIT/CREDIT are never hard-coded
+ *   as the option set).
+ * - dict-known side that is not DEBIT/CREDIT -> unknown-side warn, excluded from the
+ *   multisets (not invalid).
+ * - empty AMOUNT_KEY or SUBJECT_CODE -> invalid line.
+ * - TEMPLATE_ID with no head -> orphan line, participates in no head verdict.
+ * - invalid lines never enter a multiset; a head with any invalid line is `invalid`.
+ * - 0 lines -> `vacuous`; one-sided or both-empty multisets -> `unproven`; equal
+ *   multisets -> `balanced` (an empty multiset pair is never balanced).
+ * Backlinks are `{surface:'voucher-template'|'voucher-template-line', id}` and never
+ * carry an `entity` field, so these findings stay out of mcAggregateByEntity.
+ */
+function mc09VoucherBalance({ erp, config }) {
+  const findings = [];
+  const seed = erp.voucherTemplates ?? { seedPresent: false, templates: [], lines: [] };
+  const coverage = {
+    seedPresent: seed.seedPresent === true,
+    templates: 0, lines: 0, balanced: 0, unproven: 0, vacuous: 0, invalid: 0, unknownSide: 0,
+  };
+  if (!seed.seedPresent) {
+    findings.push({
+      check: 'MC-09',
+      code: 'voucher-template-seed-missing',
+      message: 'voucher template seed CSV(s) missing under _init-data; no template can be judged',
+      backlinks: [],
+    });
+    return { findings, coverage };
+  }
+  const headLink = (id) => [{ surface: 'voucher-template', id: String(id) }];
+  const lineLink = (id) => [{ surface: 'voucher-template-line', id: String(id) }];
+  const directionOptions = new Set(
+    (config?.dictionaries?.['erp-fin/dc-direction']?.options ?? [])
+      .map((o) => String(o.value ?? '').trim().toUpperCase())
+      .filter(Boolean),
+  );
+  const heads = new Map(seed.templates.map((t) => [String(t.id), t]));
+  coverage.lines = seed.lines.length;
+
+  for (const l of seed.lines) {
+    if (!heads.has(String(l.templateId))) {
+      findings.push({
+        check: 'MC-09',
+        code: 'voucher-template-line-orphan',
+        message: `line ${l.id}: TEMPLATE_ID ${l.templateId} has no voucher template head`,
+        backlinks: lineLink(l.id),
+      });
+    }
+  }
+
+  for (const t of seed.templates) {
+    coverage.templates++;
+    const rows = seed.lines.filter((l) => String(l.templateId) === String(t.id));
+    const debit = [];
+    const credit = [];
+    let hasInvalid = false;
+    for (const l of rows) {
+      const side = String(l.dcDirection ?? '').trim().toUpperCase();
+      const token = String(l.amountKey ?? '').trim().toUpperCase();
+      let rowInvalid = false;
+      if (!directionOptions.has(side)) {
+        rowInvalid = true;
+        findings.push({
+          check: 'MC-09',
+          code: 'voucher-template-invalid-direction',
+          message: `template ${t.id} line ${l.id}: DC_DIRECTION "${l.dcDirection ?? ''}" is not an option of erp-fin/dc-direction`,
+          backlinks: lineLink(l.id),
+        });
+      } else if (side !== 'DEBIT' && side !== 'CREDIT') {
+        coverage.unknownSide++;
+        findings.push({
+          check: 'MC-09',
+          code: 'voucher-template-unknown-side',
+          message: `template ${t.id} line ${l.id}: DC_DIRECTION "${side}" is dict-known but not DEBIT/CREDIT; excluded from the balance multisets`,
+          backlinks: lineLink(l.id),
+        });
+      }
+      if (!token || !String(l.subjectCode ?? '').trim()) {
+        rowInvalid = true;
+        findings.push({
+          check: 'MC-09',
+          code: 'voucher-template-invalid-line',
+          message: `template ${t.id} line ${l.id}: ${!token ? 'AMOUNT_KEY is empty' : ''}${!token && !String(l.subjectCode ?? '').trim() ? ' and ' : ''}${!String(l.subjectCode ?? '').trim() ? 'SUBJECT_CODE is empty' : ''}`,
+          backlinks: lineLink(l.id),
+        });
+      }
+      if (rowInvalid) {
+        hasInvalid = true;
+        continue;
+      }
+      if (side === 'DEBIT') debit.push(token);
+      else if (side === 'CREDIT') credit.push(token);
+    }
+    debit.sort();
+    credit.sort();
+    const multisetEqual = debit.length === credit.length && debit.every((v, i) => v === credit[i]);
+    const sides = `debit=[${debit.join(', ')}] credit=[${credit.join(', ')}]`;
+    if (hasInvalid) {
+      coverage.invalid++;
+    } else if (rows.length === 0) {
+      coverage.vacuous++;
+      findings.push({
+        check: 'MC-09',
+        code: 'voucher-template-vacuous',
+        message: `template ${t.id} (${t.code ?? '?'}): no voucher template lines; balance is not provable from an empty line set`,
+        backlinks: headLink(t.id),
+      });
+    } else if (debit.length === 0 && credit.length === 0) {
+      coverage.unproven++;
+      findings.push({
+        check: 'MC-09',
+        code: 'voucher-template-balance-unproven',
+        message: `template ${t.id} (${t.code ?? '?'}): no usable DEBIT/CREDIT lines`,
+        backlinks: headLink(t.id),
+      });
+    } else if (debit.length === 0 || credit.length === 0) {
+      coverage.unproven++;
+      findings.push({
+        check: 'MC-09',
+        code: 'voucher-template-balance-unproven',
+        message: `template ${t.id} (${t.code ?? '?'}): one-sided amount tokens ${sides}`,
+        backlinks: headLink(t.id),
+      });
+    } else if (multisetEqual) {
+      coverage.balanced++;
+    } else {
+      coverage.unproven++;
+      findings.push({
+        check: 'MC-09',
+        code: 'voucher-template-balance-unproven',
+        message: `template ${t.id} (${t.code ?? '?'}): amount token multisets differ ${sides}`,
+        backlinks: headLink(t.id),
+      });
+    }
+  }
+  return { findings, coverage };
+}
+
 export const REGISTRY = [
   { id: 'MC-01', contexts: ['model', 'orm'], sourcePair: ['erp-view', 'erp-xmeta'], mappingRule: 'field-membership+per-language-label+mandatory (mk5c: custom-view-field info, substring label info, cross-language count-only; label-mismatch info = view label override policy)', severityPolicy: { 'unknown-view-field': 'error', 'custom-view-field': 'info', 'label-mismatch': 'info', 'label-substring-mismatch': 'info', 'mandatory-mismatch': 'warn' }, run: mc01ViewSubsetMeta },
   { id: 'MC-02', contexts: ['model', 'orm'], sourcePair: ['erp-xmeta', 'erp-orm'], mappingRule: 'java-type→stdDataType table (TYPE_MAPPING) + precision/scale equality', severityPolicy: { 'missing-entity': 'error', 'missing-field': 'error', 'unmapped-type': 'warn', 'precision-mismatch': 'warn', 'scale-mismatch': 'warn' }, run: (contexts) => mc02MetaSubsetOrm(contexts, TYPE_MAPPING) },
@@ -929,6 +1120,7 @@ export const REGISTRY = [
   { id: 'MC-06', contexts: ['fsm', 'config', 'orm'], sourcePair: ['erp-fsm', 'erp-orm-dict'], mappingRule: 'fsm stateProp field → orm field dict → dictionary options (stateValue normalized by stateValueType)', severityPolicy: { 'fsm-unknown-entity': 'error', 'fsm-entity-name-unmapped': 'warn', 'fsm-unknown-state-prop': 'error', 'fsm-missing-dict': 'warn', 'fsm-dict-missing': 'info', 'fsm-state-value-not-in-dict': 'warn', 'fsm-composite-state-unsupported': 'info' }, run: mc06FsmStateValues },
   { id: 'MC-07', contexts: ['erp'], sourcePair: ['erp-pom', 'erp-java-api'], mappingRule: 'maven dependency ∪ IErp*Biz module refs → DAG (deterministic topological order + all cycles with edge sources)', severityPolicy: { 'module-dep-cycle': 'error', 'module-pom-missing': 'warn', 'module-unknown': 'warn', 'module-self-edge': 'info' }, run: mc07ModuleDag },
   { id: 'MC-08', contexts: ['erp'], sourcePair: ['erp-mfg-bom-seed', 'erp-mfg-material-seed'], mappingRule: 'BOM header product → BOM line material graph: static DFS full validation', severityPolicy: { 'bom-cycle': 'error', 'bom-line-orphan': 'warn', 'bom-product-missing': 'warn', 'bom-material-seed-missing': 'info', 'bom-duplicate-line': 'info' }, run: mc08BomCycles },
+  { id: 'MC-09', contexts: ['erp', 'config'], sourcePair: ['erp-fin-voucher-template-seed', 'erp-fin-dc-direction-dict'], mappingRule: 'per template: multiset(DEBIT amount tokens) == multiset(CREDIT amount tokens); direction validated against erp-fin/dc-direction', severityPolicy: { 'voucher-template-invalid-direction': 'warn', 'voucher-template-unknown-side': 'warn', 'voucher-template-invalid-line': 'warn', 'voucher-template-line-orphan': 'warn', 'voucher-template-vacuous': 'info', 'voucher-template-balance-unproven': 'warn', 'voucher-template-seed-missing': 'info' }, run: mc09VoucherBalance },
 ];
 
 export function listChecks() {
@@ -1435,6 +1627,54 @@ export function selfTest() {
   const bomOk = runChecks({ erp: loadErpContext(erpBomOk) }, ['MC-08'])['MC-08'];
   assert(bomOk.findings.length === 0 && bomOk.coverage.cycles === 0, `fixed BOM seed: zero findings (got ${JSON.stringify(bomOk.findings)})`);
 
+  // MC-09: voucher template static balance (head verdicts pinned invalid > vacuous > unproven > balanced)
+  const voucherSeed = 'app/src/main/resources/_vfs/_init-data';
+  const erpVoucher = path.join(tmp, 'erp-voucher');
+  writeFileAt(erpVoucher, `${voucherSeed}/erp_fin_voucher_template.csv`, [
+    'ID,CODE,NAME,ACCT_SCHEMA_ID,BUSINESS_TYPE,VOUCHER_TYPE,TEMPLATE_TYPE,IS_ACTIVE,VALID_FROM',
+    '1,T-BAL,平衡模板,1,X,TRANSFER,STANDARD,true,2026-01-01',
+    '2,T-UNB,失衡模板,1,X,TRANSFER,STANDARD,true,2026-01-01',
+    '3,T-VAC,空行模板,1,X,TRANSFER,STANDARD,true,2026-01-01',
+    '4,T-BAD,坏方向模板,1,X,TRANSFER,STANDARD,true,2026-01-01',
+    '5,T-UNK,未知方向模板,1,X,TRANSFER,STANDARD,true,2026-01-01',
+    '6,T-ONE,单边模板,1,X,TRANSFER,STANDARD,true,2026-01-01',
+    '7,T-EMPTY,空金额模板,1,X,TRANSFER,STANDARD,true,2026-01-01',
+  ].join('\n'));
+  writeFileAt(erpVoucher, `${voucherSeed}/erp_fin_voucher_template_line.csv`, [
+    'ID,TEMPLATE_ID,LINE_NO,SUBJECT_CODE,DC_DIRECTION,ACCOUNT_KEY,AMOUNT_KEY,MEMO_TEMPLATE',
+    '1,1,10,6601,DEBIT,A,AMOUNT,借',
+    '2,1,20,2241,CREDIT,B,AMOUNT,贷',
+    '3,2,10,6601,DEBIT,A,AMOUNT,借',
+    '4,2,20,2241,CREDIT,B,TOTAL,贷',
+    '5,4,10,6601,SIDEWAYS,A,AMOUNT,坏方向',
+    '6,5,10,6601,BOTH,A,AMOUNT,第三方向',
+    '7,6,10,6601,DEBIT,A,AMOUNT,单边',
+    '8,7,10,6601,DEBIT,A,,空金额',
+    '9,99,10,6601,DEBIT,A,AMOUNT,孤儿',
+  ].join('\n'));
+  const voucherCfg = {
+    dictionaries: { 'erp-fin/dc-direction': { name: 'erp-fin/dc-direction', options: [{ value: 'DEBIT' }, { value: 'CREDIT' }, { value: 'BOTH' }] } },
+  };
+  const vRes = runChecks({ erp: loadErpContext(erpVoucher), config: voucherCfg }, ['MC-09'])['MC-09'];
+  const vCodes = new Set(vRes.findings.map((f) => f.code));
+  for (const code of ['voucher-template-invalid-direction', 'voucher-template-unknown-side', 'voucher-template-invalid-line', 'voucher-template-line-orphan', 'voucher-template-vacuous', 'voucher-template-balance-unproven']) {
+    assert(vCodes.has(code), `MC-09 fixture emits ${code}`);
+  }
+  assert(!vRes.findings.some((f) => f.backlinks.some((b) => b.surface === 'voucher-template' && b.id === '1')), 'MC-09 balanced template emits no finding');
+  assert(vRes.findings.every((f) => f.backlinks.every((b) => b.entity === undefined && (b.surface === 'voucher-template' || b.surface === 'voucher-template-line'))), 'MC-09 backlinks are template/line surfaces without entity');
+  assert(vRes.findings.some((f) => f.code === 'voucher-template-balance-unproven' && f.message.includes('no usable DEBIT/CREDIT lines')), 'MC-09 both-empty branch names its message');
+  assert(vRes.coverage.seedPresent === true && vRes.coverage.templates === 7 && vRes.coverage.lines === 9, `MC-09 fixture coverage counts (got ${JSON.stringify(vRes.coverage)})`);
+  assert(vRes.coverage.balanced === 1 && vRes.coverage.unproven === 3 && vRes.coverage.vacuous === 1 && vRes.coverage.invalid === 2 && vRes.coverage.unknownSide === 1, `MC-09 verdict coverage (got ${JSON.stringify(vRes.coverage)})`);
+  assert(vRes.findings.filter((f) => f.code === 'voucher-template-balance-unproven').length === 3, 'MC-09 unproven: differing tokens, one-sided and both-empty are all unproven');
+  assert(vRes.findings.filter((f) => f.code === 'voucher-template-vacuous').every((f) => f.severity === 'info'), 'MC-09 vacuous is info');
+  assert(vRes.findings.filter((f) => f.code !== 'voucher-template-vacuous').every((f) => f.severity === 'warn'), 'MC-09 other fixture findings are warn');
+  // missing seed CSV -> info finding, seedPresent false, zero templates (no skip mechanism)
+  const erpNoVoucher = path.join(tmp, 'erp-voucher-noseed');
+  writeFileAt(erpNoVoucher, `${voucherSeed}/erp_fin_voucher_template.csv`, 'ID,CODE\n1,T\n');
+  const noV = runChecks({ erp: loadErpContext(erpNoVoucher), config: voucherCfg }, ['MC-09'])['MC-09'];
+  assert(noV.findings.some((f) => f.code === 'voucher-template-seed-missing' && f.severity === 'info'), 'missing voucher seed → voucher-template-seed-missing info');
+  assert(noV.coverage.seedPresent === false && noV.coverage.templates === 0, 'missing voucher seed → seedPresent false, templates 0');
+
   fs.rmSync(tmp, { recursive: true, force: true });
   return results;
 }
@@ -1529,7 +1769,16 @@ function main(argv) {
     }
     return;
   }
-  const checks = args['--checks'] ? args['--checks'].split(',').map((s) => s.trim()) : undefined;
+  const checks = args['--checks'] ? args['--checks'].split(',').map((s) => s.trim()).filter(Boolean) : undefined;
+  if (checks) {
+    // an unknown id used to be silently ignored; it is a tooling error now
+    const unknown = checks.filter((id) => !REGISTRY.some((r) => r.id === id));
+    if (unknown.length) {
+      console.error(`tooling error: unknown check id(s): ${unknown.join(', ')} (known: ${REGISTRY.map((r) => r.id).join(', ')})`);
+      process.exitCode = 1;
+      return;
+    }
+  }
   const selected = selectChecks(checks);
   const paths = resolvePaths(args);
   let loaded;

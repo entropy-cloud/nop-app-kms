@@ -29,6 +29,7 @@
 | `evaluator.mjs` | XLang 受限子集求值器（第 6 节）；语义表以差分真值表钉死 |
 | `census.mjs` | 普查账本（第 7 节） |
 | `report.mjs` | 判定报告 schema v2（第 8 节）与四态汇总 |
+| `invariants.mjs` | `meta.invariants` 声明模型：shape / unknown-field / parse / unknown-ident 四类检查（I1–I3）；不做断言的模型级语义求值 |
 | 既有入口 | `fsm-check.mjs` / `task-check.mjs` / `wf-check.mjs` 消费上述模块；`graph-proofs.mjs` 只承担 control 层图性质 |
 
 现行口径（WI9 落地）：`evaluator.mjs` 提供 `xlangEq` / `evalExpr` / `evalBool`（§5(2) 语义表逐行通过；§5(2) 整数溢出行按 §6 open 登记以"已知偏差"显式标注）与 `NondomainError`（守卫位置方法调用与不可解析标识符/成员 → nondomain，§6 方向 (a)）；domain-resolver（`resolveDomains`）按 §6 契约仅识别显式 boolean 声明域；extended 判定面（`extendedChecks`，E1 守卫完全 / E2 死迁移 / E3 首匹配遮蔽 / E4 may-reachable(over) / E5 终态吸收含开边）由 `fsm-check --extended` 接线消费，`unprovable` 分型按 §8 映射 NOT-APPLICABLE。`fsm-check` 的 P1–P5 输入图改接 `normalizeModel`（嵌套复合迁移不遗漏；带 `initial` 的复合状态运行时沿 initial 下降不驻留——不入图、其迁移不可见；`onDone`/`onError`/`dead` 不入 control 图，分别属完成/异常通道与复合迁移不可见 finding 面）。
@@ -40,8 +41,11 @@
 现行口径（WI7 落地）：`semantics.mjs` 为行为接口库（不是判定器，不产出 verdict 四态），三个入口与封闭集如下，实现与测试共用：
 
 ```text
-normalizeModel(loadXdslData) → { stateValueType, ignoreUnknownTransition, states[], byId,
+normalizeModel(loadXdslData) → { stateValueType, ignoreUnknownTransition, meta, states[], byId,
     stateValueIndex, edges[], findings[], unsupported[], stats }
+  meta: { root: <根级 meta 值或 null>, byState: {<fullStateId>: <状态级 meta 值>} }：
+    只搬运 xdsl-loader 已解析的 xjson-map，不解释内容；空安全访问器 rootMeta() / stateMeta()
+    （byState 只含带 meta 的状态；状态对象本身没有 meta 字段）
   边模型统一键: { id, from, container, event, when?, target, kind }，
     kind ∈ sibling | onDone | onError | dead（复合迁移 target ∈ 自身子容器 → dead）
   findings 封闭码: duplicate-state-value | state-value-convert-error | unknown-stateValueType
@@ -129,6 +133,7 @@ wf/task 检查器不变式登记（WI14，转移纪律同上）：下表条目�
 - **unprovable 分型映射（§8 同步）**：extended 层的 `unprovable(nondomain:<var>)` 与 `unprovable(domain-too-large)` 在判定报告中输出为 `NOT-APPLICABLE(reason)`（reason = `nondomain:<var>` / `domain-too-large`），不计入 pass，不冒充可判定。
 - **公开声明口径**（对三处旧表述的替代）："control 层五图性质，对图精确；extended 层在变量均为有限域时与显式状态判定一致；其余 unprovable。"不出现无限定的"与 TLC 等价（完备判定）"。
 - **现行落地（WI9，收窄版）**：extended 判定随 `fsm-check --extended` 落地（E1–E5，判定单位 = (叶子状态, 事件等价类) 域积枚举；恒假守卫死迁移与首匹配遮蔽两种 finding 补 control P5"同组全无守卫"判定的漏检面）；显式 `ignoreUnknownTransition` 吞没时 E1 记 `NOT-APPLICABLE(guard-completeness-swallowed)` 不冒充完全、E2 死迁移降级 WARN；变异类判据见 `tools/tests/extended.test.mjs`（§9.2）。
+- **`meta.invariants` 消费面（I1–I3，现行落地）**：`meta` 是 xdef 的 `xjson-map`，保留键 `invariants` 是数组，每条为对象且封闭键 `{id, description, assert}`——`id` 非空且在同一 scope 内唯一，`description` 可选字符串，`assert` 非空字符串；字段名钉死为 `assert`，别名 `expression` 报 `invariant-unknown-field`。scope 为 `root` 或 `state:<fullStateId>`（递归子状态，避免跨父碰撞）。封闭 finding 集恰好四个：`invariant-shape` / `invariant-unknown-field` / `invariant-parse` / `invariant-unknown-ident`（AST identifier ∉ 声明变量 ∪ 内建作用域，与 S2 同口径，状态 id 不是标识符）。`fsm-check` 每模型每 code 有实例时恰好输出一条聚合 legacy check（I1 shape / I2 parse / I3 identifier scope），零实例完全省略（不记 PASS/NA）；`toKnowledgeReport` 把它们投影为 `scope=control`、`epistemic=proved` 的 checks。I1/I2 为 FAIL ∧ exact ∧ safety（携带封闭世界假设），经 `gateDecision` 阻塞；I3 为 FAIL ∧ under，只 advisory。声明统计始终投影为 `invariant-declarations` measured fact（`{declared, perScope}`，零声明也记录）。本面只做声明合法性、AST 解析与作用域检查，不证明断言在所有可达状态成立（模型级语义求值不在本轮封闭集内）。
 - **`ignoreUnknownTransition` 互引确认（WI16）**：吞没语义的权威描述 = entropy state-machine.xdef 根属性注释（true 吞没 / false 抛 `ERR_FSM_STATE_NO_TRANSITION_FOR_EVENT`），与本节 E1/E2 降级分型及第 4 节事实 8 互引一致，两处任一变更必须同步复核另一处（WI16 已双向核对）。
 - **现行验收（WI11 实测口径）**：真实语料清单（erp 4 手写 + `_tmp` 试点 2，erp 白名单 `--methods`）落地于 `tools/tests/corpus-inventory.test.mjs`（fixture 固化 + 漂移即红）：control 层 4 手写全 PASS（sal-approval P3/P4 空态、submit() 走 WARN）；extended 可判定面 = ct-contract 空守卫平凡 PASS，其余逐 var `NOT-APPLICABLE(nondomain:…)`；试点 2 为真实语料缺陷结论（approval-axis S FAIL 未声明 `audit`、creditcard-lifecycle P1/P2/P4 结构 FAIL），非判定器偏差。
 

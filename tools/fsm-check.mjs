@@ -31,6 +31,7 @@ import { parseXmlLoose } from './xml-loose.mjs';
 import { loadXdsl } from './xdsl-loader.mjs';
 import { buildReport, renderReport } from './fsm-lib/report.mjs';
 import { normalizeModel } from './fsm-lib/semantics.mjs';
+import { checkInvariants } from './fsm-lib/invariants.mjs';
 import { extendedChecks } from './fsm-lib/evaluator.mjs';
 import { assertCovered, defineLedger } from './freedom-ledger.mjs';
 import {
@@ -45,6 +46,26 @@ const WHITELIST_METHODS = new Set([
 ]);
 const BOOL_OPS = new Set(['==', '!=', '===', '!==', '<', '>', '<=', '>=', '&&', '||']);
 const ARITH_OPS = new Set(['+', '-', '*', '/', '%']);
+
+// ---- meta.invariants 判定（声明合法性面；权威 fsm-proof-toolchain §6）----
+// 每 model 每 code 有 instance 时恰好一条 aggregate check（id 固定），零 instance 完全省略
+// （report.mjs 头注释的非空性纪律：不记 PASS/NA）。I1/I2 是 exact → gateDecision 阻塞；
+// I3 是 under → 只 advisory（未知标识符可能是命名演进，交人工审计）。
+const INVARIANT_CHECK_BY_CODE = {
+  'invariant-shape': 'I1',
+  'invariant-unknown-field': 'I1',
+  'invariant-parse': 'I2',
+  'invariant-unknown-ident': 'I3',
+};
+const INVARIANT_CHECK_LABEL = {
+  I1: 'invariant shape',
+  I2: 'invariant expression parse',
+  I3: 'invariant identifier scope',
+};
+const INVARIANT_ASSUMPTIONS = [
+  'invariant declaration follows the xdef xjson-map convention',
+  'assert is the pinned assertion field',
+];
 
 // ---- knowledge-report-v1 投影登记（权威：knowledge-surface-epistemics §4、§6；审计 F1）----
 const S_CHECK_ID = 'S 表达式解析+语义（AST 级）';
@@ -191,6 +212,27 @@ export function verifyModel(data, modelName, opts = {}) {
 
   // ---- 建图改接 normalizeModel（WI9）：P1–P5 输入经 §4 归一化，嵌套复合迁移不遗漏 ----
   const model = normalizeModel(data);
+  // ---- meta.invariants 检查（I1–I3）：声明合法性 + AST 解析 + 标识符作用域 ----
+  const invariants = checkInvariants(model, {
+    parseExpression,
+    builtinScope: BUILTIN_SCOPE_VARS, // 本地 const，非 import
+    varNames: data.var,
+  });
+  for (const [code, checkId] of Object.entries(INVARIANT_CHECK_BY_CODE)) {
+    const instances = invariants.findings.filter((f) => f.code === code);
+    if (!instances.length) continue; // 零 instance：省略该 check，不记 PASS/NA
+    const summary = instances.map((f) => `${f.scope}#${f.id ?? '-'}: ${f.message}`).join('; ');
+    // legacy 行保留 assumptions 字段：buildReport 把它折进文本，toKnowledgeReport 把它
+    // 传给 knowledge-report 的 makeCheck（exact 判定必须列出封闭世界假设）。
+    pushCheck({
+      id: checkId,
+      verdict: 'FAIL',
+      approx: checkId === 'I3' ? 'under' : 'exact',
+      polarity: 'safety',
+      message: `${INVARIANT_CHECK_LABEL[checkId]}: ${instances.length} instance(s) — ${summary}`,
+      ...(checkId === 'I3' ? {} : { assumptions: [...INVARIANT_ASSUMPTIONS] }),
+    });
+  }
   const graph = buildControlGraph(model, data.initial);
   // ---- 结构性质（P 组，穷举）——委托通用 graph-proofs 显式四态判定 ----
   const declaredOnlyStates = new Set(Object.entries(states).filter(([, st]) => st?.declaredOnly === true).map(([sid]) => sid));
@@ -233,6 +275,7 @@ export function verifyModel(data, modelName, opts = {}) {
     warns,
     structural,
     checks: reportChecks,
+    invariantStats: { declared: invariants.declared, perScope: invariants.perScope },
     stats: { states: stateIds.size, transitions: graph.edges.length },
   };
 }
@@ -372,6 +415,17 @@ export function toKnowledgeReport({ domain, models } = {}) {
       state: 'present',
       scope: 'control',
     }));
+    // meta.invariants 声明统计：零声明也记录 declared=0（不可判定不伪装成通过）
+    if (m.invariantStats) {
+      facts.push(makeFact({
+        kind: 'invariant-declarations',
+        subject: model,
+        value: { declared: m.invariantStats.declared, perScope: m.invariantStats.perScope },
+        provenance: 'fsm-check:invariants',
+        derivedFrom: [],
+        state: 'present',
+      }));
+    }
     const warns = Array.isArray(m.warns) ? m.warns : [];
     facts.push(makeFact({
       kind: 'warnings',
@@ -537,10 +591,10 @@ if (__is_main) {
       continue;
     }
     const inferredFinal = xml.includes('<!-- final: inferred -->');
-    const { findings, warns, checks, stats } = verifyModel(data, modelFile, { methodWhitelist, inferredFinal, extended });
+    const { findings, warns, checks, stats, invariantStats } = verifyModel(data, modelFile, { methodWhitelist, inferredFinal, extended });
     const report = buildReport({ domain: 'fsm-check', models: [{ model: modelFile, checks }] });
     modelReports.push({ report, warns });
-    v1Models.push({ model: modelFile, checks, warns, stats, findings });
+    v1Models.push({ model: modelFile, checks, warns, stats, findings, invariantStats });
     totalFailed += report.summary.fail;
   }
   // (1) legacy 文本先打印（不含门禁阻塞计数）：投影或账本失败时文本也不丢。

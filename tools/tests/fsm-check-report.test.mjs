@@ -63,7 +63,7 @@ function project(data) {
     v,
     report: toKnowledgeReport({
       domain: 'fsm-check',
-      models: [{ model: MODEL, checks: v.checks, warns: v.warns, stats: v.stats, findings: v.findings }],
+      models: [{ model: MODEL, checks: v.checks, warns: v.warns, stats: v.stats, findings: v.findings, invariantStats: v.invariantStats }],
     }),
   };
 }
@@ -189,6 +189,86 @@ test('装载失败投影为 proved load-failure check（审计 F1.10），不产
   assert.deepEqual(c.assumptions, ['文件内容即证据；xdef 与解析器版本固定']);
   assert.equal(c.message, '解析失败: unexpected token');
   assert.equal(report.facts.length, 0);
+});
+
+// ---------------- meta.invariants（I1–I3） ----------------
+
+function projectInvariants(meta) {
+  const v = verifyModel({ ...normalData(), meta }, MODEL);
+  const report = toKnowledgeReport({
+    domain: 'fsm-check',
+    models: [{ model: MODEL, checks: v.checks, warns: v.warns, stats: v.stats, findings: v.findings, invariantStats: v.invariantStats }],
+  });
+  return { v, report };
+}
+
+test('invariants I1：每 model 每 code 恰好一条 aggregate exact check，投影为 proved control 并阻塞门禁', () => {
+  const { v, report } = projectInvariants({ invariants: [{ id: 'a' }, { id: 'b', assert: '' }] });
+  const legacy = v.checks.filter((c) => c.id === 'I1');
+  assert.equal(legacy.length, 1, 'one aggregate check per code, not one per instance');
+  assert.equal(legacy[0].verdict, 'FAIL');
+  assert.equal(legacy[0].approx, 'exact');
+  assert.equal(legacy[0].polarity, 'safety');
+  assert.deepEqual(legacy[0].assumptions, [
+    'invariant declaration follows the xdef xjson-map convention',
+    'assert is the pinned assertion field',
+  ]);
+  const knowledge = report.checks.filter((c) => c.id === 'I1');
+  assert.equal(knowledge.length, 1);
+  assert.equal(knowledge[0].subject, MODEL);
+  assert.equal(knowledge[0].scope, 'control');
+  assert.equal(knowledge[0].epistemic, 'proved');
+  assert.equal(knowledge[0].approx, 'exact');
+  const decision = gateDecision(report);
+  assert.equal(decision.accepted, false);
+  assert.ok(decision.blocking.some((c) => c.id === 'I1'));
+});
+
+test('invariants I2：parse FAIL 为 exact；零 instance 的 code 完全省略（不记 PASS/NA）', () => {
+  const { v } = projectInvariants({ invariants: [{ id: 'p', assert: 'x >' }] });
+  const i2 = v.checks.find((c) => c.id === 'I2');
+  assert.equal(i2.verdict, 'FAIL');
+  assert.equal(i2.approx, 'exact');
+  assert.ok(!v.checks.some((c) => c.id === 'I1' || c.id === 'I3'), 'only codes with instances produce a check');
+  const clean = verifyModel(normalData(), MODEL);
+  assert.ok(!clean.checks.some((c) => /^I\d/.test(c.id)), 'no declarations -> no I check');
+});
+
+test('invariants I3：under 近似永不阻塞；invariant-declarations fact 记录 declared/perScope', () => {
+  const { v, report } = projectInvariants({ invariants: [{ id: 'u', assert: 'ghost > 0' }] });
+  const i3 = v.checks.find((c) => c.id === 'I3');
+  assert.equal(i3.verdict, 'FAIL');
+  assert.equal(i3.approx, 'under');
+  const fact = report.facts.find((f) => f.kind === 'invariant-declarations');
+  assert.deepEqual(fact.value, { declared: 1, perScope: { root: 1 } });
+  assert.equal(fact.provenance, 'fsm-check:invariants');
+  assert.equal(fact.epistemic, 'measured');
+  const decision = gateDecision(report);
+  assert.equal(decision.accepted, true);
+  assert.ok(!decision.blocking.some((c) => c.id === 'I3'));
+});
+
+test('invariants：零声明仍记录 declared=0；状态级 scope 用 fullStateId 计数', () => {
+  const empty = projectInvariants(undefined);
+  const emptyFact = empty.report.facts.find((f) => f.kind === 'invariant-declarations');
+  assert.deepEqual(emptyFact.value, { declared: 0, perScope: { root: 0 } });
+
+  const data = {
+    ...normalData(),
+    meta: { invariants: [{ id: 'r', assert: 'x > 0' }] },
+    state: {
+      A: { meta: { invariants: [{ id: 's', assert: 'x > 0' }] }, transition: { t1: { id: 't1', event: 'go', target: 'B', when: 'x > 0' } } },
+      B: { final: true },
+    },
+  };
+  const v = verifyModel(data, MODEL);
+  const report = toKnowledgeReport({
+    domain: 'fsm-check',
+    models: [{ model: MODEL, checks: v.checks, warns: v.warns, stats: v.stats, findings: v.findings, invariantStats: v.invariantStats }],
+  });
+  const fact = report.facts.find((f) => f.kind === 'invariant-declarations');
+  assert.deepEqual(fact.value, { declared: 2, perScope: { root: 1, 'state:A': 1 } });
+  assert.deepEqual(v.checks.filter((c) => /^I\d/.test(c.id)), [], 'legal declarations produce no I check');
 });
 
 // ---------------- WI5：自由度账本接入 ----------------

@@ -43,7 +43,7 @@ audit-rounds: 0
 ### C3 — 数学分析支撑（业务逻辑完备性/正确性）
 
 - [x] WI9 跨模型联合校验一：扩展 check-model-consistency 分析器族—— ORM↔FSM：状态机 `stateProp/stateValue` 值域 vs 字典取值域交叉比对； 模块依赖 DAG 无环性（376 个 `IErp*Biz` + Maven 依赖，拓扑排序/环检测）； BOM 循环引用静态 DFS 全量校验（deps: WI3）
-- [ ] WI10 跨模型联合校验二：凭证模板静态借贷平衡恒等式校验（模板行可枚举，逐模板证明 Σ借=Σ贷）+ 状态机 `meta.invariants` 不变量声明的工具链落地（schema 已预留，消费为检查器）（deps: WI3）
+- [x] WI10 跨模型联合校验二：凭证模板静态借贷平衡恒等式校验（模板行可枚举，逐模板证明 Σ借=Σ贷）+ 状态机 `meta.invariants` 不变量声明的工具链落地（schema 已预留，消费为检查器）（deps: WI3）
 
 ### C4 — AI 智能分析闭环
 

@@ -6,7 +6,7 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import {
-  REGISTRY, runChecks, buildContexts, buildReport, TYPE_MAPPING, selfTest, listChecks, unionOrmEntities,
+  REGISTRY, TOOL, runChecks, buildContexts, buildReport, TYPE_MAPPING, selfTest, listChecks, unionOrmEntities,
   loadContexts, resolvePaths, selectChecks, requiredContexts,
   AUDIT_SYSTEM_FIELDS, STATUS_WORKFLOW_FIELDS, isAuditSystemField,
 } from '../check-model-consistency.mjs';
@@ -128,13 +128,20 @@ test('MC-05: list grids are not write surfaces; add-form insertable=false = erro
   assert.ok(codes(res2, 'MC-05').includes('warn:readonly-mandatory-conflict'));
 });
 
-test('registry is pluggable: eight shipped entries, --checks selection filters', () => {
-  assert.deepEqual(REGISTRY.map((r) => r.id), ['MC-01', 'MC-02', 'MC-03', 'MC-04', 'MC-05', 'MC-06', 'MC-07', 'MC-08']);
+test('registry is pluggable: nine shipped entries, --checks selection filters', () => {
+  assert.deepEqual(REGISTRY.map((r) => r.id), ['MC-01', 'MC-02', 'MC-03', 'MC-04', 'MC-05', 'MC-06', 'MC-07', 'MC-08', 'MC-09']);
   assert.ok(REGISTRY.every((r) => Array.isArray(r.sourcePair) && Array.isArray(r.contexts) && r.contexts.length > 0 && typeof r.mappingRule === 'string' && typeof r.run === 'function'));
   const res = runChecks({ model: [makeCtx()], orm: ormStub }, ['MC-04']);
   assert.deepEqual(Object.keys(res), ['MC-04']);
   assert.ok(listChecks().includes('MC-01'));
   assert.ok(listChecks().includes('contexts: fsm,config,orm'), '--list-checks shows each entry contexts');
+  assert.equal(TOOL.version, '1.3.0', 'tool version is the 1.3.0 contract');
+});
+
+test('1.3.0: an unknown --checks id is a tooling error (exit 1, stderr names it)', () => {
+  const r = spawnSync(process.execPath, [CHECKER, '--checks', 'MC-99', '--no-default-report'], { encoding: 'utf8' });
+  assert.equal(r.status, 1, `expected exit 1, got ${r.status}: ${r.stderr}`);
+  assert.match(r.stderr, /unknown check id\(s\): MC-99/);
 });
 
 test('buildReport aggregates per-check counts and coverage', () => {
