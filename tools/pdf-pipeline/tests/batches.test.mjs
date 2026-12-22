@@ -182,3 +182,42 @@ test('manifest totals count only the inputs presented as succeeded', () => {
     bytes: 0,
   });
 });
+
+test('a mixed-format group aggregates like any other batch', () => {
+  const docx = createJobRecord({
+    id: 'job_20261221135500_0badc0de',
+    at: AT,
+    input: {
+      filename: 'a.docx',
+      size: 10,
+      sha256: SHA,
+      format: 'docx',
+      contentType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+      detectedBy: 'content-type+extension',
+    },
+    options: { until: 'S6', profile: 'default', target: 'a', priority: 0 },
+    retentionMs: RETENTION,
+    maxAttempts: 3,
+    batchId: BATCH,
+    batchSize: 2,
+  });
+  const pdf = createJobRecord({
+    id: 'job_20261221135500_0badc0df',
+    at: AT + 1000,
+    input: { filename: 'b.pdf', size: 10, sha256: SHA },
+    options: { until: 'S6', profile: 'default', target: 'b', priority: 0 },
+    retentionMs: RETENTION,
+    maxAttempts: 3,
+    batchId: BATCH,
+    batchSize: 2,
+  });
+  assert.notEqual(docx.input.format, pdf.input.format);
+
+  const aggregate = aggregateBatch([docx, pdf]);
+  assert.equal(aggregate.status, 'queued');
+  assert.equal(aggregate.counts.total, 2);
+  assert.deepEqual(
+    aggregate.jobs.map((job) => job.target),
+    ['a', 'b'],
+  );
+});

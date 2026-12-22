@@ -13,7 +13,7 @@ import { inflateRawSync } from 'node:zlib';
 
 import { loadConfig } from '../src/config.mjs';
 import { createJobRecord } from '../src/job.mjs';
-import { PackagingError, packageJob } from '../src/packager.mjs';
+import { PackagingError, packageJob, normalizeManifest } from '../src/packager.mjs';
 import { JobStore } from '../src/store.mjs';
 import { SERVICE_NAME, VERSION } from '../src/version.mjs';
 
@@ -54,7 +54,7 @@ function readZipEntries(buffer) {
   return entries.sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
 }
 
-async function setup(t, { workdirs = ['manual'] } = {}) {
+async function setup(t, { workdirs = ['manual'], input = {} } = {}) {
   const root = await mkdtemp(path.join(tmpdir(), 'pdf-pipeline-packager-'));
   t.after(() => rm(root, { recursive: true, force: true }));
   const store = await JobStore.open({ dataRoot: root, now: () => AT });
@@ -65,7 +65,7 @@ async function setup(t, { workdirs = ['manual'] } = {}) {
   const record = createJobRecord({
     id: ID,
     at: AT,
-    input: { filename: 'manual.pdf', size: 12, sha256: SHA },
+    input: { filename: 'manual.pdf', size: 12, sha256: SHA, ...input },
     options: { until: 'S6', profile: 'default', target: 'manual', priority: 0 },
     retentionMs: 604800000,
     maxAttempts: 3,
@@ -123,7 +123,15 @@ test('packageJob writes a ZIP whose entries match the manifest hashes', async (t
     schemaVersion: 1,
     jobId: ID,
     target: 'manual',
-    input: { filename: 'manual.pdf', sha256: SHA, size: 12 },
+    input: {
+      filename: 'manual.pdf',
+      sha256: SHA,
+      size: 12,
+      format: 'pdf',
+      detectedBy: 'content-type+extension',
+    },
+    converter: null,
+    assets: { count: 0, bytes: 0 },
     options: { until: 'S6', profile: 'default', target: 'manual' },
     pipeline: { stages: config.pipeline.stages },
     createdAt: job.createdAt,
@@ -200,6 +208,77 @@ test('packaging is deterministic for the same workdir and timestamp', async (t) 
   assert.equal(first.zip.sha256, second.zip.sha256);
   assert.equal(first.manifest.sha256, second.manifest.sha256);
   assert.deepEqual(firstBytes, secondBytes);
+});
+
+test('a PDF manifest has converter null and counts assets under images/assets', async (t) => {
+  const { store, job, paths } = await setup(t);
+  const workdir = path.join(paths.outputRoot, 'manual');
+  await writeWorkdirFile(workdir, 'state.yaml', 'pipeline: analyzed-pipeline-v1\n');
+  await writeWorkdirFile(workdir, 'images/assets/fig-1.png', Buffer.from([1, 2, 3]));
+  await writeWorkdirFile(workdir, 'images/assets/nested/fig-2.png', Buffer.from([4, 5]));
+  // Both asset roots are counted for every format; PDF images happen to live
+  // under images/assets/.
+  await writeWorkdirFile(workdir, 'media/also-counted.bin', Buffer.from([9, 9, 9, 9]));
+
+  const packaged = await packageJob({ store, job, config, at: AT + 5000 });
+  const manifest = JSON.parse(await readFile(paths.manifestPath, 'utf8'));
+  assert.equal(manifest.input.format, 'pdf');
+  assert.equal(manifest.input.detectedBy, 'content-type+extension');
+  assert.equal(manifest.converter, null);
+  assert.deepEqual(manifest.assets, { count: 3, bytes: 9 });
+  assert.equal(JSON.stringify(manifest).includes(paths.jobDir), false);
+});
+
+test('a docx manifest carries its converter and counts assets under media', async (t) => {
+  const converter = { engine: 'nop-cli', version: '2.0' };
+  const { store, job, paths } = await setup(t, {
+    workdirs: ['report'],
+    input: {
+      filename: 'report.docx',
+      contentType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+      format: 'docx',
+      detectedBy: 'content-type+extension',
+    },
+  });
+  const workdir = path.join(paths.outputRoot, 'report');
+  await writeWorkdirFile(workdir, 'conversion/meta.yaml', 'converter:\n  engine: nop-cli\n  version: "2.0"\n');
+  await writeWorkdirFile(workdir, 'media/image-1.png', Buffer.from([1, 2, 3, 4]));
+  await writeWorkdirFile(workdir, 'media/nested/image-2.png', Buffer.from([5, 6]));
+  await writeWorkdirFile(workdir, 'images/assets/pdf-only.png', Buffer.from([7]));
+
+  const packaged = await packageJob({ store, job, config, at: AT + 5000, converter });
+  const manifest = JSON.parse(await readFile(paths.manifestPath, 'utf8'));
+  assert.equal(manifest.input.format, 'docx');
+  assert.equal(manifest.input.detectedBy, 'content-type+extension');
+  assert.deepEqual(manifest.converter, converter);
+  // Both roots count: media/ (2 files, 6 bytes) plus images/assets/ (1 file).
+  assert.deepEqual(manifest.assets, { count: 3, bytes: 7 });
+});
+
+test('a legacy manifest normalizes to the documented defaults', () => {
+  const legacy = {
+    schemaVersion: 1,
+    jobId: ID,
+    target: 'manual',
+    input: { filename: 'manual.pdf', sha256: SHA, size: 12 },
+    options: { until: 'S6', profile: 'default', target: 'manual' },
+    pipeline: { stages: ['S0-structure-source'] },
+    createdAt: '2026-12-21T13:55:00.123Z',
+    finishedAt: '2026-12-21T13:55:05.123Z',
+    files: [],
+    generator: { service: SERVICE_NAME, version: VERSION },
+  };
+  const normalized = normalizeManifest(legacy);
+  assert.deepEqual(normalized.input, {
+    filename: 'manual.pdf',
+    sha256: SHA,
+    size: 12,
+    format: 'pdf',
+    detectedBy: 'content-type+extension',
+  });
+  assert.equal(normalized.converter, null);
+  assert.deepEqual(normalized.assets, { count: 0, bytes: 0 });
+  assert.equal(normalized.schemaVersion, 1);
 });
 
 test('zero or several workdirs is a packaging error and writes nothing', async (t) => {

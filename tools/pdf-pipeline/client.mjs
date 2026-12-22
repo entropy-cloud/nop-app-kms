@@ -13,6 +13,7 @@ import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 
 import { VERSION } from './src/version.mjs';
+import { FORMATS, contentTypesFor, extensionFor, formatOfFilename } from './src/formats.mjs';
 import { sanitizeFilename } from './src/upload.mjs';
 
 const DEFAULT_URL = 'http://127.0.0.1:8130';
@@ -205,10 +206,10 @@ function batchErrorLine(batch) {
 function buildMultipartBody(files, boundary) {
   const chunks = [];
   for (const file of files) {
-    const filename = sanitizeFilename(file.name);
+    const filename = sanitizeFilename(file.name, file.format);
     chunks.push(
       Buffer.from(
-        `--${boundary}\r\nContent-Disposition: form-data; name="file"; filename="${filename}"\r\nContent-Type: application/pdf\r\n\r\n`,
+        `--${boundary}\r\nContent-Disposition: form-data; name="file"; filename="${filename}"\r\nContent-Type: ${file.contentType}\r\n\r\n`,
       ),
     );
     chunks.push(file.bytes);
@@ -216,6 +217,21 @@ function buildMultipartBody(files, boundary) {
   }
   chunks.push(Buffer.from(`--${boundary}--\r\n`));
   return Buffer.concat(chunks);
+}
+
+const SUPPORTED_EXTENSIONS = FORMATS.flatMap((entry) => entry.extensions.map((extension) => `.${extension}`));
+
+function supportedExtensionText() {
+  return SUPPORTED_EXTENSIONS.join(', ');
+}
+
+// An explicit --filename always ends in the uploaded file's own extension, so
+// the content type and the filename can never disagree.
+function filenameForFormat(name, format) {
+  const text = String(name);
+  const extension = extensionFor(format);
+  const current = path.extname(text);
+  return current === '' ? `${text}${extension}` : `${text.slice(0, text.length - current.length)}${extension}`;
 }
 
 function parseStrictInteger(raw, { field, min, max }) {
@@ -505,7 +521,7 @@ export async function main(
     return value;
   }
 
-  function uploadQuery() {
+  function uploadQuery({ filenameFormat = null } = {}) {
     const query = new URLSearchParams();
     if (values.until !== undefined) {
       if (!/^S[0-6]$/.test(values.until)) {
@@ -519,7 +535,14 @@ export async function main(
       parseStrictInteger(values.priority, { field: 'priority', min: 0, max: 9 });
       query.set('priority', values.priority);
     }
-    if (values.filename !== undefined) query.set('filename', values.filename);
+    if (values.filename !== undefined) {
+      // Only a single-file upload has one format to agree with; a batch refuses
+      // filename on the server, so its value is forwarded unchanged.
+      query.set(
+        'filename',
+        filenameFormat === null ? values.filename : filenameForFormat(values.filename, filenameFormat),
+      );
+    }
     if (values['callback-url'] !== undefined) query.set('callbackUrl', values['callback-url']);
     return query;
   }
@@ -689,26 +712,40 @@ export async function main(
         if (values.download !== undefined && values.wait !== true) {
           throw new UsageError('--download requires --wait');
         }
-        const query = uploadQuery();
         const headers = {};
         if (values['idempotency-key'] !== undefined) {
           headers['Idempotency-Key'] = values['idempotency-key'];
         }
         const files = [];
         for (const file of inputs) {
+          const name = path.basename(file);
+          // The registry is the only format table: the extension names the
+          // format, and the format names its canonical content type.
+          const format = formatOfFilename(name);
+          if (format === null) {
+            throw new UsageError(
+              `unsupported file type: ${name} (expected one of ${supportedExtensionText()})`,
+            );
+          }
           try {
-            files.push({ name: path.basename(file), bytes: await readFile(path.resolve(cwd, file)) });
+            files.push({
+              name,
+              bytes: await readFile(path.resolve(cwd, file)),
+              format,
+              contentType: contentTypesFor(format)[0],
+            });
           } catch (error) {
             throw new UsageError(
               `cannot read input file ${path.resolve(cwd, file)}: ${error.code ?? error.message}`,
             );
           }
         }
+        const query = uploadQuery({ filenameFormat: files.length === 1 ? files[0].format : null });
         let body;
         let contentType;
         if (files.length === 1) {
           body = files[0].bytes;
-          contentType = 'application/pdf';
+          contentType = files[0].contentType;
         } else {
           const boundary = `----pdf-pipeline-${randomBytes(8).toString('hex')}`;
           body = buildMultipartBody(files, boundary);

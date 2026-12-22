@@ -229,8 +229,11 @@ async function runIndexHandoff({
   };
 }
 
-function publicationResult({ status, target, at, index, error }) {
-  return { status, target, at, index, error };
+// `format` names the published document's intake format, so one publication
+// record is self-describing for PDF and Office targets alike. It is additive:
+// an old record without it projects as `pdf`.
+function publicationResult({ status, target, at, format, index, error }) {
+  return { status, target, at, format, index, error };
 }
 
 function observedOf(record) {
@@ -287,6 +290,7 @@ export async function publishJob({
   const id8 = job.id.slice(-8);
   const observed = observedOf(job);
   const at = new Date(clock()).toISOString();
+  const format = job.input.format ?? 'pdf';
 
   const copied = await copyToCorpus({
     source,
@@ -313,6 +317,7 @@ export async function publishJob({
         status: 'failed',
         target: copied.target,
         at,
+        format,
         index: skippedIndex(),
         error: copied.error,
       }),
@@ -346,6 +351,7 @@ export async function publishJob({
       status: 'succeeded',
       target: copied.target,
       at,
+      format,
       index,
       error: null,
     }),

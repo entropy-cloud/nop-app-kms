@@ -13,6 +13,7 @@ import path from 'node:path';
 
 import { main } from '../client.mjs';
 import { PACKAGE_ROOT } from '../src/config.mjs';
+import { FORMATS, contentTypesFor } from '../src/formats.mjs';
 
 const JOB_ID = 'job_20261221135500_ab12cd34';
 const SECOND_JOB_ID = 'job_20261221135500_ab12cd35';
@@ -224,6 +225,31 @@ async function withPdf(t, content = PDF) {
 }
 
 const sha256 = (buffer) => createHash('sha256').update(buffer).digest('hex');
+
+// Splits a built multipart body into its parts so a test can assert each part's
+// own headers and payload bytes.
+function multipartParts(body, boundary) {
+  const buffer = Buffer.isBuffer(body) ? body : Buffer.from(body);
+  const delimiter = Buffer.from(`--${boundary}`);
+  const parts = [];
+  let index = buffer.indexOf(delimiter);
+  while (index >= 0) {
+    const next = buffer.indexOf(delimiter, index + delimiter.length);
+    if (next < 0) break;
+    const chunk = buffer.subarray(index + delimiter.length, next);
+    const headerEnd = chunk.indexOf('\r\n\r\n');
+    if (headerEnd >= 0) {
+      const headers = {};
+      for (const line of chunk.subarray(2, headerEnd).toString('latin1').split('\r\n')) {
+        const colon = line.indexOf(':');
+        if (colon > 0) headers[line.slice(0, colon).trim().toLowerCase()] = line.slice(colon + 1).trim();
+      }
+      parts.push({ headers, payload: chunk.subarray(headerEnd + 4, chunk.length - 2) });
+    }
+    index = next;
+  }
+  return parts;
+}
 
 test('verbs send the pinned method, path, query and headers', async (t) => {
   const { dir, file } = await withPdf(t);
@@ -936,6 +962,140 @@ test('one file still sends the raw application/pdf body', async (t) => {
   assert.equal(result.code, 0, result.stderr);
   assert.equal(result.calls[0].headers['Content-Type'], 'application/pdf');
   assert.deepEqual(Buffer.from(result.calls[0].body), PDF);
+});
+
+test('every registered format uploads with its canonical content type', async (t) => {
+  const dir = await withTempDir(t);
+  for (const entry of FORMATS) {
+    const extension = `.${entry.extensions[0]}`;
+    const first = path.join(dir, `first-${entry.format}${extension}`);
+    const second = path.join(dir, `second-${entry.format}${extension}`);
+    const firstBytes = Buffer.from(`first ${entry.format}`);
+    const secondBytes = Buffer.from(`second ${entry.format}`);
+    await writeFile(first, firstBytes);
+    await writeFile(second, secondBytes);
+    const canonical = contentTypesFor(entry.format)[0];
+
+    const raw = await invoke(['upload', first, '--json'], { cwd: dir });
+    assert.equal(raw.code, 0, `${entry.format}: ${raw.stderr}`);
+    assert.equal(raw.calls.length, 1, entry.format);
+    assert.equal(raw.calls[0].headers['Content-Type'], canonical, entry.format);
+    assert.deepEqual(Buffer.from(raw.calls[0].body), firstBytes, entry.format);
+
+    const batch = await invoke(['upload', first, second, '--json'], { cwd: dir });
+    assert.equal(batch.code, 0, `${entry.format}: ${batch.stderr}`);
+    const boundary = /boundary=(.+)$/.exec(String(batch.calls[0].headers['Content-Type']))?.[1];
+    assert.ok(boundary, entry.format);
+    const parts = multipartParts(batch.calls[0].body, boundary);
+    assert.equal(parts.length, 2, entry.format);
+    for (const part of parts) {
+      assert.equal(part.headers['content-type'], canonical, entry.format);
+      assert.match(
+        part.headers['content-disposition'],
+        new RegExp(`filename="[^"]+${extension.replace('.', '\\.')}"`),
+        entry.format,
+      );
+    }
+    assert.deepEqual(parts.map((part) => part.payload), [firstBytes, secondBytes], entry.format);
+  }
+});
+
+test('a mixed docx+pdf batch is one grouped multipart upload', async (t) => {
+  const dir = await withTempDir(t);
+  const DOCX_TYPE = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+  const docxBytes = Buffer.concat([Buffer.from([0x50, 0x4b, 0x03, 0x04]), Buffer.from('docx body')]);
+  const pdfBytes = Buffer.from('%PDF-1.4\n%%EOF\n');
+  const docx = path.join(dir, 'report.docx');
+  const pdf = path.join(dir, 'manual.pdf');
+  await writeFile(docx, docxBytes);
+  await writeFile(pdf, pdfBytes);
+
+  const aggregate = batchAggregate();
+  const parts = [];
+  const handler = (call) => {
+    const { pathname } = new URL(call.url);
+    if (pathname === '/v1/jobs' && call.method === 'POST') {
+      const boundary = /boundary=(.+)$/.exec(String(call.headers['Content-Type']))[1];
+      parts.push(...multipartParts(call.body, boundary));
+      return jsonResponse(
+        envelope({
+          batch: { id: BATCH_ID, jobIds: [JOB_ID, SECOND_JOB_ID], createdAt: aggregate.createdAt, batchSize: 2 },
+          jobs: [
+            jobResource({
+              input: {
+                filename: 'report.docx',
+                size: docxBytes.length,
+                sha256: sha256(docxBytes),
+                contentType: DOCX_TYPE,
+                format: 'docx',
+                detectedBy: 'content-type+extension',
+              },
+            }),
+            jobResource({
+              id: SECOND_JOB_ID,
+              input: {
+                filename: 'manual.pdf',
+                size: pdfBytes.length,
+                sha256: sha256(pdfBytes),
+                contentType: 'application/pdf',
+                format: 'pdf',
+                detectedBy: 'content-type+extension',
+              },
+            }),
+          ],
+        }),
+        { status: 202 },
+      );
+    }
+    if (pathname === `/v1/batches/${BATCH_ID}/wait`) {
+      return jsonResponse(envelope({ batch: aggregate, timedOut: false }));
+    }
+    throw new Error(`unexpected request: ${call.method} ${call.url}`);
+  };
+
+  const result = await invoke(['upload', docx, pdf, '--wait', '--json'], { cwd: dir, handler });
+  assert.equal(result.code, 0, result.stderr);
+  assert.equal(result.calls.length, 2, 'one create, one batch wait');
+  assert.deepEqual(
+    parts.map((part) => part.headers['content-type']),
+    [DOCX_TYPE, 'application/pdf'],
+  );
+  assert.deepEqual(parts.map((part) => part.payload), [docxBytes, pdfBytes]);
+  assert.deepEqual(JSON.parse(result.stdout), envelope({ batch: aggregate, timedOut: false }));
+});
+
+test('an unregistered extension is refused before any request', async (t) => {
+  const dir = await withTempDir(t);
+  const html = path.join(dir, 'page.html');
+  await writeFile(html, '<html></html>');
+  const result = await invoke(['upload', html], { cwd: dir });
+  assert.equal(result.code, 2);
+  assert.match(result.stderr, /unsupported file type: page\.html/);
+  assert.equal(result.calls.length, 0);
+});
+
+test('--filename is normalized to the uploaded format extension', async (t) => {
+  const dir = await withTempDir(t);
+  const pdf = path.join(dir, 'manual.pdf');
+  const docx = path.join(dir, 'report.docx');
+  await writeFile(pdf, PDF);
+  await writeFile(docx, Buffer.concat([Buffer.from([0x50, 0x4b, 0x03, 0x04]), Buffer.from('docx')]));
+
+  for (const [file, given, expected] of [
+    [pdf, 'renamed.docx', 'renamed.pdf'],
+    [pdf, 'renamed', 'renamed.pdf'],
+    [pdf, 'a.b.c', 'a.b.pdf'],
+    [docx, 'renamed.pdf', 'renamed.docx'],
+    [docx, 'renamed', 'renamed.docx'],
+  ]) {
+    const result = await invoke(['upload', file, '--filename', given, '--json'], { cwd: dir });
+    assert.equal(result.code, 0, result.stderr);
+    assert.equal(
+      new URL(result.calls[0].url).searchParams.get('filename'),
+      expected,
+      `${path.basename(file)} --filename ${given}`,
+    );
+  }
 });
 
 test('batch status, wait and download print their pinned payloads', async (t) => {

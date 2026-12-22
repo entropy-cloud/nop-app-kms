@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
 import { once } from 'node:events';
-import { appendFileSync, existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
@@ -399,6 +399,98 @@ test('serve runs a docx and a pdf job, and the docx result carries format and co
   );
   assert.match(meta, /engine: fake-docx/);
   assert.match(meta, /version: '1\.0'/);
+
+  proc.child.kill('SIGTERM');
+  assert.equal((await proc.exited).code, 0);
+});
+
+test('mixed-format batch drill: the client uploads docx+pdf and every child ZIP carries its manifest', { timeout: 120000 }, async (t) => {
+  const f = fixture(t);
+  const fakeCli = path.join(PACKAGE_ROOT, 'tests', 'fixtures', 'fake-ingest.mjs');
+  const proc = spawnServe([
+    '--port',
+    '0',
+    '--data-root',
+    f.dataRoot,
+    '--ingest-cli',
+    fakeCli,
+    '--config',
+    f.configFile,
+  ]);
+  t.after(() => {
+    if (proc.child.exitCode === null) proc.child.kill('SIGKILL');
+  });
+
+  const info = await proc.started;
+  const base = `http://127.0.0.1:${info.port}`;
+  const dir = path.join(f.root, 'mixed');
+  mkdirSync(dir, { recursive: true });
+  const docxPath = path.join(dir, 'mixed-docx.docx');
+  writeFileSync(docxPath, Buffer.concat([Buffer.from([0x50, 0x4b, 0x03, 0x04]), Buffer.from('fake docx payload')]));
+  const pdfPath = path.join(dir, 'mixed-pdf.pdf');
+  writeFileSync(pdfPath, Buffer.from('%PDF-1.4\n%%EOF\n', 'latin1'));
+  const batchZip = path.join(dir, 'batch.zip');
+
+  // The real client against the live server: one mixed multipart batch, wait
+  // and download the grouped ZIP.
+  const client = spawnSync(
+    process.execPath,
+    [
+      path.join(PACKAGE_ROOT, 'client.mjs'),
+      'upload',
+      docxPath,
+      pdfPath,
+      '--url',
+      base,
+      '--wait',
+      '--download',
+      batchZip,
+      '--json',
+    ],
+    { cwd: PACKAGE_ROOT, encoding: 'utf8', timeout: 90000 },
+  );
+  assert.equal(client.status, 0, client.stderr);
+  const payload = JSON.parse(client.stdout);
+  assert.equal(payload.batch.status, 'succeeded');
+  assert.equal(payload.batch.counts.total, 2);
+  assert.equal(payload.download.path, batchZip);
+
+  const formats = [];
+  for (const child of payload.batch.jobs) {
+    const job = (await (await fetch(`${base}/v1/jobs/${child.id}`)).json()).data.job;
+    assert.equal(job.status, 'succeeded', JSON.stringify(job.error));
+    formats.push(job.input.format);
+
+    const response = await fetch(`${base}/v1/jobs/${child.id}/result`);
+    assert.equal(response.status, 200);
+    const zipPath = path.join(dir, `${child.id}.zip`);
+    writeFileSync(zipPath, Buffer.from(await response.arrayBuffer()));
+    const manifestText = String(
+      spawnSync('unzip', ['-p', zipPath, '_pipeline/manifest.json'], { encoding: 'utf8' }).stdout,
+    );
+    const manifest = JSON.parse(manifestText);
+    assert.equal(manifest.input.format, job.input.format);
+    assert.equal(manifest.jobId, child.id);
+    if (job.input.format === 'docx') {
+      assert.deepEqual(manifest.converter, { engine: 'fake-docx', version: '1.0' });
+      assert.ok(manifest.assets.count >= 0);
+    } else {
+      assert.equal(manifest.converter, null);
+    }
+  }
+  assert.deepEqual(formats.sort(), ['docx', 'pdf']);
+
+  const names = String(spawnSync('unzip', ['-Z1', batchZip], { encoding: 'utf8' }).stdout)
+    .split('\n')
+    .filter((name) => name !== '');
+  assert.ok(names.includes('_pipeline/batch-manifest.json'));
+  // The grouped ZIP has no per-job manifests: each child's manifest lives only
+  // in that child's own ZIP.
+  assert.equal(names.includes('_pipeline/manifest.json'), false);
+  for (const child of payload.batch.jobs) {
+    const prefix = `jobs/${child.target}-${child.id.slice(-8)}/`;
+    assert.ok(names.some((name) => name.startsWith(prefix)), `${prefix} in ${names.join(',')}`);
+  }
 
   proc.child.kill('SIGTERM');
   assert.equal((await proc.exited).code, 0);

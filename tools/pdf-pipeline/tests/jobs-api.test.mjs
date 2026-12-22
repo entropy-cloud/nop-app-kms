@@ -1006,6 +1006,53 @@ test('link sets are capability-gated per job state', { timeout: 30000 }, async (
   });
 });
 
+test('result files: a legacy manifest without the additive fields still serves', { timeout: 20000 }, async (t) => {
+  const id = 'job_20261221135500_cafe0011';
+  const running = withStatus(recordFor({ id }), 'running', {}, { at: AT + 1000 });
+  const succeeded = withStatus(
+    running,
+    'succeeded',
+    {
+      exitCode: 0,
+      result: {
+        workdir: 'upload',
+        zip: { size: 10, sha256: 'b'.repeat(64), filename: `upload-${id.slice(-8)}.zip` },
+        files: { count: 1, bytes: 6 },
+        published: null,
+      },
+    },
+    { at: AT + 2000 },
+  );
+  // The pre-WI11 manifest shape: no input.format/detectedBy, converter or assets.
+  const legacyManifest = {
+    schemaVersion: 1,
+    jobId: id,
+    target: 'upload',
+    input: { filename: 'upload.pdf', sha256: sha256(PDF), size: PDF.length },
+    options: { until: 'S6', profile: 'default', target: 'upload' },
+    pipeline: { stages: ['S0-structure-source'] },
+    createdAt: running.createdAt,
+    finishedAt: new Date(AT + 2000).toISOString(),
+    files: [{ path: 'state.yaml', size: 6, sha256: 'c'.repeat(64) }],
+    generator: { service: 'pdf-pipeline', version: VERSION },
+  };
+  const h = await harness(t, {
+    seed: async (dataRoot) => {
+      const dir = await seedRecord(dataRoot, succeeded);
+      await writeFile(path.join(dir, 'result-manifest.json'), `${JSON.stringify(legacyManifest)}\n`);
+    },
+  });
+
+  const response = await fetch(`${h.url}/v1/jobs/${id}/files`);
+  assert.equal(response.status, 200);
+  const body = (await response.json()).data;
+  assert.deepEqual(body.files, legacyManifest.files);
+  assert.equal(body.manifest.input.format, 'pdf');
+  assert.equal(body.manifest.input.detectedBy, 'content-type+extension');
+  assert.equal(body.manifest.converter, null);
+  assert.deepEqual(body.manifest.assets, { count: 0, bytes: 0 });
+});
+
 test('wait returns a terminal job immediately with timedOut false', { timeout: 20000 }, async (t) => {
   const h = await harness(t);
   const job = (await upload(h)).body.data.job;
@@ -2816,6 +2863,36 @@ test('publish route: publication disabled is an explicit 409', { timeout: 20000 
   assert.equal((await h.store.get(record.id)).result.published, null);
 });
 
+test('publish route: the publication format is projected, with a pdf default for old records', { timeout: 20000 }, async (t) => {
+  const h = await harness(t, {
+    configPatch: (config) => {
+      config.publish.enabled = true;
+    },
+  });
+  const record = await makeSucceededJob(h);
+  const published = (await postPublish(h, record.id)).body.data.job.result.published;
+  assert.equal(published.format, 'pdf');
+
+  // Both record shapes validate: the field is additive and optional on disk.
+  const stored = await h.store.get(record.id);
+  assert.doesNotThrow(() => validateJobRecord(stored));
+  const legacy = structuredClone(stored);
+  delete legacy.result.published.format;
+  assert.doesNotThrow(() => validateJobRecord(legacy));
+  assert.equal(h.jobs.toJobResource(legacy).result.published.format, 'pdf');
+
+  const docx = structuredClone(stored);
+  docx.result.published.format = 'docx';
+  assert.doesNotThrow(() => validateJobRecord(docx));
+  assert.equal(h.jobs.toJobResource(docx).result.published.format, 'docx');
+  assert.throws(() =>
+    validateJobRecord({
+      ...docx,
+      result: { ...docx.result, published: { ...docx.result.published, format: 'html' } },
+    }),
+  );
+});
+
 // ---------------------------------------------------------------------------
 // M1-WI10: multi-format intake contract
 // ---------------------------------------------------------------------------
@@ -2862,6 +2939,24 @@ test('a multipart part carries its own format and canonical content type', async
   assert.equal(job.input.format, 'docx');
   assert.equal(job.input.contentType, DOCX_TYPE);
   assert.equal(job.options.target, 'notes');
+});
+
+test('a mixed docx+pdf multipart upload is one grouped batch', async (t) => {
+  const h = await harness(t);
+  const response = await postMultipart(h.url, [
+    { filename: 'report.docx', contentType: DOCX_TYPE, body: DOCX },
+    { filename: 'manual.pdf', body: PDF },
+  ]);
+  assert.equal(response.status, 202);
+  const body = await response.json();
+  assert.equal(body.data.batch.batchSize, 2);
+  assert.deepEqual(
+    body.data.jobs.map((job) => job.input.format).sort(),
+    ['docx', 'pdf'],
+  );
+  const aggregate = (await (await fetch(`${h.url}/v1/batches/${body.data.batch.id}`)).json()).data.batch;
+  assert.equal(aggregate.counts.total, 2);
+  assert.equal(aggregate.status, 'queued');
 });
 
 test('a multipart filename override that disagrees with the part is invalid-format', async (t) => {

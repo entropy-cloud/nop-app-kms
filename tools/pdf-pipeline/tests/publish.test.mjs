@@ -49,7 +49,7 @@ function baseConfig(root) {
 }
 
 // One store, one succeeded job with a real workdir under <jobDir>/work/manual.
-async function setup(t, { publish = {}, target = 'manual', id = ID } = {}) {
+async function setup(t, { publish = {}, target = 'manual', id = ID, input = {} } = {}) {
   const root = await mkdtemp(path.join(tmpdir(), 'pdf-pipeline-publish-'));
   t.after(() => rm(root, { recursive: true, force: true }));
   const log = captureLog();
@@ -68,7 +68,7 @@ async function setup(t, { publish = {}, target = 'manual', id = ID } = {}) {
   const record = createJobRecord({
     id,
     at: AT,
-    input: { filename: 'manual.pdf', size: 18, sha256: 'a'.repeat(64) },
+    input: { filename: 'manual.pdf', size: 18, sha256: 'a'.repeat(64), ...input },
     options: { until: 'S6', profile: 'default', target, priority: 0 },
     retentionMs: 604800000,
     maxAttempts: 3,
@@ -145,6 +145,7 @@ test('publish: copies the workdir byte-identically into the analyzed root', asyn
   assert.equal(updated.status, 'succeeded');
   assert.equal(updated.result.published.status, 'succeeded');
   assert.equal(updated.result.published.target, 'manual');
+  assert.equal(updated.result.published.format, 'pdf');
   assert.deepEqual(updated.result.published.index, {
     status: 'skipped',
     exitCode: null,
@@ -268,6 +269,32 @@ test('publish: the index stub receives the substituted argv', async (t) => {
     '--root',
     REPO_ROOT,
   ]);
+});
+
+test('publish: an Office target publishes, records its format and hands off to the index', async (t) => {
+  const DOCX_TYPE = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+  const { config, store, job, log, root } = await setup(t, {
+    publish: { enabled: true },
+    input: {
+      filename: 'manual.docx',
+      contentType: DOCX_TYPE,
+      format: 'docx',
+      detectedBy: 'content-type+extension',
+    },
+  });
+  const { stub, recorded } = await writeIndexStub(root, { exitCode: 3 });
+  config.publish.index = { ...config.publish.index, enabled: true, command: [process.execPath, stub] };
+
+  const updated = await publishJob({ store, job, config, log, now: () => AT + 3000 });
+  // The copy outcome is independent of the handoff outcome.
+  assert.equal(updated.result.published.status, 'succeeded');
+  assert.equal(updated.result.published.format, 'docx');
+  assert.equal(updated.result.published.error, null);
+  assert.equal(updated.result.published.index.status, 'failed');
+  assert.equal(updated.result.published.index.exitCode, 3);
+  // The stub really ran for the published target: the handoff is format-agnostic.
+  assert.equal(existsSync(recorded), true);
+  assert.equal(existsSync(path.join(root, 'analyzed', 'manual', 'state.yaml')), true);
 });
 
 test('publish: a non-zero index exit is recorded without changing the copy outcome', async (t) => {

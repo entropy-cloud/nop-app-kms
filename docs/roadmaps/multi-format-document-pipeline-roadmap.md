@@ -26,7 +26,7 @@ audit-rounds: 0
 - [x] WI8 Page-less S3 split mode (Owner: `docs/architecture/ingest-pipeline.md`; Deliverable: S3 detects a markdown-native source, treats native headings as the authority (no demotion), bypasses headingize, applies a per-format split policy (headings for docx/legacy, sheets for xlsx, slides for pptx), writes sidecars with null pages, and keeps the PDF path byte-identical; deps: WI7)
 - [x] WI9 Non-PDF S1/S4/S5 behavior (Owner: `docs/architecture/ingest-pipeline.md`; Deliverable: classification from markdown samples, an asset-backed image registry instead of MinerU locators, summaries read the converted markdown rather than loading a PDF, and every skip has an explicit reason in `state.yaml`; deps: WI7, WI8)
 - [x] WI10 Multi-format intake contract in the REST service (Owner: `docs/architecture/pdf-pipeline-service.md`; Deliverable: extension/content-type/magic dispatch, per-format limits, capabilities and OpenAPI advertise the formats, and the job input records format plus converter provenance while PDF behavior stays unchanged; deps: WI6)
-- [ ] WI11 Multi-format packaging, publication and client (Owner: `docs/architecture/pdf-pipeline-service.md`; Deliverable: the ZIP manifest carries format/converter/assets, publication and index handoff work for Office targets, and the client and batch intake accept every supported format including mixed batches; deps: WI10)
+- [x] WI11 Multi-format packaging, publication and client (Owner: `docs/architecture/pdf-pipeline-service.md`; Deliverable: the ZIP manifest carries format/converter/assets, publication and index handoff work for Office targets, and the client and batch intake accept every supported format including mixed batches; deps: WI10)
 
 ### M2 — Image Understanding And Expression
 

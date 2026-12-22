@@ -122,8 +122,8 @@ curl http://127.0.0.1:8130/v1/batches/<batchId>
 curl 'http://127.0.0.1:8130/v1/batches/<batchId>/wait?timeout=60'
 curl -OJ http://127.0.0.1:8130/v1/batches/<batchId>/result
 
-# the same loop with the client
-node tools/pdf-pipeline/client.mjs upload chapter-1.pdf chapter-2.pdf --wait --download batch.zip
+# the same loop with the client (one batch, mixed formats allowed)
+node tools/pdf-pipeline/client.mjs upload chapter-1.pdf chapter-2.docx --wait --download batch.zip
 node tools/pdf-pipeline/client.mjs batch status <batchId> --json
 node tools/pdf-pipeline/client.mjs batch download <batchId> --out batch.zip
 ```
@@ -222,6 +222,7 @@ changes the job's `succeeded` status:
   "status": "succeeded",
   "target": "manual",
   "at": "2026-12-22T03:32:54.645Z",
+  "format": "pdf",
   "index": { "status": "succeeded", "exitCode": 0, "durationMs": 55, "error": null },
   "error": null
 }
@@ -278,6 +279,10 @@ export PDF_PIPELINE_TOKEN='<long random value>'
 # the one-command loop: upload, wait, download the ZIP
 node tools/pdf-pipeline/client.mjs upload manual.pdf --wait --download manual.zip
 
+# the client infers each content type from the extension; several files (any
+# registered formats) are one batch
+node tools/pdf-pipeline/client.mjs upload manual.pdf report.docx --wait --download batch.zip
+
 # machine-readable piping: upload --wait prints the wait envelope
 node tools/pdf-pipeline/client.mjs upload manual.pdf --wait --json | jq -r '.data.job.id'
 node tools/pdf-pipeline/client.mjs status <jobId> --json
@@ -295,6 +300,9 @@ node tools/pdf-pipeline/client.mjs resume
 Connection options: `--url` (default `$PDF_PIPELINE_URL` or
 `http://127.0.0.1:8130`); token precedence `--token` > `--token-file` >
 `$PDF_PIPELINE_TOKEN` > `$PDF_PIPELINE_TOKEN_FILE` (the token is never printed).
+`upload` maps each file's extension to the registry's canonical content type
+(an unregistered extension is a usage error before any request), and
+`--filename` is normalized to the uploaded file's format extension.
 `--request-timeout <seconds>` bounds one HTTP request (default 30);
 `--wait-timeout <seconds>` (1..120, default 120) bounds `wait` and `upload --wait`.
 `download <id> --out <path> [--force]` writes a temp file, fsyncs and renames, and
@@ -319,7 +327,11 @@ server/network failure, 2 usage error.
   record (`succeeded`, `failed` with a reason, or `cancelled`).
 - Exit 0 is packaged before the record becomes `succeeded`: `result.zip` holds the
   workdir plus `_pipeline/manifest.json`, and `result-manifest.json` mirrors the
-  manifest. A packaging failure is `packaging-failed`, never a success.
+  manifest. The manifest carries `input.format`/`input.detectedBy`, the converter
+  provenance read from `conversion/meta.yaml` (`converter: {engine, version}` or
+  `null`) and an `assets` summary (`{count, bytes}` over `media/` and
+  `images/assets/`); a legacy manifest without them still reads with PDF
+  defaults. A packaging failure is `packaging-failed`, never a success.
 
 `tests/fixtures/fake-ingest.mjs` is the scripted ingest CLI used by the worker and
 runner tests (stage markers, exit codes, `hold` mode and pid/timestamp markers); no

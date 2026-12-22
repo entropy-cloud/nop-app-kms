@@ -365,9 +365,13 @@ export function createWorker({
     }
 
     if (exit.code === 0) {
+      // Provenance is read from the expected workdir BEFORE packaging and is
+      // the single value for both the manifest and the record: the packaged
+      // ZIP can never disagree with `result.converter`.
+      const converter = await readConverter(expectedWorkdir);
       let packaged;
       try {
-        packaged = await packager({ store, job, config, at });
+        packaged = await packager({ store, job, config, at, converter });
       } catch (error) {
         const packagingError = {
           reason: 'packaging-failed',
@@ -390,7 +394,7 @@ export function createWorker({
         workdir: path.basename(packaged.workdir),
         zip: packaged.zip,
         files: packaged.files,
-        converter: await readConverter(packaged.workdir),
+        converter,
         published: null,
       };
       const record = await store.finish(job.id, { status: 'succeeded', at, exitCode: 0, result });

@@ -51,6 +51,7 @@ import {
   sourceStem,
 } from './formats.mjs';
 import { multipartBoundary, parseMultipart } from './multipart.mjs';
+import { normalizeManifest } from './packager.mjs';
 import { PublicationError } from './publish.mjs';
 import {
   CorruptJobRecordError,
@@ -219,10 +220,14 @@ export function toJobResource(record) {
     format: record.input.format ?? 'pdf',
     detectedBy: record.input.detectedBy ?? 'content-type+extension',
   };
-  const result =
-    record.result === null
-      ? null
-      : { ...structuredClone(record.result), converter: record.result.converter ?? null };
+  let result = null;
+  if (record.result !== null) {
+    result = { ...structuredClone(record.result), converter: record.result.converter ?? null };
+    // The publication format is additive: an old record reads as a PDF.
+    if (result.published !== null && result.published !== undefined) {
+      result.published = { ...result.published, format: result.published.format ?? 'pdf' };
+    }
+  }
   return {
     id,
     status: record.status,
@@ -373,7 +378,9 @@ export function createJobsService({
       throw errorFor('internal-error', 'Internal server error', { id: record.id });
     }
     try {
-      return validateManifest(JSON.parse(text), record.id);
+      // Additive manifest fields (input.format/detectedBy, converter, assets)
+      // read with defaults, so a legacy manifest is served, never rejected.
+      return normalizeManifest(validateManifest(JSON.parse(text), record.id));
     } catch (error) {
       log?.error?.({ event: 'jobs.manifest-corrupt', id: record.id, message: error.message });
       throw errorFor('internal-error', 'Internal server error', { id: record.id });
@@ -1208,6 +1215,9 @@ export function createJobsService({
           createdAt: manifest.createdAt,
           generator: manifest.generator,
           zip: structuredClone(record.result.zip),
+          input: manifest.input,
+          converter: manifest.converter,
+          assets: manifest.assets,
         },
       };
     } catch (error) {

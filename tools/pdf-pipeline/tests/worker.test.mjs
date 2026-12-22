@@ -59,7 +59,7 @@ async function waitFor(predicate, { timeout = 5000, interval = 10 } = {}) {
   throw new Error('waitFor timed out');
 }
 
-async function setup(t, { overrides = {}, options = {}, workerOptions = {}, seed = null } = {}) {
+async function setup(t, { overrides = {}, options = {}, input = {}, workerOptions = {}, seed = null } = {}) {
   const root = await mkdtemp(path.join(tmpdir(), 'pdf-pipeline-worker-'));
   t.after(() => rm(root, { recursive: true, force: true }));
   const log = captureLog();
@@ -80,7 +80,7 @@ async function setup(t, { overrides = {}, options = {}, workerOptions = {}, seed
   const record = createJobRecord({
     id: ID,
     at: AT,
-    input: { filename: 'manual.pdf', size: 16, sha256: 'a'.repeat(64) },
+    input: { filename: 'manual.pdf', size: 16, sha256: 'a'.repeat(64), ...input },
     options: { until: 'S6', profile: 'default', target: 'manual', priority: 0, ...options },
     retentionMs: 604800000,
     maxAttempts: 3,
@@ -180,7 +180,10 @@ test('worker: exit 3 and exit 1 are pipeline-failed with the code', { timeout: 1
 test('worker: timeout sends SIGTERM then SIGKILL and records timeout', { timeout: 15000 }, async (t) => {
   setEnv(t, { FAKE_INGEST_MODE: 'hang', FAKE_INGEST_IGNORE_TERM: '1' });
   const { store, job, paths, worker } = await setup(t, {
-    overrides: { limits: { maxJobDurationMs: 200 }, workers: { killGraceMs: 100 } },
+    // The deadline must be well past child startup: a SIGTERM that arrives
+    // before the fixture installed its handler would kill it with SIGTERM and
+    // the TERM->KILL escalation would never be exercised.
+    overrides: { limits: { maxJobDurationMs: 1500 }, workers: { killGraceMs: 100 } },
   });
   const timeoutsBefore = process.getActiveResourcesInfo().filter((name) => name === 'Timeout').length;
 
@@ -188,7 +191,7 @@ test('worker: timeout sends SIGTERM then SIGKILL and records timeout', { timeout
   assert.equal(result.outcome, 'timeout');
   assert.equal(result.error.reason, 'timeout');
   assert.equal(result.error.exitCode, null);
-  assert.ok(result.durationMs >= 200, `durationMs ${result.durationMs} respects the deadline`);
+  assert.ok(result.durationMs >= 1500, `durationMs ${result.durationMs} respects the deadline`);
   assert.ok(result.durationMs < 10000, `durationMs ${result.durationMs} is bounded`);
   assert.equal(result.signal, 'SIGKILL', 'the ignored SIGTERM escalates to SIGKILL');
   assert.equal(existsSync(path.join(paths.outputRoot, 'manual', 'term-received')), true);
@@ -503,6 +506,27 @@ test('worker: converter provenance is recorded from conversion/meta.yaml', { tim
   assert.deepEqual(result.result.converter, { engine: 'nop-cli', version: '2.0' });
   assert.deepEqual(record.result.converter, { engine: 'nop-cli', version: '2.0' });
   assert.equal(record.status, 'succeeded');
+});
+
+test('worker: a docx result manifest carries the converter read before packaging', { timeout: 15000 }, async (t) => {
+  setEnv(t, { FAKE_INGEST_MODE: 'success' });
+  const { store, config, log, job, paths } = await setup(t, {
+    input: {
+      filename: 'manual.docx',
+      contentType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+      format: 'docx',
+      detectedBy: 'content-type+extension',
+    },
+  });
+  const worker = createWorker({ store, config, log, now: Date.now });
+
+  const result = await worker.run(job);
+  assert.equal(result.status, 'succeeded');
+  const manifest = JSON.parse(await readFile(paths.manifestPath, 'utf8'));
+  assert.equal(manifest.input.format, 'docx');
+  assert.deepEqual(manifest.converter, { engine: 'fake-docx', version: '1.0' });
+  const record = await store.get(job.id);
+  assert.deepEqual(record.result.converter, manifest.converter, 'record and manifest agree');
 });
 
 test('worker: a missing, malformed or path-bearing meta.yaml records converter null', { timeout: 30000 }, async (t) => {

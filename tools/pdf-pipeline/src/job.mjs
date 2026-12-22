@@ -426,6 +426,12 @@ function isSafeZipFilename(value) {
 function validatePublished(published) {
   check(PUBLISH_STATUSES.includes(published.status), `published.status must be one of ${PUBLISH_STATUSES.join(', ')}`);
   check(TARGET_RE.test(published.target), 'published.target must match the safe target pattern');
+  // Additive field: an old record without it reads as the original PDF intake.
+  const publishedFormat = published.format ?? 'pdf';
+  check(
+    isRegisteredFormat(publishedFormat),
+    `published.format must be one of ${FORMAT_NAMES.join(', ')}`,
+  );
   check(isIsoTimestamp(published.at), 'published.at must be an ISO-8601 UTC timestamp with milliseconds');
   check(
     published.error === null || PUBLISH_ERRORS.includes(published.error),

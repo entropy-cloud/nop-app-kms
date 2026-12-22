@@ -7,7 +7,7 @@
 // is either absent or complete. The public projection carries no filesystem path.
 
 import { createHash } from 'node:crypto';
-import { mkdir, open, readdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
+import { mkdir, open, readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
 import { SERVICE_NAME, VERSION } from './version.mjs';
@@ -15,6 +15,12 @@ import { listArchiveFiles, writeZip } from './zip.mjs';
 
 export const MANIFEST_SCHEMA_VERSION = 1;
 export const MANIFEST_ARCHIVE_PATH = '_pipeline/manifest.json';
+
+// The two workdir roots whose regular files are summarized as `assets`.
+// `images/assets/` is where PDF-extracted images live; converted documents put
+// their media under `media/`. The summary is a subset view of the archived
+// files, never a second file list.
+export const ASSET_ROOTS = Object.freeze(['media', 'images/assets']);
 
 export class PackagingError extends Error {
   constructor(reason, message, details = {}) {
@@ -62,6 +68,70 @@ async function describedFiles(workdir) {
   return described.sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0));
 }
 
+async function countAssets(dir, summary) {
+  let entries;
+  try {
+    entries = await readdir(dir, { withFileTypes: true });
+  } catch (error) {
+    if (error.code === 'ENOENT') return;
+    throw error;
+  }
+  for (const entry of entries) {
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) await countAssets(full, summary);
+    else if (entry.isFile()) {
+      summary.count += 1;
+      summary.bytes += (await stat(full)).size;
+    }
+  }
+}
+
+// Recursive regular-file count/bytes over the asset roots; a missing root is
+// zero. Symlinks are not regular files, so they are not counted.
+async function summarizeAssets(workdir) {
+  const summary = { count: 0, bytes: 0 };
+  for (const relative of ASSET_ROOTS) {
+    await countAssets(path.join(workdir, relative), summary);
+  }
+  return summary;
+}
+
+function normalizeConverter(converter) {
+  if (converter === null || converter === undefined) return null;
+  if (
+    typeof converter !== 'object' ||
+    typeof converter.engine !== 'string' ||
+    converter.engine === '' ||
+    /[/\\]/.test(converter.engine) ||
+    typeof converter.version !== 'string' ||
+    converter.version === '' ||
+    /[/\\]/.test(converter.version)
+  ) {
+    throw new TypeError('packageJob converter must be null or a path-free {engine, version}');
+  }
+  return { engine: converter.engine, version: converter.version };
+}
+
+// Additive manifest fields are optional on disk: a manifest written before
+// they existed reads with these documented defaults, so no reader rejects an
+// old result (the schema version stays 1 for the same reason).
+export function normalizeManifest(manifest) {
+  if (manifest === null || typeof manifest !== 'object' || Array.isArray(manifest)) {
+    return manifest;
+  }
+  const input = manifest.input ?? {};
+  return {
+    ...manifest,
+    input: {
+      ...input,
+      format: input.format ?? 'pdf',
+      detectedBy: input.detectedBy ?? 'content-type+extension',
+    },
+    converter: manifest.converter ?? null,
+    assets: manifest.assets ?? { count: 0, bytes: 0 },
+  };
+}
+
 async function writeFileAtomic(filePath, text) {
   const tmpPath = `${filePath}.${process.pid}.tmp`;
   let handle;
@@ -79,7 +149,7 @@ async function writeFileAtomic(filePath, text) {
   }
 }
 
-export async function packageJob({ store, job, config, at }) {
+export async function packageJob({ store, job, config, at, converter = null }) {
   if (!store || typeof store.jobPaths !== 'function') throw new TypeError('packageJob requires the job store');
   if (!job || typeof job !== 'object') throw new TypeError('packageJob requires the claimed job record');
   if (!Number.isFinite(at)) throw new TypeError('packageJob requires a numeric `at` (milliseconds)');
@@ -87,6 +157,7 @@ export async function packageJob({ store, job, config, at }) {
   const paths = await store.jobPaths(job);
   const workdir = await discoverWorkdir(paths.outputRoot);
   const files = await describedFiles(workdir);
+  const assets = await summarizeAssets(workdir);
   if (files.some((file) => file.path === MANIFEST_ARCHIVE_PATH)) {
     throw new PackagingError(
       'manifest-collision',
@@ -103,7 +174,13 @@ export async function packageJob({ store, job, config, at }) {
       filename: job.input.filename,
       sha256: job.input.sha256,
       size: job.input.size,
+      // Old records read as the original PDF intake, exactly like the job
+      // resource projection.
+      format: job.input.format ?? 'pdf',
+      detectedBy: job.input.detectedBy ?? 'content-type+extension',
     },
+    converter: normalizeConverter(converter),
+    assets,
     options: {
       until: job.options.until,
       profile: job.options.profile,
