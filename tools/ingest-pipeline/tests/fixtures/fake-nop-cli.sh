@@ -7,7 +7,14 @@
 #
 # Modes: ok-docx | ok-pptx | ok-xlsx-md | ok-xlsx-shtml | empty | whitespace |
 #        garbage | fail | hang | hang-term | hang-survivor | oversize |
-#        bad-version | no-version | argv-log | no-output | self-kill
+#        bad-version | no-version | argv-log | no-output | self-kill |
+#        refs | dangling | engine-extra | no-refs | ref-style | html-img |
+#        engine-bad-extension
+#
+# refs writes two resolvable image refs plus refs inside a fenced block and an
+# inline code span (which the converter must ignore); dangling writes a ref with
+# no media file; engine-extra writes media/c.png; ref-style uses the reference
+# form; html-img writes an <img> tag; engine-bad-extension writes media/x.exe.
 #
 # hang / hang-term / hang-survivor start a grandchild and write its pid to
 # $FAKE_GRANDCHILD_PIDFILE. hang-term makes both the shell and the grandchild
@@ -50,6 +57,46 @@ case "$mode" in
     ;;
   ok-xlsx-shtml)
     printf '<html><body><table><tr><td>sheet</td></tr></table></body></html>\n' > "$out"
+    ;;
+  refs)
+    cat > "$out" <<'EOF'
+# refs body
+
+![a](media/a.png)
+
+![b](<media/b.png>)
+
+```
+![ignored](media/ignored.png)
+```
+
+inline `![also-ignored](media/ignored2.png)` code
+EOF
+    mkdir -p media
+    printf 'engine-a\n' > media/a.png
+    printf 'engine-b\n' > media/b.png
+    ;;
+  dangling)
+    printf '# dangling body\n\n![missing](media/missing.png)\n' > "$out"
+    ;;
+  engine-extra)
+    printf '# extra body\n\n![c](media/c.png)\n' > "$out"
+    mkdir -p media
+    printf 'engine-c\n' > media/c.png
+    ;;
+  no-refs)
+    printf '# plain body\n\nno images here\n' > "$out"
+    ;;
+  ref-style)
+    printf '# reference style\n\n![a][id]\n\n[id]: media/a.png\n' > "$out"
+    ;;
+  html-img)
+    printf '# html body\n\n<img src="media/a.png">\n' > "$out"
+    ;;
+  engine-bad-extension)
+    printf '# bad extension\n\n![x](media/x.exe)\n' > "$out"
+    mkdir -p media
+    printf 'not an image\n' > media/x.exe
     ;;
   empty)
     : > "$out"

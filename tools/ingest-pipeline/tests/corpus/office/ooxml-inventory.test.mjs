@@ -1,78 +1,21 @@
-// Offline tests for the OOXML source inventory and its ZIP reader.
+// Offline tests for the OOXML source inventory.
 //
 // The three committed OOXML fixtures are real packages; every refusal path is
-// exercised with a crafted in-memory archive built by buildZip below.
+// exercised with a crafted in-memory archive built by the shared build-zip
+// helper. The ZIP reader itself has its own suite (tests/zip-reader.test.mjs).
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { crc32, deflateRawSync } from 'node:zlib';
 
-import { ZIP_LIMITS, ZipError, inventoryOoxml, openZip, parseHeadingStyles } from './ooxml-inventory.mjs';
+import { ZIP_LIMITS, ZipError, openZip } from '../../../src/core/zip-reader.mjs';
+import { buildZip, centralOffset } from '../../helpers/build-zip.mjs';
+import { inventoryOoxml, parseHeadingStyles } from './ooxml-inventory.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 
 const fixture = (path) => readFile(join(HERE, 'fixtures', path));
-
-/**
- * Build a ZIP32 archive in memory.
- * files: [{ name, data, method?, flags? }]
- */
-function buildZip(files) {
-  const locals = [];
-  const centrals = [];
-  let offset = 0;
-  for (const file of files) {
-    const data = Buffer.isBuffer(file.data) ? file.data : Buffer.from(file.data);
-    const name = Buffer.from(file.name);
-    const method = file.method ?? 8;
-    const flags = file.flags ?? 0;
-    const compressed = method === 8 ? deflateRawSync(data) : data;
-    const checksum = crc32(data);
-
-    const local = Buffer.alloc(30);
-    local.writeUInt32LE(0x04034b50, 0);
-    local.writeUInt16LE(20, 4);
-    local.writeUInt16LE(flags, 6);
-    local.writeUInt16LE(method, 8);
-    local.writeUInt32LE(checksum, 14);
-    local.writeUInt32LE(compressed.length, 18);
-    local.writeUInt32LE(data.length, 22);
-    local.writeUInt16LE(name.length, 26);
-    const localRecord = Buffer.concat([local, name, compressed]);
-    locals.push(localRecord);
-
-    const central = Buffer.alloc(46);
-    central.writeUInt32LE(0x02014b50, 0);
-    central.writeUInt16LE(20, 4);
-    central.writeUInt16LE(20, 6);
-    central.writeUInt16LE(flags, 8);
-    central.writeUInt16LE(method, 10);
-    central.writeUInt32LE(checksum, 16);
-    central.writeUInt32LE(compressed.length, 20);
-    central.writeUInt32LE(data.length, 24);
-    central.writeUInt16LE(name.length, 28);
-    central.writeUInt32LE(offset, 42);
-    centrals.push(Buffer.concat([central, name]));
-
-    offset += localRecord.length;
-  }
-  const centralSize = centrals.reduce((total, record) => total + record.length, 0);
-  const eocd = Buffer.alloc(22);
-  eocd.writeUInt32LE(0x06054b50, 0);
-  eocd.writeUInt16LE(files.length, 8);
-  eocd.writeUInt16LE(files.length, 10);
-  eocd.writeUInt32LE(centralSize, 12);
-  eocd.writeUInt32LE(offset, 16);
-  return Buffer.concat([...locals, ...centrals, eocd]);
-}
-
-/** Byte offset of the first central-directory record. */
-function centralOffset(zip) {
-  const eocd = zip.length - 22;
-  return zip.readUInt32LE(eocd + 16);
-}
 
 const code = (expected) => (err) => err instanceof ZipError && err.code === expected;
 
