@@ -77,7 +77,10 @@ void test('walkPackages: nonexistent root yields nothing; root itself with manif
   try {
     const pkg = path.join(root, 'erp-annotations');
     const found = await collect(walkPackages(pkg));
-    assert.deepEqual(found.map((f) => f.dir), [pkg]);
+    assert.deepEqual(
+      found.map((f) => f.dir),
+      [pkg],
+    );
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
@@ -93,8 +96,7 @@ void test('walkDocs regression: unchanged by the package walker addition (doc co
     const pkgs = await collect(walkPackages(root));
     for (const { dir } of pkgs) {
       let hits = 0;
-      for await (const hit of walkDocs(dir)) {
-        hit;
+      for await (const _hit of walkDocs(dir)) {
         hits += 1;
       }
       assert.equal(hits, 0);
@@ -110,7 +112,11 @@ void test('annotationChunk: content + anchors + provenance in text, anchors filt
       id: 'ANN-FIN-001',
       kind: 'rationale',
       content: 'DRAFT -> POSTED one-way',
-      anchors: { featureId: 'FIN-VOUCHER-001', entity: 'app.erp.fin.dao.entity.ErpFinVoucher', stateId: 'DRAFT' },
+      anchors: {
+        featureId: 'FIN-VOUCHER-001',
+        entity: 'app.erp.fin.dao.entity.ErpFinVoucher',
+        stateId: 'DRAFT',
+      },
       source: { file: 'docs/design/finance/state-machine.md', anchor: '凭证过账' },
       provenance: { aiModel: 'm', session: 's', date: '2026-12-20' },
       review: { status: 'pending' },
@@ -166,7 +172,11 @@ void test('modelArtifactChunk: one entityArtifact = one chunk, MC aggregate appe
     {
       entity: 'app.erp.fin.dao.entity.ErpFinVoucher',
       bizObj: 'ErpFinVoucher',
-      meta: { entityName: 'app.erp.fin.dao.entity.ErpFinVoucher', primaryKey: 'id', fields: [{ name: 'id', type: 'java.lang.Long' }] },
+      meta: {
+        entityName: 'app.erp.fin.dao.entity.ErpFinVoucher',
+        primaryKey: 'id',
+        fields: [{ name: 'id', type: 'java.lang.Long' }],
+      },
       view: { grids: [{ id: 'list', cols: [{ id: 'code', label: '编码' }] }], forms: [] },
       biz: { actions: [{ kind: 'mutation', name: 'post', args: [{ name: 'id' }] }] },
     },
@@ -178,7 +188,11 @@ void test('modelArtifactChunk: one entityArtifact = one chunk, MC aggregate appe
   assert.ok(c.keywords.includes('ErpFinVoucher'));
   assert.deepEqual(c.breadcrumb, ['erp-model', 'finance.json']);
   assert.ok(c.text.includes('mutation post(id)'));
-  assert.ok(c.text.includes('model-consistency: 12 finding(s), top codes: label-mismatch=11, unknown-view-field=1'));
+  assert.ok(
+    c.text.includes(
+      'model-consistency: 12 finding(s), top codes: label-mismatch=11, unknown-view-field=1',
+    ),
+  );
   const noMc: any = modelArtifactChunk({ entity: 'X', bizObj: 'X' }, 'm', 1);
   assert.ok(noMc.text.includes('model-consistency: 0 findings'));
 });
@@ -204,18 +218,31 @@ void test('ormPackageChunks/modelPackageChunks: dispatch projections; missing pe
     mkdirSync(orm, { recursive: true });
     writeFileSync(
       path.join(orm, 'manifest.json'),
-      JSON.stringify({ pipeline: 'model-package-v1', packageKind: 'orm', files: [{ file: 'module-f/model/x.orm.xml', module: 'finance' }] }),
+      JSON.stringify({
+        pipeline: 'model-package-v1',
+        packageKind: 'orm',
+        files: [{ file: 'module-f/model/x.orm.xml', module: 'finance' }],
+      }),
     );
     writeFileSync(
       path.join(orm, 'finance.json'),
-      JSON.stringify({ module: 'finance', entities: [{ name: 'app.erp.fin.dao.entity.ErpFinVoucher', fields: [], relations: [] }] }),
+      JSON.stringify({
+        module: 'finance',
+        entities: [{ name: 'app.erp.fin.dao.entity.ErpFinVoucher', fields: [], relations: [] }],
+      }),
     );
-    const ormChunks = await ormPackageChunks(orm, JSON.parse(await readFile2(path.join(orm, 'manifest.json'))));
+    const ormChunks = await ormPackageChunks(
+      orm,
+      JSON.parse(await readFile2(path.join(orm, 'manifest.json'))),
+    );
     assert.equal(ormChunks.length, 1);
     assert.equal(ormChunks[0].kind, 'orm-entity');
     // missing per-module JSON -> throws (index.ts counts the package as failed)
     await assert.rejects(
-      ormPackageChunks(path.join(orm, '..'), JSON.parse(await readFile2(path.join(orm, 'manifest.json')))),
+      ormPackageChunks(
+        path.join(orm, '..'),
+        JSON.parse(await readFile2(path.join(orm, 'manifest.json'))),
+      ),
       /no entities|ENOENT|no per-module JSON/,
     );
 
@@ -223,28 +250,48 @@ void test('ormPackageChunks/modelPackageChunks: dispatch projections; missing pe
     mkdirSync(model, { recursive: true });
     writeFileSync(
       path.join(model, 'manifest.json'),
-      JSON.stringify({ pipeline: 'model-package-v1', packageKind: 'model', files: { 'module-finance/erp-f-meta/src/_vfs/a.xmeta': 'base' } }),
+      JSON.stringify({
+        pipeline: 'model-package-v1',
+        packageKind: 'model',
+        files: { 'module-finance/erp-f-meta/src/_vfs/a.xmeta': 'base' },
+      }),
     );
     writeFileSync(
       path.join(model, 'finance.json'),
-      JSON.stringify({ module: 'finance', meta: { ErpFinVoucher: { entityName: 'E1', primaryKey: 'id', fields: [] } }, view: {}, biz: {} }),
+      JSON.stringify({
+        module: 'finance',
+        meta: { ErpFinVoucher: { entityName: 'E1', primaryKey: 'id', fields: [] } },
+        view: {},
+        biz: {},
+      }),
     );
     writeFileSync(
       path.join(model, 'indexes.json'),
       JSON.stringify({
         entityToModule: { E1: 'finance' },
         bizObjToEntity: { ErpFinVoucher: 'E1' },
-        entityArtifacts: { E1: { meta: 'module-finance/', view: 'module-finance/', biz: 'module-finance/' } },
+        entityArtifacts: {
+          E1: { meta: 'module-finance/', view: 'module-finance/', biz: 'module-finance/' },
+        },
       }),
     );
-    writeFileSync(path.join(model, 'consistency-report.json'), JSON.stringify({ findings: { 'MC-01': [{ code: 'c', backlinks: [{ entity: 'E1' }] }] } }));
-    const modelChunks = await modelPackageChunks(model, JSON.parse(await readFile2(path.join(model, 'manifest.json'))));
+    writeFileSync(
+      path.join(model, 'consistency-report.json'),
+      JSON.stringify({ findings: { 'MC-01': [{ code: 'c', backlinks: [{ entity: 'E1' }] }] } }),
+    );
+    const modelChunks = await modelPackageChunks(
+      model,
+      JSON.parse(await readFile2(path.join(model, 'manifest.json'))),
+    );
     assert.equal(modelChunks.length, 1);
     assert.equal(modelChunks[0].kind, 'model-artifact');
     assert.ok(modelChunks[0].text.includes('model-consistency: 1 finding(s)'));
     // missing consistency-report degrades to an empty aggregate, not a failure
     rmSync(path.join(model, 'consistency-report.json'));
-    const modelChunks2 = await modelPackageChunks(model, JSON.parse(await readFile2(path.join(model, 'manifest.json'))));
+    const modelChunks2 = await modelPackageChunks(
+      model,
+      JSON.parse(await readFile2(path.join(model, 'manifest.json'))),
+    );
     assert.ok(modelChunks2[0].text.includes('model-consistency: 0 findings'));
   } finally {
     rmSync(root, { recursive: true, force: true });

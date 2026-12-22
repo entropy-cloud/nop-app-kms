@@ -17,7 +17,7 @@ import {
   PLAN_JSON,
   GOOD_SYNTHESIS,
 } from './deepsearch-helpers.ts';
-import type { NopCodeResolver } from '../src/codeAnchor.ts';
+import type { NopCodeResolver } from '../src/code-anchor.ts';
 
 const KO_ID = `ko_${'ab'.repeat(16)}`;
 const MISSING_REF = 'nop-code:nop.Missing.symbol';
@@ -128,7 +128,7 @@ void test('node runs in the sequential engine; gaps pass through verbatim', asyn
 });
 
 async function resolveDirect(): Promise<string> {
-  const { resolveObjectAnchors } = await import('../src/codeAnchor.ts');
+  const { resolveObjectAnchors } = await import('../src/code-anchor.ts');
   const result = await resolveObjectAnchors(KO_ID, {
     objectStore: objectStoreStub() as never,
     resolver: missResolver,

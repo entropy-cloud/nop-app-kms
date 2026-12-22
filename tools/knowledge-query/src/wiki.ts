@@ -12,7 +12,7 @@
 // can distinguish `not-found` from `unpublished` without guessing a neighbouring path.
 
 import { createHash } from 'node:crypto';
-import { existsSync, lstatSync, readFileSync, readdirSync } from 'node:fs';
+import { lstatSync, readFileSync, readdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 
@@ -82,9 +82,7 @@ function lockedTargetPath(value: unknown): value is string {
 
 /** Lexical, deterministic key: the identity of one locked page inside one target. */
 export function wikiKey(target: string, pagePath: string): string {
-  return createHash('sha256')
-    .update(`${String(target)}\u0000${String(pagePath)}`, 'utf8')
-    .digest('hex');
+  return createHash('sha256').update(`${target}\u0000${pagePath}`, 'utf8').digest('hex');
 }
 
 /** Resolve `<corpusRoot>/wiki` recursively, refusing symlinks and paths that escape it. */
@@ -116,7 +114,7 @@ function wikiStateFiles(corpusRoot: string): WikiStateFile[] {
   return out.sort((a, b) => (a.target < b.target ? -1 : a.target > b.target ? 1 : 0));
 }
 
-function readState(file: string): any | null {
+function readState(file: string): any {
   try {
     return yaml.load(readFileSync(file, 'utf8')) as any;
   } catch {
@@ -129,7 +127,7 @@ function stateRecords(state: any): any[] {
 }
 
 function anchorsIn(markdown: string, target: string): string[] {
-  return [...String(markdown ?? '').matchAll(/analyzed:\/\/[^\s`)\]]+/g)]
+  return [...markdown.matchAll(/analyzed:\/\/[^\s`)\]]+/g)]
     .map((m) => m[0])
     .filter((uri) => uri.startsWith(`analyzed://${target}/`)); // no cross-doc anchors
 }
@@ -224,7 +222,7 @@ export type WikiLookup =
 /** Deterministic lookup by stable key. A draft with the same key is explicitly
  *  `unpublished` — the caller can tell "hidden page" from "no such page". */
 export function lookupWikiKey(corpusRoot: string, key: string): WikiLookup {
-  const wanted = String(key ?? '');
+  const wanted = key;
   if (!wanted) return { status: 'not-found', reason: 'missing key', target: '', page: '' };
   for (const stateFile of wikiStateFiles(corpusRoot)) {
     const state = readState(stateFile.file);
@@ -260,8 +258,8 @@ export function lookupWikiKey(corpusRoot: string, key: string): WikiLookup {
 
 /** Lookup by locked `target` + page path, with the same explicit reasons as `lookupWikiKey`. */
 export function lookupWikiPage(corpusRoot: string, target: string, pagePath: string): WikiLookup {
-  const targetId = String(target ?? '');
-  const page = String(pagePath ?? '');
+  const targetId = target;
+  const page = pagePath;
   if (!lockedTargetPath(targetId) || !lockedPagePath(page))
     return { status: 'not-found', reason: 'invalid target or page path', target: targetId, page };
   for (const stateFile of wikiStateFiles(corpusRoot)) {

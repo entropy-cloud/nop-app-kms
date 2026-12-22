@@ -84,13 +84,13 @@ export type LocateVerdict =
  *  Covers doc-root `summary.md`, `*-summary*`, a sidecar `summary` field, and
  *  `state.yaml`'s `summary-md` key. */
 export function isSummarySource(source: string): boolean {
-  return /(^|[^A-Za-z])summary([^A-Za-z]|$)/i.test(String(source ?? ''));
+  return /(^|[^A-Za-z])summary([^A-Za-z]|$)/i.test(source);
 }
 
 /** Numeric tokens in `quote` that are absent from `text` with digit boundaries. */
 export function missingNumbers(quote: string, text: string): string[] {
-  const numbers = String(quote ?? '').match(/\d+(?:\.\d+)?/g) ?? [];
-  return numbers.filter((n) => !new RegExp(`(?<![\\d.])${n}(?![\\d])`).test(String(text ?? '')));
+  const numbers = quote.match(/\d+(?:\.\d+)?/g) ?? [];
+  return numbers.filter((n) => !new RegExp(`(?<![\\d.])${n}(?![\\d])`).test(text));
 }
 
 function requiredString(value: unknown, field: string, claim: string): string {
@@ -146,7 +146,7 @@ export function loadClaims(workdir: string): ClaimRecord[] {
       return out;
     });
     const label = String(src.label ?? '');
-    const labelScore = LABEL_SCORES[label as ClaimLabel] ?? 0;
+    const labelScore = Object.hasOwn(LABEL_SCORES, label) ? LABEL_SCORES[label as ClaimLabel] : 0;
     if (src.labelScore !== undefined && Number(src.labelScore) !== labelScore)
       throw new Error(`claim ${claimKey}: labelScore must match label ${label || '(unknown)'}`);
     return {
@@ -178,7 +178,7 @@ export function locateBeforeWrite(claim: ClaimRecord, corpusRoot: string): Locat
       detail: `summary-sourced claim is never evidence: ${claim.source}`,
       matches: [],
     };
-  if (!claim.evidence || claim.evidence.length === 0)
+  if (claim.evidence.length === 0)
     return {
       decision: 'workitem',
       kind: 'missing-evidence',
@@ -244,19 +244,19 @@ export function lintClaims(
   for (const claim of claims) {
     const key = claim.claimKey || claim.id;
     let mechanicallyBlocked = false;
-    if (!(CLAIM_STATUSES as readonly string[]).includes(String(claim.status))) {
+    if (!(CLAIM_STATUSES as readonly string[]).includes(claim.status)) {
       workitems.push({
         key,
         kind: 'unknown-status',
-        detail: `unknown status: ${String(claim.status)}`,
+        detail: `unknown status: ${claim.status}`,
       });
       mechanicallyBlocked = true;
     }
-    if (!(CLAIM_LABELS as readonly string[]).includes(String(claim.label))) {
+    if (!(CLAIM_LABELS as readonly string[]).includes(claim.label)) {
       workitems.push({
         key,
         kind: 'unknown-label',
-        detail: `unknown label: ${String(claim.label)}`,
+        detail: `unknown label: ${claim.label}`,
       });
       mechanicallyBlocked = true;
     }

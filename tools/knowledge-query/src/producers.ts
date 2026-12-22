@@ -132,7 +132,7 @@ function stableSourcePath(file: string, repoRoot: string): string {
 }
 
 export interface Frontmatter {
-  data: Record<string, string>;
+  data: Record<string, string | undefined>;
   body: string;
 }
 

@@ -151,7 +151,11 @@ void test('collector emits module nodes, module-dep/delta-override edges, and pa
     edgeSet.has('nop-module:nop/core->nop-resource:nop/core/User.orm.xml(nop-resource-of)'),
   );
   // every edge is labeled path-list
-  assert.ok(got.edges.every((e) => e.granularity === 'path-list'));
+  const expectedGranularity: string = 'path-list';
+  assert.deepEqual(
+    got.edges.map((e) => e.granularity).filter((g) => g !== expectedGranularity),
+    [],
+  );
 });
 
 void test('SENTINEL: no DSL file content leaks into any collected row', (t) => {
@@ -376,7 +380,9 @@ void test(
         byKind[e.kind] = (byKind[e.kind] ?? 0) + 1;
       }
     }
-    t.diagnostic(`erp VFS roots: ${expandVfsRoots(roots).length} expanded from ${roots.length} configured entry`);
+    t.diagnostic(
+      `erp VFS roots: ${expandVfsRoots(roots).length} expanded from ${roots.length} configured entry`,
+    );
     t.diagnostic(`non-module resource rows: ${resourceCount} (expected 4626)`);
     t.diagnostic(`total nop rows: ${graph.nodes.size}`);
     t.diagnostic(`edges: ${edgeKeys.size} by kind ${JSON.stringify(byKind)}`);

@@ -475,7 +475,7 @@ function makeNopVfs(t: any) {
   return root;
 }
 
-async function buildNopStoreFixture(t: any) {
+function buildNopStoreFixture(t: any) {
   const vfsRoot = makeNopVfs(t);
   const dir = mkdtempSync(path.join(tmpdir(), 'kqs-nopgraphdb-'));
   t.after(() => {
@@ -489,7 +489,7 @@ async function buildNopStoreFixture(t: any) {
 
 void test('loadConfigGraph merges nop-resource nodes; navigation crosses both new edge kinds', async (t) => {
   const { graphFile } = await buildFixture(t);
-  const nopDb = await buildNopStoreFixture(t);
+  const nopDb = buildNopStoreFixture(t);
   resetGraphCache();
   resetNopGraphCache();
   const config = {
@@ -530,8 +530,8 @@ void test('loadConfigGraph merges nop-resource nodes; navigation crosses both ne
   assert.ok(deltaToBase.paths[0].edges.some((e) => e.kind === 'nop-delta-override'));
 });
 
-void test('filterEdgesForLibrary keeps nop-resource edges (untagged, corpus-level)', async (t) => {
-  const nopDb = await buildNopStoreFixture(t);
+void test('filterEdgesForLibrary keeps nop-resource edges (untagged, corpus-level)', (t) => {
+  const nopDb = buildNopStoreFixture(t);
   resetGraphCache();
   resetNopGraphCache();
   const g = loadNopResourceGraph(nopDb)!;
@@ -550,8 +550,8 @@ void test('filterEdgesForLibrary keeps nop-resource edges (untagged, corpus-leve
   }
 });
 
-void test('loadConfigGraph serves the nop graph when conceptMap is off', async (t) => {
-  const nopDb = await buildNopStoreFixture(t);
+void test('loadConfigGraph serves the nop graph when conceptMap is off', (t) => {
+  const nopDb = buildNopStoreFixture(t);
   const emptyDir = mkdtempSync(path.join(tmpdir(), 'kqs-nonopdb-'));
   t.after(() => {
     rmSync(emptyDir, { recursive: true, force: true });

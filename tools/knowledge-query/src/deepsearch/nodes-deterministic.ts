@@ -7,7 +7,7 @@ import { scanEvidence } from './injection.ts';
 import { verifyCitations } from './verify.ts';
 import { type DeepsearchState, type Evidence } from './state.ts';
 import { loadConceptMap, loadGlossary, resolveGlossaryPath, understandQuery } from '../glossary.ts';
-import { resolveObjectAnchors } from '../codeAnchor.ts';
+import { resolveObjectAnchors } from '../code-anchor.ts';
 import { expiryHalt, type KernelDeps, type NodePartial } from './kernel.ts';
 
 // WI6: cap on objects anchored per node execution — the wall-clock budget below is the

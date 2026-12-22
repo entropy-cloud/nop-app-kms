@@ -20,6 +20,7 @@
 
 import path from 'node:path';
 import { ConfigError } from './config.ts';
+import { stdoutLine } from './log.ts';
 import { isEntrypoint, parseArgs, runMain } from './cli.ts';
 import { KNOWLEDGE_OBJECT_STATUSES, type ObjectStatus } from './knowledge-objects.ts';
 import { openKnowledgeStore, type KnowledgeStore } from './knowledge-store.ts';
@@ -48,10 +49,10 @@ interface DriftCliResult extends DriftEnvelope {
   exitCode: number;
 }
 
-export async function main(argv: string[]): Promise<number> {
+export function main(argv: string[]): number {
   const args = parseArgs(argv);
   if (args.help) {
-    console.log(USAGE);
+    stdoutLine(USAGE);
     return 0;
   }
   const command = args._[0];
@@ -117,7 +118,7 @@ function runTransition(store: KnowledgeStore, args: Record<string, unknown>): nu
     recordCreated: result.recordCreated,
     ...(result.backLink ? { backLink: result.backLink } : {}),
   };
-  console.log(JSON.stringify(out, null, 2));
+  stdoutLine(JSON.stringify(out, null, 2));
   return 0;
 }
 
@@ -127,10 +128,10 @@ function runCheckDrift(store: KnowledgeStore, args: Record<string, unknown>): nu
   const env = checkDrift(store, { currentFingerprint: fingerprint });
   const exitCode = env.actionable.length > 0 ? 1 : 0;
   const out: DriftCliResult = { ...env, exitCode };
-  console.log(JSON.stringify(out, null, 2));
+  stdoutLine(JSON.stringify(out, null, 2));
   return exitCode;
 }
 
 if (isEntrypoint(import.meta.url)) {
-  runMain(() => main(process.argv.slice(2)));
+  runMain(() => Promise.resolve(main(process.argv.slice(2))));
 }

@@ -110,7 +110,7 @@ const baseEvent = {
   detail: { count: 1 },
 };
 
-test('redactJson drops secret-like keys at any depth and closes detail to allowlisted enums', () => {
+void test('redactJson drops secret-like keys at any depth and closes detail to allowlisted enums', () => {
   const out: any = redactJson({
     traceId: 'trace-1',
     q: 'query text must never be stored',
@@ -143,7 +143,7 @@ test('redactJson drops secret-like keys at any depth and closes detail to allowl
   });
 });
 
-test('event replay is idempotent across two writer instances and after rotation', (t) => {
+void test('event replay is idempotent across two writer instances and after rotation', (t) => {
   const root = mkdtempSync(path.join(tmpdir(), 'kqs-idem-'));
   t.after(() => {
     rmSync(root, { recursive: true, force: true });
@@ -165,7 +165,7 @@ test('event replay is idempotent across two writer instances and after rotation'
   assert.equal(rows.length, 1);
 });
 
-test('day rotation uses the first record day as a deterministic suffix', (t) => {
+void test('day rotation uses the first record day as a deterministic suffix', (t) => {
   const root = mkdtempSync(path.join(tmpdir(), 'kqs-rotate-day-'));
   t.after(() => {
     rmSync(root, { recursive: true, force: true });
@@ -189,7 +189,7 @@ test('day rotation uses the first record day as a deterministic suffix', (t) => 
   assert.equal(writerSchemaIsExact(dir), true);
 });
 
-test('size rotation is deterministic and the retention cap keeps the newest files', (t) => {
+void test('size rotation is deterministic and the retention cap keeps the newest files', (t) => {
   const root = mkdtempSync(path.join(tmpdir(), 'kqs-rotate-size-'));
   t.after(() => {
     rmSync(root, { recursive: true, force: true });
@@ -235,7 +235,7 @@ function writerSchemaIsExact(dir: string): boolean {
   );
 }
 
-test('concurrent appends keep one atomic line per event', async (t) => {
+void test('concurrent appends keep one atomic line per event', async (t) => {
   const root = mkdtempSync(path.join(tmpdir(), 'kqs-append-'));
   t.after(() => {
     rmSync(root, { recursive: true, force: true });
@@ -244,7 +244,9 @@ test('concurrent appends keep one atomic line per event', async (t) => {
   const b = new TelemetryWriter('default', { root });
   const jobs = Array.from({ length: 30 }, (_, i) => {
     const input = { ...baseEvent, traceId: `t-${i}`, spanId: `s-${i}` };
-    return i % 2 === 0 ? a.appendEvent(input) : b.appendEvent(input);
+    return Promise.resolve().then(() =>
+      i % 2 === 0 ? a.appendEvent(input) : b.appendEvent(input),
+    );
   });
   await Promise.all(jobs);
   const dir = path.join(root, 'default');
@@ -254,7 +256,7 @@ test('concurrent appends keep one atomic line per event', async (t) => {
   assert.equal(writerSchemaIsExact(dir), true);
 });
 
-test('__cost reconciles ceil(chars/4) with injected LlmCompletion and emits zero-cost rows', async (t) => {
+void test('__cost reconciles ceil(chars/4) with injected LlmCompletion and emits zero-cost rows', async (t) => {
   const { base, state } = await fixture(t);
   const injected = [
     { promptChars: 101, outputChars: 43, ms: 12 },
@@ -264,11 +266,11 @@ test('__cost reconciles ceil(chars/4) with injected LlmCompletion and emits zero
   state.deepsearch.llm = {
     model: 'fake-model',
     timeoutMs: 1000,
-    complete: async () => {
+    complete: () => {
       const c = injected[next % injected.length];
       next += 1;
       // No answer marker / JSON envelope: the strict corrective retry makes TWO calls.
-      return { text: `JSON-CODE register [1] ${next}`, ...c };
+      return Promise.resolve({ text: `JSON-CODE register [1] ${next}`, ...c });
     },
   };
 
@@ -304,7 +306,7 @@ test('__cost reconciles ceil(chars/4) with injected LlmCompletion and emits zero
   );
 });
 
-test('seeded document quote and secret-like detail key never reach disk or __events', async (t) => {
+void test('seeded document quote and secret-like detail key never reach disk or __events', async (t) => {
   const { base, telemetryRoot } = await fixture(t);
   const quote = 'The 1997 master agreement requires a 30-day escalation window.';
   const writer = new TelemetryWriter('default', { root: telemetryRoot });
@@ -330,7 +332,7 @@ test('seeded document quote and secret-like detail key never reach disk or __eve
   assert.deepEqual(seeded.detail, { code: 'ok', count: 7 });
 });
 
-test('pre-dispatch 401 emits exactly one event with the auth error code', async (t) => {
+void test('pre-dispatch 401 emits exactly one event with the auth error code', async (t) => {
   const { base, telemetryRoot } = await fixture(t, ['  auth-token: master-tok']);
   const denied = await fetch(`${base}/r/KnowledgeQueryApi__search?q=x`);
   assert.equal(denied.status, 401);
@@ -354,7 +356,7 @@ test('pre-dispatch 401 emits exactly one event with the auth error code', async 
   assert.equal(viaApi.length, 1);
 });
 
-test('pre-dispatch 403 emits exactly one permission-denied event', async (t) => {
+void test('pre-dispatch 403 emits exactly one permission-denied event', async (t) => {
   const { base, telemetryRoot } = await fixture(t, [
     '  auth-tokens:',
     '    - token: domain-only',
@@ -381,7 +383,7 @@ test('pre-dispatch 403 emits exactly one permission-denied event', async (t) => 
   );
 });
 
-test('__events @selection projects records and unknown fields hard-fail', async (t) => {
+void test('__events @selection projects records and unknown fields hard-fail', async (t) => {
   const { base } = await fixture(t);
   // The __events request emits its own completion only after it has read the ledger.
   assert.equal((await rpc(base, 'KnowledgeQueryApi__stats', {})).status, 200);
@@ -400,7 +402,7 @@ test('__events @selection projects records and unknown fields hard-fail', async 
   assert.equal(bad.body.code, 'nop.err.kq.search.invalid-selection');
 });
 
-test('missing telemetry directory returns an empty ledger, and config validates telemetry.root', async (t) => {
+void test('missing telemetry directory returns an empty ledger, and config validates telemetry.root', async (t) => {
   const root = mkdtempSync(path.join(tmpdir(), 'kqs-empty-'));
   t.after(() => {
     rmSync(root, { recursive: true, force: true });
@@ -411,7 +413,7 @@ test('missing telemetry directory returns an empty ledger, and config validates 
 
   const bad = await loadConfig({ userConfig: { telemetry: { root: 42 } } }).then(
     () => null,
-    (e: Error) => e,
+    (e: unknown) => (e instanceof Error ? e : new Error(String(e))),
   );
   assert.match(String(bad?.message), /config\.telemetry\.root/);
 });

@@ -87,7 +87,7 @@ KMS 图中新增 nop 资源节点（与 Anchor 互补：Anchor 是弱引用，�
 ## 3. 检索与图导航
 
 - **索引扩展**：新对象类型接入现有索引构建流程（`store.ts` 的 `rebuildAtomically`/`rebuildFts` + `chunk.ts` 分块），类型作为过滤维度（WI1 时顺带收拢统一索引入口，若实现中仍有价值）；术语表（`glossary.yaml`）扩充 nop 术语包（WI5）供查询理解。
-- **图导航**：`graph.ts` 增加对象类型节点与 TypedLink 边（`crossrefs.ts` 现有 `CROSSREF_KINDS` 仅 relates-to/parent-of，implements/verifies/supersedes/affects/cites 为新增 kind，沿用其模式）；跨锚点导航（文档图 → 代码图）封装为独立模块 `codeAnchor.ts`：输入 ko_id，返回代码图侧路径/影响结果（调用 nop-code GraphQL）。
+- **图导航**：`graph.ts` 增加对象类型节点与 TypedLink 边（`crossrefs.ts` 现有 `CROSSREF_KINDS` 仅 relates-to/parent-of，implements/verifies/supersedes/affects/cites 为新增 kind，沿用其模式）；跨锚点导航（文档图 → 代码图）封装为独立模块 `code-anchor.ts`：输入 ko_id，返回代码图侧路径/影响结果（调用 nop-code GraphQL）。
 - **deepsearch 扩展**：deepsearch 是预算驱动的轮次引擎（presets quick/standard/deep，langgraph + sequential fallback 双实现），在其节点图中新增 `cross-code-graph` 节点（retrieve 之后、verify 之前），受 max-llm-calls/wall-clock-ms 预算约束；两个引擎实现都要接线；代码图返回的 gaps 原样带回，不吞掉。
 - **覆盖度查询 API**（WI8）：canonical 操作登记在 `/r/` 面，`/v1/traceability/*` 仅作为兼容适配器（见 §5）：
   - canonical：`KnowledgeQueryApi__traceability`（requirement/{id} 链路 + 缺口）、`KnowledgeQueryApi__traceabilityGaps`（kind=untested|unimplemented|stale-anchor）、`KnowledgeQueryApi__symbolTrace`（反向：代码符号关联的需求/测试）
@@ -109,7 +109,7 @@ KMS 图中新增 nop 资源节点（与 Anchor 互补：Anchor 是弱引用，�
 
 - **API 层**：canonical `/r/{BizObj}__{method}` 操作逐个迁移为 nop GraphQL BizModel bean；响应形状守 `ApiResponse` 约定（成功 status=0 时仅 data，失败时 code/msg；请求 flat body）；迁移期间 REST/MCP 为兼容壳，内部转发。
 - **存储 seam**（WI14）：在既有 `StorePort` 边界（`tools/knowledge-query/src/store.ts`，受 `check-store-seam` 守护）上重构为面向知识对象的粗粒度 `KnowledgeStore` 接口（get/put/query/graph），并给出消除 `StorePort.db` deprecated 直连 SQL 通道的路径；SQLite 实现与未来平台持久化实现互换。
-- **图统一**（WI15）：统一查询面 = nop-code 图（代码权威）+ KMS 对象图（知识权威），经 Anchor/`codeAnchor.ts` 连接；不把两图物理合并成一张表，保持各自权威与各自指纹。
+- **图统一**（WI15）：统一查询面 = nop-code 图（代码权威）+ KMS 对象图（知识权威），经 Anchor/`code-anchor.ts` 连接；不把两图物理合并成一张表，保持各自权威与各自指纹。
 
 ## 7. 风险与开放问题
 

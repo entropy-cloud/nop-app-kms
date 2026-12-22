@@ -211,7 +211,7 @@ Per design §6: canonical operations migrate **one-by-one**; there is no big-ban
   shared with Java; `fingerprintState` remains tri-state (`absent`/`matched`/`stale`) with
   `absent` the honest shipped state; empty stores answer honest empty envelopes, never errors.
 - **WI15 graph unification**: the unified query face joins the nop-code graph (code authority)
-  with the KMS object graph (knowledge authority) through anchors (`tools/knowledge-query/src/codeAnchor.ts`);
+  with the KMS object graph (knowledge authority) through anchors (`tools/knowledge-query/src/code-anchor.ts`);
   the two graphs are never physically merged into one table. Java BizModels must consume anchor
   refs as opaque strings, keep `degraded-anchor` a typed gap (never an error), and never report
   fingerprint `matched` without a live resolver behind the WI10 seam.

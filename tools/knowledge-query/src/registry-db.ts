@@ -13,6 +13,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { and, eq, gt, isNull, ne, or } from 'drizzle-orm';
+import { textValue } from './config.ts';
 import { drizzle } from 'drizzle-orm/sqlite-proxy';
 import {
   nopAuthDept,
@@ -176,6 +177,8 @@ export function generateNopId(): string {
 }
 
 /** One sanitized NopAuthUser projection for every returning path (no password/salt). */
+export function toUserBean(row: NopAuthUserRow): Record<string, unknown>;
+export function toUserBean(row: NopAuthUserRow | null | undefined): Record<string, unknown> | null;
 export function toUserBean(row: NopAuthUserRow | null | undefined): Record<string, unknown> | null {
   if (!row) return null;
   const { password: _password, salt: _salt, ...bean } = row;
@@ -335,8 +338,8 @@ function compileOrderBy(
   const push = (entry: any) => {
     if (typeof entry === 'string') {
       for (const part of entry.split(',')) {
-        const [field, dir] = part.trim().split(/\s+/);
-        if (field) items.push({ field, dir: /^desc$/i.test(dir ?? '') ? 'DESC' : 'ASC' });
+        const [field, dir = ''] = part.trim().split(/\s+/);
+        if (field) items.push({ field, dir: /^desc$/i.test(dir) ? 'DESC' : 'ASC' });
       }
       return;
     }
@@ -462,17 +465,16 @@ export class RegistryDb {
     );
   }
 
+  // eslint-disable-next-line @typescript-eslint/require-await -- Promise contract: the SQLite handle is synchronous, but callers rely on rejection (assert.rejects); a sync throw would escape the returned promise
   async findUserPage(input: UserPageInput = {}): Promise<UserPage> {
     const limit = positiveInt(input.limit, 10, 500, 'limit');
     const offset = positiveInt(input.offset, 0, Number.MAX_SAFE_INTEGER, 'offset');
     const { where, params } = compileFilter(input.filter);
-    const total = Number(
-      (
-        this.handle
-          .prepare(`SELECT count(*) AS n FROM nop_auth_user WHERE del_flag = 0 AND ${where}`)
-          .get(...(params as any[])) as { n: number }
-      ).n,
-    );
+    const total = (
+      this.handle
+        .prepare(`SELECT count(*) AS n FROM nop_auth_user WHERE del_flag = 0 AND ${where}`)
+        .get(...(params as any[])) as { n: number }
+    ).n;
     const rows = this.handle
       .prepare(
         `SELECT * FROM nop_auth_user WHERE del_flag = 0 AND ${where} ORDER BY ${compileOrderBy(input.orderBy)} LIMIT ? OFFSET ?`,
@@ -495,7 +497,7 @@ export class RegistryDb {
     try {
       await this.db.update(nopAuthUser).set(patch).where(eq(nopAuthUser.userId, userId));
     } catch (e) {
-      throw mapUserConstraint(e, String(patch.userName ?? ''));
+      throw mapUserConstraint(e, patch.userName ?? '');
     }
     return true;
   }
@@ -637,6 +639,7 @@ export class RegistryDb {
    * Nop's fixed-window counter in ONE atomic upsert: expired window restarts at 1 with a
    * fresh expireAt; otherwise the count increments and expireAt is kept.
    */
+  // eslint-disable-next-line @typescript-eslint/require-await -- Promise contract: the SQLite handle is synchronous, but callers rely on rejection (assert.rejects); a sync throw would escape the returned promise
   async recordLoginFailure(attemptKey: string, now: number, windowMs: number): Promise<number> {
     const freshExpireAt = now + windowMs;
     const row = this.handle
@@ -654,7 +657,7 @@ export class RegistryDb {
       )
       .get(attemptKey, freshExpireAt, now, now, freshExpireAt) as
       { fail_count: number } | undefined;
-    return Number(row?.fail_count ?? 1);
+    return row?.fail_count ?? 1;
   }
 
   async getLoginAttempt(attemptKey: string): Promise<NopAuthLoginAttemptRow | null> {
@@ -702,17 +705,16 @@ export class RegistryDb {
     return row ? memberFromSqlite(row) : null;
   }
 
+  // eslint-disable-next-line @typescript-eslint/require-await -- Promise contract: the SQLite handle is synchronous, but callers rely on rejection (assert.rejects); a sync throw would escape the returned promise
   async findLibraryPage(input: PageInput = {}): Promise<LibraryPage> {
     const limit = positiveInt(input.limit, 10, 500, 'limit');
     const offset = positiveInt(input.offset, 0, Number.MAX_SAFE_INTEGER, 'offset');
     const { where, params } = compileFilter(input.filter, LIBRARY_FILTER_COLUMNS);
-    const total = Number(
-      (
-        this.handle
-          .prepare(`SELECT count(*) AS n FROM nop_kms_library WHERE ${where}`)
-          .get(...(params as any[])) as { n: number }
-      ).n,
-    );
+    const total = (
+      this.handle
+        .prepare(`SELECT count(*) AS n FROM nop_kms_library WHERE ${where}`)
+        .get(...(params as any[])) as { n: number }
+    ).n;
     const rows = this.handle
       .prepare(
         `SELECT * FROM nop_kms_library WHERE ${where} ORDER BY ${compileOrderBy(
@@ -808,17 +810,16 @@ export class RegistryDb {
     return row;
   }
 
+  // eslint-disable-next-line @typescript-eslint/require-await -- Promise contract: the SQLite handle is synchronous, but callers rely on rejection (assert.rejects); a sync throw would escape the returned promise
   async findApiTokenPage(input: PageInput = {}): Promise<ApiTokenPage> {
     const limit = positiveInt(input.limit, 10, 500, 'limit');
     const offset = positiveInt(input.offset, 0, Number.MAX_SAFE_INTEGER, 'offset');
     const { where, params } = compileFilter(input.filter, TOKEN_FILTER_COLUMNS);
-    const total = Number(
-      (
-        this.handle
-          .prepare(`SELECT count(*) AS n FROM nop_kms_api_token WHERE ${where}`)
-          .get(...(params as any[])) as { n: number }
-      ).n,
-    );
+    const total = (
+      this.handle
+        .prepare(`SELECT count(*) AS n FROM nop_kms_api_token WHERE ${where}`)
+        .get(...(params as any[])) as { n: number }
+    ).n;
     const rows = this.handle
       .prepare(
         `SELECT * FROM nop_kms_api_token WHERE ${where} ORDER BY ${compileOrderBy(
@@ -871,8 +872,8 @@ export class RegistryDb {
 
 /** Map a raw-SQL row (physical column names) to the Drizzle-shaped user row. */
 function userFromSqlite(row: Record<string, unknown>): NopAuthUserRow {
-  const str = (v: unknown): string => String(v);
-  const opt = (v: unknown): string | null => (v == null ? null : String(v));
+  const str = textValue;
+  const opt = (v: unknown): string | null => (v == null ? null : textValue(v));
   const num = (v: unknown): number => Number(v);
   const optNum = (v: unknown): number | null => (v == null ? null : Number(v));
   return {
@@ -902,8 +903,8 @@ function userFromSqlite(row: Record<string, unknown>): NopAuthUserRow {
 
 function mapUserConstraint(error: unknown, userName: string): unknown {
   const messages = [
-    String((error as Error)?.message ?? error),
-    String((error as { cause?: Error })?.cause?.message ?? ''),
+    error instanceof Error ? error.message : String(error),
+    error instanceof Error && error.cause instanceof Error ? error.cause.message : '',
   ];
   if (
     messages.some((m) => /UNIQUE constraint failed: nop_auth_user\.(user_name|USER_NAME)/i.test(m))
@@ -922,7 +923,7 @@ export function toApiTokenBean(
   const { tokenHash: _tokenHash, roleIds, ...bean } = row;
   let roles: string[] = [];
   try {
-    const parsed = roleIds ? JSON.parse(String(roleIds)) : [];
+    const parsed = roleIds ? JSON.parse(roleIds) : [];
     if (Array.isArray(parsed)) roles = parsed.map(String);
   } catch {
     roles = [];
@@ -963,7 +964,7 @@ function memberFromSqlite(row: Record<string, unknown>): NopKmsLibraryMemberRow 
 }
 
 function tokenFromSqlite(row: Record<string, unknown>): NopKmsApiTokenRow {
-  const opt = (v: unknown): string | null => (v == null ? null : String(v));
+  const opt = (v: unknown): string | null => (v == null ? null : textValue(v));
   const optNum = (v: unknown): number | null => (v == null ? null : Number(v));
   return {
     tokenId: String(row.token_id),
@@ -980,8 +981,8 @@ function tokenFromSqlite(row: Record<string, unknown>): NopKmsApiTokenRow {
 
 function mapLibraryConstraint(error: unknown, libraryId: string): unknown {
   const messages = [
-    String((error as Error)?.message ?? error),
-    String((error as { cause?: Error })?.cause?.message ?? ''),
+    error instanceof Error ? error.message : String(error),
+    error instanceof Error && error.cause instanceof Error ? error.cause.message : '',
   ];
   if (
     messages.some((m) =>
@@ -995,8 +996,8 @@ function mapLibraryConstraint(error: unknown, libraryId: string): unknown {
 
 function mapTokenConstraint(error: unknown): unknown {
   const messages = [
-    String((error as Error)?.message ?? error),
-    String((error as { cause?: Error })?.cause?.message ?? ''),
+    error instanceof Error ? error.message : String(error),
+    error instanceof Error && error.cause instanceof Error ? error.cause.message : '',
   ];
   if (
     messages.some((m) =>

@@ -128,7 +128,6 @@ void test('capture mints all four families with correct types, titles, provenanc
   assert.equal(gov.title, 'governance-state: docs/roadmaps/demo-roadmap.md');
 
   // provenance: real path, sha256 of file bytes, shared capturedAt, producer prefix
-  const roadmapFile = path.join(root, 'docs', 'roadmaps', 'demo-roadmap.md');
   const wi2Obj = store.list({ type: 'workitem' }).find((o) => o.title.startsWith('WI2'))!;
   assert.equal(wi2Obj.provenance.sourcePath, 'docs/roadmaps/demo-roadmap.md');
   assert.equal(wi2Obj.provenance.contentHash, sha256Hex('- [ ] WI2 Not yet done (deps: WI1)'));

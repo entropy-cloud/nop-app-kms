@@ -11,7 +11,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { KnowledgeObjectStore } from '../src/knowledge-objects.ts';
 import type { LoadedGraph, GraphEdge, GraphNode } from '../src/graph.ts';
-import { ABSENT_RESOLVER_REASON, type NopCodeResolver } from '../src/codeAnchor.ts';
+import { ABSENT_RESOLVER_REASON, type NopCodeResolver } from '../src/code-anchor.ts';
 import {
   UNIFIED_GRAPH_ABSENT_TAG,
   unifiedGraphQuery,

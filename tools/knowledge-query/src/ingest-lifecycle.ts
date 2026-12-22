@@ -13,6 +13,7 @@
 import path from 'node:path';
 import { ConfigError } from './config.ts';
 import { isEntrypoint, parseArgs, runMain } from './cli.ts';
+import { stdoutLine } from './log.ts';
 import { openKnowledgeStore } from './knowledge-store.ts';
 import {
   CAPTURE_SOURCES,
@@ -35,13 +36,13 @@ Capture lifecycle artifacts into the knowledge-object store (one invocation = on
   --help             print this usage`;
 
 export function printEnvelope(env: CaptureEnvelope): void {
-  console.log(JSON.stringify(env, null, 2));
+  stdoutLine(JSON.stringify(env, null, 2));
 }
 
-export async function main(argv: string[]): Promise<number> {
+export function main(argv: string[]): number {
   const args = parseArgs(argv);
   if (args.help) {
-    console.log(USAGE);
+    stdoutLine(USAGE);
     return 0;
   }
   const source = args.source;
@@ -89,5 +90,5 @@ export async function main(argv: string[]): Promise<number> {
 }
 
 if (isEntrypoint(import.meta.url)) {
-  runMain(() => main(process.argv.slice(2)));
+  runMain(() => Promise.resolve(main(process.argv.slice(2))));
 }

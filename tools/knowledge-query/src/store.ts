@@ -175,6 +175,40 @@ interface ExistingChunkRow {
   embedded_at: number | null;
 }
 
+/** One chunk as the /search response hydrates it (chunk-index read surface). */
+export interface ChunkHydrationRow {
+  id: number;
+  chapterFile: string;
+  ord: number;
+  kind: string;
+  text: string;
+  title: string | null;
+  summary: string | null;
+  keywords: string | null;
+  pages: string | null;
+  breadcrumb: string | null;
+  class: string | null;
+  textHash: string;
+}
+
+/** A neighbouring chunk of one chapter segment, in ord order. */
+export interface ChunkNeighbor {
+  chapterFile: string;
+  ord: number;
+  kind: string;
+  text: string;
+}
+
+/** A pending chunk with the metadata the embedding text is built from. */
+export interface PendingEmbedChunk {
+  id: number;
+  title: string | null;
+  summary: string | null;
+  breadcrumb: string | null;
+  text: string;
+  text_hash: string;
+}
+
 // Language-neutral seam over the index projection (design §7). Every member of the
 // concrete `Store` is mirrored here so a second backend can implement the same surface
 // without changing callers. `Store` is the only implementation today; `StorePort` is a
@@ -222,8 +256,19 @@ export interface StorePort {
   dropDocsByPrefix(prefix: string): number;
   docChunkCount(target: string): number;
 
+  // chunk read surface (search-hit hydration + coverage census)
+  chunkCount(): number;
+  chunkByTextHash(textHash: string): ChunkHydrationRow | null;
+  chunkNeighbors(args: {
+    doc: string;
+    chapterFile: string;
+    kind: string;
+    ord: number;
+    excludeId: number;
+  }): ChunkNeighbor[];
+
   // embedding bookkeeping
-  pendingEmbedChunks(limit: number): Array<{ id: number; text: string; text_hash: string }>;
+  pendingEmbedChunks(limit: number): PendingEmbedChunk[];
   pendingEmbedCount(): number;
   markEmbedded(ids: number[], now?: number): void;
   getEmbedCache(
@@ -236,6 +281,7 @@ export interface StorePort {
   embeddingPins(): { model: string | null; dim: number | null };
   setEmbeddingPins(model: string | null | undefined, dim: number | null): void;
   resetEmbeddings(): void;
+  purgeEmbedCache(): void;
   mismatchedVectorCount(dim: number): number;
   embeddingCoverage(): Array<{ doc: string; chunks: number; embedded: number; vectors: number }>;
 
@@ -252,47 +298,66 @@ export interface StorePort {
 }
 
 export class Store implements StorePort {
-  db: DatabaseSync;
+  /** The one SQLite handle. Private on purpose: external code goes through the typed
+   *  methods (or the deprecated `db` getter below), so a second backend has one seam. */
+  readonly #db: DatabaseSync;
+  /** Nesting depth: a transaction opened inside another one uses a SAVEPOINT so
+   *  composable seam methods (e.g. `markEmbedded` inside a bulk write) never fail. */
+  #txDepth = 0;
 
-  constructor(db: DatabaseSync) {
-    this.db = db;
+  constructor(handle: DatabaseSync) {
+    this.#db = handle;
+  }
+
+  /** @deprecated prefer the typed methods; direct SQL is counted by check-store-seam */
+  get db(): DatabaseSync {
+    return this.#db;
   }
 
   close(): void {
-    this.db.close();
+    this.#db.close();
   }
 
   exec(sql: string): void {
-    this.db.exec(sql);
+    this.#db.exec(sql);
   }
 
   transaction<T>(fn: () => T): T {
-    this.db.exec('BEGIN');
+    const savepoint = this.#txDepth > 0 ? `sp_${this.#txDepth}` : null;
+    this.#db.exec(savepoint ? `SAVEPOINT ${savepoint}` : 'BEGIN');
+    this.#txDepth += 1;
     try {
       const out = fn();
-      this.db.exec('COMMIT');
+      this.#db.exec(savepoint ? `RELEASE ${savepoint}` : 'COMMIT');
       return out;
     } catch (e) {
       try {
-        this.db.exec('ROLLBACK');
+        if (savepoint) {
+          this.#db.exec(`ROLLBACK TO ${savepoint}`);
+          this.#db.exec(`RELEASE ${savepoint}`);
+        } else {
+          this.#db.exec('ROLLBACK');
+        }
       } catch {
         /* already rolled back */
       }
       throw e;
+    } finally {
+      this.#txDepth -= 1;
     }
   }
 
   // ---- index_meta (checkpoint / attempt state) ----
 
   getMeta(key: string): string | null {
-    const row = this.db
+    const row = this.#db
       .prepare('SELECT value FROM index_meta WHERE key = ?')
       .get(key) as unknown as { value: string } | undefined;
     return row ? row.value : null;
   }
 
   setMeta(key: string, value: string | number): void {
-    this.db
+    this.#db
       .prepare(
         'INSERT INTO index_meta(key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value',
       )
@@ -306,15 +371,15 @@ export class Store implements StorePort {
   // two tables consistent; re-running with the same rows is idempotent by construction.
   replaceNopResources(resources: NopResource[], edges: NopResourceEdge[]): void {
     this.transaction(() => {
-      this.db.exec('DELETE FROM nop_resource_edges');
-      this.db.exec('DELETE FROM nop_resources');
-      const resStmt = this.db.prepare(
+      this.#db.exec('DELETE FROM nop_resource_edges');
+      this.#db.exec('DELETE FROM nop_resources');
+      const resStmt = this.#db.prepare(
         `INSERT INTO nop_resources(id, vfs_path, dsl_kind, module_id, delta_layer, granularity)
          VALUES (?,?,?,?,?,?)`,
       );
       for (const r of resources)
         resStmt.run(r.id, r.vfsPath, r.dslKind, r.moduleId, r.deltaLayer, r.granularity);
-      const edgeStmt = this.db.prepare(
+      const edgeStmt = this.#db.prepare(
         `INSERT INTO nop_resource_edges(from_id, to_id, edge_kind, granularity)
          VALUES (?,?,?,?)`,
       );
@@ -324,17 +389,17 @@ export class Store implements StorePort {
 
   getDoc(target: string): DocRow | null {
     return (
-      (this.db.prepare('SELECT * FROM docs WHERE target = ?').get(target) as unknown as
+      (this.#db.prepare('SELECT * FROM docs WHERE target = ?').get(target) as unknown as
         DocRow | undefined) ?? null
     );
   }
 
   listDocs(): DocRow[] {
-    return this.db.prepare('SELECT * FROM docs ORDER BY target').all() as unknown as DocRow[];
+    return this.#db.prepare('SELECT * FROM docs ORDER BY target').all() as unknown as DocRow[];
   }
 
   docCount(): number {
-    return (this.db.prepare('SELECT COUNT(*) AS n FROM docs').get() as { n: number }).n;
+    return (this.#db.prepare('SELECT COUNT(*) AS n FROM docs').get() as { n: number }).n;
   }
 
   // ---- incremental upsert ----
@@ -364,7 +429,7 @@ export class Store implements StorePort {
     insertedIds: number[];
   } {
     const existing = new Map<string, ExistingChunkRow>();
-    for (const row of this.db
+    for (const row of this.#db
       .prepare(
         'SELECT id, chapter_file, kind, ord, text_hash, embedded_at FROM chunks WHERE doc = ?',
       )
@@ -376,17 +441,17 @@ export class Store implements StorePort {
 
     // prepared once per call: re-compiling inside the chunk loop dominated the full-rebuild
     // profile (~thousands of identical statements per doc batch)
-    const updStmt = this.db.prepare(
+    const updStmt = this.#db.prepare(
       `UPDATE chunks SET class=?, title=?, summary=?, keywords=?, pages=?, breadcrumb=?,
              image_ref=?, text=?, text_hash=?, embedded_at=?, region=?, effective=? WHERE id=?`,
     );
-    const insStmt = this.db.prepare(
+    const insStmt = this.#db.prepare(
       `INSERT INTO chunks(doc, class, chapter_file, kind, ord, title, summary, keywords,
              pages, breadcrumb, image_ref, text, text_hash, embedded_at, region, effective)
              VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
     );
-    const delStmt = this.db.prepare('DELETE FROM chunks WHERE id = ?');
-    const docsStmt = this.db.prepare(
+    const delStmt = this.#db.prepare('DELETE FROM chunks WHERE id = ?');
+    const docsStmt = this.#db.prepare(
       `INSERT INTO docs(target, class, s5_at, content_version, indexed_at, chunk_count)
          VALUES (?,?,?,?,?,?)
          ON CONFLICT(target) DO UPDATE SET class=excluded.class, s5_at=excluded.s5_at,
@@ -469,8 +534,8 @@ export class Store implements StorePort {
 
   dropDoc(target: string): void {
     this.transaction(() => {
-      this.db.prepare('DELETE FROM chunks WHERE doc = ?').run(target);
-      this.db.prepare('DELETE FROM docs WHERE target = ?').run(target);
+      this.#db.prepare('DELETE FROM chunks WHERE doc = ?').run(target);
+      this.#db.prepare('DELETE FROM docs WHERE target = ?').run(target);
     });
   }
 
@@ -478,7 +543,7 @@ export class Store implements StorePort {
   // (`<org>/<system>/structure/...`), so a system re-sync drops them by prefix. FTS
   // stays in sync via triggers; vector rows cascade (chunks ON DELETE CASCADE).
   dropDocsByPrefix(prefix: string): number {
-    const run = this.db.prepare(
+    const run = this.#db.prepare(
       "DELETE FROM chunks WHERE doc LIKE ? ESCAPE '\\' AND doc NOT IN (SELECT target FROM docs)",
     );
     const escaped = prefix.replace(/[\\%_]/g, (c) => `\\${c}`) + '%';
@@ -492,23 +557,99 @@ export class Store implements StorePort {
 
   docChunkCount(target: string): number {
     return (
-      this.db.prepare('SELECT COUNT(*) AS n FROM chunks WHERE doc = ?').get(target) as { n: number }
+      this.#db.prepare('SELECT COUNT(*) AS n FROM chunks WHERE doc = ?').get(target) as {
+        n: number;
+      }
     ).n;
+  }
+
+  chunkCount(): number {
+    return (this.#db.prepare('SELECT COUNT(*) AS n FROM chunks').get() as { n: number }).n;
+  }
+
+  chunkByTextHash(textHash: string): ChunkHydrationRow | null {
+    const row = this.#db
+      .prepare(
+        'SELECT id, chapter_file, ord, kind, text, title, summary, keywords, pages, breadcrumb, class, text_hash FROM chunks WHERE text_hash = ?',
+      )
+      .get(textHash) as
+      | {
+          id: number;
+          chapter_file: string;
+          ord: number;
+          kind: string;
+          text: string;
+          title: string | null;
+          summary: string | null;
+          keywords: string | null;
+          pages: string | null;
+          breadcrumb: string | null;
+          class: string | null;
+          text_hash: string;
+        }
+      | undefined;
+    if (!row) return null;
+    return {
+      id: row.id,
+      chapterFile: row.chapter_file,
+      ord: row.ord,
+      kind: row.kind,
+      text: row.text,
+      title: row.title,
+      summary: row.summary,
+      keywords: row.keywords,
+      pages: row.pages,
+      breadcrumb: row.breadcrumb,
+      class: row.class,
+      textHash: row.text_hash,
+    };
+  }
+
+  chunkNeighbors(args: {
+    doc: string;
+    chapterFile: string;
+    kind: string;
+    ord: number;
+    excludeId: number;
+  }): ChunkNeighbor[] {
+    const rows = this.#db
+      .prepare(
+        'SELECT chapter_file, ord, kind, text FROM chunks WHERE doc = ? AND chapter_file = ? AND kind = ? AND ord BETWEEN ? AND ? AND id <> ? ORDER BY ord',
+      )
+      .all(
+        args.doc,
+        args.chapterFile,
+        args.kind,
+        args.ord - 1,
+        args.ord + 1,
+        args.excludeId,
+      ) as Array<{
+      chapter_file: string;
+      ord: number;
+      kind: string;
+      text: string;
+    }>;
+    return rows.map((n) => ({
+      chapterFile: n.chapter_file,
+      ord: n.ord,
+      kind: n.kind,
+      text: n.text,
+    }));
   }
 
   // ---- embedding bookkeeping (WI-2 consumes) ----
 
-  pendingEmbedChunks(limit: number): Array<{ id: number; text: string; text_hash: string }> {
-    return this.db
+  pendingEmbedChunks(limit: number): PendingEmbedChunk[] {
+    return this.#db
       .prepare(
-        'SELECT id, text, text_hash FROM chunks WHERE embedded_at IS NULL ORDER BY id LIMIT ?',
+        'SELECT id, title, summary, breadcrumb, text, text_hash FROM chunks WHERE embedded_at IS NULL ORDER BY id LIMIT ?',
       )
-      .all(limit) as unknown as Array<{ id: number; text: string; text_hash: string }>;
+      .all(limit) as unknown as PendingEmbedChunk[];
   }
 
   pendingEmbedCount(): number {
     return (
-      this.db.prepare('SELECT COUNT(*) AS n FROM chunks WHERE embedded_at IS NULL').get() as {
+      this.#db.prepare('SELECT COUNT(*) AS n FROM chunks WHERE embedded_at IS NULL').get() as {
         n: number;
       }
     ).n;
@@ -516,7 +657,7 @@ export class Store implements StorePort {
 
   markEmbedded(ids: number[], now = Date.now()): void {
     if (!ids.length) return;
-    const stmt = this.db.prepare('UPDATE chunks SET embedded_at = ? WHERE id = ?');
+    const stmt = this.#db.prepare('UPDATE chunks SET embedded_at = ? WHERE id = ?');
     this.transaction(() => {
       for (const id of ids) stmt.run(now, id);
     });
@@ -526,7 +667,7 @@ export class Store implements StorePort {
     textHash: string,
     model?: string,
   ): { dim: number; vec: Float32Array; model: string | null } | null {
-    const row = this.db
+    const row = this.#db
       .prepare('SELECT dim, vec, model FROM embed_cache WHERE text_hash = ?')
       .get(textHash) as { dim: number; vec: Uint8Array; model: string | null } | undefined;
     if (!row) return null;
@@ -542,7 +683,7 @@ export class Store implements StorePort {
   }
 
   putEmbedCache(textHash: string, vec: Float32Array, model: string | null, now = Date.now()): void {
-    this.db
+    this.#db
       .prepare(
         'INSERT OR REPLACE INTO embed_cache(text_hash, dim, vec, model, created_at) VALUES (?,?,?,?,?)',
       )
@@ -576,11 +717,15 @@ export class Store implements StorePort {
   // the pinned model/dimension no longer matches the configuration.
   resetEmbeddings(): void {
     this.transaction(() => {
-      this.db.exec('DELETE FROM vectors');
-      this.db.exec('DELETE FROM embed_cache');
-      this.db.exec('UPDATE chunks SET embedded_at = NULL');
+      this.#db.exec('DELETE FROM vectors');
+      this.#db.exec('DELETE FROM embed_cache');
+      this.#db.exec('UPDATE chunks SET embedded_at = NULL');
     });
     this.vectorCache = null;
+  }
+
+  purgeEmbedCache(): void {
+    this.#db.exec('DELETE FROM embed_cache');
   }
 
   // Vector rows whose stored dimension differs from the one in force. These are invisible
@@ -588,7 +733,7 @@ export class Store implements StorePort {
   // coverage rather than as a healthy count.
   mismatchedVectorCount(dim: number): number {
     return (
-      this.db
+      this.#db
         .prepare(
           'SELECT COUNT(*) AS n FROM vectors v JOIN embed_cache e ON e.text_hash = v.text_hash WHERE e.dim != ?',
         )
@@ -598,7 +743,7 @@ export class Store implements StorePort {
 
   // Per-doc coverage used by backfill-embeddings.ts to report what is missing vectors.
   embeddingCoverage(): Array<{ doc: string; chunks: number; embedded: number; vectors: number }> {
-    return this.db
+    return this.#db
       .prepare(
         `SELECT c.doc AS doc,
               COUNT(*) AS chunks,
@@ -630,19 +775,19 @@ export class Store implements StorePort {
     const row = this.embedKeyForChunk(chunkId);
     if (!row) return;
     this.putEmbedCache(row.key, vec, model, now);
-    this.db
+    this.#db
       .prepare(
         'INSERT INTO vectors(chunk_id, dim, text_hash) VALUES (?,?,?) ON CONFLICT(chunk_id) DO UPDATE SET dim=excluded.dim, text_hash=excluded.text_hash',
       )
       .run(chunkId, vec.length, row.key);
-    this.db.prepare('UPDATE chunks SET embedded_at = ? WHERE id = ?').run(now, chunkId);
+    this.#db.prepare('UPDATE chunks SET embedded_at = ? WHERE id = ?').run(now, chunkId);
     this.vectorCache = null;
   }
 
   // The embed-cache key of a stored chunk (sha256 of the embed input, not of chunks.text_hash
   // which is the change-detection hash over the raw body). Pack export/import share it.
   embedKeyForChunk(chunkId: number): { key: string; dim: number } | null {
-    const row = this.db
+    const row = this.#db
       .prepare('SELECT title, breadcrumb, summary, text FROM chunks WHERE id = ?')
       .get(chunkId) as
       | { title: string | null; breadcrumb: string | null; summary: string | null; text: string }
@@ -665,17 +810,17 @@ export class Store implements StorePort {
 
   // Mapping row without touching the payload (import path: the cache row already exists).
   linkVector(chunkId: number, textHash: string, dim: number, now = Date.now()): void {
-    this.db
+    this.#db
       .prepare(
         'INSERT INTO vectors(chunk_id, dim, text_hash) VALUES (?,?,?) ON CONFLICT(chunk_id) DO UPDATE SET dim=excluded.dim, text_hash=excluded.text_hash',
       )
       .run(chunkId, dim, textHash);
-    this.db.prepare('UPDATE chunks SET embedded_at = ? WHERE id = ?').run(now, chunkId);
+    this.#db.prepare('UPDATE chunks SET embedded_at = ? WHERE id = ?').run(now, chunkId);
     this.vectorCache = null;
   }
 
   vectorCount(): number {
-    return (this.db.prepare('SELECT COUNT(*) AS n FROM vectors').get() as { n: number }).n;
+    return (this.#db.prepare('SELECT COUNT(*) AS n FROM vectors').get() as { n: number }).n;
   }
 
   // All vectors as a Map(chunkId -> Float32Array); called lazily by the vector channel
@@ -690,11 +835,12 @@ export class Store implements StorePort {
   private vectorCacheDataVersion = -1;
 
   loadVectors(): Map<number, Float32Array> {
-    const dv = (this.db.prepare('PRAGMA data_version').get() as unknown as { data_version: number })
-      .data_version;
+    const dv = (
+      this.#db.prepare('PRAGMA data_version').get() as unknown as { data_version: number }
+    ).data_version;
     if (!this.vectorCache || dv !== this.vectorCacheDataVersion) {
       const map = new Map<number, Float32Array>();
-      for (const row of this.db
+      for (const row of this.#db
         .prepare(
           'SELECT v.chunk_id AS chunk_id, e.dim AS dim, e.vec AS vec FROM vectors v JOIN embed_cache e ON e.text_hash = v.text_hash',
         )
@@ -709,7 +855,7 @@ export class Store implements StorePort {
 
   distinctDims(): number[] {
     return (
-      this.db
+      this.#db
         .prepare(
           'SELECT DISTINCT e.dim AS dim FROM vectors v JOIN embed_cache e ON e.text_hash = v.text_hash ORDER BY e.dim',
         )
@@ -721,7 +867,7 @@ export class Store implements StorePort {
   // garbage-collected when a doc leaves the corpus, so this should always be 0).
   danglingVectorCount(): number {
     return (
-      this.db
+      this.#db
         .prepare(
           'SELECT COUNT(*) AS n FROM vectors v LEFT JOIN embed_cache e ON e.text_hash = v.text_hash WHERE e.text_hash IS NULL',
         )
@@ -733,7 +879,7 @@ export class Store implements StorePort {
   // set a vector-pack import can heal without calling the model.
   unlinkedButCachedCount(): number {
     return (
-      this.db
+      this.#db
         .prepare(
           `SELECT COUNT(*) AS n FROM chunks c JOIN embed_cache e ON e.text_hash = c.text_hash
        LEFT JOIN vectors v ON v.chunk_id = c.id WHERE v.chunk_id IS NULL`,
@@ -911,7 +1057,7 @@ export function sweepStaleRebuildFiles(dbPath: string): string[] {
 // One-shot FTS index construction for a bulk-loaded db (openStore bulkFts mode): scans the
 // content table and writes the whole FTS index in a single streaming pass.
 export function rebuildFts(store: Store): void {
-  store.db.exec("INSERT INTO chunks_fts(chunks_fts) VALUES('rebuild')");
+  store.exec("INSERT INTO chunks_fts(chunks_fts) VALUES('rebuild')");
 }
 
 // Full-rebuild helper: build a fresh index in a temp file next to the real one, then

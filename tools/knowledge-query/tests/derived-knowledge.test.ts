@@ -66,11 +66,8 @@ const JUDGMENT = {
 
 /** Four WI8-shaped objects, one per channel, in one in-memory store. */
 function seedStore(): KnowledgeStore {
-  const store = openKnowledgeStore(
-    ':memory:',
-    mkdtempSync(path.join(tmpdir(), 'wi9-blobs-')),
-  );
-  const rows: [('checks' | 'facts' | 'signals' | 'judgments'), Record<string, unknown>][] = [
+  const store = openKnowledgeStore(':memory:', mkdtempSync(path.join(tmpdir(), 'wi9-blobs-')));
+  const rows: ['checks' | 'facts' | 'signals' | 'judgments', Record<string, unknown>][] = [
     ['checks', CHECK],
     ['facts', FACT],
     ['signals', SIGNAL],
@@ -97,13 +94,13 @@ function putRaw(store: KnowledgeStore, title: string, body: string): void {
   });
 }
 
-test('closed filter sets and the object type are the owner-doc values verbatim', () => {
+void test('closed filter sets and the object type are the owner-doc values verbatim', () => {
   assert.equal(DERIVED_KNOWLEDGE_TYPE, 'derived-knowledge');
   assert.deepEqual([...EPISTEMIC_FILTERS], ['proved', 'measured', 'heuristic', 'judged']);
   assert.deepEqual([...CHANNEL_FILTERS], ['checks', 'facts', 'signals', 'judgments']);
 });
 
-test('parseDerivedBody: first ": " split, JSON values, malformed lines counted', () => {
+void test('parseDerivedBody: first ": " split, JSON values, malformed lines counted', () => {
   const parsed = parseDerivedBody(
     [
       'epistemic: "proved"',
@@ -122,7 +119,7 @@ test('parseDerivedBody: first ": " split, JSON values, malformed lines counted',
   assert.equal(parsed.malformed, 2);
 });
 
-test('all four channels are read, counted by epistemic and channel, total = items', () => {
+void test('all four channels are read, counted by epistemic and channel, total = items', () => {
   const store = seedStore();
   const all = derivedKnowledgeFor(store);
   assert.equal(all.total, 4);
@@ -150,7 +147,7 @@ test('all four channels are read, counted by epistemic and channel, total = item
   store.close();
 });
 
-test('filters: epistemic/channel/kind/subject/scope exact-match; counts are post-filter', () => {
+void test('filters: epistemic/channel/kind/subject/scope exact-match; counts are post-filter', () => {
   const store = seedStore();
   const byEpistemic = derivedKnowledgeFor(store, { epistemic: 'proved' });
   assert.equal(byEpistemic.total, 1);
@@ -171,14 +168,13 @@ test('filters: epistemic/channel/kind/subject/scope exact-match; counts are post
   assert.equal(derivedKnowledgeFor(store, { scope: 'module-order' }).total, 2);
   // combined filters intersect
   assert.equal(
-    derivedKnowledgeFor(store, { channel: 'facts', scope: 'module-order', kind: 'coverage' })
-      .total,
+    derivedKnowledgeFor(store, { channel: 'facts', scope: 'module-order', kind: 'coverage' }).total,
     1,
   );
   store.close();
 });
 
-test('unknown filter values are the honest empty set, never an error', () => {
+void test('unknown filter values are the honest empty set, never an error', () => {
   const store = seedStore();
   for (const filters of [
     { epistemic: 'certain' },
@@ -196,7 +192,7 @@ test('unknown filter values are the honest empty set, never an error', () => {
   store.close();
 });
 
-test('stable deterministic order: (channel, subject ?? question ?? "", objectId)', () => {
+void test('stable deterministic order: (channel, subject ?? question ?? "", objectId)', () => {
   const store = seedStore();
   const first = derivedKnowledgeFor(store);
   const second = derivedKnowledgeFor(store);
@@ -211,7 +207,7 @@ test('stable deterministic order: (channel, subject ?? question ?? "", objectId)
   store.close();
 });
 
-test('judgments expose actor/rationale/question/verdict; other channels never do', () => {
+void test('judgments expose actor/rationale/question/verdict; other channels never do', () => {
   const store = seedStore();
   const judged = derivedKnowledgeFor(store, { channel: 'judgments' }).items[0];
   assert.equal(judged.question, 'Is the C1 failure a real defect?');
@@ -228,7 +224,10 @@ test('judgments expose actor/rationale/question/verdict; other channels never do
   }
   // a filter never rewrites the judgment fields
   const filtered = derivedKnowledgeFor(store, { subject: 'svc/order' });
-  assert.equal(filtered.items.some((i) => i.channel === 'judgments'), false);
+  assert.equal(
+    filtered.items.some((i) => i.channel === 'judgments'),
+    false,
+  );
   assert.equal(
     derivedKnowledgeFor(store, { epistemic: 'judged' }).items[0].rationale,
     'the witness replays',
@@ -236,7 +235,7 @@ test('judgments expose actor/rationale/question/verdict; other channels never do
   store.close();
 });
 
-test('read-only: a query changes neither the object count nor any stored field', () => {
+void test('read-only: a query changes neither the object count nor any stored field', () => {
   const store = seedStore();
   const snapshot = () =>
     store.list().map((o) => ({
@@ -256,7 +255,7 @@ test('read-only: a query changes neither the object count nor any stored field',
   store.close();
 });
 
-test('null store: the honest empty envelope, never an error', () => {
+void test('null store: the honest empty envelope, never an error', () => {
   assert.deepEqual(derivedKnowledgeFor(null, { epistemic: 'proved' }), {
     filters: { epistemic: 'proved' },
     items: [],
@@ -275,7 +274,7 @@ test('null store: the honest empty envelope, never an error', () => {
   });
 });
 
-test('damaged bodies: malformed lines counted, valid-part objects still returned', () => {
+void test('damaged bodies: malformed lines counted, valid-part objects still returned', () => {
   const store = seedStore();
   putRaw(
     store,
@@ -291,7 +290,7 @@ test('damaged bodies: malformed lines counted, valid-part objects still returned
   store.close();
 });
 
-test('objects without a valid epistemic/channel are skipped and counted', () => {
+void test('objects without a valid epistemic/channel are skipped and counted', () => {
   const store = seedStore();
   putRaw(store, 'unknown epistemic', 'epistemic: "certain"\nchannel: "checks"');
   putRaw(store, 'missing channel', 'epistemic: "proved"');

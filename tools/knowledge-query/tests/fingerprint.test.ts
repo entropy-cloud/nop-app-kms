@@ -106,7 +106,7 @@ async function rpc(base: string, payload: any) {
   return { status: r.status, body: await r.json() };
 }
 
-test('index records compile meta; __compileStatus reports baseline and named drift', async (t) => {
+void test('index records compile meta; __compileStatus reports baseline and named drift', async (t) => {
   const { store, config, corpus, base } = await fixture(t);
 
   for (const key of [
@@ -208,7 +208,7 @@ test('index records compile meta; __compileStatus reports baseline and named dri
   assert.equal(unknown.body.code, 'nop.err.kq.search.invalid-selection');
 });
 
-test('chapter hash diff reports edited / added / removed sidecars deterministically', async (t) => {
+void test('chapter hash diff reports edited / added / removed sidecars deterministically', async (t) => {
   const { store, corpus, chapters, sidecarPath } = await fixture(t);
   assert.deepEqual(await chapterHashDiff(store, corpus), {
     changed: [],

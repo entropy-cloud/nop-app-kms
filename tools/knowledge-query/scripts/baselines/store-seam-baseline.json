@@ -1,18 +1,13 @@
 {
   "rule": "pinned: roots=src+entries+tests minus src/store.ts, directDb=/\\.db\\s*\\.\\s*(prepare|exec)\\s*\\(/g, grouped by file (sorted)",
-  "registeredAt": "2026-12-18",
-  "reason": "WI14 re-registration: baseline 69 (2026-11-27) predates the knowledge-object domain growth; re-pins live 95 (chunk-index src 35 + KO-domain src 17 + deepsearch jobdb 7 + vecpack 3 + test fixtures 33) after the KnowledgeStore seam encapsulated the KO-domain sites",
+  "registeredAt": "2026-12-22",
+  "reason": "knowledge-query lint cleanup (2026-12-23-0610): 12 chunk-index sites migrated to typed Store methods (http search-hit hydration/stats, backfill embedding bookkeeping); live 83 <= prior 95, scannedFiles refreshed",
   "counts": {
-    "prepare": 91,
-    "exec": 4,
-    "total": 95
+    "prepare": 80,
+    "exec": 3,
+    "total": 83
   },
   "byFile": {
-    "backfill-embeddings.ts": {
-      "prepare": 7,
-      "exec": 1,
-      "total": 8
-    },
     "index.ts": {
       "prepare": 7,
       "exec": 0,
@@ -39,9 +34,9 @@
       "total": 1
     },
     "src/http.ts": {
-      "prepare": 10,
+      "prepare": 6,
       "exec": 0,
-      "total": 10
+      "total": 6
     },
     "src/knowledge-objects.ts": {
       "prepare": 14,
@@ -119,5 +114,5 @@
       "total": 3
     }
   },
-  "scannedFiles": 152
+  "scannedFiles": 176
 }

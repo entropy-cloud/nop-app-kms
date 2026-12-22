@@ -101,7 +101,7 @@ function bodyField(body: string, key: string): string {
   return JSON.parse(line.slice(key.length + 2));
 }
 
-test('constants pin the §4 vocabulary and the channel→class binding', () => {
+void test('constants pin the §4 vocabulary and the channel→class binding', () => {
   assert.equal(KNOWLEDGE_REPORT_SCHEMA, 'knowledge-report-v1');
   assert.deepEqual([...EPISTEMIC_CLASSES], ['proved', 'measured', 'heuristic', 'judged']);
   assert.deepEqual([...REPORT_CHANNELS], ['checks', 'facts', 'signals', 'judgments']);
@@ -113,7 +113,7 @@ test('constants pin the §4 vocabulary and the channel→class binding', () => {
   });
 });
 
-test('valid check/fact/signal/judgment entries project with epistemic + channel preserved', () => {
+void test('valid check/fact/signal/judgment entries project with epistemic + channel preserved', () => {
   const cases = [
     ['checks', CHECK],
     ['facts', FACT],
@@ -140,7 +140,7 @@ test('valid check/fact/signal/judgment entries project with epistemic + channel 
   }
 });
 
-test('titles are channel-specific: checks carry no kind, judgments no subject', () => {
+void test('titles are channel-specific: checks carry no kind, judgments no subject', () => {
   const check = knowledgeEntryInput(entryOf('checks', CHECK), 'checks', {
     capturedAt: 't',
     domain: 'demo',
@@ -166,7 +166,7 @@ test('titles are channel-specific: checks carry no kind, judgments no subject', 
   );
 });
 
-test('body lines are lossless JSON: free text, commas, colons and newlines round-trip', () => {
+void test('body lines are lossless JSON: free text, commas, colons and newlines round-trip', () => {
   const input = knowledgeEntryInput(entryOf('checks', CHECK), 'checks', {
     capturedAt: 't',
     domain: 'demo',
@@ -183,7 +183,7 @@ test('body lines are lossless JSON: free text, commas, colons and newlines round
   }
 });
 
-test('only set-typed arrays are deduped/sorted; assumptions and value arrays keep order', () => {
+void test('only set-typed arrays are deduped/sorted; assumptions and value arrays keep order', () => {
   const fact = entryOf('facts', FACT);
   const input = knowledgeEntryInput(fact, 'facts', { capturedAt: 't', domain: 'demo' });
   assert.deepEqual(bodyField(input.body, 'derivedFrom'), ['P1', 'artifact:model']);
@@ -195,7 +195,7 @@ test('only set-typed arrays are deduped/sorted; assumptions and value arrays kee
   assert.deepEqual(bodyField(check.body, 'assumptions'), CHECK.assumptions); // declaration order
 });
 
-test('value: null and score: 0 are required values, not missing ones (presence, not truthiness)', () => {
+void test('value: null and score: 0 are required values, not missing ones (presence, not truthiness)', () => {
   const absent = { ...FACT, value: null, state: 'absent' };
   const zero = { ...SIGNAL, score: 0, confidence: 0 };
   const fact = entryOf('facts', absent);
@@ -208,7 +208,7 @@ test('value: null and score: 0 are required values, not missing ones (presence, 
   assert.equal(bodyField(signalInput.body, 'confidence'), 0);
 });
 
-test('report-level failures return {ok:false, reason}: schema, channel, summary', () => {
+void test('report-level failures return {ok:false, reason}: schema, channel, summary', () => {
   const badSchema = parseKnowledgeReport({ ...validReport(), schema: 'check-report-v1' });
   assert.ok(!badSchema.ok);
   assert.match(badSchema.reason, /schema must be 'knowledge-report-v1'/);
@@ -229,7 +229,7 @@ test('report-level failures return {ok:false, reason}: schema, channel, summary'
   assert.ok(!parseKnowledgeReport('nope').ok);
 });
 
-test('entry-level failures are data ({ok:false, reason}), never thrown', () => {
+void test('entry-level failures are data ({ok:false, reason}), never thrown', () => {
   const parsed = parseKnowledgeReport(
     validReport({
       facts: [
@@ -267,7 +267,7 @@ test('entry-level failures are data ({ok:false, reason}), never thrown', () => {
   assert.match(h.reason, /'score' must be a finite number/);
 });
 
-test('unknown epistemic class is rejected with the closed-set reason', () => {
+void test('unknown epistemic class is rejected with the closed-set reason', () => {
   const parsed = parseKnowledgeReport(
     validReport({ judgments: [{ ...JUDGMENT, epistemic: 'assumed' }] }),
   );
@@ -277,7 +277,7 @@ test('unknown epistemic class is rejected with the closed-set reason', () => {
   assert.match(entry.reason, /is not one of proved, measured, heuristic, judged/);
 });
 
-test('entry without a domain needs one at projection time (report domain is the fallback)', () => {
+void test('entry without a domain needs one at projection time (report domain is the fallback)', () => {
   const noDomain: Record<string, unknown> = validReport({ facts: [FACT] });
   delete noDomain.domain;
   const parsed = parseKnowledgeReport(noDomain);
@@ -296,7 +296,7 @@ test('entry without a domain needs one at projection time (report domain is the 
   assert.equal(input.provenance.sourcePath, 'knowledge-report:explicit');
 });
 
-test('put() dedupes: same entry twice is created:false; capturedAt never changes the id', () => {
+void test('put() dedupes: same entry twice is created:false; capturedAt never changes the id', () => {
   const dir = mkdtempSync(path.join(tmpdir(), 'wi8-kr-'));
   const store = openKnowledgeStore(path.join(dir, 'ko.sqlite'), path.join(dir, 'blobs'));
   const entry = entryOf('facts', FACT);
@@ -313,7 +313,7 @@ test('put() dedupes: same entry twice is created:false; capturedAt never changes
   store.close();
 });
 
-test('different epistemic is different content: fact (measured) and signal (heuristic) both mint', () => {
+void test('different epistemic is different content: fact (measured) and signal (heuristic) both mint', () => {
   const dir = mkdtempSync(path.join(tmpdir(), 'wi8-kr2-'));
   const store = openKnowledgeStore(path.join(dir, 'ko.sqlite'), path.join(dir, 'blobs'));
   const shared = {
@@ -350,7 +350,7 @@ test('different epistemic is different content: fact (measured) and signal (heur
   store.close();
 });
 
-test('canonicalEntry is key-order independent (content hash input)', () => {
+void test('canonicalEntry is key-order independent (content hash input)', () => {
   const a = { id: 'x', kind: 'k', value: { b: 1, a: [2, 1] } };
   const b = { value: { a: [2, 1], b: 1 }, kind: 'k', id: 'x' };
   assert.equal(canonicalEntry(a), canonicalEntry(b));

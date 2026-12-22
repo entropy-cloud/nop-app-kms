@@ -1,4 +1,4 @@
-// src/codeAnchor.ts — WI6 cross-anchor resolution (design
+// src/code-anchor.ts — WI6 cross-anchor resolution (design
 // docs/design/nop-platform-knowledge-governance-design.md §2.3 + §3): input ko_id ->
 // the object's stored anchor refs -> resolution result through the nop-code GraphQL seam.
 //

@@ -281,7 +281,6 @@ void test('rebuild includes object rows in FTS and the type filter narrows corre
   });
   // object rows are retrievable through the FTS path
   const fts = (q: string) =>
-     
     (
       fresh.db
         .prepare('SELECT COUNT(*) n FROM chunks_fts WHERE chunks_fts MATCH ?')
@@ -294,7 +293,6 @@ void test('rebuild includes object rows in FTS and the type filter narrows corre
   const params: string[] = [];
   const orgKo = compileFilter({ field: 'org', operator: '=', value: 'ko' }, params);
   const sysReq = compileFilter({ field: 'system', operator: '=', value: 'requirement' }, params);
-  // eslint-disable-next-line @typescript-eslint/no-deprecated -- direct filter proof, same pattern as tests/store.test.ts
   const rows = fresh.db
     .prepare(`SELECT doc FROM chunks WHERE (${orgKo}) AND (${sysReq}) AND kind = 'text'`)
     .all(...params) as unknown as Array<{ doc: string }>;
@@ -309,7 +307,6 @@ void test('rebuild includes object rows in FTS and the type filter narrows corre
     { field: 'system', operator: '=', value: 'decision' },
     paramsDec,
   );
-  // eslint-disable-next-line @typescript-eslint/no-deprecated -- direct filter proof, same pattern as tests/store.test.ts
   const rows2 = fresh.db
     .prepare(`SELECT doc FROM chunks WHERE (${orgKoDec}) AND (${sysDecision})`)
     .all(...paramsDec) as unknown as Array<{ doc: string }>;

@@ -16,7 +16,7 @@ import {
   type KnowledgeObject,
   type ObjectAnchor,
 } from '../src/knowledge-objects.ts';
-import { ABSENT_RESOLVER_REASON, type NopCodeResolver } from '../src/codeAnchor.ts';
+import { ABSENT_RESOLVER_REASON, type NopCodeResolver } from '../src/code-anchor.ts';
 import {
   TRACEABILITY_GAP_KINDS,
   traceabilityChain,

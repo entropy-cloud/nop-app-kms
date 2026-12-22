@@ -7,6 +7,7 @@
 // fixed-window counter. The /r/ dispatcher in http.ts owns the ApiResponse envelope.
 
 import { randomBytes } from 'node:crypto';
+import { textValue } from './config.ts';
 import { mkdirSync } from 'node:fs';
 import path from 'node:path';
 import type {
@@ -113,17 +114,17 @@ export interface LibraryAccessInput {
   /** NopKmsLibraryMember row for (library, user), when any. */
   memberRow?: NopKmsLibraryMemberRow | null;
   /** YAML registry entry, when the library is still declared there. */
-  yamlEntry?: { access: LibraryAccess } | null;
+  yamlEntry?: { access?: LibraryAccess } | null;
 }
 
 function normalizeAccessLevel(raw: unknown, fallback: AccessVerdict = 'allow'): AccessVerdict {
-  const value = String(raw ?? '').trim();
+  const value = textValue(raw).trim();
   return (ACCESS_LEVELS as readonly string[]).includes(value) ? (value as AccessVerdict) : fallback;
 }
 
 function yamlAllows(access: LibraryAccess | null | undefined, input: LibraryAccessInput): boolean {
   if (!access) return false;
-  const userName = String(input.userName ?? '');
+  const userName = input.userName ?? '';
   if (userName && Array.isArray(access.readers) && access.readers.includes(userName)) return true;
   const deptIds = new Set((input.deptIds ?? []).filter(Boolean).map(String));
   return [...deptIds].some(
@@ -140,7 +141,7 @@ function yamlAllows(access: LibraryAccess | null | undefined, input: LibraryAcce
 export function libraryAccessVerdict(input: LibraryAccessInput): AccessVerdict {
   const scopes = input.scopes ?? [];
   const libraryRow = input.libraryRow ?? null;
-  if (libraryRow && Number(libraryRow.status) === 0) return 'deny';
+  if (libraryRow && libraryRow.status === 0) return 'deny';
   if (scopes.includes('admin')) return 'allow';
   if (libraryRow) {
     if (input.memberRow) return normalizeAccessLevel(input.memberRow.accessLevel);
@@ -180,7 +181,7 @@ function generateToken(): string {
 }
 
 function optionalString(value: unknown): string | null {
-  return value === undefined || value === null || value === '' ? null : String(value);
+  return value === undefined || value === null || value === '' ? null : textValue(value);
 }
 
 interface SessionExpiry {
@@ -192,7 +193,7 @@ interface SessionExpiry {
 export function parseSessionExpiry(raw: string | null | undefined): SessionExpiry {
   if (!raw) return { expireAt: null, refreshExpireAt: null };
   try {
-    const parsed = JSON.parse(String(raw));
+    const parsed = JSON.parse(raw);
     const kms = parsed?.nopKms ?? {};
     return {
       expireAt: kms.expireAt == null ? null : Number(kms.expireAt),
@@ -332,11 +333,7 @@ export class RegistryOps {
     const now = this.now();
     const attemptKey = `un:${principalId}`;
     const attempt = await this.db.getLoginAttempt(attemptKey);
-    if (
-      attempt &&
-      Number(attempt.failCount) >= MAX_LOGIN_FAILURES &&
-      Number(attempt.expireAt ?? 0) > now
-    ) {
+    if (attempt && attempt.failCount >= MAX_LOGIN_FAILURES && (attempt.expireAt ?? 0) > now) {
       throw new RegistryError(
         AUTH_ERRORS.loginCheckFailTooManyTimes,
         'too many login failures; try again later',
@@ -400,7 +397,7 @@ export class RegistryOps {
       userId: user.userId,
       userName: user.userName,
       tenantId: user.tenantId,
-      loginAddr: meta.loginAddr ? String(meta.loginAddr) : null,
+      loginAddr: meta.loginAddr || null,
       loginDevice: optionalString(input?.deviceType),
       loginApp: optionalString(input?.appName),
       loginOs: optionalString(input?.deviceOs),
@@ -436,7 +433,7 @@ export class RegistryOps {
     kind: 'access' | 'refresh',
   ): Promise<{ session: any; user: NopAuthUserRow; now: number }> {
     if (!token) throw sessionExpired('token is required');
-    const hash = hashToken(String(token));
+    const hash = hashToken(token);
     const session =
       kind === 'access'
         ? await this.db.findSessionByAccessToken(hash)
@@ -452,7 +449,7 @@ export class RegistryOps {
 
   async logout(accessToken: unknown): Promise<null> {
     if (!accessToken) throw sessionExpired('accessToken is required');
-    const session = await this.db.findSessionByAccessToken(hashToken(String(accessToken)));
+    const session = await this.db.findSessionByAccessToken(hashToken(textValue(accessToken)));
     if (!session) throw sessionExpired('unknown access token');
     if (session.logoutTime == null) {
       await this.db.markSessionLogout(session.sessionId, {
@@ -466,7 +463,7 @@ export class RegistryOps {
 
   async refreshToken(refreshToken: unknown): Promise<Record<string, unknown>> {
     const { session, user, now } = await this.requireSession(
-      refreshToken == null ? null : String(refreshToken),
+      refreshToken == null ? null : textValue(refreshToken),
       'refresh',
     );
     const ttlSeconds = sessionTtlSeconds(this.config);
@@ -496,7 +493,7 @@ export class RegistryOps {
 
   async getLoginUserInfo(accessToken: unknown): Promise<Record<string, unknown>> {
     const { session, user, now } = await this.requireSession(
-      accessToken == null ? null : String(accessToken),
+      accessToken == null ? null : textValue(accessToken),
       'access',
     );
     await this.db.updateSession(session.sessionId, { lastAccessTime: now });
@@ -507,7 +504,7 @@ export class RegistryOps {
   /** Bearer resolution for the /r/ gate: valid session or null (never throws). */
   async resolveSession(accessToken: string | null | undefined): Promise<ResolvedSession | null> {
     if (!accessToken) return null;
-    const session = await this.db.findSessionByAccessToken(hashToken(String(accessToken)));
+    const session = await this.db.findSessionByAccessToken(hashToken(accessToken));
     if (!session) return null;
     const now = this.now();
     if (!this.sessionUsable(session, now, 'access')) return null;
@@ -534,7 +531,7 @@ export class RegistryOps {
   async resolveApiToken(plaintext: string | null | undefined): Promise<ResolvedApiToken | null> {
     if (!plaintext) return null;
     const now = this.now();
-    const row = await this.db.resolveApiToken(hashToken(String(plaintext)), now);
+    const row = await this.db.resolveApiToken(hashToken(plaintext), now);
     if (!row) return null;
     let owner: NopAuthUserRow | null = null;
     if (row.userId) {
@@ -574,14 +571,14 @@ export class RegistryOps {
   }
 
   async get(id: unknown, caller?: CallerContext): Promise<Record<string, unknown>> {
-    const userId = String(id ?? '');
+    const userId = textValue(id);
     if (!userId)
       throw new RegistryError(KMS_ERRORS.invalidParameter, 'id is required', { param: 'id' });
     const user = await this.requireUserRow(userId);
     const isAdmin = caller?.scopes?.includes('admin');
     if (!isAdmin && caller?.userId !== user.userId)
       throw new RegistryError(AUTH_ERRORS.noPermission, 'not allowed to read another user');
-    return toUserBean(user)!;
+    return toUserBean(user);
   }
 
   async save(data: any, caller?: CallerContext): Promise<Record<string, unknown>> {
@@ -624,12 +621,12 @@ export class RegistryOps {
       updateTime: now,
     };
     await this.db.insertUser(row);
-    return toUserBean(row)!;
+    return toUserBean(row);
   }
 
   async update(id: unknown, data: any, caller?: CallerContext): Promise<Record<string, unknown>> {
     this.requireAdmin(caller);
-    const userId = String(id ?? '');
+    const userId = textValue(id);
     if (!userId)
       throw new RegistryError(KMS_ERRORS.invalidParameter, 'id is required', { param: 'id' });
     if (!data || typeof data !== 'object' || Array.isArray(data)) {
@@ -693,12 +690,12 @@ export class RegistryOps {
     if (data.expireAt !== undefined)
       patch.expireAt = data.expireAt == null ? null : Number(data.expireAt);
     await this.db.updateUser(userId, patch);
-    return toUserBean(await this.db.getUser(userId))!;
+    return toUserBean(await this.requireUserRow(userId));
   }
 
   async delete(id: unknown, caller?: CallerContext): Promise<boolean> {
     this.requireAdmin(caller);
-    const userId = String(id ?? '');
+    const userId = textValue(id);
     if (!userId)
       throw new RegistryError(KMS_ERRORS.invalidParameter, 'id is required', { param: 'id' });
     await this.requireUserRow(userId);
@@ -740,7 +737,7 @@ export class RegistryOps {
     caller?: CallerContext,
   ): Promise<null> {
     this.requireAdmin(caller);
-    const user = await this.requireUserRow(String(userId ?? ''));
+    const user = await this.requireUserRow(textValue(userId));
     checkPasswordPolicy(password);
     const now = this.now();
     await this.db.updateUser(user.userId, {
@@ -766,8 +763,8 @@ export class RegistryOps {
     caller?: CallerContext,
   ): Promise<Record<string, unknown>> {
     this.requireAdmin(caller);
-    const user = await this.requireUserRow(String(userId ?? ''));
-    const role = String(roleId ?? '');
+    const user = await this.requireUserRow(textValue(userId));
+    const role = textValue(roleId);
     if (!role || !(await this.db.getRole(role)))
       throw new RegistryError(KMS_ERRORS.invalidParameter, `unknown role: ${role}`, {
         param: 'roleId',
@@ -777,8 +774,8 @@ export class RegistryOps {
 
   async deleteUserRole(userId: unknown, roleId: unknown, caller?: CallerContext): Promise<null> {
     this.requireAdmin(caller);
-    const user = await this.requireUserRow(String(userId ?? ''));
-    await this.db.deleteUserRole(user.userId, String(roleId ?? ''));
+    const user = await this.requireUserRow(textValue(userId));
+    await this.db.deleteUserRole(user.userId, textValue(roleId));
     return null;
   }
 
@@ -996,15 +993,15 @@ export class RegistryOps {
     const actor = caller?.userId ?? 'system';
     for (const lib of this.registry.libraries) {
       this.requireLibraryId(lib.id);
-      const corpusPath = String(lib.storage.location);
+      const corpusPath = lib.storage.location;
       const rootPath = path.dirname(corpusPath);
       const desired = {
         name: lib.name,
         rootPath,
         corpusPath,
-        indexPath: String(lib.index.path),
+        indexPath: lib.index.path,
         telemetryPath: path.join(rootPath, 'telemetry'),
-        profile: String(lib.profile || 'default'),
+        profile: lib.profile || 'default',
         accessDefault: normalizeAccessLevel(
           typeof lib.access.default === 'boolean'
             ? lib.access.default
@@ -1044,7 +1041,7 @@ export class RegistryOps {
         imported += 1;
       }
       for (const reader of lib.access.readers ?? []) {
-        const user = await this.db.getUserByUserName(String(reader));
+        const user = await this.db.getUserByUserName(reader);
         if (!user || user.delFlag !== 0) {
           warnings.push(
             `reader '${reader}' of library '${lib.id}' has no user account; the YAML allow rule keeps applying`,
@@ -1079,7 +1076,7 @@ export class RegistryOps {
   ): Promise<Record<string, unknown>> {
     this.requireAdmin(caller);
     const libId = this.requireLibraryId(libraryId);
-    const uid = String(userId ?? '');
+    const uid = textValue(userId);
     if (!uid)
       throw new RegistryError(KMS_ERRORS.invalidParameter, 'userId is required', {
         param: 'userId',
@@ -1094,7 +1091,7 @@ export class RegistryOps {
       throw new RegistryError(KMS_ERRORS.invalidParameter, `user is disabled: ${uid}`, {
         param: 'userId',
       });
-    const level = String(accessLevel ?? 'allow');
+    const level = textValue(accessLevel ?? 'allow');
     if (!(ACCESS_LEVELS as readonly string[]).includes(level))
       throw new RegistryError(
         KMS_ERRORS.invalidParameter,
@@ -1121,7 +1118,7 @@ export class RegistryOps {
     this.requireAdmin(caller);
     const libId = this.requireLibraryId(libraryId);
     await this.requireLibraryRow(libId);
-    return this.db.deleteLibraryMember(libId, String(userId ?? ''));
+    return this.db.deleteLibraryMember(libId, textValue(userId));
   }
 
   async findKmsApiTokenPage(query: any, caller?: CallerContext): Promise<Record<string, unknown>> {
@@ -1149,12 +1146,12 @@ export class RegistryOps {
     caller?: CallerContext,
   ): Promise<Record<string, unknown>> {
     this.requireAdmin(caller);
-    const text = String(label ?? '').trim();
+    const text = textValue(label).trim();
     if (!text)
       throw new RegistryError(KMS_ERRORS.invalidParameter, 'label is required', {
         param: 'label',
       });
-    const uid = userId === undefined || userId === null || userId === '' ? null : String(userId);
+    const uid = userId === undefined || userId === null || userId === '' ? null : textValue(userId);
     if (uid) await this.requireEnabledUser(uid);
     const roles = roleIds === undefined || roleIds === null ? [] : roleIds;
     if (!Array.isArray(roles) || !roles.every((r) => typeof r === 'string')) {
@@ -1194,7 +1191,7 @@ export class RegistryOps {
 
   async revokeKmsApiToken(tokenId: unknown, caller?: CallerContext): Promise<boolean> {
     this.requireAdmin(caller);
-    const id = String(tokenId ?? '');
+    const id = textValue(tokenId);
     if (!id)
       throw new RegistryError(KMS_ERRORS.invalidParameter, 'tokenId is required', {
         param: 'tokenId',
@@ -1210,7 +1207,7 @@ function isBean(value: unknown): value is Record<string, any> {
 function parseRoleIds(raw: string | null | undefined): string[] {
   if (!raw) return [];
   try {
-    const parsed = JSON.parse(String(raw));
+    const parsed = JSON.parse(raw);
     return Array.isArray(parsed) ? parsed.map(String) : [];
   } catch {
     return [];

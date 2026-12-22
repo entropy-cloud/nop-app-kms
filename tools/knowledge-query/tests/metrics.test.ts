@@ -24,7 +24,7 @@ const ranked: RankedItem[] = [
 ];
 const relevant = (item: RankedItem) => item.id === 'b' || item.id === 'd';
 
-test('core metrics compute the expected values', () => {
+void test('core metrics compute the expected values', () => {
   assert.equal(hitRate(ranked, relevant, 10), 1);
   assert.equal(hitRate(ranked, relevant, 1), 0);
   assert.equal(mrr(ranked, relevant, 10), 0.5);
@@ -34,7 +34,7 @@ test('core metrics compute the expected values', () => {
   assert.ok(ndcg(ranked, relevant, 4) > 0 && ndcg(ranked, relevant, 4) <= 1);
 });
 
-test('answer anchor coverage checks content, not page numbers', () => {
+void test('answer anchor coverage checks content, not page numbers', () => {
   assert.equal(
     answerAnchorCoverage(['01 JSON-CODE\n PICTURE S9(9)'], ['01 JSON-CODE PICTURE S9(9)']),
     1,
@@ -43,7 +43,7 @@ test('answer anchor coverage checks content, not page numbers', () => {
   assert.equal(answerAnchorCoverage([], []), 0);
 });
 
-test('evaluateRanking returns all registered pure metrics', () => {
+void test('evaluateRanking returns all registered pure metrics', () => {
   const out = evaluateRanking(ranked, relevant, 2, 4);
   assert.deepEqual(Object.keys(out).sort(), [
     'ap',

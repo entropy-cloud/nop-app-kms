@@ -126,7 +126,7 @@ async function fixture(t: any) {
   });
   const addr = server.address() as { port: number } | null;
   // Count every store binding. A route must make zero; a real search must make >= 1.
-  const calls = { storeFor: 0 };
+  const calls: { storeFor: number } = { storeFor: 0 };
   const rawStoreFor = state.storeFor.bind(state);
   state.storeFor = (id: string) => {
     calls.storeFor += 1;
@@ -144,14 +144,14 @@ async function rpc(base: string, op: string, payload: any) {
   return { status: r.status, body: await r.json() };
 }
 
-test('deterministic router picks one winner with a clear token lead', () => {
+void test('deterministic router picks one winner with a clear token lead', () => {
   const d = deterministicDecision('What is the refund policy for expenses?', LIBRARIES);
   assert.equal(d.library, 'finance');
   assert.equal(d.scope, 'needs-retrieval');
   assert.match(d.reason, /^winner:finance:/);
 });
 
-test('deterministic router rejects an ordinary one-subdomain question only when no library matches', () => {
+void test('deterministic router rejects an ordinary one-subdomain question only when no library matches', () => {
   const normal = decide('What is the refund policy for expenses?', LIBRARIES);
   assert.notEqual(normal.scope, 'unsupported', 'an ordinary question is not refused');
   assert.equal(normal.library, 'finance');
@@ -164,14 +164,14 @@ test('deterministic router rejects an ordinary one-subdomain question only when 
   assert.equal(none.indexCallsSaved, 1);
 });
 
-test('two comparable winners are unsupported', () => {
+void test('two comparable winners are unsupported', () => {
   const d = decide('Compare the refund policy and the employee leave rules', LIBRARIES);
   assert.equal(d.scope, 'unsupported');
   assert.equal(d.library, null);
   assert.equal(d.indexCallsSaved, 1);
 });
 
-test('a throwing injected decision falls back deterministically with method=fallback', () => {
+void test('a throwing injected decision falls back deterministically with method=fallback', () => {
   const boom = () => {
     throw new Error('provider down');
   };
@@ -189,7 +189,7 @@ test('a throwing injected decision falls back deterministically with method=fall
   assert.equal(good.scope, 'in-scope');
 });
 
-test('__route makes zero storeFor calls while a real __search makes at least one', async (t) => {
+void test('__route makes zero storeFor calls while a real __search makes at least one', async (t) => {
   const { base, calls } = await fixture(t);
 
   const route = await rpc(base, 'KnowledgeQueryApi__route', {
@@ -234,10 +234,10 @@ test('__route makes zero storeFor calls while a real __search makes at least one
     '@selection': 'total,results{doc}',
   });
   assert.equal(search.status, 200);
-  assert.ok(calls.storeFor >= 1, 'a real search bound the index at least once');
+  assert.notEqual(calls.storeFor, 0, 'a real search bound the index at least once');
 });
 
-test('__route emits exactly one stage=route event and never records query text', async (t) => {
+void test('__route emits exactly one stage=route event and never records query text', async (t) => {
   const { base, root } = await fixture(t);
   await rpc(base, 'KnowledgeQueryApi__route', {
     q: 'What is the refund policy for expenses?',

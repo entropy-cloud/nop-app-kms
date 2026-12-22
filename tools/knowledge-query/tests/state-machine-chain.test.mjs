@@ -16,14 +16,8 @@ import { test } from 'node:test';
 
 const { openKnowledgeStore } = await import('../src/knowledge-store.ts');
 const { traceabilityChain } = await import('../src/traceability.ts');
-const {
-  ingestStateMachineChain,
-  HANDWRITTEN_MODEL_HOSTS,
-  parseGeneratedHeader,
-  javaSourcePath,
-} = await import('../scripts/ingest-state-machine-chain.mjs');
-
-const D_SHA = 'f'.repeat(64); // fixture provenance header value (sha pinning is enforced by the ingest prefix check, not by this literal)
+const { ingestStateMachineChain, HANDWRITTEN_MODEL_HOSTS, parseGeneratedHeader, javaSourcePath } =
+  await import('../scripts/ingest-state-machine-chain.mjs');
 
 function writeBeanFsm(dir, beanFqcn, dSha, { inferred = false, withEdges = true } = {}) {
   const file = path.join(dir, `${beanFqcn.split('.').pop()}.fsm.xml`);
@@ -242,7 +236,10 @@ test('WI15 ingest: schema, provenance sha, dedup, and traceability chain over a 
         chain.chain.some((leg) => leg.leg === 'implements'),
         'chain carries the implements leg',
       );
-      assert.ok(chain.gaps.some((g) => g.kind === 'degraded-anchor'), 'absent-mode gap present');
+      assert.ok(
+        chain.gaps.some((g) => g.kind === 'degraded-anchor'),
+        'absent-mode gap present',
+      );
       assert.equal(chain.fingerprintState, 'absent');
     }
 
@@ -288,10 +285,7 @@ test('WI15 ingest: helper parsing and host mapping table', () => {
 test('WI15 ingest: guard-table sha drift refuses registration', async () => {
   const fx = buildFixture();
   const dbDir = mkdtempSync(path.join(tmpdir(), 'wi15-db-drift-'));
-  const store = openKnowledgeStore(
-    path.join(dbDir, 'k.sqlite'),
-    path.join(dbDir, 'blobs'),
-  );
+  const store = openKnowledgeStore(path.join(dbDir, 'k.sqlite'), path.join(dbDir, 'blobs'));
   try {
     // corrupt the guard table so its sha no longer matches the pinned prefix
     const dJson = path.join(fx.erp, '_tmp', 'guard-table', 'D.json');
@@ -314,5 +308,5 @@ test('WI15 ingest: guard-table sha drift refuses registration', async () => {
 
 test('WI15 ingest: java source path resolution misses loudly', () => {
   const fx = buildFixture();
-  assert.throws(() => javaSourcePath(fx.erp, 'app.erp.x.service.statemachine.Nope', 'x'), /not found/);
+  assert.throws(() => javaSourcePath(fx.erp, 'app.erp.x.service.statemachine.Nope'), /not found/);
 });

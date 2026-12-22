@@ -88,7 +88,9 @@ function workspace(): { root: string; db: string; blobs: string; close: () => vo
     root,
     db: path.join(root, 'ko.sqlite'),
     blobs: path.join(root, 'blobs'),
-    close: () => { rmSync(root, { recursive: true, force: true }); },
+    close: () => {
+      rmSync(root, { recursive: true, force: true });
+    },
   };
 }
 
@@ -97,8 +99,11 @@ function ingest(ws: { root: string; db: string; blobs: string }): void {
   const file = path.join(ws.root, 'report.json');
   writeFileSync(file, `${JSON.stringify(reportDoc())}\n`);
   const logs: string[] = [];
-  const orig = console.log;
-  console.log = (...a: unknown[]) => logs.push(a.join(' '));
+  const orig = process.stdout.write.bind(process.stdout);
+  process.stdout.write = ((chunk: any) => {
+    logs.push(String(chunk));
+    return true;
+  }) as any;
   try {
     assert.equal(
       ingestMain([
@@ -116,14 +121,14 @@ function ingest(ws: { root: string; db: string; blobs: string }): void {
       0,
     );
   } finally {
-    console.log = orig;
+    process.stdout.write = orig;
   }
-  const envelope = JSON.parse(logs.join('\n'));
+  const envelope = JSON.parse(logs.join(''));
   assert.equal(envelope.totals.accepted, 4);
   assert.equal(envelope.totals.minted, 4);
 }
 
-test('parseDerivedKnowledgeArgs: every key parsed and trimmed, empty values dropped', () => {
+void test('parseDerivedKnowledgeArgs: every key parsed and trimmed, empty values dropped', () => {
   assert.deepEqual(parseDerivedKnowledgeArgs({}, null), {});
   assert.deepEqual(
     parseDerivedKnowledgeArgs(
@@ -133,15 +138,14 @@ test('parseDerivedKnowledgeArgs: every key parsed and trimmed, empty values drop
     { epistemic: 'proved', channel: 'facts', scope: 'module-order' },
   );
   // body wins over query for the same key (flat-args convention of the canonical face)
-  assert.deepEqual(
-    parseDerivedKnowledgeArgs({ epistemic: 'proved' }, { epistemic: 'judged' }),
-    { epistemic: 'judged' },
-  );
+  assert.deepEqual(parseDerivedKnowledgeArgs({ epistemic: 'proved' }, { epistemic: 'judged' }), {
+    epistemic: 'judged',
+  });
   // numbers are coerced like every other flat string arg
   assert.deepEqual(parseDerivedKnowledgeArgs({ kind: 42 }, null), { kind: '42' });
 });
 
-test('derivedKnowledgeData filters over data ingested by the real WI8 CLI', () => {
+void test('derivedKnowledgeData filters over data ingested by the real WI8 CLI', () => {
   const ws = workspace();
   try {
     ingest(ws);
@@ -184,9 +188,11 @@ test('derivedKnowledgeData filters over data ingested by the real WI8 CLI', () =
   }
 });
 
-test('missing search scope: canonical and /v1 adapter both deny (403), search scope passes', async (t) => {
+void test('missing search scope: canonical and /v1 adapter both deny (403), search scope passes', async (t) => {
   const ws = workspace();
-  t.after(() => { ws.close(); });
+  t.after(() => {
+    ws.close();
+  });
   ingest(ws);
   const cfgPath = path.join(ws.root, 'config.yaml');
   writeFileSync(

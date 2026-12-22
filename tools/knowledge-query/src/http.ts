@@ -81,7 +81,7 @@ import { bearerFrom, corsHeadersFor, RateLimiter } from './auth.ts';
 import type { RegistryDb } from './registry-db.ts';
 import { RegistryError } from './registry-db.ts';
 import { createMcpHandler } from './mcp.ts';
-import { PACKAGE_ROOT } from './config.ts';
+import { PACKAGE_ROOT, textValue } from './config.ts';
 import {
   AUTH_ERRORS,
   KMS_ERRORS,
@@ -841,6 +841,15 @@ const RPC_ERRORS = Object.freeze({
   libraryNotFound: KMS_ERRORS.libraryNotFound,
 });
 
+/** Store handle for a library that must exist: a named library whose index is
+ *  missing is an explicit not-ready error, never a silent fallback to the default store. */
+function requireStore(state: any, libraryId: string): Store {
+  const store = state.storeFor(libraryId) as Store | null;
+  if (!store)
+    throw new RpcError(RPC_ERRORS.indexNotReady, `index not ready for library '${libraryId}'`);
+  return store;
+}
+
 function rpcHttpStatus(code: string): number {
   if (
     code === RPC_ERRORS.invalidParameter ||
@@ -919,7 +928,7 @@ function emitTelemetryEvent(state: any, library: string, input: EventEmitInput):
     state.telemetry?.writer(library).appendEvent(input);
   } catch (e) {
     stderrLine(
-      `telemetry: event write failed: ${String((e as Error)?.message ?? e).slice(0, 200)}`,
+      `telemetry: event write failed: ${(e instanceof Error ? e.message : String(e)).slice(0, 200)}`,
     );
   }
 }
@@ -928,7 +937,9 @@ function emitTelemetryCost(state: any, row: TelemetryCost): void {
   try {
     state.telemetry?.writer(row.library).appendCost(row);
   } catch (e) {
-    stderrLine(`telemetry: cost write failed: ${String((e as Error)?.message ?? e).slice(0, 200)}`);
+    stderrLine(
+      `telemetry: cost write failed: ${(e instanceof Error ? e.message : String(e)).slice(0, 200)}`,
+    );
   }
 }
 
@@ -941,7 +952,9 @@ function readTelemetrySafely(
   try {
     return state.telemetry?.read(library, kind, query) ?? { records: [], total: 0 };
   } catch (e) {
-    stderrLine(`telemetry: read failed: ${String((e as Error)?.message ?? e).slice(0, 200)}`);
+    stderrLine(
+      `telemetry: read failed: ${(e instanceof Error ? e.message : String(e)).slice(0, 200)}`,
+    );
     return { records: [], total: 0 };
   }
 }
@@ -1066,12 +1079,8 @@ async function rpcHydrateHit(state: any, hit: any, store: Store, libraryId: stri
   const lib = findLibrary(state.registry, libraryId);
   if (!lib) throw new LibraryError(`unknown library: ${libraryId}`);
   const src = hit.source || {};
-  const row = store.db
-    .prepare(
-      'SELECT id, chapter_file, ord, kind, text, title, summary, keywords, pages, breadcrumb, class, text_hash FROM chunks WHERE text_hash = ?',
-    )
-    .get(src.text_hash) as any;
-  const text = String(row?.text ?? '');
+  const row = store.chunkByTextHash(src.text_hash ?? '');
+  const text = row?.text ?? '';
   const pageNumbers = [...text.matchAll(/<a id="pdf-page-(\d+)"><\/a>/g)].map((m) => Number(m[1]));
   const chapterText = await rpcChapterText(
     state,
@@ -1080,17 +1089,13 @@ async function rpcHydrateHit(state: any, hit: any, store: Store, libraryId: stri
     lib,
   );
   const neighbors = row
-    ? store.db
-        .prepare(
-          'SELECT chapter_file, ord, kind, text FROM chunks WHERE doc = ? AND chapter_file = ? AND kind = ? AND ord BETWEEN ? AND ? AND id <> ? ORDER BY ord',
-        )
-        .all(src.doc ?? hit.doc, row.chapter_file, row.kind, row.ord - 1, row.ord + 1, row.id)
-        .map((n: any) => ({
-          chapterFile: n.chapter_file,
-          ord: n.ord,
-          kind: n.kind,
-          text: String(n.text ?? ''),
-        }))
+    ? store.chunkNeighbors({
+        doc: String(src.doc ?? hit.doc ?? ''),
+        chapterFile: row.chapterFile,
+        kind: row.kind,
+        ord: row.ord,
+        excludeId: row.id,
+      })
     : [];
   // Every declared field is present (possibly null) so @selection can validate against it.
   return {
@@ -1346,7 +1351,7 @@ async function serveRpc(state: any, req: any, res: any, url: URL): Promise<void>
         );
       } catch (e) {
         stderrLine(
-          `policy: approval workitem write failed: ${String((e as Error)?.message ?? e).slice(0, 200)}`,
+          `policy: approval workitem write failed: ${(e instanceof Error ? e.message : String(e)).slice(0, 200)}`,
         );
       }
       throw new RpcError(
@@ -1368,7 +1373,7 @@ async function serveRpc(state: any, req: any, res: any, url: URL): Promise<void>
       );
     } catch (e) {
       stderrLine(
-        `policy: approval workitem write failed: ${String((e as Error)?.message ?? e).slice(0, 200)}`,
+        `policy: approval workitem write failed: ${(e instanceof Error ? e.message : String(e)).slice(0, 200)}`,
       );
     }
     throw new RpcError(
@@ -1682,7 +1687,7 @@ async function serveRpc(state: any, req: any, res: any, url: URL): Promise<void>
     }
     if (operation === 'KnowledgeQueryApi__search') {
       const lib = libFor(query, body);
-      const store = state.storeFor(lib.id)!;
+      const store = requireStore(state, lib.id);
       const opts = parseSearchRequest(query, body, state.config);
       const result = await search(store, state.embedder, state.config, opts, {
         vectors: state.vectors || undefined,
@@ -1721,15 +1726,15 @@ async function serveRpc(state: any, req: any, res: any, url: URL): Promise<void>
     }
     if (operation === 'KnowledgeQueryApi__stats') {
       const lib = libFor(query, body);
-      const store = state.storeFor(lib.id)!;
-      const chunks = Number(store.db.prepare('SELECT count(*) AS n FROM chunks').get().n);
-      const docs = Number(store.db.prepare('SELECT count(*) AS n FROM docs').get().n);
+      const store = requireStore(state, lib.id);
+      const chunks = store.chunkCount();
+      const docs = store.docCount();
       ok(project({ chunks, docs, indexReady: true, health: { ok: true } }));
       return;
     }
     if (operation === 'KnowledgeQueryApi__compileStatus') {
       const lib = libFor(query, body);
-      const store = state.storeFor(lib.id)!;
+      const store = requireStore(state, lib.id);
       const corpus = corpusPathFor(lib, state.root);
       const current = { ...(await computeCompileInputs(state.config, corpus, PACKAGE_ROOT)) };
       Object.assign(current, injectedInputs(body, query));
@@ -1937,7 +1942,7 @@ async function serveRpc(state: any, req: any, res: any, url: URL): Promise<void>
     }
     if (operation === 'KnowledgeQueryApi__synthesize') {
       const lib = libFor(query, body);
-      const store = state.storeFor(lib.id)!;
+      const store = requireStore(state, lib.id);
       const question = String(query.q ?? body.q ?? '');
       if (!question) throw new RpcError(RPC_ERRORS.invalidParameter, 'q is required');
       const mode = String(body.mode ?? query.mode ?? 'compact');
@@ -2142,7 +2147,7 @@ async function serveRpc(state: any, req: any, res: any, url: URL): Promise<void>
     }
     if (operation === 'KnowledgeQueryApi__evaluate') {
       const lib = libFor(query, body);
-      const store = state.storeFor(lib.id)!;
+      const store = requireStore(state, lib.id);
       const casesIn = Array.isArray(body.cases) ? body.cases : null;
       if (!casesIn || !casesIn.length)
         throw new RpcError(RPC_ERRORS.invalidParameter, 'cases must be a non-empty array');
@@ -2223,7 +2228,7 @@ async function serveRpc(state: any, req: any, res: any, url: URL): Promise<void>
     }
     if (operation === 'KnowledgeQueryApi__deepsearch') {
       const lib = libFor(query, body);
-      const store = state.storeFor(lib.id)!;
+      const store = requireStore(state, lib.id);
       const parsed = parseDeepsearchRequest(body);
       const baseLlm = state.deepsearch?.llm ?? null;
       let llmCalls = 0;
@@ -3351,7 +3356,7 @@ export function createRequestHandler(
         : machineAuth
           ? scopesForRoles(machineAuth.roleIds)
           : entry
-            ? ((entry.scopes as string[]) ?? [])
+            ? ((entry.scopes as string[] | undefined) ?? [])
             : [];
       if (
         (entry || sessionAuth || machineAuth) &&
@@ -3874,7 +3879,7 @@ export async function traceabilityRequirementData(
 /** Validate the flat optional `kind` against the WI7 closed union. `stale-anchor`
  *  (design §3's wording) is deliberately not accepted; the union is the contract. */
 function validateGapKind(raw: unknown): TraceabilityGapKind | null {
-  const kind = String(raw ?? '').trim();
+  const kind = textValue(raw).trim();
   if (!kind) return null;
   if (!(TRACEABILITY_GAP_KINDS as readonly string[]).includes(kind))
     throw new RpcError(RPC_ERRORS.invalidParameter, `unknown gap kind: ${kind}`, {
@@ -3977,7 +3982,7 @@ function serveTraceabilityRequirementAdapter(state: any, id: string, res: any): 
     (data) => {
       send(res, 200, { usage: USAGE.traceability, ...data });
     },
-    (e) => {
+    (e: unknown) => {
       sendTraceabilityV1Error(res, e);
     },
   );
@@ -3990,7 +3995,7 @@ function serveTraceabilityGapsAdapter(state: any, params: URLSearchParams, res: 
       (data) => {
         send(res, 200, { usage: USAGE.traceability, ...data });
       },
-      (e) => {
+      (e: unknown) => {
         sendTraceabilityV1Error(res, e);
       },
     );
@@ -4037,7 +4042,10 @@ export function modelChecksData(state: any, filters: ModelCheckFilters = {}) {
 function serveModelChecksAdapter(state: any, params: URLSearchParams, res: any): void {
   const q: Record<string, string> = {};
   for (const [k, v] of params) q[k] = v;
-  send(res, 200, { usage: USAGE.modelChecks, ...modelChecksData(state, parseModelCheckArgs(q, null)) });
+  send(res, 200, {
+    usage: USAGE.modelChecks,
+    ...modelChecksData(state, parseModelCheckArgs(q, null)),
+  });
 }
 
 // ---- M3-WI9 derived knowledge (canonical + /v1 adapter internals) ----

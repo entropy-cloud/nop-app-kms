@@ -23,7 +23,7 @@
 
 import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
@@ -46,10 +46,9 @@ const FRESH = process.argv.includes('--fresh');
 const PORT = Number(arg('port', DEFAULT_PORT));
 const ERP_DIR = path.resolve(arg('erp-dir', DEFAULT_ERP_DIR));
 const DB_PATH = path.resolve(arg('db', path.join(PKG, 'index-data', 'knowledge-objects.sqlite')));
-const GAPS_OUT =
-  process.argv.includes('--gaps-out')
-    ? path.resolve(arg('gaps-out', ''))
-    : path.join(REPO, 'docs', 'logs', '2026', '12-20-wi15-gaps-verbatim.json');
+const GAPS_OUT = process.argv.includes('--gaps-out')
+  ? path.resolve(arg('gaps-out', ''))
+  : path.join(REPO, 'docs', 'logs', '2026', '12-20-wi15-gaps-verbatim.json');
 
 const failures = [];
 const fail = (msg) => {
@@ -144,7 +143,8 @@ async function main() {
     console.log('[3/4] /health gate…');
     const health = await waitForHealth(url);
     const ko = health?.knowledgeObjects ?? {};
-    if (ko.configured !== true) fail(`/health knowledgeObjects.configured=${ko.configured} != true`);
+    if (ko.configured !== true)
+      fail(`/health knowledgeObjects.configured=${ko.configured} != true`);
     if (ko.present !== true) fail(`/health knowledgeObjects.present=${ko.present} != true`);
     if (failures.length) throw new Error('health gate failed');
 
@@ -171,16 +171,13 @@ async function main() {
       const chain = await chainRes.json(); // /v1 adapter envelope: {usage, ...data}
       const hasImplements = (chain.chain ?? []).some((leg) => leg.leg === 'implements');
       if (!hasImplements) fail(`no implements leg in chain for ${row.requirementId}`);
-      if (!chain.coverage?.implemented)
-        fail(`coverage.implemented=false for ${row.requirementId}`);
+      if (!chain.coverage?.implemented) fail(`coverage.implemented=false for ${row.requirementId}`);
       if (!chain.coverage?.verified) fail(`coverage.verified=false for ${row.requirementId}`);
       if (hasImplements && chain.coverage?.implemented && chain.coverage?.verified)
         implementedVerified += 1;
       for (const gap of row.gaps ?? []) kindCounts[gap.kind] = (kindCounts[gap.kind] ?? 0) + 1;
     }
-    console.log(
-      `chain assertions: implemented+verified = ${implementedVerified}/${rows.length}`,
-    );
+    console.log(`chain assertions: implemented+verified = ${implementedVerified}/${rows.length}`);
     if (implementedVerified !== EXPECTED_REQUIREMENTS)
       fail(`implemented+verified ${implementedVerified} != ${EXPECTED_REQUIREMENTS}`);
 
@@ -228,17 +225,22 @@ async function main() {
 }
 
 function mkdtempSyncSafe() {
-  const dir = path.join(os.tmpdir(), `wi15-e2e-${createHash('sha1').update(String(Date.now()) + String(Math.random())).digest('hex').slice(0, 8)}`);
+  const dir = path.join(
+    os.tmpdir(),
+    `wi15-e2e-${createHash('sha1')
+      .update(String(Date.now()) + String(Math.random()))
+      .digest('hex')
+      .slice(0, 8)}`,
+  );
   mkdirSync(dir, { recursive: true });
   return dir;
 }
 
-main()
-  .then(
-    (code) => process.exit(code ?? (failures.length ? 1 : 0)),
-    (e) => {
-      if (failures.length) for (const f of failures) console.error(`FAIL: ${f}`);
-      console.error(`verify-state-machine-chain: ${String(e?.message ?? e)}`);
-      process.exit(1);
-    },
-  );
+main().then(
+  (code) => process.exit(code ?? (failures.length ? 1 : 0)),
+  (e) => {
+    if (failures.length) for (const f of failures) console.error(`FAIL: ${f}`);
+    console.error(`verify-state-machine-chain: ${String(e?.message ?? e)}`);
+    process.exit(1);
+  },
+);

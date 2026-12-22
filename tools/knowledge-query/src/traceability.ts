@@ -30,11 +30,11 @@
 // kinds without logic moves (review finding, accepted).
 //
 // Absent fingerprint mode (design §2.3, shipped state): anchor legs compose through the
-// WI6 `codeAnchor.ts` surface with the injected `NopCodeResolver` seam (tests only;
+// WI6 `code-anchor.ts` surface with the injected `NopCodeResolver` seam (tests only;
 // shipped default `null`). A leg whose anchor resolves only in degraded absent mode is
 // marked `degraded-anchor` WITHOUT dropping the chain, and NO code path here can ever
 // report fingerprint state `matched` while the external resolver is absent — `matched`
-// becomes reachable only through the live WI10 seam client, exactly as in `codeAnchor.ts`.
+// becomes reachable only through the live WI10 seam client, exactly as in `code-anchor.ts`.
 
 import {
   isKoId,
@@ -49,7 +49,7 @@ import {
   type AnchorResolution,
   type GraphFingerprintState,
   type NopCodeResolver,
-} from './codeAnchor.ts';
+} from './code-anchor.ts';
 import type { BlobPutResult } from './blobs.ts';
 
 // ---- closed gap taxonomy -------------------------------------------------------
@@ -104,7 +104,7 @@ export interface TraceabilityChainResult {
   /** derived from REAL legs only — a degraded anchor still counts as implemented
    *  (the reference exists); only a missing or unresolvable leg flips the boolean */
   coverage: { implemented: boolean; verified: boolean };
-  /** aggregate over resolved anchor legs per `codeAnchor.ts` semantics:
+  /** aggregate over resolved anchor legs per `code-anchor.ts` semantics:
    *  `stale` beats `matched` beats `absent`; `absent` is the shipped state */
   fingerprintState: GraphFingerprintState;
 }
@@ -155,7 +155,7 @@ async function resolveAnchorRef(
     };
   }
   // a link-level ref carries no stored graphFingerprint to compare — degraded heuristic,
-  // never matched (same rule as `codeAnchor.ts` for fingerprint-less anchors).
+  // never matched (same rule as `code-anchor.ts` for fingerprint-less anchors).
   return {
     ref,
     kind: 'code-symbol',

@@ -108,7 +108,7 @@ const JAVA_WALK_SKIP = new Set(['target', 'node_modules', '.git', '_delta', '_du
 
 /** One lazy filename-keyed walk of the erp checkout (target/node_modules excluded). */
 function javaFileIndex(erpRoot) {
-    const byRel = new Map(); // java basename -> [erp-relative paths]
+  const byRel = new Map(); // java basename -> [erp-relative paths]
   const walk = (dir) => {
     let entries;
     try {
@@ -132,7 +132,7 @@ function javaFileIndex(erpRoot) {
 }
 
 /** Resolve the erp-relative Java source path of a state-machine bean FQCN. */
-export function javaSourcePath(erpRoot, bean, _module) {
+export function javaSourcePath(erpRoot, bean) {
   const rel = `${bean.split('.').join('/')}.java`;
   // module directory names are not mechanically derivable from the D.json module code
   // (module-aps but module-assets for ast), so resolve by one cached per-root walk.
@@ -240,7 +240,7 @@ export async function ingestStateMachineChain({
 
   // ---- 1. requirements (write first: ko links only resolve against existing ids) ----
   for (const bean of beans) {
-    const javaPath = javaSourcePath(erpRoot, bean.bean, bean.module);
+    const javaPath = javaSourcePath(erpRoot, bean.bean);
     const javaSha = sha256File(path.join(erpRoot, javaPath));
     const modelName = `${bean.bean.split('.').pop()}.fsm.xml`;
     const generatedFile = path.join(erpRoot, 'state-machines', 'generated', modelName);

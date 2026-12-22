@@ -273,8 +273,7 @@ void test('checkVisibility honours default allow, deny, approval, readers, depar
 });
 
 async function visibilityFixture(t: any) {
-  const { root, cfgPath } = await buildFixture(t, []);
-  const corpus = path.join(root, 'org-a', 'core-doc');
+  const { root } = await buildFixture(t, []);
   const indexFile = path.join(root, 'index-data', 'kb.sqlite');
   const registryPath = path.join(root, 'libraries.yaml');
   writeFileSync(

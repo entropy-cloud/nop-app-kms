@@ -66,7 +66,7 @@ async function rpc(base: string, op: string, payload: any) {
   return { status: r.status, body: await r.json() };
 }
 
-test('canonical search returns ApiResponse with selected structural attributes', async (t) => {
+void test('canonical search returns ApiResponse with selected structural attributes', async (t) => {
   const { base } = await fixture(t);
   const res = await rpc(base, 'KnowledgeQueryApi__search', {
     q: 'JSON-CODE',
@@ -101,7 +101,7 @@ test('canonical search returns ApiResponse with selected structural attributes',
   assert.deepEqual(hit.keywords, ['json', 'register']);
 });
 
-test('unknown @selection field is a nop-style hard failure', async (t) => {
+void test('unknown @selection field is a nop-style hard failure', async (t) => {
   const { base } = await fixture(t);
   const res = await rpc(base, 'KnowledgeQueryApi__search', {
     q: 'JSON-CODE',
@@ -113,7 +113,7 @@ test('unknown @selection field is a nop-style hard failure', async (t) => {
   assert.match(res.body.msg, /bogus/);
 });
 
-test('readChapter returns full chapter Markdown through the canonical operation', async (t) => {
+void test('readChapter returns full chapter Markdown through the canonical operation', async (t) => {
   const { base } = await fixture(t);
   const r = await fetch(
     `${base}/r/KnowledgeQueryApi__readChapter?doc=org-b/fee-doc&file=001-fee.md&@selection=doc,chapterFile,text`,
@@ -124,7 +124,7 @@ test('readChapter returns full chapter Markdown through the canonical operation'
   assert.match(body.data.text, /01 JSON-CODE PICTURE S9\(9\)/);
 });
 
-test('legacy /search stays byte-compatible (no ApiResponse envelope)', async (t) => {
+void test('legacy /search stays byte-compatible (no ApiResponse envelope)', async (t) => {
   const { base } = await fixture(t);
   const body = await (await fetch(`${base}/search?q=JSON-CODE&limit=2`)).json();
   assert.equal(body.status, undefined);
@@ -133,7 +133,7 @@ test('legacy /search stays byte-compatible (no ApiResponse envelope)', async (t)
   assert.equal(body.results[0].text, undefined);
 });
 
-test('synthesize validates mode and reports an unavailable LLM with nop error codes', async (t) => {
+void test('synthesize validates mode and reports an unavailable LLM with nop error codes', async (t) => {
   const { base } = await fixture(t);
   const bad = await rpc(base, 'KnowledgeQueryApi__synthesize', { q: 'JSON-CODE', mode: 'bogus' });
   assert.equal(bad.status, 400);
@@ -147,7 +147,7 @@ test('synthesize validates mode and reports an unavailable LLM with nop error co
   assert.equal(noLlm.body.code, 'nop.err.kq.analysis.llm-unavailable');
 });
 
-test('evaluate returns nop-style metrics for gold pages and answer anchors', async (t) => {
+void test('evaluate returns nop-style metrics for gold pages and answer anchors', async (t) => {
   const { base } = await fixture(t);
   const res = await rpc(base, 'KnowledgeQueryApi__evaluate', {
     cases: [
@@ -178,7 +178,7 @@ test('evaluate returns nop-style metrics for gold pages and answer anchors', asy
 // no-ko-store fixture: a missing requirement id stays the single not-found error case,
 // and the failure envelope carries code+msg with `data` absent) ----
 
-test('canonical traceability reports an unknown requirement id as ApiResponse not-found', async (t) => {
+void test('canonical traceability reports an unknown requirement id as ApiResponse not-found', async (t) => {
   const { base } = await fixture(t);
   const res = await rpc(base, 'KnowledgeQueryApi__traceability', {
     requirementId: 'ko_' + '0'.repeat(32),
@@ -193,7 +193,7 @@ test('canonical traceability reports an unknown requirement id as ApiResponse no
   assert.match(missing.body.msg, /requirementId is required/);
 });
 
-test('canonical traceabilityGaps rejects an unknown kind with the allowed closed union', async (t) => {
+void test('canonical traceabilityGaps rejects an unknown kind with the allowed closed union', async (t) => {
   const { base } = await fixture(t);
   const res = await rpc(base, 'KnowledgeQueryApi__traceabilityGaps', { kind: 'stale-anchor' });
   assert.equal(res.status, 400);

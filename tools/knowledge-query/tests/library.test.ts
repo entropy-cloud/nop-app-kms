@@ -161,7 +161,7 @@ async function registryFixture(t: any) {
   return { base: `http://127.0.0.1:${address.port}` };
 }
 
-test('registry module binds default paths, resolves args, and validates ids', (t) => {
+void test('registry module binds default paths, resolves args, and validates ids', (t) => {
   const dir = mkdtempSync(path.join(tmpdir(), 'kqs-lib-unit-'));
   t.after(() => {
     rmSync(dir, { recursive: true, force: true });
@@ -213,7 +213,7 @@ test('registry module binds default paths, resolves args, and validates ids', (t
   assert.equal(loadRegistry({}, '/repo', '/pkg').libraries.length, 1);
 });
 
-test('default __libraries returns exactly one ready default library', async (t) => {
+void test('default __libraries returns exactly one ready default library', async (t) => {
   const { base } = await defaultFixture(t);
   const res = await rpc(base, 'KnowledgeQueryApi__libraries', {});
   assert.equal(res.status, 200);
@@ -230,7 +230,7 @@ test('default __libraries returns exactly one ready default library', async (t) 
   });
 });
 
-test('__libraries supports @selection projection and rejects unknown fields', async (t) => {
+void test('__libraries supports @selection projection and rejects unknown fields', async (t) => {
   const { base } = await defaultFixture(t);
   const ok = await rpc(base, 'KnowledgeQueryApi__libraries', {
     '@selection': 'default,libraries{id,name}',
@@ -246,7 +246,7 @@ test('__libraries supports @selection projection and rejects unknown fields', as
   assert.match(bad.body.msg, /bogus/);
 });
 
-test('__libraries reports index readiness for each registered library', async (t) => {
+void test('__libraries reports index readiness for each registered library', async (t) => {
   const { base } = await registryFixture(t);
   const res = await rpc(base, 'KnowledgeQueryApi__libraries', {
     '@selection': 'default,libraries{id,indexReady}',
@@ -260,7 +260,7 @@ test('__libraries reports index readiness for each registered library', async (t
   ]);
 });
 
-test('unknown library id maps to nop invalid-parameter with param=library', async (t) => {
+void test('unknown library id maps to nop invalid-parameter with param=library', async (t) => {
   const { base } = await registryFixture(t);
   const res = await rpc(base, 'KnowledgeQueryApi__search', {
     q: 'JSON-CODE',
@@ -273,7 +273,7 @@ test('unknown library id maps to nop invalid-parameter with param=library', asyn
   assert.match(res.body.msg, /library/);
 });
 
-test('registered library with missing index maps to 503 index-not-ready', async (t) => {
+void test('registered library with missing index maps to 503 index-not-ready', async (t) => {
   const { base } = await registryFixture(t);
   for (const op of ['KnowledgeQueryApi__search', 'KnowledgeQueryApi__stats']) {
     const res = await rpc(base, op, { q: 'JSON-CODE', library: 'lib-missing' });
@@ -283,7 +283,7 @@ test('registered library with missing index maps to 503 index-not-ready', async 
   }
 });
 
-test('library argument cannot widen into another library index', async (t) => {
+void test('library argument cannot widen into another library index', async (t) => {
   const { base } = await registryFixture(t);
   const selection = 'results{doc,summary,chapterText,source},total';
   const a = await rpc(base, 'KnowledgeQueryApi__search', {
@@ -334,7 +334,7 @@ test('library argument cannot widen into another library index', async (t) => {
   assert.equal(uniqueInA.body.data.total, 0);
 });
 
-test('readChapter scopes the authoritative workdir to the selected library', async (t) => {
+void test('readChapter scopes the authoritative workdir to the selected library', async (t) => {
   const { base } = await registryFixture(t);
   const get = async (library: string) => {
     const r = await fetch(

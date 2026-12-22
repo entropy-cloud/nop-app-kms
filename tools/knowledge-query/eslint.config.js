@@ -101,6 +101,27 @@ export default [
       'no-console': 'off',
       'max-lines': 'off',
       '@typescript-eslint/no-non-null-assertion': 'off',
+      // Test fixtures drive stores through the raw SQLite handle instead of consuming
+      // the seam. docs/architecture/knowledge-query.md §StorePort adjudicates this slice:
+      // lint converges here, seam migration is the recorded successor.
+      '@typescript-eslint/no-deprecated': 'off',
+    },
+  },
+  // vecpack.ts is chunk-index export tooling reading the index through the raw handle;
+  // the owner doc (§StorePort) adjudicates it as out of this slice's seam migration.
+  {
+    files: ['vecpack.ts'],
+    rules: {
+      '@typescript-eslint/no-deprecated': 'off',
+    },
+  },
+  // Single SQLite persistence layer: schema, migrations, FTS/vector CRUD and atomic
+  // rebuild share one connection lifecycle. Exemptions stay visible in
+  // scripts/check-oversized-code-files.mjs (OVERSIZED_EXEMPTIONS) — keep the lists in sync.
+  {
+    files: ['src/store.ts'],
+    rules: {
+      'max-lines': 'off',
     },
   },
   // Documented exemption: HTTP router shares the server route table with its

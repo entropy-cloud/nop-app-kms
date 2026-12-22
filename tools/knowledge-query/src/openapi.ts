@@ -587,7 +587,7 @@ export function buildOpenApiDocument(): Record<string, unknown> {
 // argument is added so the MCP face projects exactly like the canonical face. mcp.ts is
 // the only consumer.
 
-const TRACEABILITY_TOOL_PARAM_RENAMES: Record<string, string> = { id: 'requirementId' };
+const TRACEABILITY_TOOL_PARAM_RENAMES = new Map<string, string>([['id', 'requirementId']]);
 
 export function traceabilityToolSchemas(): Record<
   string,
@@ -600,7 +600,7 @@ export function traceabilityToolSchemas(): Record<
     const properties: Record<string, unknown> = {};
     const required: string[] = [];
     for (const p of op.parameters ?? []) {
-      const name = TRACEABILITY_TOOL_PARAM_RENAMES[p.name] ?? p.name;
+      const name = TRACEABILITY_TOOL_PARAM_RENAMES.get(p.name) ?? p.name;
       properties[name] = { ...(p.schema ?? { type: 'string' }), description: p.description };
       if (p.required) required.push(name);
     }

@@ -139,14 +139,11 @@ export async function main(argv: string[] = process.argv.slice(2)) {
 
     // ---- coverage census ----
     const coverage = store.embeddingCoverage();
-    const totals = store.db
-      .prepare(
-        `SELECT COUNT(*) AS chunks,
-              (SELECT COUNT(*) FROM vectors) AS vectors,
-              (SELECT COUNT(*) FROM chunks WHERE embedded_at IS NULL) AS pending
-       FROM chunks`,
-      )
-      .get() as unknown as { chunks: number; vectors: number; pending: number };
+    const totals = {
+      chunks: store.chunkCount(),
+      vectors: store.vectorCount(),
+      pending: store.pendingEmbedCount(),
+    };
     const docsWithoutVectors = coverage.filter((r) => r.vectors === 0).map((r) => r.doc);
     report.coverage = {
       chunks: totals.chunks,
@@ -175,7 +172,7 @@ export async function main(argv: string[] = process.argv.slice(2)) {
     }
 
     if (args['purge-cache']) {
-      store.db.exec('DELETE FROM embed_cache');
+      store.purgeEmbedCache();
       log('embedding cache purged');
     }
 
@@ -195,36 +192,17 @@ export async function main(argv: string[] = process.argv.slice(2)) {
         break;
       }
       const size = Math.min(batch, remaining);
-      const rows = (
-        store.db
-          .prepare(
-            `SELECT id, title, summary, breadcrumb, text FROM chunks WHERE embedded_at IS NULL ORDER BY id LIMIT ?`,
-          )
-          .all(size + tried.size) as unknown as Array<{
-          id: number;
-          title: string;
-          summary: string;
-          breadcrumb: string;
-          text: string;
-        }>
-      ).filter((r) => !tried.has(r.id)) as Array<{
-        id: number;
-        title: string;
-        summary: string;
-        breadcrumb: string;
-        text: string;
-      }>;
+      const rows = store.pendingEmbedChunks(size + tried.size).filter((r) => !tried.has(r.id));
       if (!rows.length) break;
 
-      const texts = rows.map(
-        (r: { id: number; title: string; summary: string; breadcrumb: string; text: string }) =>
-          embedTextFor(r.title, JSON.parse(r.breadcrumb || '[]'), r.summary || '', r.text),
+      const texts = rows.map((r) =>
+        embedTextFor(r.title, JSON.parse(r.breadcrumb || '[]'), r.summary || '', r.text),
       );
       for (const r of rows) tried.add(r.id);
       const vectors = await embedder.embed(texts);
       const { embedded, poison } = persistVectors(store, rows, vectors, (row, v) => {
         store.setVector(row.id, v);
-        store.db.prepare('UPDATE chunks SET embedded_at = ? WHERE id = ?').run(Date.now(), row.id);
+        store.markEmbedded([row.id]);
       });
       report.embedded += embedded;
       report.poison += poison;
@@ -234,11 +212,7 @@ export async function main(argv: string[] = process.argv.slice(2)) {
           `${poison} poison item(s) left pending in this batch (skipped for the rest of this run)`,
         );
       }
-      const after = (
-        store.db
-          .prepare('SELECT COUNT(*) AS n FROM chunks WHERE embedded_at IS NULL')
-          .get() as unknown as { n: number }
-      ).n;
+      const after = store.pendingEmbedCount();
       log(
         `+${embedded} embedded (${report.embedded} total, ${after} pending)` +
           `${elapsed(startedAt)} · batch ${size}`,
@@ -247,17 +221,9 @@ export async function main(argv: string[] = process.argv.slice(2)) {
     }
 
     store.setMeta('last_embed_at', new Date().toISOString());
-    const finalVectors = (
-      store.db.prepare('SELECT COUNT(*) AS n FROM vectors').get() as unknown as { n: number }
-    ).n;
-    const finalChunks = (
-      store.db.prepare('SELECT COUNT(*) AS n FROM chunks').get() as unknown as { n: number }
-    ).n;
-    const finalPending = (
-      store.db
-        .prepare('SELECT COUNT(*) AS n FROM chunks WHERE embedded_at IS NULL')
-        .get() as unknown as { n: number }
-    ).n;
+    const finalVectors = store.vectorCount();
+    const finalChunks = store.chunkCount();
+    const finalPending = store.pendingEmbedCount();
     report.coverage = {
       ...report.coverage,
       vectors: finalVectors,

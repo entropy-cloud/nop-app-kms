@@ -86,7 +86,7 @@ const rejects = (promise: Promise<unknown>, code: string) =>
   });
 
 void test('save/get/update/delete round-trip with the Nop bean shape', async (t) => {
-  const { ops } = await setup(t);
+  const { ops } = setup(t);
   const saved: any = await ops.save(
     { userName: 'alice', nickName: 'Alice', password: PASSWORD },
     ADMIN,
@@ -114,7 +114,7 @@ void test('save/get/update/delete round-trip with the Nop bean shape', async (t)
 });
 
 void test('create-then-login works and no plaintext is persisted', async (t) => {
-  const { db, ops } = await setup(t);
+  const { db, ops } = setup(t);
   const saved: any = await ops.save(
     { userName: 'bob', nickName: 'Bob', password: 'bob-password-1' },
     ADMIN,
@@ -130,7 +130,7 @@ void test('create-then-login works and no plaintext is persisted', async (t) => 
 });
 
 void test('save validates duplicates and the password policy', async (t) => {
-  const { ops } = await setup(t);
+  const { ops } = setup(t);
   await ops.save({ userName: 'alice', password: PASSWORD }, ADMIN);
   await rejects(
     ops.save({ userName: 'alice', password: PASSWORD }, ADMIN),
@@ -144,7 +144,7 @@ void test('save validates duplicates and the password policy', async (t) => {
 });
 
 void test('update rejects password/salt; missing users are explicit', async (t) => {
-  const { ops } = await setup(t);
+  const { ops } = setup(t);
   const saved: any = await ops.save({ userName: 'alice', password: PASSWORD }, ADMIN);
   await rejects(
     ops.update(saved.userId, { password: 'another-password' }, ADMIN),
@@ -161,7 +161,7 @@ void test('update rejects password/salt; missing users are explicit', async (t) 
 });
 
 void test('non-admin authenticated users cannot use management operations', async (t) => {
-  const { ops } = await setup(t);
+  const { ops } = setup(t);
   const saved: any = await ops.save({ userName: 'alice', password: PASSWORD }, ADMIN);
   await rejects(ops.findPage({}, READER), 'nop.err.auth.no-permission');
   await rejects(
@@ -184,7 +184,7 @@ void test('non-admin authenticated users cannot use management operations', asyn
 });
 
 void test('get allows self or admin, never another user', async (t) => {
-  const { db, ops } = await setup(t);
+  const { db, ops } = setup(t);
   await db.insertUser(userRow({ userId: 'u1', userName: 'alice', openId: 'o1' }));
   await db.insertUser(userRow({ userId: 'u2', userName: 'bob', openId: 'o2' }));
   assert.equal(((await ops.get('u1', READER)) as any).userName, 'alice');
@@ -193,7 +193,7 @@ void test('get allows self or admin, never another user', async (t) => {
 });
 
 void test('changeSelfPassword keeps the current session and clears the others', async (t) => {
-  const { db, ops } = await setup(t);
+  const { db, ops } = setup(t);
   await db.insertUser(userRow());
   const first: any = await ops.login({ principalId: 'alice', principalSecret: PASSWORD });
   const second: any = await ops.login({ principalId: 'alice', principalSecret: PASSWORD });
@@ -228,7 +228,7 @@ void test('changeSelfPassword keeps the current session and clears the others', 
 });
 
 void test('admin reset clears every session and applies the policy', async (t) => {
-  const { db, ops } = await setup(t);
+  const { db, ops } = setup(t);
   await db.insertUser(userRow());
   const first: any = await ops.login({ principalId: 'alice', principalSecret: PASSWORD });
   const second: any = await ops.login({ principalId: 'alice', principalSecret: PASSWORD });
@@ -245,7 +245,7 @@ void test('admin reset clears every session and applies the policy', async (t) =
 });
 
 void test('role grants drive scopes: admin role adds admin, base scopes otherwise', async (t) => {
-  const { db, ops } = await setup(t);
+  const { db, ops } = setup(t);
   assert.deepEqual(scopesForRoles([]), [...BASE_SCOPES]);
   assert.deepEqual(scopesForRoles(['admin']), [...BASE_SCOPES, 'admin']);
   await db.insertUser(userRow());
@@ -266,7 +266,7 @@ void test('role grants drive scopes: admin role adds admin, base scopes otherwis
 });
 
 void test('findPage sanitizes items and supports the QueryBean subset', async (t) => {
-  const { db, ops } = await setup(t);
+  const { db, ops } = setup(t);
   await db.insertUser(userRow({ userId: 'u1', userName: 'alice', openId: 'o1' }));
   await db.insertUser(userRow({ userId: 'u2', userName: 'bob', openId: 'o2', status: 0 }));
   const page: any = await ops.findPage({ limit: 1, offset: 1, orderBy: 'userName asc' }, ADMIN);

@@ -62,7 +62,7 @@ import path from 'node:path';
 import { ConfigError } from './config.ts';
 import { isEntrypoint, parseArgs, runMain } from './cli.ts';
 import { sha256Hex } from './blobs.ts';
-import type { GraphFingerprintState } from './codeAnchor.ts';
+import type { GraphFingerprintState } from './code-anchor.ts';
 import type { ObjectProvenance, PutObjectResult } from './knowledge-objects.ts';
 import { openKnowledgeStore, type KnowledgeStore } from './knowledge-store.ts';
 import {
@@ -340,7 +340,7 @@ export async function generateGovernanceReport(
           o.id !== put.object.id && o.provenance.producer === REPORT_PRODUCER && o.title === title,
       )
       .sort((a, b) => a.provenance.capturedAt.localeCompare(b.provenance.capturedAt));
-    const previous = priors[priors.length - 1];
+    const previous = priors.at(-1);
     if (previous) {
       store.addLink(put.object.id, { type: 'supersedes', to: previous.id });
       supersedes = previous.id;

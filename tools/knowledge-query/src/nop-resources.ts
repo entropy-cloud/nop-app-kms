@@ -261,7 +261,7 @@ export function collectPathListResources(vfsRoot: string | string[]): PathListCo
           const doc = yaml.load(readFileSync(path.join(dir, MODULE_MANIFEST), 'utf8')) as {
             dependsOn?: unknown;
           } | null;
-          const deps = Array.isArray(doc?.dependsOn) ? (doc?.dependsOn as unknown[]) : [];
+          const deps = Array.isArray(doc?.dependsOn) ? (doc.dependsOn as unknown[]) : [];
           for (const dep of deps) {
             if (typeof dep !== 'string' || dep === '') continue;
             const depRow = ensureModule(dep);

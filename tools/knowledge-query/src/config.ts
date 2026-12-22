@@ -54,6 +54,18 @@ export function isPlainObject(v: unknown): v is Record<string, unknown> {
   return v !== null && typeof v === 'object' && !Array.isArray(v);
 }
 
+/** Explicit unknown→text for RPC/YAML inputs: primitives stringify, objects serialize
+ *  as JSON (never the misleading '[object Object]'), nullish is empty. */
+export function textValue(value: unknown): string {
+  if (value == null) return '';
+  if (typeof value === 'string') return value;
+  if (typeof value === 'number' || typeof value === 'boolean' || typeof value === 'bigint')
+    return String(value);
+  if (typeof value === 'symbol') return value.toString();
+  if (typeof value === 'function') return value.name || 'function';
+  return JSON.stringify(value);
+}
+
 export function deepMerge<T extends Record<string, unknown>>(
   base: T,
   override: Record<string, unknown>,

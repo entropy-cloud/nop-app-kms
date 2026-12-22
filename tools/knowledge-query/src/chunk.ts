@@ -234,7 +234,7 @@ export function resolveWikiAnchor(
   corpusRoot: string,
   chapters: readonly { file: string; pages?: unknown }[],
 ): WikiAnchor | null {
-  const uris = [...String(markdown ?? '').matchAll(/analyzed:\/\/[^\s`)\]]+/g)].map((m) => m[0]);
+  const uris = [...markdown.matchAll(/analyzed:\/\/[^\s`)\]]+/g)].map((m) => m[0]);
   for (const uri of uris) {
     let parsed;
     try {
@@ -255,7 +255,7 @@ export function resolveWikiAnchor(
 }
 
 function wikiTitle(markdown: string, pagePath: string): string {
-  const heading = /^#\s+(.+)$/m.exec(String(markdown ?? ''));
+  const heading = /^#\s+(.+)$/m.exec(markdown);
   return (heading?.[1] || path.basename(pagePath, '.md')).trim();
 }
 

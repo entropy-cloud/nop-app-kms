@@ -1,4 +1,4 @@
-// tests/code-anchor.test.ts — WI6 codeAnchor.ts contract (design §2.3/§3): absent-mode
+// tests/code-anchor.test.ts — WI6 code-anchor.ts contract (design §2.3/§3): absent-mode
 // degradation, the injected-seam boundary (stub ONLY at the seam), the fingerprint
 // three-state surface, and the unresolved-evidence channel for unresolvable anchors.
 
@@ -14,7 +14,7 @@ import {
   resolveObjectAnchors,
   unresolvedNopCodeEvidence,
   type NopCodeResolver,
-} from '../src/codeAnchor.ts';
+} from '../src/code-anchor.ts';
 
 function fixtureStore(t: { after: (fn: () => void) => void }): KnowledgeObjectStore {
   const dir = mkdtempSync(path.join(tmpdir(), 'kqs-code-anchor-'));

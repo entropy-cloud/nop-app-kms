@@ -7,7 +7,7 @@ import { createHash } from 'node:crypto';
 import { ContractError, correctiveFeedback } from './contracts.ts';
 import type { DeepsearchState, DeepsearchStats, HaltReason, StatePartial } from './state.ts';
 import type { LlmClient } from './llm.ts';
-import type { NopCodeResolver } from '../codeAnchor.ts';
+import type { NopCodeResolver } from '../code-anchor.ts';
 
 export type NodeName =
   | 'understand'

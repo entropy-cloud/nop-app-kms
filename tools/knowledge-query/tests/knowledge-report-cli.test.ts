@@ -111,14 +111,17 @@ function dbArgs(dir: string): string[] {
 /** In-process run: captures the stdout envelope and asserts a clean exit. */
 function runCli(args: string[]): any {
   const logs: string[] = [];
-  const orig = console.log;
-  console.log = (...a: unknown[]) => logs.push(a.join(' '));
+  const orig = process.stdout.write.bind(process.stdout);
+  process.stdout.write = ((chunk: any) => {
+    logs.push(String(chunk));
+    return true;
+  }) as any;
   try {
     assert.equal(main(args), 0);
   } finally {
-    console.log = orig;
+    process.stdout.write = orig;
   }
-  return JSON.parse(logs.join('\n'));
+  return JSON.parse(logs.join(''));
 }
 
 /** Real process run: for exit codes and the stderr prefix contract. */
@@ -127,7 +130,7 @@ function runProcess(args: string[]): { status: number | null; stdout: string; st
   return { status: r.status, stdout: r.stdout, stderr: r.stderr };
 }
 
-test('mixed report: 1 check + 2 facts + 1 signal + 1 judgment → minted 5; re-run → deduped 5', () => {
+void test('mixed report: 1 check + 2 facts + 1 signal + 1 judgment → minted 5; re-run → deduped 5', () => {
   const dir = tempDir();
   const file = writeReport(dir, 'mixed.json', {
     checks: [CHECK],
@@ -162,7 +165,7 @@ test('mixed report: 1 check + 2 facts + 1 signal + 1 judgment → minted 5; re-r
   assert.equal(second.totals.deduped, 5);
 });
 
-test('multiple inputs: comma-separated --report and positional files each ingest separately', () => {
+void test('multiple inputs: comma-separated --report and positional files each ingest separately', () => {
   const dir = tempDir();
   const a = writeReport(dir, 'a.json', { facts: [FACT] }, 'domain-a');
   const b = writeReport(dir, 'b.json', { signals: [SIGNAL] }, 'domain-b');
@@ -184,7 +187,7 @@ test('multiple inputs: comma-separated --report and positional files each ingest
   assert.equal(positional.totals.deduped, 2);
 });
 
-test('duplicate entries inside one report: first mints, second dedupes', () => {
+void test('duplicate entries inside one report: first mints, second dedupes', () => {
   const dir = tempDir();
   const file = writeReport(dir, 'dup.json', { facts: [FACT, FACT] });
   const env = runCli(['--report', file, ...dbArgs(dir)]);
@@ -193,7 +196,7 @@ test('duplicate entries inside one report: first mints, second dedupes', () => {
   assert.equal(env.totals.deduped, 1);
 });
 
-test('invalid entry is skipped with a stable reason; the rest of the report still ingests', () => {
+void test('invalid entry is skipped with a stable reason; the rest of the report still ingests', () => {
   const dir = tempDir();
   const file = writeReport(dir, 'bad-entry.json', {
     facts: [{ ...FACT, epistemic: 'heuristic' }, FACT2],
@@ -212,7 +215,7 @@ test('invalid entry is skipped with a stable reason; the rest of the report stil
   assert.match(env.skipped[0].reason, /does not match channel 'facts'/);
 });
 
-test('report-level failure exits 1 with the stderr prefix and writes nothing', () => {
+void test('report-level failure exits 1 with the stderr prefix and writes nothing', () => {
   const dir = tempDir();
   const file = path.join(dir, 'not-v1.json');
   writeFileSync(file, `${JSON.stringify({ schema: 'check-report-v1', models: [] })}\n`);
@@ -231,14 +234,14 @@ test('report-level failure exits 1 with the stderr prefix and writes nothing', (
   assert.match(missing.stderr, /\[ingest-knowledge-report\] .*nope\.json: file not found/);
 });
 
-test('--help exits 0 and prints usage', () => {
+void test('--help exits 0 and prints usage', () => {
   const r = runProcess(['--help']);
   assert.equal(r.status, 0);
   assert.match(r.stdout, /Usage: node src\/ingest-knowledge-report\.ts/);
   assert.match(r.stdout, /--captured-at/);
 });
 
-test('empty report is an honest pass: exit 0, zero totals', () => {
+void test('empty report is an honest pass: exit 0, zero totals', () => {
   const dir = tempDir();
   const file = writeReport(dir, 'empty.json', {});
   const env = runCli(['--report', file, ...dbArgs(dir)]);
@@ -247,7 +250,7 @@ test('empty report is an honest pass: exit 0, zero totals', () => {
   assert.deepEqual(env.skipped, []);
 });
 
-test('--domain overrides the report domain and changes sourcePath (and thus object id)', () => {
+void test('--domain overrides the report domain and changes sourcePath (and thus object id)', () => {
   const dir = tempDir();
   const file = writeReport(dir, 'dom.json', { facts: [FACT] }, 'report-domain');
   const args = dbArgs(dir);
@@ -264,7 +267,7 @@ test('--domain overrides the report domain and changes sourcePath (and thus obje
   store.close();
 });
 
-test('--repo-root decides the default db location; --captured-at enters provenance only', () => {
+void test('--repo-root decides the default db location; --captured-at enters provenance only', () => {
   const dir = tempDir();
   const file = writeReport(dir, 'root.json', { facts: [FACT] });
   const repoRoot = path.join(dir, 'repo');

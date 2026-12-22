@@ -175,12 +175,10 @@ void test('gate rejects a missing or non-array gaps field (rule a)', () => {
     summary: 'fine.',
   });
   assert.equal(verdict.ok, false);
-  assert.ok(verdict.ok ? [] : verdict.violations.some((v) => v.includes('rule (a)')));
+  assert.ok(verdict.violations.some((v) => v.includes('rule (a)')));
   const nonArray = validateReportEnvelope({ ...withGaps, gaps: 'none' });
   assert.equal(nonArray.ok, false);
-  assert.ok(
-    nonArray.ok ? [] : nonArray.violations.some((v) => v.includes("'gaps' must be an array")),
-  );
+  assert.ok(nonArray.violations.some((v) => v.includes("'gaps' must be an array")));
 });
 
 void test('gate rejects every forbidden conclusion token in a summary sentence (rule b)', () => {
@@ -193,7 +191,7 @@ void test('gate rejects every forbidden conclusion token in a summary sentence (
     };
     const verdict = validateReportEnvelope(report);
     assert.equal(verdict.ok, false, `expected rejection for '${phrase}'`);
-    assert.ok(verdict.ok ? [] : verdict.violations[0].includes(`'${phrase}'`));
+    assert.ok(verdict.violations[0].includes(`'${phrase}'`));
   }
 });
 
@@ -244,7 +242,7 @@ void test('gate rejects the withGaps=0 / non-empty gaps inconsistency (rule c)',
   };
   const verdict = validateReportEnvelope(report);
   assert.equal(verdict.ok, false);
-  assert.ok(verdict.ok ? [] : verdict.violations[0].includes('rule (c)'));
+  assert.ok(verdict.violations[0].includes('rule (c)'));
 });
 
 void test('gate verdict is pure: same input → same verdict, no store or I/O', async (t) => {

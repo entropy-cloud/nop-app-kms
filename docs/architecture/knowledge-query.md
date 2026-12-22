@@ -229,21 +229,21 @@ Roadmap/workitem health from `tools/plan-status.mjs` becomes queryable `governan
 
 ## Code Anchors and the Cross-Code-Graph Node (WI6)
 
-Knowledge-object anchors become navigable: the `nop-code:` evidence scheme, the `codeAnchor.ts` resolution module, and a deepsearch node that crosses the document → anchor bridge (contract: `docs/design/nop-platform-knowledge-governance-design.md` §2.3 + §3; modules `tools/knowledge-query/src/evidence.ts`, `tools/knowledge-query/src/codeAnchor.ts`, `tools/knowledge-query/src/deepsearch/`).
+Knowledge-object anchors become navigable: the `nop-code:` evidence scheme, the `code-anchor.ts` resolution module, and a deepsearch node that crosses the document → anchor bridge (contract: `docs/design/nop-platform-knowledge-governance-design.md` §2.3 + §3; modules `tools/knowledge-query/src/evidence.ts`, `tools/knowledge-query/src/code-anchor.ts`, `tools/knowledge-query/src/deepsearch/`).
 
 - **`nop-code:` evidence scheme**: `parseEvidenceUri` accepts `nop-code:<symbolId>` (parse-only safety: non-empty, no whitespace/control characters, no percent/fragment/query syntax, no traversal segments); the `analyzed://` shape is unchanged, and the scheme family is a discriminated union (`AnalyzedEvidenceUri | NopCodeEvidenceUri`). `resolveEvidenceUri` routes `nop-code:` URIs through the anchor seam; with the external resolver absent they return `UnresolvedEvidence` naming the absent nop-code surface — there is no silent success path for the scheme.
-- **Anchor resolution (`codeAnchor.ts`)**: contract is ko_id → the object's stored anchor refs → resolution result. nop-code GraphQL is reachable ONLY through the named `NopCodeResolver` seam (`lookupSymbol(ref)`); the shipped default is `null`, i.e. degraded **absent fingerprint mode** — `fingerprintState: 'absent'`, `confidence: 'heuristic'`, the anchor keeps working as a weak reference, and no stub resolver exists anywhere in the shipped path (tests inject stubs at the seam boundary only). The design §2.3 three-state surface `absent | matched | stale` is defined in full: with a live seam, a stored `graphFingerprint` equal to the live fingerprint resolves `matched`/`exact`, a mismatch resolves `stale` (reported, never silently re-linked), and an anchor without a stored fingerprint stays heuristic. Unresolvable outcomes (unknown ko id, live symbol miss, `vfs:` refs, which stay outside the seam until the external WI8 lookup lands) surface through the existing `UnresolvedEvidence` channel with truthful reasons. `KnowledgeObjectStore.resolveAnchors(id, { resolver })` is the store-level delegation entry; resolution logic lives only in `codeAnchor.ts`.
-- **deepsearch `cross-code-graph` node**: registered in the shared kernel `NodeName` and wired at the same position in BOTH engines — after `retrieve`, before the synthesis tail and its `verify` node (langgraph `graph.ts` conditional edges and the shared `routeAfter`; the sequential loop routes identically). The node is deterministic (zero LLM calls): it collects candidate ko ids from object-targeted evidence (`ko/<type>/<id>` docs, capped per execution), resolves their anchors through `codeAnchor.ts`, and is budget-constrained by the existing `max-llm-calls`/`wall-clock-ms` accounting — an exhausted budget skips the node cleanly without failing the chain, and a wall-clock overrun mid-node keeps what was gathered as a soft budget stop. With no object store or no anchor candidates the node is a deterministic no-op; in absent mode it marks the run `degraded: ['code-graph-absent']` so the degradation is visible, never silent.
+- **Anchor resolution (`code-anchor.ts`)**: contract is ko_id → the object's stored anchor refs → resolution result. nop-code GraphQL is reachable ONLY through the named `NopCodeResolver` seam (`lookupSymbol(ref)`); the shipped default is `null`, i.e. degraded **absent fingerprint mode** — `fingerprintState: 'absent'`, `confidence: 'heuristic'`, the anchor keeps working as a weak reference, and no stub resolver exists anywhere in the shipped path (tests inject stubs at the seam boundary only). The design §2.3 three-state surface `absent | matched | stale` is defined in full: with a live seam, a stored `graphFingerprint` equal to the live fingerprint resolves `matched`/`exact`, a mismatch resolves `stale` (reported, never silently re-linked), and an anchor without a stored fingerprint stays heuristic. Unresolvable outcomes (unknown ko id, live symbol miss, `vfs:` refs, which stay outside the seam until the external WI8 lookup lands) surface through the existing `UnresolvedEvidence` channel with truthful reasons. `KnowledgeObjectStore.resolveAnchors(id, { resolver })` is the store-level delegation entry; resolution logic lives only in `code-anchor.ts`.
+- **deepsearch `cross-code-graph` node**: registered in the shared kernel `NodeName` and wired at the same position in BOTH engines — after `retrieve`, before the synthesis tail and its `verify` node (langgraph `graph.ts` conditional edges and the shared `routeAfter`; the sequential loop routes identically). The node is deterministic (zero LLM calls): it collects candidate ko ids from object-targeted evidence (`ko/<type>/<id>` docs, capped per execution), resolves their anchors through `code-anchor.ts`, and is budget-constrained by the existing `max-llm-calls`/`wall-clock-ms` accounting — an exhausted budget skips the node cleanly without failing the chain, and a wall-clock overrun mid-node keeps what was gathered as a soft budget stop. With no object store or no anchor candidates the node is a deterministic no-op; in absent mode it marks the run `degraded: ['code-graph-absent']` so the degradation is visible, never silent.
 - **Gap passthrough**: code-graph gaps returned by the resolution (unresolved anchor refs with their truthful reasons) are attached to the run state VERBATIM as `codeGraphGaps` and projected into the result envelope as `code_graph_gaps` — never swallowed, never summarized away.
-- **Upgrade path**: the fingerprint states `matched`/`stale` are typed but unreachable while the external nop-code `getGraphFingerprint` surface (nop-entropy deep-analysis WI10) is absent; the WI10 client plugs into the `NopCodeResolver` seam and activates them without re-shaping `codeAnchor.ts`, the evidence scheme, or the deepsearch node.
+- **Upgrade path**: the fingerprint states `matched`/`stale` are typed but unreachable while the external nop-code `getGraphFingerprint` surface (nop-entropy deep-analysis WI10) is absent; the WI10 client plugs into the `NopCodeResolver` seam and activates them without re-shaping `code-anchor.ts`, the evidence scheme, or the deepsearch node.
 
 ## Traceability Anchors (WI7)
 
 The design §2.4 chain — requirement —implements→ anchor(code-symbol) ←verifies— test-result, plus derived-from legs — is derived and validated over stored knowledge objects by the internal module `tools/knowledge-query/src/traceability.ts` (contract: `docs/design/nop-platform-knowledge-governance-design.md` §2.3 + §2.4). This is an internal traceability API only: no HTTP, router, MCP, openapi, or `/v1` surface exists here; the WI8 plan wraps these exports in query endpoints without logic moves.
 
-- **Chain query (`traceabilityChain(store, requirementId, opts?)`)**: returns the honest envelope `{ requirementId, chain, gaps, coverage, fingerprintState }`. Chain legs cover outgoing `implements`/`derived-from` links of the requirement, incoming `verifies`/`derived-from` links, and the requirement's stored code-symbol anchors (resolved through the WI6 `codeAnchor.ts` surface with the injected `NopCodeResolver` seam; `implements` links targeting an anchor ref compose the same resolution). `coverage.implemented`/`coverage.verified` are derived from real legs only — a degraded (absent-fingerprint) anchor still counts as implemented because the reference exists; only a missing or unresolvable leg flips the boolean. A nonexistent requirement id is the single error case (caller mistake); a chain with missing legs is never an error.
+- **Chain query (`traceabilityChain(store, requirementId, opts?)`)**: returns the honest envelope `{ requirementId, chain, gaps, coverage, fingerprintState }`. Chain legs cover outgoing `implements`/`derived-from` links of the requirement, incoming `verifies`/`derived-from` links, and the requirement's stored code-symbol anchors (resolved through the WI6 `code-anchor.ts` surface with the injected `NopCodeResolver` seam; `implements` links targeting an anchor ref compose the same resolution). `coverage.implemented`/`coverage.verified` are derived from real legs only — a degraded (absent-fingerprint) anchor still counts as implemented because the reference exists; only a missing or unresolvable leg flips the boolean. A nonexistent requirement id is the single error case (caller mistake); a chain with missing legs is never an error.
 - **Gap taxonomy**: a closed union `unimplemented | untested | unresolved-link | degraded-anchor`; each gap carries the missing/degraded leg (typed link type or the anchor leg), its expected target class, and a truthful reason. Missing legs are query results, not errors (design §2.4); the taxonomy may extend additively for WI9 report kinds, and WI8 may map `degraded-anchor` onto its own surface kinds (the design §3 `stale-anchor` kind stays WI8 scope).
-- **Absent fingerprint mode**: the shipped state composes anchors in degraded absent mode only — `fingerprintState: 'absent'`, heuristic confidence, `ABSENT_RESOLVER_REASON` verbatim in the gap reasons. No code path reports a `matched` fingerprint while the external resolver is absent; `matched`/`stale` activate solely through the live WI10 seam client, exactly as in `codeAnchor.ts`.
+- **Absent fingerprint mode**: the shipped state composes anchors in degraded absent mode only — `fingerprintState: 'absent'`, heuristic confidence, `ABSENT_RESOLVER_REASON` verbatim in the gap reasons. No code path reports a `matched` fingerprint while the external resolver is absent; `matched`/`stale` activate solely through the live WI10 seam client, exactly as in `code-anchor.ts`.
 - **Evidence-backed links**: `writeEvidenceBackedLink(store, fromId, link, evidenceText)` stores the evidence text as a content-addressed blob (`tools/knowledge-query/src/blobs.ts`) and writes the typed link with `evidence: <blobRef>` through the WI3 `addLink` write path; content-hash dedup is inherited from both layers.
 - **Producer enrichment**: plan and workitem objects minted by the WI2 adapters carry exactly one `resource-path` anchor `vfs:<repo-relative source path>` (`confidence: 'heuristic'`, no fingerprint) pointing at their own source file; requirement and governance-state objects stay anchor-free. Because `canonicalIdentity` deliberately excludes anchors, re-capture derives the same ko id and enrichment lands on already-stored rows through the strictly-additive `KnowledgeObjectStore.addAnchor` accessor (the anchor-side sibling of WI3's `addLink`, idempotent per kind+ref+fingerprint+confidence) — dedup identity is unchanged, and objects stored before enrichment gain their anchor on the next capture instead of minting new ids.
 
@@ -438,9 +438,15 @@ update-not-mint, `addLink`/`addAnchor` idempotence, `list` filters with `linkTar
 `listByAnchorRef`, and degraded absent-mode `resolveAnchors` without an injected resolver.
 
 `StorePort.db` deprecation path (measured by `tools/knowledge-query/scripts/check-store-seam.mjs`
-and its registered baseline, live 95 direct `.db.prepare`/`.db.exec` sites outside
+and its registered baseline, live 83 direct `.db.prepare`/`.db.exec` sites outside
 `tools/knowledge-query/src/store.ts`):
 
+- The adapter keeps its single SQLite handle in a private field; `Store.db` is a public
+  getter for the deprecated escape hatch only. The typed surface carries the chunk read
+  paths the service needs (`chunkCount`, `chunkByTextHash`, `chunkNeighbors`), embedding
+  bookkeeping (`pendingEmbedChunks`, `markEmbedded`, `purgeEmbedCache`), and a nested-safe
+  `transaction` (a SAVEPOINT inside an outer transaction), so consumers never need the raw
+  handle for those operations.
 - Knowledge-object domain — the 17 direct-SQL sites inside
   `tools/knowledge-query/src/knowledge-objects.ts` (its private
   `this.db` handle over the `knowledge_objects`/`knowledge_object_links`/
@@ -448,20 +454,25 @@ and its registered baseline, live 95 direct `.db.prepare`/`.db.exec` sites outsi
   never see raw SQL, and the interface above is what a platform-persistence implementation
   reproduces. The 17 sites stay where they are until the successor plan migrates them through the
   seam.
-- Chunk-index domain — the 35 src sites (`tools/knowledge-query/src/search.ts`,
+- Chunk-index domain — the 23 src sites (`tools/knowledge-query/src/search.ts`,
   `tools/knowledge-query/src/deep.ts`,
   `tools/knowledge-query/src/deepsearch/nodes-deterministic.ts`,
   `tools/knowledge-query/src/deepsearch/retrieve.ts`, `tools/knowledge-query/src/http.ts`,
   `tools/knowledge-query/src/mcp.ts`, `tools/knowledge-query/src/wiki.ts`,
-  `tools/knowledge-query/index.ts`, `tools/knowledge-query/backfill-embeddings.ts`)
-  **stay on `StorePort.db` in this slice's scope**; each migrates to typed `Store` methods or a
-  future domain interface only when its own work item touches that file.
+  `tools/knowledge-query/index.ts`) **stay on `StorePort.db` in this slice's scope**; each
+  migrates to typed `Store` methods or a future domain interface only when its own work item
+  touches that file.
 - Out of scope with recorded reasons: `tools/knowledge-query/src/deepsearch/jobdb.ts` (7 sites —
   its own job database, a deepsearch work-item concern), `tools/knowledge-query/src/vecpack.ts` +
   `tools/knowledge-query/tests/vecpack.test.ts` (5 sites — vector-pack export tooling,
   chunk-index side), and the test-fixture sites (27 in the remaining 8 chunk-index test files +
   4 in `tools/knowledge-query/tests/knowledge-objects.test.ts` — fixtures driving stores
   directly, not consumers of the seam).
+- Lint convergence for the sites above: `tools/knowledge-query/eslint.config.js` declares
+  file-scoped `@typescript-eslint/no-deprecated: off` for `tests/**/*.ts` and `vecpack.ts`
+  (each with its reason comment). The override changes no runtime code and no seam count;
+  the deprecation stays visible to production consumers who must not use the handle.
+  Migrating those fixture/export sites through the seam is the recorded successor.
 
 The seam baseline is the non-regression gate: growth beyond the registered count requires an
 explicit `check:store-seam:update -- --reason "<decision>"` re-registration.
@@ -471,7 +482,7 @@ explicit `check:store-seam:update -- --reason "<decision>"` re-registration.
 The unified query surface joins two authorities through anchor refs ONLY: the KMS object graph
 (knowledge authority, `tools/knowledge-query/src/graph.ts`) and the nop-code graph (code
 authority, external nop-entropy deep-analysis WI8/WI10), joined through anchor refs resolved by
-`tools/knowledge-query/src/codeAnchor.ts` at the named `NopCodeResolver` seam. The two graphs
+`tools/knowledge-query/src/code-anchor.ts` at the named `NopCodeResolver` seam. The two graphs
 are never physically merged into one table or store; each keeps its own authority and its own
 fingerprint (design §6). The composition surface is
 `tools/knowledge-query/src/unified-graph.ts` (`unifiedGraphQuery`): input is a ko id plus the
@@ -483,7 +494,7 @@ graph-walk logic. The envelope:
   surface (`node`/`nodes`/`edges`/`truncated`), unchanged; null when no graph is supplied or
   the target node is missing, in which case a `graph-node-miss` gap explains why — never a
   fabricated subgraph.
-- **`anchors`** — per-anchor resolution status and `fingerprintState` from `codeAnchor.ts`,
+- **`anchors`** — per-anchor resolution status and `fingerprintState` from `code-anchor.ts`,
   plus per-result fingerprint provenance (design §7 risk 4): every resolution carries
   `provenance.fingerprintState` always, and `provenance.graphFingerprint` ONLY when a live
   resolver produced that value at query time.

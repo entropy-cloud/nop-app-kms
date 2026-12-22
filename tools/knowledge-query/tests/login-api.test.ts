@@ -72,7 +72,7 @@ const rejects = (promise: Promise<unknown>, code: string) =>
   });
 
 void test('login returns the Nop LoginResult shape with second units', async (t) => {
-  const { db, ops } = await setup(t);
+  const { db, ops } = setup(t);
   await db.insertUser(userRow());
   const result: any = await login(ops, 'alice', PASSWORD, {
     deviceType: 'cli',
@@ -120,7 +120,7 @@ void test('login returns the Nop LoginResult shape with second units', async (t)
 });
 
 void test('login error codes: unknown user, bad password, locked, not-allowed', async (t) => {
-  const { db, ops, advance } = await setup(t);
+  const { db, ops, advance } = setup(t);
   await db.insertUser(userRow());
   await rejects(login(ops, 'nobody', PASSWORD), 'nop.err.auth.login-with-unknown-user');
 
@@ -154,7 +154,7 @@ void test('login error codes: unknown user, bad password, locked, not-allowed', 
 });
 
 void test('sessions expire by cacheData and refresh rotates both tokens', async (t) => {
-  const { db, ops, advance } = await setup(t, { ttl: 60 });
+  const { db, ops, advance } = setup(t, { ttl: 60 });
   await db.insertUser(userRow());
   const first: any = await login(ops, 'alice', PASSWORD);
   advance(61_000);
@@ -172,7 +172,7 @@ void test('sessions expire by cacheData and refresh rotates both tokens', async 
 });
 
 void test('logout marks the Nop session row and invalidates the access token', async (t) => {
-  const { db, ops, now } = await setup(t);
+  const { db, ops, now } = setup(t);
   await db.insertUser(userRow());
   const result: any = await login(ops, 'alice', PASSWORD);
   assert.equal(await ops.logout(result.accessToken), null);
@@ -196,7 +196,7 @@ void test('session-ttl-seconds defaults to 43200 and must be positive', () => {
 });
 
 void test('stored rows and returned beans never carry plaintext credentials', async (t) => {
-  const { db, ops } = await setup(t);
+  const { db, ops } = setup(t);
   await db.insertUser(userRow());
   const result: any = await login(ops, 'alice', PASSWORD);
 

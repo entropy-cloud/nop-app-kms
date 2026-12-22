@@ -659,7 +659,7 @@ async function buildDerivedKnowledgeFixture(t: any) {
   const koDb = path.join(root, 'ko.sqlite');
   const koBlobs = path.join(root, 'ko-blobs');
   const seed = new KnowledgeObjectStore(koDb, koBlobs);
-  const entries: [('checks' | 'facts' | 'signals' | 'judgments'), Record<string, unknown>][] = [
+  const entries: ['checks' | 'facts' | 'signals' | 'judgments', Record<string, unknown>][] = [
     [
       'checks',
       {
@@ -715,7 +715,9 @@ async function buildDerivedKnowledgeFixture(t: any) {
     ],
   ];
   for (const [channel, entry] of entries)
-    seed.put(knowledgeEntryInput(entry, channel, { capturedAt: WI9_CAPTURED_AT, domain: 'wi9-mcp' }));
+    seed.put(
+      knowledgeEntryInput(entry, channel, { capturedAt: WI9_CAPTURED_AT, domain: 'wi9-mcp' }),
+    );
   seed.close();
 
   const cfgPath = path.join(root, 'config.yaml');
@@ -742,7 +744,7 @@ async function buildDerivedKnowledgeFixture(t: any) {
   const handle = createMcpHandler({ getState: () => state, log: () => {} });
   return {
     state,
-    async call(name: string, args: any) {
+    call(name: string, args: any) {
       return handle({
         jsonrpc: '2.0',
         id: 1,

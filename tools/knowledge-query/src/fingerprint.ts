@@ -14,6 +14,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import { walkDocs, PIPELINE_ID } from './walk.ts';
+import { isPlainObject } from './config.ts';
 import type { Store } from './store.ts';
 
 const require = createRequire(import.meta.url);
@@ -97,11 +98,11 @@ export function stableJson(value: unknown): string {
 export function compileFingerprint(inputs: CompileInputs): string {
   return sha256(
     JSON.stringify({
-      sourceHash: String(inputs.sourceHash ?? ''),
-      pipelineVersion: String(inputs.pipelineVersion ?? ''),
-      splitConfigHash: String(inputs.splitConfigHash ?? ''),
-      promptHashes: String(inputs.promptHashes ?? ''),
-      configSubsetHash: String(inputs.configSubsetHash ?? ''),
+      sourceHash: inputs.sourceHash,
+      pipelineVersion: inputs.pipelineVersion,
+      splitConfigHash: inputs.splitConfigHash,
+      promptHashes: inputs.promptHashes,
+      configSubsetHash: inputs.configSubsetHash,
     }),
   );
 }
@@ -285,8 +286,8 @@ export async function recordCompileFingerprint(
 function readStoredInputs(raw: string | null): CompileInputs | null {
   if (!raw) return null;
   try {
-    const parsed = JSON.parse(raw) as Record<string, unknown>;
-    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return null;
+    const parsed: unknown = JSON.parse(raw);
+    if (!isPlainObject(parsed)) return null;
     if (!INPUT_NAMES.every((name) => typeof parsed[name] === 'string')) return null;
     return Object.fromEntries(
       INPUT_NAMES.map((name) => [name, String(parsed[name])]),
@@ -320,15 +321,17 @@ export async function chapterHashDiff(store: Store, corpusRoot: string): Promise
   const removed: ChapterRemoval[] = [];
   for (const key of [...new Set([...Object.keys(stored), ...Object.keys(live)])].sort()) {
     const { doc, chapter } = splitKey(key);
-    const old = stored[key];
-    const next = live[key];
-    if (old !== undefined && next !== undefined) {
-      if (old !== next) changed.push({ doc, chapter, old, new: next });
-    } else if (next !== undefined) {
-      added.push({ doc, chapter, new: next });
-    } else {
-      removed.push({ doc, chapter, old });
+    const old: string | undefined = Object.hasOwn(stored, key) ? stored[key] : undefined;
+    const next: string | undefined = Object.hasOwn(live, key) ? live[key] : undefined;
+    if (old === undefined) {
+      if (next !== undefined) added.push({ doc, chapter, new: next });
+      continue;
     }
+    if (next === undefined) {
+      removed.push({ doc, chapter, old });
+      continue;
+    }
+    if (old !== next) changed.push({ doc, chapter, old, new: next });
   }
   const byKey = (a: { doc: string; chapter: string }, b: { doc: string; chapter: string }) =>
     `${a.doc}/${a.chapter}`.localeCompare(`${b.doc}/${b.chapter}`);

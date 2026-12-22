@@ -106,7 +106,7 @@ export function eventId(input: EventInput): string {
     input.stage,
     input.event,
     input.outcome,
-    input.detail ?? {},
+    input.detail,
   ]);
 }
 
@@ -220,7 +220,7 @@ export class TelemetryWriter {
     }
     try {
       const st = statSync(file);
-      return (st.birthtime ?? st.mtime).toISOString().slice(0, 10);
+      return st.birthtime.toISOString().slice(0, 10);
     } catch {
       return '';
     }
@@ -290,14 +290,14 @@ export class TelemetryWriter {
     const row: TelemetryEvent = {
       id,
       ts,
-      traceId: String(input.traceId ?? ''),
-      spanId: String(input.spanId ?? ''),
-      operation: String(input.operation ?? ''),
+      traceId: input.traceId,
+      spanId: input.spanId,
+      operation: input.operation,
       library: this.library,
-      stage: String(input.stage ?? ''),
-      event: String(input.event ?? ''),
+      stage: input.stage,
+      event: input.event,
       outcome: input.outcome === 'error' ? 'error' : 'ok',
-      detail: input.detail ?? {},
+      detail: input.detail,
     };
     const clean = redactJson(row) as TelemetryEvent;
     this.append('events', clean, clean.id, JSON.stringify(clean).length + 1);
@@ -306,13 +306,13 @@ export class TelemetryWriter {
 
   appendCost(input: CostInput): void {
     const row: TelemetryCost = {
-      traceId: String(input.traceId ?? ''),
+      traceId: input.traceId,
       library: this.library,
-      stage: String(input.stage ?? ''),
-      model: String(input.model ?? ''),
-      inputTokens: Math.max(0, Math.round(Number(input.inputTokens) || 0)),
-      outputTokens: Math.max(0, Math.round(Number(input.outputTokens) || 0)),
-      ms: Math.max(0, Math.round(Number(input.ms) || 0)),
+      stage: input.stage,
+      model: input.model,
+      inputTokens: Math.max(0, Math.round(input.inputTokens) || 0),
+      outputTokens: Math.max(0, Math.round(input.outputTokens) || 0),
+      ms: Math.max(0, Math.round(input.ms) || 0),
       outcome: input.outcome === 'error' ? 'error' : 'ok',
     };
     const clean = redactJson(row) as TelemetryCost;
@@ -387,7 +387,7 @@ export function readTelemetry(
     const implicitTs = (() => {
       try {
         const st = statSync(file);
-        return (st.birthtime ?? st.mtime).toISOString();
+        return st.birthtime.toISOString();
       } catch {
         return '';
       }

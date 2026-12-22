@@ -295,7 +295,7 @@ tools/plan-status.mjs --roadmap <path> --json (one invocation = one capture batc
 Exit codes: 0 clean capture or merge-window skip; 1 usage error; 2 capture error
 (nonzero plan-status exit or unparseable JSON — an honest error object is still minted).`;
 
-export async function main(argv: string[]): Promise<number> {
+export function main(argv: string[]): number {
   const args = parseArgs(argv);
   if (args.help) {
     // eslint-disable-next-line no-console -- CLI stdout envelope (parity: ingest-lifecycle.ts)
@@ -344,5 +344,5 @@ export async function main(argv: string[]): Promise<number> {
 }
 
 if (isEntrypoint(import.meta.url)) {
-  runMain(() => main(process.argv.slice(2)));
+  runMain(() => Promise.resolve(main(process.argv.slice(2))));
 }

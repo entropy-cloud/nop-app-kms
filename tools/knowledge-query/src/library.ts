@@ -11,7 +11,7 @@ import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
-import { PACKAGE_ROOT, resolvePath } from './config.ts';
+import { PACKAGE_ROOT, resolvePath, textValue } from './config.ts';
 import { stderrLine } from './log.ts';
 
 const require = createRequire(import.meta.url);
@@ -102,7 +102,7 @@ export function defaultRegistry(
 /** The library id rule (shared with the NopKms registry operations): no path
  *  separators, no `..`, no leading/trailing space, not empty or `.`. */
 export function validateLibraryId(raw: unknown): string {
-  const id = String(raw ?? '');
+  const id = textValue(raw);
   if (
     !id ||
     id !== id.trim() ||
@@ -244,7 +244,7 @@ export function findLibrary(registry: LibraryRegistry, id: string): LibraryRecor
 /** Absent/null/empty selects the registry default; an unknown id is a 400 parameter error. */
 export function resolveLibraryArg(registry: LibraryRegistry, arg: unknown): LibraryRecord {
   const id =
-    arg === undefined || arg === null || arg === '' ? registry.defaultLibrary : String(arg);
+    arg === undefined || arg === null || arg === '' ? registry.defaultLibrary : textValue(arg);
   const record = findLibrary(registry, id);
   if (!record) throw new LibraryError(`unknown library: ${id}`);
   return record;
@@ -269,13 +269,12 @@ export function checkVisibility(
   identity: RequestIdentity | null = null,
   scopes: readonly string[] = [],
 ): AccessVerdict {
-  operation;
-  const lib = findLibrary(registry, String(libraryId ?? ''));
+  const lib = findLibrary(registry, libraryId);
   if (!lib) return 'deny';
   const configured = lib.access.default;
   if (configured !== 'deny' && configured !== 'require-approval') return 'allow';
 
-  const user = String(identity?.user ?? '');
+  const user = identity?.user ?? '';
   const departments = new Set(
     [identity?.department, ...(Array.isArray(identity?.departments) ? identity.departments : [])]
       .filter((d): d is string => typeof d === 'string' && d.length > 0)
@@ -309,7 +308,7 @@ export function recordLibraryApprovalWorkitem(
   identity: RequestIdentity | null,
 ): string | null {
   if (!libraryId || !corpusPath) return null;
-  const user = String(identity?.user ?? '');
+  const user = identity?.user ?? '';
   const digest = createHash('sha256')
     .update(JSON.stringify([libraryId, operation, user]))
     .digest('hex')
@@ -343,7 +342,7 @@ export function recordApprovalWorkitem(
   identity: RequestIdentity | null,
   repoRoot: string,
 ): string | null {
-  const lib = findLibrary(registry, String(libraryId ?? ''));
+  const lib = findLibrary(registry, libraryId);
   if (!lib) return null;
   return recordLibraryApprovalWorkitem(lib.id, corpusPathFor(lib, repoRoot), operation, identity);
 }

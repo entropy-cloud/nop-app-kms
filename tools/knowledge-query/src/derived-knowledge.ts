@@ -108,7 +108,7 @@ export function parseDerivedBody(body: string): {
 } {
   const fields: Record<string, unknown> = {};
   let malformed = 0;
-  for (const line of String(body ?? '').split('\n')) {
+  for (const line of body.split('\n')) {
     if (line.trim() === '') continue;
     const at = line.indexOf(': ');
     if (at <= 0) {

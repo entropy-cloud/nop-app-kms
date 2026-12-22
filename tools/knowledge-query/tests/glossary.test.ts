@@ -578,7 +578,7 @@ void test('shipped pack: nop-platform entries load bilingual with unique ids and
   );
   const owner = new Map<string, string>();
   for (const t of g.terms) {
-    for (const s of [t.en, t['zh-Hans'], ...(t.variants ?? [])]) {
+    for (const s of [t.en, t['zh-Hans'], ...t.variants]) {
       const key = normalizeKey(s);
       if (!key) continue;
       const prev = owner.get(key);

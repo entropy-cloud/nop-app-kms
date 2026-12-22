@@ -17,6 +17,7 @@
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs, isEntrypoint, runMain } from './cli.ts';
+import { stdoutLine } from './log.ts';
 import { openKnowledgeStore } from './knowledge-store.ts';
 import {
   DEFAULT_MC_TOOL,
@@ -52,10 +53,10 @@ function defaultRepoRoot(): string {
   return path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
 }
 
-export async function main(argv: string[]): Promise<number> {
+export function main(argv: string[]): number {
   const args = parseArgs(argv);
   if (args.help) {
-    console.log(USAGE);
+    stdoutLine(USAGE);
     return 0;
   }
   const repoRoot =
@@ -67,12 +68,23 @@ export async function main(argv: string[]): Promise<number> {
     if (v === undefined) return path.join(repoRoot, fallback);
     return typeof v === 'string' && v !== '' ? path.resolve(v) : null;
   };
-  const reportFile = opt('report', path.join('analyzed', 'erp-orm', 'check-reports', 'state-machine-proofs.json'));
-  const findingsFile = opt('findings', path.join('analyzed', 'erp-model', 'consistency-report.json'));
+  const reportFile = opt(
+    'report',
+    path.join('analyzed', 'erp-orm', 'check-reports', 'state-machine-proofs.json'),
+  );
+  const findingsFile = opt(
+    'findings',
+    path.join('analyzed', 'erp-model', 'consistency-report.json'),
+  );
   if (!reportFile && !findingsFile)
-    throw new Error('nothing to ingest: pass --report and/or --findings (empty values skip an input)');
+    throw new Error(
+      'nothing to ingest: pass --report and/or --findings (empty values skip an input)',
+    );
   const tool = typeof args.tool === 'string' && args.tool !== '' ? args.tool : DEFAULT_REPORT_TOOL;
-  const mcTool = typeof args['mc-tool'] === 'string' && args['mc-tool'] !== '' ? args['mc-tool'] : DEFAULT_MC_TOOL;
+  const mcTool =
+    typeof args['mc-tool'] === 'string' && args['mc-tool'] !== ''
+      ? args['mc-tool']
+      : DEFAULT_MC_TOOL;
   const dbPath =
     typeof args.db === 'string' && args.db !== ''
       ? path.resolve(args.db)
@@ -141,10 +153,10 @@ export async function main(argv: string[]): Promise<number> {
     deduped,
     objects,
   };
-  console.log(JSON.stringify(envelope, null, 2));
+  stdoutLine(JSON.stringify(envelope, null, 2));
   return 0;
 }
 
 if (isEntrypoint(import.meta.url)) {
-  runMain(() => main(process.argv.slice(2)), { errorExit: 1 });
+  runMain(() => Promise.resolve(main(process.argv.slice(2))), { errorExit: 1 });
 }

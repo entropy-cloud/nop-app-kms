@@ -52,19 +52,28 @@ writeFileSync(
           severity: 'warn',
           code: 'label-mismatch',
           message: 'DemoOrder.x: view field "x" has no xmeta prop',
-          backlinks: [{ file: 'module-demo/views/DemoOrder_main.view.xml', entity: 'app.demo.DemoOrder', field: 'x' }],
+          backlinks: [
+            {
+              file: 'module-demo/views/DemoOrder_main.view.xml',
+              entity: 'app.demo.DemoOrder',
+              field: 'x',
+            },
+          ],
         },
       ],
     },
   }) + '\n',
 );
 
-async function runIngest(extra: string[] = []): Promise<any> {
+function runIngest(extra: string[] = []): any {
   const logs: string[] = [];
-  const orig = console.log;
-  console.log = (...a: unknown[]) => logs.push(a.join(' '));
+  const orig = process.stdout.write.bind(process.stdout);
+  process.stdout.write = ((chunk: any) => {
+    logs.push(String(chunk));
+    return true;
+  }) as any;
   try {
-    const code = await ingestMain([
+    const code = ingestMain([
       '--report',
       REPORT,
       '--findings',
@@ -79,12 +88,12 @@ async function runIngest(extra: string[] = []): Promise<any> {
     ]);
     assert.equal(code, 0);
   } finally {
-    console.log = orig;
+    process.stdout.write = orig;
   }
-  return JSON.parse(logs.join('\n'));
+  return JSON.parse(logs.join(''));
 }
 
-test('CLI end-to-end: objectize → store; envelope counts skipped rows honestly', async () => {
+void test('CLI end-to-end: objectize → store; envelope counts skipped rows honestly', async () => {
   const envelope = await runIngest();
   assert.equal(envelope.minted, 3);
   assert.equal(envelope.deduped, 0);
@@ -102,13 +111,13 @@ test('CLI end-to-end: objectize → store; envelope counts skipped rows honestly
   store.close();
 });
 
-test('CLI idempotence: re-run over unchanged artifacts mints 0 (content-hash dedup)', async () => {
+void test('CLI idempotence: re-run over unchanged artifacts mints 0 (content-hash dedup)', async () => {
   const second = await runIngest();
   assert.equal(second.minted, 0);
   assert.equal(second.deduped, 3);
 });
 
-test('canonical + /v1 + MCP faces: filters, ApiResponse shape, honest empty results', async () => {
+void test('canonical + /v1 + MCP faces: filters, ApiResponse shape, honest empty results', async () => {
   const store = openKnowledgeStore(DB, BLOBS);
   const state = { koStoreFor: () => store };
 
@@ -126,7 +135,10 @@ test('canonical + /v1 + MCP faces: filters, ApiResponse shape, honest empty resu
     detail: '[A,B]',
     anchors: ['vfs:state-machines/demo.fsm.xml'],
   });
-  const counts = modelChecksData(state, parseModelCheckArgs({ tool: DEFAULT_REPORT_TOOL }, null)).counts;
+  const counts = modelChecksData(
+    state,
+    parseModelCheckArgs({ tool: DEFAULT_REPORT_TOOL }, null),
+  ).counts;
   assert.deepEqual(counts, { PASS: 1, FAIL: 1 });
   const mc = modelChecksData(state, parseModelCheckArgs({ model: 'app.demo.DemoOrder' }, null));
   assert.equal(mc.total, 1);
@@ -135,7 +147,10 @@ test('canonical + /v1 + MCP faces: filters, ApiResponse shape, honest empty resu
   assert.deepEqual(mc.checks[0].anchors, ['vfs:module-demo/views/DemoOrder_main.view.xml']);
 
   // honest empty results: unknown status, un-ingested tool, absent store
-  assert.equal(modelChecksData(state, parseModelCheckArgs({ status: 'not-a-status' }, null)).total, 0);
+  assert.equal(
+    modelChecksData(state, parseModelCheckArgs({ status: 'not-a-status' }, null)).total,
+    0,
+  );
   const absent = modelChecksData({ koStoreFor: () => null }, parseModelCheckArgs({}, null));
   assert.equal(absent.total, 0);
   assert.deepEqual(absent.checks, []);

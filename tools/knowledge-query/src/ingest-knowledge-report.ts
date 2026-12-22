@@ -24,7 +24,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { isEntrypoint, parseArgs, runMain } from './cli.ts';
 import { openKnowledgeStore } from './knowledge-store.ts';
-import { stderrLine } from './log.ts';
+import { stderrLine, stdoutLine } from './log.ts';
 import {
   knowledgeEntryInput,
   parseKnowledgeReport,
@@ -114,7 +114,7 @@ function reportFiles(args: Record<string, unknown> & { _: string[] }): string[] 
 function run(argv: string[]): number {
   const args = parseArgs(argv);
   if (args.help) {
-    console.log(USAGE);
+    stdoutLine(USAGE);
     return 0;
   }
   const repoRoot =
@@ -231,7 +231,7 @@ function run(argv: string[]): number {
     totals: { accepted, minted, deduped, skipped: skipped.length },
     skipped,
   };
-  console.log(JSON.stringify(envelope, null, 2));
+  stdoutLine(JSON.stringify(envelope, null, 2));
   return 0;
 }
 

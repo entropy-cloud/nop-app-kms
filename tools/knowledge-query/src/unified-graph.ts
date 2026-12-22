@@ -6,7 +6,7 @@
 //   - KMS object graph  (knowledge authority) — the existing `graph.ts` loaders +
 //     `graphNeighbors`, consumed UNCHANGED; never re-walked or reshaped here.
 //   - nop-code graph    (code authority, external nop-entropy deep-analysis WI8/WI10)
-//     — reachable ONLY through the named `NopCodeResolver` seam in `codeAnchor.ts`
+//     — reachable ONLY through the named `NopCodeResolver` seam in `code-anchor.ts`
 //     via `resolveObjectAnchors`; this module composes, it duplicates no resolution
 //     or graph-walk logic.
 // The two graphs are never physically merged into one table/store; each keeps its
@@ -33,7 +33,7 @@ import {
   type CodeAnchorDeps,
   type GraphFingerprintState,
   type NopCodeResolver,
-} from './codeAnchor.ts';
+} from './code-anchor.ts';
 import {
   graphNeighbors,
   type GraphEdge,
@@ -103,7 +103,7 @@ export interface UnifiedGraphEnvelope {
     edges: GraphEdge[];
     truncated: boolean;
   } | null;
-  /** anchor side: per-resolution status/fingerprintState from `codeAnchor.ts` */
+  /** anchor side: per-resolution status/fingerprintState from `code-anchor.ts` */
   anchors: {
     koId: string;
     /** aggregate over the object's nop-code anchors (stale beats matched beats absent) */
@@ -137,7 +137,7 @@ export interface UnifiedGraphQueryInput {
 // ---- provenance derivation (invariant enforcement) -------------------------------
 
 /**
- * Derive provenance from a resolution. `codeAnchor.ts` can only emit
+ * Derive provenance from a resolution. `code-anchor.ts` can only emit
  * `matched`/`stale` (and a `graphFingerprint` value) from a live resolver hit, so a
  * state/value without `resolver` behind it is a contract violation — clamped to the
  * truthful absent form with an enforcement gap rather than passed through.

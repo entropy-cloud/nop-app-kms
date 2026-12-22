@@ -7,6 +7,7 @@
 // No query text or document text is carried into telemetry — only the closed enums and
 // the two numeric measurement fields below survive redaction.
 
+import { textValue } from './config.ts';
 import type { LibraryFeatures } from './library.ts';
 
 export type RouteScope = 'in-scope' | 'needs-retrieval' | 'out-of-scope' | 'unsupported';
@@ -204,7 +205,7 @@ function normalize(raw: string): string {
 
 /** Lowercase word tokens, stopwords dropped, light singular normalization. */
 export function tokenize(text: unknown): string[] {
-  return String(text ?? '')
+  return textValue(text)
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, ' ')
     .split(/\s+/)
@@ -297,9 +298,7 @@ export function decide(
       ) {
         const scope = candidate.scope as RouteScope;
         const library =
-          candidate.library === null || candidate.library === undefined
-            ? null
-            : String(candidate.library);
+          candidate.library === null || candidate.library === undefined ? null : candidate.library;
         base = {
           library,
           scope,

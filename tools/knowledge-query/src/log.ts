@@ -79,7 +79,7 @@ const DETAIL_KEYS = new Set([
 
 // Fixed string domains for the only string-valued detail fields. Everything not in these
 // sets is dropped: a document sentence in `detail.quote` cannot survive via a code path.
-const DETAIL_ENUMS: Record<string, ReadonlySet<string>> = {
+const DETAIL_ENUMS: Record<string, ReadonlySet<string> | undefined> = {
   code: new Set([
     'ok',
     'error',
@@ -175,6 +175,16 @@ export function redactJson(value: unknown): unknown {
 
 // Replacement for direct process.stderr.write calls. Never throws: a logging failure
 // must not take down the request path it is trying to report about.
+/** CLI stdout sink: same best-effort contract as stderrLine, no redaction (stdout is
+ *  the tool's own envelope, never free-form diagnostics). */
+export function stdoutLine(text: string): void {
+  try {
+    process.stdout.write(`${text}\n`);
+  } catch {
+    /* best effort */
+  }
+}
+
 export function stderrLine(text: string, secrets: string[] = []): void {
   try {
     process.stderr.write(`${redact(text, secrets)}\n`);

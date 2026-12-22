@@ -6,7 +6,7 @@
 // knowledge-object domain, derived from the LIVE consumed surface of
 // `KnowledgeObjectStore` (grep over governance.ts, governance-cli.ts,
 // governance-feed.ts, governance-report.ts, traceability.ts, producers.ts,
-// ingest-lifecycle.ts, codeAnchor.ts, http.ts), organized under the design's coarse
+// ingest-lifecycle.ts, code-anchor.ts, http.ts), organized under the design's coarse
 // verbs:
 //   get   — get / has
 //   put   — put / setStatus / addLink / addAnchor
@@ -63,7 +63,7 @@ import {
   type ResolvedLink,
   type TypedLinkType,
 } from './knowledge-objects.ts';
-import type { CodeAnchorResult, NopCodeResolver } from './codeAnchor.ts';
+import type { CodeAnchorResult, NopCodeResolver } from './code-anchor.ts';
 
 export interface KnowledgeStore {
   /** shared content-addressed blob channel (live consumed by traceability.ts) */

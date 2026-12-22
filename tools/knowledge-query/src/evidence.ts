@@ -13,7 +13,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { matchQuote, type MatchMode } from './deepsearch/verify.ts';
-import { unresolvedNopCodeEvidence } from './codeAnchor.ts';
+import { unresolvedNopCodeEvidence } from './code-anchor.ts';
 
 // WI6 (design §2.3): `nop-code:<symbolId>` joins the scheme family. Decision: the
 // `analyzed://` shape stays EXACTLY as shipped (target/page/start/end, no scheme tag) so
