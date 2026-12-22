@@ -38,7 +38,7 @@ audit-rounds: 0
 ### C2 — 定制问答面
 
 - [x] WI7 定制点决策知识库：把 `customization-capabilities.md` 决策矩阵 + 两份 guide 的手段/边界规则结构化为定制点 registry（需求类别 → 推荐定制点 → 证据路径 → 升级影响），作为派生事实入 KMS 索引；定义 report envelope 的 epistemics（哪些结论是 measured、哪些是 derived）（Owner: `docs/design/knowledge-surface-epistemics.md` 对齐；deps: WI5、WI6）
-- [ ] WI8 定制问答基准与回放：仿照 `erp-deep-question-benchmark` 建 customization-question benchmark（覆盖：需求归类、定制点定位、定制步骤、升级影响、完备性证明引用五类问题，含"配置做不到必须转开发"的负例），提供回放 harness 逐题记录工具+AI 的可追溯答案（deps: WI7）
+- [x] WI8 定制问答基准与回放：仿照 `erp-deep-question-benchmark` 建 customization-question benchmark（覆盖：需求归类、定制点定位、定制步骤、升级影响、完备性证明引用五类问题，含"配置做不到必须转开发"的负例），提供回放 harness 逐题记录工具+AI 的可追溯答案（deps: WI7）
 
 ### C3 — 数学分析支撑（业务逻辑完备性/正确性）
 

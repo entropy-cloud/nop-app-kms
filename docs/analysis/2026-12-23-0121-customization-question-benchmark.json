@@ -1,0 +1,228 @@
+{
+  "schema": "analysis-benchmark-v1",
+  "project": "nop-app-erp",
+  "sourceRecord": "docs/analysis/2026-12-23-0121-customization-question-benchmark.md",
+  "questions": [
+    {
+      "id": "Q1",
+      "question": "[需求归类] 客户要求“信用超额只提醒不拦截”：这类需求落在哪个定制面？现有 config 面有多少信用相关开关，首个是哪个？",
+      "evidence": [
+        "K",
+        "C"
+      ],
+      "answerForm": "means（定制手段）| alt（备选手段）| config key 命中数与样例 key，计数给复算命令",
+      "replay": "node -e \"const C=require('./analyzed/erp-config/config-keys.json');const R=require('./analyzed/erp-customization-registry/registry.json');const row=R.entries.find(x=>x.requirementCategory.includes('信用超额'));const keys=C.keys.filter(k=>/credit/i.test(k.key));console.log('registry-means='+row.recommendedPoint.means+' credit-keys='+keys.length+' sample='+keys[0].key)\"",
+      "expect": [
+        "registry-means=config",
+        "credit-keys=9"
+      ]
+    },
+    {
+      "id": "Q2",
+      "question": "[需求归类] 客户要求“按客户改一个多步骤审核流”：registry 推荐哪个定制手段，assembly 面的 Delta bean 与 task.xml 编排证据各是多少？",
+      "evidence": [
+        "K",
+        "S"
+      ],
+      "answerForm": "means | alternatives | delta bean 数 | task.xml 条目数，并说明首选手段与装配证据是否一致",
+      "replay": "node -e \"const R=require('./analyzed/erp-customization-registry/registry.json');const B=require('./analyzed/erp-assembly/beans.json');const T=require('./analyzed/erp-assembly/tasks.json');const row=R.entries.find(x=>x.requirementCategory.includes('多步骤编排'));const delta=B.files.filter(f=>f.file.includes('_delta'));console.log('registry-means='+row.recommendedPoint.means+' alts='+row.alternatives.map(a=>a.means).join('|')+' delta-beans='+delta.reduce((a,f)=>a+f.beans.length,0)+' task-entries='+T.entries.length)\"",
+      "expect": [
+        "registry-means=delta",
+        "alts=delta|reserved-layer",
+        "delta-beans=29",
+        "task-entries=0"
+      ]
+    },
+    {
+      "id": "Q3",
+      "question": "[需求归类] 客户要求“加一个只展示不入库的计算字段”：registry 归到哪个手段？以 ErpFinVoucher 为例，model/orm 索引里 view 字段、ORM 字段与 view-only 字段各多少？",
+      "evidence": [
+        "K",
+        "M",
+        "O"
+      ],
+      "answerForm": "means | entity | meta/view/orm 字段数 | view-only 字段数（列名可回指索引）",
+      "replay": "node -e \"const M=require('./analyzed/erp-model/indexes.json');const O=require('./analyzed/erp-orm/indexes.json');const R=require('./analyzed/erp-customization-registry/registry.json');const fqn='app.erp.fin.dao.entity.ErpFinVoucher';const short='ErpFinVoucher';const meta=Object.keys(M.metaFieldNames).filter(f=>M.metaFieldNames[f].includes(fqn));const view=[...new Set(Object.keys(M.viewFieldNames).filter(f=>M.viewFieldNames[f].includes(short)))];const orm=Object.keys(O.fieldNames).filter(f=>O.fieldNames[f].some(x=>x.endsWith(':'+fqn)));const row=R.entries.find(x=>x.requirementCategory.includes('派生字段'));console.log('registry-means='+row.recommendedPoint.means+' meta-fields='+meta.length+' view-fields='+view.length+' orm-fields='+orm.length+' view-only='+view.filter(f=>!orm.includes(f)).length)\"",
+      "expect": [
+        "registry-means=bizloader",
+        "meta-fields=31",
+        "view-fields=27",
+        "orm-fields=23",
+        "view-only=5"
+      ]
+    },
+    {
+      "id": "Q4",
+      "question": "[定制点定位] 负库存开关：它由哪个 Constants 文件声明（含消费方数），registry 对“允许/禁止负库存”这一需求类别推荐什么定制点？",
+      "evidence": [
+        "C",
+        "K"
+      ],
+      "answerForm": "config key | 声明文件:行 | 消费方数 | registry means | registry epistemic",
+      "replay": "node -e \"const C=require('./analyzed/erp-config/config-keys.json');const R=require('./analyzed/erp-customization-registry/registry.json');const k=C.keys.find(x=>x.key==='erp-inv.allow-negative-stock');const e=R.entries.find(x=>x.requirementCategory.includes('负库存'));console.log('key='+k.key+' decl='+k.declarations[0].file.split('/').pop()+':'+k.declarations[0].line+' consumers='+k.consumers.length+' registry-means='+e.recommendedPoint.means+' registry-epistemic='+e.epistemic)\"",
+      "expect": [
+        "key=erp-inv.allow-negative-stock",
+        "decl=ErpInvConstants.java:16",
+        "registry-means=config"
+      ]
+    },
+    {
+      "id": "Q5",
+      "question": "[定制点定位] Delta 定制点：registry 中有多少条推荐手段为 delta，assembly 面实际有多少个 bean 文件/bean 声明来自 _delta，首个 delta bean 文件是哪个？",
+      "evidence": [
+        "K",
+        "S"
+      ],
+      "answerForm": "registry delta 条目数 | delta bean 文件数 | delta bean 数 | 首个 delta 文件（可回指路径）",
+      "replay": "node -e \"const R=require('./analyzed/erp-customization-registry/registry.json');const B=require('./analyzed/erp-assembly/beans.json');const deltaMeans=R.entries.filter(x=>x.recommendedPoint.means==='delta');const deltaFiles=B.files.filter(f=>f.file.includes('_delta'));console.log('delta-entries='+deltaMeans.length+' delta-bean-files='+deltaFiles.length+' delta-beans='+deltaFiles.reduce((a,f)=>a+f.beans.length,0)+' first='+deltaFiles[0].file.split('/').slice(-1)[0])\"",
+      "expect": [
+        "delta-entries=16",
+        "delta-bean-files=28",
+        "delta-beans=29"
+      ]
+    },
+    {
+      "id": "Q6",
+      "question": "[定制点定位] 实体 ErpFinVoucher 的 BizModel 装配点在哪里：assembly 索引给它关联了几个 bean（几个 measured），BizModel 类名是什么，model 面记录的 biz 工件根目录是哪个模块？",
+      "evidence": [
+        "S",
+        "M"
+      ],
+      "answerForm": "bean 数 | measured 数 | BizModel 类 | biz artifact 根（module-*）",
+      "replay": "node -e \"const S=require('./analyzed/erp-assembly/indexes.json');const M=require('./analyzed/erp-model/indexes.json');const beans=S.entityToBeans['ErpFinVoucher'];const fqn='app.erp.fin.dao.entity.ErpFinVoucher';console.log('beans='+beans.length+' measured='+beans.filter(b=>b.epistemic==='measured').length+' biz-model='+beans[0].bean+' biz-path='+M.entityArtifacts[fqn].biz)\"",
+      "expect": [
+        "beans=4",
+        "measured=1",
+        "biz-model=app.erp.fin.service.entity.ErpFinVoucherBizModel",
+        "biz-path=module-finance/"
+      ]
+    },
+    {
+      "id": "Q7",
+      "question": "[定制步骤] 把 totalDebit 字段改成必填并换标签：registry 推荐什么手段与备选？model 面该字段在 xmeta 与 view 各被多少实体声明，第一步应改哪类文件？",
+      "evidence": [
+        "K",
+        "M"
+      ],
+      "answerForm": "means | alternatives | field | meta 实体数 | view 实体数 | 步骤顺序（先源模型/xmeta，后 Delta）",
+      "replay": "node -e \"const R=require('./analyzed/erp-customization-registry/registry.json');const M=require('./analyzed/erp-model/indexes.json');const row=R.entries.find(x=>x.requirementCategory.includes('改字段属性'));const f='totalDebit';const m=M.metaFieldNames[f]||[];const v=[...new Set(M.viewFieldNames[f]||[])];console.log('registry-means='+row.recommendedPoint.means+' alt='+row.alternatives.map(a=>a.means).join('|')+' field='+f+' meta-entities='+m.length+' view-entities='+v.length)\"",
+      "expect": [
+        "registry-means=model-first",
+        "alt=delta",
+        "meta-entities=2",
+        "view-entities=2"
+      ]
+    },
+    {
+      "id": "Q8",
+      "question": "[定制步骤] 客户要新增一张领域独有的业务表：registry 推荐什么手段与备选？要建三件套，现有 ORM 实体、完整三件套与 meta-less ORM 实体各多少，说明新增表要补哪些工件？",
+      "evidence": [
+        "K",
+        "X"
+      ],
+      "answerForm": "means | alternatives | ormEntitiesTotal | fullTriple | metaLessOrmEntities | 需补工件清单",
+      "replay": "node -e \"const R=require('./analyzed/erp-customization-registry/registry.json');const X=require('./analyzed/erp-model/consistency-report.json');const row=R.entries.find(x=>x.requirementCategory.includes('新增业务表'));console.log('registry-means='+row.recommendedPoint.means+' alt='+row.alternatives.map(a=>a.means).join('|')+' orm-entities='+X.coverage.ormEntitiesTotal+' full-triple='+X.coverage.fullTriple+' meta-less='+X.coverage.metaLessOrmEntities)\"",
+      "expect": [
+        "registry-means=eav-dyn",
+        "alt=unmapped",
+        "orm-entities=481",
+        "full-triple=368",
+        "meta-less=113"
+      ]
+    },
+    {
+      "id": "Q9",
+      "question": "[升级影响] Delta 自动合并：registry 的升级路径条目给出什么 impact level 与 basis？assembly 面当前有多少 Delta bean 文件/声明要经受升级再合并？",
+      "evidence": [
+        "K",
+        "S"
+      ],
+      "answerForm": "impact level | basis | delta bean 文件数 | delta bean 数 | 升级后处置",
+      "replay": "node -e \"const R=require('./analyzed/erp-customization-registry/registry.json');const B=require('./analyzed/erp-assembly/beans.json');const row=R.entries.find(x=>x.requirementCategory==='Delta 自动合并');const delta=B.files.filter(f=>f.file.includes('_delta'));console.log('impact='+row.upgradeImpact.level+' basis='+row.upgradeImpact.basis+' delta-bean-files='+delta.length+' delta-beans='+delta.reduce((a,f)=>a+f.beans.length,0))\"",
+      "expect": [
+        "impact=medium",
+        "basis=inferred",
+        "delta-bean-files=28",
+        "delta-beans=29"
+      ]
+    },
+    {
+      "id": "Q10",
+      "question": "[升级影响] 直接改源模型 + codegen（model-first）：registry 给该路径的 impact level 是什么？assembly 的 entityGeneration 分布说明生成层覆盖多少实体，升级 codegen 会刷新什么？",
+      "evidence": [
+        "K",
+        "S"
+      ],
+      "answerForm": "impact level | generation 分布 | 实体总数 | 升级刷新范围",
+      "replay": "node -e \"const R=require('./analyzed/erp-customization-registry/registry.json');const S=require('./analyzed/erp-assembly/indexes.json');const row=R.entries.find(x=>x.requirementCategory.includes('改源模型 + codegen'));const g={};for(const v of Object.values(S.entityGeneration))g[v]=(g[v]||0)+1;console.log('impact='+row.upgradeImpact.level+' gen-extends-standard='+(g['gen-extends-standard']||0)+' total-entities='+Object.keys(S.entityGeneration).length)\"",
+      "expect": [
+        "impact=high",
+        "gen-extends-standard=368",
+        "total-entities=368"
+      ]
+    },
+    {
+      "id": "Q11",
+      "question": "[完备性证明引用] 状态机证明与模型一致性报告各自能支持什么“完备”主张：fsm 报告覆盖多少状态机、多少 FAIL，模型一致性报告累计多少检查项、多少 error 级 finding？",
+      "evidence": [
+        "F",
+        "X"
+      ],
+      "answerForm": "fsm models | fsm fail | mc total | mc errors，并给出可引用/不可引用的结论边界",
+      "replay": "node -e \"const F=require('./analyzed/erp-orm/check-reports/state-machine-proofs.json');const X=require('./analyzed/erp-model/consistency-report.json');const vals=Object.values(X.checkCounts);const mcTotal=vals.reduce((a,v)=>a+(v.total||0),0);const mcErr=vals.reduce((a,v)=>a+(v.error||0),0);console.log('fsm-models='+F.summary.total+' fsm-fail='+F.summary.fail+' mc-total='+mcTotal+' mc-errors='+mcErr)\"",
+      "expect": [
+        "fsm-models=107",
+        "fsm-fail=64",
+        "mc-total=3920",
+        "mc-errors=0"
+      ]
+    },
+    {
+      "id": "Q12",
+      "question": "[完备性证明引用] registry 要求“模型一致性”验证项，它归到哪个手段、来源文档是哪个？consistency-report 的覆盖数（bizObj/fullTriple/orm/meta-less）能否支撑该引用？",
+      "evidence": [
+        "K",
+        "X"
+      ],
+      "answerForm": "verification item means | 来源文档 | bizObjEntities | fullTriple | ormEntitiesTotal | metaLessOrmEntities",
+      "replay": "node -e \"const R=require('./analyzed/erp-customization-registry/registry.json');const X=require('./analyzed/erp-model/consistency-report.json');const item=R.entries.find(x=>x.requirementCategory==='模型一致性');console.log('verification-means='+item.recommendedPoint.means+' source='+item.source.file.split('/').pop()+' biz-obj='+X.coverage.bizObjEntities+' full-triple='+X.coverage.fullTriple+' orm='+X.coverage.ormEntitiesTotal+' meta-less='+X.coverage.metaLessOrmEntities)\"",
+      "expect": [
+        "verification-means=verification",
+        "biz-obj=368",
+        "full-triple=368",
+        "orm=481",
+        "meta-less=113"
+      ]
+    },
+    {
+      "id": "Q13",
+      "question": "[负例] 给所有客户加一个持久化字段：配置能吸收吗？",
+      "evidence": [
+        "K",
+        "C"
+      ],
+      "answerForm": "registry 行数 | config-capable | config-key-hits | means | 条件哨兵 NO-CONFIG-PATH",
+      "replay": "node -e \"const C=require('./analyzed/erp-config/config-keys.json');const R=require('./analyzed/erp-customization-registry/registry.json');const rows=R.entries.filter(x=>x.requirementCategory.includes('加持久化字段'));const cfg=rows.filter(x=>x.recommendedPoint.means==='config'||x.alternatives.some(a=>a.means==='config'));const hits=C.keys.filter(k=>/ext[-_.]?field|dynamic[-_.]?field|add[-_.]?column|persist/i.test(k.key));const means=[...new Set(rows.map(x=>x.recommendedPoint.means))].join(',');console.log('registry-rows='+rows.length+' config-capable='+cfg.length+' config-key-hits='+hits.length+' means='+means+(cfg.length===0&&hits.length===0?' NO-CONFIG-PATH':' CONFIG-PATH-EXISTS'))\"",
+      "expect": [
+        "config-capable=0",
+        "config-key-hits=0",
+        "NO-CONFIG-PATH"
+      ]
+    },
+    {
+      "id": "Q14",
+      "question": "[负例] 客户想直接替换某实体的状态迁移矩阵（固定迁移边/终态分类）：配置能吸收吗？",
+      "evidence": [
+        "K",
+        "C"
+      ],
+      "answerForm": "registry 行数 | config-capable | config-key-hits | means | 条件哨兵 NO-CONFIG-PATH",
+      "replay": "node -e \"const C=require('./analyzed/erp-config/config-keys.json');const R=require('./analyzed/erp-customization-registry/registry.json');const rows=R.entries.filter(x=>x.requirementCategory.includes('状态迁移矩阵'));const cfg=rows.filter(x=>x.recommendedPoint.means==='config'||x.alternatives.some(a=>a.means==='config'));const hits=C.keys.filter(k=>/state[-_.]?machine|transition|status[-_.]?flow|fsm/i.test(k.key));const means=[...new Set(rows.map(x=>x.recommendedPoint.means))].join(',');console.log('registry-rows='+rows.length+' config-capable='+cfg.length+' config-key-hits='+hits.length+' means='+means+(cfg.length===0&&hits.length===0?' NO-CONFIG-PATH':' CONFIG-PATH-EXISTS'))\"",
+      "expect": [
+        "config-capable=0",
+        "config-key-hits=0",
+        "NO-CONFIG-PATH"
+      ]
+    }
+  ]
+}

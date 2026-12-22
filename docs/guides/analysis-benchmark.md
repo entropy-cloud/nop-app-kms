@@ -51,6 +51,85 @@ node tools/benchmark-check.mjs --benchmark <file.json> [--json]
 
 Exit codes: `0` valid, `1` invalid (every error listed), `2` usage/IO error.
 
+## Replay And Record
+
+`tools/benchmark-verify.mjs` executes every question's `replay` with `bash -c` from the repository root (120 s timeout) and requires `exit=0` plus every `expect` token in stdout.
+
+```bash
+node tools/benchmark-verify.mjs --benchmark <file.json> [--only Q1,Q2] [--json] [--record _tmp/<record>.json]
+```
+
+`--record` writes a `benchmark-replay-v1` JSON record alongside the run:
+
+```json
+{
+  "schema": "benchmark-replay-v1",
+  "benchmark": "<repository-relative benchmark path>",
+  "project": "<benchmark.project>",
+  "questions": [
+    {
+      "id": "Q1",
+      "command": "<exact replay command>",
+      "ok": true,
+      "errors": [],
+      "exit": 0,
+      "expect": [{ "token": "<declared token>", "found": true }],
+      "stdout": "<full stdout, untruncated>",
+      "stderr": ""
+    }
+  ]
+}
+```
+
+- The record holds tool-side reproducible facts only, never AI answers; `--json` still prints the 400-character summary while the record keeps full stdout/stderr.
+- The record path is guarded: the existing parent directory is resolved with `realpathSync` and the final path must stay under the repository's `_tmp/` directory. A path outside `_tmp/` exits 2 and writes nothing.
+- The record is written only after the benchmark passes schema validation. A failing replay still writes the record (`ok: false` per question) and exits 1.
+
+## Customization Question Benchmark
+
+The erp customization benchmark (`docs/analysis/2026-12-23-0121-customization-question-benchmark.json`, source record `docs/analysis/2026-12-23-0121-customization-question-benchmark.md`) reuses `analysis-benchmark-v1`; categories live in the question prefix (`[需求归类]`, `[定制点定位]`, `[定制步骤]`, `[升级影响]`, `[完备性证明引用]`, `[负例]`) instead of a new schema version.
+
+Customization surfaces used as evidence codes:
+
+| Code | Surface | Artifact root |
+| --- | --- | --- |
+| `C` | config | `analyzed/erp-config/` (`config-keys.json`, `dictionaries.json`) |
+| `S` | assembly | `analyzed/erp-assembly/` (`indexes.json`, `beans.json`, `tasks.json`, `actions.json`) |
+| `K` | customization registry | `analyzed/erp-customization-registry/` (`registry.json`) |
+| `M` | model | `analyzed/erp-model/` (`indexes.json`) |
+| `O` | orm | `analyzed/erp-orm/` (`indexes.json`) |
+| `F` | state-machine proofs | `analyzed/erp-orm/check-reports/` (`state-machine-proofs.json`) |
+| `X` | model consistency | `analyzed/erp-model/` (`consistency-report.json`) |
+
+- Depth rule: a question must join at least two artifacts; a single-artifact lookup or a pure count is not a deep question.
+- Negative protocol: a negative question only uses a registry category whose recommended means is not `config` and whose alternatives contain no `config`. Its replay reads both the registry and the config-key list, prints `registry-rows`, `config-capable`, `config-key-hits`, `means`, and prints `NO-CONFIG-PATH` only when `config-capable=0 && config-key-hits=0`. `config-key-hits` is a name-pattern heuristic over config key names, not a proof about configuration semantics.
+
+## AI Answer Record
+
+The AI answer record is a markdown companion to the replay record: one `### Q<n>` section per benchmark question carrying the interpretation that the harness must not store.
+
+```markdown example
+### Q4 负库存开关
+
+Joins: C=`analyzed/erp-config/config-keys.json`, K=`analyzed/erp-customization-registry/registry.json`
+
+Tool: `key=erp-inv.allow-negative-stock decl=ErpInvConstants.java:16`
+
+Answer: 该开关由 ErpInvConstants 声明，registry 推荐 config 手段。
+
+Evidence: `analyzed/erp-config/config-keys.json`, `analyzed/erp-customization-registry/registry.json`, `registry-means=config`
+```
+
+`tools/check-answer-record.mjs --answers <md> --replay <json> --benchmark <json>` checks coverage and traceability mechanically (exit `0` pass, `1` errors listed per question, `2` usage/IO):
+
+- Sections are `^### (Q\d+)\b`; every benchmark question has exactly one section and no unknown id appears.
+- The matching replay record must have `ok === true`, `exit === 0`, and every `expect[].found === true`.
+- Each section has line-start `Tool:`, `Joins:`, `Answer:`, `Evidence:`. A negative question (benchmark question contains `[负例]`) also has `Verdict: config cannot absorb it → <means>`, and the means must equal the replay's `means=` value.
+- `Joins:` has at least two `<code>=<path>` entries with distinct codes covering the question's `evidence` array; every path exists, appears in the record `command`, and appears in `Evidence:`.
+- `Tool:` contains at least one expect token that the record found.
+- `Evidence:` contains at least one existing repository-relative path and at least one expect token that appears in the record stdout.
+- `Answer:` is non-empty and at least 20 characters.
+
 ## Writing rules beyond validation
 
 - Prefer questions that join **at least two** artifacts; a single-artifact lookup is not a deep question.
