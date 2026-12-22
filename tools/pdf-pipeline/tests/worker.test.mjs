@@ -125,6 +125,7 @@ test('worker: a successful run packages and records succeeded', { timeout: 15000
   assert.equal(record.result.zip.filename, `manual-${job.id.slice(-8)}.zip`);
   assert.equal(record.result.files.count, 2);
   assert.ok(record.result.files.bytes > 0);
+  assert.equal(record.result.converter, null, 'no conversion/meta.yaml in a PDF workdir');
   assert.equal(record.result.published, null);
   assert.equal(existsSync(paths.resultPath), true);
   assert.equal(existsSync(paths.manifestPath), true);
@@ -466,4 +467,55 @@ test('worker: publish.enabled writes the retrieval overlay for a default-profile
   const overlayPath = path.join(paths.jobDir, 'service-overlay.json');
   assert.deepEqual(captured.argv.slice(-2), ['--config', overlayPath]);
   assert.deepEqual(JSON.parse(await readFile(overlayPath, 'utf8')), { retrieval: { index: false } });
+});
+
+// --- M1-WI10: converter provenance -----------------------------------------
+
+async function runWithMeta(t, meta) {
+  setEnv(t, { FAKE_INGEST_MODE: 'success' });
+  const { store, config, log, job, paths } = await setup(t);
+  const workdir = path.join(paths.outputRoot, 'manual');
+  await mkdir(path.join(workdir, 'conversion'), { recursive: true });
+  if (meta !== null) {
+    await writeFile(path.join(workdir, 'conversion', 'meta.yaml'), meta);
+  }
+  const worker = createWorker({
+    store,
+    config,
+    log,
+    now: Date.now,
+    packager: async ({ job: claimed }) => ({
+      workdir,
+      zip: { size: 10, sha256: 'b'.repeat(64), filename: `manual-${claimed.id.slice(-8)}.zip` },
+      files: { count: 1, bytes: 5 },
+    }),
+  });
+  const result = await worker.run(job);
+  assert.equal(result.status, 'succeeded');
+  return { store, job, result, record: await store.get(job.id) };
+}
+
+test('worker: converter provenance is recorded from conversion/meta.yaml', { timeout: 15000 }, async (t) => {
+  const { result, record } = await runWithMeta(
+    t,
+    ['format: docx', 'converter:', '  engine: nop-cli', "  version: '2.0'", 'source:', '  name: a.docx', ''].join('\n'),
+  );
+  assert.deepEqual(result.result.converter, { engine: 'nop-cli', version: '2.0' });
+  assert.deepEqual(record.result.converter, { engine: 'nop-cli', version: '2.0' });
+  assert.equal(record.status, 'succeeded');
+});
+
+test('worker: a missing, malformed or path-bearing meta.yaml records converter null', { timeout: 30000 }, async (t) => {
+  for (const meta of [
+    null,
+    'format: docx\n',
+    'converter:\n  engine: nop-cli\n',
+    'converter:\n  engine: /usr/bin/nop-cli\n  version: 1\n',
+    'not: [valid',
+  ]) {
+    const { result, record } = await runWithMeta(t, meta);
+    assert.equal(result.result.converter, null, JSON.stringify(meta));
+    assert.equal(record.result.converter, null, JSON.stringify(meta));
+    assert.equal(record.status, 'succeeded');
+  }
 });

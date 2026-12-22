@@ -8,6 +8,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { AUTH_SCOPES, PUBLISH_CONFLICT_POLICIES } from './contract.mjs';
+import { FORMATS } from './formats.mjs';
 
 const SRC_DIR = path.dirname(fileURLToPath(import.meta.url));
 
@@ -118,6 +119,14 @@ export function mergeDeep(base, overlay) {
 export function resolveRepoPath(value) {
   if (typeof value !== 'string' || value === '') return value;
   return path.isAbsolute(value) ? value : path.resolve(REPO_ROOT, value);
+}
+
+// The effective per-format upload limit: the registry map wins, the flat
+// maxUploadBytes is the fallback (a hand-built config may carry only that).
+export function maxUploadBytesFor(config, format) {
+  const byFormat = config?.limits?.maxUploadBytesByFormat;
+  const value = byFormat?.[format];
+  return Number.isInteger(value) && value > 0 ? value : config?.limits?.maxUploadBytes;
 }
 
 export function untilOptions(config) {
@@ -441,6 +450,23 @@ export function validateConfig(config) {
 
   for (const key of LIMIT_KEYS) {
     requirePositiveInteger(limits?.[key], `limits.${key}`);
+  }
+
+  // Per-format upload limits are a map, not one of LIMIT_KEYS (that list
+  // requires a positive integer per key). The normal deep merge already put a
+  // partial user map over the defaults; here the merged map must carry a
+  // positive integer for every registered format.
+  if (!isPlainObject(limits?.maxUploadBytesByFormat)) {
+    throw new ConfigError(
+      'limits.maxUploadBytesByFormat',
+      `limits.maxUploadBytesByFormat must be an object of per-format byte limits, got ${JSON.stringify(limits?.maxUploadBytesByFormat)}`,
+    );
+  }
+  for (const entry of FORMATS) {
+    requirePositiveInteger(
+      limits.maxUploadBytesByFormat[entry.format],
+      `limits.maxUploadBytesByFormat.${entry.format}`,
+    );
   }
 
   if (typeof pipeline?.ingestCli !== 'string' || pipeline.ingestCli.trim() === '') {

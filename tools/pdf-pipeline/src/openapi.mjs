@@ -155,6 +155,14 @@ function components() {
           auth: { type: 'object' },
           contentTypes: { type: 'object' },
           limits: { type: 'object' },
+          formats: {
+            type: 'array',
+            items: {
+              type: 'object',
+              description:
+                'One registered intake format: {format, extensions, contentTypes, maxUploadBytes}',
+            },
+          },
           jobStates: { type: 'array', items: { type: 'string' } },
           pipeline: { type: 'object' },
           endpoints: { type: 'array', items: { type: 'object' } },

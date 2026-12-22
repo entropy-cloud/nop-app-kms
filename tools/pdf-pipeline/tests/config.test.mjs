@@ -9,14 +9,17 @@ import path from 'node:path';
 
 import {
   ConfigError,
+  LIMIT_KEYS,
   REPO_ROOT,
   loadConfig,
+  maxUploadBytesFor,
   mergeDeep,
   resolveCallbackSecret,
   resolveRepoPath,
   untilOptions,
   validateConfig,
 } from '../src/config.mjs';
+import { FORMATS } from '../src/formats.mjs';
 
 function tempDir(t) {
   const dir = mkdtempSync(path.join(tmpdir(), 'pdf-pipeline-config-'));
@@ -532,4 +535,72 @@ test('publish config validates every field and the enabled-with-empty-command ru
     onConflict: 'suffix',
     index: { enabled: true, command: ['node', 'tools/knowledge-query/index.ts'] },
   });
+});
+
+// --- M1-WI10: per-format upload limits ---------------------------------------
+
+test('maxUploadBytesByFormat is a concrete map for every registered format', () => {
+  const { config } = loadConfig({ env: {} });
+  assert.equal(Array.isArray(config.limits.maxUploadBytesByFormat), false);
+  assert.deepEqual(
+    Object.keys(config.limits.maxUploadBytesByFormat).sort(),
+    FORMATS.map((entry) => entry.format).sort(),
+  );
+  for (const entry of FORMATS) {
+    assert.equal(
+      config.limits.maxUploadBytesByFormat[entry.format],
+      config.limits.maxUploadBytes,
+      entry.format,
+    );
+    assert.equal(maxUploadBytesFor(config, entry.format), config.limits.maxUploadBytes);
+  }
+  // It is deliberately not a LIMIT_KEYS entry: that list requires an integer.
+  assert.equal(LIMIT_KEYS.includes('maxUploadBytesByFormat'), false);
+});
+
+test('a partial user map merges over the defaults', (t) => {
+  const dir = tempDir(t);
+  const file = writeConfig(dir, 'limits.json', {
+    limits: { maxUploadBytesByFormat: { docx: 1024 } },
+  });
+  const { config } = loadConfig({ configPath: file, env: {} });
+  assert.equal(config.limits.maxUploadBytesByFormat.docx, 1024);
+  assert.equal(
+    config.limits.maxUploadBytesByFormat.pdf,
+    loadConfig({ env: {} }).config.limits.maxUploadBytesByFormat.pdf,
+  );
+});
+
+test('every registered format must keep a positive integer limit after the merge', () => {
+  const base = baseConfig();
+  for (const entry of FORMATS) {
+    for (const value of [0, -1, 1.5, '1024', undefined]) {
+      assertConfigError(
+        () =>
+          validateConfig({
+            ...base,
+            limits: {
+              ...base.limits,
+              maxUploadBytesByFormat: {
+                ...base.limits.maxUploadBytesByFormat,
+                [entry.format]: value,
+              },
+            },
+          }),
+        `limits.maxUploadBytesByFormat.${entry.format}`,
+      );
+    }
+  }
+  assertConfigError(
+    () => validateConfig({ ...base, limits: { ...base.limits, maxUploadBytesByFormat: [] } }),
+    'limits.maxUploadBytesByFormat',
+  );
+});
+
+test('maxUploadBytesFor falls back to the flat limit when the map has no entry', () => {
+  assert.equal(maxUploadBytesFor({ limits: { maxUploadBytes: 7 } }, 'pdf'), 7);
+  assert.equal(
+    maxUploadBytesFor({ limits: { maxUploadBytes: 7, maxUploadBytesByFormat: { pdf: 3 } } }, 'pdf'),
+    3,
+  );
 });

@@ -5,7 +5,14 @@
 import { createHash, randomBytes } from 'node:crypto';
 import path from 'node:path';
 
-import { JOB_STATES, PUBLISH_ERRORS, PUBLISH_INDEX_STATUSES, PUBLISH_STATUSES } from './contract.mjs';
+import {
+  DETECTED_BY,
+  JOB_STATES,
+  PUBLISH_ERRORS,
+  PUBLISH_INDEX_STATUSES,
+  PUBLISH_STATUSES,
+} from './contract.mjs';
+import { FORMAT_NAMES, contentTypesFor, extensionsFor, isRegisteredFormat } from './formats.mjs';
 
 export const SCHEMA_VERSION = 1;
 
@@ -299,6 +306,10 @@ export function createJobRecord({
     throw new TypeError('createJobRecord requires a positive integer retentionMs');
   }
   const createdAt = new Date(at).toISOString();
+  // The format pair is written only when intake supplies it, so a caller that
+  // creates the original PDF-shaped record keeps that exact field set; the
+  // validator and the resource projection apply the pdf defaults to old ones.
+  const format = input.format ?? null;
   const record = {
     schemaVersion: SCHEMA_VERSION,
     id,
@@ -311,7 +322,11 @@ export function createJobRecord({
       filename: input.filename,
       size: input.size,
       sha256: input.sha256,
-      contentType: 'application/pdf',
+      contentType:
+        input.contentType ?? (format === null ? 'application/pdf' : contentTypesFor(format)?.[0]),
+      ...(format === null
+        ? {}
+        : { format, detectedBy: input.detectedBy ?? 'content-type+extension' }),
     },
     options: {
       until: options.until,
@@ -456,6 +471,22 @@ function validateResult(result) {
   check(Number.isInteger(result.files.bytes) && result.files.bytes >= 0, 'result.files.bytes must be a non-negative integer');
   check(result.published === null || isPlainObject(result.published), 'result.published must be null or an object');
   if (result.published !== null) validatePublished(result.published);
+  const converter = result.converter ?? null;
+  check(converter === null || isConverterProvenance(converter), 'result.converter must be null or {engine, version}');
+}
+
+// Path-free converter identity read from conversion/meta.yaml. The reader
+// already rejects malformed values; the record layer re-checks the shape.
+export function isConverterProvenance(value) {
+  return (
+    isPlainObject(value) &&
+    typeof value.engine === 'string' &&
+    value.engine !== '' &&
+    !/[/\\]/.test(value.engine) &&
+    typeof value.version === 'string' &&
+    value.version !== '' &&
+    !/[/\\]/.test(value.version)
+  );
 }
 
 // The progress record is the worker's stage pointer. `stageIndex` is 1-based
@@ -499,14 +530,34 @@ export function validateJobRecord(record) {
   );
   check(!/[/\\]/.test(record.input.filename), 'input.filename must be a separator-free basename');
   check(!/[\u0000-\u001f\u007f]/.test(record.input.filename), 'input.filename must not contain control characters');
-  check(record.input.filename.endsWith('.pdf'), 'input.filename must end in .pdf');
   check(
     Buffer.byteLength(record.input.filename, 'utf8') <= 184,
     'input.filename must be at most 184 UTF-8 bytes',
   );
   check(Number.isInteger(record.input.size) && record.input.size >= 1, 'input.size must be a positive integer');
   check(isHash(record.input.sha256), 'input.sha256 must be 64 lowercase hex characters');
-  check(record.input.contentType === 'application/pdf', 'input.contentType must be application/pdf');
+  // Format fields are optional on old records: an absent pair reads as the
+  // original PDF intake (no schemaVersion bump).
+  const inputFormat = record.input.format ?? 'pdf';
+  check(
+    isRegisteredFormat(inputFormat),
+    `input.format must be one of ${FORMAT_NAMES.join(', ')}`,
+  );
+  const inputDetectedBy = record.input.detectedBy ?? 'content-type+extension';
+  check(
+    DETECTED_BY.includes(inputDetectedBy),
+    `input.detectedBy must be one of ${DETECTED_BY.join(', ')}`,
+  );
+  check(
+    extensionsFor(inputFormat).some((extension) =>
+      record.input.filename.toLowerCase().endsWith(`.${extension}`),
+    ),
+    `input.filename must end in a ${inputFormat} extension`,
+  );
+  check(
+    contentTypesFor(inputFormat).includes(record.input.contentType),
+    `input.contentType must be one of ${contentTypesFor(inputFormat).join(', ')}`,
+  );
 
   check(isPlainObject(record.options), 'options must be an object');
   check(typeof record.options.until === 'string' && record.options.until !== '', 'options.until must be a non-empty string');

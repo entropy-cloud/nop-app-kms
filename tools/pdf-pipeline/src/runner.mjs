@@ -12,6 +12,8 @@
 import { stat } from 'node:fs/promises';
 import path from 'node:path';
 
+import { sourceStem } from './formats.mjs';
+
 const noopLogger = Object.freeze({
   debug() {},
   info() {},
@@ -19,10 +21,6 @@ const noopLogger = Object.freeze({
   error() {},
   event() {},
 });
-
-function pdfStem(filename) {
-  return filename.toLowerCase().endsWith('.pdf') ? filename.slice(0, -4) : filename;
-}
 
 async function pathExists(target) {
   try {
@@ -144,12 +142,12 @@ export function createRunner({
     };
   }
 
-  // A running record's workdir is the PDF stem under its output root; a
+  // A running record's workdir is the source stem under its output root; a
   // readable state.yaml means the pipeline can resume via --resume.
   async function isResumable(record) {
     try {
       const paths = await store.jobPaths(record);
-      return await pathExists(path.join(paths.outputRoot, pdfStem(record.input.filename), 'state.yaml'));
+      return await pathExists(path.join(paths.outputRoot, sourceStem(record.input.filename), 'state.yaml'));
     } catch {
       return false;
     }

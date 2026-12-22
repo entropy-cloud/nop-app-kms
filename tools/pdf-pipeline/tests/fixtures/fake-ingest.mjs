@@ -3,7 +3,7 @@
 //
 // It follows the real CLI's observable contract for the worker: `--input`,
 // `--output`, `--target`, `--until`, `--config`, `--resume`; a workdir at
-// `<output>/<pdf-stem>/` with state.yaml; `>>> S<d>-<name>` / `<<< ... done`
+// `<output>/<source-stem>/` with state.yaml; `>>> S<d>-<name>` / `<<< ... done`
 // stage markers; and 0 / 2 / 3 / 1 exit codes. Behavior is driven by env:
 //   FAKE_INGEST_MODE=success|halt|fail|usage-fail|hang|hold|slow|nonsense
 //   FAKE_INGEST_STAGES=<comma separated full stage names>
@@ -19,6 +19,8 @@
 import { mkdirSync, renameSync, writeFileSync } from 'node:fs';
 import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
+
+import { formatOfFilename, sourceStem } from '../../src/formats.mjs';
 
 function parseArgs(argv) {
   const args = {};
@@ -40,7 +42,9 @@ const sleepMs = Number(process.env.FAKE_INGEST_SLEEP_MS ?? 0);
 const ignoreTerm = process.env.FAKE_INGEST_IGNORE_TERM === '1';
 const markerDir = process.env.FAKE_INGEST_MARKER_DIR ?? null;
 
-const stem = path.basename(args.input ?? 'upload.pdf').replace(/\.pdf$/i, '');
+const inputName = path.basename(args.input ?? 'upload.pdf');
+const inputFormat = formatOfFilename(inputName) ?? 'pdf';
+const stem = sourceStem(inputName);
 const workdir = path.join(args.output ?? '.', stem);
 const markerToken = `${process.pid}-${Date.now().toString(36)}-${Math.random().toString(16).slice(2, 8)}`;
 
@@ -86,6 +90,28 @@ async function main() {
     ].join('\n'),
   );
   await writeFile(path.join(workdir, 'chapters', 'chapter-01.md'), '# fake chapter\n');
+
+  // A non-PDF source writes the canonical conversion artifacts the service
+  // reads its converter provenance from; a PDF workdir stays as before.
+  if (inputFormat !== 'pdf') {
+    await mkdir(path.join(workdir, 'conversion'), { recursive: true });
+    await writeFile(path.join(workdir, 'conversion', 'full.md'), `# fake ${inputFormat} conversion\n`);
+    await writeFile(
+      path.join(workdir, 'conversion', 'meta.yaml'),
+      [
+        `format: ${inputFormat}`,
+        'target: md',
+        'converter:',
+        `  engine: fake-${inputFormat}`,
+        "  version: '1.0'",
+        'source:',
+        `  name: ${inputName}`,
+        'summary:',
+        '  extracted: 1',
+        '',
+      ].join('\n'),
+    );
+  }
 
   if (mode === 'nonsense') {
     log('this is not a stage marker');

@@ -43,6 +43,13 @@ import {
   newJobId,
   normalizeTarget,
 } from './job.mjs';
+import {
+  detectFormat,
+  extensionFor,
+  formatOfContentType,
+  normalizeContentType,
+  sourceStem,
+} from './formats.mjs';
 import { multipartBoundary, parseMultipart } from './multipart.mjs';
 import { PublicationError } from './publish.mjs';
 import {
@@ -55,11 +62,10 @@ import {
   QueueFullError,
   RetryExhaustedError,
 } from './store.mjs';
-import { receivePdf, sanitizeFilename } from './upload.mjs';
+import { receiveUpload, sanitizeFilename } from './upload.mjs';
 import { listArchiveFiles, writeZip } from './zip.mjs';
 
 const IDEMPOTENCY_KEY_RE = /^[\x20-\x7E]{8,128}$/;
-const DEFAULT_FILENAME = 'upload.pdf';
 const DEFAULT_PROFILE = 'default';
 const DEFAULT_LIMIT = 20;
 const MAX_LIMIT = 100;
@@ -119,10 +125,6 @@ function parseSignedInteger(raw, { field, min, max }) {
     throw errorFor('invalid-parameter', `${field} must be an integer in ${min}..${max}`, { field });
   }
   return value;
-}
-
-function pdfStem(filename) {
-  return filename.toLowerCase().endsWith('.pdf') ? filename.slice(0, -4) : filename;
 }
 
 function isPlainObject(value) {
@@ -210,6 +212,17 @@ export function toJobResource(record) {
   ) {
     links.retry = `/v1/jobs/${id}/retry`;
   }
+  // The format pair is always emitted: an old record reads as the original
+  // PDF intake, exactly like a missing batchId reads as null.
+  const input = {
+    ...structuredClone(record.input),
+    format: record.input.format ?? 'pdf',
+    detectedBy: record.input.detectedBy ?? 'content-type+extension',
+  };
+  const result =
+    record.result === null
+      ? null
+      : { ...structuredClone(record.result), converter: record.result.converter ?? null };
   return {
     id,
     status: record.status,
@@ -217,14 +230,14 @@ export function toJobResource(record) {
     updatedAt: record.updatedAt,
     startedAt: record.startedAt,
     finishedAt: record.finishedAt,
-    input: structuredClone(record.input),
+    input,
     options: structuredClone(record.options),
     progress: record.progress === null ? null : structuredClone(record.progress),
     attempts: record.attempts,
     maxAttempts: record.maxAttempts,
     exitCode: record.exitCode,
     error: record.error === null ? null : structuredClone(record.error),
-    result: record.result === null ? null : structuredClone(record.result),
+    result,
     cancelRequested: record.cancelRequested,
     expiresAt: record.expiresAt,
     // Always emitted: null is the explicit "single job" value, so a client
@@ -404,7 +417,7 @@ export function createJobsService({
   }
 
   function resolveTarget(rawTarget, filename) {
-    if (rawTarget === undefined) return normalizeTarget(pdfStem(filename));
+    if (rawTarget === undefined) return normalizeTarget(sourceStem(filename));
     if (TARGET_RE.test(rawTarget)) return rawTarget;
     throw errorFor('invalid-parameter', 'target must be a safe path segment', { field: 'target' });
   }
@@ -505,7 +518,13 @@ export function createJobsService({
         createJobRecord({
           id: newJobId(() => at),
           at,
-          input: { filename: file.filename, size: file.size, sha256: file.sha256 },
+          input: {
+            filename: file.filename,
+            size: file.size,
+            sha256: file.sha256,
+            format: file.format,
+            detectedBy: file.detectedBy,
+          },
           options: { until, profile, target, priority },
           idempotencyKeyHash: keyHash,
           retentionMs: config.limits.retentionMs,
@@ -530,11 +549,17 @@ export function createJobsService({
       createJobRecord({
         id: newJobId(() => at),
         at,
-        input: { filename: file.filename, size: file.size, sha256: file.sha256 },
+        input: {
+          filename: file.filename,
+          size: file.size,
+          sha256: file.sha256,
+          format: file.format,
+          detectedBy: file.detectedBy,
+        },
         options: {
           until,
           profile,
-          target: normalizeTarget(pdfStem(file.filename)),
+          target: normalizeTarget(sourceStem(file.filename)),
           priority,
         },
         idempotencyKeyHash: keyHash,
@@ -590,12 +615,32 @@ export function createJobsService({
       tmpDir: store.tmpDir,
       maxFiles: config.limits.maxBatchFiles,
       maxFileBytes: config.limits.maxUploadBytes,
+      maxFileBytesByFormat: config.limits.maxUploadBytesByFormat,
       maxTotalBytes: config.limits.maxBatchBytes,
     });
     const staged = parsed.files.map((file) => file.path);
     try {
       if (parsed.files.length === 1) {
-        const filename = sanitizeFilename(rawFilename ?? parsed.files[0].filename);
+        const filename = sanitizeFilename(
+          rawFilename ?? parsed.files[0].filename,
+          parsed.files[0].format,
+        );
+        // An explicit X-Filename/filename query is client input, not the part's
+        // own identity: a registered extension that disagrees with the part's
+        // content type is a refusal, never a record the validator rejects
+        // later as a 500.
+        const identity = detectFormat({
+          filename,
+          contentType: parsed.files[0].contentType,
+        });
+        if (identity.error === 'ambiguous-format') {
+          throw errorFor('invalid-format', 'Filename extension disagrees with the part content type', {
+            field: 'filename',
+            reason: 'ambiguous-format',
+            contentTypeFormat: identity.contentTypeFormat,
+            filenameFormat: identity.filenameFormat,
+          });
+        }
         return await createSingleJob({
           file: parsed.files[0],
           until,
@@ -693,26 +738,29 @@ export function createJobsService({
     // Header/query validation is complete before any body byte is read.
     const callbackUrl = resolveCallbackUrl({ req, params, config });
 
-    const mediaType = String(headerValue(req, 'content-type') ?? '')
-      .split(';')[0]
-      .trim()
-      .toLowerCase();
+    const mediaType = normalizeContentType(headerValue(req, 'content-type'));
     if (mediaType === 'multipart/form-data') {
       const boundary = multipartBoundary(headerValue(req, 'content-type'));
       return createMultipartUpload({ req, params, until, priority, profile, keyHash, callbackUrl, boundary });
     }
 
+    // The raw Content-Type must be registered; a request with none stays
+    // invalid-content-type (receiveUpload raises it). The default filename
+    // follows the format so it never contradicts the content type.
+    const format = formatOfContentType(mediaType) ?? 'pdf';
     const filename = sanitizeFilename(
-      headerValue(req, 'x-filename') ?? firstValue(params.filename) ?? DEFAULT_FILENAME,
+      headerValue(req, 'x-filename') ?? firstValue(params.filename) ?? `upload${extensionFor(format)}`,
+      format,
     );
     const target = resolveTarget(firstValue(params.target), filename);
 
     assertEarlyQueueCapacity(keyHash);
 
     // Cheap header/query validation is complete before any bytes are read.
-    const received = await receivePdf(req, {
+    const received = await receiveUpload(req, {
       tmpDir: store.tmpDir,
       maxBytes: config.limits.maxUploadBytes,
+      maxBytesByFormat: config.limits.maxUploadBytesByFormat,
       rawFilename: filename,
     });
 

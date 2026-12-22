@@ -19,13 +19,37 @@ import path from 'node:path';
 import { finished } from 'node:stream/promises';
 
 import { errorFor } from './errors.mjs';
+import {
+  contentTypesFor,
+  detectFormat,
+  formatOfContentType,
+  formatOfFilename,
+  magicFor,
+  normalizeContentType,
+  uploadContentTypes,
+} from './formats.mjs';
 import { sanitizeFilename } from './upload.mjs';
 
 export const BOUNDARY_RE = /^[0-9A-Za-z'()+_,\-./:=? ]{1,70}$/;
 
-const MAGIC = Buffer.from('%PDF-', 'latin1');
 const CRLFCRLF = Buffer.from('\r\n\r\n');
 const MAX_HEADER_BYTES = 16 * 1024;
+
+function magicError(format, index) {
+  if (format === 'pdf') {
+    return errorFor('invalid-pdf', 'Upload is not a PDF (missing %PDF- magic)', {
+      field: 'files',
+      index,
+      expectedMagic: '%PDF-',
+    });
+  }
+  return errorFor('invalid-format', `Upload is not a ${format} container`, {
+    field: 'files',
+    index,
+    reason: 'magic-mismatch',
+    format,
+  });
+}
 
 function toBuffer(chunk) {
   return Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
@@ -178,7 +202,7 @@ function destroyAndWait(stream) {
 
 export async function parseMultipart(
   req,
-  { boundary, tmpDir, maxFiles, maxFileBytes, maxTotalBytes } = {},
+  { boundary, tmpDir, maxFiles, maxFileBytes, maxFileBytesByFormat = null, maxTotalBytes } = {},
 ) {
   if (typeof boundary !== 'string' || !BOUNDARY_RE.test(boundary) || boundary.endsWith(' ')) {
     throw new TypeError('parseMultipart requires a valid boundary');
@@ -192,6 +216,12 @@ export async function parseMultipart(
     if (!Number.isInteger(value) || value <= 0) {
       throw new TypeError(`${name} must be a positive integer`);
     }
+  }
+  if (
+    maxFileBytesByFormat !== null &&
+    (typeof maxFileBytesByFormat !== 'object' || Array.isArray(maxFileBytesByFormat))
+  ) {
+    throw new TypeError('maxFileBytesByFormat must be an object when provided');
   }
 
   await mkdir(tmpDir, { recursive: true });
@@ -252,7 +282,45 @@ export async function parseMultipart(
         allowed: maxFiles,
       });
     }
-    const tempPath = path.join(tmpDir, `upload-${randomBytes(8).toString('hex')}.pdf`);
+
+    // The part headers name the format: a registered Content-Type, or the
+    // filename extension when the type is missing or application/octet-stream.
+    // Any other unregistered type is refused even when the filename looks known.
+    const rawContentType = headers.get('content-type');
+    const mediaType = normalizeContentType(rawContentType);
+    const inferFromName = mediaType === '' || mediaType === 'application/octet-stream';
+    const hint = inferFromName ? formatOfFilename(filename) : formatOfContentType(mediaType);
+    if (hint === null) {
+      throw errorFor(
+        'invalid-content-type',
+        `Expected a registered document Content-Type${inferFromName ? ' or filename extension' : ''}, got ${JSON.stringify(rawContentType ?? null)}`,
+        { field: 'files', index, expected: uploadContentTypes() },
+      );
+    }
+    const safeName = sanitizeFilename(filename, hint);
+    const identity = detectFormat({ filename: safeName, contentType: mediaType });
+    if (identity.error === 'ambiguous-format') {
+      throw errorFor('invalid-format', 'Content type and filename extension disagree', {
+        field: 'files',
+        index,
+        reason: 'ambiguous-format',
+        contentTypeFormat: identity.contentTypeFormat,
+        filenameFormat: identity.filenameFormat,
+      });
+    }
+    if (identity.error) {
+      throw errorFor('invalid-content-type', 'Unsupported document Content-Type', {
+        field: 'files',
+        index,
+        expected: uploadContentTypes(),
+      });
+    }
+    const resolvedMaxBytes = maxFileBytesByFormat?.[identity.format] ?? maxFileBytes;
+    if (!Number.isInteger(resolvedMaxBytes) || resolvedMaxBytes <= 0) {
+      throw new TypeError(`no positive upload limit for format ${identity.format}`);
+    }
+
+    const tempPath = path.join(tmpDir, `upload-${randomBytes(8).toString('hex')}.part`);
     const out = createWriteStream(tempPath, { flags: 'wx' });
     // A write error is surfaced by finished(out) at the end; this listener only
     // prevents an unhandled 'error' event from crashing the process mid-stream.
@@ -263,8 +331,12 @@ export async function parseMultipart(
       path: tempPath,
       hash: createHash('sha256'),
       size: 0,
-      filename: sanitizeFilename(filename),
-      contentType: headers.get('content-type') ?? 'application/pdf',
+      filename: safeName,
+      contentType: contentTypesFor(identity.format)[0],
+      format: identity.format,
+      detectedBy: identity.detectedBy,
+      magic: magicFor(identity.format),
+      maxBytes: resolvedMaxBytes,
       index,
       prefix: Buffer.alloc(0),
     };
@@ -272,23 +344,19 @@ export async function parseMultipart(
 
   async function writePart(data) {
     if (data.length === 0) return;
-    if (current.prefix.length < MAGIC.length) {
-      const take = Math.min(MAGIC.length - current.prefix.length, data.length);
+    if (current.magic !== null && current.prefix.length < current.magic.length) {
+      const take = Math.min(current.magic.length - current.prefix.length, data.length);
       current.prefix = Buffer.concat([current.prefix, data.subarray(0, take)]);
-      if (current.prefix.length === MAGIC.length && !current.prefix.equals(MAGIC)) {
-        throw errorFor('invalid-pdf', 'Upload is not a PDF (missing %PDF- magic)', {
-          field: 'files',
-          index: current.index,
-          expectedMagic: '%PDF-',
-        });
+      if (current.prefix.length === current.magic.length && !current.prefix.equals(current.magic)) {
+        throw magicError(current.format, current.index);
       }
     }
     current.size += data.length;
-    if (current.size > maxFileBytes) {
-      throw errorFor('upload-too-large', `File ${current.index} exceeds ${maxFileBytes} bytes`, {
+    if (current.size > current.maxBytes) {
+      throw errorFor('upload-too-large', `File ${current.index} exceeds ${current.maxBytes} bytes`, {
         field: 'files',
         index: current.index,
-        maxBytes: maxFileBytes,
+        maxBytes: current.maxBytes,
       });
     }
     if (totalBytes + current.size > maxTotalBytes) {
@@ -309,12 +377,8 @@ export async function parseMultipart(
         index: current.index,
       });
     }
-    if (!current.prefix.equals(MAGIC)) {
-      throw errorFor('invalid-pdf', 'Upload is not a PDF (missing %PDF- magic)', {
-        field: 'files',
-        index: current.index,
-        expectedMagic: '%PDF-',
-      });
+    if (current.magic !== null && !current.prefix.equals(current.magic)) {
+      throw magicError(current.format, current.index);
     }
     const part = current;
     part.out.end();
@@ -327,6 +391,8 @@ export async function parseMultipart(
       sha256: part.hash.digest('hex'),
       filename: part.filename,
       contentType: part.contentType,
+      format: part.format,
+      detectedBy: part.detectedBy,
     });
   }
 

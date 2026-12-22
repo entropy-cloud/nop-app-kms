@@ -34,3 +34,11 @@ export const PUBLISH_ERRORS = Object.freeze([
 export const PUBLISH_STATUSES = Object.freeze(['succeeded', 'failed']);
 
 export const PUBLISH_INDEX_STATUSES = Object.freeze(['skipped', 'succeeded', 'failed']);
+
+// How the intake identified a job's format: both identity sources agreed, only
+// the content type was registered, or only the filename extension was.
+export const DETECTED_BY = Object.freeze([
+  'content-type+extension',
+  'content-type',
+  'filename-extension',
+]);

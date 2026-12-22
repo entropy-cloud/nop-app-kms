@@ -1,8 +1,9 @@
 // src/capabilities.mjs — pure projection of the route registry into the agent
 // discovery document. No filesystem, no clock.
 
-import { untilOptions } from './config.mjs';
+import { maxUploadBytesFor, untilOptions } from './config.mjs';
 import { AUTH_SCHEMES, AUTH_SCOPES, JOB_STATES } from './contract.mjs';
+import { FORMATS } from './formats.mjs';
 import { SERVICE_DESCRIPTION, SERVICE_NAME } from './version.mjs';
 
 function unique(values) {
@@ -45,6 +46,14 @@ export function buildCapabilities({ registry, config, version }) {
       maxBatchFiles: config.limits.maxBatchFiles,
       maxBatchBytes: config.limits.maxBatchBytes,
     },
+    // The one registry, with the effective per-format limit resolved from
+    // config: an agent discovers every accepted document format here.
+    formats: FORMATS.map((entry) => ({
+      format: entry.format,
+      extensions: [...entry.extensions],
+      contentTypes: [...entry.contentTypes],
+      maxUploadBytes: maxUploadBytesFor(config, entry.format),
+    })),
     jobStates: [...JOB_STATES],
     pipeline: {
       stages: [...config.pipeline.stages],

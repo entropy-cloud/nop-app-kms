@@ -1,8 +1,9 @@
 # pdf-pipeline
 
-Zero-dependency REST service that exposes the ingest pipeline as an asynchronous PDF
-processing service on one LAN host. It owns the durable job intake (configuration
-loading, the discovery surface, a single-writer job store, bounded PDF upload,
+Zero-dependency REST service that exposes the ingest pipeline as an asynchronous
+document processing service on one LAN host. It owns the durable job intake
+(configuration loading, the discovery surface, a single-writer job store, bounded
+multi-format upload,
 idempotent job creation, listing, reading, cancellation and retry), the runner that
 executes jobs in a bounded worker pool, the worker that runs the ingest CLI as a child
 (stage progress, timeout, cancel escalation, exit classification), the packager that
@@ -40,10 +41,18 @@ Every response carries an `X-Request-Id` header; JSON responses use the
 ## Job routes
 
 ```bash
-# upload a PDF as a raw body
+# upload a document as a raw body: the Content-Type names the format
 curl -X POST --data-binary @manual.pdf \
   -H 'Content-Type: application/pdf' -H 'X-Filename: manual.pdf' \
   http://127.0.0.1:8130/v1/jobs
+
+curl -X POST --data-binary @report.docx \
+  -H 'Content-Type: application/vnd.openxmlformats-officedocument.wordprocessingml.document' \
+  -H 'X-Filename: report.docx' \
+  http://127.0.0.1:8130/v1/jobs
+
+# the accepted formats and their effective limits
+curl http://127.0.0.1:8130/v1/capabilities
 
 # list, page and filter
 curl 'http://127.0.0.1:8130/v1/jobs?limit=20&status=queued'
@@ -82,6 +91,15 @@ curl -X POST http://127.0.0.1:8130/v1/admin/purge
 `200` with `Idempotent-Replayed: true` when an idempotency key or identical content
 replays an existing job.
 
+The raw Content-Type must be registered: `pdf`, `docx`, `pptx`, `xlsx`, `doc`,
+`xls`, `ppt`, `odt`, `ods`, `odp`, `rtf` or `md` (`text/plain` included). The
+filename extension must agree with it and the bytes must carry the matching
+container magic; `html` and unknown types are `415 invalid-content-type`, and a
+disagreeing or mismatched document is `400 invalid-format` (a PDF magic mismatch
+keeps `400 invalid-pdf`). The job resource records `input.format` and
+`input.detectedBy`, and `result.converter` carries the converter provenance read
+from the packaged `conversion/meta.yaml`.
+
 ## Batch intake
 
 `POST /v1/jobs` also accepts `multipart/form-data`. One `file` part is a normal job;
@@ -90,10 +108,14 @@ queue slot, timeout, cancel, retry and workdir). `until`, `profile` and `priorit
 apply to every child; `target` and `filename` are refused for more than one part.
 
 ```bash
-# two PDFs -> one batch
+# two documents -> one batch (each part may be any registered format)
 curl -X POST 'http://127.0.0.1:8130/v1/jobs?until=S3' \
   -F 'file=@chapter-1.pdf;type=application/pdf' \
-  -F 'file=@chapter-2.pdf;type=application/pdf'
+  -F 'file=@chapter-2.docx;type=application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+
+# a part may omit its type when the filename extension is registered
+curl -X POST http://127.0.0.1:8130/v1/jobs \
+  -F 'file=@chapter-1.pdf' -F 'file=@chapter-2.docx'
 
 # aggregate state, wait and grouped ZIP
 curl http://127.0.0.1:8130/v1/batches/<batchId>
@@ -170,7 +192,7 @@ never followed, and at most 4 KiB of the response body is read.
 
 ## Download flow
 
-1. Upload a PDF (`POST /v1/jobs`) and keep the returned job id.
+1. Upload a document (`POST /v1/jobs`) and keep the returned job id.
 2. `GET /v1/jobs/<id>/wait` blocks until the job is terminal (or the timeout):
    `{ job, timedOut }`. `GET /v1/jobs/<id>` (or list with `?status=`) is the
    non-blocking read.
@@ -343,8 +365,9 @@ scopes}`; `tokenEnv` is `PDF_PIPELINE_TOKEN` or `PDF_PIPELINE_TOKEN_PREVIOUS`,
 scopes come from `jobs:read`, `jobs:write`, `queue:admin`. Tokens are compared
 as SHA-256 digests in constant time and are redacted from logs.
 
-Admission knobs live in `config.default.json` under `limits`: `maxUploadBytes`,
-`maxBatchFiles` (20) and `maxBatchBytes` (512 MiB) for one multipart batch,
+Admission knobs live in `config.default.json` under `limits`:
+`maxUploadBytesByFormat` (one limit per registered format, with `maxUploadBytes`
+as the fallback), `maxBatchFiles` (20) and `maxBatchBytes` (512 MiB) for one multipart batch,
 `uploadRatePerMinute` (30) and `uploadBurst` (10) for the per-client upload
 bucket, `minFreeBytes` for the free-disk floor, `maxQueueDepth` for active jobs
 (create and retry). Refusals are `429 rate-limited` (with `Retry-After`), `507
@@ -366,7 +389,10 @@ Precedence, lowest to highest:
    `--log-level`, `--log-dir`)
 
 Relative config and data paths resolve against the repository root. Invalid
-configuration fails fast with `invalid-config` and a dotted field. `workers.idlePollMs`
+configuration fails fast with `invalid-config` and a dotted field;
+`limits.maxUploadBytesByFormat` is validated in its own branch after the deep
+merge, so a partial user map merges over the defaults and every registered
+format must keep a positive integer limit. `workers.idlePollMs`
 (default 1000) is the runner's idle wait; `limits.retentionSweepMs` (default 3600000)
 is the retention sweep interval.
 

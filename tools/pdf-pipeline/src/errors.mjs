@@ -7,6 +7,7 @@ export const ERROR_STATUS = Object.freeze({
   'invalid-parameter': 400,
   'invalid-content-type': 415,
   'invalid-pdf': 400,
+  'invalid-format': 400,
   'upload-empty': 400,
   'upload-too-large': 413,
   unauthorized: 401,

@@ -9,8 +9,10 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 
 import { buildCapabilities } from '../src/capabilities.mjs';
-import { loadConfig } from '../src/config.mjs';
+import { loadConfig, maxUploadBytesFor } from '../src/config.mjs';
 import { AUTH_SCHEMES, AUTH_SCOPES, JOB_STATES } from '../src/contract.mjs';
+import { ERROR_CODES, ERROR_STATUS } from '../src/errors.mjs';
+import { FORMATS, uploadContentTypes } from '../src/formats.mjs';
 import { probeHealth } from '../src/health.mjs';
 import { buildOpenApi } from '../src/openapi.mjs';
 import { createRequestHandler } from '../src/router.mjs';
@@ -376,4 +378,38 @@ test('the publication route is admin-scoped and discoverable', (t) => {
   const endpoint = capabilities.endpoints.find((entry) => entry.path === '/v1/jobs/{id}/publish');
   assert.equal(endpoint.scope, 'queue:admin');
   assert.equal(openapi.paths['/v1/jobs/{id}/publish'].post.operationId, 'publishJob');
+});
+
+test('capabilities formats and the OpenAPI upload content map derive from the registry', (t) => {
+  const { config } = makeConfig(t);
+  const registry = buildRegistry(config);
+  const capabilities = buildCapabilities({ registry, config, version: VERSION });
+  const openapi = buildOpenApi({ registry, config, version: VERSION });
+
+  assert.deepEqual(
+    capabilities.formats,
+    FORMATS.map((entry) => ({
+      format: entry.format,
+      extensions: entry.extensions,
+      contentTypes: entry.contentTypes,
+      maxUploadBytes: maxUploadBytesFor(config, entry.format),
+    })),
+  );
+
+  const expectedUpload = [...uploadContentTypes(), 'multipart/form-data'];
+  assert.deepEqual(capabilities.contentTypes.upload, expectedUpload);
+  const uploadRoute = registry.find((route) => route.method === 'POST' && route.path === '/v1/jobs');
+  assert.deepEqual(uploadRoute.requestContentTypes, expectedUpload);
+
+  const content = openapi.paths['/v1/jobs'].post.requestBody.content;
+  assert.deepEqual(Object.keys(content), expectedUpload);
+  for (const type of uploadContentTypes()) {
+    assert.deepEqual(content[type].schema, { type: 'string', format: 'binary' }, type);
+  }
+  assert.equal(content['multipart/form-data'].schema.type, 'object');
+
+  // The new intake code is part of the closed error set of the document.
+  assert.ok(ERROR_CODES.includes('invalid-format'));
+  assert.equal(ERROR_STATUS['invalid-format'], 400);
+  assert.ok(openapi.components.schemas.Error.properties.code.enum.includes('invalid-format'));
 });

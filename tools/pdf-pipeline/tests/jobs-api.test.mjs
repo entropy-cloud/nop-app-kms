@@ -17,6 +17,7 @@ import { loadConfig } from '../src/config.mjs';
 import { AUTH_SCOPES } from '../src/contract.mjs';
 import { createDiskGuard, createRateLimiter } from '../src/guards.mjs';
 import { SSE_END_FRAME, SSE_HEARTBEAT_FRAME, SSE_TIMEOUT_FRAME } from '../src/events.mjs';
+import { FORMATS, extensionFor } from '../src/formats.mjs';
 import { probeHealth } from '../src/health.mjs';
 import { createJobRecord, idempotencyKeyHash, normalizeTarget, validateJobRecord, withStatus } from '../src/job.mjs';
 import { createJobsService } from '../src/jobs.mjs';
@@ -521,7 +522,7 @@ test('invalid options are 400 with details.field before any temp file exists', a
 test('oversize, wrong content type and bad magic leave no job and no temp file', async (t) => {
   const h = await harness(t, {
     configPatch: (config) => {
-      config.limits.maxUploadBytes = 16;
+      config.limits.maxUploadBytesByFormat.pdf = 16;
     },
   });
 
@@ -2813,4 +2814,159 @@ test('publish route: publication disabled is an explicit 409', { timeout: 20000 
   assert.equal(response.status, 409);
   assert.equal(body.error.details.reason, 'publication-disabled');
   assert.equal((await h.store.get(record.id)).result.published, null);
+});
+
+// ---------------------------------------------------------------------------
+// M1-WI10: multi-format intake contract
+// ---------------------------------------------------------------------------
+
+const DOCX_TYPE = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+const DOCX = Buffer.concat([Buffer.from([0x50, 0x4b, 0x03, 0x04]), Buffer.from('fake docx body')]);
+
+function postRaw(url, { body, contentType, filename, query = '' }) {
+  const headers = { 'content-type': contentType };
+  if (filename !== undefined) headers['x-filename'] = filename;
+  return fetch(`${url}/v1/jobs${query}`, { method: 'POST', headers, body });
+}
+
+test('a non-PDF job carries its format from intake to the job resource', async (t) => {
+  const h = await harness(t);
+  const response = await postRaw(h.url, {
+    body: DOCX,
+    contentType: DOCX_TYPE,
+    filename: 'report.docx',
+  });
+  assert.equal(response.status, 202);
+  const job = (await response.json()).data.job;
+  assert.equal(job.input.filename, 'report.docx');
+  assert.equal(job.input.contentType, DOCX_TYPE);
+  assert.equal(job.input.format, 'docx');
+  assert.equal(job.input.detectedBy, 'content-type+extension');
+  assert.equal(job.options.target, 'report');
+
+  const fetched = (await (await fetch(`${h.url}/v1/jobs/${job.id}`)).json()).data.job;
+  assert.deepEqual(fetched.input, job.input);
+  const record = await h.store.get(job.id);
+  assert.equal(record.input.format, 'docx');
+  assert.equal(record.input.detectedBy, 'content-type+extension');
+});
+
+test('a multipart part carries its own format and canonical content type', async (t) => {
+  const h = await harness(t);
+  const response = await postMultipart(h.url, [
+    { filename: 'notes.docx', contentType: DOCX_TYPE, body: DOCX },
+  ]);
+  assert.equal(response.status, 202);
+  const job = (await response.json()).data.job;
+  assert.equal(job.input.filename, 'notes.docx');
+  assert.equal(job.input.format, 'docx');
+  assert.equal(job.input.contentType, DOCX_TYPE);
+  assert.equal(job.options.target, 'notes');
+});
+
+test('a multipart filename override that disagrees with the part is invalid-format', async (t) => {
+  const h = await harness(t);
+  const response = await postMultipart(
+    h.url,
+    [{ filename: 'notes.docx', contentType: DOCX_TYPE, body: DOCX }],
+    { headers: { 'X-Filename': 'notes.pdf' } },
+  );
+  assert.equal(response.status, 400);
+  const body = await response.json();
+  assert.equal(body.error.code, 'invalid-format');
+  assert.equal(body.error.details.reason, 'ambiguous-format');
+  assert.deepEqual(await readdir(path.join(h.dataRoot, 'jobs')), []);
+  assert.deepEqual(await readdir(h.store.tmpDir), []);
+});
+
+test('a registered extension is case-insensitive in the job record', async (t) => {
+  const h = await harness(t);
+  const response = await postPdf(h.url, { headers: { 'X-Filename': 'report.PDF' } });
+  assert.equal(response.status, 202);
+  const job = (await response.json()).data.job;
+  assert.equal(job.input.filename, 'report.PDF');
+  assert.equal(job.input.format, 'pdf');
+  assert.equal(job.options.target, 'report');
+});
+
+test('an old record without format fields reads the PDF defaults', async (t) => {
+  const legacy = recordFor({ id: 'job_20261221135500_cafe0003' });
+  delete legacy.input.format;
+  delete legacy.input.detectedBy;
+  const h = await harness(t, { seed: (dataRoot) => seedRecord(dataRoot, legacy) });
+
+  const job = (await (await fetch(`${h.url}/v1/jobs/${legacy.id}`)).json()).data.job;
+  assert.equal(job.input.format, 'pdf');
+  assert.equal(job.input.detectedBy, 'content-type+extension');
+  assert.equal((await h.store.get(legacy.id)).input.format, undefined);
+});
+
+test('validateJobRecord accepts every registered pair and rejects unsafe input', () => {
+  const base = recordFor({ id: 'job_20261221135500_cafe0004' });
+  for (const entry of FORMATS) {
+    const record = {
+      ...base,
+      input: {
+        ...base.input,
+        filename: `report${extensionFor(entry.format)}`,
+        contentType: entry.contentTypes[0],
+        format: entry.format,
+        detectedBy: 'content-type+extension',
+      },
+    };
+    assert.doesNotThrow(() => validateJobRecord(record), entry.format);
+  }
+  assert.doesNotThrow(() =>
+    validateJobRecord({ ...base, input: { ...base.input, filename: 'report.PDF' } }),
+  );
+
+  const bad = [
+    { filename: '../report.pdf' },
+    { filename: 'a\u0000b.pdf' },
+    { filename: `${'a'.repeat(181)}.pdf` },
+    { format: 'html' },
+    { contentType: 'text/html' },
+    { filename: 'report.docx' },
+    { detectedBy: 'guess' },
+  ];
+  for (const patch of bad) {
+    assert.throws(
+      () => validateJobRecord({ ...base, input: { ...base.input, ...patch } }),
+      undefined,
+      JSON.stringify(patch),
+    );
+  }
+});
+
+test('route-level refusals: invalid-format is 400, html stays 415, no job or temp file', async (t) => {
+  const h = await harness(t);
+
+  const mismatch = await postRaw(h.url, {
+    body: PDF,
+    contentType: DOCX_TYPE,
+    filename: 'report.docx',
+  });
+  assert.equal(mismatch.status, 400);
+  const mismatchBody = await mismatch.json();
+  assert.equal(mismatchBody.error.code, 'invalid-format');
+  assert.equal(mismatchBody.error.details.reason, 'magic-mismatch');
+
+  const ambiguous = await postRaw(h.url, {
+    body: PDF,
+    contentType: 'application/pdf',
+    filename: 'report.docx',
+  });
+  assert.equal(ambiguous.status, 400);
+  assert.equal((await ambiguous.json()).error.details.reason, 'ambiguous-format');
+
+  const html = await postRaw(h.url, {
+    body: Buffer.from('<html></html>'),
+    contentType: 'text/html',
+    filename: 'page.html',
+  });
+  assert.equal(html.status, 415);
+  assert.equal((await html.json()).error.code, 'invalid-content-type');
+
+  assert.deepEqual(await readdir(path.join(h.dataRoot, 'jobs')), []);
+  assert.deepEqual(await readdir(h.store.tmpDir), []);
 });

@@ -1,11 +1,11 @@
 # PDF Pipeline Service
 
-> Owner doc for the asynchronous PDF processing service: the LAN-facing REST surface that turns an uploaded PDF into a packaged knowledge workdir.
+> Owner doc for the asynchronous document processing service: the LAN-facing REST surface that turns an uploaded document (PDF, Office, ODF, RTF or Markdown) into a packaged knowledge workdir.
 > Related: `docs/architecture/ingest-pipeline.md` (the conversion pipeline this service runs), `docs/architecture/knowledge-query.md` (the downstream retrieval service), `docs/architecture/api-response-conventions.md` (wire conventions of the query service; this service keeps the same spirit, not the same RPC surface).
 
 ## Product Frame
 
-The ingest pipeline is expensive to run where a document is read: it needs MinerU, a Python environment, model endpoints, and minutes of CPU. A client that only wants the structured result should not install any of that. The PDF pipeline service moves the cost to one LAN host: a client discovers the API, uploads a PDF, waits for an asynchronous job, and downloads a ZIP of the finished workdir.
+The ingest pipeline is expensive to run where a document is read: it needs MinerU, a Python environment, model endpoints, and minutes of CPU. A client that only wants the structured result should not install any of that. The PDF pipeline service moves the cost to one LAN host: a client discovers the API, uploads a document, waits for an asynchronous job, and downloads a ZIP of the finished workdir.
 
 The service serves three audiences:
 
@@ -16,7 +16,7 @@ The service serves three audiences:
 The core flow is:
 
 ```text
-discover → POST /v1/jobs (PDF) → 202 {job} → GET /v1/jobs/{id}/wait → GET /v1/jobs/{id}/result (ZIP)
+discover → POST /v1/jobs (document) → 202 {job} → GET /v1/jobs/{id}/wait → GET /v1/jobs/{id}/result (ZIP)
                                     │
                                     └→ durable queue → worker → ingest CLI → workdir → package
 ```
@@ -34,7 +34,7 @@ Design principles:
 
 In scope:
 
-- asynchronous PDF ingestion jobs with durable queue state
+- asynchronous document ingestion jobs with durable queue state
 - upload, list, inspect, wait, cancel, retry, download, per-file access
 - ZIP packaging with a machine-readable manifest
 - queue and worker administration, retention, metrics and health
@@ -147,16 +147,39 @@ The service is a single process that owns one data root. A process lock prevents
 | POST | `/v1/admin/purge` | `queue:admin` | Run one retention sweep |
 | GET | `/metrics` | `jobs:read` | JSON metrics snapshot |
 
+### Formats
+
+The service accepts exactly the formats the ingest pipeline accepts, minus `html` (no vetted converter): one registry drives upload validation, filename and stem handling, the job record, capabilities and OpenAPI.
+
+| Format | Extensions | Content types | Container |
+| --- | --- | --- | --- |
+| `pdf` | `.pdf` | `application/pdf` | PDF (`%PDF-`) |
+| `docx` | `.docx` | `application/vnd.openxmlformats-officedocument.wordprocessingml.document` | ZIP (`PK\x03\x04`) |
+| `pptx` | `.pptx` | `application/vnd.openxmlformats-officedocument.presentationml.presentation` | ZIP |
+| `xlsx` | `.xlsx` | `application/vnd.openxmlformats-officedocument.spreadsheetml.sheet` | ZIP |
+| `doc` | `.doc` | `application/msword` | CFB (`\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1`) |
+| `xls` | `.xls` | `application/vnd.ms-excel` | CFB |
+| `ppt` | `.ppt` | `application/vnd.ms-powerpoint` | CFB |
+| `odt` | `.odt` | `application/vnd.oasis.opendocument.text` | ZIP |
+| `ods` | `.ods` | `application/vnd.oasis.opendocument.spreadsheet` | ZIP |
+| `odp` | `.odp` | `application/vnd.oasis.opendocument.presentation` | ZIP |
+| `rtf` | `.rtf` | `application/rtf`, `text/rtf` | text (`{\rtf`) |
+| `md` | `.md` | `text/markdown`, `text/x-markdown`, `text/plain` | text (no magic) |
+
 ### Upload
 
 `POST /v1/jobs` accepts:
 
-- `Content-Type: application/pdf` with the PDF as the raw body. The filename comes from `X-Filename`, else the `filename` query parameter, else `upload.pdf`.
+- A raw body under any registered content type (see §Formats): the content type names the format, and the filename comes from `X-Filename`, else the `filename` query parameter, else `upload<extension>` for that format. A raw request without a registered Content-Type is `invalid-content-type` (415).
 - `Content-Type: multipart/form-data` with one or more `file` parts. One part is a normal single job; two or more parts are one batch (§Batches).
 
-The multipart boundary matches `^[0-9A-Za-z'()+_,\-./:=? ]{1,70}$` and does not end in a space (quoted or bare); anything else is `invalid-content-type` (415). A part header block is capped at 16 KiB and must use CRLF (a bare LF is `bad-request`). A part is accepted only when it is `name="file"` and carries a filename; `filename*` (RFC 5987 UTF-8) wins over `filename`, and every filename passes through the same sanitizer as a raw upload. Part bodies are streamed to temp files, hashed and sniffed for `%PDF-`; a zero-byte part is `upload-empty`, a non-PDF is `invalid-pdf`, and per-file/total oversize is `upload-too-large` (413), each with `{field: "files", index}`.
+The format registry is the only format table: `pdf`, `docx`, `pptx`, `xlsx`, `doc`, `xls`, `ppt`, `odt`, `ods`, `odp`, `rtf` and `md`, each with its extensions, content types, container family and magic. Format identity comes from the content type plus the filename extension; magic only validates the container family (`%PDF-`, ZIP `PK\x03\x04`, CFB, `{\rtf`; `md` has no magic). A magic mismatch is `invalid-pdf` for a PDF and `invalid-format` for every other format, conflicting identities are `invalid-format` with `details.reason: "ambiguous-format"`, and an unregistered content type stays `invalid-content-type`. `html` is deliberately not registered, so it is refused as `invalid-content-type`.
 
-Multipart intake is bounded by `limits.maxBatchFiles` (default 20) and `limits.maxBatchBytes` (default 536870912); each part is also bounded by `limits.maxUploadBytes`.
+The multipart boundary matches `^[0-9A-Za-z'()+_,\-./:=? ]{1,70}$` and does not end in a space (quoted or bare); anything else is `invalid-content-type` (415). A part header block is capped at 16 KiB and must use CRLF (a bare LF is `bad-request`). A part is accepted only when it is `name="file"` and carries a filename; `filename*` (RFC 5987 UTF-8) wins over `filename`, and every filename passes through the same sanitizer as a raw upload. A part's content type may be missing or `application/octet-stream`: the format is then inferred from its filename, and a part with neither is `invalid-content-type`. Part bodies are streamed to temp files, hashed and sniffed for their container magic; a zero-byte part is `upload-empty`, a mismatched container is `invalid-pdf` (PDF) or `invalid-format`, and per-file/total oversize is `upload-too-large` (413), each with `{field: "files", index}`.
+
+The sanitizer keeps a registered extension or appends the format's extension, strips separators and control characters, and bounds the stored name to 184 UTF-8 bytes for every format.
+
+Multipart intake is bounded by `limits.maxBatchFiles` (default 20) and `limits.maxBatchBytes` (default 536870912); each part is also bounded by its per-format limit `limits.maxUploadBytesByFormat[format]` (with `limits.maxUploadBytes` as the fallback).
 
 Optional headers and parameters:
 
@@ -166,11 +189,11 @@ Optional headers and parameters:
 | `X-Priority` / `priority` | Integer 0–9, higher runs first; FIFO within a priority |
 | `until` | Stop after a pipeline stage (`S0`…`S6`); default is the pipeline's full run |
 | `profile` | Named pipeline config profile from the service config |
-| `target` | Workdir target id; defaults to the normalized PDF stem |
+| `target` | Workdir target id; defaults to the normalized source stem |
 
-The default target is a normalized form of the PDF stem, never the raw stem: runs of characters outside `[A-Za-z0-9._-]` become one `-`, leading and trailing `.`/`-` are trimmed, the value is truncated to 64 characters, and an empty or invalid result falls back to `upload`. An explicit target must match `^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$`.
+The default target is a normalized form of the source stem, never the raw stem: runs of characters outside `[A-Za-z0-9._-]` become one `-`, leading and trailing `.`/`-` are trimmed, the value is truncated to 64 characters, and an empty or invalid result falls back to `upload`. An explicit target must match `^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$`.
 
-Every part is validated before a job is created: non-empty body, `%PDF-` magic, size limit, safe filename. Content is hashed while streaming. Without an explicit idempotency key, a successful or active job with the same content hash and the same options is reused; a failed job is not.
+Every part is validated before a job is created: non-empty body, container magic, per-format size limit, safe filename. Content is hashed while streaming. Without an explicit idempotency key, a successful or active job with the same content hash and the same options is reused; a failed job is not.
 
 Replay precedence: an explicit `Idempotency-Key` replays the original job in any state, including `failed`; without a key only a non-expired `queued`, `running` or `succeeded` job with the same content identity is reused. Content identity is output identity: the content hash plus `until`, `profile` and `target`. `priority` is excluded because it changes scheduling, not output.
 
@@ -192,7 +215,7 @@ A multipart batch responds `202` (or `200` on replay) with `{batch: {id, jobIds,
   "updatedAt": "2026-12-21T13:55:04.000Z",
   "startedAt": "2026-12-21T13:55:01.000Z",
   "finishedAt": null,
-  "input": { "filename": "manual.pdf", "size": 1234567, "sha256": "…", "contentType": "application/pdf" },
+  "input": { "filename": "manual.pdf", "size": 1234567, "sha256": "…", "contentType": "application/pdf", "format": "pdf", "detectedBy": "content-type+extension" },
   "options": { "until": "S6", "profile": "default", "target": "manual", "priority": 0 },
   "progress": { "stage": "S2-convert", "stageIndex": 3, "totalStages": 8, "updatedAt": "2026-12-21T13:55:04.000Z" },
   "attempts": 1,
@@ -218,7 +241,7 @@ A multipart batch responds `202` (or `200` on replay) with `{batch: {id, jobIds,
 }
 ```
 
-`batchId` and `batchSize` are always emitted. A single job has both `null`; a batch child has `batchId` `bat_<14-digit UTC timestamp>_<8 lowercase hex>` and `batchSize` (the declared child count, `>= 2`). The two fields are set together, are immutable after creation, and a record written before they existed reads as `null` without a schema-version bump.
+`batchId` and `batchSize` are always emitted. A single job has both `null`; a batch child has `batchId` `bat_<14-digit UTC timestamp>_<8 lowercase hex>` and `batchSize` (the declared child count, `>= 2`). The two fields are set together, are immutable after creation, and a record written before they existed reads as `null` without a schema-version bump. `input.format` and `input.detectedBy` (`content-type+extension`, `content-type` or `filename-extension`) are the intake identity; a record written before they existed reads as `pdf` / `content-type+extension`, also without a schema-version bump. `result.converter` is the path-free converter provenance read from the packaged `conversion/meta.yaml` (`{engine, version}`), `null` when that file is absent, malformed or unreadable; it never changes a job's status. <!-- doc-ref: example reason="workdir-internal path, not a repository file" -->
 
 `callback` is always emitted: `null` when the job has no callback, otherwise the public summary `{status, attempts, deliveredAt}` (`status` is `pending`, `delivered` or `failed`). The callback URL, delivery id, last error and next attempt time are delivery state and never leave the store; they are described in §Callbacks.
 
@@ -229,6 +252,7 @@ A terminal job carries `finishedAt`, `exitCode` and either `result` or `error`:
   "workdir": "manual",
   "zip": { "size": 987654, "sha256": "…", "filename": "manual-ab12cd34.zip" },
   "files": { "count": 42, "bytes": 876543 },
+  "converter": { "engine": "nop-cli", "version": "2.0" },
   "published": null
 }
 ```
@@ -392,6 +416,7 @@ The code set is closed and each code has exactly one HTTP status:
 | `invalid-parameter` | 400 |
 | `invalid-content-type` | 415 |
 | `invalid-pdf` | 400 |
+| `invalid-format` | 400 |
 | `upload-empty` | 400 |
 | `upload-too-large` | 413 |
 | `unauthorized` | 401 |
@@ -420,13 +445,14 @@ The code set is closed and each code has exactly one HTTP status:
 {
   "service": "pdf-pipeline",
   "version": "0.1.0",
-  "description": "Asynchronous PDF ingestion over REST for LAN clients",
+  "description": "Asynchronous document ingestion over REST for LAN clients",
   "auth": { "required": true, "schemes": ["bearer", "x-api-key"], "scopes": ["jobs:read", "jobs:write", "queue:admin"] },
-  "contentTypes": { "upload": ["application/pdf", "multipart/form-data"], "response": ["application/json", "application/zip", "text/plain", "application/x-ndjson", "text/event-stream"] },
+  "contentTypes": { "upload": ["application/pdf", "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "…", "multipart/form-data"], "response": ["application/json", "application/zip", "text/plain", "application/x-ndjson", "text/event-stream"] },
   "limits": { "maxUploadBytes": 268435456, "maxQueueDepth": 1000, "maxJobDurationMs": 7200000, "concurrency": 1, "retentionMs": 604800000, "maxBatchFiles": 20, "maxBatchBytes": 536870912 },
+  "formats": [ { "format": "pdf", "extensions": ["pdf"], "contentTypes": ["application/pdf"], "maxUploadBytes": 268435456 }, "…" ],
   "jobStates": ["queued", "running", "succeeded", "failed", "cancelled", "expired"],
   "pipeline": { "stages": ["S0-structure-source", "…"], "options": { "until": ["S0", "…", "S6"] } },
-  "endpoints": [ { "method": "POST", "path": "/v1/jobs", "scope": "jobs:write", "summary": "Upload a PDF and create a job" } ],
+  "endpoints": [ { "method": "POST", "path": "/v1/jobs", "scope": "jobs:write", "summary": "Upload a document and create a job" } ],
   "links": { "openapi": "/openapi.json", "health": "/health" }
 }
 ```
@@ -493,13 +519,13 @@ The data root defaults to `pipeline-data/` at the repository root and is gitigno
     job.json                  # the durable record (tmp + rename)
     events.jsonl              # append-only job events
     input/                    # validated upload(s)
-    work/<pdf-stem>/          # pipeline workdir; state.yaml is the run authority
+    work/<source-stem>/       # pipeline workdir; state.yaml is the run authority
     worker.log                # child stdout+stderr, appended per line
     result.zip                # deterministic packaged workdir
     result-manifest.json      # manifest mirrored from the ZIP
 ```
 
-The workdir name is the PDF stem the ingest CLI derives from the input filename; an explicit `target` is recorded in the workdir but does not rename it. Packaging stages the manifest under `.manifest/` and removes the staging directory when it is done.
+The workdir name is the source stem the ingest CLI derives from the input filename (the registered extension is stripped case-insensitively); an explicit `target` is recorded in the workdir but does not rename it. Packaging stages the manifest under `.manifest/` and removes the staging directory when it is done.
 
 Writes are atomic (write a sibling temp file, fsync, rename). `job.json` is the only status authority; event and log files are append-only artifacts. A job directory that fails validation is reported and excluded from the in-memory index (counted as corrupt or orphan), never deleted automatically; a worker may quarantine an invalid workdir as `failed`.
 
@@ -512,7 +538,7 @@ Retention expires terminal jobs after the TTL: it deletes `result.zip`, `result-
 ## Security And Limits
 
 - Bind defaults to `127.0.0.1`; a LAN deployment sets `0.0.0.0` (or a specific address) and must configure a token.
-- Filenames are reduced to a safe basename (no separators, no control characters, forced `.pdf`), and every filesystem path derived from input is confined to the job directory.
+- Filenames are reduced to a safe basename (no separators, no control characters, forced to a registered extension), and every filesystem path derived from input is confined to the job directory.
 - Result file access resolves the real path, rejects symlinks and `..`, and only serves files listed in the manifest.
 - The ingest CLI is spawned with an argument array; no shell is involved and no client string is interpolated into a command line.
 - Logs redact configured secret values (tokens) and never contain uploaded document text beyond what the pipeline itself writes.
@@ -542,7 +568,7 @@ Environment variables (all optional except as noted):
 | `PDF_PIPELINE_AUTH_REQUIRED` | `auth.required` as a strict `true`/`false` env value (an empty value is ignored; anything else is `invalid-config` at `auth.required`) |
 | `PDF_PIPELINE_CONFIG` | config-file path used when `--config` is absent (an explicit `--config` wins); a deployment unit passes no flags, so this is its config channel |
 
-`callbacks` holds the webhook settings: `enabled` (default false), `secretEnv` (the closed name `PDF_PIPELINE_CALLBACK_SECRET`), `allowedHosts` (SSRF allow-list entries `host[:port]` or `[ipv6][:port]`), `maxDeliveries` (1..10), `baseDelayMs`, `maxDelayMs` (at least `baseDelayMs`), `timeoutMs`, and `pollMs` (the dispatcher's idle scan interval). `events` holds the SSE lifecycle: `followPollMs`, `heartbeatMs` (at least 100 and less than `maxFollowMs`) and `maxFollowMs`. Enabling callbacks with an empty `allowedHosts` is `invalid-config`, and enabling them without a resolved secret exits 2 before bind. `pipeline.profiles` maps a profile name to an ingest pipeline YAML config path; `limits.maxAttempts` bounds how many worker starts a job may have; `limits.maxJobDurationMs` bounds one child run. `workers.pollMs` is the interval at which a running child is checked for the durable cancel flag, `workers.killGraceMs` is the SIGTERM-to-SIGKILL grace, `workers.idlePollMs` is the runner's idle wait (the wake-latency bound) and `limits.retentionSweepMs` is the retention sweep interval; all four are validated positive integers. `limits.uploadRatePerMinute` and `limits.uploadBurst` are the upload token bucket, `limits.maxQueueDepth` bounds active jobs for create and retry, and `limits.maxBatchFiles`/`limits.maxBatchBytes` bound one multipart batch (all in `LIMIT_KEYS`, validated as positive integers). `auth.tokens` is validated as described in §Authentication. `server.bodyLimitBytes` bounds JSON request bodies on non-upload routes, while the PDF upload body is bounded by `limits.maxUploadBytes` per part and `limits.maxBatchBytes` per batch.
+`callbacks` holds the webhook settings: `enabled` (default false), `secretEnv` (the closed name `PDF_PIPELINE_CALLBACK_SECRET`), `allowedHosts` (SSRF allow-list entries `host[:port]` or `[ipv6][:port]`), `maxDeliveries` (1..10), `baseDelayMs`, `maxDelayMs` (at least `baseDelayMs`), `timeoutMs`, and `pollMs` (the dispatcher's idle scan interval). `events` holds the SSE lifecycle: `followPollMs`, `heartbeatMs` (at least 100 and less than `maxFollowMs`) and `maxFollowMs`. Enabling callbacks with an empty `allowedHosts` is `invalid-config`, and enabling them without a resolved secret exits 2 before bind. `pipeline.profiles` maps a profile name to an ingest pipeline YAML config path; `limits.maxAttempts` bounds how many worker starts a job may have; `limits.maxJobDurationMs` bounds one child run. `workers.pollMs` is the interval at which a running child is checked for the durable cancel flag, `workers.killGraceMs` is the SIGTERM-to-SIGKILL grace, `workers.idlePollMs` is the runner's idle wait (the wake-latency bound) and `limits.retentionSweepMs` is the retention sweep interval; all four are validated positive integers. `limits.uploadRatePerMinute` and `limits.uploadBurst` are the upload token bucket, `limits.maxQueueDepth` bounds active jobs for create and retry, and `limits.maxBatchFiles`/`limits.maxBatchBytes` bound one multipart batch (all in `LIMIT_KEYS`, validated as positive integers). `limits.maxUploadBytesByFormat` is deliberately not a `LIMIT_KEYS` entry: it is a map validated in its own branch after the deep merge, so a partial user map merges over the defaults and every registered format must end up with a positive integer. `auth.tokens` is validated as described in §Authentication. `server.bodyLimitBytes` bounds JSON request bodies on non-upload routes, while a document upload body is bounded by `limits.maxUploadBytesByFormat[format]` (fallback `limits.maxUploadBytes`) per part and `limits.maxBatchBytes` per batch.
 
 `publish` holds the KMS publication settings: `enabled` (default false), `analyzedRoot` (default `analyzed`; `PDF_PIPELINE_ANALYZED_ROOT` overrides it), `onConflict` (`fail` or `suffix`), and `index` with `enabled` (default false), `command` (an argv array), `timeoutMs` (default 1800000) and `routeTimeoutMs` (default 20000). Enabling the index with an empty command is `invalid-config`.
 

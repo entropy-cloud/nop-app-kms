@@ -316,6 +316,94 @@ test('serve runs an uploaded job to success, writes worker.log and stops cleanly
   assert.equal(existsSync(path.join(f.dataRoot, 'server.lock')), false);
 });
 
+test('serve runs a docx and a pdf job, and the docx result carries format and converter', { timeout: 60000 }, async (t) => {
+  const f = fixture(t);
+  const fakeCli = path.join(PACKAGE_ROOT, 'tests', 'fixtures', 'fake-ingest.mjs');
+  const proc = spawnServe([
+    '--port',
+    '0',
+    '--data-root',
+    f.dataRoot,
+    '--ingest-cli',
+    fakeCli,
+    '--config',
+    f.configFile,
+  ]);
+  t.after(() => {
+    if (proc.child.exitCode === null) proc.child.kill('SIGKILL');
+  });
+
+  const info = await proc.started;
+  const base = `http://127.0.0.1:${info.port}`;
+  const DOCX_TYPE =
+    'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+  const docxBytes = Buffer.concat([
+    Buffer.from([0x50, 0x4b, 0x03, 0x04]),
+    Buffer.from('fake docx payload'),
+  ]);
+  const pdfBytes = Buffer.from('%PDF-1.4\n%%EOF\n', 'latin1');
+
+  async function upload(name, bytes, contentType) {
+    const response = await fetch(`${base}/v1/jobs`, {
+      method: 'POST',
+      headers: { 'content-type': contentType, 'x-filename': name },
+      body: bytes,
+    });
+    const text = await response.text();
+    assert.equal(response.status, 202, text);
+    return JSON.parse(text).data.job;
+  }
+
+  async function waitForDone(job) {
+    const deadline = Date.now() + 30000;
+    let current = job;
+    while (!['succeeded', 'failed', 'cancelled'].includes(current.status) && Date.now() < deadline) {
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      current = (await (await fetch(`${base}/v1/jobs/${job.id}`)).json()).data.job;
+    }
+    assert.equal(current.status, 'succeeded', JSON.stringify(current.error));
+    return current;
+  }
+
+  const docxJob = await upload('drill.docx', docxBytes, DOCX_TYPE);
+  const pdfJob = await upload('drill.pdf', pdfBytes, 'application/pdf');
+  const docxDone = await waitForDone(docxJob);
+  const pdfDone = await waitForDone(pdfJob);
+
+  assert.equal(docxDone.input.format, 'docx');
+  assert.equal(docxDone.input.contentType, DOCX_TYPE);
+  assert.deepEqual(docxDone.result.converter, { engine: 'fake-docx', version: '1.0' });
+  assert.equal(pdfDone.input.format, 'pdf');
+  assert.equal(pdfDone.result.converter, null);
+
+  async function download(job, name) {
+    const response = await fetch(`${base}/v1/jobs/${job.id}/result`);
+    assert.equal(response.status, 200);
+    const zipPath = path.join(f.root, name);
+    writeFileSync(zipPath, Buffer.from(await response.arrayBuffer()));
+    return zipPath;
+  }
+
+  const pdfZip = await download(pdfDone, 'pdf-result.zip');
+  const docxZip = await download(docxDone, 'docx-result.zip');
+  for (const zipPath of [pdfZip, docxZip]) {
+    const checked = spawnSync('unzip', ['-t', zipPath], { encoding: 'utf8' });
+    assert.equal(checked.status, 0, String(checked.stderr));
+  }
+
+  const listing = String(spawnSync('unzip', ['-Z1', docxZip], { encoding: 'utf8' }).stdout);
+  assert.match(listing, /^conversion\/meta\.yaml$/m);
+  assert.match(listing, /^conversion\/full\.md$/m);
+  const meta = String(
+    spawnSync('unzip', ['-p', docxZip, 'conversion/meta.yaml'], { encoding: 'utf8' }).stdout,
+  );
+  assert.match(meta, /engine: fake-docx/);
+  assert.match(meta, /version: '1\.0'/);
+
+  proc.child.kill('SIGTERM');
+  assert.equal((await proc.exited).code, 0);
+});
+
 test('a second server on the same data root exits 2 without starting', async (t) => {
   const f = fixture(t);
   const args = [

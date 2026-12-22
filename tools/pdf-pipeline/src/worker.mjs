@@ -6,18 +6,17 @@
 // The scheduler that claims jobs and the HTTP runner are M1-WI4.
 
 import { spawn } from 'node:child_process';
-import { open, readdir, stat, writeFile } from 'node:fs/promises';
+import { open, readFile, readdir, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
 import { REPO_ROOT, resolveRepoPath } from './config.mjs';
+import { sourceStem } from './formats.mjs';
+import { isConverterProvenance } from './job.mjs';
+import { readConverterMeta } from './meta-yaml.mjs';
 import { packageJob } from './packager.mjs';
 import { createLineSplitter, createProgressParser } from './progress.mjs';
 
 const MAX_TAIL_LINES = 50;
-
-function pdfStem(filename) {
-  return filename.toLowerCase().endsWith('.pdf') ? filename.slice(0, -4) : filename;
-}
 
 function toPosix(value) {
   return value.split(path.sep).join('/');
@@ -55,6 +54,19 @@ async function listWorkitems(workdir) {
   return found.sort();
 }
 
+// Converter provenance from the packaged workdir. Missing, malformed or
+// unreadable meta.yaml is null; it can never change the job's status.
+async function readConverter(workdir) {
+  let text;
+  try {
+    text = await readFile(path.join(workdir, 'conversion', 'meta.yaml'), 'utf8');
+  } catch {
+    return null;
+  }
+  const parsed = readConverterMeta(text);
+  return isConverterProvenance(parsed) ? parsed : null;
+}
+
 export function createWorker({
   store,
   config,
@@ -77,7 +89,7 @@ export function createWorker({
 
   async function run(job, { signal } = {}) {
     const paths = await store.jobPaths(job);
-    const expectedWorkdir = path.join(paths.outputRoot, pdfStem(job.input.filename));
+    const expectedWorkdir = path.join(paths.outputRoot, sourceStem(job.input.filename));
 
     function summarize(record, { durationMs, signalName, workdir }) {
       return {
@@ -378,6 +390,7 @@ export function createWorker({
         workdir: path.basename(packaged.workdir),
         zip: packaged.zip,
         files: packaged.files,
+        converter: await readConverter(packaged.workdir),
         published: null,
       };
       const record = await store.finish(job.id, { status: 'succeeded', at, exitCode: 0, result });

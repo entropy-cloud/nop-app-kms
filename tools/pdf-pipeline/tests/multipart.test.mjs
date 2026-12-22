@@ -229,7 +229,9 @@ test('a part with extra disposition/type parameters is accepted', async (t) => {
   const { files } = await parse(t, body);
   assert.equal(files.length, 1);
   assert.equal(files[0].filename, 'params.pdf');
-  assert.equal(files[0].contentType, 'application/pdf; charset=binary');
+  assert.equal(files[0].contentType, 'application/pdf');
+  assert.equal(files[0].format, 'pdf');
+  assert.equal(files[0].detectedBy, 'content-type+extension');
 });
 
 test('preamble and epilogue are ignored', async (t) => {
@@ -359,4 +361,98 @@ test('successful files belong to the caller and are not unlinked', async (t) => 
   assert.equal((await readdir(tmpDir)).length, 1);
   for (const file of files) await unlink(file.path);
   assert.deepEqual(await readdir(tmpDir), []);
+});
+
+// --- multi-format intake -----------------------------------------------------
+
+const DOCX = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+const ZIP_BODY = Buffer.concat([Buffer.from([0x50, 0x4b, 0x03, 0x04]), Buffer.from('fake docx')]);
+
+test('a part with no content type infers its format from a registered filename', async (t) => {
+  const { files } = await parse(
+    t,
+    multipartBody([part({ filename: 'notes.docx', contentType: null, body: ZIP_BODY })]),
+  );
+  assert.equal(files[0].filename, 'notes.docx');
+  assert.equal(files[0].format, 'docx');
+  assert.equal(files[0].contentType, DOCX);
+  assert.equal(files[0].detectedBy, 'filename-extension');
+
+  // application/octet-stream is treated like a missing type.
+  const octet = await parse(
+    t,
+    multipartBody([
+      part({ filename: 'sheet.xlsx', contentType: 'application/octet-stream', body: ZIP_BODY }),
+    ]),
+  );
+  assert.equal(octet.files[0].format, 'xlsx');
+});
+
+test('a part with neither a registered type nor a registered filename is 415', async (t) => {
+  for (const entry of [
+    { filename: 'notes.txt', contentType: null },
+    { filename: 'page.html', contentType: 'text/html' },
+    // An explicit unregistered type is never rescued by a registered filename.
+    { filename: 'a.pdf', contentType: 'text/html' },
+  ]) {
+    await expectReject(t, multipartBody([part({ ...entry, body: PDF_A })]), {
+      check: (error) => {
+        assert.equal(error.code, 'invalid-content-type', JSON.stringify(entry));
+      },
+    });
+  }
+});
+
+test('a part whose type and extension disagree is invalid-format ambiguous', async (t) => {
+  await expectReject(
+    t,
+    multipartBody([part({ filename: 'report.docx', contentType: 'application/pdf', body: PDF_A })]),
+    {
+      check: (error) => {
+        assert.equal(error.code, 'invalid-format');
+        assert.equal(error.details.reason, 'ambiguous-format');
+        assert.equal(error.details.contentTypeFormat, 'pdf');
+        assert.equal(error.details.filenameFormat, 'docx');
+      },
+    },
+  );
+});
+
+test('a .docx part that starts with the PDF magic is invalid-format', async (t) => {
+  await expectReject(
+    t,
+    multipartBody([part({ filename: 'report.docx', contentType: DOCX, body: PDF_A })]),
+    {
+      check: (error) => {
+        assert.equal(error.code, 'invalid-format');
+        assert.deepEqual(error.details, {
+          field: 'files',
+          index: 0,
+          reason: 'magic-mismatch',
+          format: 'docx',
+        });
+      },
+    },
+  );
+});
+
+test('the per-format limit map bounds each part with the flat limit as fallback', async (t) => {
+  await expectReject(
+    t,
+    multipartBody([part({ filename: 'a.pdf', body: PDF_A })]),
+    {
+      limits: { ...LIMITS, maxFileBytesByFormat: { pdf: 8 } },
+      check: (error) => {
+        assert.equal(error.code, 'upload-too-large');
+        assert.equal(error.details.maxBytes, 8);
+      },
+    },
+  );
+
+  const accepted = await parse(
+    t,
+    multipartBody([part({ filename: 'a.docx', contentType: DOCX, body: ZIP_BODY })]),
+    { limits: { ...LIMITS, maxFileBytes: 1, maxFileBytesByFormat: { docx: 1024 } } },
+  );
+  assert.equal(accepted.files[0].format, 'docx');
 });

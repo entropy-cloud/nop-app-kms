@@ -5,6 +5,7 @@
 import { buildCapabilities } from './capabilities.mjs';
 import { sendError, sendFile, sendJson, sendText } from './envelope.mjs';
 import { errorFor } from './errors.mjs';
+import { uploadContentTypes } from './formats.mjs';
 import { buildOpenApi } from './openapi.mjs';
 import { SERVICE_DESCRIPTION, SERVICE_NAME, VERSION } from './version.mjs';
 
@@ -134,25 +135,30 @@ export function buildRoutes({ config, health, jobs, now = Date.now, log = null }
     method: 'POST',
     path: '/v1/jobs',
     operationId: 'createJob',
-    summary: 'Upload a PDF and create a job',
+    summary: 'Upload a document and create a job',
     scope: 'jobs:write',
     tags: ['jobs'],
-    requestContentTypes: ['application/pdf', 'multipart/form-data'],
-    requestSchemas: {
-      'application/pdf': { type: 'string', format: 'binary' },
-      'multipart/form-data': {
-        type: 'object',
-        properties: {
-          file: { type: 'array', items: { type: 'string', format: 'binary' } },
+    // Every raw content type comes from the format registry; multipart is the
+    // second intake shape this route owns.
+    requestContentTypes: [...uploadContentTypes(), 'multipart/form-data'],
+    requestSchemas: Object.fromEntries([
+      ...uploadContentTypes().map((type) => [type, { type: 'string', format: 'binary' }]),
+      [
+        'multipart/form-data',
+        {
+          type: 'object',
+          properties: {
+            file: { type: 'array', items: { type: 'string', format: 'binary' } },
+          },
         },
-      },
-    },
+      ],
+    ]),
     query: ['until', 'profile', 'target', 'priority', 'filename', 'callbackUrl'],
     headers: ['X-Filename', 'X-Priority', 'Idempotency-Key', 'X-Callback-Url'],
     paramDocs: {
       until: 'Stop after this pipeline stage (S0..S6); defaults to the configured default.',
       profile: 'Named pipeline config profile; defaults to default.',
-      target: 'Workdir target id; defaults to the normalized PDF stem.',
+      target: 'Workdir target id; defaults to the normalized source stem.',
       priority: 'Scheduling priority 0-9, higher first; defaults to 0.',
       filename: 'Original filename; the X-Filename header takes precedence.',
       callbackUrl:
@@ -177,7 +183,7 @@ export function buildRoutes({ config, health, jobs, now = Date.now, log = null }
           },
         },
       },
-      400: jsonResponse('Invalid parameter or PDF'),
+      400: jsonResponse('Invalid parameter or document format'),
       409: jsonResponse('Job id conflict'),
       413: jsonResponse('Upload too large'),
       415: jsonResponse('Unsupported content type'),

@@ -10,6 +10,20 @@
   },
   "limits": {
     "maxUploadBytes": 268435456,
+    "maxUploadBytesByFormat": {
+      "pdf": 268435456,
+      "docx": 268435456,
+      "pptx": 268435456,
+      "xlsx": 268435456,
+      "doc": 268435456,
+      "xls": 268435456,
+      "ppt": 268435456,
+      "odt": 268435456,
+      "ods": 268435456,
+      "odp": 268435456,
+      "rtf": 268435456,
+      "md": 268435456
+    },
     "maxBatchFiles": 20,
     "maxBatchBytes": 536870912,
     "maxQueueDepth": 1000,
