@@ -14,8 +14,8 @@
 // materializeConversion and then pins the stage plan: S0 done (the outline comes
 // from the converted headings), S1 skipped (a non-PDF source needs no PDF page
 // classification; WI9 owns the fuller behavior), S2 done (converted without
-// MinerU). The effective `--until` for such a source is capped at S2 by the CLI
-// until WI8 makes S3 page-less.
+// MinerU). The effective `--until` for such a source is capped at S3 by the CLI
+// (S3 reads the converted markdown and ignores page anchors); S4/S5 wait for WI9.
 //
 // Resumability is state-driven: when state.yaml says S2-convert is done the
 // canonical artifacts are re-validated instead of reconverted; when it is not
@@ -75,8 +75,27 @@ export const SOURCE_STAGE_PLAN = Object.freeze({
   'S2-convert': Object.freeze({ status: 'done' }),
 });
 
-/** The stage a non-PDF run stops after until WI8 implements page-less S3. */
-export const SOURCE_UNTIL_CAP = 'S2-convert';
+/**
+ * The split family of every markdown-native source format: the single owner of
+ * "which split policy applies to this format". `pdf` and the refused `html` have
+ * no family.
+ */
+export const FORMAT_FAMILY = Object.freeze({
+  xlsx: 'spreadsheet',
+  xls: 'spreadsheet',
+  ods: 'spreadsheet',
+  pptx: 'presentation',
+  odp: 'presentation',
+  ppt: 'presentation',
+  docx: 'prose',
+  doc: 'prose',
+  odt: 'prose',
+  rtf: 'prose',
+  md: 'prose',
+});
+
+/** The stage a non-PDF run stops after: S3 is page-less, S4/S5 wait for WI9. */
+export const SOURCE_UNTIL_CAP = 'S3-split';
 
 /** The summary of a conversion that extracted nothing (the md identity). */
 export const ZERO_SUMMARY = Object.freeze({

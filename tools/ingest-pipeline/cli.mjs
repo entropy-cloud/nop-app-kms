@@ -21,7 +21,7 @@ import {
 } from './src/core/state.mjs';
 import { STAGE_TABLE } from './src/core/stages/index.mjs';
 import {
-  SourceAdapterError, prepareSource, resolveSourceFormat, sourceStem,
+  SOURCE_UNTIL_CAP, SourceAdapterError, prepareSource, resolveSourceFormat, sourceStem,
 } from './src/core/source-adapter.mjs';
 
 const TOOL = 'analyzed-pipeline';
@@ -67,7 +67,7 @@ Options:
   --target <t>           record this target id in state/records (default: source stem)
   --help                 this text
 
-Non-PDF sources are capped at S2 until WI8 (no MinerU call; S1 is skipped).
+Non-PDF sources are capped at S3 until WI9 (no MinerU call; S1 is skipped).
 
 Exit codes: 0 complete / until reached · 2 halt (agent arbitration) · 3 stage or source failed`);
 }
@@ -147,11 +147,12 @@ async function main() {
   if (args.until && !until) return die(`unknown --until stage ${args.until}`);
 
   // Source dispatch: a PDF is a no-op here (the S0-S2 path runs unchanged); every
-  // other format is converted first and pinned up to S2 until WI8 makes S3 page-less.
+  // other format is converted first and pinned up to S3 (page-less split). S4/S5
+  // stay beyond the cap until WI9.
   const source = await prepareSource(ctx);
-  if (!source.pdf && (!until || STAGES.indexOf(until) > STAGES.indexOf('S2-convert'))) {
-    until = 'S2-convert';
-    log('non-PDF source: capping at S2 until WI8');
+  if (!source.pdf && (!until || STAGES.indexOf(until) > STAGES.indexOf(SOURCE_UNTIL_CAP))) {
+    until = SOURCE_UNTIL_CAP;
+    log('non-PDF source: capping at S3 until WI9');
   }
 
   const implName = args.orchestrator ? String(args.orchestrator) : (config.orchestrator?.impl || 'langgraph');

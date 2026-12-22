@@ -4,12 +4,12 @@
 // MinerU sentinel: the sentinel writes a marker and exits 1, so a marker after
 // the run would prove that S2 had tried to call MinerU. The default runs use
 // committed corpus fixtures and JS libraries only (no nop-cli, Java or network);
-// the docx row is gated by OFFICE_REAL_STACK=1.
+// the docx/xlsx/pptx rows are gated by OFFICE_REAL_STACK=1.
 
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { chmod, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { chmod, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -18,6 +18,7 @@ import test from 'node:test';
 import { load as parseYaml } from 'js-yaml';
 
 import { buildPdf } from './helpers/build-pdf.mjs';
+import { nativeSplitArgs, parseChapterFrontmatter } from '../src/core/stages/s3-split.mjs';
 
 const PKG_ROOT = path.resolve(import.meta.dirname, '..');
 const CLI = path.join(PKG_ROOT, 'cli.mjs');
@@ -72,52 +73,90 @@ async function canonicalHashes(workdir) {
   return hashes;
 }
 
-function assertStagePlan(state, format) {
+function assertStagePlan(state, format, s3Status = 'pending') {
   assert.equal(state['source-format'], format);
   assert.equal(state.stages['S0-structure-source'].status, 'done');
   assert.equal(state.stages['S1-classify'].status, 'skipped');
   assert.equal(state.stages['S1-classify'].reason, 'non-PDF source: structure comes from converted headings');
   assert.equal(state.stages['S2-convert'].status, 'done');
-  assert.equal(state.stages['S3-split'].status, 'pending', 'the run stops at S2');
+  assert.equal(state.stages['S3-split'].status, s3Status, `S3 is ${s3Status}`);
+  if (s3Status === 'done') assert.equal(state.stages['S4-images'].status, 'pending', 'the run stops at S3');
 }
 
-test('a legacy .doc source converts offline, reaches S2 and never spawns MinerU', async (t) => {
+/** A config that keeps S3 mechanical: the namer must never be reached. */
+async function namingOffConfig(dir) {
+  const config = path.join(dir, 'config.yaml');
+  await writeFile(config, 'pipeline:\n  naming:\n    enabled: false\n');
+  return config;
+}
+
+/**
+ * Native S3 artifacts: chapters + index, no stripped copy, no naming table, and
+ * every sidecar page-less.
+ */
+async function assertNativeSplit(workdir) {
+  const splitDir = path.join(workdir, 'split');
+  const chaptersDir = path.join(splitDir, 'chapters');
+  assert.ok(existsSync(chaptersDir), 'split/chapters exists');
+  assert.ok(existsSync(path.join(splitDir, 'index.md')), 'split/index.md exists');
+  assert.equal(existsSync(path.join(splitDir, 'full-stripped.md')), false, 'native mode never writes full-stripped.md');
+  assert.equal(existsSync(path.join(workdir, 'chapter-names.yaml')), false, 'the namer wrote no naming table');
+  const files = (await readdir(chaptersDir)).filter((f) => f.endsWith('.md')).sort();
+  assert.ok(files.length > 0, 'at least one chapter');
+  const titles = [];
+  for (const file of files) {
+    const sidecar = parseYaml(await readFile(path.join(chaptersDir, file.replace(/\.md$/, '.yaml')), 'utf8'));
+    assert.equal(sidecar.source.pages, null, `${file}: sidecar pages are null`);
+    titles.push(sidecar.title);
+  }
+  return { files, titles };
+}
+
+test('a legacy .doc source converts offline, reaches S3 natively and never spawns MinerU', async (t) => {
   const dir = await makeRunDir(t);
   const output = path.join(dir, 'out');
   const sentinel = await mineruSentinel(dir);
+  const config = await namingOffConfig(dir);
 
   const result = await runCli(
-    ['--input', path.join(FIXTURES, 'doc', '47304.doc'), '--output', output, '--until', 'S2'],
+    ['--input', path.join(FIXTURES, 'doc', '47304.doc'), '--output', output, '--until', 'S3', '--config', config],
     { env: { MINERU_CLI: sentinel.cli } },
   );
 
   assert.equal(result.code, 0, `stdout:\n${result.stdout}\nstderr:\n${result.stderr}`);
   const workdir = path.join(output, '47304');
   const state = await readState(output, '47304');
-  assertStagePlan(state, 'doc');
+  assertStagePlan(state, 'doc', 'done');
   assert.ok(existsSync(path.join(workdir, 'outline.yaml')), 'outline.yaml exists');
   assert.ok((await readFile(path.join(workdir, 'conversion', 'full.md'), 'utf8')).trim().length > 0, 'full.md has text');
   assert.equal(existsSync(path.join(workdir, 'out.md')), false, 'out.md was moved into conversion/full.md');
   assert.equal(existsSync(path.join(workdir, 'classify.yaml')), false, 'no classify.yaml is fabricated');
-  assert.equal(existsSync(path.join(workdir, 'split')), false, 'S3 never ran');
+  const { files } = await assertNativeSplit(workdir);
+  assert.ok(files.length >= 1, 'a heading-less but non-empty source still splits into line chunks');
+  assert.doesNotMatch(result.stdout, /naming:/, 'naming is disabled, so the namer is never reached');
   assert.equal(existsSync(sentinel.marker), false, 'MinerU was never spawned');
 });
 
-test('a markdown source is identity text and an unqualified run is capped at S2', async (t) => {
+test('a markdown source is identity text and an unqualified run is capped at S3', async (t) => {
   const dir = await makeRunDir(t);
   const output = path.join(dir, 'out');
   const sentinel = await mineruSentinel(dir);
   const input = path.join(FIXTURES, 'md', 'custom-dsl.md');
+  const config = await namingOffConfig(dir);
 
-  const result = await runCli(['--input', input, '--output', output], { env: { MINERU_CLI: sentinel.cli } });
+  const result = await runCli(['--input', input, '--output', output, '--config', config], { env: { MINERU_CLI: sentinel.cli } });
 
   assert.equal(result.code, 0, `stdout:\n${result.stdout}\nstderr:\n${result.stderr}`);
-  assert.match(result.stdout, /non-PDF source: capping at S2 until WI8/);
+  assert.match(result.stdout, /non-PDF source: capping at S3 until WI9/);
   const workdir = path.join(output, 'custom-dsl');
   assert.deepEqual(await readFile(path.join(workdir, 'conversion', 'full.md')), await readFile(input), 'identity keeps the input bytes');
-  assertStagePlan(await readState(output, 'custom-dsl'), 'md');
+  assertStagePlan(await readState(output, 'custom-dsl'), 'md', 'done');
   assert.equal(existsSync(path.join(workdir, 'media')), false);
-  assert.equal(existsSync(path.join(workdir, 'split')), false);
+  const { files, titles } = await assertNativeSplit(workdir);
+  // prose cuts at the shallowest heading <= max-level: the fixture has one H1, so one chapter.
+  assert.deepEqual(files.length, 1);
+  assert.equal(titles[0], '自定义DSL模型开发指南');
+  assert.doesNotMatch(result.stdout, /naming:/);
   assert.equal(existsSync(sentinel.marker), false, 'MinerU was never spawned');
 });
 
@@ -209,4 +248,60 @@ test('a docx source converts through the real Office engine', {
   assert.ok(outline.entries.length > 0, 'the converted headings produced an outline');
   assert.ok(existsSync(path.join(workdir, 'conversion', 'full.md')));
   assert.equal(existsSync(sentinel.marker), false, 'MinerU was never spawned');
+});
+
+test('an xlsx source reaches S3 with one level-1 chapter per sheet', {
+  skip: process.env.OFFICE_REAL_STACK
+    ? (HAS_NOP_CLI ? false : `nop-cli not installed (${NOP_CLI})`)
+    : 'needs-nop-cli (OFFICE_REAL_STACK=1)',
+}, async (t) => {
+  const dir = await makeRunDir(t);
+  const output = path.join(dir, 'out');
+  const sentinel = await mineruSentinel(dir);
+  const config = await namingOffConfig(dir);
+
+  const result = await runCli(
+    ['--input', path.join(FIXTURES, 'xlsx', 'nop-file-orm.xlsx'), '--output', output, '--until', 'S3', '--config', config],
+    { env: { MINERU_CLI: sentinel.cli } },
+  );
+
+  assert.equal(result.code, 0, `stdout:\n${result.stdout}\nstderr:\n${result.stderr}`);
+  const workdir = path.join(output, 'nop-file-orm');
+  assertStagePlan(await readState(output, 'nop-file-orm'), 'xlsx', 'done');
+  const { titles } = await assertNativeSplit(workdir);
+  const outline = parseYaml(await readFile(path.join(workdir, 'outline.yaml'), 'utf8'));
+  assert.ok(outline.entries.length >= 2, 'the converted sheets produced an outline');
+  for (const entry of outline.entries) assert.ok(titles.includes(entry.title), `${entry.title} is its own level-1 chapter`);
+  assert.equal(existsSync(sentinel.marker), false, 'MinerU was never spawned');
+});
+
+test('a pptx source reaches S3 with one level-2 chapter per slide', {
+  skip: process.env.OFFICE_REAL_STACK
+    ? (HAS_NOP_CLI ? false : `nop-cli not installed (${NOP_CLI})`)
+    : 'needs-nop-cli (OFFICE_REAL_STACK=1)',
+}, async (t) => {
+  const dir = await makeRunDir(t);
+  const output = path.join(dir, 'out');
+  const sentinel = await mineruSentinel(dir);
+  const config = await namingOffConfig(dir);
+
+  const result = await runCli(
+    ['--input', path.join(FIXTURES, 'pptx', 'crop-to-0.pptx'), '--output', output, '--until', 'S3', '--config', config],
+    { env: { MINERU_CLI: sentinel.cli } },
+  );
+
+  assert.equal(result.code, 0, `stdout:\n${result.stdout}\nstderr:\n${result.stderr}`);
+  const workdir = path.join(output, 'crop-to-0');
+  assertStagePlan(await readState(output, 'crop-to-0'), 'pptx', 'done');
+  const { titles } = await assertNativeSplit(workdir);
+  const outline = parseYaml(await readFile(path.join(workdir, 'outline.yaml'), 'utf8'));
+  assert.ok(outline.entries.length >= 2, 'the converted slides produced an outline');
+  for (const entry of outline.entries) assert.ok(titles.includes(entry.title), `${entry.title} is its own level-2 chapter`);
+  assert.equal(existsSync(sentinel.marker), false, 'MinerU was never spawned');
+});
+
+test('native split policy per family', () => {
+  assert.deepEqual(nativeSplitArgs({ format: 'xlsx' }), ['--level', '1']);
+  assert.deepEqual(nativeSplitArgs({ format: 'pptx' }), ['--level', '2']);
+  assert.deepEqual(nativeSplitArgs({ format: 'docx', split: { 'max-level': 5 } }), ['--max-level', '5']);
 });

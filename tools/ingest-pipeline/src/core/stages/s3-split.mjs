@@ -13,6 +13,12 @@
 // doc-level adjudication writes <doc>/chapter-names.yaml, pass 2 re-splits consuming it
 // (ASCII slugs + the English-name column in index.md). Documents whose titles are all
 // ASCII keep a single pass and pay nothing.
+//
+// Two modes share this file. The PDF path is the original strip -> headingize flow.
+// A markdown-native source (state.yaml carries a non-PDF `source-format`) already has
+// reliable converter headings, so native mode treats them as authoritative: it never
+// strips them, never runs headingize and never reads outline.yaml. The mode is a state
+// check, never a file-extension or anchor heuristic; a PDF state always wins.
 
 import { readFile, writeFile, readdir, mkdir } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
@@ -23,6 +29,8 @@ import { createRequire } from 'node:module';
 import { writeYamlFile, readYamlFile } from '../../config.mjs';
 import * as chapterNames from '../../../lib/chapter-names.mjs';
 import { ensureChapterNames, readNames } from '../naming.mjs';
+import { readState } from '../state.mjs';
+import { FORMAT_FAMILY } from '../source-adapter.mjs';
 
 const require = createRequire(import.meta.url);
 const pexecFile = promisify(execFile);
@@ -31,6 +39,108 @@ const yaml = require('js-yaml');
 const FRONT_RE = /^---\r?\n([\s\S]*?)\r?\n---\r?\n/;
 const HEADING_RE = /^#{1,6} /;
 const ANCHOR_RE = /<a id="pdf-page-(\d+)">/;
+
+/** Closed vocabulary for native-mode contract failures (S3's own, not the adapter's). */
+export const SOURCE_SPLIT_ERROR_CODES = Object.freeze(['empty-source', 'source-format-invalid']);
+
+export class SourceSplitError extends Error {
+  constructor(code, message, detail) {
+    super(message);
+    this.name = 'SourceSplitError';
+    this.code = code;
+    if (detail !== undefined) this.detail = detail;
+  }
+}
+
+// One recorded policy per family. A numeric `level` is a fixed cut depth;
+// `max-level` means the configured pipeline.split.max-level (a target override wins).
+export const NATIVE_SPLIT_POLICY = Object.freeze({
+  spreadsheet: Object.freeze({ level: 1 }),
+  presentation: Object.freeze({ level: 2 }),
+  prose: Object.freeze({ 'max-level': true }),
+});
+
+/**
+ * Native split-chapters flags for one format.
+ *
+ * Native headings are the authority, so the global pipeline.split.level/levels
+ * (tuned for the PDF headingize path) are ignored for prose: only an explicit
+ * `pipeline.split.target-overrides.<target>` may set them. max-lines/max-bytes
+ * apply to every family.
+ */
+export function nativeSplitArgs({ format, split = {}, override = {} } = {}) {
+  const family = FORMAT_FAMILY[format];
+  if (!family) {
+    throw new SourceSplitError('source-format-invalid', `no native split family for source format: ${String(format)}`, format);
+  }
+  const policy = NATIVE_SPLIT_POLICY[family];
+  const args = [];
+  if (policy.level !== undefined) args.push('--level', String(policy.level));
+  if (policy['max-level']) {
+    const maxLevel = override['max-level'] ?? split['max-level'];
+    if (maxLevel !== undefined) args.push('--max-level', String(maxLevel));
+  }
+  if (family === 'prose') {
+    if (override.level !== undefined) args.push('--level', String(override.level));
+    else if (override.levels !== undefined) args.push('--levels', String(override.levels));
+  }
+  const maxLines = override['max-lines'] ?? split['max-lines'];
+  if (maxLines !== undefined) args.push('--max-lines', String(maxLines));
+  const maxBytes = override['max-bytes'] ?? split['max-bytes'];
+  if (maxBytes !== undefined) args.push('--max-bytes', String(maxBytes));
+  return args;
+}
+
+/**
+ * Pure split-chapters argv builder (without `node` and the tool path), shared by
+ * both modes. PDF keeps full-stripped.md + `--headingize` (+ `--outline` when the
+ * outline has entries); native reads conversion/full.md with neither and carries
+ * the family policy flags instead.
+ */
+export function splitArgsFor({
+  mode = 'pdf',
+  format = null,
+  outlineEntries = 0,
+  names = false,
+  split = {},
+  override = {},
+  input,
+  outDir,
+  outlinePath,
+  namesPath,
+} = {}) {
+  const args = ['--in', input, '--out', outDir];
+  if (mode === 'native') {
+    args.push(...nativeSplitArgs({ format, split, override }));
+    if (names) args.push('--names', namesPath);
+    return args;
+  }
+  args.push('--headingize');
+  if (outlineEntries > 0) args.push('--outline', outlinePath);
+  if (names) args.push('--names', namesPath);
+  // per-target split overrides (config.batch.yaml pipeline.split.target-overrides):
+  // docs whose outline depth grain differs from the global --level (CC-DP B-15 class:
+  // d1 sections + d2 program chapters uncut under a single-level semantic → mega-chunks)
+  const effective = { ...split, ...override };
+  if (effective.level) args.push('--level', String(effective.level));
+  if (effective.levels) args.push('--levels', String(effective.levels));
+  if (effective['max-level']) args.push('--max-level', String(effective['max-level']));
+  if (effective['max-lines']) args.push('--max-lines', String(effective['max-lines']));
+  if (effective['max-bytes']) args.push('--max-bytes', String(effective['max-bytes']));
+  return args;
+}
+
+// Native mode is a state check, never a heuristic. An absent source-format is the PDF
+// workdir shape and `pdf` is explicit; both take the existing path. A recognized
+// non-PDF format is native; anything else is a refusal, not a silent PDF fallback.
+function nativeModeOf(state) {
+  const format = state?.['source-format'];
+  if (format === undefined || format === null || format === 'pdf') return null;
+  if (!FORMAT_FAMILY[format]) {
+    throw new SourceSplitError('source-format-invalid', `unknown source-format in state.yaml: ${String(format)}`, 'source-format');
+  }
+  return format;
+}
 
 // B-11: MinerU heading lines used to be dropped wholesale; headingize re-inserts only
 // outline-matched titles, so unmatched in-page headings lost their text entirely
@@ -186,6 +296,9 @@ export function parseChapterFrontmatter(md) {
 }
 
 export async function run(ctx) {
+  const state = await readState(ctx.outDir);
+  const nativeFormat = nativeModeOf(state);
+  if (nativeFormat) return runMarkdownNative(ctx, nativeFormat);
   const src = path.join(ctx.outDir, 'conversion', 'full.md');
   const md = await readFile(src, 'utf8');
   let titles;
@@ -220,6 +333,35 @@ export async function run(ctx) {
   return {};
 }
 
+// Native markdown source: the converter headings are the authority, so this branch
+// returns before any stripping. It writes only split/chapters/ + split/index.md
+// (never split/full-stripped.md), and its sidecars always carry null pages - even
+// when the markdown still contains <a id="pdf-page-N"> anchors (md identity copies
+// the input bytes), because those anchors are not the source's page model.
+async function runMarkdownNative(ctx, format) {
+  const src = path.join(ctx.outDir, 'conversion', 'full.md');
+  const md = await readFile(src, 'utf8');
+  // split-chapters would emit one (preamble) chapter for an empty input; refuse the
+  // empty source before the subprocess so the failure names the real cause.
+  if (!md.trim()) {
+    throw new SourceSplitError('empty-source', `conversion/full.md is empty for ${ctx.target}`, 'full.md');
+  }
+  const splitDir = path.join(ctx.outDir, 'split');
+  await mkdir(splitDir, { recursive: true });
+  ctx.log(`native markdown source (${format}): headings are authoritative - no strip, no headingize`);
+  await execSplit(ctx, { mode: 'native', format });
+  // Naming keeps its two-pass contract; when naming is disabled the namer is never
+  // reached and no naming line is logged.
+  const namingCfg = ctx.config?.pipeline?.naming || {};
+  if (namingCfg.enabled !== false) {
+    const names = await ensureChapterNames(ctx, splitDir);
+    if (names?.entries?.length) await execSplit(ctx, { mode: 'native', format, names: true });
+  }
+  await writeChapterSidecars(ctx, { pages: false });
+  ctx.log('split done');
+  return {};
+}
+
 // Shared split invocation (S3 initial split + S4 re-split after md rewrites + the
 // naming second pass). Subprocess on purpose: the repo split-chapters flow keeps
 // byte-identical behavior. No-outline docs (105/473 in the corpus census) omit --outline
@@ -229,31 +371,34 @@ export async function execSplit(ctx, opts = {}) {
   const repoRoot = ctx.packageRoot;
   const tool = path.join(repoRoot, 'lib', 'split-chapters.mjs');
   const splitDir = path.join(ctx.outDir, 'split');
-  const outlinePath = path.join(ctx.outDir, 'outline.yaml');
+  const mode = opts.mode === 'native' ? 'native' : 'pdf';
   const splitCfg = ctx.config.pipeline?.split || {};
+  const splitOverride = splitCfg['target-overrides']?.[ctx.target] || {};
   let outlineEntries = 0;
-  try {
-    const o = await readYamlFile(outlinePath);
-    outlineEntries = o?.entries?.length ?? 0;
-  } catch { /* S2-only runs may lack S0 output */ }
+  // Native mode never reads outline.yaml: converter headings are the authority.
+  if (mode === 'pdf') {
+    try {
+      const o = await readYamlFile(path.join(ctx.outDir, 'outline.yaml'));
+      outlineEntries = o?.entries?.length ?? 0;
+    } catch { /* S2-only runs may lack S0 output */ }
+  }
   const args = [
     tool,
-    '--in', path.join(splitDir, 'full-stripped.md'),
-    '--out', splitDir,
-    '--headingize',
+    ...splitArgsFor({
+      mode,
+      format: opts.format ?? null,
+      outlineEntries,
+      names: !!opts.names,
+      split: splitCfg,
+      override: splitOverride,
+      input: mode === 'native'
+        ? path.join(ctx.outDir, 'conversion', 'full.md')
+        : path.join(splitDir, 'full-stripped.md'),
+      outDir: splitDir,
+      outlinePath: path.join(ctx.outDir, 'outline.yaml'),
+      namesPath: namesFilePath(ctx),
+    }),
   ];
-  if (outlineEntries > 0) args.push('--outline', outlinePath);
-  if (opts.names) args.push('--names', namesFilePath(ctx));
-  // per-target split overrides (config.batch.yaml pipeline.split.target-overrides):
-  // docs whose outline depth grain differs from the global --level (CC-DP B-15 class:
-  // d1 sections + d2 program chapters uncut under a single-level semantic → mega-chunks)
-  const splitOverride = splitCfg['target-overrides']?.[ctx.target] || {};
-  const effCfg = { ...splitCfg, ...splitOverride };
-  if (effCfg.level) args.push('--level', String(effCfg.level));
-  if (effCfg.levels) args.push('--levels', String(effCfg.levels));
-  if (effCfg['max-level']) args.push('--max-level', String(effCfg['max-level']));
-  if (effCfg['max-lines']) args.push('--max-lines', String(effCfg['max-lines']));
-  if (effCfg['max-bytes']) args.push('--max-bytes', String(effCfg['max-bytes']));
   await pexecFile('node', args, { cwd: repoRoot, maxBuffer: 32 * 1024 * 1024 });
 }
 
@@ -276,7 +421,9 @@ function namesFilePath(ctx) {
 // (summary/keywords/images) when a sidecar already exists (S4 re-split case), and
 // stamping the AI-adjudicated English name from <doc>/chapter-names.yaml
 // (docs/architecture/chapter-naming-design.md §4.2).
-export async function writeChapterSidecars(ctx) {
+// pages: false records source.pages as null for every chapter (native mode: page
+// anchors in the markdown are not a page model).
+export async function writeChapterSidecars(ctx, { pages: recordPages = true } = {}) {
   const chaptersDir = path.join(ctx.outDir, 'split', 'chapters');
   const files = (await readdir(chaptersDir)).filter((f) => f.endsWith('.md')).sort();
   const names = await readNames(ctx.outDir);
@@ -286,7 +433,7 @@ export async function writeChapterSidecars(ctx) {
     seq += 1;
     const mdText = await readFile(path.join(chaptersDir, f), 'utf8');
     const fm = parseChapterFrontmatter(mdText) || {};
-    const pages = String(fm.pages || '').split('-').map((n) => Number(n)).filter((n) => Number.isFinite(n));
+    const pageNums = String(fm.pages || '').split('-').map((n) => Number(n)).filter((n) => Number.isFinite(n));
     let prev = null;
     try {
       prev = await readYamlFile(path.join(chaptersDir, f.replace(/\.md$/, '.yaml')));
@@ -303,7 +450,7 @@ export async function writeChapterSidecars(ctx) {
       title,
       ...(named || (prev?.['name-en'] ? { 'name-en': prev['name-en'], slug: prev.slug } : {})),
       source: {
-        pages: pages.length === 2 ? pages : null,
+        pages: recordPages && pageNums.length === 2 ? pageNums : null,
         sha256: String(fm.sha256 || ''),
       },
       ...(prev ? {

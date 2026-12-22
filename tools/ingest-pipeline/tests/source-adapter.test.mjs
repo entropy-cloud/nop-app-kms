@@ -19,6 +19,7 @@ import { outlineFromMarkdown } from '../src/core/conversion-workdir.mjs';
 import {
   CANONICAL_SOURCE_FILES,
   DISPATCH,
+  FORMAT_FAMILY,
   IDENTITY_CONVERTER,
   SOURCE_ADAPTER_ERROR_CODES,
   SOURCE_FORMATS,
@@ -170,12 +171,32 @@ test('the source contract constants are the pinned dispatch and stage plan', () 
     'S1-classify': { status: 'skipped', reason: 'non-PDF source: structure comes from converted headings' },
     'S2-convert': { status: 'done' },
   });
-  assert.equal(SOURCE_UNTIL_CAP, 'S2-convert');
+  assert.equal(SOURCE_UNTIL_CAP, 'S3-split');
   assert.deepEqual(SOURCE_ADAPTER_ERROR_CODES, ['unsupported-format', 'output-invalid']);
   assert.deepEqual(IDENTITY_CONVERTER, { engine: 'identity', version: '1', argvTemplate: [] });
   assert.deepEqual(ZERO_SUMMARY, {
     sourceMedia: 0, engineMedia: 0, extracted: 0, referenced: 0, unreferenced: 0, totalRefs: 0,
   });
+});
+
+test('format family is the single split-policy owner for every markdown-native format', () => {
+  assert.deepEqual(FORMAT_FAMILY, {
+    xlsx: 'spreadsheet',
+    xls: 'spreadsheet',
+    ods: 'spreadsheet',
+    pptx: 'presentation',
+    odp: 'presentation',
+    ppt: 'presentation',
+    docx: 'prose',
+    doc: 'prose',
+    odt: 'prose',
+    rtf: 'prose',
+    md: 'prose',
+  });
+  const native = SOURCE_FORMATS.filter((format) => format !== 'pdf' && format !== 'html');
+  assert.deepEqual(Object.keys(FORMAT_FAMILY).sort(), [...native].sort(), 'every native source has exactly one family');
+  assert.equal(FORMAT_FAMILY.pdf, undefined, 'a PDF has no native family');
+  assert.equal(FORMAT_FAMILY.html, undefined, 'the refused html has no family');
 });
 
 // --- format resolution -----------------------------------------------------
