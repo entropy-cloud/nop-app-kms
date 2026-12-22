@@ -1,7 +1,7 @@
 # Office / multi-format validation corpus
 
 Pinned, reproducible sample documents for the multi-format document pipeline
-(roadmap `multi-format-document-pipeline`, M0-WI1). Nine formats, two pinned
+(roadmap `multi-format-document-pipeline`, M0-WI1). Twelve formats, two pinned
 downloads per format, and exactly one small committed fixture per format.
 
 `corpus.yaml` + `corpus.lock.json` together are the provenance manifest: the
@@ -22,11 +22,13 @@ fixtures/          one small fixture per format, committed, <= 256 KiB each
 ```
 
 Formats and families: `docx`, `xlsx`, `pptx` (`ooxml`); `doc`, `xls`, `ppt`
-(`legacy-binary`); `odt` (`odf`); `html`, `md` (`text`).
+(`legacy-binary`); `odt`, `ods`, `odp` (`odf`); `rtf` (`rtf`); `html`, `md`
+(`text`).
 
 Downloads are never committed. Fixtures are committed and each one requires a
-`NOTICE.md` entry; every source carries a mandatory license (all three upstream
-repositories are Apache-2.0).
+`NOTICE.md` entry; every source carries a mandatory license (the Apache POI,
+nop-entropy and Apache ODF Toolkit material is Apache-2.0; the officeParser
+material is MIT).
 
 ## Commands
 
@@ -92,6 +94,6 @@ Notes:
   sample, the second download exercises a different document shape, and
   `corpus.lock.json` makes a silently changed source visible as
   `hash-mismatch` instead of a drifting baseline.
-- Extending the corpus (for example ODS/ODP/RTF in WI5 or macro-enabled
-  samples in WI22) only means adding entries to `corpus.yaml` and re-running
-  `--fetch`/`--record-hash`; the script contract does not change.
+- Extending the corpus (for example macro-enabled samples in WI22) only means
+  adding entries to `corpus.yaml` and re-running `--fetch`/`--record-hash`; the
+  script contract does not change.

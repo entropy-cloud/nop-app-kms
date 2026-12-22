@@ -11,7 +11,7 @@ import test from 'node:test';
 
 import { dump } from 'js-yaml';
 
-import { classifyRow, outputStats, projectRow, runMatrix, successorFor, verifyMatrix } from './matrix.mjs';
+import { classifyRow, engineSummary, outputStats, projectRow, runMatrix, successorFor, verifyMatrix } from './matrix.mjs';
 
 const REVISION = 'test-rev';
 const BODY = Buffer.from('source bytes');
@@ -211,6 +211,9 @@ test('the successor table maps every unsupported family', () => {
   assert.equal(successorFor('xls', 'unsupported'), 'WI5 legacy and ODF conversion');
   assert.equal(successorFor('ppt', 'unsupported'), 'WI5 legacy and ODF conversion');
   assert.equal(successorFor('odt', 'unsupported'), 'WI5 legacy and ODF conversion');
+  assert.equal(successorFor('ods', 'unsupported'), 'WI5 legacy and ODF conversion');
+  assert.equal(successorFor('odp', 'unsupported'), 'WI5 legacy and ODF conversion');
+  assert.equal(successorFor('rtf', 'unsupported'), 'WI5 legacy and ODF conversion');
   assert.equal(successorFor('html', 'unsupported'), 'WI7 source adapter');
   assert.equal(successorFor('md', 'unsupported'), 'WI7 source adapter');
   assert.equal(successorFor('pptx', 'fails'), 'WI4 OOXML conversion');
@@ -353,4 +356,87 @@ test('an empty output, a Java exception text and a non-zero exit all fail', asyn
       assert.equal(row.lossNote, note, `${mode}: ${row.id}`);
     }
   }
+});
+
+// ---------------------------------------------------------------------------
+// Legacy dispatch (no Java)
+// ---------------------------------------------------------------------------
+
+/** A fake legacy converter that writes deterministic markdown and records calls. */
+function fakeLegacy(seen, { error } = {}) {
+  return async ({ inputPath, format, target, outDir }) => {
+    seen.push({ inputPath, format, target, outDir });
+    if (error) throw error;
+    const outputPath = join(outDir, 'out.md');
+    await writeFile(outputPath, '# Legacy title\n\nSome legacy text.\n');
+    return {
+      outputPath,
+      mediaDir: join(outDir, 'media'),
+      manifestPath: join(outDir, 'assets', 'manifest.yaml'),
+      assets: [],
+      summary: { sourceMedia: 0, engineMedia: 0, extracted: 0, referenced: 0, unreferenced: 0, totalRefs: 0 },
+      provenance: { engine: 'fake-legacy', engineVersion: '1.2.3', format, target, argvTemplate: [] },
+    };
+  };
+}
+
+test('legacy formats dispatch through convertLegacy and record the library as engine', async (t) => {
+  const root = await makeCorpus(t, { format: 'doc', sourcePath: 'sample.doc' });
+  const engine = await makeFakeEngine(t, 'ok');
+  const seen = [];
+  const legacyConvertFor = fakeLegacy(seen);
+
+  assert.equal((await runMatrix({ root, engine, timeoutMs: 5000, inventoryFor: inventoryFor(), legacyConvertFor })).code, 0);
+
+  const rows = (await readMatrix(root)).rows;
+  assert.equal(rows.length, 2);
+  for (const row of rows) {
+    assert.equal(row.format, 'doc');
+    assert.equal(row.target, 'md');
+    assert.equal(row.engine, 'fake-legacy');
+    assert.equal(row.engineVersion, '1.2.3');
+    assert.equal(row.argv, null);
+    assert.equal(row.exit, 0);
+    assert.equal(row.verdict, 'converts');
+    assert.equal(row.lossNote, null);
+    assert.equal(row.successor, null);
+    assert.equal(row.output.headings, 1);
+  }
+  assert.equal(seen.length, 2);
+  assert.ok(seen.every((call) => call.inputPath.startsWith(root) && call.outDir.startsWith(root)));
+
+  const markdown = await readFile(join(root, 'matrix.md'), 'utf8');
+  assert.match(markdown, /`fake-legacy` 1\.2\.3 \(doc\)/);
+  assert.match(markdown, /\| Engine \|/);
+
+  const verified = await verifyMatrix({ root, engine, timeoutMs: 5000, inventoryFor: inventoryFor(), legacyConvertFor });
+  assert.equal(verified.code, 0);
+});
+
+test('a legacy refusal records the closed error code as its loss note', async (t) => {
+  const root = await makeCorpus(t, { format: 'doc', sourcePath: 'sample.doc' });
+  const engine = await makeFakeEngine(t, 'ok');
+  const error = new Error('cannot parse');
+  error.code = 'parse-failed';
+
+  await runMatrix({ root, engine, timeoutMs: 5000, inventoryFor: inventoryFor(), legacyConvertFor: fakeLegacy([], { error }) });
+
+  for (const row of (await readMatrix(root)).rows) {
+    assert.equal(row.engine, 'word-extractor', 'the refusal still names the library');
+    assert.equal(row.verdict, 'fails');
+    assert.equal(row.lossNote, 'parse-failed');
+    assert.equal(row.exit, null);
+  }
+});
+
+test('engineSummary lists each engine with its version and formats', () => {
+  const summary = engineSummary([
+    { format: 'docx', engine: 'nop-cli', engineVersion: '2.0' },
+    { format: 'doc', engine: 'word-extractor', engineVersion: '1.0.4' },
+    { format: 'odt', engine: 'officeparser', engineVersion: '8.4.1' },
+    { format: 'xls', engine: 'nop-cli', engineVersion: '2.0' },
+  ]);
+  assert.equal(summary, '`nop-cli` 2.0 (docx, xls); `officeparser` 8.4.1 (odt); `word-extractor` 1.0.4 (doc)');
+  // The header never repeats the engine name inside its version.
+  assert.equal(engineSummary([{ format: 'docx', engine: 'nop-cli', engineVersion: 'nop-cli 2.0' }]), '`nop-cli` 2.0 (docx)');
 });

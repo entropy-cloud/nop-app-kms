@@ -20,6 +20,7 @@ import { fileURLToPath } from 'node:url';
 
 import { CorpusError, readLock, readManifest, sha256File } from './fetch.mjs';
 import { inventoryOoxml } from './ooxml-inventory.mjs';
+import { LEGACY_FORMATS, convertLegacy, legacyAdapterInfo } from '../../../src/core/legacy-convert.mjs';
 
 const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url));
 const MATRIX_JSON = 'matrix.json';
@@ -58,7 +59,7 @@ function downloadPath(root, entry) {
 export function successorFor(format, verdict) {
   if (verdict === 'converts') return null;
   if (format === 'docx' || format === 'xlsx' || format === 'pptx') return 'WI4 OOXML conversion';
-  if (format === 'doc' || format === 'xls' || format === 'ppt' || format === 'odt') return 'WI5 legacy and ODF conversion';
+  if (['doc', 'xls', 'ppt', 'odt', 'ods', 'odp', 'rtf'].includes(format)) return 'WI5 legacy and ODF conversion';
   if (format === 'html' || format === 'md') return 'WI7 source adapter';
   return null;
 }
@@ -358,13 +359,13 @@ async function convertOne({ root, entry, source, target, engineCommand, engine, 
   };
 }
 
-function unsupportedRow(entry, engine, engineVersion) {
+function unsupportedRow(entry) {
   return {
     format: entry.format,
     id: entry.id,
     target: null,
-    engine,
-    engineVersion,
+    engine: null,
+    engineVersion: null,
     argv: null,
     exit: null,
     outputBytes: 0,
@@ -374,6 +375,69 @@ function unsupportedRow(entry, engine, engineVersion) {
     lossNote: `no nop-cli converter for ${entry.format} (${entry.family})`,
     successor: successorFor(entry.format, 'unsupported'),
   };
+}
+
+/**
+ * Convert one legacy/ODF/RTF corpus entry through convertLegacy (in process, no
+ * JVM) and record either a converting row or a refusal row carrying the closed
+ * error code as its loss note. `legacyConvertFor` is injectable so the offline
+ * tests never need the real libraries' documents.
+ */
+async function convertLegacyRow({ root, entry, legacyConvertFor, log }) {
+  const target = 'md';
+  const outDir = join(root, MATRIX_OUT, entry.format, entry.id, target);
+  await rm(outDir, { recursive: true, force: true });
+  await mkdir(outDir, { recursive: true });
+  const input = downloadPath(root, entry);
+  const adapter = legacyAdapterInfo(entry.format);
+  const started = Date.now();
+  try {
+    const result = await legacyConvertFor({ inputPath: input, format: entry.format, target, outDir });
+    const durationMs = Date.now() - started;
+    log(`${entry.format}/${entry.id} ${target} converts ${durationMs}ms`);
+    const outputText = await readOutput(join(outDir, 'out.md'));
+    const stats = outputStats(target, outputText, { assets: result.summary?.extracted ?? 0 });
+    return {
+      durationMs,
+      row: {
+        format: entry.format,
+        id: entry.id,
+        target,
+        engine: result.provenance?.engine ?? adapter?.name ?? null,
+        engineVersion: result.provenance?.engineVersion ?? adapter?.version ?? null,
+        argv: null,
+        exit: 0,
+        outputBytes: await fileSize(join(outDir, 'out.md')),
+        source: null,
+        output: stats,
+        verdict: 'converts',
+        lossNote: null,
+        successor: null,
+      },
+    };
+  } catch (error) {
+    const durationMs = Date.now() - started;
+    const code = error?.code ?? 'unknown-error';
+    log(`${entry.format}/${entry.id} ${target} refuses ${code} ${durationMs}ms`);
+    return {
+      durationMs,
+      row: {
+        format: entry.format,
+        id: entry.id,
+        target,
+        engine: adapter?.name ?? null,
+        engineVersion: adapter?.version ?? null,
+        argv: null,
+        exit: null,
+        outputBytes: 0,
+        source: null,
+        output: null,
+        verdict: 'fails',
+        lossNote: code,
+        successor: successorFor(entry.format, 'fails'),
+      },
+    };
+  }
 }
 
 function compareRows(left, right) {
@@ -408,13 +472,20 @@ async function collectRows(options) {
   const engine = basename(engineCommand);
   const engineVersion = await readEngineVersion(engineCommand, { root, timeoutMs });
   const inventoryFor = options.inventoryFor ?? inventoryOoxml;
+  const legacyConvertFor = options.legacyConvertFor ?? convertLegacy;
   const log = options.log ?? (() => {});
   const rows = [];
   const raw = [];
   for (const entry of manifest.sources) {
     const bytes = await verifiedSource(root, entry, lock);
+    if (LEGACY_FORMATS.includes(entry.format)) {
+      const converted = await convertLegacyRow({ root, entry, legacyConvertFor, log });
+      raw.push(converted);
+      rows.push(converted.row);
+      continue;
+    }
     if (!TARGETS[entry.format]) {
-      rows.push(unsupportedRow(entry, engine, engineVersion));
+      rows.push(unsupportedRow(entry));
       continue;
     }
     const source = inventoryFor(bytes, entry.format);
@@ -467,12 +538,31 @@ function escapeCell(value) {
   return String(value ?? '').replace(/\|/g, '\\|');
 }
 
+/** One line per engine: its version and the formats it converted in this run. */
+export function engineSummary(rows) {
+  const groups = new Map();
+  for (const row of rows) {
+    if (!row.engine) continue;
+    const key = `${row.engine}\u0000${row.engineVersion ?? ''}`;
+    const group = groups.get(key) ?? { engine: row.engine, version: row.engineVersion, formats: new Set() };
+    group.formats.add(row.format);
+    groups.set(key, group);
+  }
+  return [...groups.values()]
+    .sort((left, right) => (left.engine < right.engine ? -1 : left.engine > right.engine ? 1 : 0))
+    .map((group) => {
+      const version = group.version?.startsWith(`${group.engine} `) ? group.version.slice(group.engine.length + 1) : group.version;
+      return `\`${group.engine}\` ${version ?? 'unknown'} (${[...group.formats].sort().join(', ')})`;
+    })
+    .join('; ');
+}
+
 export function renderMarkdown({ rows, engine, engineVersion, javaVersion }) {
   const formats = [...new Set(rows.map((row) => row.format))].sort();
   const lines = [
     '# Format support matrix',
     '',
-    `- Engine command: \`${engine}\` (${engineVersion})`,
+    `- Engines: ${engineSummary(rows)}`,
     ...(javaVersion ? [`- Java: \`${javaVersion}\``] : []),
     `- Documents: ${new Set(rows.map((row) => `${row.format}/${row.id}`)).size} across ${formats.length} formats, from \`corpus.yaml\` + \`corpus.lock.json\``,
     '- Regenerate: `node tools/ingest-pipeline/tests/corpus/office/matrix.mjs --run` (raw output stays in `matrix-out/`)',
@@ -494,8 +584,8 @@ export function renderMarkdown({ rows, engine, engineVersion, javaVersion }) {
     '',
     '## Rows',
     '',
-    '| Format | Document | Target | Verdict | Exit | Bytes | Source | Output | Loss note | Successor |',
-    '| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |',
+    '| Format | Document | Target | Engine | Verdict | Exit | Bytes | Source | Output | Loss note | Successor |',
+    '| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |',
   );
   for (const row of rows) {
     lines.push(
@@ -503,6 +593,7 @@ export function renderMarkdown({ rows, engine, engineVersion, javaVersion }) {
         row.format,
         row.id,
         row.target ?? '-',
+        `${row.engine ?? '-'}${row.engineVersion ? ` ${row.engineVersion}` : ''}`,
         row.verdict,
         row.exit ?? '-',
         row.outputBytes,

@@ -71,16 +71,16 @@ sources:
     license: Apache-2.0
     sourcePath: test-data/document/Bug60942b.doc
     maxBytes: 262144
-    fixture: true
-  - id: '52117'
+    fixture: false
+  - id: '47304'
     format: doc
     family: legacy-binary
-    url: https://raw.githubusercontent.com/apache/poi/ecfbf38970c73cc48e33dab65238af509dfbe74a/test-data/document/52117.doc
+    url: https://raw.githubusercontent.com/apache/poi/ecfbf38970c73cc48e33dab65238af509dfbe74a/test-data/document/47304.doc
     revision: ecfbf38970c73cc48e33dab65238af509dfbe74a
     license: Apache-2.0
-    sourcePath: test-data/document/52117.doc
-    maxBytes: 5242880
-    fixture: false
+    sourcePath: test-data/document/47304.doc
+    maxBytes: 262144
+    fixture: true
   # xls
   - id: '48325'
     format: xls
@@ -101,13 +101,13 @@ sources:
     maxBytes: 5242880
     fixture: false
   # ppt
-  - id: single-coloured-page
+  - id: text-shapes
     format: ppt
     family: legacy-binary
-    url: https://raw.githubusercontent.com/apache/poi/ecfbf38970c73cc48e33dab65238af509dfbe74a/test-data/slideshow/Single_Coloured_Page.ppt
+    url: https://raw.githubusercontent.com/apache/poi/ecfbf38970c73cc48e33dab65238af509dfbe74a/test-data/slideshow/text_shapes.ppt
     revision: ecfbf38970c73cc48e33dab65238af509dfbe74a
     license: Apache-2.0
-    sourcePath: test-data/slideshow/Single_Coloured_Page.ppt
+    sourcePath: test-data/slideshow/text_shapes.ppt
     maxBytes: 262144
     fixture: true
   - id: incorrect-slide-order
@@ -128,7 +128,7 @@ sources:
     license: Apache-2.0
     sourcePath: odfdom/src/main/resources/OdfTextDocument.odt
     maxBytes: 262144
-    fixture: true
+    fixture: false
   - id: character-styles
     format: odt
     family: odf
@@ -136,6 +136,63 @@ sources:
     revision: 9fb07960d9a841cdb7a440d9f02f3da315f800a6
     license: Apache-2.0
     sourcePath: docs/docs/presentations/character-styles.odt
+    maxBytes: 262144
+    fixture: true
+  # ods
+  - id: odf-spreadsheet-document
+    format: ods
+    family: odf
+    url: https://raw.githubusercontent.com/tdf/odftoolkit/9fb07960d9a841cdb7a440d9f02f3da315f800a6/odfdom/src/main/resources/OdfSpreadsheetDocument.ods
+    revision: 9fb07960d9a841cdb7a440d9f02f3da315f800a6
+    license: Apache-2.0
+    sourcePath: odfdom/src/main/resources/OdfSpreadsheetDocument.ods
+    maxBytes: 262144
+    fixture: false
+  - id: test-spreadsheet
+    format: ods
+    family: odf
+    url: https://raw.githubusercontent.com/harshankur/officeParser/cbd44f3a49f52d079f72277b5ee97caeba87a0d0/docs/test/files/test.ods
+    revision: cbd44f3a49f52d079f72277b5ee97caeba87a0d0
+    license: MIT
+    sourcePath: docs/test/files/test.ods
+    maxBytes: 262144
+    fixture: true
+  # odp
+  - id: odf-presentation-document
+    format: odp
+    family: odf
+    url: https://raw.githubusercontent.com/tdf/odftoolkit/9fb07960d9a841cdb7a440d9f02f3da315f800a6/odfdom/src/main/resources/OdfPresentationDocument.odp
+    revision: 9fb07960d9a841cdb7a440d9f02f3da315f800a6
+    license: Apache-2.0
+    sourcePath: odfdom/src/main/resources/OdfPresentationDocument.odp
+    maxBytes: 262144
+    fixture: false
+  - id: test-presentation
+    format: odp
+    family: odf
+    url: https://raw.githubusercontent.com/harshankur/officeParser/cbd44f3a49f52d079f72277b5ee97caeba87a0d0/docs/test/files/test.odp
+    revision: cbd44f3a49f52d079f72277b5ee97caeba87a0d0
+    license: MIT
+    sourcePath: docs/test/files/test.odp
+    maxBytes: 262144
+    fixture: true
+  # rtf
+  - id: tracked-changes
+    format: rtf
+    family: rtf
+    url: https://raw.githubusercontent.com/harshankur/officeParser/cbd44f3a49f52d079f72277b5ee97caeba87a0d0/docs/test/files/revisions/tracked-changes.rtf
+    revision: cbd44f3a49f52d079f72277b5ee97caeba87a0d0
+    license: MIT
+    sourcePath: docs/test/files/revisions/tracked-changes.rtf
+    maxBytes: 262144
+    fixture: true
+  - id: embedded
+    format: rtf
+    family: rtf
+    url: https://raw.githubusercontent.com/harshankur/officeParser/cbd44f3a49f52d079f72277b5ee97caeba87a0d0/docs/test/files/objects/embedded.rtf
+    revision: cbd44f3a49f52d079f72277b5ee97caeba87a0d0
+    license: MIT
+    sourcePath: docs/test/files/objects/embedded.rtf
     maxBytes: 5242880
     fixture: false
   # html

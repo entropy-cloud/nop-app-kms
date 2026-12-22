@@ -1,9 +1,9 @@
 {
   "lockVersion": 1,
   "sources": {
-    "doc/52117": {
-      "bytes": 7168,
-      "sha256": "39dc33af3d370cb9ad5f1742298c5d657e8ed65d4c2251e789a38172e51735ff"
+    "doc/47304": {
+      "bytes": 22016,
+      "sha256": "39170c5a103bb0961b269be04da00ae2ae961da6a26f1624f462ac915adaf13e"
     },
     "doc/bug60942b": {
       "bytes": 6144,
@@ -33,6 +33,14 @@
       "bytes": 40384,
       "sha256": "f839ea55abe5d01cbc13338ff0f88f41e302d76c56f1de570a933263bbf4f8b0"
     },
+    "odp/odf-presentation-document": {
+      "bytes": 7715,
+      "sha256": "1efb69139d406b7568864f4647fd80821507b370da5f395ad33d1624a59aed20"
+    },
+    "ods/odf-spreadsheet-document": {
+      "bytes": 5491,
+      "sha256": "693e9ab162c1d6ff88e02011d5e1898e85c1a9be79fff213a9db3f2822923c83"
+    },
     "odt/character-styles": {
       "bytes": 13370,
       "sha256": "e617eabb05960877117f1a5a59ced577eeeb220545e47b7f4febe7fc0febe88f"
@@ -45,9 +53,9 @@
       "bytes": 9728,
       "sha256": "c9fcede64db56c68d7a2c34667800ee96eae6e4f36a07290c4b47793c7a8bb40"
     },
-    "ppt/single-coloured-page": {
-      "bytes": 9728,
-      "sha256": "120fd65304563887738ae9cfa1f366389acf9bddb40fefab4693e4653b50f9d0"
+    "ppt/text-shapes": {
+      "bytes": 11264,
+      "sha256": "70c63540abc705da64764a9bcb5380bde9655264c2c3f047c3ee4b7dded3de3f"
     },
     "pptx/crop-to-0": {
       "bytes": 10314,
@@ -56,6 +64,14 @@
     "pptx/xlang-intro": {
       "bytes": 941106,
       "sha256": "30728b4a809d24a2913943b967fe105742a016f30c7aa21c0fdf8419a3113b25"
+    },
+    "rtf/embedded": {
+      "bytes": 11383,
+      "sha256": "097a84b49a7f9d52c2ae3c9fff0eb7680d778220a50524992eaf64979943a87a"
+    },
+    "rtf/tracked-changes": {
+      "bytes": 880,
+      "sha256": "2211e5e96446cceaa2f5541cd5bdc570225eecdefc51879751b7837ac8acd766"
     },
     "xls/12561-1": {
       "bytes": 32768,
@@ -72,12 +88,20 @@
     "xlsx/nop-file-orm": {
       "bytes": 20932,
       "sha256": "01139d62962021489a6a364bf4d57c8428376347d0d81a99ac2ebeac79cf1d80"
+    },
+    "ods/test-spreadsheet": {
+      "bytes": 195089,
+      "sha256": "ccbd4610293dd15bdb4d929fafbd1cb4e19c9938c1d2572964652936b7928c7f"
+    },
+    "odp/test-presentation": {
+      "bytes": 153562,
+      "sha256": "0f0b8f7fbfb27d97549245a8cdff6a83f8d38f0c7c191d03aa2ef016c5c3a10f"
     }
   },
   "fixtures": {
-    "doc/bug60942b": {
-      "bytes": 6144,
-      "sha256": "183379e7c855aeed2c496f1170e4e2bec16bfde9fddc49ae0fa14f765947430f"
+    "doc/47304": {
+      "bytes": 22016,
+      "sha256": "39170c5a103bb0961b269be04da00ae2ae961da6a26f1624f462ac915adaf13e"
     },
     "docx/requirements": {
       "bytes": 16325,
@@ -91,17 +115,21 @@
       "bytes": 7312,
       "sha256": "559c92324e17608e034a7f634c6917f8ab3b2c0c59e21bfc5e7b9c1247ab9b91"
     },
-    "odt/odf-text-document": {
-      "bytes": 9897,
-      "sha256": "9e2cf4332458d2d3670be9343e9d0ff1c9c98fcad785d34bec0e0e3c9fb6b4a5"
+    "odt/character-styles": {
+      "bytes": 13370,
+      "sha256": "e617eabb05960877117f1a5a59ced577eeeb220545e47b7f4febe7fc0febe88f"
     },
-    "ppt/single-coloured-page": {
-      "bytes": 9728,
-      "sha256": "120fd65304563887738ae9cfa1f366389acf9bddb40fefab4693e4653b50f9d0"
+    "ppt/text-shapes": {
+      "bytes": 11264,
+      "sha256": "70c63540abc705da64764a9bcb5380bde9655264c2c3f047c3ee4b7dded3de3f"
     },
     "pptx/crop-to-0": {
       "bytes": 10314,
       "sha256": "5d6aa3a226c6257592e3d97d4a4a4e4832c16411116d97e70676f38dc5a525c5"
+    },
+    "rtf/tracked-changes": {
+      "bytes": 880,
+      "sha256": "2211e5e96446cceaa2f5541cd5bdc570225eecdefc51879751b7837ac8acd766"
     },
     "xls/48325": {
       "bytes": 4096,
@@ -110,6 +138,14 @@
     "xlsx/nop-file-orm": {
       "bytes": 20932,
       "sha256": "01139d62962021489a6a364bf4d57c8428376347d0d81a99ac2ebeac79cf1d80"
+    },
+    "ods/test-spreadsheet": {
+      "bytes": 195089,
+      "sha256": "ccbd4610293dd15bdb4d929fafbd1cb4e19c9938c1d2572964652936b7928c7f"
+    },
+    "odp/test-presentation": {
+      "bytes": 153562,
+      "sha256": "0f0b8f7fbfb27d97549245a8cdff6a83f8d38f0c7c191d03aa2ef016c5c3a10f"
     }
   }
 }

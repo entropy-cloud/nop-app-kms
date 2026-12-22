@@ -10,25 +10,30 @@
 // OfficeEngineError unchanged. The markdown ref scan covers md only; an shtml
 // consumer reopens the target enum with its own scan.
 
-import { createHash, randomUUID } from 'node:crypto';
-import { lstat, mkdir, mkdtemp, readFile, rename, rmdir, rm, writeFile } from 'node:fs/promises';
+import { createHash } from 'node:crypto';
+import { lstat, mkdir, mkdtemp, readFile, rename, rmdir, rm } from 'node:fs/promises';
 import path from 'node:path';
-
-import { dump as dumpYaml } from 'js-yaml';
 
 import { OFFICE_ENGINE_DEFAULTS } from '../config.mjs';
 import { OfficeEngineError } from './office-engine.mjs';
 import {
-  OFFICE_CONVERT_ERROR_CODES,
-  OFFICE_MEDIA_EXTENSIONS,
+  CONVERT_TARGETS,
+  IMAGE_REF_GRAMMAR,
+  MANIFEST_VERSION,
+  MEDIA_EXTENSIONS,
   OFFICE_MEDIA_PREFIXES,
   OfficeConvertError,
-  extractOfficeAssets,
   isAllowedMediaName,
   mediaExtensionOf,
-} from './office-assets.mjs';
+  publishAtomically,
+  scanImageRefs,
+  stripCode,
+  writeManifest,
+} from './office-manifest.mjs';
+import { extractOfficeAssets } from './office-assets.mjs';
 
-export { OFFICE_CONVERT_ERROR_CODES, OfficeConvertError };
+export { OFFICE_CONVERT_ERROR_CODES, OfficeConvertError } from './office-manifest.mjs';
+export { stripCode };
 
 /** Relative output layout under outDir. */
 export const OFFICE_CONVERT_OUTPUT = Object.freeze({
@@ -37,15 +42,14 @@ export const OFFICE_CONVERT_OUTPUT = Object.freeze({
   manifest: 'assets/manifest.yaml',
 });
 
-export const ASSET_MANIFEST_VERSION = 1;
+export const ASSET_MANIFEST_VERSION = MANIFEST_VERSION;
 
 /** Targets convertOffice can scan today (the ref grammar is markdown-only). */
-export const OFFICE_CONVERT_TARGETS = Object.freeze(['md']);
+export const OFFICE_CONVERT_TARGETS = CONVERT_TARGETS.ooxml;
 
 /** The one markdown image form the scanner resolves: `![alt](media/<name>)` or `![alt](<media/<name>>)`. */
-export const MEDIA_REF_GRAMMAR = Object.freeze(/!\[[^\]]*\]\(<?media\/([^)>]+)>?\)/g);
+export const MEDIA_REF_GRAMMAR = IMAGE_REF_GRAMMAR;
 
-const HEX64 = /^[0-9a-f]{64}$/;
 const STAGING_PREFIX = '.office-convert-';
 
 const sha256 = (bytes) => createHash('sha256').update(bytes).digest('hex');
@@ -96,44 +100,6 @@ function resolveMaxInputBytes(engine, maxInputBytes) {
   return OFFICE_ENGINE_DEFAULTS['max-input-bytes'];
 }
 
-const unsupportedRef = () => new OfficeConvertError('manifest-invalid', 'markdown contains an image form the ref scanner cannot resolve', {
-  detail: 'unsupported-ref-syntax',
-});
-
-/**
- * Remove fenced blocks and inline code spans so refs inside code are not scanned.
- *
- * This is a heuristic, not a full CommonMark parser: escaped backticks are
- * treated as literal text, but indented code blocks are not stripped, so a ref
- * there is counted rather than hidden. That direction is deliberate - the scan
- * may over-count, it never silently drops an image.
- */
-export function stripCode(text) {
-  const kept = [];
-  let fence = null;
-  for (const line of text.split(/\r?\n/)) {
-    const marker = /^\s*(`{3,}|~{3,})/.exec(line);
-    if (fence) {
-      if (marker && marker[1][0] === fence.char && marker[1].length >= fence.length) fence = null;
-      continue;
-    }
-    if (marker) {
-      fence = { char: marker[1][0], length: marker[1].length };
-      continue;
-    }
-    kept.push(line);
-  }
-  // A backtick escaped by an odd backslash run is literal text, not a
-  // delimiter: mask it before pairing, restore it afterwards.
-  const MASK = '\u0000';
-  const masked = kept.join('\n').replace(/(\\+)(`+)/g, (match, slashes, ticks) => (
-    slashes.length % 2 === 1 ? `${slashes}${MASK}${ticks.slice(1)}` : match
-  ));
-  // A code span never crosses a blank line (CommonMark), so a stray backtick
-  // cannot swallow a real reference further down the document.
-  return masked.replace(/(`+)((?:[^\n]|\n(?!\s*\n))*?)\1/g, '').split(MASK).join('`');
-}
-
 /**
  * Scan the non-code body of a markdown document.
  * Returns { counts: Map<name, refs>, totalRefs }. Throws manifest-invalid
@@ -141,93 +107,21 @@ export function stripCode(text) {
  * grammar, so no image form is silently ignored.
  */
 export function scanMediaRefs(text) {
-  const body = stripCode(text);
-  const counts = new Map();
+  const { refs, unsupported } = scanImageRefs(text);
+  if (unsupported.length > 0) {
+    throw new OfficeConvertError('manifest-invalid', 'markdown contains an image form the ref scanner cannot resolve', {
+      detail: 'unsupported-ref-syntax',
+    });
+  }
   let totalRefs = 0;
-  const matchedAt = new Set();
-  for (const match of body.matchAll(MEDIA_REF_GRAMMAR)) {
-    matchedAt.add(match.index);
-    counts.set(match[1], (counts.get(match[1]) ?? 0) + 1);
-    totalRefs += 1;
-  }
-  for (let index = body.indexOf('!['); index !== -1; index = body.indexOf('![', index + 2)) {
-    if (!matchedAt.has(index)) throw unsupportedRef();
-  }
-  if (/<img\b/i.test(body)) throw unsupportedRef();
-  if (/^\s{0,3}\[[^\]]+\]:\s*<?media\//m.test(body)) throw unsupportedRef();
-  return { counts, totalRefs };
-}
-
-function buildManifest({ format, target, engineResult, sourceName, sourceSha256, assets, summary }) {
-  const provenance = engineResult.provenance ?? {};
-  return {
-    version: ASSET_MANIFEST_VERSION,
-    format,
-    target,
-    converter: {
-      engine: provenance.engine,
-      version: provenance.engineVersion,
-      argvTemplate: Array.isArray(provenance.argvTemplate) ? provenance.argvTemplate.slice() : [],
-    },
-    source: { name: sourceName, sha256: sourceSha256 },
-    assets: assets.map((asset) => ({
-      name: asset.name,
-      path: `media/${asset.name}`,
-      origin: asset.origin,
-      bytes: asset.bytes,
-      sha256: asset.sha256,
-      status: asset.refs > 0 ? 'referenced' : 'unreferenced',
-      refs: asset.refs,
-    })),
-    summary,
-  };
-}
-
-function assertManifestRepresentable(manifest) {
-  const fail = (why) => {
-    throw new OfficeConvertError('manifest-invalid', `asset set is not representable: ${why}`, { detail: 'asset-set' });
-  };
-  if (manifest.version !== ASSET_MANIFEST_VERSION) fail('version');
-  if (!OFFICE_MEDIA_PREFIXES[manifest.format]) fail('format');
-  if (!OFFICE_CONVERT_TARGETS.includes(manifest.target)) fail('target');
-  if (
-    path.basename(manifest.source.name) !== manifest.source.name
-    || manifest.source.name.includes('/')
-    || manifest.source.name.includes('\\')
-    || !HEX64.test(manifest.source.sha256)
-  ) fail('source');
-  if (!manifest.converter.engine || !manifest.converter.version || !Array.isArray(manifest.converter.argvTemplate)) fail('converter');
-  if (manifest.converter.argvTemplate.some((argument) => typeof argument !== 'string' || path.isAbsolute(argument))) fail('converter-argv');
-  const names = new Set();
-  const lowerNames = new Set();
-  for (const asset of manifest.assets) {
-    if (names.has(asset.name)) fail(`duplicate ${asset.name}`);
-    names.add(asset.name);
-    const lower = asset.name.toLowerCase();
-    if (lowerNames.has(lower)) fail(`case-duplicate ${asset.name}`);
-    lowerNames.add(lower);
-    if (!isAllowedMediaName(asset.name)) fail(`name ${asset.name}`);
-    if (asset.path !== `media/${asset.name}`) fail(`path ${asset.path}`);
-    if (!Number.isInteger(asset.bytes) || asset.bytes < 0) fail(`bytes ${asset.bytes}`);
-    if (!HEX64.test(asset.sha256)) fail(`sha256 ${asset.sha256}`);
-    if (!Number.isInteger(asset.refs) || asset.refs < 0) fail(`refs ${asset.refs}`);
-    if (asset.status !== (asset.refs > 0 ? 'referenced' : 'unreferenced')) fail(`status ${asset.status}`);
-  }
-  const sortedNames = manifest.assets.map((asset) => asset.name);
-  if (sortedNames.join('\n') !== [...sortedNames].sort().join('\n')) fail('sort order');
-  const { summary } = manifest;
-  if (summary.extracted !== manifest.assets.length) fail('extracted');
-  if (summary.referenced !== manifest.assets.filter((asset) => asset.refs > 0).length) fail('referenced');
-  if (summary.unreferenced !== summary.extracted - summary.referenced) fail('unreferenced');
-  if (summary.totalRefs !== manifest.assets.reduce((total, asset) => total + asset.refs, 0)) fail('totalRefs');
-  if (!Number.isInteger(summary.sourceMedia) || summary.sourceMedia < 0) fail('sourceMedia');
-  if (!Number.isInteger(summary.engineMedia) || summary.engineMedia < 0) fail('engineMedia');
+  for (const count of refs.values()) totalRefs += count;
+  return { counts: refs, totalRefs };
 }
 
 async function collectEngineMedia(engineResult) {
   const records = [];
   for (const asset of engineResult.assets ?? []) {
-    if (!OFFICE_MEDIA_EXTENSIONS.includes(mediaExtensionOf(asset.name)) || !isAllowedMediaName(asset.name)) {
+    if (!MEDIA_EXTENSIONS.includes(mediaExtensionOf(asset.name)) || !isAllowedMediaName(asset.name)) {
       throw new OfficeConvertError('manifest-invalid', `engine media ${asset.name} is not a representable image`, {
         detail: 'engine-media-extension',
       });
@@ -255,40 +149,11 @@ async function assertDestinationsAbsent(outDir) {
   }
 }
 
-async function publish(stageDir, outDir) {
-  const publishRoot = path.join(stageDir, 'publish');
-  const destinations = {
-    media: path.join(outDir, OFFICE_CONVERT_OUTPUT.mediaDir),
-    assets: path.join(outDir, 'assets'),
-    output: path.join(outDir, OFFICE_CONVERT_OUTPUT.output),
-  };
-  const sources = {
-    media: path.join(publishRoot, 'media'),
-    assets: path.join(publishRoot, 'assets'),
-    output: path.join(publishRoot, OFFICE_CONVERT_OUTPUT.output),
-  };
-  await assertDestinationsAbsent(outDir);
-  const moved = [];
-  try {
-    for (const key of ['media', 'assets', 'output']) {
-      await rename(sources[key], destinations[key]);
-      moved.push(destinations[key]);
-    }
-  } catch (error) {
-    for (const destination of moved.reverse()) {
-      await rm(destination, { recursive: true, force: true }).catch(() => {});
-    }
-    if (error instanceof OfficeConvertError || error instanceof OfficeEngineError) throw error;
-    throw new OfficeConvertError('output-invalid', 'conversion output could not be published', { detail: 'publish' });
-  }
-}
-
 async function convertInStaging({ engine, inputPath, format, target, outDir, stageDir, signal, validateOutput }) {
   const sourceMediaDir = path.join(stageDir, 'source-media');
   const engineOutDir = path.join(stageDir, 'engine-out');
   const publishRoot = path.join(stageDir, 'publish');
   const publishMedia = path.join(publishRoot, 'media');
-  const publishAssets = path.join(publishRoot, 'assets');
 
   let sourceBytes;
   try {
@@ -345,20 +210,23 @@ async function convertInStaging({ engine, inputPath, format, target, outDir, sta
     unreferenced: assets.filter((asset) => asset.refs === 0).length,
     totalRefs,
   };
-  const manifest = buildManifest({
+  const provenance = engineResult.provenance ?? {};
+  const manifestPath = await writeManifest({
+    outDir: publishRoot,
     format,
     target,
-    engineResult,
-    sourceName: path.basename(inputPath),
-    sourceSha256,
+    converter: {
+      engine: provenance.engine,
+      version: provenance.engineVersion,
+      argvTemplate: provenance.argvTemplate,
+    },
+    source: { name: path.basename(inputPath), sha256: sourceSha256 },
     assets,
     summary,
   });
-  assertManifestRepresentable(manifest);
-  const manifestBytes = Buffer.from(dumpYaml(manifest, { lineWidth: -1, noRefs: true }));
+  const manifestBytes = await readFile(manifestPath);
 
   await mkdir(publishMedia, { recursive: true });
-  await mkdir(publishAssets, { recursive: true });
   for (const asset of assets) {
     try {
       await rename(asset.file, path.join(publishMedia, asset.name));
@@ -371,16 +239,15 @@ async function convertInStaging({ engine, inputPath, format, target, outDir, sta
   } catch {
     throw new OfficeConvertError('output-invalid', 'converted markdown could not be staged for publishing', { detail: 'staging-move' });
   }
-  const manifestPath = path.join(publishAssets, 'manifest.yaml');
-  const manifestTemp = `${manifestPath}.tmp`;
-  try {
-    await writeFile(manifestTemp, manifestBytes);
-    await rename(manifestTemp, manifestPath);
-  } catch {
-    throw new OfficeConvertError('output-invalid', 'asset manifest could not be written', { detail: 'manifest-write' });
-  }
-
-  await publish(stageDir, outDir);
+  await publishAtomically({
+    stagingDir: publishRoot,
+    outDir,
+    entries: [
+      { stagingName: OFFICE_CONVERT_OUTPUT.mediaDir, finalName: OFFICE_CONVERT_OUTPUT.mediaDir, kind: 'dir' },
+      { stagingName: 'assets', finalName: 'assets', kind: 'dir' },
+      { stagingName: OFFICE_CONVERT_OUTPUT.output, finalName: OFFICE_CONVERT_OUTPUT.output, kind: 'file' },
+    ],
+  });
   return { assets, summary, manifestBytes, engineResult, sourceSha256 };
 }
 

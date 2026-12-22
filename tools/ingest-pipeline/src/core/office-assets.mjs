@@ -6,69 +6,37 @@
 // hostile package can escape that directory: names are checked before any write,
 // case-insensitive duplicates are refused (they would overwrite each other on
 // macOS while the manifest listed two assets), and every write is atomic.
+//
+// The manifest schema, media-name rules and error vocabulary live in
+// office-manifest.mjs; this module imports them one way and re-exports the names
+// its callers and tests already use.
 
 import { createHash, randomUUID } from 'node:crypto';
 import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
+import {
+  MEDIA_EXTENSIONS,
+  OFFICE_CONVERT_ERROR_CODES,
+  OFFICE_MEDIA_PREFIXES,
+  OfficeConvertError,
+  isAllowedMediaName,
+  mediaExtensionOf,
+} from './office-manifest.mjs';
 import { ZipError, openZip } from './zip-reader.mjs';
 
-/** Source media part per OOXML format. */
-export const OFFICE_MEDIA_PREFIXES = Object.freeze({
-  docx: 'word/media/',
-  pptx: 'ppt/media/',
-  xlsx: 'xl/media/',
-});
+export {
+  OFFICE_CONVERT_ERROR_CODES,
+  OFFICE_MEDIA_PREFIXES,
+  OfficeConvertError,
+  isAllowedMediaName,
+  mediaExtensionOf,
+};
 
-/** Media extensions the manifest can represent. */
-export const OFFICE_MEDIA_EXTENSIONS = Object.freeze([
-  '.png', '.jpg', '.jpeg', '.gif', '.bmp', '.svg', '.webp', '.emf', '.wmf', '.tif', '.tiff',
-]);
-
-/** Closed conversion error vocabulary (the engine's OfficeEngineError stays separate). */
-export const OFFICE_CONVERT_ERROR_CODES = Object.freeze([
-  'archive-invalid',
-  'asset-unsafe',
-  'asset-too-large',
-  'asset-conflict',
-  'asset-missing',
-  'manifest-invalid',
-  'output-invalid',
-]);
-
-export class OfficeConvertError extends Error {
-  constructor(code, message, extra = {}) {
-    super(message);
-    this.name = 'OfficeConvertError';
-    this.code = code;
-    if (extra.detail !== undefined) this.detail = extra.detail;
-  }
-}
+/** Backwards-compatible alias for the shared MEDIA_EXTENSIONS list. */
+export const OFFICE_MEDIA_EXTENSIONS = MEDIA_EXTENSIONS;
 
 const sha256 = (bytes) => createHash('sha256').update(bytes).digest('hex');
-
-function isSingleSegment(name) {
-  return typeof name === 'string'
-    && name !== ''
-    && name !== '.'
-    && name !== '..'
-    && !name.includes('\0')
-    && !name.includes('/')
-    && !name.includes('\\')
-    && path.basename(name) === name;
-}
-
-export function mediaExtensionOf(name) {
-  return path.extname(name).toLowerCase();
-}
-
-export function isAllowedMediaName(name) {
-  return isSingleSegment(name) && OFFICE_MEDIA_EXTENSIONS.includes(mediaExtensionOf(name));
-}
-
-function assetUnsafe(detail) {
-  return new OfficeConvertError('asset-unsafe', 'source media entry is not safe to extract', { detail });
-}
 
 /** Map the ZIP reader's refusal codes onto the conversion vocabulary. */
 export function mapZipError(error) {
@@ -85,6 +53,10 @@ export function mapZipError(error) {
   return new OfficeConvertError('archive-invalid', error.message, { detail: error.detail ?? 'zip-invalid' });
 }
 
+function assetUnsafe(detail) {
+  return new OfficeConvertError('asset-unsafe', 'source media entry is not safe to extract', { detail });
+}
+
 async function writeStaged(destination, bytes) {
   const temp = path.join(path.dirname(destination), `.${path.basename(destination)}.${randomUUID()}.tmp`);
   try {
@@ -95,6 +67,15 @@ async function writeStaged(destination, bytes) {
     throw new OfficeConvertError('output-invalid', 'source media could not be staged', { detail: 'staging-write' });
   }
 }
+
+const isSingleSegment = (name) => typeof name === 'string'
+  && name !== ''
+  && name !== '.'
+  && name !== '..'
+  && !name.includes('\0')
+  && !name.includes('/')
+  && !name.includes('\\')
+  && path.basename(name) === name;
 
 /**
  * Extract one OOXML package's media part into `stagingDir`.
@@ -140,7 +121,7 @@ export async function extractOfficeAssets({ sourcePath, format, stagingDir } = {
   for (const origin of mediaNames) {
     const name = origin.slice(prefix.length);
     if (!isSingleSegment(name)) throw assetUnsafe('entry-name');
-    if (!OFFICE_MEDIA_EXTENSIONS.includes(mediaExtensionOf(name))) throw assetUnsafe('media-extension');
+    if (!MEDIA_EXTENSIONS.includes(mediaExtensionOf(name))) throw assetUnsafe('media-extension');
     const lower = name.toLowerCase();
     if (seenLower.has(lower)) throw assetUnsafe('case-duplicate');
     seenLower.add(lower);
