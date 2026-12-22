@@ -111,6 +111,59 @@ Intake is at-least-once: a crash can leave a partial group, which is never repor
 complete and is refused on replay (`409 incomplete-batch`). Multi-file uploads without
 an `Idempotency-Key` are not deduplicated.
 
+## Events, callbacks and the dead-letter view
+
+`GET /v1/jobs/<id>/events` serves the per-job event trail (`events.jsonl`).
+`since` is signed: `-1` (the default) includes the first event, and only events
+with a greater `seq` are returned. Without `follow` the response is NDJSON;
+`?follow=1` is an SSE stream that replays, tails the file, sends heartbeats and
+ends after a terminal event, at `events.maxFollowMs`, or when the client
+disconnects.
+
+A job can opt into a signed webhook with `?callbackUrl=<url>` (or the
+`X-Callback-Url` header). Callbacks must be enabled in the config and the host
+must be allow-listed; each delivery is an HMAC-signed POST carrying the terminal
+event and the job resource, retried from the durable record with exponential
+backoff. The public job resource shows only the callback summary
+(`{status, attempts, deliveredAt}` or `null`).
+
+`GET /v1/deadletter` projects terminal failed/cancelled jobs with their error
+reason and whether they can still be retried. It is derived from the job records,
+not a second status store.
+
+```bash
+# snapshot or follow one job's event trail
+node tools/pdf-pipeline/client.mjs events <jobId>
+node tools/pdf-pipeline/client.mjs events <jobId> --since 0 --follow
+
+# upload with a callback, then inspect the dead-letter view
+node tools/pdf-pipeline/client.mjs upload manual.pdf --callback-url http://127.0.0.1:9000/hook
+node tools/pdf-pipeline/client.mjs deadletter --limit 20
+node tools/pdf-pipeline/client.mjs deadletter --json
+```
+
+Callbacks stay off by default. To enable them, allow-list the receiver host and
+export the secret (it is never written to config, records or logs):
+
+```json
+{
+  "callbacks": {
+    "enabled": true,
+    "allowedHosts": ["127.0.0.1:9000"],
+    "maxDeliveries": 5
+  }
+}
+```
+
+```bash
+export PDF_PIPELINE_CALLBACK_SECRET='<long random value>'
+```
+
+The receiver verifies `sha256=HMAC-SHA256(secret, X-Pipeline-Timestamp + "." + rawBody)`
+against `X-Pipeline-Signature`, checks the timestamp for freshness, and
+deduplicates by `X-Pipeline-Delivery` (delivery is at-least-once). Redirects are
+never followed, and at most 4 KiB of the response body is read.
+
 ## Download flow
 
 1. Upload a PDF (`POST /v1/jobs`) and keep the returned job id.

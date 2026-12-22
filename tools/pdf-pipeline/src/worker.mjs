@@ -126,11 +126,12 @@ export function createWorker({
       argv.push('--resume');
     }
 
-    // The ingest child never needs the service token; every other operator
-    // variable is inherited unchanged.
+    // The ingest child never needs the service token or the callback signing
+    // secret; every other operator variable is inherited unchanged.
     const childEnv = { ...process.env };
     delete childEnv.PDF_PIPELINE_TOKEN;
     delete childEnv.PDF_PIPELINE_TOKEN_PREVIOUS;
+    delete childEnv[config.callbacks?.secretEnv ?? 'PDF_PIPELINE_CALLBACK_SECRET'];
 
     let child = null;
     let spawnError = null;

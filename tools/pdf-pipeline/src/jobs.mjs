@@ -19,12 +19,22 @@ import { untilOptions } from './config.mjs';
 import { JOB_STATES } from './contract.mjs';
 import { HttpError, errorFor } from './errors.mjs';
 import {
+  SSE_END_FRAME,
+  SSE_HEARTBEAT_FRAME,
+  SSE_TIMEOUT_FRAME,
+  formatNdjson,
+  formatSse,
+  isTerminalEvent,
+  readEvents,
+} from './events.mjs';
+import {
   InvalidBatchIdError,
   InvalidJobIdError,
   TARGET_RE,
   TERMINAL_STATUSES,
   assertBatchId,
   assertJobId,
+  callbackSummary,
   contentKey,
   createJobRecord,
   idempotencyKeyHash,
@@ -90,6 +100,21 @@ function parseStrictInteger(raw, { field, min, max }) {
   }
   const value = Number(raw);
   if (!Number.isInteger(value) || value < min || value > max) {
+    throw errorFor('invalid-parameter', `${field} must be an integer in ${min}..${max}`, { field });
+  }
+  return value;
+}
+
+// `since` is the one signed query parameter: -1 (the default) includes the
+// store's first event (seq 0), so it cannot use the unsigned parser.
+const SIGNED_INTEGER_RE = /^-?\d+$/;
+
+function parseSignedInteger(raw, { field, min, max }) {
+  if (typeof raw !== 'string' || !SIGNED_INTEGER_RE.test(raw)) {
+    throw errorFor('invalid-parameter', `${field} must be an integer in ${min}..${max}`, { field });
+  }
+  const value = Number(raw);
+  if (!Number.isSafeInteger(value) || value < min || value > max) {
     throw errorFor('invalid-parameter', `${field} must be an integer in ${min}..${max}`, { field });
   }
   return value;
@@ -205,6 +230,9 @@ export function toJobResource(record) {
     // never has to distinguish a missing field from a single upload.
     batchId: record.batchId ?? null,
     batchSize: record.batchSize ?? null,
+    // The callback summary is always present (null without a callback); the
+    // URL, delivery id, last error and next attempt stay in the store.
+    callback: callbackSummary(record.callback),
     links,
   };
 }
@@ -220,6 +248,7 @@ export function createJobsService({
   metrics = null,
   rateLimiter = null,
   diskGuard = null,
+  callbacks = null,
 }) {
   const clock = typeof now === 'function' ? now : () => now;
 
@@ -372,8 +401,91 @@ export function createJobsService({
     throw errorFor('invalid-parameter', 'target must be a safe path segment', { field: 'target' });
   }
 
+  // --- callback intake -----------------------------------------------------
+
+  const CALLBACK_URL_MAX_CHARS = 2048;
+
+  function splitHostPort(entry) {
+    const text = String(entry).toLowerCase();
+    if (text.startsWith('[')) {
+      const close = text.indexOf(']');
+      if (close < 0) return null;
+      const host = text.slice(0, close + 1);
+      const rest = text.slice(close + 1);
+      if (rest === '') return { host, port: null };
+      if (/^:\d{1,5}$/.test(rest)) return { host, port: Number(rest.slice(1)) };
+      return null;
+    }
+    const colon = text.indexOf(':');
+    if (colon < 0) return { host: text, port: null };
+    const portText = text.slice(colon + 1);
+    if (!/^\d{1,5}$/.test(portText)) return null;
+    return { host: text.slice(0, colon), port: Number(portText) };
+  }
+
+  function callbackUrlHost(url) {
+    const host = url.hostname.toLowerCase().replace(/\.$/, '');
+    const defaultPort = url.protocol === 'https:' ? 443 : 80;
+    const port = url.port === '' ? defaultPort : Number(url.port);
+    return { host, port, defaultPort };
+  }
+
+  // Entry with no port matches the scheme's default port only; entry with a
+  // port must match exactly. Trailing dots are normalized away on both sides.
+  function callbackHostAllowed(url, allowedHosts) {
+    const { host, port, defaultPort } = callbackUrlHost(url);
+    for (const entry of allowedHosts) {
+      const parsed = splitHostPort(entry);
+      if (parsed === null) continue;
+      const entryHost = parsed.host.replace(/\.$/, '');
+      if (entryHost !== host) continue;
+      if (parsed.port === null ? port === defaultPort : parsed.port === port) return true;
+    }
+    return false;
+  }
+
+  function resolveCallbackUrl({ req, params, config }) {
+    const raw = firstValue(params?.callbackUrl) ?? headerValue(req, 'x-callback-url');
+    if (raw === undefined) return null;
+    if (!config.callbacks.enabled) {
+      throw errorFor('invalid-parameter', 'Callback URLs are not enabled', { field: 'callbackUrl' });
+    }
+    const value = String(raw);
+    let url = null;
+    try {
+      url = new URL(value);
+    } catch {
+      url = null;
+    }
+    const authority = value.includes('//')
+      ? value.slice(value.indexOf('//') + 2).split(/[/?#]/)[0]
+      : '';
+    const valid =
+      url !== null &&
+      (url.protocol === 'http:' || url.protocol === 'https:') &&
+      url.username === '' &&
+      url.password === '' &&
+      url.hostname !== '' &&
+      value.length <= CALLBACK_URL_MAX_CHARS &&
+      !/[^\x00-\x7F]/.test(authority);
+    if (!valid) {
+      throw errorFor(
+        'invalid-parameter',
+        'callbackUrl must be an http(s) URL without userinfo (<= 2048 chars)',
+        { field: 'callbackUrl' },
+      );
+    }
+    if (!callbackHostAllowed(url, config.callbacks.allowedHosts)) {
+      throw errorFor('invalid-parameter', 'callbackUrl host is not allowed', {
+        field: 'callbackUrl',
+        allowedHosts: [...config.callbacks.allowedHosts],
+      });
+    }
+    return value;
+  }
+
   // One validated file -> one ordinary job (the unchanged single contract).
-  async function createSingleJob({ file, until, priority, profile, keyHash, target }) {
+  async function createSingleJob({ file, until, priority, profile, keyHash, target, callbackUrl = null }) {
     const key = contentKey({ sha256: file.sha256, until, profile, target });
     const at = clock();
     const outcome = await store.findOrCreate({
@@ -390,6 +502,7 @@ export function createJobsService({
           idempotencyKeyHash: keyHash,
           retentionMs: config.limits.retentionMs,
           maxAttempts: config.limits.maxAttempts,
+          callbackUrl,
         }),
     });
     if (outcome.replayed) await unlink(file.path).catch(() => {});
@@ -401,7 +514,7 @@ export function createJobsService({
 
   // Several files -> one grouped create: one batch identity, one clock read,
   // shared options, one atomic store call.
-  async function createBatchFromFiles({ files, until, priority, profile, keyHash }) {
+  async function createBatchFromFiles({ files, until, priority, profile, keyHash, callbackUrl = null }) {
     const at = clock();
     const batchId = newBatchId(() => at);
     const batchSize = files.length;
@@ -421,6 +534,7 @@ export function createJobsService({
         maxAttempts: config.limits.maxAttempts,
         batchId,
         batchSize,
+        callbackUrl,
       }),
     );
 
@@ -458,7 +572,7 @@ export function createJobsService({
     };
   }
 
-  async function createMultipartUpload({ req, params, until, priority, profile, keyHash, boundary }) {
+  async function createMultipartUpload({ req, params, until, priority, profile, keyHash, callbackUrl, boundary }) {
     const rawTarget = firstValue(params.target);
     const rawFilename = headerValue(req, 'x-filename') ?? firstValue(params.filename);
     assertEarlyQueueCapacity(keyHash);
@@ -481,6 +595,7 @@ export function createJobsService({
           profile,
           keyHash,
           target: resolveTarget(rawTarget, filename),
+          callbackUrl,
         });
       }
       // A batch is one submission intent: each child derives its own target
@@ -496,7 +611,7 @@ export function createJobsService({
           field: 'filename',
         });
       }
-      return await createBatchFromFiles({ files: parsed.files, until, priority, profile, keyHash });
+      return await createBatchFromFiles({ files: parsed.files, until, priority, profile, keyHash, callbackUrl });
     } catch (error) {
       for (const stagedPath of staged) await unlink(stagedPath).catch(() => {});
       throw translate(error);
@@ -567,13 +682,16 @@ export function createJobsService({
       });
     }
 
+    // Header/query validation is complete before any body byte is read.
+    const callbackUrl = resolveCallbackUrl({ req, params, config });
+
     const mediaType = String(headerValue(req, 'content-type') ?? '')
       .split(';')[0]
       .trim()
       .toLowerCase();
     if (mediaType === 'multipart/form-data') {
       const boundary = multipartBoundary(headerValue(req, 'content-type'));
-      return createMultipartUpload({ req, params, until, priority, profile, keyHash, boundary });
+      return createMultipartUpload({ req, params, until, priority, profile, keyHash, callbackUrl, boundary });
     }
 
     const filename = sanitizeFilename(
@@ -598,6 +716,7 @@ export function createJobsService({
         profile,
         keyHash,
         target,
+        callbackUrl,
       });
     } catch (error) {
       await unlink(received.path).catch(() => {});
@@ -626,6 +745,31 @@ export function createJobsService({
       const page = await store.list({ status, limit, cursor: firstValue(params.cursor) });
       return {
         items: page.items.map(toJobResource),
+        nextCursor: page.nextCursor,
+        total: page.total,
+      };
+    } catch (error) {
+      throw translate(error);
+    }
+  }
+
+  // Dead-letter view: a projection over terminal failed/cancelled records, no
+  // second status store. `retryable` uses the job attempt cap, not the
+  // callback delivery cap.
+  async function getDeadLetter({ query }) {
+    try {
+      const rawLimit = firstValue(query?.limit);
+      const limit =
+        rawLimit === undefined
+          ? DEFAULT_LIMIT
+          : parseStrictInteger(rawLimit, { field: 'limit', min: 1, max: MAX_LIMIT });
+      const page = await store.deadLetterPage({ limit, cursor: firstValue(query?.cursor) });
+      return {
+        items: page.items.map((record) => ({
+          job: toJobResource(record),
+          errorReason: record.error?.reason ?? null,
+          retryable: record.attempts < record.maxAttempts,
+        })),
         nextCursor: page.nextCursor,
         total: page.total,
       };
@@ -1106,10 +1250,140 @@ export function createJobsService({
     }
   }
 
+  // Event trail: a snapshot as NDJSON, or a bounded SSE follow. The store read
+  // takes no mutex and nothing is held across sleeps. After the headers are
+  // written this handler owns the response: its own errors end the stream and
+  // are never re-serialized as a second error response.
+  async function getJobEvents({
+    req,
+    res,
+    params,
+    query,
+    requestId,
+    sleep = defaultSleep,
+    now = clock,
+  } = {}) {
+    const id = params?.id;
+    try {
+      assertJobId(id);
+    } catch (error) {
+      throw translate(error);
+    }
+    const rawSince = firstValue(query?.since);
+    const since =
+      rawSince === undefined
+        ? -1
+        : parseSignedInteger(rawSince, { field: 'since', min: -1, max: Number.MAX_SAFE_INTEGER });
+    const rawFollow = firstValue(query?.follow);
+    if (rawFollow !== undefined && rawFollow !== '0' && rawFollow !== '1') {
+      throw errorFor('invalid-parameter', 'follow must be 0 or 1', { field: 'follow' });
+    }
+    const follow = rawFollow === '1';
+    const record = await store.get(id);
+    if (!record) throw errorFor('not-found', `Job not found: ${id}`, { id });
+    const paths = await store.jobPaths(record);
+    const isHead = req?.method === 'HEAD';
+
+    if (!follow) {
+      const lines = [];
+      for await (const event of readEvents(paths.eventPath, { since, final: true, jobId: id, log })) {
+        lines.push(formatNdjson(event));
+      }
+      res.writeHead(200, {
+        'content-type': 'application/x-ndjson; charset=utf-8',
+        'x-request-id': requestId,
+      });
+      res.end(lines.join(''));
+      return;
+    }
+
+    res.writeHead(200, {
+      'content-type': 'text/event-stream; charset=utf-8',
+      'cache-control': 'no-cache',
+      connection: 'keep-alive',
+      'x-request-id': requestId,
+    });
+    // HEAD is the GET header set only: the follow loop is never entered (the
+    // capture response has no stream methods). The captured body is empty, so
+    // the HEAD content-length is 0 while the GET is chunked; that asymmetry is
+    // accepted and asserted.
+    if (isHead) {
+      res.end();
+      return;
+    }
+    let aborted = false;
+    const onClose = () => {
+      aborted = true;
+    };
+    if (typeof res.on === 'function') res.on('close', onClose);
+    const startedAt = now();
+    let lastBeat = startedAt;
+    let lastSeq = since;
+    let terminalSent = false;
+    let finished = false;
+    try {
+      for await (const event of readEvents(paths.eventPath, { since, final: true, jobId: id, log })) {
+        lastSeq = Math.max(lastSeq, event.seq);
+        if (aborted) return;
+        res.write(formatSse(event));
+        if (isTerminalEvent(event.type)) terminalSent = true;
+      }
+      if (aborted) return;
+      if (terminalSent || TERMINAL_STATUSES.includes(record.status)) {
+        res.write(SSE_END_FRAME);
+        res.end();
+        return;
+      }
+      for await (const event of readEvents(paths.eventPath, {
+        since: lastSeq,
+        final: false,
+        jobId: id,
+        log,
+        pollMs: config.events.followPollMs,
+        sleep,
+        onPoll: () => {
+          if (aborted) return 'end';
+          const at = now();
+          if (at - startedAt >= config.events.maxFollowMs) {
+            res.write(SSE_TIMEOUT_FRAME);
+            res.end();
+            finished = true;
+            return 'end';
+          }
+          if (at - lastBeat >= config.events.heartbeatMs) {
+            res.write(SSE_HEARTBEAT_FRAME);
+            lastBeat = at;
+          }
+          return null;
+        },
+      })) {
+        if (aborted) break;
+        res.write(formatSse(event));
+        lastSeq = event.seq;
+        if (isTerminalEvent(event.type)) {
+          terminalSent = true;
+          break;
+        }
+      }
+      if (!aborted && !finished) {
+        res.write(SSE_END_FRAME);
+        res.end();
+      }
+    } catch (error) {
+      log?.error?.({ event: 'jobs.events-stream-failed', id, message: error?.message ?? String(error) });
+      try {
+        res.end();
+      } catch {
+        // The response is gone; the stream is over either way.
+      }
+    } finally {
+      if (typeof res.off === 'function') res.off('close', onClose);
+    }
+  }
+
   function pauseQueue() {
     return { paused: runner ? runner.pause() : false };
   }
-
   function resumeQueue() {
     return { paused: runner ? runner.resume() : false };
   }
@@ -1123,12 +1397,18 @@ export function createJobsService({
   // cover the events those authorities cannot derive.
   function getMetrics() {
     if (!metrics) throw errorFor('internal-error', 'Metrics are not configured');
-    return metrics.snapshot({ store, runner, config });
+    return metrics.snapshot({
+      store,
+      runner,
+      config,
+      callbacks: typeof callbacks === 'function' ? callbacks() : callbacks,
+    });
   }
 
   return {
     createJob,
     listJobs,
+    getDeadLetter,
     getJob,
     waitForJob,
     getBatch,
@@ -1142,6 +1422,7 @@ export function createJobsService({
     getQueue,
     getWorkers,
     getLog,
+    getJobEvents,
     pauseQueue,
     resumeQueue,
     runPurge,

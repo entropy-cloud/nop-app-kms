@@ -18,6 +18,7 @@ import {
   SCHEMA_VERSION,
   TERMINAL_STATUSES,
   assertJobId,
+  callbackSummary,
   canonicalJson,
   contentKey,
   createJobRecord,
@@ -295,6 +296,7 @@ test('createJobRecord is the exact closed field set with pinned initial values',
     'attempts',
     'batchId',
     'batchSize',
+    'callback',
     'cancelRequested',
     'contentKey',
     'createdAt',
@@ -340,6 +342,7 @@ test('createJobRecord is the exact closed field set with pinned initial values',
   assert.equal(record.idempotencyKeyHash, null);
   assert.equal(record.batchId, null);
   assert.equal(record.batchSize, null);
+  assert.equal(record.callback, null);
   assert.equal(record.contentKey, contentKey({ sha256: SHA, until: 'S6', profile: 'default', target: 'manual' }));
   validateJobRecord(record);
 });
@@ -1499,6 +1502,7 @@ test('store: jobPaths are exact, confined and validated', async (t) => {
     inputDir: path.join(jobDir, 'input'),
     inputPath: path.join(jobDir, 'input', 'manual.pdf'),
     outputRoot: path.join(jobDir, 'work'),
+    eventPath: path.join(jobDir, 'events.jsonl'),
     logPath: path.join(jobDir, 'worker.log'),
     resultPath: path.join(jobDir, 'result.zip'),
     manifestPath: path.join(jobDir, 'result-manifest.json'),
@@ -1975,4 +1979,181 @@ test('store: open sweeps tmp leftovers under the single-writer lock', async (t) 
 
   await writeFile(path.join(tmpDir, 'after-open.pdf'), 'z');
   assert.deepEqual(await readdir(tmpDir), ['after-open.pdf'], 'only startup sweeps');
+});
+
+
+// M3-WI9: callback state in the durable record.
+
+const CALLBACK_URL = 'http://127.0.0.1:8080/hook';
+
+async function createCallbackViaStore(store, { id, at = AT, callbackUrl = CALLBACK_URL } = {}) {
+  const record = baseRecord({ id, at, callbackUrl });
+  const stagedInput = await writeStaged(store);
+  const outcome = await store.findOrCreate({
+    makeRecord: () => structuredClone(record),
+    contentKey: record.contentKey,
+    stagedInput,
+  });
+  return outcome.record;
+}
+
+test('store: a callback record validates and delivery fields update without touching url/deliveryId', async (t) => {
+  const nextId = idGenerator();
+  const { store } = await openStore(t, { now: clock(AT) });
+  const created = await createCallbackViaStore(store, { id: nextId() });
+
+  assert.equal(created.callback.status, 'pending');
+  assert.equal(created.callback.url, CALLBACK_URL);
+  assert.equal(created.callback.attempts, 0);
+  assert.equal(created.callback.nextAt, null);
+  assert.equal(created.callback.lastError, null);
+  assert.equal(created.callback.deliveredAt, null);
+  assert.match(created.callback.deliveryId, /^dlv_\d{14}_[a-f0-9]{8}$/);
+  assert.deepEqual(callbackSummary(created.callback), {
+    status: 'pending',
+    attempts: 0,
+    deliveredAt: null,
+  });
+  assert.equal(callbackSummary(null), null);
+
+  const updated = await store.update(created.id, (draft) => ({
+    ...draft,
+    callback: {
+      ...draft.callback,
+      attempts: 1,
+      nextAt: new Date(AT + 1000).toISOString(),
+      lastError: 'http-500',
+    },
+  }));
+  assert.equal(updated.callback.attempts, 1);
+  assert.equal(updated.callback.lastError, 'http-500');
+  assert.equal(updated.callback.nextAt, new Date(AT + 1000).toISOString());
+
+  await assert.rejects(
+    store.update(created.id, (draft) => ({
+      ...draft,
+      callback: { ...draft.callback, url: 'http://127.0.0.1:9090/other' },
+    })),
+    /callback\.url/,
+  );
+  await assert.rejects(
+    store.update(created.id, (draft) => ({
+      ...draft,
+      callback: { ...draft.callback, deliveryId: 'dlv_20261222090000_deadbeef' },
+    })),
+    /callback\.deliveryId/,
+  );
+
+  await store.claimNext({ at: AT, totalStages: 8 });
+  await store.finish(created.id, {
+    status: 'succeeded',
+    at: AT + 2000,
+    exitCode: 0,
+    result: structuredClone(RESULT),
+  });
+  const expired = await store.expire(created.id, { at: Date.parse(created.expiresAt) });
+  assert.equal(expired.record.callback.status, 'failed');
+  assert.equal(expired.record.callback.lastError, 'expired');
+  assert.equal(expired.record.callback.nextAt, null);
+});
+
+test('store: retry starts a new callback sequence with a fresh delivery id', async (t) => {
+  const nextId = idGenerator();
+  const { store } = await openStore(t, { now: clock(AT) });
+  const created = await createCallbackViaStore(store, { id: nextId() });
+  await store.claimNext({ at: AT, totalStages: 8 });
+  const failed = await store.finish(created.id, {
+    status: 'failed',
+    at: AT + 1000,
+    exitCode: 1,
+    error: { reason: 'pipeline-failed', message: 'boom', exitCode: 1 },
+  });
+  assert.equal(failed.callback.status, 'pending');
+
+  const retried = await store.retry(failed.id, {
+    at: AT + 2000,
+    expiresAt: new Date(AT + RETENTION).toISOString(),
+  });
+  assert.equal(retried.status, 'queued');
+  assert.equal(retried.callback.status, 'pending');
+  assert.equal(retried.callback.attempts, 0);
+  assert.equal(retried.callback.nextAt, null);
+  assert.equal(retried.callback.lastError, null);
+  assert.equal(retried.callback.deliveredAt, null);
+  assert.equal(retried.callback.url, CALLBACK_URL);
+  assert.notEqual(retried.callback.deliveryId, created.callback.deliveryId);
+  assert.match(retried.callback.deliveryId, /^dlv_\d{14}_[a-f0-9]{8}$/);
+});
+
+test('store: callback validation rejects malformed state', () => {
+  const withCallback = baseRecord({ callbackUrl: CALLBACK_URL });
+  const rejects = (patch, label) => {
+    assert.throws(
+      () => validateJobRecord({ ...withCallback, callback: { ...withCallback.callback, ...patch } }),
+      undefined,
+      label,
+    );
+  };
+  rejects({ url: 'ftp://127.0.0.1/hook' }, 'non-http url');
+  rejects({ url: 'http://user:pass@127.0.0.1/hook' }, 'userinfo');
+  rejects({ url: `http://127.0.0.1/${'a'.repeat(2048)}` }, 'url too long');
+  rejects({ status: 'unknown' }, 'unknown status');
+  rejects({ attempts: -1 }, 'negative attempts');
+  rejects({ attempts: 1.5 }, 'non-integer attempts');
+  rejects({ nextAt: 'not-a-time' }, 'bad nextAt');
+  rejects({ deliveredAt: 'not-a-time' }, 'bad deliveredAt');
+  rejects({ deliveryId: 'dlv_bad' }, 'bad delivery id');
+  rejects({ lastError: 42 }, 'non-string lastError');
+  rejects({ status: 'delivered' }, 'delivered without deliveredAt');
+  rejects({ status: 'failed', nextAt: new Date(AT).toISOString() }, 'failed with nextAt');
+  rejects({ status: 'pending', deliveredAt: new Date(AT).toISOString() }, 'pending with deliveredAt');
+});
+
+// M3-WI9: the dead-letter projection.
+
+test('store: deadLetterPage filters, orders ascending and pages with an exclusive cursor', async (t) => {
+  const nextId = idGenerator();
+  const { store } = await openStore(t, { now: clock(AT) });
+
+  async function createJob() {
+    const made = await createViaStore(store, { id: nextId() });
+    await store.claimNext({ at: AT, totalStages: 8 });
+    return made.record;
+  }
+
+  const failed = await createJob();
+  await store.finish(failed.id, {
+    status: 'failed',
+    at: AT + 1000,
+    exitCode: 1,
+    error: { reason: 'pipeline-failed', message: 'boom', exitCode: 1 },
+  });
+  const cancelled = await createJob();
+  await store.finish(cancelled.id, {
+    status: 'cancelled',
+    at: AT + 2000,
+    error: { reason: 'cancelled', message: 'Job cancelled', exitCode: null, details: { actor: 'worker' } },
+  });
+  const succeeded = await createJob();
+  await store.finish(succeeded.id, { status: 'succeeded', at: AT + 3000, exitCode: 0, result: structuredClone(RESULT) });
+  const queued = await createViaStore(store, { id: nextId() });
+  const expired = await store.expire(succeeded.id, { at: Date.parse(succeeded.expiresAt) });
+  assert.equal(expired.record.status, 'expired');
+  assert.equal(queued.record.status, 'queued');
+
+  const first = await store.deadLetterPage({ limit: 1 });
+  assert.equal(first.total, 2, 'total counts every match, including after the cursor');
+  assert.equal(first.items.length, 1);
+  assert.equal(first.items[0].id, failed.id, 'oldest first');
+  assert.equal(typeof first.nextCursor, 'string');
+
+  const second = await store.deadLetterPage({ limit: 1, cursor: first.nextCursor });
+  assert.equal(second.total, 2);
+  assert.equal(second.items[0].id, cancelled.id);
+  assert.equal(second.nextCursor, null);
+
+  await assert.rejects(store.deadLetterPage({ cursor: 'nope' }), InvalidCursorError);
+  for (const limit of [0, 101, 1.5]) {
+    await assert.rejects(store.deadLetterPage({ limit }), TypeError);
+  }
 });

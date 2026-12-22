@@ -7,7 +7,8 @@ import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 
 import { createAuthGate } from './src/auth.mjs';
-import { ConfigError, loadConfig } from './src/config.mjs';
+import { createCallbackDispatcher } from './src/callbacks.mjs';
+import { ConfigError, loadConfig, resolveCallbackSecret } from './src/config.mjs';
 import { createDiskGuard, createRateLimiter } from './src/guards.mjs';
 import { probeHealth } from './src/health.mjs';
 import { createJobsService } from './src/jobs.mjs';
@@ -86,8 +87,12 @@ function resolveGate(config) {
 
 async function serve(config) {
   let gate;
+  let callbackSecret = null;
   try {
     gate = resolveGate(config);
+    // Resolved before the logger exists so the value is redacted from every
+    // line; enabled-without-secret exits 2 before bind.
+    callbackSecret = resolveCallbackSecret(config);
   } catch (error) {
     if (error instanceof ConfigError) return reportInvalidConfig(error);
     throw error;
@@ -106,7 +111,7 @@ async function serve(config) {
   const log = createLogger({
     level: config.log.level,
     dir: config.log.dir,
-    secrets: gate.secrets,
+    secrets: [...gate.secrets, ...(callbackSecret === null ? [] : [callbackSecret])],
   });
   const startedAt = Date.now();
   const now = Date.now;
@@ -153,7 +158,18 @@ async function serve(config) {
   }
 
   const worker = createWorker({ store, config, log, now });
-  const runner = createRunner({ store, config, log, now, worker, metrics });
+  // Declared before the runner: the settle hook reads it at call time, so the
+  // dispatcher can be created after the runner without a TDZ hole.
+  let dispatcher = null;
+  const runner = createRunner({
+    store,
+    config,
+    log,
+    now,
+    worker,
+    metrics,
+    onSettled: () => dispatcher?.wake(),
+  });
   const retention = createRetentionSweeper({
     store,
     intervalMs: config.limits.retentionSweepMs,
@@ -180,6 +196,8 @@ async function serve(config) {
     metrics,
     rateLimiter,
     diskGuard,
+    callbacks: () =>
+      dispatcher?.status() ?? { pending: 0, delivered: 0, failed: 0, inFlight: 0 },
   });
   const routes = buildRoutes({ config, health, jobs, now, log });
 
@@ -203,8 +221,13 @@ async function serve(config) {
     return 1;
   }
 
+  if (callbackSecret !== null) {
+    dispatcher = createCallbackDispatcher({ store, config, log, secret: callbackSecret });
+  }
+
   try {
     await runner.start();
+    dispatcher?.start();
     // One sweep after recovery, then the unref'ed interval.
     await retention.sweep();
     retention.start();
@@ -213,8 +236,9 @@ async function serve(config) {
     // server and the store instead of serving a dead queue.
     log.error({ event: 'server.failed', message: error.message, code: error.code ?? null });
     await running.close().catch(() => {});
-    retention.stop();
     await runner.stop().catch(() => {});
+    await dispatcher?.stop().catch(() => {});
+    retention.stop();
     await store.close().catch(() => {});
     return 1;
   }
@@ -235,13 +259,19 @@ async function serve(config) {
       } catch (error) {
         log.error({ event: 'server.close-failed', message: error.message });
       }
-      // Stop the sweep timer before the runner and the store it reads.
-      retention.stop();
+      // Fixed order: HTTP, runner, dispatcher, retention, store. Every
+      // component stops before the store it reads is closed.
       try {
         await runner.stop();
       } catch (error) {
         log.error({ event: 'server.runner-stop-failed', message: error.message });
       }
+      try {
+        await dispatcher?.stop();
+      } catch (error) {
+        log.error({ event: 'server.dispatcher-stop-failed', message: error.message });
+      }
+      retention.stop();
       try {
         await store.close();
       } catch (error) {
@@ -322,9 +352,23 @@ export async function main(argv = process.argv.slice(2)) {
       if (error instanceof ConfigError) return reportInvalidConfig(error);
       throw error;
     }
+    const callbacks = loaded.config.callbacks;
+    const rawSecret = process.env[callbacks.secretEnv];
+    const secretPresent = typeof rawSecret === 'string' && rawSecret.trim() !== '';
     process.stderr.write(
       `pdf-pipeline: auth required=${gate.required} tokens=${gate.tokenCount}\n`,
     );
+    process.stderr.write(
+      `pdf-pipeline: callbacks enabled=${callbacks.enabled} secretPresent=${secretPresent}\n`,
+    );
+    if (callbacks.enabled && !secretPresent) {
+      return reportInvalidConfig(
+        new ConfigError(
+          'callbacks.secretEnv',
+          `${callbacks.secretEnv} must be set when callbacks are enabled`,
+        ),
+      );
+    }
     process.stdout.write(`${JSON.stringify(loaded.config, null, 2)}\n`);
     return 0;
   }

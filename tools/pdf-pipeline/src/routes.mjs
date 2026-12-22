@@ -147,17 +147,20 @@ export function buildRoutes({ config, health, jobs, now = Date.now, log = null }
         },
       },
     },
-    query: ['until', 'profile', 'target', 'priority', 'filename'],
-    headers: ['X-Filename', 'X-Priority', 'Idempotency-Key'],
+    query: ['until', 'profile', 'target', 'priority', 'filename', 'callbackUrl'],
+    headers: ['X-Filename', 'X-Priority', 'Idempotency-Key', 'X-Callback-Url'],
     paramDocs: {
       until: 'Stop after this pipeline stage (S0..S6); defaults to the configured default.',
       profile: 'Named pipeline config profile; defaults to default.',
       target: 'Workdir target id; defaults to the normalized PDF stem.',
       priority: 'Scheduling priority 0-9, higher first; defaults to 0.',
       filename: 'Original filename; the X-Filename header takes precedence.',
+      callbackUrl:
+        'Opt-in webhook URL for terminal events; its host must be allow-listed. The X-Callback-Url header is the fallback.',
       'X-Filename': 'Original filename; takes precedence over the filename query.',
       'X-Priority': 'Scheduling priority 0-9; the priority query takes precedence.',
       'Idempotency-Key': 'Opaque 8-128 character key; a replay returns the original job.',
+      'X-Callback-Url': 'Callback URL; the callbackUrl query takes precedence.',
     },
     responses: {
       202: {
@@ -220,6 +223,29 @@ export function buildRoutes({ config, health, jobs, now = Date.now, log = null }
     },
     handler: async ({ res, query, requestId }) => {
       sendJson(res, 200, await jobs.listJobs({ query }), requestId);
+    },
+  });
+
+  routes.push({
+    method: 'GET',
+    path: '/v1/deadletter',
+    operationId: 'getDeadLetter',
+    summary: 'Terminal failed and cancelled jobs with their retryability',
+    scope: 'jobs:read',
+    tags: ['jobs'],
+    requestContentTypes: [],
+    query: ['limit', 'cursor'],
+    headers: [],
+    paramDocs: {
+      limit: 'Page size 1..100; defaults to 20.',
+      cursor: 'Opaque cursor from a previous page (exclusive).',
+    },
+    responses: {
+      200: jsonResponse('One page of dead-letter entries'),
+      400: jsonResponse('Invalid limit or cursor'),
+    },
+    handler: async ({ res, query, requestId }) => {
+      sendJson(res, 200, await jobs.getDeadLetter({ query }), requestId);
     },
   });
 
@@ -329,6 +355,36 @@ export function buildRoutes({ config, health, jobs, now = Date.now, log = null }
     },
     handler: async ({ res, params, query, requestId }) => {
       sendText(res, 200, await jobs.getLog({ params, query }), requestId);
+    },
+  });
+
+  routes.push({
+    method: 'GET',
+    path: '/v1/jobs/{id}/events',
+    operationId: 'getJobEvents',
+    summary: 'Job event trail as NDJSON, or an SSE follow stream',
+    scope: 'jobs:read',
+    tags: ['jobs'],
+    requestContentTypes: [],
+    query: ['since', 'follow'],
+    headers: [],
+    paramDocs: {
+      since:
+        'Only events with seq greater than this; -1 (the default) includes the first event (seq 0).',
+      follow:
+        '0 (default) returns the current trail as NDJSON; 1 follows new events as server-sent events.',
+    },
+    responses: {
+      200: {
+        description: 'The event trail: NDJSON by default, SSE when follow=1',
+        contentTypes: ['application/x-ndjson', 'text/event-stream'],
+        schema: { type: 'string' },
+      },
+      400: jsonResponse('Invalid job id, since or follow'),
+      404: jsonResponse('Job not found'),
+    },
+    handler: async ({ req, res, params, query, requestId }) => {
+      await jobs.getJobEvents({ req, res, params, query, requestId });
     },
   });
 

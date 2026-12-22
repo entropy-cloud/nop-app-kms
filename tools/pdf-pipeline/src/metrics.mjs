@@ -88,7 +88,7 @@ export function createMetrics({ startedAt, now = Date.now } = {}) {
     observations.set(name, entry);
   }
 
-  function snapshot({ store = null, runner = null, config = null } = {}) {
+  function snapshot({ store = null, runner = null, config = null, callbacks = null } = {}) {
     const at = Number(clock());
     const uptimeMs = Number.isFinite(at) ? Math.max(0, at - origin) : 0;
 
@@ -147,6 +147,12 @@ export function createMetrics({ startedAt, now = Date.now } = {}) {
         sweeps: counter('retention.sweeps'),
         purged: counter('retention.purged'),
         failed: counter('retention.failed'),
+      },
+      callbacks: {
+        pending: Number(callbacks?.pending ?? 0),
+        delivered: Number(callbacks?.delivered ?? 0),
+        failed: Number(callbacks?.failed ?? 0),
+        inFlight: Number(callbacks?.inFlight ?? 0),
       },
       auth: { enabled: Boolean(config?.auth?.required), rejected: counter('auth.rejected') },
     };

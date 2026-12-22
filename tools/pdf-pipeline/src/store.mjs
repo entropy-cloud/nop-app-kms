@@ -22,11 +22,14 @@ import { IncompleteBatchError } from './batches.mjs';
 import {
   ACTIVE_STATUSES,
   BATCH_ID_RE,
+  CALLBACK_IMMUTABLE_FIELDS,
   JOB_ID_RE,
   TERMINAL_STATUSES,
   assertJobId,
   IllegalTransitionError,
   InvalidJobIdError,
+  newDeliveryId,
+  resetCallbackForRetry,
   validateJobRecord,
   validateProgress,
   withStatus,
@@ -341,6 +344,7 @@ export const JobStore = Object.freeze({
         // null pair; no schemaVersion bump and no old record becomes corrupt.
         record.batchId ??= null;
         record.batchSize ??= null;
+        record.callback ??= null;
         index.set(id, record);
         if (ACTIVE_STATUSES.includes(record.status)) {
           const inputPath = path.join(jobDir, 'input', record.input.filename);
@@ -449,12 +453,20 @@ export const JobStore = Object.freeze({
       }
 
       const stamp = new Date(at).toISOString();
+      // A pending delivery for a record that is leaving the index would be
+      // selected forever or fire for a state that no longer exists: it is
+      // marked failed and nothing is sent. A delivered callback stays as it is.
+      const callback =
+        record.callback?.status === 'pending'
+          ? { ...record.callback, status: 'failed', lastError: 'expired', nextAt: null }
+          : (record.callback ?? null);
       const tombstone = {
         ...clone(record),
         status: 'expired',
         expiredAt: stamp,
         // Artifacts are gone: the outcome pointers must not survive them.
         result: null,
+        callback,
         updatedAt: stamp,
       };
       validateJobRecord(tombstone);
@@ -715,6 +727,35 @@ export const JobStore = Object.freeze({
         return { items: page.map(clone), nextCursor, total };
       },
 
+      // The dead-letter view is a projection over the same index: terminal
+      // failed/cancelled records, oldest first, with an exclusive cursor. It
+      // never becomes a second ledger; `total` is every match, not the
+      // remainder after the cursor.
+      async deadLetterPage({ limit = 20, cursor } = {}) {
+        if (!Number.isInteger(limit) || limit < 1 || limit > 100) {
+          throw new TypeError(`limit must be an integer in 1..100, got ${JSON.stringify(limit)}`);
+        }
+        const after = cursor === undefined || cursor === null ? null : decodeCursor(cursor);
+
+        let records = [...index.values()].filter(
+          (record) => record.status === 'failed' || record.status === 'cancelled',
+        );
+        records.sort(sortByCreatedAtId);
+        const total = records.length;
+        if (after !== null) {
+          records = records.filter(
+            (record) =>
+              record.createdAt > after.createdAt ||
+              (record.createdAt === after.createdAt && record.id > after.id),
+          );
+        }
+
+        const page = records.slice(0, limit);
+        const nextCursor =
+          records.length > page.length && page.length > 0 ? encodeCursor(page.at(-1)) : null;
+        return { items: page.map(clone), nextCursor, total };
+      },
+
       async update(id, mutator) {
         assertJobId(id);
         if (typeof mutator !== 'function') throw new TypeError('update requires a mutator function');
@@ -737,6 +778,18 @@ export const JobStore = Object.freeze({
             if (!isDeepStrictEqual(next[field], current[field])) {
               throw new TypeError(`update cannot change ${field}`);
             }
+          }
+          // Callback delivery writes the mutable delivery fields, but a
+          // delivery can never repoint the URL or mint a new delivery id; the
+          // retry transition is the one path that does (through withStatus).
+          if (current.callback !== null) {
+            for (const field of CALLBACK_IMMUTABLE_FIELDS) {
+              if (!isDeepStrictEqual(next.callback?.[field], current.callback[field])) {
+                throw new TypeError(`update cannot change callback.${field}`);
+              }
+            }
+          } else if ((next.callback ?? null) !== null) {
+            throw new TypeError('update cannot add a callback');
           }
           next.updatedAt = new Date(at).toISOString();
           validateJobRecord(next);
@@ -824,7 +877,16 @@ export const JobStore = Object.freeze({
           // The retried record is terminal, so it is not part of the active
           // count; the same cap as create applies under the same mutex.
           assertQueueCapacity(maxActive);
-          const next = withStatus(current, 'queued', { expiresAt }, { at });
+          const fields = { expiresAt };
+          if (current.callback !== null) {
+            // A retry is a new terminal sequence: fresh delivery identity,
+            // attempt count and due time, same URL.
+            fields.callback = resetCallbackForRetry(current.callback, {
+              at,
+              deliveryId: newDeliveryId(() => at),
+            });
+          }
+          const next = withStatus(current, 'queued', fields, { at });
           await writeRecordAtomic(jobDirOf(id), next);
           index.set(id, clone(next));
           await appendEventBestEffort({
@@ -1085,6 +1147,7 @@ export const JobStore = Object.freeze({
             inputDir,
             inputPath,
             outputRoot: path.join(jobDir, 'work'),
+            eventPath: path.join(jobDir, 'events.jsonl'),
             logPath: path.join(jobDir, 'worker.log'),
             resultPath: path.join(jobDir, 'result.zip'),
             manifestPath: path.join(jobDir, 'result-manifest.json'),

@@ -76,6 +76,7 @@ test('the snapshot has exactly the pinned shape', { timeout: 20000 }, () => {
 
   assert.deepEqual(Object.keys(snapshot).sort(), [
     'auth',
+    'callbacks',
     'downloads',
     'http',
     'jobs',
@@ -107,6 +108,8 @@ test('the snapshot has exactly the pinned shape', { timeout: 20000 }, () => {
     'timeout',
   ]);
   assert.deepEqual(Object.keys(snapshot.retention).sort(), ['failed', 'purged', 'sweeps']);
+  assert.deepEqual(Object.keys(snapshot.callbacks).sort(), ['delivered', 'failed', 'inFlight', 'pending']);
+  assert.deepEqual(snapshot.callbacks, { pending: 0, delivered: 0, failed: 0, inFlight: 0 });
   assert.deepEqual(Object.keys(snapshot.auth).sort(), ['enabled', 'rejected']);
   assert.equal(snapshot.queue.oldestQueuedAgeMs, null, 'nothing queued is null');
 });
@@ -168,4 +171,15 @@ test('the reason -> pipeline bucket mapping is exclusive', { timeout: 20000 }, (
   // No settled record: not a pipeline event.
   assert.equal(pipelineOutcomeBucket(null), null);
   assert.equal(pipelineOutcomeBucket({ status: 'failed' }), null);
+});
+
+
+test('the callbacks section comes from the dispatcher status', { timeout: 20000 }, () => {
+  const metrics = createTestMetrics();
+  const snapshot = metrics.snapshot({
+    callbacks: { running: true, inFlight: 1, delivered: 3, failed: 1, pending: 2 },
+  });
+  assert.deepEqual(snapshot.callbacks, { pending: 2, delivered: 3, failed: 1, inFlight: 1 });
+  // Extra status fields are not leaked into the snapshot.
+  assert.deepEqual(Object.keys(snapshot.callbacks).sort(), ['delivered', 'failed', 'inFlight', 'pending']);
 });

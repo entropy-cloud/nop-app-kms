@@ -12,6 +12,7 @@ import {
   REPO_ROOT,
   loadConfig,
   mergeDeep,
+  resolveCallbackSecret,
   resolveRepoPath,
   untilOptions,
   validateConfig,
@@ -380,4 +381,89 @@ test('maxAttempts and pipeline profiles are validated', (t) => {
   });
   const { config: loaded } = loadConfig({ configPath: file, env: {} });
   assert.deepEqual(loaded.pipeline.profiles, { fast: 'tools/pdf-pipeline/profiles/fast.json' });
+});
+
+
+// M3-WI9: the events and callbacks config sections.
+
+test('events and callbacks defaults are pinned', () => {
+  const { config } = loadConfig({ env: {} });
+  assert.deepEqual(config.events, {
+    followPollMs: 500,
+    heartbeatMs: 15000,
+    maxFollowMs: 300000,
+  });
+  assert.deepEqual(config.callbacks, {
+    enabled: false,
+    secretEnv: 'PDF_PIPELINE_CALLBACK_SECRET',
+    allowedHosts: [],
+    maxDeliveries: 5,
+    baseDelayMs: 1000,
+    maxDelayMs: 300000,
+    timeoutMs: 10000,
+    pollMs: 1000,
+  });
+});
+
+test('events config validates every range and the heartbeat/maxFollow relation', () => {
+  const base = baseConfig();
+  const withEvents = (patch) => validateConfig({ ...base, events: { ...base.events, ...patch } });
+
+  assertConfigError(() => withEvents({ followPollMs: 49 }), 'events.followPollMs');
+  assertConfigError(() => withEvents({ followPollMs: 10001 }), 'events.followPollMs');
+  assertConfigError(() => withEvents({ maxFollowMs: 999 }), 'events.maxFollowMs');
+  assertConfigError(() => withEvents({ maxFollowMs: 3600001 }), 'events.maxFollowMs');
+  assertConfigError(() => withEvents({ heartbeatMs: 99 }), 'events.heartbeatMs');
+  assertConfigError(() => withEvents({ heartbeatMs: 300000 }), 'events.heartbeatMs');
+  assertConfigError(() => withEvents({ heartbeatMs: 1.5 }), 'events.heartbeatMs');
+  withEvents({ followPollMs: 50, heartbeatMs: 100, maxFollowMs: 1000 });
+});
+
+test('callbacks config validates every range, the allow-list shape and the enabled rules', () => {
+  const base = baseConfig();
+  const withCallbacks = (patch) => validateConfig({ ...base, callbacks: { ...base.callbacks, ...patch } });
+
+  assertConfigError(() => withCallbacks({ enabled: 'yes' }), 'callbacks.enabled');
+  assertConfigError(() => withCallbacks({ secretEnv: 'OTHER_SECRET' }), 'callbacks.secretEnv');
+  assertConfigError(() => withCallbacks({ maxDeliveries: 0 }), 'callbacks.maxDeliveries');
+  assertConfigError(() => withCallbacks({ maxDeliveries: 11 }), 'callbacks.maxDeliveries');
+  assertConfigError(() => withCallbacks({ baseDelayMs: 99 }), 'callbacks.baseDelayMs');
+  assertConfigError(() => withCallbacks({ baseDelayMs: 600001 }), 'callbacks.baseDelayMs');
+  assertConfigError(() => withCallbacks({ maxDelayMs: 999 }), 'callbacks.maxDelayMs');
+  assertConfigError(() => withCallbacks({ timeoutMs: 999 }), 'callbacks.timeoutMs');
+  assertConfigError(() => withCallbacks({ timeoutMs: 120001 }), 'callbacks.timeoutMs');
+  assertConfigError(() => withCallbacks({ pollMs: 99 }), 'callbacks.pollMs');
+  assertConfigError(() => withCallbacks({ pollMs: 60001 }), 'callbacks.pollMs');
+  assertConfigError(() => withCallbacks({ allowedHosts: ['http://example.com'] }), 'callbacks.allowedHosts[0]');
+  assertConfigError(() => withCallbacks({ allowedHosts: ['example.com/path'] }), 'callbacks.allowedHosts[0]');
+  assertConfigError(() => withCallbacks({ allowedHosts: [42] }), 'callbacks.allowedHosts[0]');
+  assertConfigError(() => withCallbacks({ enabled: true, allowedHosts: [] }), 'callbacks.allowedHosts');
+
+  withCallbacks({
+    enabled: true,
+    allowedHosts: ['example.com', '127.0.0.1:8080', '[::1]', '[::1]:9000'],
+  });
+});
+
+test('resolveCallbackSecret is null when disabled and fails closed when enabled', () => {
+  const base = baseConfig();
+  assert.equal(resolveCallbackSecret(base, {}), null);
+  assert.equal(
+    resolveCallbackSecret(base, { PDF_PIPELINE_CALLBACK_SECRET: 'ignored-when-disabled' }),
+    null,
+  );
+
+  const enabled = {
+    ...base,
+    callbacks: { ...base.callbacks, enabled: true, allowedHosts: ['example.com'] },
+  };
+  assertConfigError(() => resolveCallbackSecret(enabled, {}), 'callbacks.secretEnv');
+  assertConfigError(
+    () => resolveCallbackSecret(enabled, { PDF_PIPELINE_CALLBACK_SECRET: '   ' }),
+    'callbacks.secretEnv',
+  );
+  assert.equal(
+    resolveCallbackSecret(enabled, { PDF_PIPELINE_CALLBACK_SECRET: ' s3cret ' }),
+    's3cret',
+  );
 });

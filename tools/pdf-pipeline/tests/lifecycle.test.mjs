@@ -3,7 +3,7 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { once } from 'node:events';
 import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
@@ -438,4 +438,61 @@ test('a non-loopback bind with auth.required and a resolved token starts and sto
   assert.equal((await fetch(`http://127.0.0.1:${info.port}/health`)).status, 200);
   proc.child.kill('SIGTERM');
   assert.equal((await proc.exited).code, 0);
+});
+
+
+test('callbacks enabled without a secret exits 2 before binding', async (t) => {
+  const f = fixture(t);
+  const callbackConfig = path.join(f.root, 'callbacks.json');
+  writeFileSync(
+    callbackConfig,
+    JSON.stringify({ callbacks: { enabled: true, allowedHosts: ['127.0.0.1'] }, limits: { minFreeBytes: 1 } }),
+  );
+  const env = { ...process.env };
+  delete env.PDF_PIPELINE_CALLBACK_SECRET;
+
+  const proc = spawnServe(
+    ['--config', callbackConfig, '--data-root', f.dataRoot, '--ingest-cli', f.stubCli],
+    { env },
+  );
+  const { code } = await proc.exited;
+  assert.equal(code, 2);
+  assert.ok(proc.lines.some((line) => line.includes('invalid-config')));
+  assert.ok(proc.lines.some((line) => line.includes('callbacks.secretEnv')));
+  assert.equal(hasStarted(proc.lines), false);
+});
+
+test('check-config reports callback resolution without the secret value', async (t) => {
+  const f = fixture(t);
+  const callbackConfig = path.join(f.root, 'callbacks.json');
+  writeFileSync(
+    callbackConfig,
+    JSON.stringify({ callbacks: { enabled: true, allowedHosts: ['127.0.0.1'] }, limits: { minFreeBytes: 1 } }),
+  );
+  const args = [
+    SERVER,
+    'check-config',
+    '--config',
+    callbackConfig,
+    '--data-root',
+    f.dataRoot,
+    '--ingest-cli',
+    f.stubCli,
+  ];
+
+  const withSecret = spawnSync(process.execPath, args, {
+    cwd: PACKAGE_ROOT,
+    encoding: 'utf8',
+    env: { ...process.env, PDF_PIPELINE_CALLBACK_SECRET: 'super-secret-value' },
+  });
+  assert.equal(withSecret.status, 0, withSecret.stderr);
+  assert.match(withSecret.stderr, /callbacks enabled=true secretPresent=true/);
+  assert.equal(`${withSecret.stdout}${withSecret.stderr}`.includes('super-secret-value'), false);
+
+  const env = { ...process.env };
+  delete env.PDF_PIPELINE_CALLBACK_SECRET;
+  const withoutSecret = spawnSync(process.execPath, args, { cwd: PACKAGE_ROOT, encoding: 'utf8', env });
+  assert.equal(withoutSecret.status, 2);
+  assert.match(withoutSecret.stderr, /callbacks enabled=true secretPresent=false/);
+  assert.match(withoutSecret.stderr, /invalid-config at callbacks\.secretEnv/);
 });

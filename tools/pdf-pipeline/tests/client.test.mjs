@@ -1003,3 +1003,102 @@ test('upload with zero files is a usage error and sends nothing', async () => {
   assert.equal(result.calls.length, 0);
   assert.match(result.stderr, /missing argument: file/);
 });
+
+// M3-WI9: callback upload option, raw event streaming and dead-letter.
+
+test('upload --callback-url carries the callback in the upload query', async (t) => {
+  const { file } = await withPdf(t);
+  const out = await invoke(['upload', file, '--callback-url', 'http://127.0.0.1:9/hook']);
+  assert.equal(out.code, 0, out.stderr);
+  const url = new URL(out.calls[0].url);
+  assert.equal(url.pathname, '/v1/jobs');
+  assert.equal(url.searchParams.get('callbackUrl'), 'http://127.0.0.1:9/hook');
+});
+
+test('events writes the raw NDJSON stream with no abort by default', async () => {
+  const handler = (call) => {
+    const url = new URL(call.url);
+    assert.equal(url.pathname, `/v1/jobs/${JOB_ID}/events`);
+    assert.equal(url.searchParams.get('since'), '-1');
+    assert.equal(url.searchParams.get('follow'), null);
+    assert.equal(call.headers.Accept, 'application/x-ndjson');
+    assert.equal(call.signal, undefined);
+    return new Response('{"seq":0}\n{"seq":1}\n', { status: 200 });
+  };
+  const out = await invoke(['events', JOB_ID, '--since=-1'], { handler });
+  assert.equal(out.code, 0, out.stderr);
+  assert.equal(out.stdout, '{"seq":0}\n{"seq":1}\n');
+});
+
+test('events --follow asks for SSE and only a passed --request-timeout installs an abort', async () => {
+  const calls = [];
+  const handler = (call) => {
+    calls.push(call);
+    return new Response('id: 0\nevent: job.created\ndata: {}\n\n', { status: 200 });
+  };
+
+  const plain = await invoke(['events', JOB_ID, '--follow'], { handler });
+  assert.equal(plain.code, 0, plain.stderr);
+  assert.equal(new URL(calls[0].url).searchParams.get('follow'), '1');
+  assert.equal(calls[0].headers.Accept, 'text/event-stream');
+  assert.equal(calls[0].signal, undefined);
+
+  const bounded = await invoke(['events', JOB_ID, '--follow', '--request-timeout', '5'], {
+    handler,
+  });
+  assert.equal(bounded.code, 0, bounded.stderr);
+  assert.notEqual(calls[1].signal, undefined);
+});
+
+test('events validates --since and exits 2 below -1', async () => {
+  for (const value of ['-2', 'abc', '1.5']) {
+    const out = await invoke(['events', JOB_ID, `--since=${value}`]);
+    assert.equal(out.code, 2, value);
+    assert.match(out.stderr, /--since/);
+    assert.equal(out.calls.length, 0, value);
+  }
+});
+
+test('events surfaces a server error envelope', async () => {
+  const handler = () =>
+    jsonResponse(errorEnvelope('not-found', 'Job not found', { id: JOB_ID }), { status: 404 });
+  const out = await invoke(['events', JOB_ID], { handler });
+  assert.equal(out.code, 1);
+  assert.match(out.stderr, /not-found/);
+});
+
+test('deadletter prints the envelope with --json and a compact table by default', async () => {
+  const handler = (call) => {
+    const url = new URL(call.url);
+    assert.equal(url.pathname, '/v1/deadletter');
+    assert.equal(url.searchParams.get('limit'), '5');
+    assert.equal(url.searchParams.get('cursor'), 'abc');
+    return jsonResponse(
+      envelope({
+        items: [
+          {
+            job: jobResource({ status: 'failed', error: { reason: 'pipeline-failed' } }),
+            errorReason: 'pipeline-failed',
+            retryable: true,
+          },
+        ],
+        nextCursor: null,
+        total: 1,
+      }),
+    );
+  };
+
+  const machine = await invoke(['deadletter', '--limit', '5', '--cursor', 'abc', '--json'], {
+    handler,
+  });
+  assert.equal(machine.code, 0, machine.stderr);
+  assert.equal(JSON.parse(machine.stdout).data.total, 1);
+
+  const human = await invoke(['deadletter', '--limit', '5', '--cursor', 'abc'], { handler });
+  assert.equal(human.code, 0, human.stderr);
+  assert.match(human.stdout, /ID\s+STATUS\s+ERROR\s+RETRYABLE/);
+  assert.match(human.stdout, new RegExp(JOB_ID));
+  assert.match(human.stdout, /pipeline-failed/);
+  assert.match(human.stdout, /true/);
+  assert.match(human.stdout, /total: 1/);
+});

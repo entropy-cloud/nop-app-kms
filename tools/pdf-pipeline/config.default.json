@@ -42,6 +42,21 @@
     "pollMs": 250,
     "killGraceMs": 5000
   },
+  "events": {
+    "followPollMs": 500,
+    "heartbeatMs": 15000,
+    "maxFollowMs": 300000
+  },
+  "callbacks": {
+    "enabled": false,
+    "secretEnv": "PDF_PIPELINE_CALLBACK_SECRET",
+    "allowedHosts": [],
+    "maxDeliveries": 5,
+    "baseDelayMs": 1000,
+    "maxDelayMs": 300000,
+    "timeoutMs": 10000,
+    "pollMs": 1000
+  },
   "log": {
     "level": "info",
     "dir": null

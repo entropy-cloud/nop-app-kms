@@ -125,6 +125,7 @@ The service is a single process that owns one data root. A process lock prevents
 | GET | `/openapi.json` | public | OpenAPI 3.1 document generated from the route registry |
 | POST | `/v1/jobs` | `jobs:write` | Upload a PDF and create a job |
 | GET | `/v1/jobs` | `jobs:read` | List jobs with filters, cursor paging |
+| GET | `/v1/deadletter` | `jobs:read` | Dead-letter view: terminal failed/cancelled jobs with retryability |
 | GET | `/v1/jobs/{id}` | `jobs:read` | One job record |
 | GET | `/v1/jobs/{id}/wait` | `jobs:read` | Long-poll until terminal state or timeout |
 | GET | `/v1/jobs/{id}/log` | `jobs:read` | Worker log tail (plain text) |
@@ -201,6 +202,7 @@ A multipart batch responds `202` (or `200` on replay) with `{batch: {id, jobIds,
   "expiresAt": "2026-12-28T13:55:00.123Z",
   "batchId": null,
   "batchSize": null,
+  "callback": { "status": "pending", "attempts": 0, "deliveredAt": null },
   "links": {
     "self": "/v1/jobs/job_20261221135500_ab12cd34",
     "wait": "/v1/jobs/job_20261221135500_ab12cd34/wait",
@@ -215,6 +217,8 @@ A multipart batch responds `202` (or `200` on replay) with `{batch: {id, jobIds,
 ```
 
 `batchId` and `batchSize` are always emitted. A single job has both `null`; a batch child has `batchId` `bat_<14-digit UTC timestamp>_<8 lowercase hex>` and `batchSize` (the declared child count, `>= 2`). The two fields are set together, are immutable after creation, and a record written before they existed reads as `null` without a schema-version bump.
+
+`callback` is always emitted: `null` when the job has no callback, otherwise the public summary `{status, attempts, deliveredAt}` (`status` is `pending`, `delivered` or `failed`). The callback URL, delivery id, last error and next attempt time are delivery state and never leave the store; they are described in §Callbacks.
 
 A terminal job carries `finishedAt`, `exitCode` and either `result` or `error`:
 
@@ -259,6 +263,39 @@ queued ──► running ──► succeeded ──► expired
 Only `queued`, `running` are active. `succeeded`, `failed`, `cancelled`, `expired` are terminal. Retry moves a terminal job back to `queued` and keeps `attempts`; `attempts` increments only when a worker starts a job (`queued` → `running`), never on retry or cancel. A workdir with a readable `state.yaml` is resumed with the pipeline's `--resume`.
 
 `DELETE /v1/jobs/{id}` cancels a `queued` job and requests cancellation of a `running` one (`cancelRequested: true`; the worker owns the child and writes the terminal `cancelled` record with `details.actor: "api"`). A terminal job is `job-not-active`. `POST /v1/jobs/{id}/retry` requeues a retryable terminal job.
+
+### Job events
+
+A job that emitted an event has an append-only `events.jsonl` in its job directory: one `{seq, ts, type, jobId, data}` JSON object per line, written best-effort by the store (a failed append never changes a job's status). `seq` is a zero-based integer per job, `ts` an ISO-8601 UTC timestamp, `type` a dotted event name (`job.created`, `job.started`, `job.cancel-requested`, `job.cancelled`, `job.retried`, `job.succeeded`, `job.failed`, `job.expired`), `jobId` the owning job, and `data` an event-specific object.
+
+`GET /v1/jobs/{id}/events` serves that file. `since` is a signed integer with a minimum of `-1`: only events with `seq > since` are returned, so the default `-1` includes the first event (`seq` 0). `follow=0` (the default) returns `application/x-ndjson`, one event per line, and ends after the current file. `follow=1` returns `text/event-stream` with `Cache-Control: no-cache` and `Connection: keep-alive`:
+
+- each event is an SSE frame `id: <seq>` / `event: <type>` / `data: <event JSON>` followed by a blank line
+- the file is re-read every `events.followPollMs`; a `: heartbeat` comment is written every `events.heartbeatMs`
+- after the replay, a job that is already terminal receives `event: end` and the stream closes; otherwise the stream ends after a terminal event, on the `event: timeout` frame at `events.maxFollowMs`, or when the client disconnects
+- a job without an events file returns an empty `200`
+
+The route validates each line again and skips a malformed or mismatched one with a warning: events are evidence, never authority, so one corrupt line never breaks the stream or changes a job's status. `HEAD` returns the GET status and content type for the selected mode with no body and never enters the follow loop.
+
+### Callbacks
+
+A job may carry an opt-in webhook callback, requested at intake with the `callbackUrl` query parameter or the `X-Callback-Url` header (the query wins). Callbacks are off unless `callbacks.enabled`; the URL must be http(s) without userinfo and at most 2048 characters, and its normalized host (`host[:port]`, lowercase, trailing dot stripped, default port applied, IPv6 bracketed, non-ASCII rejected) must match a normalized `callbacks.allowedHosts` entry (`host[:port]`; an entry without a port matches the scheme's default port only). A refused URL is `invalid-parameter` with `details.field: "callbackUrl"`. A multipart batch applies the callback to every child (one delivery per child). `callbackUrl` is not part of content identity: an upload that replays an existing job keeps the original callback and ignores the new URL.
+
+The record field `callback` is `null` or `{url, status, attempts, nextAt, lastError, deliveredAt, deliveryId}`. `status` is `pending`, `delivered` or `failed`; `deliveryId` is `dlv_<14-digit UTC timestamp>_<8 lowercase hex>`, minted at intake and again when a retry starts a new terminal sequence. `url` and `deliveryId` are immutable through delivery updates; the other fields are delivery state.
+
+A dispatcher reads terminal records from the durable store (no in-memory queue), oldest first, with one delivery in flight, and POSTs to the URL:
+
+- headers `Content-Type: application/json`, `X-Pipeline-Event: job.succeeded|job.failed|job.cancelled`, `X-Pipeline-Delivery: <deliveryId>`, `X-Pipeline-Timestamp: <unix seconds>`, `X-Pipeline-Signature: sha256=<hex HMAC-SHA256(secret, timestamp + "." + body)>`
+- body `{event, deliveryId, sentAt, job: <job resource>}`
+- redirects are not followed (a redirect is a failure and its target receives no request); the request is bounded by `callbacks.timeoutMs`; at most 4 KiB of the response body is read and then the stream is cancelled
+
+A 2xx marks the delivery `delivered` (with `deliveredAt`) and clears `nextAt`/`lastError`. Anything else increments `attempts` and sets `lastError` to the HTTP status or a short error code, never the URL, the secret or the response body. Until `attempts` reaches `callbacks.maxDeliveries` the next attempt is due at `now + min(maxDelayMs, baseDelayMs * 2 ** (attempts - 1))`; at the cap the callback becomes `failed` with `nextAt: null`. Delivery is at-least-once: a crash after a 2xx but before the record write repeats the callback, so receivers deduplicate by `X-Pipeline-Delivery`.
+
+A retry (`failed|cancelled -> queued`) resets the callback to `pending` with `attempts: 0` and a fresh `deliveryId` while keeping the URL, so a retried job can deliver both its failure callback and its later success callback. Expiry marks a pending callback `failed` with `lastError: "expired"` and sends nothing. A delivery that finds its record retried or expired writes nothing: a stale write never clobbers the retry or expiry owner. A callback delivery updates the record's `updatedAt`, so a terminal batch aggregate's `updatedAt` moves when a child callback is delivered.
+
+### Dead-letter view
+
+`GET /v1/deadletter` is a projection over the same job index: terminal `failed` and `cancelled` records, oldest first (`createdAt`, then `id`), with `limit` 1..100 (default 20) and an exclusive opaque `cursor`. The response is `{items: [{job, errorReason, retryable}], nextCursor, total}`: `job` is the job resource, `errorReason` the record's error reason (`null` when absent) and `retryable` is `attempts < maxAttempts` (the job attempt cap, not the callback delivery cap). `total` counts every matching record, not the remainder after the cursor. There is no dead-letter store: expired tombstones, queued and succeeded jobs are excluded by reading the same records the rest of the API reads.
 
 ### Batches
 
@@ -339,7 +376,7 @@ Grouped batch results are derived on demand instead of packaged:
 - `pause()` stops new claims while running jobs continue; one claim already in flight may still start (single-threaded window). `resume()` clears it and wakes the loop.
 - `stop()` is idempotent and owns every child: it stops claiming, aborts every run, waits for the loop and for each run, and returns `{stopped, active, claimed, completed, failed}`. A claim that resolves after stop starts no child; it is finished `failed` / `worker-lost`. The worker's `killGraceMs` bounds each child; there is no separate runner grace period.
 - `status()` is `{running, paused, total, busy, slots, currentJobIds, claimed, completed, failed}`; `/v1/workers` serves the slots and `/v1/queue` the pause/count view.
-- Graceful shutdown stops claiming, signals running children, drains for a bounded period, then exits. The HTTP server drains first, then retention stops, then the runner stops, then the store closes.
+- Graceful shutdown stops claiming, signals running children, drains for a bounded period, then exits. The HTTP server drains first, then the runner stops, then the callback dispatcher stops, then retention stops, then the store closes.
 
 ### Errors
 
@@ -477,6 +514,7 @@ Retention expires terminal jobs after the TTL: it deletes `result.zip`, `result-
 - Logs redact configured secret values (tokens) and never contain uploaded document text beyond what the pipeline itself writes.
 - Upload admission is bounded in a fixed order, first failure wins: authentication (401/403) → per-client upload rate limit (`limits.uploadRatePerMinute` refilled continuously, `limits.uploadBurst` capacity; 429 `rate-limited` with an integer `Retry-After` header and `details {limit, retryAfterSec}`) → free-space floor (507 `disk-full` with `details {freeBytes, minFreeBytes}`) → parameter/header validation (400, before any body byte is read) → early queue-depth summary (503 `queue-full`) → body upload → atomic queue cap in the store. The router's unknown-query 400 runs before the handler, so the 429 > 400 precedence holds for handler-level validation only.
 - The queue cap is enforced under the store mutex: replay matching comes first and is never refused, and only a creating request counts `queued + running` before any directory is made. Retry enforces the same cap after its own state checks, so a not-retryable job is still 409. A request carrying an explicit `Idempotency-Key` skips the early summary check so the store can still replay it; a content-only upload under a full queue is refused before its body is read. A refused upload creates no job and leaves no temp file.
+- Callback URLs are SSRF-constrained: http(s) only, no userinfo, at most 2048 characters, the host must match `callbacks.allowedHosts` after normalization, and redirects are never followed. Deliveries are HMAC-signed over `<unix timestamp>.<body>` with a timestamp header the receiver can freshness-check; the secret comes from the environment only, is redacted from logs, and is stripped from the ingest child environment. Delivery is at-least-once (receivers deduplicate by delivery id), and a response body is read up to 4 KiB and then discarded, never logged.
 - Request bodies, filenames, idempotency keys and JSON fields are length-bounded and type-checked.
 
 ## Configuration
@@ -491,6 +529,7 @@ Environment variables (all optional except as noted):
 | `PDF_PIPELINE_DATA_ROOT` | job/result root |
 | `PDF_PIPELINE_TOKEN` | operator token (required for non-loopback binds) |
 | `PDF_PIPELINE_TOKEN_PREVIOUS` | rotation token accepted during rollover |
+| `PDF_PIPELINE_CALLBACK_SECRET` | HMAC secret for callback delivery; required when `callbacks.enabled` |
 | `PDF_PIPELINE_WORKERS` | worker concurrency |
 | `PDF_PIPELINE_INGEST_CLI` | ingest entry point (default in the ingest package) |
 | `PDF_PIPELINE_ANALYZED_ROOT` | publication target (default `analyzed/`) |
@@ -499,7 +538,7 @@ Environment variables (all optional except as noted):
 | `PDF_PIPELINE_AUTH_REQUIRED` | `auth.required` as a strict `true`/`false` env value (an empty value is ignored; anything else is `invalid-config` at `auth.required`) |
 | `PDF_PIPELINE_CONFIG` | config-file path used when `--config` is absent (an explicit `--config` wins); a deployment unit passes no flags, so this is its config channel |
 
-`pipeline.profiles` maps a profile name to an ingest pipeline YAML config path; `limits.maxAttempts` bounds how many worker starts a job may have; `limits.maxJobDurationMs` bounds one child run. `workers.pollMs` is the interval at which a running child is checked for the durable cancel flag, `workers.killGraceMs` is the SIGTERM-to-SIGKILL grace, `workers.idlePollMs` is the runner's idle wait (the wake-latency bound) and `limits.retentionSweepMs` is the retention sweep interval; all four are validated positive integers. `limits.uploadRatePerMinute` and `limits.uploadBurst` are the upload token bucket, `limits.maxQueueDepth` bounds active jobs for create and retry, and `limits.maxBatchFiles`/`limits.maxBatchBytes` bound one multipart batch (all in `LIMIT_KEYS`, validated as positive integers). `auth.tokens` is validated as described in §Authentication. `server.bodyLimitBytes` bounds JSON request bodies on non-upload routes, while the PDF upload body is bounded by `limits.maxUploadBytes` per part and `limits.maxBatchBytes` per batch.
+`callbacks` holds the webhook settings: `enabled` (default false), `secretEnv` (the closed name `PDF_PIPELINE_CALLBACK_SECRET`), `allowedHosts` (SSRF allow-list entries `host[:port]` or `[ipv6][:port]`), `maxDeliveries` (1..10), `baseDelayMs`, `maxDelayMs` (at least `baseDelayMs`), `timeoutMs`, and `pollMs` (the dispatcher's idle scan interval). `events` holds the SSE lifecycle: `followPollMs`, `heartbeatMs` (at least 100 and less than `maxFollowMs`) and `maxFollowMs`. Enabling callbacks with an empty `allowedHosts` is `invalid-config`, and enabling them without a resolved secret exits 2 before bind. `pipeline.profiles` maps a profile name to an ingest pipeline YAML config path; `limits.maxAttempts` bounds how many worker starts a job may have; `limits.maxJobDurationMs` bounds one child run. `workers.pollMs` is the interval at which a running child is checked for the durable cancel flag, `workers.killGraceMs` is the SIGTERM-to-SIGKILL grace, `workers.idlePollMs` is the runner's idle wait (the wake-latency bound) and `limits.retentionSweepMs` is the retention sweep interval; all four are validated positive integers. `limits.uploadRatePerMinute` and `limits.uploadBurst` are the upload token bucket, `limits.maxQueueDepth` bounds active jobs for create and retry, and `limits.maxBatchFiles`/`limits.maxBatchBytes` bound one multipart batch (all in `LIMIT_KEYS`, validated as positive integers). `auth.tokens` is validated as described in §Authentication. `server.bodyLimitBytes` bounds JSON request bodies on non-upload routes, while the PDF upload body is bounded by `limits.maxUploadBytes` per part and `limits.maxBatchBytes` per batch.
 
 Config validation is fail-fast: unknown enum values, negative limits, a missing ingest CLI, or an unwritable data root stop the process with a named error.
 
@@ -507,7 +546,7 @@ Config validation is fail-fast: unknown enum values, negative limits, a missing 
 
 - One process per data root; the lock file reports the owner on refusal.
 - Logs are one JSON object per line on stderr and optionally a daily rotating file; job logs are separate plain-text files. Every request emits exactly one `http.request` access line (requestId, method, route template, operationId, status, durationMs, tokenId) and never the raw URL, query string, headers, body or token value; error lines are separate `error`-level events.
-- `GET /metrics` (scope `jobs:read`) returns one JSON snapshot: `uptimeMs`; `http` requests/errors/byStatus/byOperation/durationMs; `jobs` (the store summary); `queue` paused and oldest queued age; `workers` total/busy; `uploads` accepted/bytes/rejected; `downloads` count/bytes (streamed bodies only, never HEAD); `pipeline` runs plus the exclusive succeeded/failed/cancelled/timeout/halt buckets; `retention` sweeps/purged/failed; `auth` enabled/rejected. Job, queue and worker values come from the live store and runner authorities; counters cover only what those authorities cannot derive. Startup recovery and a rejected worker run are not pipeline events (no settled record).
+- `GET /metrics` (scope `jobs:read`) returns one JSON snapshot: `uptimeMs`; `http` requests/errors/byStatus/byOperation/durationMs; `jobs` (the store summary); `queue` paused and oldest queued age; `workers` total/busy; `uploads` accepted/bytes/rejected; `downloads` count/bytes (streamed bodies only, never HEAD); `pipeline` runs plus the exclusive succeeded/failed/cancelled/timeout/halt buckets; `retention` sweeps/purged/failed; `callbacks` pending/delivered/failed/inFlight; `auth` enabled/rejected. Job, queue and worker values come from the live store and runner authorities; counters cover only what those authorities cannot derive. Startup recovery and a rejected worker run are not pipeline events (no settled record).
 - Deployment assets for macOS (launchd) and Linux (systemd) live in `tools/pdf-pipeline/deploy/` (plist and unit templates, an env template, the zero-dependency `render.mjs` renderer and the `run-pdf-pipeline.sh` wrapper that loads the env file). The operations guide `docs/guides/pdf-pipeline-operations.md` covers install, start/stop, token rotation, logs, backup, upgrade, retention/capacity and troubleshooting.
 - Backups only need `job.json` records and whatever the operator wants to keep; results are reproducible from inputs and the analyzed corpus is separately authoritative.
 
@@ -515,7 +554,7 @@ Config validation is fail-fast: unknown enum values, negative limits, a missing 
 
 `tools/pdf-pipeline/client.mjs` is the zero-dependency client for the whole agent loop plus queue management. It runs from source (`node tools/pdf-pipeline/client.mjs <verb> [options]`) and uses only Node builtins (global `fetch`, `node:util` `parseArgs`).
 
-Verbs: `upload`, `status`, `wait`, `list`, `cancel`, `retry`, `queue`, `pause`, `resume`, `purge`, `metrics`, `download`, `files`, `batch`, `doctor`. `upload <file>...` takes `--until`, `--profile`, `--target`, `--priority`, `--filename`, `--idempotency-key`, and optionally `--wait` and `--download <path>` for the one-command loop; one file is sent raw and two or more as one multipart batch. `batch status|wait|download <id>` reads and downloads a batch. `files <id>` prints the manifest; `files <id> <path> [--out <path>]` fetches one archived file.
+Verbs: `upload`, `status`, `wait`, `list`, `cancel`, `retry`, `queue`, `pause`, `resume`, `purge`, `metrics`, `download`, `files`, `batch`, `events`, `deadletter`, `doctor`. `upload <file>...` takes `--until`, `--profile`, `--target`, `--priority`, `--filename`, `--idempotency-key`, `--callback-url`, and optionally `--wait` and `--download <path>` for the one-command loop; one file is sent raw and two or more as one multipart batch. `batch status|wait|download <id>` reads and downloads a batch. `files <id>` prints the manifest; `files <id> <path> [--out <path>]` fetches one archived file. `events <id> [--since <seq>] [--follow]` writes the raw NDJSON or SSE stream to stdout (`--json` is the same stream; the server ends it, so no abort is installed unless `--request-timeout` is passed). `deadletter [--limit] [--cursor]` prints the envelope with `--json` or a compact table of id, status, error reason and retryability.
 
 - **Connection**: `--url` (default `PDF_PIPELINE_URL`, else `http://127.0.0.1:8130`). Token precedence is `--token` > `--token-file` > `PDF_PIPELINE_TOKEN` > `PDF_PIPELINE_TOKEN_FILE`; the token is sent as `Authorization: Bearer` and never printed, echoed or included in an error.
 - **Deadlines**: `--request-timeout <seconds>` bounds one HTTP request (default 30) through `AbortSignal.timeout`. `--wait-timeout <seconds>` is a strict integer 1..120 (default 120) used by `wait` and `upload --wait`; a wait request aborts at the wait timeout plus a 5 s request margin.

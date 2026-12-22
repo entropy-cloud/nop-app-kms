@@ -36,6 +36,8 @@ const VERBS = new Set([
   'download',
   'files',
   'batch',
+  'events',
+  'deadletter',
   'doctor',
 ]);
 
@@ -54,6 +56,9 @@ const OPTIONS = {
   priority: { type: 'string' },
   filename: { type: 'string' },
   'idempotency-key': { type: 'string' },
+  'callback-url': { type: 'string' },
+  since: { type: 'string' },
+  follow: { type: 'boolean', default: false },
   status: { type: 'string' },
   limit: { type: 'string' },
   cursor: { type: 'string' },
@@ -67,7 +72,8 @@ const USAGE = `Usage: node client.mjs <command> [options]
 
 Commands:
   upload <file>... [--until S0..S6] [--profile p] [--target t] [--priority 0..9]
-                [--filename name] [--idempotency-key k] [--wait] [--download <path>]
+                [--filename name] [--idempotency-key k] [--callback-url <url>]
+                [--wait] [--download <path>]
   status <id>              One job record
   wait <id>                Long-poll until terminal or --wait-timeout
   list [--status s] [--limit n] [--cursor c]
@@ -79,6 +85,8 @@ Commands:
   metrics                  JSON metrics snapshot
   download <id> --out <path> [--force]
   files <id> [<path>] [--out <path>]
+  events <id> [--since <seq>] [--follow]
+  deadletter [--limit n] [--cursor c]
   batch status <id>        One aggregate batch view
   batch wait <id>          Long-poll until every child is terminal or --wait-timeout
   batch download <id> --out <path> [--force]
@@ -451,6 +459,42 @@ export async function main(
     return envelope;
   }
 
+  // Raw streaming path (events): the server owns the end of the stream, so no
+  // abort is installed by default; an explicit --request-timeout adds one.
+  async function streamRequest(routePath, { headers = {}, timeoutMs = null } = {}) {
+    const url = `${baseUrl}${routePath}`;
+    const init = { method: 'GET', headers: { ...headers } };
+    if (token !== null) init.headers.Authorization = `Bearer ${token}`;
+    let signal = null;
+    if (timeoutMs !== null) {
+      const effectiveMs = Math.max(1, Math.round(timeoutMs));
+      if (typeof AbortSignal?.timeout === 'function') {
+        signal = AbortSignal.timeout(effectiveMs);
+        init.signal = signal;
+      }
+    }
+    let response;
+    try {
+      response = await raceWithSignal(fetchImpl(url, init), signal);
+    } catch (error) {
+      const timedOut = signal !== null && signal.aborted === true;
+      throw new ClientError(
+        'net-error',
+        timedOut
+          ? `request timed out after ${Math.round(timeoutMs)}ms`
+          : `request failed: ${error?.message ?? String(error)}`,
+      );
+    }
+    if (!response.ok) throw await envelopeError(response);
+    return response;
+  }
+
+  async function writeRawStream(response) {
+    for await (const chunk of response.body) {
+      stdout.write(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
+    }
+  }
+
   function requirePositional(index, name) {
     const value = positionals[index];
     if (value === undefined || value === '') {
@@ -474,6 +518,7 @@ export async function main(
       query.set('priority', values.priority);
     }
     if (values.filename !== undefined) query.set('filename', values.filename);
+    if (values['callback-url'] !== undefined) query.set('callbackUrl', values['callback-url']);
     return query;
   }
 
@@ -957,6 +1002,58 @@ export async function main(
         if (json) throw new UsageError('--json requires --out for a single file');
         for await (const chunk of response.body) {
           stdout.write(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
+        }
+        return 0;
+      }
+
+      case 'events': {
+        const id = requirePositional(1, 'id');
+        const query = new URLSearchParams();
+        if (values.since !== undefined) {
+          if (typeof values.since !== 'string' || !/^-?\d+$/.test(values.since) || Number(values.since) < -1) {
+            throw new UsageError('--since must be an integer >= -1');
+          }
+          query.set('since', values.since);
+        }
+        if (values.follow === true) query.set('follow', '1');
+        const suffix = query.size > 0 ? `?${query.toString()}` : '';
+        const response = await streamRequest(
+          `/v1/jobs/${encodeURIComponent(id)}/events${suffix}`,
+          {
+            headers: { Accept: values.follow === true ? 'text/event-stream' : 'application/x-ndjson' },
+            timeoutMs:
+              values['request-timeout'] === undefined ? null : requestTimeoutSec * 1000,
+          },
+        );
+        await writeRawStream(response);
+        return 0;
+      }
+
+      case 'deadletter': {
+        const query = new URLSearchParams();
+        if (values.limit !== undefined) {
+          parseStrictInteger(values.limit, { field: 'limit', min: 1, max: 100 });
+          query.set('limit', values.limit);
+        }
+        if (values.cursor !== undefined) query.set('cursor', values.cursor);
+        const suffix = query.size > 0 ? `?${query.toString()}` : '';
+        const envelope = await request(`/v1/deadletter${suffix}`);
+        if (json) {
+          printJson(envelope);
+        } else {
+          const { items, nextCursor, total } = envelope.data;
+          writeOut(
+            formatTable([
+              ['ID', 'STATUS', 'ERROR', 'RETRYABLE'],
+              ...items.map((entry) => [
+                entry.job.id,
+                entry.job.status,
+                entry.errorReason ?? '-',
+                String(entry.retryable),
+              ]),
+            ]),
+          );
+          writeOut(`total: ${total}\nnextCursor: ${nextCursor ?? '-'}\n`);
         }
         return 0;
       }

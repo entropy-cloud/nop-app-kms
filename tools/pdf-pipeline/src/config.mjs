@@ -206,6 +206,104 @@ function requirePositiveInteger(value, field) {
   }
 }
 
+function requireIntegerInRange(value, field, min, max) {
+  if (!Number.isInteger(value) || value < min || value > max) {
+    throw new ConfigError(
+      field,
+      `${field} must be an integer in ${min}..${max}, got ${JSON.stringify(value)}`,
+    );
+  }
+}
+
+// The SSE lifecycle knobs: a follow poll interval, a heartbeat that must be
+// able to fire inside one follow, and the follow deadline itself.
+export function validateEventsConfig(events) {
+  if (!isPlainObject(events)) throw new ConfigError('events', 'events must be an object');
+  requireIntegerInRange(events.followPollMs, 'events.followPollMs', 50, 10000);
+  requireIntegerInRange(events.maxFollowMs, 'events.maxFollowMs', 1000, 3600000);
+  requireIntegerInRange(events.heartbeatMs, 'events.heartbeatMs', 100, 3600000);
+  if (events.heartbeatMs >= events.maxFollowMs) {
+    throw new ConfigError(
+      'events.heartbeatMs',
+      `events.heartbeatMs must be less than events.maxFollowMs, got ${events.heartbeatMs} >= ${events.maxFollowMs}`,
+    );
+  }
+}
+
+// The only callback secret environment name the service reads (and the worker
+// strips from the ingest child environment).
+export const CALLBACK_SECRET_ENV_NAMES = Object.freeze(['PDF_PIPELINE_CALLBACK_SECRET']);
+
+const HOSTNAME_ENTRY_RE = /^[A-Za-z0-9.-]+(:\d{1,5})?$/;
+const IPV6_HOST_ENTRY_RE = /^\[[0-9a-fA-F:]+\](:\d{1,5})?$/;
+
+export function isValidAllowedHost(entry) {
+  return (
+    typeof entry === 'string' &&
+    entry !== '' &&
+    (HOSTNAME_ENTRY_RE.test(entry) || IPV6_HOST_ENTRY_RE.test(entry))
+  );
+}
+
+// The callback dispatcher's knobs plus the SSRF allow-list shape. A callback
+// that is enabled but could never be signed or addressed is a config error, not
+// a runtime surprise.
+export function validateCallbacksConfig(callbacks) {
+  if (!isPlainObject(callbacks)) throw new ConfigError('callbacks', 'callbacks must be an object');
+  if (typeof callbacks.enabled !== 'boolean') {
+    throw new ConfigError('callbacks.enabled', 'callbacks.enabled must be a boolean');
+  }
+  if (!CALLBACK_SECRET_ENV_NAMES.includes(callbacks.secretEnv)) {
+    throw new ConfigError(
+      'callbacks.secretEnv',
+      `callbacks.secretEnv must be one of ${CALLBACK_SECRET_ENV_NAMES.join(', ')}, got ${JSON.stringify(callbacks.secretEnv)}`,
+    );
+  }
+  if (!Array.isArray(callbacks.allowedHosts)) {
+    throw new ConfigError('callbacks.allowedHosts', 'callbacks.allowedHosts must be an array');
+  }
+  for (const [position, entry] of callbacks.allowedHosts.entries()) {
+    if (!isValidAllowedHost(entry)) {
+      throw new ConfigError(
+        `callbacks.allowedHosts[${position}]`,
+        `callbacks.allowedHosts[${position}] must be host[:port] or [ipv6][:port], got ${JSON.stringify(entry)}`,
+      );
+    }
+  }
+  requireIntegerInRange(callbacks.maxDeliveries, 'callbacks.maxDeliveries', 1, 10);
+  requireIntegerInRange(callbacks.baseDelayMs, 'callbacks.baseDelayMs', 100, 600000);
+  if (!Number.isInteger(callbacks.maxDelayMs) || callbacks.maxDelayMs < callbacks.baseDelayMs) {
+    throw new ConfigError(
+      'callbacks.maxDelayMs',
+      `callbacks.maxDelayMs must be an integer >= callbacks.baseDelayMs, got ${JSON.stringify(callbacks.maxDelayMs)}`,
+    );
+  }
+  requireIntegerInRange(callbacks.timeoutMs, 'callbacks.timeoutMs', 1000, 120000);
+  requireIntegerInRange(callbacks.pollMs, 'callbacks.pollMs', 100, 60000);
+  if (callbacks.enabled && callbacks.allowedHosts.length === 0) {
+    throw new ConfigError(
+      'callbacks.allowedHosts',
+      'callbacks.allowedHosts must not be empty when callbacks are enabled',
+    );
+  }
+}
+
+// The secret value is read from the environment only; it is never part of the
+// config object, a record, a log line or an error.
+export function resolveCallbackSecret(config, env = process.env) {
+  const callbacks = config?.callbacks;
+  if (!callbacks?.enabled) return null;
+  const raw = env?.[callbacks.secretEnv];
+  const value = typeof raw === 'string' ? raw.trim() : '';
+  if (value === '') {
+    throw new ConfigError(
+      'callbacks.secretEnv',
+      `${callbacks.secretEnv} must be set when callbacks are enabled`,
+    );
+  }
+  return value;
+}
+
 // The token model, validated wherever config is validated and again by
 // createAuthGate: an array of exactly {id, tokenEnv, scopes} entries with unique
 // ids and tokenEnv names, and scopes drawn from the closed vocabulary without
@@ -342,4 +440,7 @@ export function validateConfig(config) {
     throw new ConfigError('auth.required', 'auth.required must be a boolean');
   }
   validateAuthTokens(auth?.tokens ?? []);
+
+  validateEventsConfig(config.events);
+  validateCallbacksConfig(config.callbacks);
 }

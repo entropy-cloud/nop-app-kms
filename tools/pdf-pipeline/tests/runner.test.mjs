@@ -95,7 +95,7 @@ function maxOverlap(markers) {
   return max;
 }
 
-async function setup(t, { configPatch, env = {} } = {}) {
+async function setup(t, { configPatch, env = {}, runnerOptions = {} } = {}) {
   const root = await mkdtemp(path.join(tmpdir(), 'pdf-pipeline-runner-'));
   const markerDir = path.join(root, 'markers');
   setEnv(t, { FAKE_INGEST_MARKER_DIR: markerDir, FAKE_INGEST_MODE: 'success', ...env });
@@ -112,7 +112,7 @@ async function setup(t, { configPatch, env = {} } = {}) {
   configPatch?.(config);
 
   const worker = createWorker({ store, config, log, now: Date.now });
-  const runner = createRunner({ store, config, log, now: Date.now, worker });
+  const runner = createRunner({ store, config, log, now: Date.now, worker, ...runnerOptions });
 
   let seq = 0;
   async function createJob({ priority = 0, target = 'manual', filename = 'manual.pdf' } = {}) {
@@ -336,4 +336,30 @@ test('runner: a rejected run is logged, counted and its slot is released', { tim
   assert.ok(h.log.entries.some((entry) => entry.event === 'runner.job-error'));
   await waitFor(() => runner.status().busy === 0, { label: 'slot released after the rejection' });
   assert.deepEqual(runner.status().currentJobIds, []);
+});
+
+
+test('runner: onSettled runs once per settled run and a throwing hook cannot break the loop', { timeout: 20000 }, async (t) => {
+  const calls = [];
+  const h = await setup(t, {
+    runnerOptions: {
+      onSettled: ({ id, result }) => {
+        calls.push({ id, status: result?.status ?? null });
+        throw new Error('hook boom');
+      },
+    },
+  });
+  await h.runner.start();
+
+  const first = await h.createJob();
+  await waitFor(async () => (await h.store.get(first.id)).status === 'succeeded', { label: 'first' });
+  const second = await h.createJob({ target: 'second' });
+  await waitFor(async () => (await h.store.get(second.id)).status === 'succeeded', { label: 'second' });
+
+  assert.deepEqual(
+    calls.map((call) => call.id).sort(),
+    [first.id, second.id].sort(),
+  );
+  assert.ok(calls.every((call) => call.status === 'succeeded'));
+  assert.ok(h.log.entries.some((entry) => entry.event === 'runner.on-settled-failed'));
 });

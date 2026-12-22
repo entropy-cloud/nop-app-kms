@@ -29,7 +29,7 @@ audit-rounds: 0
 ### M3 — Ecosystem
 
 - [x] WI8 Batch jobs and per-job pipeline options (Owner: `docs/architecture/pdf-pipeline-service.md` §REST Contract; Deliverable: batch intake creating grouped child jobs with an aggregate view and transient grouped ZIP; deps: WI3, WI4)
-- [ ] WI9 Events, callbacks and queue administration (Owner: `docs/architecture/pdf-pipeline-service.md` §Endpoints, §Queue and worker semantics; Deliverable: appended job event trail served as NDJSON/SSE, optional HMAC-signed webhook callbacks with bounded retries, queue pause/resume, admin purge, dead-letter listing; deps: WI8)
+- [x] WI9 Events, callbacks and queue administration (Owner: `docs/architecture/pdf-pipeline-service.md` §Endpoints, §Queue and worker semantics; Deliverable: appended job event trail served as NDJSON/SSE, optional HMAC-signed webhook callbacks with bounded retries, queue pause/resume, admin purge, dead-letter listing; deps: WI8)
 - [ ] WI10 KMS integration and final acceptance (Owner: `docs/architecture/pdf-pipeline-service.md` §KMS Integration, `docs/architecture/knowledge-query.md`; Deliverable: opt-in publication into `analyzed/` plus retrieval index handoff, real-PDF end-to-end drill through MinerU/models with upload→wait→download→ZIP inspection, restart/cancel/concurrency drills, refreshed context/codebase map and a completion report; deps: WI6, WI9)
 
 ## Framework / Platform Reuse

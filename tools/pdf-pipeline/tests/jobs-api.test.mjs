@@ -8,7 +8,7 @@ import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import http from 'node:http';
-import { mkdir, mkdtemp, readdir, readFile, rename, rm, symlink, unlink, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readdir, readFile, rename, rm, symlink, unlink, writeFile, appendFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
@@ -16,6 +16,7 @@ import { buildCapabilities } from '../src/capabilities.mjs';
 import { loadConfig } from '../src/config.mjs';
 import { AUTH_SCOPES } from '../src/contract.mjs';
 import { createDiskGuard, createRateLimiter } from '../src/guards.mjs';
+import { SSE_END_FRAME, SSE_HEARTBEAT_FRAME, SSE_TIMEOUT_FRAME } from '../src/events.mjs';
 import { probeHealth } from '../src/health.mjs';
 import { createJobRecord, idempotencyKeyHash, normalizeTarget, validateJobRecord, withStatus } from '../src/job.mjs';
 import { createJobsService } from '../src/jobs.mjs';
@@ -252,6 +253,7 @@ const JOB_RESOURCE_KEYS = [
   'attempts',
   'batchId',
   'batchSize',
+  'callback',
   'cancelRequested',
   'createdAt',
   'error',
@@ -590,9 +592,11 @@ test('capabilities and OpenAPI project the four job operations from the registry
     'query:target',
     'query:priority',
     'query:filename',
+    'query:callbackUrl',
     'header:X-Filename',
     'header:X-Priority',
     'header:Idempotency-Key',
+    'header:X-Callback-Url',
   ]);
   for (const parameter of create.parameters) {
     assert.equal(parameter.required, false);
@@ -2141,4 +2145,498 @@ test('batch: manifest finishedAt is a child finish time, never the expiry update
   assert.notEqual(manifest.finishedAt, expired.record.updatedAt);
   assert.equal(manifest.totals.succeeded, 1);
   assert.equal(manifest.totals.failed, 1);
+});
+
+// M3-WI9: the event trail route (NDJSON snapshot and SSE follow).
+
+function fakeSseResponse() {
+  const chunks = [];
+  let closeHandler = null;
+  return {
+    status: null,
+    headers: null,
+    ended: false,
+    writeHeadCalls: 0,
+    writeHead(status, headers) {
+      this.writeHeadCalls += 1;
+      this.status = status;
+      this.headers = headers;
+    },
+    write(chunk) {
+      chunks.push(String(chunk));
+      return true;
+    },
+    end(chunk) {
+      if (chunk !== undefined) chunks.push(String(chunk));
+      this.ended = true;
+    },
+    on(event, handler) {
+      if (event === 'close') closeHandler = handler;
+    },
+    off() {},
+    close() {
+      closeHandler?.();
+    },
+    text() {
+      return chunks.join('');
+    },
+  };
+}
+
+test('events: NDJSON starts at seq 0 and since is exclusive', { timeout: 20000 }, async (t) => {
+  const h = await harness(t);
+  const job = (await upload(h)).body.data.job;
+  const paths = await h.store.jobPaths(await h.store.get(job.id));
+  await appendFile(
+    paths.eventPath,
+    `${JSON.stringify({ seq: 1, ts: new Date(AT + 1).toISOString(), type: 'job.started', jobId: job.id, data: {} })}\n`,
+  );
+
+  const response = await fetch(`${h.url}/v1/jobs/${job.id}/events`);
+  assert.equal(response.status, 200);
+  assert.match(response.headers.get('content-type'), /^application\/x-ndjson/);
+  const all = (await response.text())
+    .trim()
+    .split('\n')
+    .map((entry) => JSON.parse(entry));
+  assert.deepEqual(all.map((entry) => entry.seq), [0, 1]);
+  assert.equal(all[0].type, 'job.created');
+  assert.equal(all[0].jobId, job.id);
+
+  const filtered = (await (await fetch(`${h.url}/v1/jobs/${job.id}/events?since=0`)).text())
+    .trim()
+    .split('\n')
+    .map((entry) => JSON.parse(entry));
+  assert.deepEqual(filtered.map((entry) => entry.seq), [1]);
+});
+
+test('events: follow sends new events and ends on a terminal event', { timeout: 20000 }, async (t) => {
+  const h = await harness(t, {
+    configPatch: (config) => {
+      config.events.followPollMs = 50;
+    },
+  });
+  const job = (await upload(h)).body.data.job;
+  const paths = await h.store.jobPaths(await h.store.get(job.id));
+
+  const pending = fetch(`${h.url}/v1/jobs/${job.id}/events?follow=1`);
+  await new Promise((resolve) => setTimeout(resolve, 150));
+  await appendFile(
+    paths.eventPath,
+    `${JSON.stringify({ seq: 1, ts: new Date(AT + 1).toISOString(), type: 'job.started', jobId: job.id, data: { attempt: 1 } })}\n` +
+      `${JSON.stringify({ seq: 2, ts: new Date(AT + 2).toISOString(), type: 'job.succeeded', jobId: job.id, data: { exitCode: 0 } })}\n`,
+  );
+
+  const response = await pending;
+  assert.equal(response.status, 200);
+  assert.match(response.headers.get('content-type'), /^text\/event-stream/);
+  assert.equal(response.headers.get('cache-control'), 'no-cache');
+  const text = await response.text();
+  assert.ok(text.includes('id: 0\nevent: job.created\n'));
+  assert.ok(text.includes('id: 1\nevent: job.started\n'));
+  assert.ok(text.includes('id: 2\nevent: job.succeeded\n'));
+  assert.ok(text.endsWith(SSE_END_FRAME));
+});
+
+test('events: an already-terminal job with since past every event ends immediately', { timeout: 20000 }, async (t) => {
+  const h = await harness(t);
+  const job = (await upload(h)).body.data.job;
+  await fetch(`${h.url}/v1/jobs/${job.id}`, { method: 'DELETE' });
+
+  const response = await fetch(`${h.url}/v1/jobs/${job.id}/events?follow=1&since=1`);
+  assert.equal(response.status, 200);
+  assert.equal(await response.text(), SSE_END_FRAME);
+});
+
+test('events: injected now/sleep reaches the heartbeat and timeout frames', { timeout: 20000 }, async (t) => {
+  const h = await harness(t, {
+    configPatch: (config) => {
+      config.events.followPollMs = 100;
+      config.events.heartbeatMs = 100;
+      config.events.maxFollowMs = 1000;
+    },
+  });
+  h.runner.pause();
+  const job = (await upload(h)).body.data.job;
+
+  const res = fakeSseResponse();
+  let fakeNow = 0;
+  const sleeps = [];
+  const sleep = async (ms) => {
+    sleeps.push(ms);
+    fakeNow += ms;
+  };
+  await h.jobs.getJobEvents({
+    req: { method: 'GET' },
+    res,
+    params: { id: job.id },
+    query: { since: '0', follow: '1' },
+    requestId: 'req_events_clock',
+    sleep,
+    now: () => fakeNow,
+  });
+
+  const text = res.text();
+  assert.ok(text.includes(SSE_HEARTBEAT_FRAME), 'heartbeat frame');
+  assert.ok(text.endsWith(SSE_TIMEOUT_FRAME), 'timeout frame');
+  assert.equal(res.ended, true);
+  assert.deepEqual(sleeps, Array.from({ length: 10 }, () => 100));
+});
+
+test('events: after a client abort no further sleep happens and the handler settles', { timeout: 20000 }, async (t) => {
+  const h = await harness(t, {
+    configPatch: (config) => {
+      config.events.followPollMs = 100;
+      config.events.heartbeatMs = 100;
+      config.events.maxFollowMs = 1000;
+    },
+  });
+  h.runner.pause();
+  const job = (await upload(h)).body.data.job;
+
+  const res = fakeSseResponse();
+  let sleeps = 0;
+  const sleep = async () => {
+    sleeps += 1;
+    if (sleeps === 3) res.close();
+  };
+  await h.jobs.getJobEvents({
+    req: { method: 'GET' },
+    res,
+    params: { id: job.id },
+    query: { since: '0', follow: '1' },
+    requestId: 'req_events_abort',
+    sleep,
+    now: () => sleeps * 100,
+  });
+
+  assert.equal(sleeps, 3);
+  assert.equal(res.ended, false);
+});
+
+test('events: HEAD returns the GET headers and no body for both modes', { timeout: 20000 }, async (t) => {
+  const h = await harness(t);
+  const job = (await upload(h)).body.data.job;
+
+  const ndjson = await fetch(`${h.url}/v1/jobs/${job.id}/events`, { method: 'HEAD' });
+  assert.equal(ndjson.status, 200);
+  assert.match(ndjson.headers.get('content-type'), /^application\/x-ndjson/);
+  assert.equal(await ndjson.text(), '');
+
+  const sse = await fetch(`${h.url}/v1/jobs/${job.id}/events?follow=1`, { method: 'HEAD' });
+  assert.equal(sse.status, 200);
+  assert.match(sse.headers.get('content-type'), /^text\/event-stream/);
+  assert.equal(sse.headers.get('cache-control'), 'no-cache');
+  assert.equal(sse.headers.get('content-length'), '0');
+  assert.equal(await sse.text(), '');
+});
+
+test('events: a read error after the headers ends the stream without a second error', { timeout: 20000 }, async (t) => {
+  const h = await harness(t);
+  const job = (await upload(h)).body.data.job;
+  const paths = await h.store.jobPaths(await h.store.get(job.id));
+  await rm(paths.eventPath);
+  await mkdir(paths.eventPath);
+
+  const res = fakeSseResponse();
+  await h.jobs.getJobEvents({
+    req: { method: 'GET' },
+    res,
+    params: { id: job.id },
+    query: { follow: '1' },
+    requestId: 'req_events_error',
+  });
+
+  assert.equal(res.writeHeadCalls, 1);
+  assert.equal(res.status, 200);
+  assert.equal(res.ended, true);
+});
+
+test('events: invalid id/since/follow are 400, unknown job 404, no events file 200 empty', { timeout: 20000 }, async (t) => {
+  const seeded = 'job_20261221000000_aaaaaaaa';
+  const h = await harness(t, {
+    seed: async (dataRoot) => {
+      await seedRecord(dataRoot, recordFor({ id: seeded }));
+    },
+  });
+  const job = (await upload(h)).body.data.job;
+
+  const invalidId = await fetch(`${h.url}/v1/jobs/nope/events`);
+  assert.equal(invalidId.status, 400);
+  assert.equal((await invalidId.json()).error.details.field, 'id');
+
+  for (const query of ['since=-2', 'since=abc', 'since=1.5', 'follow=2', 'follow=true']) {
+    const response = await fetch(`${h.url}/v1/jobs/${job.id}/events?${query}`);
+    assert.equal(response.status, 400, query);
+    assert.equal((await response.json()).error.code, 'invalid-parameter', query);
+  }
+
+  const absent = await fetch(`${h.url}/v1/jobs/job_20261221135500_eeeeeeee/events`);
+  assert.equal(absent.status, 404);
+
+  const empty = await fetch(`${h.url}/v1/jobs/${seeded}/events`);
+  assert.equal(empty.status, 200);
+  assert.equal(await empty.text(), '');
+});
+
+test('events: the route projects into capabilities and OpenAPI', async (t) => {
+  const h = await harness(t);
+  const capabilities = buildCapabilities({ registry: h.routes, config: h.config, version: VERSION });
+  assert.ok(capabilities.contentTypes.response.includes('application/x-ndjson'));
+  assert.ok(capabilities.contentTypes.response.includes('text/event-stream'));
+
+  const openapi = buildOpenApi({ registry: h.routes, config: h.config, version: VERSION });
+  const route = openapi.paths['/v1/jobs/{id}/events'].get;
+  assert.equal(route.operationId, 'getJobEvents');
+  assert.ok(route.summary);
+  assert.deepEqual(
+    route.parameters.map((parameter) => `${parameter.in}:${parameter.name}`),
+    ['path:id', 'query:since', 'query:follow'],
+  );
+  assert.deepEqual(Object.keys(route.responses['200'].content).sort(), [
+    'application/x-ndjson',
+    'text/event-stream',
+  ]);
+  assert.ok(route.responses['400']);
+  assert.ok(route.responses['404']);
+});
+
+
+// M3-WI9: callback intake and the public callback summary.
+
+const callbackConfig = (config) => {
+  config.callbacks.enabled = true;
+  config.callbacks.allowedHosts = ['127.0.0.1', 'example.com:8443'];
+};
+
+test('callback intake: query and header are accepted, stored and summarized', { timeout: 20000 }, async (t) => {
+  const h = await harness(t, { configPatch: callbackConfig });
+
+  const viaQuery = await (
+    await postPdf(h.url, { query: `?callbackUrl=${encodeURIComponent('http://127.0.0.1/hook')}` })
+  ).json();
+  const queryJob = viaQuery.data.job;
+  assert.deepEqual(queryJob.callback, { status: 'pending', attempts: 0, deliveredAt: null });
+  const queryRecord = await h.store.get(queryJob.id);
+  assert.equal(queryRecord.callback.url, 'http://127.0.0.1/hook');
+  assert.match(queryRecord.callback.deliveryId, /^dlv_\d{14}_[a-f0-9]{8}$/);
+  assert.equal(queryRecord.callback.nextAt, null);
+
+  const viaHeader = await (
+    await postPdf(h.url, {
+      body: pdf('% header\n'),
+      headers: { 'x-callback-url': 'http://example.com:8443/header' },
+    })
+  ).json();
+  const headerJob = viaHeader.data.job;
+  assert.equal((await h.store.get(headerJob.id)).callback.url, 'http://example.com:8443/header');
+
+  // The query wins over the header.
+  const both = await (
+    await postPdf(h.url, {
+      body: pdf('% both\n'),
+      headers: { 'x-callback-url': 'http://example.com:8443/header' },
+      query: `?callbackUrl=${encodeURIComponent('http://127.0.0.1/query')}`,
+    })
+  ).json();
+  assert.equal((await h.store.get(both.data.job.id)).callback.url, 'http://127.0.0.1/query');
+});
+
+test('callback intake: disabled, disallowed host and invalid URL are 400 before the body', { timeout: 20000 }, async (t) => {
+  const disabled = await harness(t);
+  const refused = await postPdf(disabled.url, { query: '?callbackUrl=http%3A%2F%2F127.0.0.1%2Fhook' });
+  assert.equal(refused.status, 400);
+  assert.equal((await refused.json()).error.details.field, 'callbackUrl');
+
+  const h = await harness(t, { configPatch: callbackConfig });
+  for (const bad of [
+    'http://127.0.0.1:9999/hook',
+    'http://evil.example/hook',
+    'not-a-url',
+    'ftp://127.0.0.1/hook',
+    'http://user:pass@127.0.0.1/hook',
+    `http://127.0.0.1/${'a'.repeat(2048)}`,
+  ]) {
+    const response = await postPdf(h.url, { query: `?callbackUrl=${encodeURIComponent(bad)}` });
+    assert.equal(response.status, 400, bad);
+    const body = await response.json();
+    assert.equal(body.error.code, 'invalid-parameter', bad);
+    assert.equal(body.error.details.field, 'callbackUrl', bad);
+  }
+
+  const unknown = await postPdf(h.url, { query: '?bogus=1' });
+  assert.equal(unknown.status, 400);
+  assert.deepEqual((await unknown.json()).error.details.allowed, [
+    'until',
+    'profile',
+    'target',
+    'priority',
+    'filename',
+    'callbackUrl',
+  ]);
+});
+
+test('callback intake: a batch applies the callback to every child with its own delivery id', { timeout: 20000 }, async (t) => {
+  const h = await harness(t, { configPatch: callbackConfig });
+  const response = await postMultipart(h.url, TWO_FILES, {
+    query: `?callbackUrl=${encodeURIComponent('http://127.0.0.1/batch-hook')}`,
+  });
+  assert.equal(response.status, 202);
+  const body = await response.json();
+  assert.equal(body.data.jobs.length, 2);
+  const deliveryIds = new Set();
+  for (const job of body.data.jobs) {
+    assert.deepEqual(job.callback, { status: 'pending', attempts: 0, deliveredAt: null });
+    const record = await h.store.get(job.id);
+    assert.equal(record.callback.url, 'http://127.0.0.1/batch-hook');
+    deliveryIds.add(record.callback.deliveryId);
+  }
+  assert.equal(deliveryIds.size, 2);
+});
+
+test('callback resource: the summary is always present and hides the URL and delivery state', { timeout: 20000 }, async (t) => {
+  const h = await harness(t, { configPatch: callbackConfig });
+  const job = (await (await postPdf(h.url)).json()).data.job;
+  assert.equal(job.callback, null);
+  assert.equal(Object.hasOwn(job, 'callback'), true);
+
+  const record = await h.store.get(job.id);
+  assert.equal(record.callback, null);
+
+  const withCallback = await (
+    await postPdf(h.url, {
+      body: pdf('% callback\n'),
+      query: `?callbackUrl=${encodeURIComponent('http://127.0.0.1/hook')}`,
+    })
+  ).json();
+  const callbackJob = withCallback.data.job;
+  assert.deepEqual(Object.keys(callbackJob.callback).sort(), ['attempts', 'deliveredAt', 'status']);
+  for (const hidden of ['url', 'deliveryId', 'lastError', 'nextAt']) {
+    assert.equal(Object.hasOwn(callbackJob.callback, hidden), false, hidden);
+    assert.equal(JSON.stringify(callbackJob).includes('127.0.0.1/hook'), false, hidden);
+  }
+
+  await h.store.update(callbackJob.id, (draft) => ({
+    ...draft,
+    callback: {
+      ...draft.callback,
+      status: 'delivered',
+      attempts: 1,
+      deliveredAt: new Date(AT + 1000).toISOString(),
+      nextAt: null,
+    },
+  }));
+  const fetched = (await (await fetch(`${h.url}/v1/jobs/${callbackJob.id}`)).json()).data.job;
+  assert.deepEqual(fetched.callback, {
+    status: 'delivered',
+    attempts: 1,
+    deliveredAt: new Date(AT + 1000).toISOString(),
+  });
+});
+
+test('callback intake: a re-upload with a different callbackUrl replays the original unchanged', { timeout: 20000 }, async (t) => {
+  const h = await harness(t, { configPatch: callbackConfig });
+  const first = await postPdf(h.url, {
+    query: `?callbackUrl=${encodeURIComponent('http://127.0.0.1/first')}`,
+  });
+  const original = (await first.json()).data.job;
+  const before = await h.store.get(original.id);
+
+  const replay = await postPdf(h.url, {
+    query: `?callbackUrl=${encodeURIComponent('http://127.0.0.1/second')}`,
+  });
+  assert.equal(replay.status, 200);
+  assert.equal(replay.headers.get('idempotent-replayed'), 'true');
+  const replayed = (await replay.json()).data.job;
+  assert.equal(replayed.id, original.id);
+
+  const after = await h.store.get(original.id);
+  assert.deepEqual(after.callback, before.callback);
+  assert.equal(after.callback.url, 'http://127.0.0.1/first');
+});
+
+// M3-WI9: the dead-letter route.
+
+test('deadletter: failed and cancelled jobs appear oldest-first and others do not', { timeout: 20000 }, async (t) => {
+  const h = await harness(t);
+
+  const failed = (await upload(h)).body.data.job;
+  await h.store.claimNext({ at: h.now(), totalStages: 8 });
+  await h.store.finish(failed.id, {
+    status: 'failed',
+    at: h.now(),
+    exitCode: 1,
+    error: { reason: 'pipeline-failed', message: 'boom', exitCode: 1 },
+  });
+
+  const cancelled = (await upload(h)).body.data.job;
+  await fetch(`${h.url}/v1/jobs/${cancelled.id}`, { method: 'DELETE' });
+
+  const queued = (await upload(h)).body.data.job;
+  const succeeded = (await upload(h)).body.data.job;
+  await h.store.claimNext({ at: h.now(), totalStages: 8 });
+  await h.store.finish(succeeded.id, {
+    status: 'succeeded',
+    at: h.now(),
+    exitCode: 0,
+    result: {
+      workdir: 'upload',
+      zip: { size: 10, sha256: 'b'.repeat(64), filename: `upload-${succeeded.id.slice(-8)}.zip` },
+      files: { count: 1, bytes: 5 },
+      published: null,
+    },
+  });
+  await h.store.expire(succeeded.id, { at: Date.parse(succeeded.expiresAt) });
+
+  const response = await fetch(`${h.url}/v1/deadletter`);
+  assert.equal(response.status, 200);
+  const body = (await response.json()).data;
+  assert.deepEqual(
+    body.items.map((entry) => entry.job.id),
+    [failed.id, cancelled.id],
+  );
+  assert.equal(body.total, 2);
+  assert.equal(body.nextCursor, null);
+  assert.equal(body.items[0].errorReason, 'pipeline-failed');
+  assert.equal(body.items[0].retryable, true);
+  assert.equal(body.items[1].errorReason, 'cancelled');
+  assert.equal(body.items.some((entry) => entry.job.id === queued.id), false);
+  assert.equal(body.items.some((entry) => entry.job.id === succeeded.id), false);
+
+  // Exhausted attempts are not retryable.
+  await h.store.update(failed.id, (draft) => ({ ...draft, attempts: draft.maxAttempts }));
+  const exhausted = (await (await fetch(`${h.url}/v1/deadletter`)).json()).data;
+  assert.equal(exhausted.items[0].retryable, false);
+});
+
+test('deadletter: limit, cursor and query validation', { timeout: 20000 }, async (t) => {
+  const h = await harness(t);
+  for (let index = 0; index < 3; index += 1) {
+    const job = (await upload(h, { body: pdf(`% dead ${index}\n`) })).body.data.job;
+    await fetch(`${h.url}/v1/jobs/${job.id}`, { method: 'DELETE' });
+  }
+
+  const first = (await (await fetch(`${h.url}/v1/deadletter?limit=2`)).json()).data;
+  assert.equal(first.items.length, 2);
+  assert.equal(first.total, 3);
+  assert.equal(typeof first.nextCursor, 'string');
+
+  const second = (
+    await (await fetch(`${h.url}/v1/deadletter?limit=2&cursor=${encodeURIComponent(first.nextCursor)}`)).json()
+  ).data;
+  assert.equal(second.items.length, 1);
+  assert.equal(second.total, 3, 'total is every match, not the remainder');
+  assert.equal(second.nextCursor, null);
+
+  const malformed = await fetch(`${h.url}/v1/deadletter?cursor=nope`);
+  assert.equal(malformed.status, 400);
+  assert.equal((await malformed.json()).error.details.field, 'cursor');
+
+  const badLimit = await fetch(`${h.url}/v1/deadletter?limit=0`);
+  assert.equal(badLimit.status, 400);
+  assert.equal((await badLimit.json()).error.details.field, 'limit');
+
+  const unknown = await fetch(`${h.url}/v1/deadletter?bogus=1`);
+  assert.equal(unknown.status, 400);
+  assert.deepEqual((await unknown.json()).error.details.allowed, ['limit', 'cursor']);
 });

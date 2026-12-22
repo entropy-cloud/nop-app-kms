@@ -90,7 +90,15 @@ export function pipelineOutcomeBucket(result) {
   return 'failed';
 }
 
-export function createRunner({ store, config, log = noopLogger, now = Date.now, worker, metrics = null } = {}) {
+export function createRunner({
+  store,
+  config,
+  log = noopLogger,
+  now = Date.now,
+  worker,
+  metrics = null,
+  onSettled = null,
+} = {}) {
   if (!store) throw new TypeError('createRunner requires the job store');
   if (!config) throw new TypeError('createRunner requires the service config');
   if (!worker || typeof worker.run !== 'function') throw new TypeError('createRunner requires a worker with run()');
@@ -181,6 +189,18 @@ export function createRunner({ store, config, log = noopLogger, now = Date.now, 
     if (outcome === 'succeeded') completed += 1;
     else failed += 1;
     recordPipelineOutcome(result);
+    // The settle hook is a notification, never a control path: a throwing or
+    // rejecting hook cannot break the loop or change the settled record.
+    try {
+      const hooked = onSettled?.({ id: jobId, result });
+      if (hooked && typeof hooked.catch === 'function') {
+        hooked.catch((error) => {
+          log.error({ event: 'runner.on-settled-failed', id: jobId, message: error?.message ?? String(error) });
+        });
+      }
+    } catch (error) {
+      log.error({ event: 'runner.on-settled-failed', id: jobId, message: error?.message ?? String(error) });
+    }
     // Wake the loop so a freed slot is refilled immediately.
     wake();
   }

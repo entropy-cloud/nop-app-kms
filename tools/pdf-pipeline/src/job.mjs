@@ -15,6 +15,21 @@ export const BATCH_ID_RE = /^bat_\d{14}_[a-f0-9]{8}$/;
 
 export const TARGET_RE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/;
 
+// One delivery identity per terminal sequence: a retry starts a new sequence
+// and therefore a new id.
+export const DELIVERY_ID_RE = /^dlv_\d{14}_[a-f0-9]{8}$/;
+
+export const CALLBACK_STATUSES = Object.freeze(['pending', 'delivered', 'failed']);
+
+// Fields the dispatcher may never change; the other callback fields are its
+// delivery state. `store.update` enforces this list, while the retry
+// transition (which mints a new delivery id) goes through withStatus.
+export const CALLBACK_IMMUTABLE_FIELDS = Object.freeze(['url', 'deliveryId']);
+
+export const CALLBACK_SECRET_ENV = 'PDF_PIPELINE_CALLBACK_SECRET';
+
+const CALLBACK_URL_MAX_CHARS = 2048;
+
 export const ACTIVE_STATUSES = Object.freeze(['queued', 'running']);
 
 export const TERMINAL_STATUSES = Object.freeze(
@@ -50,7 +65,7 @@ const TRANSITIONS = Object.freeze({
 // Fields a caller may pass to withStatus for a target status. Everything else
 // is either auto-set by the transition or cleared by it.
 const ALLOWED_FIELDS = Object.freeze({
-  queued: Object.freeze(['expiresAt']),
+  queued: Object.freeze(['expiresAt', 'callback']),
   running: Object.freeze(['progress']),
   succeeded: Object.freeze(['exitCode', 'result']),
   failed: Object.freeze(['exitCode', 'error']),
@@ -139,6 +154,82 @@ export function assertJobId(id) {
   return id;
 }
 
+export function newDeliveryId(now = Date.now, randomHex = defaultRandomHex) {
+  const clock = typeof now === 'function' ? now : () => now;
+  const ms = clock();
+  if (!Number.isFinite(ms)) throw new TypeError('newDeliveryId requires a finite timestamp');
+  const hex = randomHex(4);
+  if (typeof hex !== 'string' || !/^[a-f0-9]{8}$/.test(hex)) {
+    throw new TypeError(`randomHex(4) must return 8 lowercase hex characters, got ${JSON.stringify(hex)}`);
+  }
+  return `dlv_${utcStamp(ms)}_${hex}`;
+}
+
+// http(s), no userinfo, bounded length. Host allow-listing is the route's job
+// (it needs the service config); this is the record-level shape check.
+export function isValidCallbackUrl(url) {
+  if (typeof url !== 'string' || url === '' || url.length > CALLBACK_URL_MAX_CHARS) return false;
+  let parsed;
+  try {
+    parsed = new URL(url);
+  } catch {
+    return false;
+  }
+  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return false;
+  if (parsed.username !== '' || parsed.password !== '') return false;
+  return parsed.hostname !== '';
+}
+
+// The intake value: one pending delivery, no attempt yet. `nextAt: null` means
+// "due as soon as the dispatcher sees it"; the dispatcher stamps it when it
+// selects the delivery.
+export function createCallbackState({ url, deliveryId, at }) {
+  if (!isValidCallbackUrl(url)) throw new TypeError(`invalid callback url: ${JSON.stringify(url)}`);
+  return {
+    url,
+    status: 'pending',
+    attempts: 0,
+    nextAt: null,
+    lastError: null,
+    deliveredAt: null,
+    deliveryId: deliveryId ?? newDeliveryId(() => at),
+  };
+}
+
+// Retry is a new terminal sequence: the URL survives, the delivery identity and
+// every attempt field do not.
+export function resetCallbackForRetry(callback, { at, deliveryId } = {}) {
+  if (callback === null || callback === undefined) return null;
+  return {
+    url: callback.url,
+    status: 'pending',
+    attempts: 0,
+    nextAt: null,
+    lastError: null,
+    deliveredAt: null,
+    deliveryId: deliveryId ?? newDeliveryId(() => at),
+  };
+}
+
+// The public projection: status and outcomes, never the URL, delivery id,
+// last error or next attempt time.
+export function callbackSummary(callback) {
+  if (callback === null || callback === undefined) return null;
+  return {
+    status: callback.status,
+    attempts: callback.attempts,
+    deliveredAt: callback.deliveredAt,
+  };
+}
+
+export function callbackEventType(record) {
+  if (!record?.callback) return null;
+  if (record.status === 'succeeded') return 'job.succeeded';
+  if (record.status === 'failed') return 'job.failed';
+  if (record.status === 'cancelled') return 'job.cancelled';
+  return null;
+}
+
 export class InvalidBatchIdError extends Error {
   constructor(id) {
     super(`Invalid batch id: ${JSON.stringify(id)}`);
@@ -198,6 +289,8 @@ export function createJobRecord({
   maxAttempts,
   batchId = null,
   batchSize = null,
+  callbackUrl = null,
+  deliveryId = null,
 }) {
   assertJobId(id);
   if (!Number.isFinite(at)) throw new TypeError('createJobRecord requires a numeric `at` (milliseconds)');
@@ -237,6 +330,12 @@ export function createJobRecord({
     idempotencyKeyHash: keyHash,
     batchId,
     batchSize,
+    // Always emitted: null is the explicit "no callback" value, so a client
+    // never distinguishes a missing field from an old record.
+    callback:
+      callbackUrl === null
+        ? null
+        : createCallbackState({ url: callbackUrl, deliveryId, at }),
     contentKey: contentKey({
       sha256: input.sha256,
       until: options.until,
@@ -395,6 +494,33 @@ export function validateJobRecord(record) {
   check(batchId === null || (typeof batchId === 'string' && BATCH_ID_RE.test(batchId)), 'batchId must be null or a batch id');
   check(batchSize === null || (Number.isInteger(batchSize) && batchSize >= 2), 'batchSize must be null or an integer >= 2');
   check((batchId === null) === (batchSize === null), 'batchId and batchSize must be set together');
+
+  // Callback state is one optional field. A record written before it existed
+  // reads as null (no schemaVersion bump, no old record is corrupt).
+  const callback = record.callback ?? null;
+  check(callback === null || isPlainObject(callback), 'callback must be null or an object');
+  if (callback !== null) {
+    check(isValidCallbackUrl(callback.url), 'callback.url must be an http(s) URL without userinfo (<= 2048 chars)');
+    check(CALLBACK_STATUSES.includes(callback.status), `callback.status must be one of ${CALLBACK_STATUSES.join(', ')}`);
+    check(Number.isInteger(callback.attempts) && callback.attempts >= 0, 'callback.attempts must be a non-negative integer');
+    check(callback.nextAt === null || isIsoTimestamp(callback.nextAt), 'callback.nextAt must be null or an ISO timestamp');
+    check(callback.lastError === null || typeof callback.lastError === 'string', 'callback.lastError must be null or a string');
+    check(callback.deliveredAt === null || isIsoTimestamp(callback.deliveredAt), 'callback.deliveredAt must be null or an ISO timestamp');
+    check(
+      typeof callback.deliveryId === 'string' && DELIVERY_ID_RE.test(callback.deliveryId),
+      'callback.deliveryId must match dlv_<14-digit UTC>_<8 lowercase hex>',
+    );
+    if (callback.status === 'delivered') {
+      check(callback.deliveredAt !== null, 'delivered callback: deliveredAt must be set');
+      check(callback.nextAt === null, 'delivered callback: nextAt must be null');
+    }
+    if (callback.status === 'failed') {
+      check(callback.nextAt === null, 'failed callback: nextAt must be null');
+    }
+    if (callback.status === 'pending') {
+      check(callback.deliveredAt === null, 'pending callback: deliveredAt must be null');
+    }
+  }
 
   switch (record.status) {
     case 'queued':

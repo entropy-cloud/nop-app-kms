@@ -301,6 +301,7 @@ test('worker: argv and child env are exact', { timeout: 15000 }, async (t) => {
     FAKE_INGEST_MODE: 'success',
     PDF_PIPELINE_TOKEN: 'secret-token',
     PDF_PIPELINE_TOKEN_PREVIOUS: 'old-token',
+    PDF_PIPELINE_CALLBACK_SECRET: 'callback-secret',
     KEEP_ME: 'yes',
   });
   let captured = null;
@@ -339,6 +340,7 @@ test('worker: argv and child env are exact', { timeout: 15000 }, async (t) => {
   assert.deepEqual(captured.options.stdio, ['ignore', 'pipe', 'pipe']);
   assert.equal(captured.options.env.PDF_PIPELINE_TOKEN, undefined);
   assert.equal(captured.options.env.PDF_PIPELINE_TOKEN_PREVIOUS, undefined);
+  assert.equal(captured.options.env.PDF_PIPELINE_CALLBACK_SECRET, undefined);
   assert.equal(captured.options.env.KEEP_ME, 'yes');
   assert.equal((await store.get(job.id)).attempts, 2);
 });
