@@ -18,6 +18,13 @@ index:
   chunk-overlap: 0.1 # sub-chunk overlap ratio (10%)
   embed-batch: 32
 
+# ---- nop-entropy VFS resource index (design §2.5; owner doc § Nop Resource Index) ----
+# One or more VFS roots; entries may be globs. Glob expansion keeps directories only and
+# excludes target/node_modules/_dump/.git. Root order is priority order (the first root
+# wins for a duplicate VFS path). Empty = nop graph off (the tables stay empty).
+nop-resources:
+  vfs-root: []
+
 embedding:
   adapter:
     openai-compat # none | openai-compat

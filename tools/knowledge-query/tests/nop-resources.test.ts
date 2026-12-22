@@ -4,17 +4,21 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import {
   classifyVfsPath,
   collectPathListResources,
+  expandVfsRoots,
   ingestNopResources,
+  normalizeVfsRoots,
 } from '../src/nop-resources.ts';
 import { ensureKnowledgeObjectTables, ensureNopResourceTables } from '../src/tables.ts';
 import { openStore } from '../src/store.ts';
+import { loadConfig, PACKAGE_ROOT } from '../src/config.ts';
+import { graphPath, loadNopResourceGraph, resetNopGraphCache } from '../src/graph.ts';
 
 // sentinel that must NEVER appear in any stored row: DSL fixture files carry it and
 // the collector is contractually barred from opening them
@@ -202,3 +206,201 @@ void test('nop-code-export branch of the collector seam throws not-implemented',
     store.close();
   }
 });
+
+// ---- Phase 1 (multi-root): normalization, glob expansion, union semantics ----
+
+void test('normalizeVfsRoots: strings only, trimmed, deduped, stable order', () => {
+  assert.deepEqual(normalizeVfsRoots(undefined), []);
+  assert.deepEqual(normalizeVfsRoots(null), []);
+  assert.deepEqual(normalizeVfsRoots(''), []);
+  assert.deepEqual(normalizeVfsRoots([]), []);
+  assert.deepEqual(normalizeVfsRoots(['  ', '']), []);
+  assert.deepEqual(normalizeVfsRoots(' /a '), ['/a']);
+  // non-string entries are ignored, never String()-ed; duplicates keep first occurrence
+  assert.deepEqual(normalizeVfsRoots(['/b', 1, null, ' /a ', '/b', ['/c'], true]), ['/b', '/a']);
+});
+
+void test('expandVfsRoots: glob expands to directories only, generated trees excluded', (t) => {
+  const root = mkdtempSync(path.join(tmpdir(), 'kqs-nopexpand-'));
+  t.after(() => {
+    rmSync(root, { recursive: true, force: true });
+  });
+  const mk = (rel: string) => mkdirSync(path.join(root, rel), { recursive: true });
+  mk('module-a/_vfs');
+  mk('module-b/_vfs');
+  mk('module-b/_vfs/nested/_vfs');
+  mk('target/classes/_vfs');
+  mk('_dump/nop-app/_vfs');
+  mk('node_modules/pkg/_vfs');
+  mk('.git/x/_vfs');
+  const got = expandVfsRoots([`${root}/**/_vfs`]);
+  assert.deepEqual(got, [
+    path.join(root, 'module-a/_vfs'),
+    path.join(root, 'module-b/_vfs'),
+    path.join(root, 'module-b/_vfs/nested/_vfs'),
+  ]);
+  // literal entries pass through verbatim (existence not required, no glob parsing),
+  // duplicates collapse to one root
+  assert.deepEqual(expandVfsRoots(['/definitely/not/here', '/definitely/not/here']), [
+    '/definitely/not/here',
+  ]);
+});
+
+void test('multi-root union: delta in root A pairs with its base in root B; repeats are idempotent', (t) => {
+  const rootA = mkdtempSync(path.join(tmpdir(), 'kqs-noproot-a-'));
+  const rootB = mkdtempSync(path.join(tmpdir(), 'kqs-noproot-b-'));
+  t.after(() => {
+    rmSync(rootA, { recursive: true, force: true });
+    rmSync(rootB, { recursive: true, force: true });
+  });
+  const deltaDir = path.join(rootA, '_delta', 'test-hr-delta', 'erp', 'hr', 'beans');
+  const baseDir = path.join(rootB, 'erp', 'hr', 'beans');
+  mkdirSync(deltaDir, { recursive: true });
+  mkdirSync(baseDir, { recursive: true });
+  writeFileSync(path.join(deltaDir, 'app-service.beans.xml'), '<beans/>\n');
+  writeFileSync(path.join(baseDir, 'app-service.beans.xml'), '<beans/>\n');
+
+  const got = collectPathListResources([rootA, rootB]);
+  const edgeSet = new Set(got.edges.map((e) => `${e.fromId}->${e.toId}(${e.edgeKind})`));
+  assert.ok(
+    edgeSet.has(
+      'nop-resource:_delta/test-hr-delta/erp/hr/beans/app-service.beans.xml->nop-resource:erp/hr/beans/app-service.beans.xml(nop-delta-override)',
+    ),
+    'delta in one root must pair with base in another root',
+  );
+  // a repeated root adds no duplicate rows/edges
+  assert.deepEqual(collectPathListResources([rootA, rootA, rootB]), got);
+});
+
+void test('single string root is equivalent to a one-entry array', (t) => {
+  const root = makeVfsRoot(t);
+  assert.deepEqual(collectPathListResources(root), collectPathListResources([root]));
+});
+
+void test('empty root sets never reach the sink (no silent table clear)', (t) => {
+  const calls: unknown[] = [];
+  const sink = {
+    replaceNopResources: (resources: unknown[], edges: unknown[]) => calls.push([resources, edges]),
+  };
+  assert.throws(
+    () => ingestNopResources({ source: 'path-list', vfsRoot: [], sink }),
+    /requires vfsRoot/,
+  );
+  assert.throws(
+    () => ingestNopResources({ source: 'path-list', vfsRoot: ['  ', ''], sink }),
+    /requires vfsRoot/,
+  );
+  const root = mkdtempSync(path.join(tmpdir(), 'kqs-nopempty-'));
+  t.after(() => {
+    rmSync(root, { recursive: true, force: true });
+  });
+  assert.throws(
+    () => ingestNopResources({ source: 'path-list', vfsRoot: `${root}/**/_vfs`, sink }),
+    /no VFS roots matched/,
+  );
+  // root exists but collects zero resources
+  assert.throws(
+    () => ingestNopResources({ source: 'path-list', vfsRoot: root, sink }),
+    /no VFS resources collected/,
+  );
+  assert.equal(calls.length, 0, 'sink must never see an empty collection');
+});
+
+void test('index wiring inputs: array roots stay an array; [] is gated by length', () => {
+  const roots = normalizeVfsRoots(['/a', '/b']);
+  assert.ok(Array.isArray(roots));
+  assert.notEqual(typeof roots, 'string'); // never String(array) => '/a,/b'
+  assert.deepEqual(roots, ['/a', '/b']);
+  // [] is truthy in JS: the build gate is `.length`, so an empty list must normalize empty
+  assert.equal(normalizeVfsRoots([]).length, 0);
+  assert.equal(normalizeVfsRoots(['']).length, 0);
+});
+
+// ---- Phase 3: real erp checkout navigation proof (env-gated, hermetic by default) ----
+
+const ERP_ROOT = process.env.ERP_DIR ?? '/Volumes/data2/app/nop-app-erp';
+const ERP_PROOF_SKIP =
+  process.env.ERP_VFS_PROOF !== '1'
+    ? 'ERP_VFS_PROOF=1 not set'
+    : !existsSync(ERP_ROOT)
+      ? `erp checkout not found: ${ERP_ROOT}`
+      : false;
+
+void test(
+  'ERP_VFS_PROOF: real erp corpus navigates a delta resource to its base',
+  { skip: ERP_PROOF_SKIP },
+  async (t) => {
+    const cfg = await loadConfig({
+      userConfig: path.join(PACKAGE_ROOT, 'config.erp.yaml'),
+      env: { ...process.env, ERP_DIR: ERP_ROOT },
+    });
+    const roots = normalizeVfsRoots(cfg['nop-resources']?.['vfs-root']);
+    assert.ok(roots.length, 'config.erp.yaml must configure at least one VFS root');
+
+    const dir = mkdtempSync(path.join(tmpdir(), 'kqs-erpproof-'));
+    t.after(() => {
+      rmSync(dir, { recursive: true, force: true });
+    });
+    const dbPath = path.join(dir, 'kb.sqlite');
+    const store = openStore(dbPath);
+    try {
+      ingestNopResources({ source: 'path-list', vfsRoot: roots, sink: store });
+    } finally {
+      store.close();
+    }
+
+    resetNopGraphCache();
+    const graph = loadNopResourceGraph(dbPath);
+    assert.ok(graph, 'nop graph must load from the collected erp corpus');
+
+    // --- diagnostics: measured facts, not pass/fail assertions ---
+    let resourceCount = 0;
+    let deltaCount = 0;
+    let pairable = 0;
+    for (const node of graph.nodes.values()) {
+      if (!node.id.startsWith('nop-resource:')) continue;
+      resourceCount++;
+      const cls = classifyVfsPath(node.id.slice('nop-resource:'.length));
+      if (cls?.deltaLayer) {
+        deltaCount++;
+        if (cls.basePath && graph.nodes.has(`nop-resource:${cls.basePath}`)) pairable++;
+      }
+    }
+    const edgeKeys = new Set<string>();
+    const byKind: Record<string, number> = {};
+    for (const [from, list] of graph.adj) {
+      for (const e of list) {
+        const key = `${[from, e.to].sort().join('\u0000')}\u0000${e.kind}`;
+        if (edgeKeys.has(key)) continue;
+        edgeKeys.add(key);
+        byKind[e.kind] = (byKind[e.kind] ?? 0) + 1;
+      }
+    }
+    t.diagnostic(`erp VFS roots: ${expandVfsRoots(roots).length} expanded from ${roots.length} configured entry`);
+    t.diagnostic(`non-module resource rows: ${resourceCount} (expected 4626)`);
+    t.diagnostic(`total nop rows: ${graph.nodes.size}`);
+    t.diagnostic(`edges: ${edgeKeys.size} by kind ${JSON.stringify(byKind)}`);
+    t.diagnostic(`delta resource nodes: ${deltaCount} (expected 16 unique delta paths)`);
+    t.diagnostic(`pairable delta -> base pairs: ${pairable} (expected 11)`);
+    // Recorded corpus fact, NOT an assertion: the value changes with the checkout and
+    // is re-evaluated by a human. Reopening owner: WI9 Maven module dependency DAG.
+    t.diagnostic(
+      `nop-module-dep edges: ${byKind['nop-module-dep'] ?? 0} (erp checkout has no app.module.yaml; data gap owned by WI9)`,
+    );
+
+    // floor, not equality: 11 today; degenerate to 1 pair must fail the proof
+    assert.ok(pairable >= 10, `expected >= 10 pairable delta paths, got ${pairable}`);
+
+    const from = 'nop-resource:_delta/test-hr-delta/erp/hr/beans/app-service.beans.xml';
+    const to = 'nop-resource:erp/hr/beans/app-service.beans.xml';
+    assert.ok(graph.nodes.has(from), `missing delta node ${from}`);
+    assert.ok(graph.nodes.has(to), `missing base node ${to}`);
+    const found = graphPath(graph, from, to, 3, 5);
+    assert.equal(found.found, true, 'delta resource must navigate to its base');
+    assert.ok(found.paths.length >= 1);
+    assert.ok(
+      found.paths.some((p) => p.edges.some((e) => e.kind === 'nop-delta-override')),
+      `expected a nop-delta-override edge on the path, got ${JSON.stringify(found.paths)}`,
+    );
+  },
+);

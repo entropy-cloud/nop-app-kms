@@ -188,6 +188,11 @@ export interface TelemetryConfig {
   root?: string;
 }
 
+export interface NopResourcesConfig {
+  /** One or more VFS roots (glob entries allowed); root order is priority order. */
+  'vfs-root'?: string | string[];
+}
+
 export interface AppConfig {
   corpus: string;
   index: IndexConfig;
@@ -196,6 +201,9 @@ export interface AppConfig {
   server: ServerConfig;
   domain: DomainConfig;
   deepsearch: DeepsearchConfig;
+  /** nop-entropy VFS resource collector (owner doc § Nop Resource Index); empty/absent
+   *  keeps the nop tables empty and the served graph degrades silently. */
+  'nop-resources'?: NopResourcesConfig;
   /** optional path to a versioned YAML library registry (relative to the package dir) */
   libraries?: string;
   /** optional root for per-library telemetry ledgers (improvement design §6) */

@@ -11,6 +11,7 @@ import {
   validateConfig,
   loadConfig,
   ConfigError,
+  PACKAGE_ROOT,
   resolvePath,
   isLocalEndpoint,
   resolveUpstreamApiKey,
@@ -259,6 +260,40 @@ void test('loadConfig: user config deep-merges over defaults (partial override)'
   assert.equal(cfg.index['fts-tokenizer'], 'unicode61');
   assert.equal(cfg.server.port, 9999);
   assert.equal(cfg.index['max-chunk-chars'], 6000, 'untouched default preserved');
+});
+
+void test('nop-resources: shipped default is empty; config.erp.yaml interpolates ERP_DIR', async () => {
+  const defaults = await loadConfig({ env: {} });
+  assert.deepEqual(defaults['nop-resources']?.['vfs-root'], [], 'nop collector off by default');
+  const erpConfig = path.join(PACKAGE_ROOT, 'config.erp.yaml');
+  // default branch of ${ERP_DIR:-...}
+  const fallback = await loadConfig({ userConfig: erpConfig, env: {} });
+  assert.deepEqual(fallback['nop-resources']?.['vfs-root'], [
+    '/Volumes/data2/app/nop-app-erp/**/_vfs',
+  ]);
+  // explicit env branch overrides the fallback
+  const overridden = await loadConfig({ userConfig: erpConfig, env: { ERP_DIR: '/tmp/erp' } });
+  assert.deepEqual(overridden['nop-resources']?.['vfs-root'], ['/tmp/erp/**/_vfs']);
+});
+
+void test('validateConfig: nop-resources is a mapping and vfs-root a string or string[]', () => {
+  const withRoots = (value: unknown) => {
+    const cfg: any = structuredClone(VALID);
+    cfg['nop-resources'] = value;
+    return cfg;
+  };
+  for (const bad of [
+    'yes',
+    { 'vfs-root': 5 },
+    { 'vfs-root': ['ok', 1] },
+    { 'vfs-root': { nested: true } },
+    { 'vfs-root': null },
+  ]) {
+    assert.throws(() => validateConfig(withRoots(bad)), ConfigError, JSON.stringify(bad));
+  }
+  for (const ok of [{ 'vfs-root': 'one' }, { 'vfs-root': ['a', 'b'] }, { 'vfs-root': [] }, {}]) {
+    assert.doesNotThrow(() => validateConfig(withRoots(ok)), JSON.stringify(ok));
+  }
 });
 
 void test('resolvePath: relative paths resolve against base, absolute pass through', () => {

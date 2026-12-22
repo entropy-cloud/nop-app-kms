@@ -18,7 +18,7 @@ import { corpusPathFor, loadRegistry } from './src/library.ts';
 import { createEmbedder, probeEmbedder, embedTextFor, persistVectors } from './src/embed.ts';
 import { parseSystemSpec, structureDoc, walkStructures } from './src/structures.ts';
 import { tableDoc, walkTables } from './src/tables.ts';
-import { ingestNopResources } from './src/nop-resources.ts';
+import { ingestNopResources, normalizeVfsRoots } from './src/nop-resources.ts';
 import { mapPool } from './src/pool.ts';
 import { recordCompileFingerprint } from './src/fingerprint.ts';
 
@@ -537,18 +537,19 @@ export async function main(argv: string[] = process.argv.slice(2)) {
     // the atomic --force rebuild both record the same four keys in the swapped-in index.
     await recordCompileFingerprint(store, config, corpus, PACKAGE_ROOT);
     // WI4 (design §2.5): nop-entropy path-list resources are derived index data and
-    // rebuild with the corpus. Configured via `nop-resources.vfs-root`; unset keeps the
-    // nop tables empty (the graph loader degrades silently). The path-list collector
+    // rebuild with the corpus. Configured via `nop-resources.vfs-root`; unset/empty keeps
+    // the nop tables empty (the graph loader degrades silently). The path-list collector
     // never reads XDSL content — paths and app.module.yaml manifests only.
-    const nopVfsRoot = (config as any)['nop-resources']?.['vfs-root'];
-    if (nopVfsRoot) {
+    // Empty arrays are truthy in JS: gate on the normalized length, never on the value.
+    const nopVfsRoots = normalizeVfsRoots(config['nop-resources']?.['vfs-root']);
+    if (nopVfsRoots.length) {
       const collected = ingestNopResources({
         source: 'path-list',
-        vfsRoot: String(nopVfsRoot),
+        vfsRoot: nopVfsRoots,
         sink: store,
       });
       log(
-        `nop-resources: ${collected.resources} node(s), ${collected.edges} edge(s) (granularity=path-list)`,
+        `nop-resources: ${nopVfsRoots.length} root(s), ${collected.resources} node(s), ${collected.edges} edge(s) (granularity=path-list)`,
       );
     }
     return summary;

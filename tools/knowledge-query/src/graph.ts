@@ -454,13 +454,16 @@ const SEED_EDGE_KINDS = ['uses-message', 'field-of', 'key-field-of', 'enumerates
 
 export function loadConfigGraph(config: any): LoadedGraph | null {
   const cfg = config?.domain?.conceptMap;
-  if (!cfg?.enabled) return null;
-  // WI4: the KMS-owned nop-resource graph merges into the served graph so
-  // graphNeighbors/graphPath/resolveNodeId navigate platform structure without
-  // special-casing. Absent nop data degrades to the curated map unchanged.
+  // WI4: the KMS-owned nop-resource graph is independent platform structure and is
+  // served even when the curated concept map is off (`enabled !== true`, matching the
+  // documented boolean semantics). Absent nop data still degrades to null.
+  const nopGraph = loadNopResourceGraph(nopIndexDbPath(config));
+  if (cfg?.enabled !== true) return nopGraph;
+  // Enabled: merge so graphNeighbors/graphPath/resolveNodeId navigate both without
+  // special-casing; an absent nop table leaves the curated map unchanged.
   return mergeGraphs(
     loadFullGraph(resolveGlossaryPath(String(cfg.path || ''))),
-    loadNopResourceGraph(nopIndexDbPath(config)),
+    nopGraph,
   );
 }
 

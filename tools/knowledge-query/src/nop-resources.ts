@@ -33,7 +33,7 @@
 // published data; tagging it to a collecting library would hide platform modules from
 // every other library for no isolation benefit.
 
-import { readdirSync, readFileSync } from 'node:fs';
+import { globSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 
@@ -133,14 +133,90 @@ export const RESOURCE_NODE_PREFIX = 'nop-resource:';
 
 const MODULE_MANIFEST = 'app.module.yaml';
 
+// ---- multi-root inputs (Phase 1) -----------------------------------------------
+
+/** A path with any of these segments is a generated/build tree, never a VFS root
+ *  (the erp checkout alone has 113 `_vfs` directories under `target/`). */
+const EXCLUDED_ROOT_SEGMENTS = new Set(['target', 'node_modules', '_dump', '.git']);
+
+const GLOB_META_RE = /[*?[\]{}]/;
+
+/** Normalize a configured `vfs-root` value (string or array of candidates) into
+ *  trimmed, non-empty, unique strings in first-occurrence order. Non-string entries
+ *  are ignored, never stringified. */
+export function normalizeVfsRoots(value: unknown): string[] {
+  const raw = Array.isArray(value) ? value : [value];
+  const out: string[] = [];
+  const seen = new Set<string>();
+  for (const entry of raw) {
+    if (typeof entry !== 'string') continue;
+    const trimmed = entry.trim();
+    if (!trimmed || seen.has(trimmed)) continue;
+    seen.add(trimmed);
+    out.push(trimmed);
+  }
+  return out;
+}
+
+/** Expand configured entries into concrete root directories, preserving entry order
+ *  (order is priority). Entries without glob metacharacters pass through verbatim and
+ *  are not required to exist (the traversal silently degrades on unreadable roots, the
+ *  pre-existing contract). Glob entries expand through `node:fs` globSync, keep
+ *  directories only, drop any path with a generated segment
+ *  (`target`/`node_modules`/`_dump`/`.git`), and are path-sorted then deduped. */
+export function expandVfsRoots(entries: string[]): string[] {
+  const out: string[] = [];
+  const seen = new Set<string>();
+  const add = (p: string): void => {
+    if (seen.has(p)) return;
+    seen.add(p);
+    out.push(p);
+  };
+  for (const entry of entries) {
+    if (!GLOB_META_RE.test(entry)) {
+      add(entry);
+      continue;
+    }
+    let matches: string[] = [];
+    try {
+      matches = globSync(entry, {
+        exclude: (p: string) => p.split('/').some((seg) => EXCLUDED_ROOT_SEGMENTS.has(seg)),
+      });
+    } catch {
+      continue; // malformed glob: zero matches, surfaced by the caller's zero-match error
+    }
+    matches.sort((a, b) => a.localeCompare(b));
+    for (const match of matches) {
+      if (match.split('/').some((seg) => EXCLUDED_ROOT_SEGMENTS.has(seg))) continue;
+      try {
+        if (!statSync(match).isDirectory()) continue;
+      } catch {
+        continue;
+      }
+      add(match);
+    }
+  }
+  return out;
+}
+
 function moduleIdOf(resource: NopResource): string | null {
   return resource.dslKind === 'module' ? resource.vfsPath : resource.moduleId;
 }
 
-/** Path-list collector: `readdirSync` recursion over the VFS root; reads ONLY
- *  `app.module.yaml` manifests (for `dependsOn`). DSL resource file contents are
- *  never opened (sentinel-tested). Deterministic: rows sorted by id. */
-export function collectPathListResources(vfsRoot: string): PathListCollection {
+/** Path-list collector: `readdirSync` recursion over one or more VFS roots merged into
+ *  the same `nop-resource:<vfsPath>` namespace (the first configured root wins for a
+ *  duplicate vfsPath). Reads ONLY `app.module.yaml` manifests (for `dependsOn`). DSL
+ *  resource file contents are never opened (sentinel-tested). Delta pairing and module
+ *  containment run in a second pass over every collected row, so a delta under one root
+ *  pairs with its base under another. Deterministic: rows sorted by id.
+ *  Empty inputs never reach a sink: no root after normalization throws `requires
+ *  vfsRoot`, a glob matching nothing throws `no VFS roots matched`, and the ingest seam
+ *  refuses an empty collection before `replaceNopResources`. */
+export function collectPathListResources(vfsRoot: string | string[]): PathListCollection {
+  const entries = normalizeVfsRoots(vfsRoot);
+  if (!entries.length) throw new Error('collectPathListResources: requires vfsRoot');
+  const roots = expandVfsRoots(entries);
+  if (!roots.length) throw new Error(`no VFS roots matched: ${entries.join(', ')}`);
   const resources = new Map<string, NopResource>();
   const edges = new Map<string, NopResourceEdge>();
   // classification per resource id (basePath is pairing-only, not a stored column)
@@ -165,61 +241,64 @@ export function collectPathListResources(vfsRoot: string): PathListCollection {
     if (!edges.has(key)) edges.set(key, { fromId, toId, edgeKind, granularity: 'path-list' });
   };
 
-  const stack = [vfsRoot];
-  while (stack.length) {
-    const dir = stack.pop() as string;
-    let dirents;
-    try {
-      dirents = readdirSync(dir, { withFileTypes: true });
-    } catch {
-      continue; // unreadable subtree: degrade silently, never throw mid-collection
-    }
-    const rel = (name: string) => path.relative(vfsRoot, path.join(dir, name)).replace(/\\/g, '/');
-    if (dirents.some((ent) => ent.isFile() && ent.name === MODULE_MANIFEST)) {
-      const moduleId = rel(MODULE_MANIFEST).replace(`/${MODULE_MANIFEST}`, '');
-      const moduleRow = ensureModule(moduleId);
-      // plain YAML manifest, NOT XDSL: §2.5 names app.module.yaml dependsOn as the
-      // module-structure source; only this file's content is ever read
+  for (const root of roots) {
+    const stack = [root];
+    while (stack.length) {
+      const dir = stack.pop() as string;
+      let dirents;
       try {
-        const doc = yaml.load(readFileSync(path.join(dir, MODULE_MANIFEST), 'utf8')) as {
-          dependsOn?: unknown;
-        } | null;
-        const deps = Array.isArray(doc?.dependsOn) ? (doc?.dependsOn as unknown[]) : [];
-        for (const dep of deps) {
-          if (typeof dep !== 'string' || dep === '') continue;
-          const depRow = ensureModule(dep);
-          addEdge(moduleRow.id, depRow.id, 'nop-module-dep');
-        }
+        dirents = readdirSync(dir, { withFileTypes: true });
       } catch {
-        /* unreadable manifest: module stays dep-less (Phase 2 Decision) */
+        continue; // unreadable subtree: degrade silently, never throw mid-collection
       }
-    }
-    for (const ent of dirents) {
-      const full = path.join(dir, ent.name);
-      // module manifests become module nodes (with dependsOn edges), not resources
-      if (ent.isFile() && ent.name === MODULE_MANIFEST) continue;
-      if (ent.isDirectory()) {
-        stack.push(full);
-        continue;
+      const rel = (name: string) => path.relative(root, path.join(dir, name)).replace(/\\/g, '/');
+      if (dirents.some((ent) => ent.isFile() && ent.name === MODULE_MANIFEST)) {
+        const moduleId = rel(MODULE_MANIFEST).replace(`/${MODULE_MANIFEST}`, '');
+        const moduleRow = ensureModule(moduleId);
+        // plain YAML manifest, NOT XDSL: §2.5 names app.module.yaml dependsOn as the
+        // module-structure source; only this file's content is ever read
+        try {
+          const doc = yaml.load(readFileSync(path.join(dir, MODULE_MANIFEST), 'utf8')) as {
+            dependsOn?: unknown;
+          } | null;
+          const deps = Array.isArray(doc?.dependsOn) ? (doc?.dependsOn as unknown[]) : [];
+          for (const dep of deps) {
+            if (typeof dep !== 'string' || dep === '') continue;
+            const depRow = ensureModule(dep);
+            addEdge(moduleRow.id, depRow.id, 'nop-module-dep');
+          }
+        } catch {
+          /* unreadable manifest: module stays dep-less (Phase 2 Decision) */
+        }
       }
-      if (!ent.isFile()) continue;
-      const vfsPath = rel(ent.name);
-      const cls = classifyVfsPath(vfsPath) ?? {
-        dslKind: 'other' as ResourceKind,
-        moduleId: null,
-        deltaLayer: null,
-        basePath: null,
-      };
-      const id = `${RESOURCE_NODE_PREFIX}${vfsPath}`;
-      classes.set(id, cls);
-      resources.set(id, {
-        id,
-        vfsPath,
-        dslKind: cls.dslKind,
-        moduleId: cls.moduleId,
-        deltaLayer: cls.deltaLayer,
-        granularity: 'path-list',
-      });
+      for (const ent of dirents) {
+        const full = path.join(dir, ent.name);
+        // module manifests become module nodes (with dependsOn edges), not resources
+        if (ent.isFile() && ent.name === MODULE_MANIFEST) continue;
+        if (ent.isDirectory()) {
+          stack.push(full);
+          continue;
+        }
+        if (!ent.isFile()) continue;
+        const vfsPath = rel(ent.name);
+        const id = `${RESOURCE_NODE_PREFIX}${vfsPath}`;
+        if (resources.has(id)) continue; // first configured root wins
+        const cls = classifyVfsPath(vfsPath) ?? {
+          dslKind: 'other' as ResourceKind,
+          moduleId: null,
+          deltaLayer: null,
+          basePath: null,
+        };
+        classes.set(id, cls);
+        resources.set(id, {
+          id,
+          vfsPath,
+          dslKind: cls.dslKind,
+          moduleId: cls.moduleId,
+          deltaLayer: cls.deltaLayer,
+          granularity: 'path-list',
+        });
+      }
     }
   }
 
@@ -258,8 +337,9 @@ export interface NopResourceSink {
 
 export interface IngestNopResourcesInput {
   source: 'path-list' | 'nop-code-export';
-  /** required for `path-list`: the nop-entropy VFS root to walk */
-  vfsRoot?: string;
+  /** required for `path-list`: one or more VFS roots to walk (glob entries allowed);
+   *  root order is priority order for duplicate vfs paths */
+  vfsRoot?: string | string[];
   sink: NopResourceSink;
 }
 
@@ -277,10 +357,15 @@ export function ingestNopResources(input: IngestNopResourcesInput): IngestNopRes
         'delivers the resource-dependency export — reopen this branch then, additively.',
     );
   }
-  if (!input.vfsRoot) {
+  const roots = normalizeVfsRoots(input.vfsRoot);
+  if (!roots.length) {
     throw new Error('ingestNopResources: source=path-list requires vfsRoot');
   }
-  const collected = collectPathListResources(input.vfsRoot);
+  const collected = collectPathListResources(roots);
+  if (!collected.resources.length) {
+    // never let an empty collection clear an existing graph through replaceNopResources
+    throw new Error(`no VFS resources collected under: ${roots.join(', ')}`);
+  }
   input.sink.replaceNopResources(collected.resources, collected.edges);
   return {
     source: input.source,

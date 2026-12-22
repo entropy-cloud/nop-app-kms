@@ -104,6 +104,19 @@ export function validateConfig(config: unknown): AppConfig {
     )
       fail('config.telemetry.root must be a non-empty string when present');
   }
+  // Optional nop VFS collector roots (owner doc § Nop Resource Index): a string or an
+  // array of strings; anything else would reach `.includes`/`String()` downstream.
+  if (config['nop-resources'] !== undefined) {
+    if (!isPlainObject(config['nop-resources']))
+      fail('config.nop-resources must be a mapping when present');
+    const vfsRoot = config['nop-resources']['vfs-root'];
+    if (
+      vfsRoot !== undefined &&
+      typeof vfsRoot !== 'string' &&
+      !(Array.isArray(vfsRoot) && vfsRoot.every((entry) => typeof entry === 'string'))
+    )
+      fail('config.nop-resources.vfs-root must be a string or an array of strings');
+  }
 
   const idx = config.index;
   if (!isPlainObject(idx)) fail('config.index must be a mapping');

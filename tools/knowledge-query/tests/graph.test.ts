@@ -549,3 +549,32 @@ void test('filterEdgesForLibrary keeps nop-resource edges (untagged, corpus-leve
     );
   }
 });
+
+void test('loadConfigGraph serves the nop graph when conceptMap is off', async (t) => {
+  const nopDb = await buildNopStoreFixture(t);
+  const emptyDir = mkdtempSync(path.join(tmpdir(), 'kqs-nonopdb-'));
+  t.after(() => {
+    rmSync(emptyDir, { recursive: true, force: true });
+  });
+  resetGraphCache();
+  resetNopGraphCache();
+  const withNop = loadConfigGraph({
+    index: { root: path.dirname(nopDb) },
+    domain: { conceptMap: { enabled: false, path: 'unused.yaml' } },
+  });
+  assert.ok(withNop, 'nop table present + conceptMap off must still serve a graph');
+  assert.equal(withNop.nodes.get('nop-module:nop/auth')?.kind, 'nop-module');
+  assert.equal(
+    withNop.nodes.get('nop-resource:nop/auth/LoginAction.view.xml')?.kind,
+    'nop-resource',
+  );
+  // no nop table -> the old null (503 degradation) behavior is preserved
+  resetNopGraphCache();
+  assert.equal(
+    loadConfigGraph({
+      index: { root: emptyDir },
+      domain: { conceptMap: { enabled: false, path: 'unused.yaml' } },
+    }),
+    null,
+  );
+});
