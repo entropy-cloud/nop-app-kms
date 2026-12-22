@@ -39,9 +39,12 @@ import {
   InvalidJobIdError,
   JobConflictError,
   JobNotFoundError,
+  KeyUsedBySingleJobError,
   JobStore,
+  QueueFullError,
   RetryExhaustedError,
 } from '../src/store.mjs';
+import { IncompleteBatchError } from '../src/batches.mjs';
 
 const AT = Date.parse('2026-12-21T13:55:00.123Z');
 const SHA = 'a'.repeat(64);
@@ -290,6 +293,8 @@ test('createJobRecord is the exact closed field set with pinned initial values',
   const record = baseRecord();
   assert.deepEqual(Object.keys(record).sort(), [
     'attempts',
+    'batchId',
+    'batchSize',
     'cancelRequested',
     'contentKey',
     'createdAt',
@@ -333,6 +338,8 @@ test('createJobRecord is the exact closed field set with pinned initial values',
   assert.equal(record.expiresAt, new Date(AT + RETENTION).toISOString());
   assert.equal(record.expiredAt, null);
   assert.equal(record.idempotencyKeyHash, null);
+  assert.equal(record.batchId, null);
+  assert.equal(record.batchSize, null);
   assert.equal(record.contentKey, contentKey({ sha256: SHA, until: 'S6', profile: 'default', target: 'manual' }));
   validateJobRecord(record);
 });
@@ -374,6 +381,12 @@ test('validateJobRecord rejects schema and per-status violations', () => {
   rejects({ ...cancelledRecord(), error: { ...CANCELLED_ERROR(), details: {} } }, 'cancelled without actor');
   rejects({ ...expiredRecord(), expiredAt: null }, 'expired without expiredAt');
   rejects({ ...expiredRecord(), finishedAt: null }, 'expired without finishedAt');
+
+  rejects({ ...baseRecord(), batchId: BATCH }, 'batchId without batchSize');
+  rejects({ ...baseRecord(), batchSize: 2 }, 'batchSize without batchId');
+  rejects({ ...baseRecord(), batchId: 'bat_bad', batchSize: 2 }, 'malformed batchId');
+  rejects({ ...baseRecord(), batchId: BATCH, batchSize: 1 }, 'batchSize below 2');
+  rejects({ ...baseRecord(), batchId: BATCH, batchSize: 2.5 }, 'non-integer batchSize');
 });
 
 test('validateJobRecord confines target and filename', () => {
@@ -1719,4 +1732,247 @@ test('store: purgeExpired reports a tombstone write failure per id instead of re
   assert.equal(outcome.failed.length, 1);
   assert.equal(outcome.failed[0].id, record.id);
   assert.equal(outcome.failed[0].reason, 'ENOENT');
+});
+
+// ---------------------------------------------------------------------------
+// M3-WI8: batch identity and the atomic group create
+// ---------------------------------------------------------------------------
+
+const BATCH = 'bat_20261221135500_ab12cd34';
+
+function batchRecords({
+  count = 2,
+  at = AT,
+  keyHash = null,
+  batchId = BATCH,
+  targetPrefix = 'batch',
+} = {}) {
+  const stamp = new Date(at).toISOString().replace(/[-:]/g, '').replace('T', '').slice(0, 14);
+  return Array.from({ length: count }, (_, index) =>
+    createJobRecord({
+      id: `job_${stamp}_${(0xab000000 + index).toString(16).padStart(8, '0')}`,
+      at,
+      input: {
+        filename: `${targetPrefix}-${index}.pdf`,
+        size: 10 + index,
+        sha256: (index === 0 ? 'a' : 'b').repeat(64),
+      },
+      options: { until: 'S6', profile: 'default', target: `${targetPrefix}-${index}`, priority: 0 },
+      idempotencyKeyHash: keyHash,
+      retentionMs: RETENTION,
+      maxAttempts: 3,
+      batchId,
+      batchSize: count,
+    }),
+  );
+}
+
+async function stageFiles(store, records) {
+  const paths = [];
+  for (const [index, record] of records.entries()) {
+    const staged = path.join(store.tmpDir, `staged-${index}-${record.id}.pdf`);
+    await writeFile(staged, '%PDF-1.4 staged');
+    paths.push(staged);
+  }
+  return paths;
+}
+
+test('store: createBatch commits one complete indexed group', async (t) => {
+  const { store, dataRoot } = await openStore(t);
+  const records = batchRecords();
+  const staged = await stageFiles(store, records);
+
+  const outcome = await store.createBatch({
+    records,
+    stagedInputs: staged,
+    maxActive: 10,
+    idempotencyKeyHash: null,
+  });
+  assert.equal(outcome.replayed, false);
+  assert.deepEqual(outcome.records.map((record) => record.id), records.map((record) => record.id));
+  for (const record of outcome.records) {
+    assert.equal(record.batchId, BATCH);
+    assert.equal(record.batchSize, 2);
+    assert.deepEqual(await store.get(record.id), record);
+  }
+  assert.deepEqual(
+    (await readdir(path.join(dataRoot, 'jobs'))).sort(),
+    records.map((record) => record.id).sort(),
+  );
+  assert.deepEqual(await readdir(store.tmpDir), []);
+  assert.equal(store.summary().queued, 2);
+
+  const page = await store.list({ batchId: BATCH });
+  assert.equal(page.total, 2);
+  assert.deepEqual(
+    (await store.batchSummary(BATCH)).map((record) => record.id),
+    records.map((record) => record.id).sort(),
+  );
+  assert.deepEqual(await store.batchSummary('bat_20261221135500_ffffffff'), []);
+  await assert.rejects(store.list({ batchId: 'nope' }), TypeError);
+});
+
+test('store: a keyed batch replay returns the same group and moves nothing', async (t) => {
+  const { store } = await openStore(t);
+  const keyHash = idempotencyKeyHash('batch-key-12345678');
+  const records = batchRecords({ keyHash });
+  const staged = await stageFiles(store, records);
+  const first = await store.createBatch({
+    records,
+    stagedInputs: staged,
+    maxActive: 10,
+    idempotencyKeyHash: keyHash,
+  });
+
+  const again = batchRecords({ keyHash, at: AT + 5000 });
+  const restaged = await stageFiles(store, again);
+  const replay = await store.createBatch({
+    records: again,
+    stagedInputs: restaged,
+    maxActive: 10,
+    idempotencyKeyHash: keyHash,
+  });
+  assert.equal(replay.replayed, true);
+  assert.deepEqual(
+    replay.records.map((record) => record.id),
+    first.records.map((record) => record.id),
+  );
+  assert.equal((await readdir(store.tmpDir)).length, restaged.length, 'the caller still owns replay files');
+});
+
+test('store: a batch key that matches a single job is refused', async (t) => {
+  const { store } = await openStore(t);
+  const keyHash = idempotencyKeyHash('shared-key-12345678');
+  const single = baseRecord({ id: 'job_20261221135500_cafe0001', idempotencyKeyHash: keyHash });
+  const stagedSingle = path.join(store.tmpDir, 'single.pdf');
+  await writeFile(stagedSingle, '%PDF-1.4 single');
+  await store.findOrCreate({
+    idempotencyKeyHash: keyHash,
+    contentKey: single.contentKey,
+    stagedInput: stagedSingle,
+    maxActive: 10,
+    makeRecord: () => single,
+  });
+
+  const records = batchRecords({ keyHash, at: AT + 1000 });
+  const staged = await stageFiles(store, records);
+  await assert.rejects(
+    store.createBatch({ records, stagedInputs: staged, maxActive: 10, idempotencyKeyHash: keyHash }),
+    (error) => {
+      assert.ok(error instanceof KeyUsedBySingleJobError);
+      assert.deepEqual(error.details, { id: single.id, reason: 'key-used-by-single-job' });
+      return true;
+    },
+  );
+});
+
+test('store: a partially expired group is refused on replay', async (t) => {
+  const { store, now } = await openStore(t);
+  const keyHash = idempotencyKeyHash('expiring-batch-key');
+  const records = batchRecords({ keyHash });
+  // The second child outlives the first so exactly one member is expired.
+  records[1] = { ...records[1], expiresAt: new Date(AT + RETENTION + 10000).toISOString() };
+  const staged = await stageFiles(store, records);
+  await store.createBatch({ records, stagedInputs: staged, maxActive: 10, idempotencyKeyHash: keyHash });
+
+  now.advance(RETENTION + 1000);
+  await store.requestCancel(records[0].id, { actor: 'api', at: now() });
+  await store.expire(records[0].id, { at: now() });
+
+  const again = batchRecords({ keyHash, at: now() });
+  const restaged = await stageFiles(store, again);
+  await assert.rejects(
+    store.createBatch({ records: again, stagedInputs: restaged, maxActive: 10, idempotencyKeyHash: keyHash }),
+    (error) => {
+      assert.ok(error instanceof IncompleteBatchError);
+      assert.equal(error.details.expected, 2);
+      return true;
+    },
+  );
+});
+
+test('store: createBatch counts every child against the queue cap', async (t) => {
+  const { store, dataRoot } = await openStore(t);
+  const records = batchRecords();
+  const staged = await stageFiles(store, records);
+  await assert.rejects(
+    store.createBatch({ records, stagedInputs: staged, maxActive: 1 }),
+    (error) => {
+      assert.ok(error instanceof QueueFullError);
+      assert.deepEqual(error.details, { active: 0, maxActive: 1 });
+      return true;
+    },
+  );
+  assert.deepEqual(await readdir(path.join(dataRoot, 'jobs')), []);
+  assert.equal(store.summary().queued, 0);
+});
+
+test('store: a mid-batch failure rolls back only what it created', async (t) => {
+  const { store, dataRoot } = await openStore(t);
+  const records = batchRecords();
+  const staged = await stageFiles(store, records);
+  const preCreated = path.join(dataRoot, 'jobs', records[1].id);
+  await mkdir(preCreated, { recursive: true });
+
+  await assert.rejects(
+    store.createBatch({ records, stagedInputs: staged, maxActive: 10 }),
+    (error) => {
+      assert.ok(error instanceof JobConflictError);
+      return true;
+    },
+  );
+  assert.deepEqual(await readdir(path.join(dataRoot, 'jobs')), [records[1].id]);
+  assert.equal(await store.get(records[0].id), null);
+  assert.equal(store.summary().queued, 0);
+  assert.equal(existsSync(staged[0]), false, 'the moved input went with its rolled-back directory');
+  assert.equal(existsSync(staged[1]), true, 'the not-yet-moved input stays with the caller');
+});
+
+test('store: a record written before batchId existed reads as null', async (t) => {
+  const root = await tempRoot(t);
+  const record = baseRecord();
+  const { batchId: _batchId, batchSize: _batchSize, ...legacy } = record;
+  await seedJob(root, legacy);
+
+  const { store } = await openStore(t, { dataRoot: root });
+  const read = await store.get(record.id);
+  assert.equal(read.batchId, null);
+  assert.equal(read.batchSize, null);
+});
+
+test('store: update cannot change the immutable batch identity', async (t) => {
+  const { store } = await openStore(t);
+  const records = batchRecords();
+  const staged = await stageFiles(store, records);
+  await store.createBatch({ records, stagedInputs: staged, maxActive: 10 });
+
+  for (const patch of [
+    { batchId: 'bat_20261221135500_ffffffff' },
+    { batchSize: 3 },
+  ]) {
+    await assert.rejects(
+      store.update(records[0].id, (draft) => ({ ...draft, ...patch })),
+      TypeError,
+      JSON.stringify(patch),
+    );
+  }
+});
+
+test('store: open sweeps tmp leftovers under the single-writer lock', async (t) => {
+  const root = await tempRoot(t);
+  const tmpDir = path.join(root, 'tmp');
+  await mkdir(tmpDir, { recursive: true });
+  await writeFile(path.join(tmpDir, 'upload-x.pdf'), 'x');
+  await writeFile(path.join(tmpDir, 'batch-y.zip'), 'y');
+
+  const log = captureLog();
+  const store = await JobStore.open({ dataRoot: root, now: clock(), log });
+  t.after(() => store.close());
+
+  assert.deepEqual(await readdir(tmpDir), []);
+  const sweep = log.entries.find((entry) => entry.event === 'store.tmp-swept');
+  assert.equal(sweep?.count, 2);
+
+  await writeFile(path.join(tmpDir, 'after-open.pdf'), 'z');
+  assert.deepEqual(await readdir(tmpDir), ['after-open.pdf'], 'only startup sweeps');
 });

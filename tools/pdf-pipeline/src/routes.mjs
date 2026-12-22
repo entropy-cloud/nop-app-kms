@@ -25,6 +25,16 @@ const locationHeader = {
   schema: { type: 'string' },
 };
 
+const attachmentHeader = {
+  description: 'Attachment filename of the grouped ZIP',
+  schema: { type: 'string' },
+};
+
+const contentShaHeader = {
+  description: 'SHA-256 of the response body',
+  schema: { type: 'string' },
+};
+
 const RESULT_FILE_CONTENT_TYPES = [
   'text/markdown',
   'application/json',
@@ -127,7 +137,16 @@ export function buildRoutes({ config, health, jobs, now = Date.now, log = null }
     summary: 'Upload a PDF and create a job',
     scope: 'jobs:write',
     tags: ['jobs'],
-    requestContentTypes: ['application/pdf'],
+    requestContentTypes: ['application/pdf', 'multipart/form-data'],
+    requestSchemas: {
+      'application/pdf': { type: 'string', format: 'binary' },
+      'multipart/form-data': {
+        type: 'object',
+        properties: {
+          file: { type: 'array', items: { type: 'string', format: 'binary' } },
+        },
+      },
+    },
     query: ['until', 'profile', 'target', 'priority', 'filename'],
     headers: ['X-Filename', 'X-Priority', 'Idempotency-Key'],
     paramDocs: {
@@ -161,7 +180,20 @@ export function buildRoutes({ config, health, jobs, now = Date.now, log = null }
       415: jsonResponse('Unsupported content type'),
     },
     handler: async ({ req, res, query, requestId, url }) => {
-      const { job, replayed } = await jobs.createJob({ req, url, query, requestId });
+      const outcome = await jobs.createJob({ req, url, query, requestId });
+      if (outcome.kind === 'batch') {
+        const headers = { Location: `/v1/batches/${outcome.batch.id}` };
+        if (outcome.replayed) headers['Idempotent-Replayed'] = 'true';
+        sendJson(
+          res,
+          outcome.replayed ? 200 : 202,
+          { batch: outcome.batch, jobs: outcome.jobs },
+          requestId,
+          headers,
+        );
+        return;
+      }
+      const { job, replayed } = outcome;
       const headers = { Location: `/v1/jobs/${job.id}` };
       if (replayed) headers['Idempotent-Replayed'] = 'true';
       sendJson(res, replayed ? 200 : 202, { job }, requestId, headers);
@@ -324,6 +356,7 @@ export function buildRoutes({ config, health, jobs, now = Date.now, log = null }
         method: delivery.method,
         requestId,
         log: log ?? undefined,
+        onDone: delivery.onDone ?? null,
       });
     },
   });
@@ -374,6 +407,86 @@ export function buildRoutes({ config, health, jobs, now = Date.now, log = null }
         method: delivery.method,
         requestId,
         log: log ?? undefined,
+      });
+    },
+  });
+
+  routes.push({
+    method: 'GET',
+    path: '/v1/batches/{id}',
+    operationId: 'getBatch',
+    summary: 'Read one batch aggregate',
+    scope: 'jobs:read',
+    tags: ['batches'],
+    requestContentTypes: [],
+    query: [],
+    headers: [],
+    responses: {
+      200: jsonResponse('The batch aggregate derived from its child jobs'),
+      400: jsonResponse('Invalid batch id'),
+      404: jsonResponse('Batch not found'),
+      409: jsonResponse('Incomplete batch group'),
+    },
+    handler: async ({ res, params, requestId }) => {
+      sendJson(res, 200, await jobs.getBatch({ params }), requestId);
+    },
+  });
+
+  routes.push({
+    method: 'GET',
+    path: '/v1/batches/{id}/wait',
+    operationId: 'waitBatch',
+    summary: 'Long-poll until every batch child is terminal or the timeout expires',
+    scope: 'jobs:read',
+    tags: ['batches'],
+    requestContentTypes: [],
+    query: ['timeout'],
+    headers: [],
+    paramDocs: {
+      timeout: 'Seconds to wait 1..120; defaults to 30. Returns the latest aggregate on timeout.',
+    },
+    responses: {
+      200: jsonResponse('The latest batch aggregate and whether the wait timed out'),
+      400: jsonResponse('Invalid batch id or timeout'),
+      404: jsonResponse('Batch not found'),
+      409: jsonResponse('Incomplete batch group'),
+    },
+    handler: async ({ res, params, query, requestId }) => {
+      sendJson(res, 200, await jobs.waitForBatch({ params, query }), requestId);
+    },
+  });
+
+  routes.push({
+    method: 'GET',
+    path: '/v1/batches/{id}/result',
+    operationId: 'getBatchResult',
+    summary: 'Grouped ZIP of the finished batch with its manifest',
+    scope: 'jobs:read',
+    tags: ['batches'],
+    requestContentTypes: [],
+    query: [],
+    headers: [],
+    responses: {
+      200: {
+        ...binaryResponse('The grouped batch ZIP', ['application/zip']),
+        headers: {
+          'Content-Disposition': attachmentHeader,
+          'X-Content-Sha256': contentShaHeader,
+        },
+      },
+      400: jsonResponse('Invalid batch id'),
+      404: jsonResponse('Batch not found'),
+      409: jsonResponse('Batch result unavailable, or an incomplete batch group'),
+    },
+    handler: async ({ req, res, params, requestId }) => {
+      const delivery = await jobs.getBatchResult({ params, req });
+      await sendFile(res, delivery.status, delivery.filePath, {
+        contentType: delivery.contentType,
+        headers: delivery.headers,
+        method: delivery.method,
+        requestId,
+        log: log ?? undefined,
+        onDone: delivery.onDone ?? null,
       });
     },
   });

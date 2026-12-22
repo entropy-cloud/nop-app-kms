@@ -129,7 +129,47 @@ test('registry content-type declarations are exactly what capabilities advertise
   ];
   assert.deepEqual(capabilities.contentTypes.upload, requests);
   assert.deepEqual(capabilities.contentTypes.response, responses);
+  assert.ok(capabilities.contentTypes.upload.includes('application/pdf'));
+  assert.ok(capabilities.contentTypes.upload.includes('multipart/form-data'));
   assert.ok(capabilities.contentTypes.response.includes('application/json'));
+});
+
+test('batch limits and the multipart/batch operations are discoverable', (t) => {
+  const { config } = makeConfig(t);
+  const registry = buildRegistry(config);
+  const capabilities = buildCapabilities({ registry, config, version: VERSION });
+  const openapi = buildOpenApi({ registry, config, version: VERSION });
+
+  assert.equal(capabilities.limits.maxBatchFiles, config.limits.maxBatchFiles);
+  assert.equal(capabilities.limits.maxBatchBytes, config.limits.maxBatchBytes);
+
+  const upload = openapi.paths['/v1/jobs'].post;
+  assert.deepEqual(upload.requestBody.content['application/pdf'].schema, {
+    type: 'string',
+    format: 'binary',
+  });
+  assert.deepEqual(upload.requestBody.content['multipart/form-data'].schema, {
+    type: 'object',
+    properties: { file: { type: 'array', items: { type: 'string', format: 'binary' } } },
+  });
+
+  const expected = [
+    ['/v1/batches/{id}', 'getBatch'],
+    ['/v1/batches/{id}/wait', 'waitBatch'],
+    ['/v1/batches/{id}/result', 'getBatchResult'],
+  ];
+  for (const [routePath, operationId] of expected) {
+    const operation = openapi.paths[routePath].get;
+    assert.equal(operation.operationId, operationId);
+    assert.ok(operation.summary);
+    assert.ok(operation.responses['200'], `${operationId} 200`);
+    assert.ok(operation.responses['400'], `${operationId} 400`);
+    assert.ok(operation.responses['404'], `${operationId} 404`);
+    assert.ok(operation.responses['409'], `${operationId} 409`);
+  }
+  assert.ok(
+    openapi.paths['/v1/batches/{id}/result'].get.responses['200'].content['application/zip'],
+  );
 });
 
 test('closed sets match the owner doc', () => {

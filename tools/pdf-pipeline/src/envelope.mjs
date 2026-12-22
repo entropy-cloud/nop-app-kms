@@ -72,16 +72,36 @@ export function sendBinary(
 // HEAD ends after the headers and never calls createStream (the no-read seam).
 // A stream error after the headers destroys the response and is logged; it can
 // never become an unhandled rejection.
+// `onDone` runs exactly once when the response is finished, closed or failed
+// (and after HEAD headers): derived artifacts use it to unlink themselves.
 export async function sendFile(
   res,
   status,
   filePath,
-  { headers = {}, contentType, method = 'GET', requestId, log, createStream = createReadStream } = {},
+  {
+    headers = {},
+    contentType,
+    method = 'GET',
+    requestId,
+    log,
+    createStream = createReadStream,
+    onDone = null,
+  } = {},
 ) {
+  const runOnDone = async () => {
+    if (typeof onDone !== 'function') return;
+    try {
+      await onDone();
+    } catch (error) {
+      log?.error?.({ event: 'result.cleanup-error', path: filePath, message: error.message });
+    }
+  };
+
   let info;
   try {
     info = await stat(filePath);
   } catch {
+    await runOnDone();
     throw new HttpError('internal-error', 'Internal server error', { reason: 'stat-failed' });
   }
 
@@ -94,6 +114,7 @@ export async function sendFile(
 
   if (method === 'HEAD') {
     res.end();
+    await runOnDone();
     return;
   }
 
@@ -102,7 +123,7 @@ export async function sendFile(
     const done = () => {
       if (settled) return;
       settled = true;
-      resolve();
+      void runOnDone().finally(resolve);
     };
 
     let stream;

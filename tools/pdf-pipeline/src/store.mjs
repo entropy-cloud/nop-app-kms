@@ -18,8 +18,10 @@ import { isDeepStrictEqual } from 'node:util';
 
 import { JOB_STATES } from './contract.mjs';
 import { resolveRepoPath } from './config.mjs';
+import { IncompleteBatchError } from './batches.mjs';
 import {
   ACTIVE_STATUSES,
+  BATCH_ID_RE,
   JOB_ID_RE,
   TERMINAL_STATUSES,
   assertJobId,
@@ -91,6 +93,17 @@ export class QueueFullError extends Error {
   }
 }
 
+// A batch intent may not reuse an Idempotency-Key that already belongs to a
+// single job: the two intents have different response shapes.
+export class KeyUsedBySingleJobError extends Error {
+  constructor(id) {
+    super(`Idempotency-Key already belongs to single job ${id}`);
+    this.name = 'KeyUsedBySingleJobError';
+    this.code = 'key-used-by-single-job';
+    this.details = { id, reason: 'key-used-by-single-job' };
+  }
+}
+
 const noopLogger = Object.freeze({
   debug() {},
   info() {},
@@ -108,9 +121,14 @@ const IMMUTABLE_FIELDS = Object.freeze([
   'options',
   'expiresAt',
   'idempotencyKeyHash',
+  'batchId',
+  'batchSize',
 ]);
 
 const clone = (value) => structuredClone(value);
+
+const sortByCreatedAtId = (a, b) =>
+  a.createdAt < b.createdAt ? -1 : a.createdAt > b.createdAt ? 1 : a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
 
 function encodeCursor(record) {
   return Buffer.from(`${record.createdAt}|${record.id}`, 'utf8').toString('base64url');
@@ -229,6 +247,24 @@ async function pathExists(target) {
   }
 }
 
+// The single-writer lock has already been taken when this runs, so no upload
+// can be in flight: every file under tmp/ is a leftover of a crashed request
+// or a crashed batch build.
+async function sweepTmpDir(tmpDir, log) {
+  let entries;
+  try {
+    entries = await readdir(tmpDir);
+  } catch (err) {
+    if (err.code === 'ENOENT') return 0;
+    throw err;
+  }
+  for (const name of entries) {
+    await rm(path.join(tmpDir, name), { recursive: true, force: true });
+  }
+  if (entries.length > 0) log.info({ event: 'store.tmp-swept', count: entries.length });
+  return entries.length;
+}
+
 export const JobStore = Object.freeze({
   async open({
     dataRoot,
@@ -250,6 +286,13 @@ export const JobStore = Object.freeze({
     await mkdir(jobsDir, { recursive: true });
 
     const lock = await acquireDataRootLock({ lockPath, pid, host, now: clock, version: VERSION });
+
+    try {
+      await sweepTmpDir(tmpDir, log);
+    } catch (err) {
+      await releaseDataRootLock({ lockPath, pid, startedAt: lock.startedAt });
+      throw err;
+    }
 
     const index = new Map();
     const corruptIds = new Set();
@@ -294,6 +337,10 @@ export const JobStore = Object.freeze({
           log.warn({ event: 'store.record-corrupt', id, message: `record id ${record.id} does not match its directory` });
           continue;
         }
+        // Records written before batch identity existed read as an explicit
+        // null pair; no schemaVersion bump and no old record becomes corrupt.
+        record.batchId ??= null;
+        record.batchSize ??= null;
         index.set(id, record);
         if (ACTIVE_STATUSES.includes(record.status)) {
           const inputPath = path.join(jobDir, 'input', record.input.filename);
@@ -345,13 +392,18 @@ export const JobStore = Object.freeze({
     // Called under the mutex, and only where an active record would be created
     // (a replay or a retry of an already-terminated record is never refused):
     // the count and the decision cannot interleave with another writer.
-    function assertQueueCapacity(maxActive) {
+    // `adding` is the number of active records the caller is about to create
+    // (a batch counts every child, not just one).
+    function assertQueueCapacity(maxActive, adding = 1) {
       if (maxActive === null || maxActive === undefined) return;
       if (!Number.isInteger(maxActive) || maxActive < 1) {
         throw new TypeError(`maxActive must be a positive integer, got ${JSON.stringify(maxActive)}`);
       }
+      if (!Number.isInteger(adding) || adding < 1) {
+        throw new TypeError(`adding must be a positive integer, got ${JSON.stringify(adding)}`);
+      }
       const active = activeCount();
-      if (active >= maxActive) throw new QueueFullError(active, maxActive);
+      if (active + adding > maxActive) throw new QueueFullError(active, maxActive);
     }
 
     // Delete-then-tombstone, shared by expire() and purgeExpired(). Assumes the
@@ -438,6 +490,9 @@ export const JobStore = Object.freeze({
           const matches = [];
           for (const record of index.values()) {
             if (record.status === 'expired') continue;
+            // A single/raw upload never replays a batch child: its response is
+            // a job, not a batch, and the single-file contract stays unchanged.
+            if ((record.batchId ?? null) !== null) continue;
             if (!(Date.parse(record.expiresAt) > at)) continue;
             if (missingInputIds.has(record.id)) {
               log.warn({ event: 'store.replay-input-missing', id: record.id });
@@ -509,6 +564,115 @@ export const JobStore = Object.freeze({
         });
       },
 
+      // One atomic group create: every child directory, record and index entry
+      // is either committed together (against concurrent in-process writers,
+      // under the mutex) or rolled back together. A crash between child writes
+      // can still leave a partial group on disk; replay refuses it.
+      async createBatch({ records, stagedInputs, maxActive = null, idempotencyKeyHash = null }) {
+        if (!Array.isArray(records) || records.length === 0) {
+          throw new TypeError('createBatch requires a non-empty records array');
+        }
+        if (!Array.isArray(stagedInputs) || stagedInputs.length !== records.length) {
+          throw new TypeError('createBatch requires one staged input per record');
+        }
+        if (idempotencyKeyHash !== null && typeof idempotencyKeyHash !== 'string') {
+          throw new TypeError('createBatch idempotencyKeyHash must be null or a string');
+        }
+        const batchId = records[0]?.batchId ?? null;
+        const batchSize = records[0]?.batchSize ?? null;
+        if (batchId === null || batchSize !== records.length) {
+          throw new TypeError('createBatch records must carry one batchId and batchSize equal to their count');
+        }
+        const ids = new Set();
+        for (const record of records) {
+          validateJobRecord(record);
+          if (record.status !== 'queued') {
+            throw new TypeError(`createBatch records must be queued, got ${record.status}`);
+          }
+          if ((record.batchId ?? null) !== batchId || (record.batchSize ?? null) !== batchSize) {
+            throw new TypeError('createBatch records must share one batchId and batchSize');
+          }
+          if ((record.idempotencyKeyHash ?? null) !== idempotencyKeyHash) {
+            throw new TypeError('createBatch records must carry the request idempotencyKeyHash');
+          }
+          if (ids.has(record.id)) throw new TypeError(`duplicate record id: ${record.id}`);
+          ids.add(record.id);
+        }
+
+        const at = clock();
+        return withMutex(async () => {
+          assertOpen();
+
+          // Replay first: the batch intent is identified by any child carrying
+          // the explicit key. A complete, fully live group replays; a partial
+          // or partially expired one is a crash artifact and is refused.
+          if (idempotencyKeyHash !== null) {
+            const live = [...index.values()].filter(
+              (record) =>
+                record.idempotencyKeyHash === idempotencyKeyHash &&
+                record.status !== 'expired' &&
+                Date.parse(record.expiresAt) > at,
+            );
+            if (live.length > 0) {
+              const chosen = [...live].sort(sortByCreatedAtId)[0];
+              if ((chosen.batchId ?? null) === null) throw new KeyUsedBySingleJobError(chosen.id);
+              const group = [...index.values()]
+                .filter((record) => (record.batchId ?? null) === chosen.batchId)
+                .sort(sortByCreatedAtId);
+              const alive = group.filter(
+                (record) => record.status !== 'expired' && Date.parse(record.expiresAt) > at,
+              );
+              if (group.length === batchSize && alive.length === group.length) {
+                return { records: group.map(clone), replayed: true };
+              }
+              throw new IncompleteBatchError(batchSize, group.length, {
+                batchId: chosen.batchId,
+                expired: group.length - alive.length,
+              });
+            }
+          }
+
+          assertQueueCapacity(maxActive, records.length);
+
+          const createdDirs = [];
+          const addedIndexIds = [];
+          try {
+            for (let position = 0; position < records.length; position += 1) {
+              const record = records[position];
+              const jobDir = jobDirOf(record.id);
+              try {
+                await mkdir(jobDir);
+              } catch (err) {
+                if (err.code === 'EEXIST') throw new JobConflictError(record.id);
+                throw err;
+              }
+              createdDirs.push(jobDir);
+              await mkdir(path.join(jobDir, 'input'));
+              await moveStagedInput(stagedInputs[position], path.join(jobDir, 'input', record.input.filename));
+              await writeRecordAtomic(jobDir, record);
+              await appendEventBestEffort({
+                jobDir,
+                jobId: record.id,
+                type: 'job.created',
+                data: { batchId },
+                at,
+                log,
+              });
+              index.set(record.id, clone(record));
+              addedIndexIds.push(record.id);
+            }
+          } catch (error) {
+            for (const dir of [...createdDirs].reverse()) {
+              await rm(dir, { recursive: true, force: true }).catch(() => {});
+            }
+            for (const id of addedIndexIds) index.delete(id);
+            throw error;
+          }
+
+          return { records: records.map(clone), replayed: false };
+        });
+      },
+
       async get(id) {
         assertJobId(id);
         if (corruptIds.has(id)) throw new CorruptJobRecordError(id);
@@ -516,9 +680,12 @@ export const JobStore = Object.freeze({
         return record ? clone(record) : null;
       },
 
-      async list({ status, limit = 100, cursor } = {}) {
+      async list({ status, batchId, limit = 100, cursor } = {}) {
         if (status !== undefined && !JOB_STATES.includes(status)) {
           throw new TypeError(`unknown status: ${JSON.stringify(status)}`);
+        }
+        if (batchId !== undefined && (typeof batchId !== 'string' || !BATCH_ID_RE.test(batchId))) {
+          throw new TypeError(`invalid batchId: ${JSON.stringify(batchId)}`);
         }
         if (!Number.isInteger(limit) || limit < 1 || limit > 100) {
           throw new TypeError(`limit must be an integer in 1..100, got ${JSON.stringify(limit)}`);
@@ -527,6 +694,9 @@ export const JobStore = Object.freeze({
 
         let records = [...index.values()];
         if (status !== undefined) records = records.filter((record) => record.status === status);
+        if (batchId !== undefined) {
+          records = records.filter((record) => (record.batchId ?? null) === batchId);
+        }
         records.sort((a, b) =>
           a.createdAt > b.createdAt ? -1 : a.createdAt < b.createdAt ? 1 : a.id > b.id ? -1 : a.id < b.id ? 1 : 0,
         );
@@ -669,8 +839,19 @@ export const JobStore = Object.freeze({
         });
       },
 
-      oldestQueuedAt() {
-        let oldest = null;
+      // The children of one batch in aggregate order. An unknown batch is an
+      // empty array; the route decides 404 and completeness.
+      batchSummary(batchId) {
+        if (typeof batchId !== 'string' || !BATCH_ID_RE.test(batchId)) {
+          throw new TypeError(`invalid batchId: ${JSON.stringify(batchId)}`);
+        }
+        return [...index.values()]
+          .filter((record) => (record.batchId ?? null) === batchId)
+          .sort(sortByCreatedAtId)
+          .map(clone);
+      },
+
+      oldestQueuedAt() {        let oldest = null;
         for (const record of index.values()) {
           if (record.status !== 'queued') continue;
           if (oldest === null || record.createdAt < oldest) oldest = record.createdAt;

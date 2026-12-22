@@ -303,6 +303,8 @@ Rollback is by commit: `git checkout <previous-commit>`, restart, verify. The da
 | `limits.retentionSweepMs` | `3600000` | sweep interval |
 | `limits.maxQueueDepth` | `1000` | active (queued + running) jobs; create and retry refuse beyond it |
 | `limits.maxUploadBytes` | `268435456` (256 MiB) | one upload body |
+| `limits.maxBatchFiles` | `20` | file parts in one multipart batch |
+| `limits.maxBatchBytes` | `536870912` (512 MiB) | total bytes in one multipart batch |
 | `limits.minFreeBytes` | `1073741824` (1 GiB) | free-space floor; below it uploads are 507 |
 | `workers.concurrency` | `1` (cap 8) | parallel pipeline children |
 | `limits.maxJobDurationMs` | `7200000` (2 h) | one child run before SIGTERM |

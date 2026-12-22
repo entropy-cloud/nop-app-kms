@@ -5,7 +5,7 @@
 // Token precedence: --token > --token-file > PDF_PIPELINE_TOKEN >
 // PDF_PIPELINE_TOKEN_FILE. The token is never printed, echoed or put in an error.
 
-import { createHash } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { open, readFile, rename, stat, unlink } from 'node:fs/promises';
 import path from 'node:path';
@@ -13,6 +13,7 @@ import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 
 import { VERSION } from './src/version.mjs';
+import { sanitizeFilename } from './src/upload.mjs';
 
 const DEFAULT_URL = 'http://127.0.0.1:8130';
 const DEFAULT_REQUEST_TIMEOUT_SEC = 30;
@@ -34,6 +35,7 @@ const VERBS = new Set([
   'metrics',
   'download',
   'files',
+  'batch',
   'doctor',
 ]);
 
@@ -64,7 +66,7 @@ const OPTIONS = {
 const USAGE = `Usage: node client.mjs <command> [options]
 
 Commands:
-  upload <file> [--until S0..S6] [--profile p] [--target t] [--priority 0..9]
+  upload <file>... [--until S0..S6] [--profile p] [--target t] [--priority 0..9]
                 [--filename name] [--idempotency-key k] [--wait] [--download <path>]
   status <id>              One job record
   wait <id>                Long-poll until terminal or --wait-timeout
@@ -77,6 +79,9 @@ Commands:
   metrics                  JSON metrics snapshot
   download <id> --out <path> [--force]
   files <id> [<path>] [--out <path>]
+  batch status <id>        One aggregate batch view
+  batch wait <id>          Long-poll until every child is terminal or --wait-timeout
+  batch download <id> --out <path> [--force]
   doctor                   Probe health, discovery and token scope
 
 Global options:
@@ -159,6 +164,48 @@ function jobErrorLine(job) {
   const reason = job.error?.reason ?? job.status;
   const message = job.error?.message ? `: ${job.error.message}` : '';
   return `pdf-pipeline-client: job ${job.id} ${job.status} (${reason})${message}\n`;
+}
+
+function batchBlock(batch, extra = {}) {
+  const counts = batch.counts ?? {};
+  const lines = [
+    `id: ${batch.id}`,
+    `status: ${batch.status}`,
+    `jobs: ${counts.total ?? batch.jobs?.length ?? 0} (queued ${counts.queued ?? 0}, running ${counts.running ?? 0}, succeeded ${counts.succeeded ?? 0}, failed ${counts.failed ?? 0}, cancelled ${counts.cancelled ?? 0}, expired ${counts.expired ?? 0})`,
+    `createdAt: ${batch.createdAt}`,
+    `updatedAt: ${batch.updatedAt}`,
+    `expiresAt: ${batch.expiresAt}`,
+  ];
+  for (const job of batch.jobs ?? []) {
+    lines.push(
+      `- ${job.id} ${job.status} ${job.target}${job.errorReason ? ` (${job.errorReason})` : ''}`,
+    );
+  }
+  for (const [key, value] of Object.entries(extra)) lines.push(`${key}: ${value}`);
+  return `${lines.join('\n')}\n`;
+}
+
+function batchErrorLine(batch) {
+  const reason = batch.errorReason ?? batch.status;
+  return `pdf-pipeline-client: batch ${batch.id} ${batch.status} (${reason})\n`;
+}
+
+// Repeated `file` parts with one boundary; the same field name as the parser,
+// the server tests and the OpenAPI document.
+function buildMultipartBody(files, boundary) {
+  const chunks = [];
+  for (const file of files) {
+    const filename = sanitizeFilename(file.name);
+    chunks.push(
+      Buffer.from(
+        `--${boundary}\r\nContent-Disposition: form-data; name="file"; filename="${filename}"\r\nContent-Type: application/pdf\r\n\r\n`,
+      ),
+    );
+    chunks.push(file.bytes);
+    chunks.push(Buffer.from('\r\n'));
+  }
+  chunks.push(Buffer.from(`--${boundary}--\r\n`));
+  return Buffer.concat(chunks);
 }
 
 function parseStrictInteger(raw, { field, min, max }) {
@@ -436,6 +483,12 @@ export async function main(
     });
   }
 
+  async function waitBatchRequest(id) {
+    return request(`/v1/batches/${encodeURIComponent(id)}/wait?timeout=${waitTimeoutSec}`, {
+      timeoutMs: waitTimeoutSec * 1000 + WAIT_REQUEST_MARGIN_MS,
+    });
+  }
+
   function oneFileEncodedPath(rawPath) {
     return String(rawPath)
       .split('/')
@@ -485,6 +538,14 @@ export async function main(
   async function downloadResult(id, destination, { force }) {
     await checkDestination(destination, { overwrite: force });
     const response = await request(`/v1/jobs/${encodeURIComponent(id)}/result`, {
+      expectBinary: true,
+    });
+    return writeStreamToFile(response, destination, { overwrite: force });
+  }
+
+  async function downloadBatchResult(id, destination, { force }) {
+    await checkDestination(destination, { overwrite: force });
+    const response = await request(`/v1/batches/${encodeURIComponent(id)}/result`, {
       expectBinary: true,
     });
     return writeStreamToFile(response, destination, { overwrite: force });
@@ -576,7 +637,8 @@ export async function main(
   async function run() {
     switch (verb) {
       case 'upload': {
-        const file = requirePositional(1, 'file');
+        const inputs = positionals.slice(1);
+        if (inputs.length === 0) throw new UsageError('missing argument: file');
         if (values.download !== undefined && values.wait !== true) {
           throw new UsageError('--download requires --wait');
         }
@@ -585,19 +647,89 @@ export async function main(
         if (values['idempotency-key'] !== undefined) {
           headers['Idempotency-Key'] = values['idempotency-key'];
         }
+        const files = [];
+        for (const file of inputs) {
+          try {
+            files.push({ name: path.basename(file), bytes: await readFile(path.resolve(cwd, file)) });
+          } catch (error) {
+            throw new UsageError(
+              `cannot read input file ${path.resolve(cwd, file)}: ${error.code ?? error.message}`,
+            );
+          }
+        }
         let body;
-        try {
-          body = await readFile(path.resolve(cwd, file));
-        } catch (error) {
-          throw new UsageError(`cannot read input file ${path.resolve(cwd, file)}: ${error.code ?? error.message}`);
+        let contentType;
+        if (files.length === 1) {
+          body = files[0].bytes;
+          contentType = 'application/pdf';
+        } else {
+          const boundary = `----pdf-pipeline-${randomBytes(8).toString('hex')}`;
+          body = buildMultipartBody(files, boundary);
+          contentType = `multipart/form-data; boundary=${boundary}`;
         }
         const suffix = query.size > 0 ? `?${query.toString()}` : '';
         const envelope = await request(`/v1/jobs${suffix}`, {
           method: 'POST',
           body,
-          contentType: 'application/pdf',
+          contentType,
           headers,
         });
+        const isBatch = envelope.data?.batch !== undefined;
+
+        if (values.wait !== true) {
+          if (json) printJson(envelope);
+          else if (isBatch) writeOut(batchBlock(envelope.data.batch));
+          else writeOut(jobBlock(envelope.data.job));
+          return 0;
+        }
+
+        if (isBatch) {
+          const batchId = envelope.data.batch.id;
+          const waited = await waitBatchRequest(batchId);
+          const aggregate = waited.data.batch;
+
+          if (values.download === undefined) {
+            if (json) printJson(waited);
+            else writeOut(batchBlock(aggregate, { timedOut: waited.data.timedOut }));
+            if (aggregate.status === 'failed' || aggregate.status === 'cancelled') {
+              writeErr(batchErrorLine(aggregate));
+              return 1;
+            }
+            return 0;
+          }
+
+          if (waited.data.timedOut) {
+            if (json) printJson({ batch: aggregate, download: null });
+            else {
+              writeOut(batchBlock(aggregate));
+              writeErr(batchErrorLine(aggregate));
+            }
+            return 1;
+          }
+
+          let download;
+          try {
+            download = await downloadBatchResult(batchId, values.download, {
+              force: values.force === true,
+            });
+          } catch (error) {
+            if (error instanceof UsageError) {
+              writeErr(`pdf-pipeline-client: ${error.message}\n`);
+              return 2;
+            }
+            if (json) printJson({ batch: aggregate, download: null });
+            else writeOut(batchBlock(aggregate));
+            writeErr(`pdf-pipeline-client: ${error.code ?? 'error'}: ${error.message}\n`);
+            return 1;
+          }
+          if (json) printJson({ batch: aggregate, download });
+          else {
+            writeOut(batchBlock(aggregate));
+            writeOut(`download: ${download.path} (${download.bytes} bytes, sha256 ${download.sha256})\n`);
+          }
+          return 0;
+        }
+
         const uploaded = envelope.data.job;
 
         if (values.wait !== true) {
@@ -649,6 +781,35 @@ export async function main(
           writeOut(`download: ${download.path} (${download.bytes} bytes, sha256 ${download.sha256})\n`);
         }
         return 0;
+      }
+
+      case 'batch': {
+        const action = requirePositional(1, 'batch command');
+        const id = requirePositional(2, 'batch id');
+        if (action === 'status') {
+          const envelope = await request(`/v1/batches/${encodeURIComponent(id)}`);
+          if (json) printJson(envelope);
+          else writeOut(batchBlock(envelope.data.batch));
+          return 0;
+        }
+        if (action === 'wait') {
+          const envelope = await waitBatchRequest(id);
+          if (json) printJson(envelope);
+          else writeOut(batchBlock(envelope.data.batch, { timedOut: envelope.data.timedOut }));
+          return 0;
+        }
+        if (action === 'download') {
+          if (values.out === undefined) throw new UsageError('batch download requires --out <path>');
+          const result = await downloadBatchResult(id, values.out, { force: values.force === true });
+          if (json) printJson(result);
+          else {
+            writeOut(`path: ${result.path}\n`);
+            writeOut(`bytes: ${result.bytes}\n`);
+            writeOut(`sha256: ${result.sha256}\n`);
+          }
+          return 0;
+        }
+        throw new UsageError(`unknown batch command: ${action}`);
       }
 
       case 'status': {

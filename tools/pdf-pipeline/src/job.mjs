@@ -11,6 +11,8 @@ export const SCHEMA_VERSION = 1;
 
 export const JOB_ID_RE = /^job_\d{14}_[a-f0-9]{8}$/;
 
+export const BATCH_ID_RE = /^bat_\d{14}_[a-f0-9]{8}$/;
+
 export const TARGET_RE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/;
 
 export const ACTIVE_STATUSES = Object.freeze(['queued', 'running']);
@@ -121,8 +123,33 @@ export function newJobId(now = Date.now, randomHex = defaultRandomHex) {
   return `job_${utcStamp(ms)}_${hex}`;
 }
 
+export function newBatchId(now = Date.now, randomHex = defaultRandomHex) {
+  const clock = typeof now === 'function' ? now : () => now;
+  const ms = clock();
+  if (!Number.isFinite(ms)) throw new TypeError('newBatchId requires a finite timestamp');
+  const hex = randomHex(4);
+  if (typeof hex !== 'string' || !/^[a-f0-9]{8}$/.test(hex)) {
+    throw new TypeError(`randomHex(4) must return 8 lowercase hex characters, got ${JSON.stringify(hex)}`);
+  }
+  return `bat_${utcStamp(ms)}_${hex}`;
+}
+
 export function assertJobId(id) {
   if (typeof id !== 'string' || !JOB_ID_RE.test(id)) throw new InvalidJobIdError(id);
+  return id;
+}
+
+export class InvalidBatchIdError extends Error {
+  constructor(id) {
+    super(`Invalid batch id: ${JSON.stringify(id)}`);
+    this.name = 'InvalidBatchIdError';
+    this.code = 'invalid-batch-id';
+    this.id = id;
+  }
+}
+
+export function assertBatchId(id) {
+  if (typeof id !== 'string' || !BATCH_ID_RE.test(id)) throw new InvalidBatchIdError(id);
   return id;
 }
 
@@ -169,6 +196,8 @@ export function createJobRecord({
   idempotencyKeyHash: keyHash = null,
   retentionMs,
   maxAttempts,
+  batchId = null,
+  batchSize = null,
 }) {
   assertJobId(id);
   if (!Number.isFinite(at)) throw new TypeError('createJobRecord requires a numeric `at` (milliseconds)');
@@ -206,6 +235,8 @@ export function createJobRecord({
     expiresAt: new Date(Date.parse(createdAt) + retentionMs).toISOString(),
     expiredAt: null,
     idempotencyKeyHash: keyHash,
+    batchId,
+    batchSize,
     contentKey: contentKey({
       sha256: input.sha256,
       until: options.until,
@@ -356,6 +387,14 @@ export function validateJobRecord(record) {
   check(typeof record.cancelRequested === 'boolean', 'cancelRequested must be a boolean');
   check(record.idempotencyKeyHash === null || isHash(record.idempotencyKeyHash), 'idempotencyKeyHash must be null or 64 lowercase hex characters');
   check(isHash(record.contentKey), 'contentKey must be 64 lowercase hex characters');
+
+  // Batch identity is one optional pair. A record written before the field
+  // existed reads as null (no schemaVersion bump, no old record is corrupt).
+  const batchId = record.batchId ?? null;
+  const batchSize = record.batchSize ?? null;
+  check(batchId === null || (typeof batchId === 'string' && BATCH_ID_RE.test(batchId)), 'batchId must be null or a batch id');
+  check(batchSize === null || (Number.isInteger(batchSize) && batchSize >= 2), 'batchSize must be null or an integer >= 2');
+  check((batchId === null) === (batchSize === null), 'batchId and batchSize must be set together');
 
   switch (record.status) {
     case 'queued':

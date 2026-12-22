@@ -78,6 +78,39 @@ curl -X POST http://127.0.0.1:8130/v1/admin/purge
 `200` with `Idempotent-Replayed: true` when an idempotency key or identical content
 replays an existing job.
 
+## Batch intake
+
+`POST /v1/jobs` also accepts `multipart/form-data`. One `file` part is a normal job;
+two or more parts become one batch of grouped ordinary child jobs (each keeps its own
+queue slot, timeout, cancel, retry and workdir). `until`, `profile` and `priority`
+apply to every child; `target` and `filename` are refused for more than one part.
+
+```bash
+# two PDFs -> one batch
+curl -X POST 'http://127.0.0.1:8130/v1/jobs?until=S3' \
+  -F 'file=@chapter-1.pdf;type=application/pdf' \
+  -F 'file=@chapter-2.pdf;type=application/pdf'
+
+# aggregate state, wait and grouped ZIP
+curl http://127.0.0.1:8130/v1/batches/<batchId>
+curl 'http://127.0.0.1:8130/v1/batches/<batchId>/wait?timeout=60'
+curl -OJ http://127.0.0.1:8130/v1/batches/<batchId>/result
+
+# the same loop with the client
+node tools/pdf-pipeline/client.mjs upload chapter-1.pdf chapter-2.pdf --wait --download batch.zip
+node tools/pdf-pipeline/client.mjs batch status <batchId> --json
+node tools/pdf-pipeline/client.mjs batch download <batchId> --out batch.zip
+```
+
+A batch is derived from its children: `GET /v1/batches/{id}` reports
+`queued|running|succeeded|partial|failed|cancelled|expired`, and the grouped ZIP
+contains `jobs/<target>-<id8>/…` per succeeded child plus
+`_pipeline/batch-manifest.json` with per-input outcomes and totals. The ZIP is built on
+demand and removed after the response; it is available once every child is terminal.
+Intake is at-least-once: a crash can leave a partial group, which is never reported
+complete and is refused on replay (`409 incomplete-batch`). Multi-file uploads without
+an `Idempotency-Key` are not deduplicated.
+
 ## Download flow
 
 1. Upload a PDF (`POST /v1/jobs`) and keep the returned job id.
@@ -170,8 +203,8 @@ are never touched, and a failed deletion leaves the record for the next sweep.
 
 The service owns one data root (default `pipeline-data/`): `server.lock` allows a
 single writer, `jobs/<jobId>/job.json` is the durable record, and `tmp/` holds
-in-flight uploads. Tests use temp roots and port 0; never point them at the real
-data root.
+in-flight uploads plus transient batch ZIPs (swept at startup). Tests use temp roots
+and port 0; never point them at the real data root.
 
 ## Authentication and limits
 
@@ -201,6 +234,7 @@ scopes come from `jobs:read`, `jobs:write`, `queue:admin`. Tokens are compared
 as SHA-256 digests in constant time and are redacted from logs.
 
 Admission knobs live in `config.default.json` under `limits`: `maxUploadBytes`,
+`maxBatchFiles` (20) and `maxBatchBytes` (512 MiB) for one multipart batch,
 `uploadRatePerMinute` (30) and `uploadBurst` (10) for the per-client upload
 bucket, `minFreeBytes` for the free-disk floor, `maxQueueDepth` for active jobs
 (create and retry). Refusals are `429 rate-limited` (with `Retry-After`), `507

@@ -42,6 +42,8 @@ export function buildCapabilities({ registry, config, version }) {
       maxJobDurationMs: config.limits.maxJobDurationMs,
       concurrency: config.workers.concurrency,
       retentionMs: config.limits.retentionMs,
+      maxBatchFiles: config.limits.maxBatchFiles,
+      maxBatchBytes: config.limits.maxBatchBytes,
     },
     jobStates: [...JOB_STATES],
     pipeline: {

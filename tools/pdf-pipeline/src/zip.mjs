@@ -7,7 +7,7 @@
 // `limits` instead of silently truncating.
 
 import { createHash } from 'node:crypto';
-import { lstat, open, readdir, readFile, unlink } from 'node:fs/promises';
+import { lstat, open, readdir, readFile, stat, unlink } from 'node:fs/promises';
 import path from 'node:path';
 import { deflateRawSync } from 'node:zlib';
 
@@ -26,6 +26,8 @@ const MAX_UINT16 = 0xffff;
 const MAX_UINT32 = 0xffffffff;
 
 const DEFAULT_LIMITS = Object.freeze({ maxEntries: 65535, maxBytes: 0xffffffff });
+
+const ROOT_PREFIX_RE = /^[A-Za-z0-9._-]+(\/[A-Za-z0-9._-]+)*\/$/;
 
 export class ZipPathError extends Error {
   constructor(archivePath, reason) {
@@ -134,13 +136,22 @@ function isNonAscii(value) {
 }
 
 export async function writeZip({
-  root,
+  root = null,
+  roots = null,
   outPath,
   exclude = [],
   extraEntries = [],
   limits = {},
 } = {}) {
-  if (typeof root !== 'string' || root === '') throw new TypeError('writeZip requires a root directory');
+  if ((root === null) === (roots === null)) {
+    throw new TypeError('writeZip requires exactly one of root or roots');
+  }
+  if (root !== null && (typeof root !== 'string' || root === '')) {
+    throw new TypeError('writeZip root must be a non-empty directory path');
+  }
+  if (roots !== null && !Array.isArray(roots)) {
+    throw new TypeError('writeZip roots must be an array of {prefix, root}');
+  }
   if (typeof outPath !== 'string' || outPath === '') throw new TypeError('writeZip requires an outPath');
   const maxEntries = limits.maxEntries ?? DEFAULT_LIMITS.maxEntries;
   const maxBytes = limits.maxBytes ?? DEFAULT_LIMITS.maxBytes;
@@ -151,9 +162,40 @@ export async function writeZip({
     throw new TypeError('limits.maxBytes must be a positive integer');
   }
 
-  const workdirFiles = (await listArchiveFiles(root)).filter(
-    (entry) => !isExcluded(entry.archivePath, exclude),
-  );
+  let workdirFiles = [];
+  if (root !== null) {
+    workdirFiles = await listArchiveFiles(root);
+  } else {
+    for (let index = 0; index < roots.length; index += 1) {
+      const entry = roots[index];
+      const prefix = entry?.prefix;
+      if (
+        typeof prefix !== 'string' ||
+        !ROOT_PREFIX_RE.test(prefix) ||
+        prefix.split('/').some((segment) => segment === '.' || segment === '..')
+      ) {
+        throw new ZipPathError(String(prefix ?? ''), `invalid root prefix at index ${index}`);
+      }
+      const dir = entry?.root;
+      if (typeof dir !== 'string' || dir === '') {
+        throw new TypeError(`roots[${index}].root must be a directory path`);
+      }
+      let info;
+      try {
+        info = await stat(dir);
+      } catch {
+        throw new ZipPathError(prefix, 'root is not a directory');
+      }
+      if (!info.isDirectory()) throw new ZipPathError(prefix, 'root is not a directory');
+      for (const file of await listArchiveFiles(dir)) {
+        workdirFiles.push({ ...file, archivePath: prefix + file.archivePath });
+      }
+    }
+    workdirFiles.sort((a, b) =>
+      a.archivePath < b.archivePath ? -1 : a.archivePath > b.archivePath ? 1 : 0,
+    );
+  }
+  workdirFiles = workdirFiles.filter((entry) => !isExcluded(entry.archivePath, exclude));
 
   const extras = [];
   for (const extra of extraEntries) {

@@ -31,6 +31,8 @@ export const KNOWN_STAGES = Object.freeze([
 
 export const LIMIT_KEYS = Object.freeze([
   'maxUploadBytes',
+  'maxBatchFiles',
+  'maxBatchBytes',
   'maxQueueDepth',
   'maxJobDurationMs',
   'retentionMs',

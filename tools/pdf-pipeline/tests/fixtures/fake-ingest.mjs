@@ -13,6 +13,8 @@
 //   FAKE_INGEST_MARKER_DIR=<dir>  (writes <token>-start.json / <token>-end.json
 //                              carrying pid, timestamps, target and mode so
 //                              concurrency, overlap and wake are observable)
+//   FAKE_INGEST_FAIL_NAME=<filename>  (exit 3 for exactly the child whose input
+//                              basename matches; lets one batch child fail)
 
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { mkdir, writeFile } from 'node:fs/promises';
@@ -97,6 +99,12 @@ async function main() {
     log(`>>> ${stage}`);
     if (mode === 'slow' && sleepMs > 0) await sleep(sleepMs);
     log(`<<< ${stage} done in 0s`);
+  }
+
+  const failName = process.env.FAKE_INGEST_FAIL_NAME ?? null;
+  if (failName !== null && path.basename(args.input ?? '') === failName) {
+    log(`failing ${failName} by request`);
+    process.exit(3);
   }
 
   if (mode === 'hang' || mode === 'hold') {

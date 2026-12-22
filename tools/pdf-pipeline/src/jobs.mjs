@@ -5,34 +5,47 @@
 // Every `job` value in every response body is toJobResource(record); internal
 // fields (contentKey, idempotencyKeyHash, schemaVersion) never leave the store.
 
-import { lstat, open, readFile, realpath, stat, unlink } from 'node:fs/promises';
+import { createHash, randomBytes } from 'node:crypto';
+import { lstat, open, readFile, readdir, realpath, stat, unlink, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
+import {
+  IncompleteBatchError,
+  aggregateBatch,
+  isBatchTerminal,
+  summarizeBatchInputs,
+} from './batches.mjs';
 import { untilOptions } from './config.mjs';
 import { JOB_STATES } from './contract.mjs';
 import { HttpError, errorFor } from './errors.mjs';
 import {
+  InvalidBatchIdError,
   InvalidJobIdError,
   TARGET_RE,
   TERMINAL_STATUSES,
+  assertBatchId,
   assertJobId,
   contentKey,
   createJobRecord,
   idempotencyKeyHash,
   isSafeWorkdirSegment,
+  newBatchId,
   newJobId,
   normalizeTarget,
 } from './job.mjs';
+import { multipartBoundary, parseMultipart } from './multipart.mjs';
 import {
   CorruptJobRecordError,
   IllegalTransitionError,
   InvalidCursorError,
   JobConflictError,
   JobNotFoundError,
+  KeyUsedBySingleJobError,
   QueueFullError,
   RetryExhaustedError,
 } from './store.mjs';
 import { receivePdf, sanitizeFilename } from './upload.mjs';
+import { listArchiveFiles, writeZip } from './zip.mjs';
 
 const IDEMPOTENCY_KEY_RE = /^[\x20-\x7E]{8,128}$/;
 const DEFAULT_FILENAME = 'upload.pdf';
@@ -43,6 +56,8 @@ const DEFAULT_LOG_TAIL = 200;
 const MAX_LOG_TAIL = 2000;
 const MAX_LOG_READ_BYTES = 256 * 1024;
 const MANIFEST_SCHEMA_VERSION = 1;
+const BATCH_MANIFEST_SCHEMA_VERSION = 1;
+const BATCH_MANIFEST_ARCHIVE_PATH = '_pipeline/batch-manifest.json';
 const SHA256_RE = /^[a-f0-9]{64}$/;
 const WAIT_POLL_MS = 200;
 const DEFAULT_WAIT_TIMEOUT_SEC = 30;
@@ -186,6 +201,10 @@ export function toJobResource(record) {
     result: record.result === null ? null : structuredClone(record.result),
     cancelRequested: record.cancelRequested,
     expiresAt: record.expiresAt,
+    // Always emitted: null is the explicit "single job" value, so a client
+    // never has to distinguish a missing field from a single upload.
+    batchId: record.batchId ?? null,
+    batchSize: record.batchSize ?? null,
     links,
   };
 }
@@ -241,6 +260,19 @@ export function createJobsService({
       return errorFor('job-not-active', 'Job is not active in the requested way', {
         ...error.details,
       });
+    }
+    if (error instanceof IncompleteBatchError) {
+      return errorFor('conflict', error.message, {
+        reason: 'incomplete-batch',
+        expected: error.details?.expected,
+        actual: error.details?.actual,
+      });
+    }
+    if (error instanceof KeyUsedBySingleJobError) {
+      return errorFor('conflict', error.message, { ...error.details });
+    }
+    if (error instanceof InvalidBatchIdError) {
+      return errorFor('invalid-parameter', 'Invalid batch id', { field: 'id' });
     }
     if (error instanceof QueueFullError) {
       return errorFor('queue-full', error.message, { ...error.details });
@@ -318,6 +350,159 @@ export function createJobsService({
     }
   }
 
+  // Early queue summary: a fast refusal before the body is read. A request
+  // with an explicit Idempotency-Key skips it, because the store must decide
+  // replay first (a replay is never refused by the cap); a content-only
+  // upload cannot be recognized as a replay before its bytes are hashed.
+  function assertEarlyQueueCapacity(keyHash) {
+    if (keyHash !== null) return;
+    const summary = store.summary();
+    const active = Number(summary.queued ?? 0) + Number(summary.running ?? 0);
+    if (active >= config.limits.maxQueueDepth) {
+      throw errorFor('queue-full', 'Queue is full', {
+        active,
+        maxActive: config.limits.maxQueueDepth,
+      });
+    }
+  }
+
+  function resolveTarget(rawTarget, filename) {
+    if (rawTarget === undefined) return normalizeTarget(pdfStem(filename));
+    if (TARGET_RE.test(rawTarget)) return rawTarget;
+    throw errorFor('invalid-parameter', 'target must be a safe path segment', { field: 'target' });
+  }
+
+  // One validated file -> one ordinary job (the unchanged single contract).
+  async function createSingleJob({ file, until, priority, profile, keyHash, target }) {
+    const key = contentKey({ sha256: file.sha256, until, profile, target });
+    const at = clock();
+    const outcome = await store.findOrCreate({
+      idempotencyKeyHash: keyHash,
+      contentKey: key,
+      stagedInput: file.path,
+      maxActive: config.limits.maxQueueDepth,
+      makeRecord: () =>
+        createJobRecord({
+          id: newJobId(() => at),
+          at,
+          input: { filename: file.filename, size: file.size, sha256: file.sha256 },
+          options: { until, profile, target, priority },
+          idempotencyKeyHash: keyHash,
+          retentionMs: config.limits.retentionMs,
+          maxAttempts: config.limits.maxAttempts,
+        }),
+    });
+    if (outcome.replayed) await unlink(file.path).catch(() => {});
+    else safeNotify(outcome.record);
+    metrics?.inc?.('uploads.accepted');
+    metrics?.inc?.('uploads.bytes', file.size);
+    return { kind: 'job', job: toJobResource(outcome.record), replayed: outcome.replayed };
+  }
+
+  // Several files -> one grouped create: one batch identity, one clock read,
+  // shared options, one atomic store call.
+  async function createBatchFromFiles({ files, until, priority, profile, keyHash }) {
+    const at = clock();
+    const batchId = newBatchId(() => at);
+    const batchSize = files.length;
+    const records = files.map((file) =>
+      createJobRecord({
+        id: newJobId(() => at),
+        at,
+        input: { filename: file.filename, size: file.size, sha256: file.sha256 },
+        options: {
+          until,
+          profile,
+          target: normalizeTarget(pdfStem(file.filename)),
+          priority,
+        },
+        idempotencyKeyHash: keyHash,
+        retentionMs: config.limits.retentionMs,
+        maxAttempts: config.limits.maxAttempts,
+        batchId,
+        batchSize,
+      }),
+    );
+
+    const outcome = await store.createBatch({
+      records,
+      stagedInputs: files.map((file) => file.path),
+      maxActive: config.limits.maxQueueDepth,
+      idempotencyKeyHash: keyHash,
+    });
+
+    if (outcome.replayed) {
+      // The replay path moves nothing, so the caller owns every staged file.
+      for (const file of files) await unlink(file.path).catch(() => {});
+    } else {
+      for (const record of outcome.records) safeNotify(record);
+    }
+    for (const file of files) metrics?.inc?.('uploads.accepted');
+    metrics?.inc?.('uploads.bytes', files.reduce((sum, file) => sum + file.size, 0));
+
+    // One order for the create response, the replay response and the aggregate:
+    // (createdAt, id). A replay therefore returns the same jobIds sequence.
+    const group = [...outcome.records].sort((a, b) =>
+      a.createdAt < b.createdAt ? -1 : a.createdAt > b.createdAt ? 1 : a.id < b.id ? -1 : a.id > b.id ? 1 : 0,
+    );
+    return {
+      kind: 'batch',
+      replayed: outcome.replayed,
+      jobs: group.map(toJobResource),
+      batch: {
+        id: group[0].batchId,
+        jobIds: group.map((record) => record.id),
+        createdAt: group[0].createdAt,
+        batchSize: group[0].batchSize,
+      },
+    };
+  }
+
+  async function createMultipartUpload({ req, params, until, priority, profile, keyHash, boundary }) {
+    const rawTarget = firstValue(params.target);
+    const rawFilename = headerValue(req, 'x-filename') ?? firstValue(params.filename);
+    assertEarlyQueueCapacity(keyHash);
+
+    const parsed = await parseMultipart(req, {
+      boundary,
+      tmpDir: store.tmpDir,
+      maxFiles: config.limits.maxBatchFiles,
+      maxFileBytes: config.limits.maxUploadBytes,
+      maxTotalBytes: config.limits.maxBatchBytes,
+    });
+    const staged = parsed.files.map((file) => file.path);
+    try {
+      if (parsed.files.length === 1) {
+        const filename = sanitizeFilename(rawFilename ?? parsed.files[0].filename);
+        return await createSingleJob({
+          file: parsed.files[0],
+          until,
+          priority,
+          profile,
+          keyHash,
+          target: resolveTarget(rawTarget, filename),
+        });
+      }
+      // A batch is one submission intent: each child derives its own target
+      // from its own part filename, so per-request target/filename would be
+      // ambiguous.
+      if (rawTarget !== undefined) {
+        throw errorFor('invalid-parameter', 'target is not allowed for a multi-file batch', {
+          field: 'target',
+        });
+      }
+      if (rawFilename !== undefined) {
+        throw errorFor('invalid-parameter', 'filename is not allowed for a multi-file batch', {
+          field: 'filename',
+        });
+      }
+      return await createBatchFromFiles({ files: parsed.files, until, priority, profile, keyHash });
+    } catch (error) {
+      for (const stagedPath of staged) await unlink(stagedPath).catch(() => {});
+      throw translate(error);
+    }
+  }
+
   async function createJobInner({ req, url, query, requestId }) {
     // Admission order: rate limit -> disk guard -> parameter/header validation
     // -> early queue summary -> body upload -> atomic cap in the store. The
@@ -382,34 +567,21 @@ export function createJobsService({
       });
     }
 
+    const mediaType = String(headerValue(req, 'content-type') ?? '')
+      .split(';')[0]
+      .trim()
+      .toLowerCase();
+    if (mediaType === 'multipart/form-data') {
+      const boundary = multipartBoundary(headerValue(req, 'content-type'));
+      return createMultipartUpload({ req, params, until, priority, profile, keyHash, boundary });
+    }
+
     const filename = sanitizeFilename(
       headerValue(req, 'x-filename') ?? firstValue(params.filename) ?? DEFAULT_FILENAME,
     );
+    const target = resolveTarget(firstValue(params.target), filename);
 
-    const rawTarget = firstValue(params.target);
-    let target;
-    if (rawTarget === undefined) {
-      target = normalizeTarget(pdfStem(filename));
-    } else if (TARGET_RE.test(rawTarget)) {
-      target = rawTarget;
-    } else {
-      throw errorFor('invalid-parameter', 'target must be a safe path segment', { field: 'target' });
-    }
-
-    // Early queue summary: a fast refusal before the body is read. A request
-    // with an explicit Idempotency-Key skips it, because the store must decide
-    // replay first (a replay is never refused by the cap); a content-only
-    // upload cannot be recognized as a replay before its bytes are hashed.
-    if (keyHash === null) {
-      const summary = store.summary();
-      const active = Number(summary.queued ?? 0) + Number(summary.running ?? 0);
-      if (active >= config.limits.maxQueueDepth) {
-        throw errorFor('queue-full', 'Queue is full', {
-          active,
-          maxActive: config.limits.maxQueueDepth,
-        });
-      }
-    }
+    assertEarlyQueueCapacity(keyHash);
 
     // Cheap header/query validation is complete before any bytes are read.
     const received = await receivePdf(req, {
@@ -419,38 +591,14 @@ export function createJobsService({
     });
 
     try {
-      const key = contentKey({
-        sha256: received.sha256,
+      return await createSingleJob({
+        file: received,
         until,
+        priority,
         profile,
+        keyHash,
         target,
       });
-      const at = clock();
-      const outcome = await store.findOrCreate({
-        idempotencyKeyHash: keyHash,
-        contentKey: key,
-        stagedInput: received.path,
-        maxActive: config.limits.maxQueueDepth,
-        makeRecord: () =>
-          createJobRecord({
-            id: newJobId(() => at),
-            at,
-            input: {
-              filename: received.filename,
-              size: received.size,
-              sha256: received.sha256,
-            },
-            options: { until, profile, target, priority },
-            idempotencyKeyHash: keyHash,
-            retentionMs: config.limits.retentionMs,
-            maxAttempts: config.limits.maxAttempts,
-          }),
-      });
-      if (outcome.replayed) await unlink(received.path).catch(() => {});
-      else safeNotify(outcome.record);
-      metrics?.inc?.('uploads.accepted');
-      metrics?.inc?.('uploads.bytes', received.size);
-      return { job: toJobResource(outcome.record), replayed: outcome.replayed };
     } catch (error) {
       await unlink(received.path).catch(() => {});
       throw translate(error);
@@ -523,6 +671,220 @@ export function createJobsService({
         if (!record) throw errorFor('not-found', `Job not found: ${id}`, { id });
       }
       return { job: toJobResource(record), timedOut: false };
+    } catch (error) {
+      throw translate(error);
+    }
+  }
+
+  // -------------------------------------------------------------------------
+  // Batch aggregate, wait and grouped result
+  // -------------------------------------------------------------------------
+
+  // One build per batch at a time; the entry is removed when the tail settles
+  // so the map never grows with finished batches.
+  const batchLocks = new Map();
+  function withBatchLock(id, fn) {
+    const previous = batchLocks.get(id) ?? Promise.resolve();
+    const run = previous.then(fn, fn);
+    const tail = run.then(
+      () => {},
+      () => {},
+    );
+    batchLocks.set(id, tail);
+    void tail.finally(() => {
+      if (batchLocks.get(id) === tail) batchLocks.delete(id);
+    });
+    return run;
+  }
+
+  async function requireBatch(id) {
+    assertBatchId(id);
+    const children = await store.batchSummary(id);
+    if (children.length === 0) throw errorFor('not-found', `Batch not found: ${id}`, { id });
+    return children;
+  }
+
+  async function getBatch({ params }) {
+    try {
+      const children = await requireBatch(params?.id);
+      return { batch: aggregateBatch(children) };
+    } catch (error) {
+      throw translate(error);
+    }
+  }
+
+  async function waitForBatch({ params, query, sleep = defaultSleep, now = Date.now } = {}) {
+    const id = params?.id;
+    try {
+      assertBatchId(id);
+      const rawTimeout = firstValue(query?.timeout);
+      const timeout =
+        rawTimeout === undefined
+          ? DEFAULT_WAIT_TIMEOUT_SEC
+          : parseStrictInteger(rawTimeout, {
+              field: 'timeout',
+              min: 1,
+              max: MAX_WAIT_TIMEOUT_SEC,
+            });
+      let children = await store.batchSummary(id);
+      if (children.length === 0) throw errorFor('not-found', `Batch not found: ${id}`, { id });
+      // Fail fast on a crash-partial group instead of waiting for a batch that
+      // can never be presented as complete.
+      aggregateBatch(children);
+      const deadline = now() + timeout * 1000;
+      while (!isBatchTerminal(children)) {
+        const remaining = deadline - now();
+        if (remaining <= 0) return { batch: aggregateBatch(children), timedOut: true };
+        await sleep(Math.min(WAIT_POLL_MS, remaining));
+        children = await store.batchSummary(id);
+        if (children.length === 0) throw errorFor('not-found', `Batch not found: ${id}`, { id });
+      }
+      return { batch: aggregateBatch(children), timedOut: false };
+    } catch (error) {
+      throw translate(error);
+    }
+  }
+
+  async function findChildWorkdir(record) {
+    const paths = await store.jobPaths(record);
+    let entries;
+    try {
+      entries = await readdir(paths.outputRoot, { withFileTypes: true });
+    } catch (error) {
+      if (error.code === 'ENOENT') return null;
+      throw error;
+    }
+    const directories = entries.filter((entry) => entry.isDirectory());
+    return directories.length === 1 ? path.join(paths.outputRoot, directories[0].name) : null;
+  }
+
+  async function describeWorkdirFiles(workdir) {
+    const files = await listArchiveFiles(workdir);
+    const described = [];
+    for (const file of files) {
+      const bytes = await readFile(file.sourcePath);
+      described.push({
+        path: file.archivePath,
+        size: bytes.length,
+        sha256: createHash('sha256').update(bytes).digest('hex'),
+      });
+    }
+    return described;
+  }
+
+  // One derived grouped ZIP: per succeeded child a prefixed workdir root plus
+  // one batch manifest. A child whose workdir vanished (retention race) is
+  // presented as expired with no files instead of failing the whole download.
+  async function buildBatchZip({ id, children }) {
+    const aggregate = aggregateBatch(children);
+    const ordered = [...children].sort((a, b) =>
+      a.createdAt < b.createdAt ? -1 : a.createdAt > b.createdAt ? 1 : a.id < b.id ? -1 : a.id > b.id ? 1 : 0,
+    );
+    // finishedAt is a finish time, never updatedAt: retention rewrites
+    // updatedAt when a child expires, but the expired child's finishedAt keeps
+    // the instant its run ended. Every terminal child has a finishedAt.
+    const finishedAt = ordered.reduce(
+      (max, child) =>
+        child.finishedAt !== null && child.finishedAt > max ? child.finishedAt : max,
+      ordered[0].finishedAt ?? aggregate.createdAt,
+    );
+    const zipPath = path.join(store.tmpDir, `batch-${id}-${randomBytes(8).toString('hex')}.zip`);
+    const manifestPath = `${zipPath}.manifest.json`;
+    const roots = [];
+    const inputs = [];
+    let ok = false;
+    try {
+      for (const child of ordered) {
+        let status = child.status;
+        let files = [];
+        if (child.status === 'succeeded') {
+          const workdir = await findChildWorkdir(child);
+          if (workdir === null) {
+            status = 'expired';
+          } else {
+            files = await describeWorkdirFiles(workdir);
+            roots.push({
+              prefix: `jobs/${child.options.target}-${child.id.slice(-8)}/`,
+              root: workdir,
+            });
+          }
+        }
+        inputs.push({
+          jobId: child.id,
+          target: child.options.target,
+          status,
+          errorReason: child.error?.reason ?? null,
+          files,
+        });
+      }
+
+      const manifest = {
+        schemaVersion: BATCH_MANIFEST_SCHEMA_VERSION,
+        batchId: id,
+        createdAt: aggregate.createdAt,
+        finishedAt,
+        inputs,
+        totals: summarizeBatchInputs(inputs),
+      };
+      await writeFile(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`);
+
+      const zip = await writeZip({
+        roots,
+        outPath: zipPath,
+        extraEntries: [
+          {
+            archivePath: BATCH_MANIFEST_ARCHIVE_PATH,
+            sourcePath: manifestPath,
+            mtimeMs: Date.parse(aggregate.updatedAt),
+          },
+        ],
+      });
+      ok = true;
+      return {
+        path: zipPath,
+        filename: `batch-${id.slice(-8)}.zip`,
+        size: zip.bytes,
+        sha256: zip.sha256,
+        cleanup: async () => {
+          await unlink(zipPath).catch(() => {});
+        },
+      };
+    } finally {
+      // The manifest is consumed by writeZip; the ZIP is removed by the
+      // delivery callback (or here when the build failed).
+      await unlink(manifestPath).catch(() => {});
+      if (!ok) await unlink(zipPath).catch(() => {});
+    }
+  }
+
+  async function getBatchResult({ params, req }) {
+    const id = params?.id;
+    try {
+      const children = await requireBatch(id);
+      const aggregate = aggregateBatch(children);
+      if (!isBatchTerminal(children)) {
+        throw errorFor('result-unavailable', 'Batch result is not available', {
+          status: aggregate.status,
+        });
+      }
+      const built = await withBatchLock(id, () => buildBatchZip({ id, children }));
+      const method = req?.method === 'HEAD' ? 'HEAD' : 'GET';
+      if (method === 'GET') {
+        metrics?.inc?.('downloads.count');
+        metrics?.inc?.('downloads.bytes', built.size);
+      }
+      return {
+        status: 200,
+        filePath: built.path,
+        contentType: 'application/zip',
+        method,
+        headers: {
+          'Content-Disposition': `attachment; filename="${built.filename}"`,
+          'Content-Length': String(built.size),
+          'X-Content-Sha256': built.sha256,
+        },
+        onDone: built.cleanup,
+      };
     } catch (error) {
       throw translate(error);
     }
@@ -769,6 +1131,9 @@ export function createJobsService({
     listJobs,
     getJob,
     waitForJob,
+    getBatch,
+    waitForBatch,
+    getBatchResult,
     cancelJob,
     retryJob,
     getResult,

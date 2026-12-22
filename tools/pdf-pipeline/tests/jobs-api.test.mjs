@@ -7,6 +7,7 @@ import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync } from 'node:fs';
+import http from 'node:http';
 import { mkdir, mkdtemp, readdir, readFile, rename, rm, symlink, unlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -176,6 +177,57 @@ async function postPdf(url, { body = PDF, headers = {}, query = '' } = {}) {
   });
 }
 
+function multipartBody(files, { boundary = '----jobs-api-test-boundary' } = {}) {
+  const chunks = [];
+  for (const file of files) {
+    chunks.push(
+      Buffer.from(
+        `--${boundary}\r\nContent-Disposition: form-data; name="${file.name ?? 'file'}"; filename="${file.filename}"\r\nContent-Type: ${file.contentType ?? 'application/pdf'}\r\n\r\n`,
+      ),
+    );
+    chunks.push(file.body ?? PDF);
+    chunks.push(Buffer.from('\r\n'));
+  }
+  chunks.push(Buffer.from(`--${boundary}--\r\n`));
+  return { body: Buffer.concat(chunks), contentType: `multipart/form-data; boundary=${boundary}` };
+}
+
+async function postMultipart(url, files, { headers = {}, query = '', boundary } = {}) {
+  const { body, contentType } = multipartBody(files, { boundary });
+  return fetch(`${url}/v1/jobs${query}`, {
+    method: 'POST',
+    headers: { 'content-type': contentType, ...headers },
+    body,
+  });
+}
+
+const TWO_FILES = [
+  { filename: 'a.pdf', body: PDF },
+  { filename: 'b.pdf', body: pdf('% second\n') },
+];
+
+async function readZipNames(zipPath) {
+  const listing = spawnSync('unzip', ['-Z1', zipPath], { encoding: 'utf8' });
+  assert.equal(listing.status, 0, String(listing.stderr));
+  return String(listing.stdout)
+    .split('\n')
+    .filter((line) => line !== '');
+}
+
+async function readZipEntry(zipPath, entry) {
+  const extracted = spawnSync('unzip', ['-p', zipPath, entry], { encoding: 'buffer' });
+  assert.equal(extracted.status, 0, String(extracted.stderr));
+  return extracted.stdout;
+}
+
+async function downloadZip(h, zipPath, urlPath) {
+  const response = await fetch(`${h.url}${urlPath}`);
+  assert.equal(response.status, 200);
+  const bytes = Buffer.from(await response.arrayBuffer());
+  await writeFile(zipPath, bytes);
+  return { response, bytes };
+}
+
 function recordFor({ id, at = AT, options = {}, sha = sha256(PDF), keyHash = null }) {
   return createJobRecord({
     id,
@@ -198,6 +250,8 @@ async function seedRecord(dataRoot, record, { withInput = true, rawRecord = null
 
 const JOB_RESOURCE_KEYS = [
   'attempts',
+  'batchId',
+  'batchSize',
   'cancelRequested',
   'createdAt',
   'error',
@@ -1549,4 +1603,542 @@ test('a token-shaped X-Request-Id and a token value never appear in captured log
   const text = captured.join('');
   assert.equal(text.includes(TOKEN), false, text);
   assert.ok(text.includes('[redacted]'));
+});
+
+// ---------------------------------------------------------------------------
+// M3-WI8: multipart batch intake, aggregate view and grouped ZIP
+// ---------------------------------------------------------------------------
+
+const SEED_BATCH = 'bat_20261221135500_ab12cd34';
+
+// A group seeded directly in the store so tests can pin expiry/size differences
+// that the HTTP intake would never produce for one batch.
+async function seedBatch(h, { key = null, count = 2, expiresStep = 0 } = {}) {
+  const keyHash = key === null ? null : idempotencyKeyHash(key);
+  const records = Array.from({ length: count }, (_, index) =>
+    createJobRecord({
+      id: `job_20261221135500_${(0xcd000000 + index).toString(16)}`,
+      at: AT,
+      input: { filename: `seed-${index}.pdf`, size: 10, sha256: (index === 0 ? 'a' : 'b').repeat(64) },
+      options: { until: 'S6', profile: 'default', target: `seed-${index}`, priority: 0 },
+      idempotencyKeyHash: keyHash,
+      retentionMs: RETENTION,
+      maxAttempts: 3,
+      batchId: SEED_BATCH,
+      batchSize: count,
+    }),
+  );
+  if (expiresStep > 0) {
+    records[count - 1] = {
+      ...records[count - 1],
+      expiresAt: new Date(AT + RETENTION + expiresStep).toISOString(),
+    };
+  }
+  const staged = records.map((record, index) => path.join(h.store.tmpDir, `seed-${index}.pdf`));
+  for (const stagedPath of staged) await writeFile(stagedPath, '%PDF-1.4 seed');
+  await h.store.createBatch({ records, stagedInputs: staged, maxActive: 1000, idempotencyKeyHash: keyHash });
+  return records;
+}
+
+async function waitForBatch(h, id, statuses, { timeout = 20000 } = {}) {
+  const deadline = Date.now() + timeout;
+  let batch = null;
+  while (Date.now() < deadline) {
+    const response = await fetch(`${h.url}/v1/batches/${id}`);
+    if (response.status !== 200) throw new Error(`batch read failed: ${response.status} ${await response.text()}`);
+    batch = (await response.json()).data.batch;
+    if (statuses.includes(batch.status)) return batch;
+    await new Promise((resolve) => setTimeout(resolve, 20));
+  }
+  throw new Error(`timed out waiting for batch ${statuses.join('|')}: ${JSON.stringify(batch)}`);
+}
+
+async function createBatch(h, options = {}) {
+  const response = await postMultipart(h.url, TWO_FILES, options);
+  assert.equal(response.status, 202, await response.clone().text());
+  const body = await response.json();
+  return body.data;
+}
+
+test('multipart intake: two parts create one batch of two ordinary jobs', async (t) => {
+  const h = await harness(t);
+  const response = await postMultipart(h.url, TWO_FILES);
+  assert.equal(response.status, 202);
+  const body = await response.json();
+  const { batch, jobs } = body.data;
+
+  assert.match(batch.id, /^bat_\d{14}_[a-f0-9]{8}$/);
+  assert.equal(batch.batchSize, 2);
+  assert.deepEqual(batch.jobIds, jobs.map((job) => job.id));
+  assert.equal(batch.createdAt, jobs[0].createdAt);
+  assert.equal(response.headers.get('location'), `/v1/batches/${batch.id}`);
+
+  assert.equal(jobs.length, 2);
+  assert.deepEqual(jobs.map((job) => job.options.target).sort(), ['a', 'b']);
+  assert.deepEqual(jobs.map((job) => job.input.filename).sort(), ['a.pdf', 'b.pdf']);
+  for (const job of jobs) {
+    assert.equal(job.batchId, batch.id);
+    assert.equal(job.batchSize, 2);
+    assert.equal(job.status, 'queued');
+  }
+
+  assert.deepEqual(
+    (await readdir(path.join(h.dataRoot, 'jobs'))).sort(),
+    jobs.map((job) => job.id).sort(),
+  );
+  for (const job of jobs) {
+    const entries = await readdir(path.join(h.dataRoot, 'jobs', job.id));
+    assert.ok(entries.includes('input'), 'input exists at intake');
+    assert.equal(entries.includes('work'), false, 'the workdir only exists after the worker runs');
+  }
+  assert.deepEqual(await readdir(h.store.tmpDir), []);
+});
+
+test('multipart intake: an explicit key replays the same batch and creates no jobs', async (t) => {
+  const h = await harness(t);
+  const key = 'batch-idem-key-1';
+  const first = await createBatch(h, { headers: { 'Idempotency-Key': key } });
+
+  const replay = await postMultipart(h.url, TWO_FILES, { headers: { 'Idempotency-Key': key } });
+  assert.equal(replay.status, 200);
+  assert.equal(replay.headers.get('idempotent-replayed'), 'true');
+  assert.equal(replay.headers.get('location'), `/v1/batches/${first.batch.id}`);
+  const body = await replay.json();
+  assert.equal(body.data.batch.id, first.batch.id);
+  assert.deepEqual(body.data.batch.jobIds, first.batch.jobIds);
+  assert.equal((await readdir(path.join(h.dataRoot, 'jobs'))).length, 2);
+  assert.deepEqual(await readdir(h.store.tmpDir), []);
+});
+
+test('multipart intake: concurrent identical keyed uploads create one batch', { timeout: 20000 }, async (t) => {
+  const h = await harness(t);
+  const key = 'batch-concurrent-key';
+  const responses = await Promise.all([
+    postMultipart(h.url, TWO_FILES, { headers: { 'Idempotency-Key': key } }),
+    postMultipart(h.url, TWO_FILES, { headers: { 'Idempotency-Key': key } }),
+  ]);
+  assert.deepEqual(responses.map((response) => response.status).sort(), [200, 202]);
+  const bodies = await Promise.all(responses.map((response) => response.json()));
+  assert.equal(new Set(bodies.map((body) => body.data.batch.id)).size, 1);
+  assert.equal(new Set(bodies.flatMap((body) => body.data.batch.jobIds)).size, 2);
+  assert.equal((await readdir(path.join(h.dataRoot, 'jobs'))).length, 2);
+  assert.deepEqual(await readdir(h.store.tmpDir), []);
+});
+
+test('multipart intake: a partially expired group is 409 on replay', async (t) => {
+  const h = await harness(t);
+  const key = 'batch-partial-key';
+  const records = await seedBatch(h, { key, expiresStep: 10000 });
+  h.now.advance(RETENTION + 1000);
+  await h.store.requestCancel(records[0].id, { actor: 'api', at: h.now() });
+  await h.store.expire(records[0].id, { at: h.now() });
+
+  const response = await postMultipart(h.url, TWO_FILES, { headers: { 'Idempotency-Key': key } });
+  assert.equal(response.status, 409);
+  const body = await response.json();
+  assert.equal(body.error.code, 'conflict');
+  assert.equal(body.error.details.reason, 'incomplete-batch');
+  assert.equal(body.error.details.expected, 2);
+  assert.deepEqual(await readdir(h.store.tmpDir), []);
+});
+
+test('multipart intake: target and filename are refused for more than one part', async (t) => {
+  const h = await harness(t);
+  const cases = [
+    { query: '?target=explicit', field: 'target' },
+    { query: '?filename=explicit.pdf', field: 'filename' },
+    { headers: { 'X-Filename': 'explicit.pdf' }, field: 'filename' },
+  ];
+  for (const entry of cases) {
+    const response = await postMultipart(h.url, TWO_FILES, entry);
+    assert.equal(response.status, 400, JSON.stringify(entry));
+    assert.equal((await response.json()).error.details.field, entry.field);
+  }
+  assert.deepEqual(await readdir(path.join(h.dataRoot, 'jobs')), []);
+  assert.deepEqual(await readdir(h.store.tmpDir), []);
+});
+
+test('multipart intake: the queue cap counts N parts and creates nothing', { timeout: 20000 }, async (t) => {
+  const h = await harness(t, { configPatch: (config) => { config.limits.maxQueueDepth = 1; } });
+  const response = await postMultipart(h.url, TWO_FILES);
+  assert.equal(response.status, 503);
+  assert.equal((await response.json()).error.code, 'queue-full');
+  assert.deepEqual(await readdir(path.join(h.dataRoot, 'jobs')), []);
+  assert.deepEqual(await readdir(h.store.tmpDir), []);
+});
+
+test('multipart intake: a mid-batch store failure rolls back the first child', { timeout: 20000 }, async (t) => {
+  const h = await harness(t);
+  const original = h.store.createBatch.bind(h.store);
+  let attemptedIds = null;
+  h.store.createBatch = async (args) => {
+    attemptedIds = args.records.map((record) => record.id);
+    await mkdir(path.join(h.dataRoot, 'jobs', args.records[1].id));
+    return original(args);
+  };
+
+  const response = await postMultipart(h.url, TWO_FILES);
+  assert.equal(response.status, 409);
+  assert.equal((await response.json()).error.code, 'conflict');
+  assert.deepEqual(await readdir(path.join(h.dataRoot, 'jobs')), [attemptedIds[1]]);
+  assert.equal(await h.store.get(attemptedIds[0]), null);
+  assert.equal(h.store.summary().queued, 0);
+  assert.deepEqual(await readdir(h.store.tmpDir), []);
+});
+
+test('multipart intake: a batch child cancels and retries through the normal routes', { timeout: 40000 }, async (t) => {
+  const h = await harness(t, {
+    configPatch: (config) => {
+      config.pipeline.ingestCli = FAKE_CLI;
+    },
+  });
+  const { jobs } = await createBatch(h);
+  const [first, second] = jobs;
+
+  const cancelled = await fetch(`${h.url}/v1/jobs/${first.id}`, { method: 'DELETE' });
+  assert.equal(cancelled.status, 202);
+  assert.equal((await cancelled.json()).data.job.status, 'cancelled');
+  const queued = await fetch(`${h.url}/v1/jobs/${first.id}/retry`, { method: 'POST' });
+  assert.equal(queued.status, 202);
+  assert.equal((await queued.json()).data.job.status, 'queued');
+
+  await startRunner(t, h);
+  assert.equal((await waitForJob(h, first.id, ['succeeded'])).status, 'succeeded');
+  assert.equal((await waitForJob(h, second.id, ['succeeded'])).status, 'succeeded');
+});
+
+test('multipart intake: a timeout is an ordinary per-child failure and retry runs again', { timeout: 40000 }, async (t) => {
+  const h = await harness(t, {
+    configPatch: (config) => {
+      config.pipeline.ingestCli = FAKE_CLI;
+      config.limits.maxJobDurationMs = 300;
+      config.workers.killGraceMs = 100;
+      config.workers.pollMs = 20;
+    },
+  });
+  setEnv(t, { FAKE_INGEST_MODE: 'hang' });
+  const { batch, jobs } = await createBatch(h);
+  await startRunner(t, h);
+
+  for (const job of jobs) {
+    const failed = await waitForJob(h, job.id, ['failed'], { timeout: 20000 });
+    assert.equal(failed.error.reason, 'timeout');
+  }
+  assert.equal((await waitForBatch(h, batch.id, ['failed'])).status, 'failed');
+
+  setEnv(t, { FAKE_INGEST_MODE: 'success' });
+  const retried = await fetch(`${h.url}/v1/jobs/${jobs[0].id}/retry`, { method: 'POST' });
+  assert.equal(retried.status, 202);
+  assert.equal((await waitForJob(h, jobs[0].id, ['succeeded'])).status, 'succeeded');
+});
+
+test('multipart intake: one part is a plain job and a raw PDF is unchanged', async (t) => {
+  const h = await harness(t);
+  const single = await postMultipart(h.url, [{ filename: 'solo.pdf', body: PDF }]);
+  assert.equal(single.status, 202);
+  const singleBody = (await single.json()).data;
+  assert.equal(Object.hasOwn(singleBody, 'batch'), false);
+  assert.equal(singleBody.job.batchId, null);
+  assert.equal(singleBody.job.batchSize, null);
+  assert.equal(singleBody.job.options.target, 'solo');
+  assert.equal(single.headers.get('location'), `/v1/jobs/${singleBody.job.id}`);
+
+  const raw = await postPdf(h.url);
+  assert.equal(raw.status, 202);
+  const rawJob = (await raw.json()).data.job;
+  assert.equal(rawJob.batchId, null);
+  assert.equal(rawJob.batchSize, null);
+});
+
+test('multipart intake: single/raw replay isolation and a batch key on a single job', async (t) => {
+  const h = await harness(t);
+  const batchKey = 'batch-isolation-key';
+  const batch = await createBatch(h, { headers: { 'Idempotency-Key': batchKey } });
+
+  // A single upload never replays a batch child.
+  const raw = await postPdf(h.url, {
+    headers: { 'Idempotency-Key': batchKey },
+    body: pdf('% an unrelated raw body\n'),
+  });
+  assert.equal(raw.status, 202);
+  const rawJob = (await raw.json()).data.job;
+  assert.equal(rawJob.batchId, null);
+  assert.equal(batch.batch.jobIds.includes(rawJob.id), false);
+
+  // The reverse direction is an explicit conflict.
+  const singleKey = 'single-owner-key-1';
+  const single = await postPdf(h.url, {
+    headers: { 'Idempotency-Key': singleKey },
+    body: pdf('% owns the key\n'),
+  });
+  assert.equal(single.status, 202);
+  const conflict = await postMultipart(h.url, TWO_FILES, {
+    headers: { 'Idempotency-Key': singleKey },
+  });
+  assert.equal(conflict.status, 409);
+  const conflictBody = await conflict.json();
+  assert.equal(conflictBody.error.code, 'conflict');
+  assert.equal(conflictBody.error.details.reason, 'key-used-by-single-job');
+  assert.deepEqual(await readdir(h.store.tmpDir), []);
+});
+
+test('multipart intake: an old record without batch fields reads null', async (t) => {
+  const legacy = recordFor({ id: 'job_20261221135500_cafe0002' });
+  delete legacy.batchId;
+  delete legacy.batchSize;
+  const h = await harness(t, { seed: (dataRoot) => seedRecord(dataRoot, legacy) });
+
+  const response = await fetch(`${h.url}/v1/jobs/${legacy.id}`);
+  assert.equal(response.status, 200);
+  const job = (await response.json()).data.job;
+  assert.equal(job.batchId, null);
+  assert.equal(job.batchSize, null);
+});
+
+test('batch: wait, aggregate and grouped ZIP after both children succeed', { timeout: 40000 }, async (t) => {
+  const h = await harness(t, {
+    configPatch: (config) => {
+      config.pipeline.ingestCli = FAKE_CLI;
+    },
+  });
+  await startRunner(t, h);
+  const { batch, jobs } = await createBatch(h);
+
+  const waitedResponse = await fetch(`${h.url}/v1/batches/${batch.id}/wait?timeout=30`);
+  assert.equal(waitedResponse.status, 200);
+  const waited = (await waitedResponse.json()).data;
+  assert.equal(waited.timedOut, false);
+  assert.equal(waited.batch.status, 'succeeded');
+  assert.deepEqual(waited.batch.counts, {
+    queued: 0,
+    running: 0,
+    succeeded: 2,
+    failed: 0,
+    cancelled: 0,
+    expired: 0,
+    total: 2,
+  });
+  // Workdirs are asserted only after the children are terminal.
+  for (const job of jobs) {
+    assert.ok(existsSync(path.join(h.dataRoot, 'jobs', job.id, 'work')));
+  }
+
+  const one = (await (await fetch(`${h.url}/v1/batches/${batch.id}`)).json()).data.batch;
+  assert.equal(one.status, 'succeeded');
+  assert.equal(one.id, batch.id);
+
+  const zipPath = path.join(h.root, 'batch.zip');
+  const { response, bytes } = await downloadZip(h, zipPath, `/v1/batches/${batch.id}/result`);
+  assert.equal(response.headers.get('content-type'), 'application/zip');
+  assert.equal(
+    response.headers.get('content-disposition'),
+    `attachment; filename="batch-${batch.id.slice(-8)}.zip"`,
+  );
+  assert.equal(Number(response.headers.get('content-length')), bytes.length);
+  assert.equal(response.headers.get('x-content-sha256'), sha256(bytes));
+
+  const names = await readZipNames(zipPath);
+  assert.ok(names.includes('_pipeline/batch-manifest.json'));
+  for (const job of jobs) {
+    const prefix = `jobs/${job.options.target}-${job.id.slice(-8)}/`;
+    assert.ok(names.some((name) => name.startsWith(prefix)), `${prefix} in ${names.join(',')}`);
+  }
+  const manifest = JSON.parse((await readZipEntry(zipPath, '_pipeline/batch-manifest.json')).toString('utf8'));
+  assert.equal(manifest.schemaVersion, 1);
+  assert.equal(manifest.batchId, batch.id);
+  assert.deepEqual(manifest.totals.jobs, 2);
+  assert.equal(manifest.totals.succeeded, 2);
+  assert.equal(manifest.totals.failed, 0);
+  assert.ok(manifest.totals.files > 0);
+  assert.ok(manifest.totals.bytes > 0);
+  assert.deepEqual(manifest.inputs.map((entry) => entry.jobId), batch.jobIds.slice().sort());
+
+  await waitFor(async () => (await readdir(h.store.tmpDir)).length === 0, { label: 'batch zip cleanup' });
+
+  const head = await fetch(`${h.url}/v1/batches/${batch.id}/result`, { method: 'HEAD' });
+  assert.equal(head.status, 200);
+  assert.equal(head.headers.get('content-disposition'), `attachment; filename="batch-${batch.id.slice(-8)}.zip"`);
+  assert.ok(head.headers.get('x-content-sha256'));
+  assert.equal(await head.text(), '');
+  await waitFor(async () => (await readdir(h.store.tmpDir)).length === 0, { label: 'head cleanup' });
+});
+
+test('batch: one failed child makes the aggregate partial and the ZIP keeps the manifest entry', { timeout: 40000 }, async (t) => {
+  const h = await harness(t, {
+    configPatch: (config) => {
+      config.pipeline.ingestCli = FAKE_CLI;
+    },
+  });
+  setEnv(t, { FAKE_INGEST_FAIL_NAME: 'a.pdf' });
+  await startRunner(t, h);
+  const { batch } = await createBatch(h);
+
+  const waited = (await (await fetch(`${h.url}/v1/batches/${batch.id}/wait?timeout=30`)).json()).data;
+  assert.equal(waited.timedOut, false);
+  assert.equal(waited.batch.status, 'partial');
+  assert.equal(waited.batch.counts.succeeded, 1);
+  assert.equal(waited.batch.counts.failed, 1);
+
+  const zipPath = path.join(h.root, 'partial.zip');
+  await downloadZip(h, zipPath, `/v1/batches/${batch.id}/result`);
+  const manifest = JSON.parse((await readZipEntry(zipPath, '_pipeline/batch-manifest.json')).toString('utf8'));
+  const failed = manifest.inputs.find((entry) => entry.target === 'a');
+  const succeeded = manifest.inputs.find((entry) => entry.target === 'b');
+  assert.equal(failed.status, 'failed');
+  assert.equal(failed.errorReason, 'pipeline-failed');
+  assert.deepEqual(failed.files, []);
+  assert.equal(succeeded.status, 'succeeded');
+  assert.ok(succeeded.files.length > 0);
+  assert.equal(manifest.totals.succeeded, 1);
+  assert.equal(manifest.totals.failed, 1);
+});
+
+test('batch: wait times out with the latest aggregate', { timeout: 20000 }, async (t) => {
+  const h = await harness(t);
+  const { batch } = await createBatch(h);
+  const started = Date.now();
+  const waited = (await (await fetch(`${h.url}/v1/batches/${batch.id}/wait?timeout=1`)).json()).data;
+  assert.equal(waited.timedOut, true);
+  assert.equal(waited.batch.status, 'queued');
+  assert.ok(Date.now() - started >= 900);
+});
+
+test('batch: result is 409 while a child is active', { timeout: 20000 }, async (t) => {
+  const h = await harness(t);
+  const { batch } = await createBatch(h);
+  const response = await fetch(`${h.url}/v1/batches/${batch.id}/result`);
+  assert.equal(response.status, 409);
+  const body = await response.json();
+  assert.equal(body.error.code, 'result-unavailable');
+  assert.equal(body.error.details.status, 'queued');
+});
+
+test('batch: unknown and invalid ids map on every route', { timeout: 20000 }, async (t) => {
+  const h = await harness(t);
+  for (const suffix of ['', '/wait', '/result']) {
+    const invalid = await fetch(`${h.url}/v1/batches/nope${suffix}`);
+    assert.equal(invalid.status, 400, suffix);
+    assert.equal((await invalid.json()).error.details.field, 'id', suffix);
+    const unknown = await fetch(`${h.url}/v1/batches/bat_20261221135500_ffffffff${suffix}`);
+    assert.equal(unknown.status, 404, suffix);
+    assert.equal((await unknown.json()).error.code, 'not-found', suffix);
+  }
+});
+
+test('batch: a crash-partial group is 409 conflict on every route', { timeout: 20000 }, async (t) => {
+  const record = recordFor({ id: 'job_20261221135500_da000001' });
+  record.batchId = SEED_BATCH;
+  // One child declares two: the sibling was lost between child writes.
+  record.batchSize = 2;
+  const h = await harness(t, {
+    seed: (dataRoot) => seedRecord(dataRoot, record),
+  });
+  for (const suffix of ['', '/wait?timeout=1', '/result']) {
+    const response = await fetch(`${h.url}/v1/batches/${SEED_BATCH}${suffix}`);
+    assert.equal(response.status, 409, suffix);
+    const body = await response.json();
+    assert.equal(body.error.code, 'conflict', suffix);
+    assert.equal(body.error.details.reason, 'incomplete-batch', suffix);
+    assert.equal(body.error.details.expected, 2, suffix);
+    assert.equal(body.error.details.actual, 1, suffix);
+  }
+});
+
+test('batch: the temp ZIP is removed after an aborted download', { timeout: 40000 }, async (t) => {
+  const h = await harness(t, {
+    configPatch: (config) => {
+      config.pipeline.ingestCli = FAKE_CLI;
+    },
+  });
+  await startRunner(t, h);
+  const { batch } = await createBatch(h);
+  await waitForBatch(h, batch.id, ['succeeded']);
+
+  await new Promise((resolve, reject) => {
+    const request = http.get(`${h.url}/v1/batches/${batch.id}/result`, (response) => {
+      response.once('data', () => {
+        response.destroy();
+        resolve();
+      });
+      response.on('error', () => {});
+    });
+    request.on('error', reject);
+  });
+
+  await waitFor(async () => (await readdir(h.store.tmpDir)).length === 0, {
+    timeout: 5000,
+    label: 'aborted batch zip cleanup',
+  });
+});
+
+test('batch: manifest finishedAt is a child finish time, never the expiry updatedAt', { timeout: 20000 }, async (t) => {
+  const h = await harness(t);
+  const batchId = 'bat_20261221135500_ee000001';
+  const first = createJobRecord({
+    id: 'job_20261221135500_ee000001',
+    at: AT,
+    input: { filename: 'a.pdf', size: PDF.length, sha256: sha256(PDF) },
+    options: { until: 'S6', profile: 'default', target: 'a', priority: 0 },
+    retentionMs: RETENTION,
+    maxAttempts: 3,
+    batchId,
+    batchSize: 2,
+  });
+  const second = {
+    ...createJobRecord({
+      id: 'job_20261221135500_ee000002',
+      at: AT,
+      input: { filename: 'b.pdf', size: PDF.length, sha256: sha256(PDF) },
+      options: { until: 'S6', profile: 'default', target: 'b', priority: 0 },
+      retentionMs: RETENTION,
+      maxAttempts: 3,
+      batchId,
+      batchSize: 2,
+    }),
+    expiresAt: new Date(AT + RETENTION + 60000).toISOString(),
+  };
+  const staged = [path.join(h.store.tmpDir, 'ee1.pdf'), path.join(h.store.tmpDir, 'ee2.pdf')];
+  for (const stagedPath of staged) await writeFile(stagedPath, '%PDF-1.4 seed');
+  await h.store.createBatch({ records: [first, second], stagedInputs: staged, maxActive: 100 });
+
+  await h.store.requestCancel(second.id, { actor: 'api', at: AT + 3000 });
+  const claimed = await h.store.claimNext({ at: AT + 1000, totalStages: 8 });
+  assert.equal(claimed.id, first.id);
+  await h.store.finish(first.id, {
+    status: 'succeeded',
+    at: AT + 2000,
+    exitCode: 0,
+    result: {
+      workdir: 'a',
+      zip: { size: 10, sha256: 'b'.repeat(64), filename: 'a-ee000001.zip' },
+      files: { count: 1, bytes: 5 },
+      published: null,
+    },
+  });
+  await mkdir(path.join(h.dataRoot, 'jobs', first.id, 'work', 'a'), { recursive: true });
+  await writeFile(
+    path.join(h.dataRoot, 'jobs', first.id, 'work', 'a', 'state.yaml'),
+    'pipeline: analyzed-pipeline-v1\n',
+  );
+
+  h.now.advance(RETENTION + 120000);
+  const expiredAt = h.now();
+  const expired = await h.store.expire(second.id, { at: expiredAt });
+  assert.equal(expired.record.status, 'expired');
+  assert.equal(expired.record.updatedAt, new Date(expiredAt).toISOString());
+  assert.notEqual(expired.record.finishedAt, expired.record.updatedAt);
+
+  const response = await fetch(`${h.url}/v1/batches/${batchId}/result`);
+  assert.equal(response.status, 200);
+  const zipPath = path.join(h.root, 'expired-child.zip');
+  await writeFile(zipPath, Buffer.from(await response.arrayBuffer()));
+  const manifest = JSON.parse(
+    (await readZipEntry(zipPath, '_pipeline/batch-manifest.json')).toString('utf8'),
+  );
+  const finishedFirst = await h.store.get(first.id);
+  const expectedFinishedAt = [finishedFirst.finishedAt, expired.record.finishedAt].sort().at(-1);
+  assert.equal(manifest.finishedAt, expectedFinishedAt);
+  assert.notEqual(manifest.finishedAt, expired.record.updatedAt);
+  assert.equal(manifest.totals.succeeded, 1);
+  assert.equal(manifest.totals.failed, 1);
 });

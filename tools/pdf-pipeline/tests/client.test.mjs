@@ -15,6 +15,8 @@ import { main } from '../client.mjs';
 import { PACKAGE_ROOT } from '../src/config.mjs';
 
 const JOB_ID = 'job_20261221135500_ab12cd34';
+const SECOND_JOB_ID = 'job_20261221135500_ab12cd35';
+const BATCH_ID = 'bat_20261221135500_ab12cd34';
 const PDF = Buffer.from('%PDF-1.4\n%%EOF\n');
 
 function memoryStream() {
@@ -80,6 +82,31 @@ function jobResource(overrides = {}) {
   };
 }
 
+function batchAggregate(overrides = {}) {
+  return {
+    id: BATCH_ID,
+    status: 'succeeded',
+    counts: {
+      queued: 0,
+      running: 0,
+      succeeded: 2,
+      failed: 0,
+      cancelled: 0,
+      expired: 0,
+      total: 2,
+    },
+    jobs: [
+      { id: JOB_ID, target: 'a', status: 'succeeded', errorReason: null },
+      { id: SECOND_JOB_ID, target: 'b', status: 'succeeded', errorReason: null },
+    ],
+    errorReason: null,
+    createdAt: '2026-12-21T13:55:00.123Z',
+    updatedAt: '2026-12-21T13:56:00.123Z',
+    expiresAt: '2026-12-28T13:55:00.123Z',
+    ...overrides,
+  };
+}
+
 function stubFetch(handler) {
   const calls = [];
   const fetchImpl = async (url, init = {}) => {
@@ -99,6 +126,21 @@ function stubFetch(handler) {
 function defaultHandler(call) {
   const { pathname } = new URL(call.url);
   if (pathname === '/v1/jobs' && call.method === 'POST') {
+    const contentType = String(call.headers['Content-Type'] ?? call.headers['content-type'] ?? '');
+    if (contentType.startsWith('multipart/form-data')) {
+      return jsonResponse(
+        envelope({
+          batch: {
+            id: BATCH_ID,
+            jobIds: [JOB_ID, SECOND_JOB_ID],
+            createdAt: '2026-12-21T13:55:00.123Z',
+            batchSize: 2,
+          },
+          jobs: [jobResource(), jobResource({ id: SECOND_JOB_ID, options: { until: 'S6', profile: 'default', target: 'b', priority: 0 } })],
+        }),
+        { status: 202 },
+      );
+    }
     return jsonResponse(envelope({ job: jobResource() }), { status: 202 });
   }
   if (pathname === '/v1/jobs') {
@@ -135,6 +177,15 @@ function defaultHandler(call) {
   }
   if (pathname === '/metrics') {
     return jsonResponse(envelope({ uptimeMs: 1, http: { requests: 0 } }));
+  }
+  if (pathname === `/v1/batches/${BATCH_ID}`) {
+    return jsonResponse(envelope({ batch: batchAggregate() }));
+  }
+  if (pathname === `/v1/batches/${BATCH_ID}/wait`) {
+    return jsonResponse(envelope({ batch: batchAggregate(), timedOut: false }));
+  }
+  if (pathname === `/v1/batches/${BATCH_ID}/result`) {
+    return new Response(Buffer.from([0x50, 0x4b, 0x03, 0x04, 0x00]), { status: 200 });
   }
   throw new Error(`unexpected request: ${call.method} ${call.url}`);
 }
@@ -841,4 +892,114 @@ test('spawned client <-> live server: upload, wait and download with a token', {
 
   assert.equal(stdout.includes(token), false);
   assert.equal(clientStderr.includes(token), false);
+});
+
+// ---------------------------------------------------------------------------
+// M3-WI8: multi-file upload and the batch verbs
+// ---------------------------------------------------------------------------
+
+test('two files send one multipart body with both filenames and byte sequences', async (t) => {
+  const dir = await withTempDir(t);
+  const firstBytes = Buffer.from('%PDF-1.4\nfirst\n%%EOF\n');
+  const secondBytes = Buffer.from('%PDF-1.4\nsecond\n%%EOF\n');
+  const first = path.join(dir, 'first.pdf');
+  const second = path.join(dir, 'second.pdf');
+  await writeFile(first, firstBytes);
+  await writeFile(second, secondBytes);
+
+  const result = await invoke(['upload', first, second, '--json'], { cwd: dir });
+  assert.equal(result.code, 0, result.stderr);
+  const call = result.calls[0];
+  const contentType = String(call.headers['Content-Type']);
+  const match = /^multipart\/form-data; boundary=(.+)$/.exec(contentType);
+  assert.ok(match, contentType);
+  const boundary = match[1];
+  const body = Buffer.isBuffer(call.body) ? call.body : Buffer.from(call.body);
+
+  assert.ok(body.includes(Buffer.from('name="file"; filename="first.pdf"')));
+  assert.ok(body.includes(Buffer.from('name="file"; filename="second.pdf"')));
+  assert.ok(body.includes(firstBytes));
+  assert.ok(body.includes(secondBytes));
+  assert.equal(body.toString('latin1').split('Content-Type: application/pdf').length - 1, 2);
+  assert.ok(body.toString('latin1').endsWith(`--${boundary}--\r\n`));
+  assert.equal(JSON.parse(result.stdout).data.batch.id, BATCH_ID);
+});
+
+test('one file still sends the raw application/pdf body', async (t) => {
+  const { file } = await withPdf(t);
+  const result = await invoke(['upload', file, '--json'], { cwd: process.cwd() });
+  assert.equal(result.code, 0, result.stderr);
+  assert.equal(result.calls[0].headers['Content-Type'], 'application/pdf');
+  assert.deepEqual(Buffer.from(result.calls[0].body), PDF);
+});
+
+test('batch status, wait and download print their pinned payloads', async (t) => {
+  const dir = await withTempDir(t);
+  const out = path.join(dir, 'batch.zip');
+
+  const status = await invoke(['batch', 'status', BATCH_ID, '--json']);
+  assert.equal(status.code, 0, status.stderr);
+  assert.deepEqual(JSON.parse(status.stdout), envelope({ batch: batchAggregate() }));
+  assert.equal(new URL(status.calls[0].url).pathname, `/v1/batches/${BATCH_ID}`);
+
+  const wait = await invoke(['batch', 'wait', BATCH_ID, '--json']);
+  assert.equal(wait.code, 0, wait.stderr);
+  assert.deepEqual(JSON.parse(wait.stdout), envelope({ batch: batchAggregate(), timedOut: false }));
+  assert.equal(new URL(wait.calls[0].url).pathname, `/v1/batches/${BATCH_ID}/wait`);
+
+  const download = await invoke(['batch', 'download', BATCH_ID, '--out', out, '--json'], { cwd: dir });
+  assert.equal(download.code, 0, download.stderr);
+  const zipBytes = await readFile(out);
+  assert.deepEqual(JSON.parse(download.stdout), {
+    path: out,
+    bytes: zipBytes.length,
+    sha256: sha256(zipBytes),
+  });
+
+  const missingOut = await invoke(['batch', 'download', BATCH_ID]);
+  assert.equal(missingOut.code, 2);
+  assert.equal(missingOut.calls.length, 0);
+});
+
+test('upload --wait --download chains a batch and prints {batch, download}', async (t) => {
+  const { dir, file } = await withPdf(t);
+  const second = path.join(dir, 'second.pdf');
+  await writeFile(second, Buffer.from('%PDF-1.4\nsecond\n%%EOF\n'));
+  const out = path.join(dir, 'batch.zip');
+  const aggregate = batchAggregate();
+
+  const result = await invoke(['upload', file, second, '--wait', '--download', out, '--json'], {
+    cwd: dir,
+    handler: (call) => {
+      const { pathname } = new URL(call.url);
+      if (pathname === '/v1/jobs' && call.method === 'POST') {
+        return jsonResponse(
+          envelope({
+            batch: { id: BATCH_ID, jobIds: [JOB_ID, SECOND_JOB_ID], createdAt: aggregate.createdAt, batchSize: 2 },
+            jobs: [jobResource(), jobResource({ id: SECOND_JOB_ID })],
+          }),
+          { status: 202 },
+        );
+      }
+      if (pathname === `/v1/batches/${BATCH_ID}/wait`) {
+        return jsonResponse(envelope({ batch: aggregate, timedOut: false }));
+      }
+      if (pathname === `/v1/batches/${BATCH_ID}/result`) {
+        return new Response(Buffer.from([0x50, 0x4b, 0x03, 0x04, 0x09]), { status: 200 });
+      }
+      throw new Error(`unexpected request: ${call.method} ${call.url}`);
+    },
+  });
+  assert.equal(result.code, 0, result.stderr);
+  const payload = JSON.parse(result.stdout);
+  assert.deepEqual(payload.batch, aggregate);
+  assert.equal(payload.download.path, out);
+  assert.deepEqual(await readFile(out), Buffer.from([0x50, 0x4b, 0x03, 0x04, 0x09]));
+});
+
+test('upload with zero files is a usage error and sends nothing', async () => {
+  const result = await invoke(['upload']);
+  assert.equal(result.code, 2);
+  assert.equal(result.calls.length, 0);
+  assert.match(result.stderr, /missing argument: file/);
 });

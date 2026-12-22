@@ -92,8 +92,11 @@ function operationParameters(route) {
   return parameters;
 }
 
-function requestSchema(contentType) {
-  // A raw PDF body is binary; multipart and JSON bodies are structured.
+function requestSchema(route, contentType) {
+  // The route registry owns per-content-type request schemas; the fallback
+  // keeps a raw PDF binary and any other body structured.
+  const declared = route?.requestSchemas?.[contentType];
+  if (declared) return declared;
   return contentType === 'application/pdf'
     ? { type: 'string', format: 'binary' }
     : { type: 'object' };
@@ -179,7 +182,7 @@ export function buildOpenApi({ registry, config, version }) {
       operation.requestBody = {
         required: true,
         content: Object.fromEntries(
-          route.requestContentTypes.map((type) => [type, { schema: requestSchema(type) }]),
+          route.requestContentTypes.map((type) => [type, { schema: requestSchema(route, type) }]),
         ),
       };
     }

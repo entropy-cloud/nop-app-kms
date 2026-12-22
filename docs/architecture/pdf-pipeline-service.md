@@ -132,6 +132,9 @@ The service is a single process that owns one data root. A process lock prevents
 | GET | `/v1/jobs/{id}/files` | `jobs:read` | Result file manifest |
 | GET | `/v1/jobs/{id}/files/{path}` | `jobs:read` | One result file, path-confined |
 | GET | `/v1/jobs/{id}/result` | `jobs:read` | ZIP download of the finished workdir |
+| GET | `/v1/batches/{id}` | `jobs:read` | One batch aggregate derived from its children |
+| GET | `/v1/batches/{id}/wait` | `jobs:read` | Long-poll until every batch child is terminal or the timeout expires |
+| GET | `/v1/batches/{id}/result` | `jobs:read` | Grouped ZIP of a finished batch with its manifest |
 | DELETE | `/v1/jobs/{id}` | `jobs:write` | Cancel a queued job (running cancel and terminal purge belong to the worker/retention surfaces) |
 | POST | `/v1/jobs/{id}/retry` | `jobs:write` | Requeue a failed or cancelled job |
 | GET | `/v1/queue` | `jobs:read` | Queue and worker summary |
@@ -146,7 +149,11 @@ The service is a single process that owns one data root. A process lock prevents
 `POST /v1/jobs` accepts:
 
 - `Content-Type: application/pdf` with the PDF as the raw body. The filename comes from `X-Filename`, else the `filename` query parameter, else `upload.pdf`.
-- `Content-Type: multipart/form-data` with one or more `file` parts (multiple parts are a batch job).
+- `Content-Type: multipart/form-data` with one or more `file` parts. One part is a normal single job; two or more parts are one batch (§Batches).
+
+The multipart boundary matches `^[0-9A-Za-z'()+_,\-./:=? ]{1,70}$` and does not end in a space (quoted or bare); anything else is `invalid-content-type` (415). A part header block is capped at 16 KiB and must use CRLF (a bare LF is `bad-request`). A part is accepted only when it is `name="file"` and carries a filename; `filename*` (RFC 5987 UTF-8) wins over `filename`, and every filename passes through the same sanitizer as a raw upload. Part bodies are streamed to temp files, hashed and sniffed for `%PDF-`; a zero-byte part is `upload-empty`, a non-PDF is `invalid-pdf`, and per-file/total oversize is `upload-too-large` (413), each with `{field: "files", index}`.
+
+Multipart intake is bounded by `limits.maxBatchFiles` (default 20) and `limits.maxBatchBytes` (default 536870912); each part is also bounded by `limits.maxUploadBytes`.
 
 Optional headers and parameters:
 
@@ -164,7 +171,13 @@ Every part is validated before a job is created: non-empty body, `%PDF-` magic, 
 
 Replay precedence: an explicit `Idempotency-Key` replays the original job in any state, including `failed`; without a key only a non-expired `queued`, `running` or `succeeded` job with the same content identity is reused. Content identity is output identity: the content hash plus `until`, `profile` and `target`. `priority` is excluded because it changes scheduling, not output.
 
+Single/raw replay isolation: both the explicit-key replay and content dedupe match only children with `batchId: null`. A batch key that matches a single job is `409 conflict` with `details.reason: "key-used-by-single-job"`. A multi-file upload without an `Idempotency-Key` creates a duplicate batch by design: there is no content dedupe across batches.
+
+Intake is at-least-once, not exactly-once: the children of one batch are committed under one in-process mutex, but a crash between child writes can leave a partial group on disk. A partial group is never reported as complete; replay refuses it with `409 conflict` `details.reason: "incomplete-batch"` (see §Batches).
+
 Responses: `202 Accepted` for a new job, `200 OK` for an idempotent replay, both carrying `Location: /v1/jobs/{id}`; the replay also carries `Idempotent-Replayed: true`.
+
+A multipart batch responds `202` (or `200` on replay) with `{batch: {id, jobIds, createdAt, batchSize}, jobs: [<job resource>]}` and `Location: /v1/batches/{id}`; the replay also carries `Idempotent-Replayed: true`. Options (`until`, `profile`, `priority`) are validated once and apply to every child. `target` and `filename` (query or `X-Filename`) are refused with `invalid-parameter` when more than one part is present, because each child derives its target from its own part filename and a batch is one submission intent.
 
 ### Job resource
 
@@ -186,6 +199,8 @@ Responses: `202 Accepted` for a new job, `200 OK` for an idempotent replay, both
   "result": null,
   "cancelRequested": false,
   "expiresAt": "2026-12-28T13:55:00.123Z",
+  "batchId": null,
+  "batchSize": null,
   "links": {
     "self": "/v1/jobs/job_20261221135500_ab12cd34",
     "wait": "/v1/jobs/job_20261221135500_ab12cd34/wait",
@@ -198,6 +213,8 @@ Responses: `202 Accepted` for a new job, `200 OK` for an idempotent replay, both
   }
 }
 ```
+
+`batchId` and `batchSize` are always emitted. A single job has both `null`; a batch child has `batchId` `bat_<14-digit UTC timestamp>_<8 lowercase hex>` and `batchSize` (the declared child count, `>= 2`). The two fields are set together, are immutable after creation, and a record written before they existed reads as `null` without a schema-version bump.
 
 A terminal job carries `finishedAt`, `exitCode` and either `result` or `error`:
 
@@ -243,6 +260,30 @@ Only `queued`, `running` are active. `succeeded`, `failed`, `cancelled`, `expire
 
 `DELETE /v1/jobs/{id}` cancels a `queued` job and requests cancellation of a `running` one (`cancelRequested: true`; the worker owns the child and writes the terminal `cancelled` record with `details.actor: "api"`). A terminal job is `job-not-active`. `POST /v1/jobs/{id}/retry` requeues a retryable terminal job.
 
+### Batches
+
+A batch is grouped ordinary jobs, not a new job kind: each child keeps its own queue slot, timeout, cancel, retry and workdir, so per-input failure isolation comes from the existing worker instead of a second execution path. There is no batch directory, record or status ledger; the aggregate is derived from the children on every read.
+
+Aggregation is a first-match decision table over `n`, `active = queued + running`, `terminal = succeeded + failed + cancelled + expired`:
+
+| # | Condition | `status` |
+| --- | --- | --- |
+| 0 | `n === 0` | the route answers `404 not-found` |
+| 1 | `expired === n` | `expired` |
+| 2 | `active > 0` | `queued` when every active child is `queued` and `terminal === 0`, else `running` |
+| 3 | `succeeded === n` | `succeeded` |
+| 4 | `cancelled === n` | `cancelled` |
+| 5 | `succeeded > 0` | `partial` |
+| 6 | otherwise | `failed` |
+
+The aggregate is `{id, status, counts, jobs, errorReason, createdAt, updatedAt, expiresAt}`: `id` is the shared `batchId`; `counts` carries all six state integers plus `total`; `jobs` is `[{id, target, status, errorReason}]` in `(createdAt, id)` order; `errorReason` is the first non-null child `error.reason` in that order; `createdAt` is the minimum and `updatedAt`/`expiresAt` the maximum of the children.
+
+Completeness is a precondition, not a status: every child must share one `batchId` and their count must equal every child's `batchSize`. Otherwise the group is a crash artifact and the three batch routes answer `409 conflict` with `details {reason: "incomplete-batch", expected, actual}`.
+
+- `GET /v1/batches/{id}` returns `{batch}`; an invalid id is `400 invalid-parameter` (`details.field: "id"`), an unknown batch is `404`.
+- `GET /v1/batches/{id}/wait` returns `{batch, timedOut}`. `timeout` is a strict integer 1..120 seconds (default 30); the wait is the same 200 ms bounded polling as the job wait, resolving when every child is terminal or the deadline expires. A timeout is `200` with `timedOut: true`, never a `504`.
+- `GET /v1/batches/{id}/result` serves the grouped ZIP described in §Result packaging: `409 result-unavailable` with `details.status` unless every child is terminal.
+
 ### Waiting for a job
 
 `GET /v1/jobs/{id}/wait` is the agent's blocking read: it returns when the job is terminal (an `expired` tombstone included) or when the wait times out.
@@ -262,6 +303,15 @@ A job is packaged before its record says `succeeded`:
 - The manifest is staged under `<jobDir>/.manifest/`, injected into the ZIP, and mirrored byte-for-byte to `result-manifest.json`. The ZIP is written to `result.zip.tmp`, fsynced and renamed to `result.zip`, so a result is either absent or complete.
 - v1 limits are 65535 entries and 4 GiB. Beyond either limit the packager refuses with an explicit limit error instead of truncating; ZIP64 is a registered deferred capability.
 - Delivery is read-only over the packaged result: `/result` serves `record.result.zip.filename` (never re-derived), `Content-Length` from the file's stat after it is cross-checked against the record, and `X-Content-Sha256` from the record. `/files` validates the manifest (`schemaVersion: 1`, job binding, unique normalized relative paths each with size and sha256) and `/files/{path}` additionally requires the path to be listed, confines it under `<jobDir>/work/<result.workdir>` (the workdir must be one safe segment), refuses symlinks and any realpath that differs from the joined path, and cross-checks the on-disk size against the manifest. `HEAD` sends the same headers and never reads a file body. The workdir is immutable after packaging.
+
+Grouped batch results are derived on demand instead of packaged:
+
+- Layout: `jobs/<target>-<id8>/...` for every succeeded child (`id8` is the last 8 hex of the job id) plus `_pipeline/batch-manifest.json`. <!-- doc-ref: example reason="archive-internal path, not a repository file" -->
+- Manifest: `{schemaVersion: 1, batchId, createdAt, finishedAt, inputs, totals}`. `inputs` is `[{jobId, target, status, errorReason, files}]` in aggregate order, where `files` is `[{path, size, sha256}]` relative to that child's workdir. `finishedAt` is the latest child `finishedAt` (a real finish time; retention rewrites `updatedAt` on expiry but never `finishedAt`). `totals` is `{jobs, succeeded, failed, files, bytes}` computed over the presented `inputs`: `succeeded` counts the entries presented as succeeded, `failed` is `jobs - succeeded` (every other terminal child, including `cancelled`, `expired` and a vanished workdir), and `files`/`bytes` sum only the succeeded entries.
+- A child whose workdir vanished between the terminal check and the read (a retention race) is presented as `status: "expired"` with `files: []`; when every child vanished, the ZIP contains only the manifest.
+- The ZIP is built into `tmp/batch-<id>-<random>.zip` under a per-batch promise mutex. A build failure removes the temp file and answers `500`. On delivery the temp file is removed when the response finishes, closes or errors; `HEAD` builds the ZIP (it needs `Content-Length`) and removes it after the headers. `JobStore.open` sweeps `tmp/` at startup under the single-writer lock, so a crash cannot leave a hidden artifact forever.
+- Response headers: `Content-Type: application/zip`, `Content-Disposition: attachment; filename="batch-<id8>.zip"` (`id8` is the last 8 hex of the batch id), `Content-Length` and `X-Content-Sha256` of the built file.
+- The result is transient: nothing about it is retained or expired, and a repeated download rebuilds the archive.
 
 ### Queue and worker semantics
 
@@ -332,7 +382,7 @@ The code set is closed and each code has exactly one HTTP status:
   "description": "Asynchronous PDF ingestion over REST for LAN clients",
   "auth": { "required": true, "schemes": ["bearer", "x-api-key"], "scopes": ["jobs:read", "jobs:write", "queue:admin"] },
   "contentTypes": { "upload": ["application/pdf", "multipart/form-data"], "response": ["application/json", "application/zip", "text/plain", "application/x-ndjson", "text/event-stream"] },
-  "limits": { "maxUploadBytes": 268435456, "maxQueueDepth": 1000, "maxJobDurationMs": 7200000, "concurrency": 1, "retentionMs": 604800000 },
+  "limits": { "maxUploadBytes": 268435456, "maxQueueDepth": 1000, "maxJobDurationMs": 7200000, "concurrency": 1, "retentionMs": 604800000, "maxBatchFiles": 20, "maxBatchBytes": 536870912 },
   "jobStates": ["queued", "running", "succeeded", "failed", "cancelled", "expired"],
   "pipeline": { "stages": ["S0-structure-source", "…"], "options": { "until": ["S0", "…", "S6"] } },
   "endpoints": [ { "method": "POST", "path": "/v1/jobs", "scope": "jobs:write", "summary": "Upload a PDF and create a job" } ],
@@ -397,6 +447,7 @@ The data root defaults to `pipeline-data/` at the repository root and is gitigno
 ```text
 <pipeline-data-root>/
   server.lock                 # pid, host, startedAt; one writer per data root
+  tmp/                        # staged uploads and transient batch ZIPs; swept at startup
   jobs/<jobId>/
     job.json                  # the durable record (tmp + rename)
     events.jsonl              # append-only job events
@@ -448,7 +499,7 @@ Environment variables (all optional except as noted):
 | `PDF_PIPELINE_AUTH_REQUIRED` | `auth.required` as a strict `true`/`false` env value (an empty value is ignored; anything else is `invalid-config` at `auth.required`) |
 | `PDF_PIPELINE_CONFIG` | config-file path used when `--config` is absent (an explicit `--config` wins); a deployment unit passes no flags, so this is its config channel |
 
-`pipeline.profiles` maps a profile name to an ingest pipeline YAML config path; `limits.maxAttempts` bounds how many worker starts a job may have; `limits.maxJobDurationMs` bounds one child run. `workers.pollMs` is the interval at which a running child is checked for the durable cancel flag, `workers.killGraceMs` is the SIGTERM-to-SIGKILL grace, `workers.idlePollMs` is the runner's idle wait (the wake-latency bound) and `limits.retentionSweepMs` is the retention sweep interval; all four are validated positive integers. `limits.uploadRatePerMinute` and `limits.uploadBurst` are the upload token bucket, and `limits.maxQueueDepth` bounds active jobs for create and retry (all in `LIMIT_KEYS`, validated as positive integers). `auth.tokens` is validated as described in §Authentication. `server.bodyLimitBytes` bounds JSON request bodies on non-upload routes, while the PDF upload body is bounded only by `limits.maxUploadBytes`.
+`pipeline.profiles` maps a profile name to an ingest pipeline YAML config path; `limits.maxAttempts` bounds how many worker starts a job may have; `limits.maxJobDurationMs` bounds one child run. `workers.pollMs` is the interval at which a running child is checked for the durable cancel flag, `workers.killGraceMs` is the SIGTERM-to-SIGKILL grace, `workers.idlePollMs` is the runner's idle wait (the wake-latency bound) and `limits.retentionSweepMs` is the retention sweep interval; all four are validated positive integers. `limits.uploadRatePerMinute` and `limits.uploadBurst` are the upload token bucket, `limits.maxQueueDepth` bounds active jobs for create and retry, and `limits.maxBatchFiles`/`limits.maxBatchBytes` bound one multipart batch (all in `LIMIT_KEYS`, validated as positive integers). `auth.tokens` is validated as described in §Authentication. `server.bodyLimitBytes` bounds JSON request bodies on non-upload routes, while the PDF upload body is bounded by `limits.maxUploadBytes` per part and `limits.maxBatchBytes` per batch.
 
 Config validation is fail-fast: unknown enum values, negative limits, a missing ingest CLI, or an unwritable data root stop the process with a named error.
 
@@ -464,11 +515,11 @@ Config validation is fail-fast: unknown enum values, negative limits, a missing 
 
 `tools/pdf-pipeline/client.mjs` is the zero-dependency client for the whole agent loop plus queue management. It runs from source (`node tools/pdf-pipeline/client.mjs <verb> [options]`) and uses only Node builtins (global `fetch`, `node:util` `parseArgs`).
 
-Verbs: `upload`, `status`, `wait`, `list`, `cancel`, `retry`, `queue`, `pause`, `resume`, `purge`, `metrics`, `download`, `files`, `doctor`. `upload` takes `--until`, `--profile`, `--target`, `--priority`, `--filename`, `--idempotency-key`, and optionally `--wait` and `--download <path>` for the one-command loop. `files <id>` prints the manifest; `files <id> <path> [--out <path>]` fetches one archived file.
+Verbs: `upload`, `status`, `wait`, `list`, `cancel`, `retry`, `queue`, `pause`, `resume`, `purge`, `metrics`, `download`, `files`, `batch`, `doctor`. `upload <file>...` takes `--until`, `--profile`, `--target`, `--priority`, `--filename`, `--idempotency-key`, and optionally `--wait` and `--download <path>` for the one-command loop; one file is sent raw and two or more as one multipart batch. `batch status|wait|download <id>` reads and downloads a batch. `files <id>` prints the manifest; `files <id> <path> [--out <path>]` fetches one archived file.
 
 - **Connection**: `--url` (default `PDF_PIPELINE_URL`, else `http://127.0.0.1:8130`). Token precedence is `--token` > `--token-file` > `PDF_PIPELINE_TOKEN` > `PDF_PIPELINE_TOKEN_FILE`; the token is sent as `Authorization: Bearer` and never printed, echoed or included in an error.
 - **Deadlines**: `--request-timeout <seconds>` bounds one HTTP request (default 30) through `AbortSignal.timeout`. `--wait-timeout <seconds>` is a strict integer 1..120 (default 120) used by `wait` and `upload --wait`; a wait request aborts at the wait timeout plus a 5 s request margin.
-- **Machine output**: with `--json`, `upload`, `status`, `wait`, `list`, `cancel`, `retry`, `queue`, `pause`, `resume`, `purge` and `metrics` print the parsed server envelope verbatim. `upload --wait` prints the wait envelope. The non-envelope payloads are: `download` → `{path, bytes, sha256}` (computed while writing); `files <id>` → the manifest envelope; `files <id> <path> --out <p>` → `{path, bytes}` (`--json` without `--out` is a usage error because the body is binary); `doctor` → `{checks, ok}`; and the chained `upload --wait --download` → one object `{job, download: {path, bytes, sha256} | null}`.
+- **Machine output**: with `--json`, `upload`, `status`, `wait`, `list`, `cancel`, `retry`, `queue`, `pause`, `resume`, `purge`, `metrics`, `batch status` and `batch wait` print the parsed server envelope verbatim. `upload --wait` prints the wait envelope. The non-envelope payloads are: `download` → `{path, bytes, sha256}` (computed while writing); `batch download` → `{path, bytes, sha256}`; `files <id>` → the manifest envelope; `files <id> <path> --out <p>` → `{path, bytes}` (`--json` without `--out` is a usage error because the body is binary); `doctor` → `{checks, ok}`; the chained `upload --wait --download` for one job → `{job, download: {path, bytes, sha256} | null}`; and the chained batch form → `{batch, download: {path, bytes, sha256} | null}`.
 - **Download**: `download <id> --out <path> [--force]` streams the ZIP into `<path>.tmp.<pid>`, fsyncs it and renames it into place, so a destination is either absent or complete. An existing destination without `--force` and a missing parent directory are usage errors (no request is sent). `files --out` overwrites.
 - **Doctor**: probes `GET /health`, `GET /v1/capabilities` and the scoped `GET /v1/queue` (a public route cannot reveal a bad token) and reports checks `[service, version, health, auth, ingestCli, dataRoot]`, each `{name, ok, detail}`. `auth` is classified `not-required`, `missing-token` (required but none configured), `invalid-token` (401), `insufficient-scope` (403) or `ok` (200). It exits 1 unless health is ok and auth is `not-required` or `ok`.
 - **Exit codes**: 0 success, including a `wait` or `upload --wait` that reports `timedOut: true` (the timeout is data, not an error); 1 server or network failure, a failed/cancelled job in the `--wait` chain, or a timeout when `--download` was requested; 2 usage error (unknown verb or flag, missing argument, invalid value, unreadable input or token file, refused download destination). Usage text goes to stderr.

@@ -260,3 +260,128 @@ test('injected limits refuse instead of truncating and remove the partial file',
   });
   await assert.rejects(stat(outPath), { code: 'ENOENT' });
 });
+
+test('writeZip requires exactly one of root or roots', async (t) => {
+  const root = await tempDir(t);
+  await writeFixed(root, 'a.txt', 'a');
+  const outPath = path.join(root, '..', `${path.basename(root)}.zip`);
+  t.after(() => rm(outPath, { force: true }));
+
+  await assert.rejects(writeZip({ outPath }), TypeError);
+  await assert.rejects(writeZip({ root, roots: [{ prefix: 'x/', root }], outPath }), TypeError);
+});
+
+test('roots archive every file under its prefix and reject unsafe prefixes', async (t) => {
+  const root = await tempDir(t);
+  const second = await tempDir(t);
+  await writeFixed(root, 'x.txt', 'x');
+  await writeFixed(root, 'nested/deep.md', '# deep\n');
+  await writeFixed(second, 'y/z.txt', 'z');
+  const outPath = path.join(root, '..', `${path.basename(root)}.zip`);
+  t.after(() => rm(outPath, { force: true }));
+
+  const result = await writeZip({
+    roots: [
+      { prefix: 'one/', root },
+      { prefix: 'two/', root: second },
+    ],
+    outPath,
+  });
+  assert.equal(result.entries, 3);
+  const entries = readZip(await readFile(outPath));
+  assert.deepEqual(entries.map((entry) => entry.name), [
+    'one/nested/deep.md',
+    'one/x.txt',
+    'two/y/z.txt',
+  ]);
+  assert.equal(entries.find((entry) => entry.name === 'two/y/z.txt').data.toString(), 'z');
+
+  for (const prefix of ['plain', '/absolute/', 'a/../b/', 'a//b/', 'a/b', './a/', 'a/./b/']) {
+    await assert.rejects(
+      writeZip({ roots: [{ prefix, root }], outPath }),
+      (error) => error instanceof ZipPathError,
+      prefix,
+    );
+  }
+});
+
+test('roots exclude matches the final prefixed archive path', async (t) => {
+  const root = await tempDir(t);
+  const second = await tempDir(t);
+  await writeFixed(root, 'keep.txt', 'keep');
+  await writeFixed(root, 'drop.txt', 'drop');
+  await writeFixed(second, 'keep.txt', 'second keep');
+  const outPath = path.join(root, '..', `${path.basename(root)}.zip`);
+  t.after(() => rm(outPath, { force: true }));
+
+  await writeZip({
+    roots: [
+      { prefix: 'one/', root },
+      { prefix: 'two/', root: second },
+    ],
+    exclude: ['one/drop.txt'],
+    outPath,
+  });
+  assert.deepEqual(
+    readZip(await readFile(outPath)).map((entry) => entry.name),
+    ['one/keep.txt', 'two/keep.txt'],
+  );
+});
+
+test('duplicate archive paths across roots are a ZipPathError', async (t) => {
+  const root = await tempDir(t);
+  const second = await tempDir(t);
+  await writeFixed(root, 'same.txt', 'one');
+  await writeFixed(second, 'same.txt', 'two');
+  const outPath = path.join(root, '..', `${path.basename(root)}.zip`);
+  t.after(() => rm(outPath, { force: true }));
+
+  await assert.rejects(
+    writeZip({
+      roots: [
+        { prefix: 'same/', root },
+        { prefix: 'same/', root: second },
+      ],
+      outPath,
+    }),
+    (error) => {
+      assert.ok(error instanceof ZipPathError);
+      assert.equal(error.details.path, 'same/same.txt');
+      return true;
+    },
+  );
+});
+
+test('an empty roots array plus an extra entry is a valid manifest-only archive', async (t) => {
+  const dir = await tempDir(t);
+  const manifest = path.join(dir, 'manifest.json');
+  await writeFile(manifest, '{"batch":true}\n');
+  await utimes(manifest, FIXED_TIME, FIXED_TIME);
+  const outPath = path.join(dir, 'manifest-only.zip');
+  t.after(() => rm(outPath, { force: true }));
+
+  const result = await writeZip({
+    roots: [],
+    outPath,
+    extraEntries: [{ archivePath: '_pipeline/batch-manifest.json', sourcePath: manifest }],
+  });
+  assert.equal(result.entries, 1);
+  assert.deepEqual(
+    readZip(await readFile(outPath)).map((entry) => entry.name),
+    ['_pipeline/batch-manifest.json'],
+  );
+});
+
+test('a roots entry that is not a real directory is a ZipPathError', async (t) => {
+  const root = await tempDir(t);
+  const file = await writeFixed(root, 'file.txt', 'x');
+  const outPath = path.join(root, '..', `${path.basename(root)}.zip`);
+  t.after(() => rm(outPath, { force: true }));
+
+  for (const dir of [file, path.join(root, 'missing')]) {
+    await assert.rejects(
+      writeZip({ roots: [{ prefix: 'x/', root: dir }], outPath }),
+      ZipPathError,
+    );
+  }
+});

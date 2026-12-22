@@ -10,6 +10,8 @@
   },
   "limits": {
     "maxUploadBytes": 268435456,
+    "maxBatchFiles": 20,
+    "maxBatchBytes": 536870912,
     "maxQueueDepth": 1000,
     "maxJobDurationMs": 7200000,
     "retentionMs": 604800000,
