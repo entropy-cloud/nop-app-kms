@@ -19,3 +19,4 @@ When a bug, retrospective, or audit reveals a repeatable pattern, consider promo
 - `03-new-contracts-bind-to-existing-convention-source.md`
 - `06-timing-sensitive-tests-need-injected-nondeterminism.md`
 - `07-status-surface-belongs-in-delivery-payload.md`
+- `08-count-generated-shadow-trees-by-path-not-output-line.md`
