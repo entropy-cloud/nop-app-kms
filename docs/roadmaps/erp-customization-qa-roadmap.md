@@ -32,7 +32,7 @@ audit-rounds: 0
 ### C1 — 知识面摄入补齐（工具侧）
 
 - [x] WI4 启用 delta-override 图：为 knowledge-query 配置 `nop-resources.vfs-root` 指向 erp checkout，激活 `nop-delta-override` / `nop-module-dep` 图边（当前 schema 存在但 vfs-root 未配置、图静默为空），补图导航测试证明 delta 点可从基线资源导航到（Owner: `tools/knowledge-query/` + 其 owner doc；deps: WI3）
-- [ ] WI5 配置面 ingest：新增 ingest 工具把 config key、字典、凭证模板结构摄入为 `analyzed/erp-config/`（参数名/默认值/声明出处/效果注释），并接入 knowledge-query 索引与 owner doc（deps: WI3）
+- [x] WI5 配置面 ingest：新增 ingest 工具把 config key、字典、凭证模板结构摄入为 `analyzed/erp-config/`（参数名/默认值/声明出处/效果注释），并接入 knowledge-query 索引与 owner doc（deps: WI3）
 - [ ] WI6 装配面 ingest 扩展：把 beans/*.xml、xlib、task.xml、biz action→entity 全量映射纳入 ingest-model/新分析器，使"改这个动作会碰到哪些装配点"可查询（deps: WI3）
 
 ### C2 — 定制问答面

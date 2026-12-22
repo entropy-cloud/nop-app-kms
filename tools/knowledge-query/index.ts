@@ -12,6 +12,7 @@ import { readFile, readdir, stat } from 'node:fs/promises';
 import { loadConfig, REPO_ROOT, PACKAGE_ROOT, resolvePath, readYamlFile } from './src/config.ts';
 import { parseArgs, isEntrypoint, runMain } from './src/cli.ts';
 import { walkDocs, walkPackages, annotationChunk, ormPackageChunks, modelPackageChunks } from './src/walk.ts';
+import { configPackageChunks } from './src/config-corpus.ts';
 import { openStore, rebuildAtomically } from './src/store.ts';
 import { chunkDoc } from './src/chunk.ts';
 import { corpusPathFor, loadRegistry } from './src/library.ts';
@@ -249,6 +250,10 @@ export async function main(argv: string[] = process.argv.slice(2)) {
                 : await modelPackageChunks(dir, manifest);
             contentVersion = createHash('sha256').update(JSON.stringify(chunksBuilt)).digest('hex').slice(0, 16);
             chunks = chunksBuilt;
+          } else if (packageKind === 'config') {
+            const chunksBuilt = await configPackageChunks(dir, manifest);
+            contentVersion = createHash('sha256').update(JSON.stringify(chunksBuilt)).digest('hex').slice(0, 16);
+            chunks = chunksBuilt;
           } else {
             throw new Error(`unknown manifest.packageKind "${packageKind}"`);
           }
@@ -276,7 +281,7 @@ export async function main(argv: string[] = process.argv.slice(2)) {
       }
       // stale package targets (package dir vanished or lost its manifest) drop like docs do
       for (const d of store.listDocs()) {
-        if (['annotation', 'orm', 'model'].includes(String(d.class)) && !seenPackages.has(d.target)) {
+        if (['annotation', 'orm', 'model', 'config'].includes(String(d.class)) && !seenPackages.has(d.target)) {
           store.dropDoc(d.target);
           summary.packages.dropped += 1;
           log(`package ${d.target}: dropped (no longer a model-package-v1 corpus entry)`);
