@@ -241,6 +241,16 @@ test('a tampered launcher fails --verify with its path', (t) => {
   assert.match(verify.stdout, new RegExp(installedLauncher(fx.target).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
 });
 
+test('a stale launcher template pin fails --verify even when the installed launcher matches', (t) => {
+  const fx = makeFixture(t, { launcherHash: '0'.repeat(64) });
+  assert.equal(invoke(['--jar', fx.jarPath, '--pins', fx.pinsPath, '--target', fx.target]).status, 0);
+
+  const verify = invoke(['--verify', '--pins', fx.pinsPath, '--target', fx.target, '--lock', fx.lockPath]);
+  assert.equal(verify.status, 1);
+  assert.match(verify.stdout, /FAIL launcher-template:/);
+  assert.match(verify.stdout, /^ok launcher:/m);
+});
+
 test('--verify before the first install reports the missing launcher and jar', (t) => {
   const fx = makeFixture(t);
   const verify = invoke(['--verify', '--pins', fx.pinsPath, '--target', fx.target, '--lock', fx.lockPath]);

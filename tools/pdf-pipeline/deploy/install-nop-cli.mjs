@@ -222,6 +222,18 @@ export async function verifyPins({
         : `${identity.version ?? 'absent'} (pinned ${pins?.nopCli?.version}, min ${minVersion})`,
   });
 
+  let templateHash = null;
+  try {
+    templateHash = sha256(await readFile(LAUNCHER_TEMPLATE_PATH));
+  } catch {
+    templateHash = null;
+  }
+  checks.push({
+    name: 'launcher-template',
+    ok: templateHash !== null && templateHash === pins?.launcherSha256,
+    detail: templateHash ?? `launcher template unreadable: ${LAUNCHER_TEMPLATE_PATH}`,
+  });
+
   let launcherOk = false;
   let launcherDetail = `missing: ${launcherPath}`;
   try {
