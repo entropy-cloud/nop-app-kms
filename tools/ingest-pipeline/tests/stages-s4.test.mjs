@@ -9,22 +9,42 @@ import { makeCtx, fakeProviders } from './helpers/ctx.mjs';
 import { run as s4 } from '../src/core/stages/s4-images.mjs';
 import { writeYamlFile, readYamlFile } from '../src/config.mjs';
 import { assetIdFromLocator } from '../src/core/asset-registry.mjs';
+import { ProviderError } from '../src/core/providers.mjs';
 
 const PNG = Buffer.from(
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
   'base64',
 );
 
+// Valid Mermaid payloads for the fake synthesis answers.
+const VALID_FLOW = 'flowchart TD\n  A[Start] --> B[End]';
+const INVALID_FLOW = 'flowchart TD\n  A --> B\n  B --> ';
+const VALID_MINDMAP = 'mindmap\n  root((root))\n    A';
+
+const isMermaidRepair = (call) => call.system.includes('repair Mermaid');
+const isMermaidSynthesize = (call) => call.system.includes('Mermaid diagram author');
+const isConvert = (call) => call.system.includes('transcription');
+const isClassify = (call) => call.system.includes('image classifier');
+
 // fake vision role: classify replies keyed by the locator in the rendered context;
-// the convert call is recognized by its transcription-specialist system prompt.
+// flow/diagram classes go through Mermaid synthesis, table/form through conversion.
 function makeVision(log) {
   return {
     adapter: 'fake',
     async complete(call) {
-      if (call.system.includes('transcription')) {
-        log.push('convert');
-        return { text: 'flowChart: converted-body', usage: null };
+      if (isMermaidRepair(call)) {
+        log.push('mermaid-repair');
+        return { text: VALID_FLOW, usage: null };
       }
+      if (isMermaidSynthesize(call)) {
+        log.push('mermaid-synthesize');
+        return { text: VALID_FLOW, usage: null };
+      }
+      if (isConvert(call)) {
+        log.push('convert');
+        return { text: '<table><tbody><tr><td>cell</td></tr></tbody></table>', usage: null };
+      }
+      assert.ok(isClassify(call), `unexpected vision call: ${call.system}`);
       log.push('classify');
       return { text: 'classification: flow\nconfidence: 0.9\nrationale: flows', usage: null };
     },
@@ -59,16 +79,25 @@ async function makeS4Env(log, { vision = makeVision(log) } = {}) {
   };
 }
 
-/** A scriptable vision role: classify/convert replies decided per call. */
-function scriptedVision(log, { classify, convert } = {}) {
+/** A scriptable vision role: each call kind is decided per call. */
+function scriptedVision(log, { classify, synthesize, repair, convert } = {}) {
   return {
     adapter: 'fake',
     async complete(call) {
-      if (call.system.includes('transcription')) {
+      if (isMermaidRepair(call)) {
+        log.push('mermaid-repair');
+        return { text: repair ? repair(call) : VALID_FLOW, usage: null };
+      }
+      if (isMermaidSynthesize(call)) {
+        log.push('mermaid-synthesize');
+        return { text: synthesize ? synthesize(call) : VALID_FLOW, usage: null };
+      }
+      if (isConvert(call)) {
         log.push('convert');
         if (convert) return convert(call);
-        return { text: 'flowChart: converted-body', usage: null };
+        return { text: '<table><tbody><tr><td>cell</td></tr></tbody></table>', usage: null };
       }
+      assert.ok(isClassify(call), `unexpected vision call: ${call.system}`);
       log.push('classify');
       return { text: (classify ? classify(call) : 'classification: flow\nconfidence: 0.9'), usage: null };
     },
@@ -93,7 +122,7 @@ test('S4: mid-run crash journals finished images; resume replays without re-burn
   const rec = JSON.parse(lines[0]);
   assert.equal(rec.seq, 1);
   assert.equal(rec.action, 'converted');
-  assert.match(rec.replacement, /flowChart: converted-body/);
+  assert.match(rec.replacement, /flowchart TD/);
 
   // fix the crashed artifact path, and provide the split/ dir S3 normally creates before S4
   await rm(blocker, { recursive: true, force: true });
@@ -101,9 +130,9 @@ test('S4: mid-run crash journals finished images; resume replays without re-burn
   const before = log.length;
   await s4(ctx);
 
-  assert.deepEqual(log.slice(before), ['classify', 'convert'], 'image 1 replayed from journal; image 2 is classified and converted');
+  assert.deepEqual(log.slice(before), ['classify', 'mermaid-synthesize'], 'image 1 replayed from journal; image 2 is classified and synthesized');
   const full = await readFile(fullMdPath, 'utf8');
-  assert.match(full, /flowChart: converted-body/);
+  assert.match(full, /flowchart TD/);
   assert.match(full, /!\[\]\(images\/assets\/img-002\.png\)/);
   await assert.rejects(readFile(journalPath), /ENOENT/, 'journal removed once S4 completes');
   const reg = await readYamlFile(registryPath);
@@ -126,21 +155,32 @@ test('S4: trailing partial journal line is discarded; earlier lines replay', asy
     confidence: 0.9,
     rationale: 'r',
     action: 'converted',
-    replacement: 'flowChart: replayed',
+    replacement: VALID_FLOW,
     refPath: 'images/assets/img-001.png',
-    converted: { kind: 'mermaid', target: 'images/assets/img-001.png' },
+    converted: { kind: 'mermaid', target: `images/converted/${assetIdFromLocator('doc:x/page:0/a.png')}.mmd` },
+    // A legacy journal line carried one `review`; the reader treats it as `[review]`.
+    review: {
+      assetId: assetIdFromLocator('doc:x/page:0/a.png'),
+      file: 'images/assets/img-001.png',
+      guess: 'flow',
+      confidence: 0.9,
+      reason: 'low-confidence',
+      kind: 'triage',
+    },
   };
   await writeFile(journalPath, `${JSON.stringify(good)}\n{"seq":2,"class`);
 
   await s4(ctx);
 
-  assert.deepEqual(log, ['classify', 'convert'], 'seq 1 replayed, seq 2 classified and converted live');
+  assert.deepEqual(log, ['classify', 'mermaid-synthesize'], 'seq 1 replayed, seq 2 classified and synthesized live');
   const full = await readFile(fullMdPath, 'utf8');
-  assert.match(full, /flowChart: replayed/);
+  assert.match(full, /flowchart TD/);
   await assert.rejects(readFile(journalPath), /ENOENT/);
   const reg = await readYamlFile(registryPath);
   assert.equal(reg.stats.disposition.converted, 2);
   assert.equal(reg.stats.disposition.kept, 0);
+  const workitem = await readWorkitem(ctx);
+  assert.deepEqual(workitem.entries.map((entry) => entry.reason), ['low-confidence'], 'the legacy review is replayed');
 });
 
 test('S4: re-split re-applies the naming table so English chapter filenames survive S4', async () => {
@@ -219,7 +259,7 @@ test('S4: a failed textification downgrades to kept with a pipeline item and no 
   const log = [];
   const vision = scriptedVision(log, {
     classify: (call) => (call.userData.includes('/a.png')
-      ? 'classification: flow\nconfidence: 0.9\nrationale: flow'
+      ? 'classification: table\nconfidence: 0.9\nrationale: table'
       : 'classification: photo\nconfidence: 0.9\nrationale: photo'),
     convert: () => { throw new Error('convert exploded'); },
   });
@@ -234,7 +274,7 @@ test('S4: a failed textification downgrades to kept with a pipeline item and no 
   assert.equal(a.converted, null, 'never left with a dangling converted');
   assert.equal(a.verification.status, 'kept');
   assert.match(a.verification.notes, /textify failed/);
-  assert.equal(existsSync(path.join(ctx.outDir, 'images', 'converted', `${a.assetId}.mmd`)), false);
+  assert.equal(existsSync(path.join(ctx.outDir, 'images', 'converted', `${a.assetId}.html`)), false);
   const workitem = await readWorkitem(ctx);
   const item = workitem.entries.find((entry) => entry.reason === 'textify-failed');
   assert.equal(item.kind, 'pipeline');
@@ -280,4 +320,206 @@ test('S4: a second run preserves the full entry including converted and is byte-
   assert.deepEqual(second.images, first.images, 'the full entry (including converted) is preserved');
   assert.equal(log.length, calls, 'no second vision pass for settled entries');
   assert.deepEqual(second.stats.disposition, first.stats.disposition);
+});
+
+// --- Mermaid synthesis integration ---------------------------------------
+
+test('S4: a flow is synthesized to validated Mermaid; the .mmd is the parsed payload', async () => {
+  const log = [];
+  const { ctx, registryPath, fullMdPath } = await makeS4Env(log);
+  await mkdir(path.join(ctx.outDir, 'split'), { recursive: true });
+
+  await s4(ctx);
+
+  const reg = await readYamlFile(registryPath);
+  for (const image of reg.images) {
+    assert.equal(image.action, 'converted');
+    assert.deepEqual(image.converted, { kind: 'mermaid', target: `images/converted/${image.assetId}.mmd` });
+    const artifact = await readFile(path.join(ctx.outDir, image.converted.target), 'utf8');
+    assert.equal(artifact, VALID_FLOW, 'the artifact is the exact validated payload');
+    assert.ok(artifact.startsWith('flowchart TD'), 'the artifact starts with the type keyword');
+  }
+  assert.match(await readFile(fullMdPath, 'utf8'), /flowchart TD/);
+  assert.equal(existsSync(path.join(ctx.outDir, 'workitems', 'S4-image-review.yaml')), false, 'no review item for a valid diagram');
+});
+
+test('S4: an invalid first answer is repaired once and the repaired code is written', async () => {
+  const log = [];
+  const vision = scriptedVision(log, {
+    classify: (call) => (call.userData.includes('/a.png')
+      ? 'classification: flow\nconfidence: 0.9'
+      : 'classification: photo\nconfidence: 0.9'),
+    synthesize: () => INVALID_FLOW,
+    repair: () => VALID_FLOW,
+  });
+  const { ctx, registryPath } = await makeS4Env(log, { vision });
+  await mkdir(path.join(ctx.outDir, 'split'), { recursive: true });
+
+  await s4(ctx);
+
+  assert.equal(log.filter((line) => line === 'mermaid-synthesize').length, 1);
+  assert.equal(log.filter((line) => line === 'mermaid-repair').length, 1);
+  const reg = await readYamlFile(registryPath);
+  const a = reg.images.find((image) => image.file.endsWith('/a.png'));
+  assert.equal(a.converted.kind, 'mermaid');
+  assert.equal(await readFile(path.join(ctx.outDir, a.converted.target), 'utf8'), VALID_FLOW);
+});
+
+test('S4: a still-invalid flow is kept with a pipeline item; resume replays it without vision', async () => {
+  const log = [];
+  const vision = scriptedVision(log, {
+    classify: () => 'classification: flow\nconfidence: 0.9',
+    synthesize: (call) => {
+      // Image a finishes (and journals a failure); image b crashes the run after that.
+      if (call.userData.includes('b.png')) throw new Error('synthesis exploded');
+      return INVALID_FLOW;
+    },
+    repair: () => INVALID_FLOW,
+  });
+  const { ctx, registryPath, fullMdPath, journalPath } = await makeS4Env(log, { vision });
+  await mkdir(path.join(ctx.outDir, 'split'), { recursive: true });
+
+  await assert.rejects(s4(ctx), /synthesis exploded/);
+  const rec = JSON.parse((await readFile(journalPath, 'utf8')).trim().split('\n')[0]);
+  assert.equal(rec.action, 'kept');
+  assert.equal(rec.converted, undefined, 'a failure never journals a converted artifact');
+  assert.deepEqual(rec.reviews.map((review) => review.reason), ['mermaid-invalid']);
+
+  const resumeVision = scriptedVision(log, {
+    classify: () => 'classification: photo\nconfidence: 0.9',
+    synthesize: () => { throw new Error('no synthesis on replay'); },
+  });
+  ctx.providers.vision = resumeVision;
+  const before = log.length;
+  await s4(ctx);
+
+  assert.deepEqual(log.slice(before), ['classify'], 'image a replays from the journal; only image b is classified');
+  const reg = await readYamlFile(registryPath);
+  const a = reg.images.find((image) => image.file.endsWith('/a.png'));
+  assert.equal(a.action, 'kept');
+  assert.equal(a.converted, null);
+  assert.equal(a.verification.status, 'kept');
+  assert.match(a.verification.notes, /^mermaid-invalid: /);
+  assert.ok(a.verification.notes.length <= 200);
+  assert.match(await readFile(fullMdPath, 'utf8'), /!\[\]\(images\/assets\/img-001\.png\)/, 'the source ref is retained');
+  const workitem = await readWorkitem(ctx);
+  assert.deepEqual(workitem.entries.map((entry) => [entry.reason, entry.kind]), [['mermaid-invalid', 'pipeline']]);
+  assert.equal(existsSync(path.join(ctx.outDir, 'images', 'converted', `${a.assetId}.mmd`)), false);
+
+  const calls = log.length;
+  await s4(ctx);
+  assert.equal(log.length, calls, 'a settled failure makes zero vision calls on the next run');
+});
+
+test('S4: a Mermaid provider error is kept with a provider-error item, never mermaid-invalid', async () => {
+  const log = [];
+  const vision = scriptedVision(log, {
+    classify: () => 'classification: flow\nconfidence: 0.9',
+    synthesize: () => { throw new ProviderError('conn', 'vision endpoint down'); },
+  });
+  const { ctx, registryPath } = await makeS4Env(log, { vision });
+  await mkdir(path.join(ctx.outDir, 'split'), { recursive: true });
+
+  await s4(ctx);
+
+  const reg = await readYamlFile(registryPath);
+  for (const image of reg.images) {
+    assert.equal(image.action, 'kept');
+    assert.equal(image.converted, null);
+    assert.equal(image.verification.notes, 'provider-error: provider call failed');
+  }
+  const workitem = await readWorkitem(ctx);
+  assert.deepEqual([...new Set(workitem.entries.map((entry) => entry.reason))], ['provider-error']);
+  assert.ok(workitem.entries.every((entry) => entry.kind === 'pipeline'));
+  const convertedDir = path.join(ctx.outDir, 'images', 'converted');
+  assert.equal(existsSync(convertedDir) ? (await readdir(convertedDir)).length : 0, 0, 'no artifact for any failure');
+});
+
+test('S4: a diagram asset now converts to Mermaid', async () => {
+  const log = [];
+  const vision = scriptedVision(log, {
+    classify: () => 'classification: diagram\nconfidence: 0.9',
+    synthesize: () => VALID_MINDMAP,
+  });
+  const { ctx, registryPath } = await makeS4Env(log, { vision });
+  await mkdir(path.join(ctx.outDir, 'split'), { recursive: true });
+
+  await s4(ctx);
+
+  const reg = await readYamlFile(registryPath);
+  for (const image of reg.images) {
+    assert.equal(image.action, 'converted');
+    assert.equal(image.converted.kind, 'mermaid');
+    assert.equal(await readFile(path.join(ctx.outDir, image.converted.target), 'utf8'), VALID_MINDMAP);
+  }
+});
+
+test('S4: a settled legacy text diagram is re-launched on resume with its classification preserved', async () => {
+  const log = [];
+  const vision = scriptedVision(log, {
+    classify: (call) => {
+      assert.ok(call.userData.includes('b.png'), 'the legacy entry is never re-triaged');
+      return 'classification: photo\nconfidence: 0.9';
+    },
+    synthesize: () => VALID_MINDMAP,
+  });
+  const { ctx, registryPath, fullMdPath } = await makeS4Env(log, { vision });
+  await mkdir(path.join(ctx.outDir, 'split'), { recursive: true });
+
+  // Real legacy state: the run already replaced the doc: locator with the text
+  // body plus a details source link, and persisted the settled conversion.
+  const reg0 = await readYamlFile(registryPath);
+  const a0 = reg0.images.find((image) => image.file.endsWith('/a.png'));
+  a0['asset-ref'] = 'images/assets/img-001.png';
+  a0.classification = 'diagram';
+  a0.action = 'converted';
+  a0.converted = { kind: 'text', target: `images/converted/${a0.assetId}.md` };
+  a0.verification = { status: 'textified', confidence: 0.9, notes: 'legacy alt text' };
+  await writeYamlFile(registryPath, reg0);
+  await mkdir(path.join(ctx.outDir, 'images', 'converted'), { recursive: true });
+  await writeFile(path.join(ctx.outDir, a0.converted.target), 'legacy alt text');
+  const legacyBlock = 'legacy alt text\n\n<details><summary>source image</summary>\n\n![](images/assets/img-001.png)\n\n</details>';
+  const md0 = await readFile(fullMdPath, 'utf8');
+  assert.ok(md0.includes('![a](doc:x/page:0/a.png)'));
+  await writeFile(fullMdPath, md0.replace('![a](doc:x/page:0/a.png)', () => legacyBlock));
+
+  await s4(ctx);
+
+  assert.equal(log.filter((line) => line === 'classify').length, 1, 'only image b is triaged');
+  assert.equal(log.filter((line) => line === 'mermaid-synthesize').length, 1, 'the legacy entry is synthesized');
+  const reg = await readYamlFile(registryPath);
+  const a = reg.images.find((image) => image.file.endsWith('/a.png'));
+  assert.equal(a.classification, 'diagram', 'the classification is preserved');
+  assert.equal(a.verification.confidence, 0.9);
+  assert.equal(a.action, 'converted');
+  assert.deepEqual(a.converted, { kind: 'mermaid', target: `images/converted/${a.assetId}.mmd` });
+  assert.equal(existsSync(path.join(ctx.outDir, a0.converted.target)), false, 'the legacy .md artifact is reconciled away');
+  assert.equal(await readFile(path.join(ctx.outDir, a.converted.target), 'utf8'), VALID_MINDMAP);
+  const md = await readFile(fullMdPath, 'utf8');
+  assert.equal(md.includes('legacy alt text'), false, 'the legacy body is replaced, not duplicated');
+  assert.match(md, /mindmap/);
+});
+
+test('S4: a photo stays a kept image and a table still textifies as HTML', async () => {
+  const log = [];
+  const vision = scriptedVision(log, {
+    classify: (call) => (call.userData.includes('/a.png')
+      ? 'classification: photo\nconfidence: 0.9'
+      : 'classification: table\nconfidence: 0.9'),
+  });
+  const { ctx, registryPath, fullMdPath } = await makeS4Env(log, { vision });
+  await mkdir(path.join(ctx.outDir, 'split'), { recursive: true });
+
+  await s4(ctx);
+
+  const reg = await readYamlFile(registryPath);
+  const a = reg.images.find((image) => image.file.endsWith('/a.png'));
+  const b = reg.images.find((image) => image.file.endsWith('/b.png'));
+  assert.equal(a.action, 'kept');
+  assert.equal(a.converted, null);
+  assert.equal(existsSync(path.join(ctx.outDir, 'images', 'converted', `${a.assetId}.mmd`)), false);
+  assert.match(await readFile(fullMdPath, 'utf8'), /!\[\]\(images\/assets\/img-001\.png\)/);
+  assert.equal(b.action, 'converted');
+  assert.equal(b.converted.kind, 'html-table');
+  assert.ok(existsSync(path.join(ctx.outDir, b.converted.target)));
 });

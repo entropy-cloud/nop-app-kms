@@ -43,7 +43,7 @@ export const CLASSES = Object.freeze([
 
 /** Base disposition per class, before the images.*_classes overrides. */
 export const BASE_DISPOSITION = Object.freeze({
-  diagram: 'keep',
+  diagram: 'convert',
   table: 'convert',
   form: 'convert',
   flow: 'convert',
@@ -83,6 +83,9 @@ export const TRIAGE_REASONS = Object.freeze([
   'default-fallback',
   'export-failed',
   'textify-failed',
+  'mermaid-invalid',
+  'unsupported-type',
+  'empty-output',
 ]);
 
 /** Aggregate review workitem id and generator recorded in its body. */

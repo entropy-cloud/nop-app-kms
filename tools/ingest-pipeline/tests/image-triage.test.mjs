@@ -33,6 +33,7 @@ import {
   originOf,
   triageAsset,
   triageRegistry,
+  workitemEntry,
 } from '../src/core/image-triage.mjs';
 
 const BIG = SMALL_ASSET_BYTES;
@@ -83,7 +84,7 @@ test('the class set is closed and every class has exactly one base disposition',
   assert.deepEqual(Object.keys(BASE_DISPOSITION).sort(), [...CLASSES].sort());
   for (const cls of CLASSES) assert.ok(DISPOSITIONS.includes(BASE_DISPOSITION[cls]), cls);
   assert.deepEqual(BASE_DISPOSITION, {
-    diagram: 'keep', table: 'convert', form: 'convert', flow: 'convert',
+    diagram: 'convert', table: 'convert', form: 'convert', flow: 'convert',
     photo: 'keep', logo: 'remove', decorative: 'remove', unknown: 'review',
   });
   assert.deepEqual(DISPOSITION_ACTIONS, { convert: 'converted', keep: 'kept', remove: 'removed', review: 'review' });
@@ -99,8 +100,9 @@ test('the floor defaults to 0.5 and the fallback confidences are fixed', () => {
   assert.deepEqual(FALLBACK_CONFIDENCE, { svg: 0.4, emf: 0.2, wmf: 0.2, small: 0.3, default: 0.1 });
   assert.equal(TRIAGE_REASONS.length, new Set(TRIAGE_REASONS).size);
   assert.deepEqual([...TRIAGE_REASONS].sort(), [
-    'default-fallback', 'emf-fallback', 'export-failed', 'invalid-answer', 'low-confidence',
-    'provider-error', 'provider-unavailable', 'small-fallback', 'svg-fallback', 'textify-failed', 'unknown-class',
+    'default-fallback', 'emf-fallback', 'empty-output', 'export-failed', 'invalid-answer',
+    'low-confidence', 'mermaid-invalid', 'provider-error', 'provider-unavailable',
+    'small-fallback', 'svg-fallback', 'textify-failed', 'unknown-class', 'unsupported-type',
   ]);
 });
 
@@ -155,6 +157,20 @@ for (const cls of CLASSES) {
     }
   });
 }
+
+test('a pipeline reason is recorded with kind pipeline; an unknown reason throws', () => {
+  const item = workitemEntry({ assetId: 'asset-' + 'a'.repeat(64), file: 'images/assets/img-001.png', reason: 'mermaid-invalid', kind: 'pipeline' });
+  assert.deepEqual(item, {
+    assetId: `asset-${'a'.repeat(64)}`,
+    file: 'images/assets/img-001.png',
+    guess: null,
+    confidence: null,
+    reason: 'mermaid-invalid',
+    kind: 'pipeline',
+  });
+  assert.equal(workitemEntry({ assetId: 'asset-' + 'a'.repeat(64), file: 'x', reason: 'provider-error' }).kind, 'triage');
+  assert.throws(() => workitemEntry({ assetId: 'a', file: 'x', reason: 'not-a-reason' }), /unknown triage reason/);
+});
 
 // --- confidence floor -----------------------------------------------------
 
@@ -238,7 +254,7 @@ test('a provider error records the fallback and a review entry', async () => {
   assert.equal(entry.verification.status, 'unclassified');
   assert.equal(entry.verification.confidence, 0.4);
   assert.equal(entry.verification.notes, 'fallback: svg-fallback');
-  assert.equal(entry.action, 'kept');
+  assert.equal(entry.action, 'converted', 'diagram is a convert class since WI14');
   assert.equal(summary.fallback, 1);
   assert.equal(summary.review, 1);
   assert.equal(workitem.entries[0].reason, 'provider-error', 'the workitem records the provider cause');

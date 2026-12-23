@@ -13,8 +13,8 @@ Convert the image content below into text form following its kind:
 
 - kind=table or kind=form: output an HTML <table> with <thead>/<tbody>; preserve every
   visible cell value exactly (field names, codes, column headers).
-- kind=flow: output a mermaid ```flow``` code block with nodes and arrows matching the
-  diagram; use short English node labels from the image.
+- kind=flow or kind=diagram: these are Mermaid synthesis classes, handled by
+  `s4-mermaid-synthesize` / `s4-mermaid-repair`; never produce plain text for them here.
 - any other kind: output a one-sentence English alt-text.
 
 Output the conversion result only, no commentary. Keep the source image reference line
