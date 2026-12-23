@@ -365,6 +365,8 @@ export async function chunkDoc(
     claims = false,
     wiki = false,
     corpusRoot,
+    sourceFormat = 'pdf',
+    assetCount = 0,
   }: {
     target: string;
     docClass: string | null;
@@ -377,12 +379,26 @@ export async function chunkDoc(
     wiki?: boolean;
     /** Library corpus root used by the WI9 evidence resolver. */
     corpusRoot?: string;
+    /** WI19: `state.yaml` source-format; the default `pdf` keeps PDF chunks unchanged. */
+    sourceFormat?: string;
+    /** WI19: `assets/manifest.yaml` asset count; 0 when the manifest is absent/malformed. */
+    assetCount?: number;
   },
 ) {
   const chapters = await loadChapters(docDir, onChapterSkip);
   const registry = await loadRegistryPageMap(docDir);
   const chunks = [];
   const corpus = corpusRoot ?? path.resolve(docDir, ...target.split('/').map(() => '..'));
+  // WI19: Office metadata is keyword-only (the column is persisted, but chunks_fts covers
+  // text/title/summary and search hits do not project it). Only chapter text chunks of a
+  // non-PDF source carry it; PDF chunks get no new tokens, so their shape is unchanged.
+  const officeKeywords =
+    sourceFormat.toLowerCase() === 'pdf'
+      ? []
+      : [
+          `source-format=${sourceFormat}`,
+          `assets=${Number.isFinite(assetCount) ? Math.max(0, Math.trunc(assetCount)) : 0}`,
+        ];
 
   for (const ch of chapters) {
     const pages = Array.isArray(ch.pages) ? ch.pages.map(Number) : [];
@@ -400,7 +416,7 @@ export async function chunkDoc(
           ord: ord++,
           title: ch.title,
           summary: ch.summary,
-          keywords: ch.keywords,
+          keywords: [...ch.keywords, ...officeKeywords],
           pages,
           breadcrumb: [ch.title, ...sec.path],
           imageRef: null,

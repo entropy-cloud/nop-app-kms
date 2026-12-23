@@ -379,6 +379,22 @@ export async function main(argv: string[] = process.argv.slice(2)) {
 
       try {
         const chapterSkips: Array<{ file: string; reason: string }> = [];
+        // WI19: Office metadata rides the chunk keywords. `source-format` comes from the
+        // state (absent on the PDF branch -> the chunker's `pdf` default), and the asset
+        // count from the manifest. A missing/malformed manifest counts 0 and says so.
+        const sourceFormat = state['source-format'] ? String(state['source-format']) : undefined;
+        let assetCount = 0;
+        if (sourceFormat && sourceFormat.toLowerCase() !== 'pdf') {
+          try {
+            const manifest = (await readYamlFile(
+              path.join(dir, 'assets', 'manifest.yaml'),
+            )) as Record<string, any> | null;
+            if (Array.isArray(manifest?.assets)) assetCount = manifest.assets.length;
+            else log(`warn ${target}: assets/manifest.yaml has no assets[] (assetCount=0)`);
+          } catch {
+            log(`warn ${target}: assets/manifest.yaml missing or unreadable (assetCount=0)`);
+          }
+        }
         const { chunks } = await chunkDoc(dir, {
           target,
           docClass,
@@ -387,6 +403,8 @@ export async function main(argv: string[] = process.argv.slice(2)) {
           claims: claimsEnabled,
           wiki: wikiEnabled,
           corpusRoot: corpus,
+          sourceFormat,
+          assetCount,
           // audit B-04: a dropped chapter silently shrank the Q&A face — count and say it
           onChapterSkip: (sk) => chapterSkips.push(sk),
         });
