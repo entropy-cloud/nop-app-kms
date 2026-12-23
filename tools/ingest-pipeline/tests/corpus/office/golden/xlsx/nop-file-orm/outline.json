@@ -1,0 +1,39 @@
+{
+  "entries": [
+    {
+      "depth": 1,
+      "page": null,
+      "title": "目录"
+    },
+    {
+      "depth": 1,
+      "page": null,
+      "title": "配置"
+    },
+    {
+      "depth": 1,
+      "page": null,
+      "title": "域定义"
+    },
+    {
+      "depth": 1,
+      "page": null,
+      "title": "字典定义"
+    },
+    {
+      "depth": 1,
+      "page": null,
+      "title": "nop_file_record"
+    }
+  ],
+  "outline-source": "markdown-headings",
+  "page-model": "none",
+  "source": "nop-file-orm.xlsx",
+  "stats": {
+    "entries": 5,
+    "max-depth": 1,
+    "unresolved-pages": 5
+  },
+  "target": "md",
+  "total-pages": 0
+}

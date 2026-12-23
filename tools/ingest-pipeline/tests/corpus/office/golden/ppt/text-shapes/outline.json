@@ -1,0 +1,19 @@
+{
+  "entries": [
+    {
+      "depth": 2,
+      "page": null,
+      "title": "Slide 1"
+    }
+  ],
+  "outline-source": "markdown-headings",
+  "page-model": "none",
+  "source": "text-shapes.ppt",
+  "stats": {
+    "entries": 1,
+    "max-depth": 2,
+    "unresolved-pages": 1
+  },
+  "target": "md",
+  "total-pages": 0
+}

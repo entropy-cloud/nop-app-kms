@@ -1,0 +1,19 @@
+{
+  "entries": [
+    {
+      "depth": 1,
+      "page": null,
+      "title": "Sheet0"
+    }
+  ],
+  "outline-source": "markdown-headings",
+  "page-model": "none",
+  "source": "48325.xls",
+  "stats": {
+    "entries": 1,
+    "max-depth": 1,
+    "unresolved-pages": 1
+  },
+  "target": "md",
+  "total-pages": 0
+}

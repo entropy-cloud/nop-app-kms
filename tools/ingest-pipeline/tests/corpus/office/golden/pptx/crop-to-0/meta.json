@@ -1,0 +1,23 @@
+{
+  "format": "pptx",
+  "target": "md",
+  "converter": {
+    "engine": "nop-cli",
+    "version": "2.0",
+    "argvTemplate": [
+      "convert",
+      "-o",
+      "out.md",
+      "input.pptx"
+    ]
+  },
+  "summary": {
+    "sourceMedia": 1,
+    "engineMedia": 0,
+    "extracted": 1,
+    "referenced": 1,
+    "unreferenced": 0,
+    "totalRefs": 3
+  },
+  "html": false
+}

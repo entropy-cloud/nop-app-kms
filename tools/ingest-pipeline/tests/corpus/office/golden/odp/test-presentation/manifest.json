@@ -1,0 +1,23 @@
+{
+  "assets": [],
+  "converter": {
+    "argvTemplate": [],
+    "engine": "officeparser",
+    "version": "8.4.1"
+  },
+  "format": "odp",
+  "source": {
+    "name": "test-presentation.odp",
+    "sha256": "0f0b8f7fbfb27d97549245a8cdff6a83f8d38f0c7c191d03aa2ef016c5c3a10f"
+  },
+  "summary": {
+    "engineMedia": 0,
+    "extracted": 0,
+    "referenced": 0,
+    "sourceMedia": 0,
+    "totalRefs": 0,
+    "unreferenced": 0
+  },
+  "target": "md",
+  "version": 1
+}

@@ -1,0 +1,114 @@
+{
+  "entries": [
+    {
+      "depth": 1,
+      "page": null,
+      "title": "1 完整性检查确认"
+    },
+    {
+      "depth": 1,
+      "page": null,
+      "title": "2 需求概述"
+    },
+    {
+      "depth": 1,
+      "page": null,
+      "title": "3 系统功能需求"
+    },
+    {
+      "depth": 2,
+      "page": null,
+      "title": "3\\.1 用户角色与权限"
+    },
+    {
+      "depth": 2,
+      "page": null,
+      "title": "3\\.2 核心功能模块"
+    },
+    {
+      "depth": 3,
+      "page": null,
+      "title": "3\\.2\\.1 基础数据管理\\(Priority\\:1,Effort\\:12人天\\)"
+    },
+    {
+      "depth": 4,
+      "page": null,
+      "title": "子功能列表"
+    },
+    {
+      "depth": 3,
+      "page": null,
+      "title": "3\\.2\\.2 库房管理\\(Priority\\:2,Effort\\:3人天\\)"
+    },
+    {
+      "depth": 3,
+      "page": null,
+      "title": "3\\.2\\.3 菜单管理\\(Priority\\:1,Effort\\:6人天\\)"
+    },
+    {
+      "depth": 3,
+      "page": null,
+      "title": "3\\.2\\.4 出入库管理\\(Priority\\:1,Effort\\:14\\.5人天\\)"
+    },
+    {
+      "depth": 3,
+      "page": null,
+      "title": "3\\.2\\.5 经营数据管理\\(Priority\\:2,Effort\\:8人天\\)"
+    },
+    {
+      "depth": 1,
+      "page": null,
+      "title": "4 非功能需求"
+    },
+    {
+      "depth": 2,
+      "page": null,
+      "title": "4\\.1 性能需求"
+    },
+    {
+      "depth": 2,
+      "page": null,
+      "title": "4\\.2 安全需求"
+    },
+    {
+      "depth": 2,
+      "page": null,
+      "title": "4\\.3 合规需求"
+    },
+    {
+      "depth": 2,
+      "page": null,
+      "title": "4\\.4 其他需求"
+    },
+    {
+      "depth": 1,
+      "page": null,
+      "title": "5 原始需求中的额外要求"
+    },
+    {
+      "depth": 1,
+      "page": null,
+      "title": "6 需求冲突表"
+    },
+    {
+      "depth": 1,
+      "page": null,
+      "title": "数据库详细设计"
+    },
+    {
+      "depth": 2,
+      "page": null,
+      "title": "设计说明"
+    }
+  ],
+  "outline-source": "markdown-headings",
+  "page-model": "none",
+  "source": "requirements.docx",
+  "stats": {
+    "entries": 20,
+    "max-depth": 4,
+    "unresolved-pages": 20
+  },
+  "target": "md",
+  "total-pages": 0
+}

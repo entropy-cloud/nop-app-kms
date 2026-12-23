@@ -1,0 +1,89 @@
+{
+  "entries": [
+    {
+      "depth": 2,
+      "page": null,
+      "title": "Slide 1"
+    },
+    {
+      "depth": 3,
+      "page": null,
+      "title": "Demonstration of DOCX support in calibre"
+    },
+    {
+      "depth": 2,
+      "page": null,
+      "title": "Slide 2"
+    },
+    {
+      "depth": 3,
+      "page": null,
+      "title": "Text Formatting"
+    },
+    {
+      "depth": 2,
+      "page": null,
+      "title": "Slide 3"
+    },
+    {
+      "depth": 3,
+      "page": null,
+      "title": "Tables"
+    },
+    {
+      "depth": 2,
+      "page": null,
+      "title": "Slide 4"
+    },
+    {
+      "depth": 2,
+      "page": null,
+      "title": "Slide 5"
+    },
+    {
+      "depth": 2,
+      "page": null,
+      "title": "Slide 6"
+    },
+    {
+      "depth": 3,
+      "page": null,
+      "title": "Structural Elements"
+    },
+    {
+      "depth": 2,
+      "page": null,
+      "title": "Slide 7"
+    },
+    {
+      "depth": 3,
+      "page": null,
+      "title": "Images"
+    },
+    {
+      "depth": 2,
+      "page": null,
+      "title": "Slide 8"
+    },
+    {
+      "depth": 2,
+      "page": null,
+      "title": "Slide 9"
+    },
+    {
+      "depth": 3,
+      "page": null,
+      "title": "Charts"
+    }
+  ],
+  "outline-source": "markdown-headings",
+  "page-model": "none",
+  "source": "test-presentation.odp",
+  "stats": {
+    "entries": 15,
+    "max-depth": 3,
+    "unresolved-pages": 15
+  },
+  "target": "md",
+  "total-pages": 0
+}

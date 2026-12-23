@@ -19,6 +19,7 @@ fetch.test.mjs     offline node:test suite (local HTTP server, no external netwo
 NOTICE.md          provenance for every committed fixture (origin URL, revision, license)
 downloads/         full downloads, gitignored, never committed
 fixtures/          one small fixture per format, committed, <= 256 KiB each
+golden/            committed golden conversions, one row per fixture (see below)
 ```
 
 Formats and families: `docx`, `xlsx`, `pptx` (`ooxml`); `doc`, `xls`, `ppt`
@@ -68,6 +69,47 @@ The corpus lives under `downloads/` (gitignored) and is capped at 40 MiB
 Deleting `downloads/` and re-running `--fetch` restores it. Fetch retries
 connection errors, timeouts, 429 and 5xx with exponential backoff
 (`--retries`, default 3); a 4xx is never retried.
+
+## Golden regression
+
+`golden/<format>/<id>/` holds the normalized canonical artifacts of each
+committed fixture, produced by `corpus-golden.mjs` (one row per fixture, the
+same 12 rows as `conversion-corpus.test.mjs`):
+
+- A converted row has `full.md`, `outline.json` and `manifest.json` (the parsed
+  YAML re-emitted as canonical JSON: recursive object-key sort, array order
+  preserved) and `meta.json` (`{format, target, converter, summary, html}`); the
+  xlsx row additionally has `full.html` from the engine's `shtml` target.
+- A refused row (html/flex-layout) is a single `outcome.json`
+  (`{outcome: 'refused', code}`).
+- Text is LF with exactly one trailing newline; the sum of a row's artifacts is
+  capped at 64 KiB and an over-cap row fails instead of being truncated.
+
+The "assets" golden is the manifest contract (`sha256`, `bytes`, `origin`,
+`refs` per asset), not the asset bytes: `media/` is never committed.
+
+```bash
+# compare the committed tree (OOXML rows are skipped by design unless OFFICE_REAL_STACK=1)
+node tools/ingest-pipeline/tests/corpus/office/corpus-golden.mjs --check
+
+# deliberate re-baseline; the gates and the append-only REBASE.md record are mandatory
+CORPUS_GOLDEN_REBASELINE=1 CORPUS_GOLDEN_REASON='<reviewed reason>' \
+  CORPUS_GOLDEN_ALLOW_NEW_ROW=1 CORPUS_GOLDEN_ALLOW_VERDICT_CHANGE=1 \
+  node tools/ingest-pipeline/tests/corpus/office/corpus-golden.mjs --write
+
+# read-only real-stack check of the OOXML goldens (needs nop-cli; NOP_CLI or --engine overrides)
+OFFICE_REAL_STACK=1 node tools/ingest-pipeline/tests/corpus/office/probe-ooxml-golden.mjs
+```
+
+`CORPUS_GOLDEN_ROWS=<comma globs>` limits a run to matching rows
+(path-segment globs: `*` never crosses `/`). A row without a golden needs
+`CORPUS_GOLDEN_ALLOW_NEW_ROW=1`, and an outcome-class change
+(converted <-> refused) or an artifact-set change needs
+`CORPUS_GOLDEN_ALLOW_VERDICT_CHANGE=1`, so deleting a row directory or flipping
+a verdict cannot launder a regression. Every writing run appends one section to
+`golden/REBASE.md` (date, reason, gate environment, one
+`- <row>: <old outcome> -> <new outcome>` line per row); it is committed with
+the goldens and never compared as a row artifact.
 
 Stable failure codes (printed by `--check`/`--fetch` and in JSON output):
 `manifest-invalid`, `http-status`, `network-error`, `too-large`,

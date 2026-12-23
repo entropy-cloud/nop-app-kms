@@ -1,0 +1,23 @@
+{
+  "format": "xlsx",
+  "target": "md",
+  "converter": {
+    "engine": "nop-cli",
+    "version": "2.0",
+    "argvTemplate": [
+      "convert",
+      "-o",
+      "out.md",
+      "input.xlsx"
+    ]
+  },
+  "summary": {
+    "sourceMedia": 0,
+    "engineMedia": 0,
+    "extracted": 0,
+    "referenced": 0,
+    "unreferenced": 0,
+    "totalRefs": 0
+  },
+  "html": true
+}

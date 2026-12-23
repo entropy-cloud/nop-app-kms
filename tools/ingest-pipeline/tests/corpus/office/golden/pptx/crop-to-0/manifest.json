@@ -1,0 +1,40 @@
+{
+  "assets": [
+    {
+      "bytes": 219,
+      "name": "image1.png",
+      "origin": "ppt/media/image1.png",
+      "path": "media/image1.png",
+      "refs": 3,
+      "role": "image",
+      "role-source": "extension",
+      "sha256": "932079340ff734b10292d75fd9359926f8a535da83299153050253b023f45b28",
+      "status": "referenced"
+    }
+  ],
+  "converter": {
+    "argvTemplate": [
+      "convert",
+      "-o",
+      "out.md",
+      "input.pptx"
+    ],
+    "engine": "nop-cli",
+    "version": "2.0"
+  },
+  "format": "pptx",
+  "source": {
+    "name": "crop-to-0.pptx",
+    "sha256": "5d6aa3a226c6257592e3d97d4a4a4e4832c16411116d97e70676f38dc5a525c5"
+  },
+  "summary": {
+    "engineMedia": 0,
+    "extracted": 1,
+    "referenced": 1,
+    "sourceMedia": 1,
+    "totalRefs": 3,
+    "unreferenced": 0
+  },
+  "target": "md",
+  "version": 1
+}

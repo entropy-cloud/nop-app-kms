@@ -1,0 +1,23 @@
+{
+  "assets": [],
+  "converter": {
+    "argvTemplate": [],
+    "engine": "officeparser",
+    "version": "8.4.1"
+  },
+  "format": "ods",
+  "source": {
+    "name": "test-spreadsheet.ods",
+    "sha256": "ccbd4610293dd15bdb4d929fafbd1cb4e19c9938c1d2572964652936b7928c7f"
+  },
+  "summary": {
+    "engineMedia": 0,
+    "extracted": 0,
+    "referenced": 0,
+    "sourceMedia": 0,
+    "totalRefs": 0,
+    "unreferenced": 0
+  },
+  "target": "md",
+  "version": 1
+}

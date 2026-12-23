@@ -1,0 +1,74 @@
+{
+  "entries": [
+    {
+      "depth": 1,
+      "page": null,
+      "title": "Examples"
+    },
+    {
+      "depth": 2,
+      "page": null,
+      "title": "Bold"
+    },
+    {
+      "depth": 2,
+      "page": null,
+      "title": "Italic"
+    },
+    {
+      "depth": 2,
+      "page": null,
+      "title": "Underline"
+    },
+    {
+      "depth": 2,
+      "page": null,
+      "title": "Bold+Italic+Underline"
+    },
+    {
+      "depth": 2,
+      "page": null,
+      "title": "Text Color"
+    },
+    {
+      "depth": 2,
+      "page": null,
+      "title": "Highlight Color"
+    },
+    {
+      "depth": 2,
+      "page": null,
+      "title": "Subscript + Superscript"
+    },
+    {
+      "depth": 2,
+      "page": null,
+      "title": "Font Size"
+    },
+    {
+      "depth": 2,
+      "page": null,
+      "title": "Font Name"
+    },
+    {
+      "depth": 2,
+      "page": null,
+      "title": "Strikethrough"
+    },
+    {
+      "depth": 2,
+      "page": null,
+      "title": "Double Strikethrough"
+    }
+  ],
+  "outline-source": "markdown-headings",
+  "page-model": "none",
+  "source": "character-styles.odt",
+  "stats": {
+    "entries": 12,
+    "max-depth": 2,
+    "unresolved-pages": 12
+  },
+  "target": "md",
+  "total-pages": 0
+}

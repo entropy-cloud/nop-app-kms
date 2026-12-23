@@ -1,0 +1,18 @@
+{
+  "format": "xls",
+  "target": "md",
+  "converter": {
+    "engine": "xlsx",
+    "version": "0.18.5",
+    "argvTemplate": []
+  },
+  "summary": {
+    "sourceMedia": 0,
+    "engineMedia": 0,
+    "extracted": 0,
+    "referenced": 0,
+    "unreferenced": 0,
+    "totalRefs": 0
+  },
+  "html": false
+}

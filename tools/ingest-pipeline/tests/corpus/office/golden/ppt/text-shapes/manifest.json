@@ -1,0 +1,23 @@
+{
+  "assets": [],
+  "converter": {
+    "argvTemplate": [],
+    "engine": "ppt-to-text",
+    "version": "1.0.1"
+  },
+  "format": "ppt",
+  "source": {
+    "name": "text-shapes.ppt",
+    "sha256": "70c63540abc705da64764a9bcb5380bde9655264c2c3f047c3ee4b7dded3de3f"
+  },
+  "summary": {
+    "engineMedia": 0,
+    "extracted": 0,
+    "referenced": 0,
+    "sourceMedia": 0,
+    "totalRefs": 0,
+    "unreferenced": 0
+  },
+  "target": "md",
+  "version": 1
+}

@@ -1,0 +1,30 @@
+{
+  "assets": [],
+  "converter": {
+    "argvTemplate": [
+      "convert",
+      "-a",
+      "media",
+      "-o",
+      "out.md",
+      "input.docx"
+    ],
+    "engine": "nop-cli",
+    "version": "2.0"
+  },
+  "format": "docx",
+  "source": {
+    "name": "requirements.docx",
+    "sha256": "b2037a9641fb602e55a769f23f5d5af27788cbb0c52f661a7204a01f14020b92"
+  },
+  "summary": {
+    "engineMedia": 0,
+    "extracted": 0,
+    "referenced": 0,
+    "sourceMedia": 0,
+    "totalRefs": 0,
+    "unreferenced": 0
+  },
+  "target": "md",
+  "version": 1
+}

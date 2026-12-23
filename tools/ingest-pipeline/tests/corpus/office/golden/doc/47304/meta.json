@@ -1,0 +1,18 @@
+{
+  "format": "doc",
+  "target": "md",
+  "converter": {
+    "engine": "word-extractor",
+    "version": "1.0.4",
+    "argvTemplate": []
+  },
+  "summary": {
+    "sourceMedia": 0,
+    "engineMedia": 0,
+    "extracted": 0,
+    "referenced": 0,
+    "unreferenced": 0,
+    "totalRefs": 0
+  },
+  "html": false
+}

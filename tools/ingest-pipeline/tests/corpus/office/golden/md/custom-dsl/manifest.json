@@ -1,0 +1,23 @@
+{
+  "assets": [],
+  "converter": {
+    "argvTemplate": [],
+    "engine": "identity",
+    "version": "1"
+  },
+  "format": "md",
+  "source": {
+    "name": "custom-dsl.md",
+    "sha256": "559c92324e17608e034a7f634c6917f8ab3b2c0c59e21bfc5e7b9c1247ab9b91"
+  },
+  "summary": {
+    "engineMedia": 0,
+    "extracted": 0,
+    "referenced": 0,
+    "sourceMedia": 0,
+    "totalRefs": 0,
+    "unreferenced": 0
+  },
+  "target": "md",
+  "version": 1
+}

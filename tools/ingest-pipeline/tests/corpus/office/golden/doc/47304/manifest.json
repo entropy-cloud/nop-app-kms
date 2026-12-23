@@ -1,0 +1,23 @@
+{
+  "assets": [],
+  "converter": {
+    "argvTemplate": [],
+    "engine": "word-extractor",
+    "version": "1.0.4"
+  },
+  "format": "doc",
+  "source": {
+    "name": "47304.doc",
+    "sha256": "39170c5a103bb0961b269be04da00ae2ae961da6a26f1624f462ac915adaf13e"
+  },
+  "summary": {
+    "engineMedia": 0,
+    "extracted": 0,
+    "referenced": 0,
+    "sourceMedia": 0,
+    "totalRefs": 0,
+    "unreferenced": 0
+  },
+  "target": "md",
+  "version": 1
+}

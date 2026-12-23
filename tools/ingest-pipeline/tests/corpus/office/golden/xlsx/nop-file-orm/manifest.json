@@ -1,0 +1,28 @@
+{
+  "assets": [],
+  "converter": {
+    "argvTemplate": [
+      "convert",
+      "-o",
+      "out.md",
+      "input.xlsx"
+    ],
+    "engine": "nop-cli",
+    "version": "2.0"
+  },
+  "format": "xlsx",
+  "source": {
+    "name": "nop-file-orm.xlsx",
+    "sha256": "01139d62962021489a6a364bf4d57c8428376347d0d81a99ac2ebeac79cf1d80"
+  },
+  "summary": {
+    "engineMedia": 0,
+    "extracted": 0,
+    "referenced": 0,
+    "sourceMedia": 0,
+    "totalRefs": 0,
+    "unreferenced": 0
+  },
+  "target": "md",
+  "version": 1
+}

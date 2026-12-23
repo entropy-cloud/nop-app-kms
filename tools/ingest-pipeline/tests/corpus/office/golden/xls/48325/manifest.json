@@ -1,0 +1,23 @@
+{
+  "assets": [],
+  "converter": {
+    "argvTemplate": [],
+    "engine": "xlsx",
+    "version": "0.18.5"
+  },
+  "format": "xls",
+  "source": {
+    "name": "48325.xls",
+    "sha256": "a8d04adb8523ba6ef02e731aeebb988da8540f7e7fa523662bec5c34140a67c2"
+  },
+  "summary": {
+    "engineMedia": 0,
+    "extracted": 0,
+    "referenced": 0,
+    "sourceMedia": 0,
+    "totalRefs": 0,
+    "unreferenced": 0
+  },
+  "target": "md",
+  "version": 1
+}

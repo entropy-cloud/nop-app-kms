@@ -1,0 +1,23 @@
+{
+  "assets": [],
+  "converter": {
+    "argvTemplate": [],
+    "engine": "officeparser",
+    "version": "8.4.1"
+  },
+  "format": "rtf",
+  "source": {
+    "name": "tracked-changes.rtf",
+    "sha256": "2211e5e96446cceaa2f5541cd5bdc570225eecdefc51879751b7837ac8acd766"
+  },
+  "summary": {
+    "engineMedia": 0,
+    "extracted": 0,
+    "referenced": 0,
+    "sourceMedia": 0,
+    "totalRefs": 0,
+    "unreferenced": 0
+  },
+  "target": "md",
+  "version": 1
+}

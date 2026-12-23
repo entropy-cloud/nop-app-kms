@@ -1,0 +1,94 @@
+{
+  "entries": [
+    {
+      "depth": 1,
+      "page": null,
+      "title": "自定义DSL模型开发指南"
+    },
+    {
+      "depth": 2,
+      "page": null,
+      "title": "1. 项目结构概览"
+    },
+    {
+      "depth": 2,
+      "page": null,
+      "title": "2. 定义元模型 `simple.xdef`"
+    },
+    {
+      "depth": 2,
+      "page": null,
+      "title": "3. 注册模型加载器"
+    },
+    {
+      "depth": 2,
+      "page": null,
+      "title": "4. 实现自定义解析器"
+    },
+    {
+      "depth": 2,
+      "page": null,
+      "title": "5. 创建DSL示例文件"
+    },
+    {
+      "depth": 2,
+      "page": null,
+      "title": "6. 代码生成配置"
+    },
+    {
+      "depth": 2,
+      "page": null,
+      "title": "7. Maven构建配置"
+    },
+    {
+      "depth": 2,
+      "page": null,
+      "title": "8. 使用DSL模型"
+    },
+    {
+      "depth": 3,
+      "page": null,
+      "title": "Java代码中加载DSL："
+    },
+    {
+      "depth": 3,
+      "page": null,
+      "title": "手动触发代码生成："
+    },
+    {
+      "depth": 2,
+      "page": null,
+      "title": "9. 核心概念总结"
+    },
+    {
+      "depth": 3,
+      "page": null,
+      "title": "可逆计算理论应用："
+    },
+    {
+      "depth": 3,
+      "page": null,
+      "title": "文件类型识别规则："
+    },
+    {
+      "depth": 3,
+      "page": null,
+      "title": "解析流程："
+    },
+    {
+      "depth": 3,
+      "page": null,
+      "title": "弱类型对象"
+    }
+  ],
+  "outline-source": "markdown-headings",
+  "page-model": "none",
+  "source": "custom-dsl.md",
+  "stats": {
+    "entries": 16,
+    "max-depth": 3,
+    "unresolved-pages": 16
+  },
+  "target": "md",
+  "total-pages": 0
+}

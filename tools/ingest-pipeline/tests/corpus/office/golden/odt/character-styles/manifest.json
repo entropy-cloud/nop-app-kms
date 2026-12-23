@@ -1,0 +1,23 @@
+{
+  "assets": [],
+  "converter": {
+    "argvTemplate": [],
+    "engine": "officeparser",
+    "version": "8.4.1"
+  },
+  "format": "odt",
+  "source": {
+    "name": "character-styles.odt",
+    "sha256": "e617eabb05960877117f1a5a59ced577eeeb220545e47b7f4febe7fc0febe88f"
+  },
+  "summary": {
+    "engineMedia": 0,
+    "extracted": 0,
+    "referenced": 0,
+    "sourceMedia": 0,
+    "totalRefs": 0,
+    "unreferenced": 0
+  },
+  "target": "md",
+  "version": 1
+}
