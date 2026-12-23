@@ -221,7 +221,10 @@ test('nativeSplitArgs: one recorded policy per family', () => {
   assert.throws(() => nativeSplitArgs({ format: 'pdf' }), (error) => error instanceof SourceSplitError && error.code === 'source-format-invalid');
 });
 
-test('a fake namer produces chapter-names.yaml and the second pass consumes it', async (t) => {
+// Regression guard for the existing native namer coverage (first added with the
+// native split): naming keeps its two-pass contract for a flat source and the
+// sidecars stay page-less while the naming table is consumed.
+test('regression: a fake namer produces chapter-names.yaml and the second pass consumes it (flat source)', async (t) => {
   const ctx = await nativeCtx(t, {
     markdown: '# 第一章 概述\n\nbody\n',
     naming: { enabled: true, mode: 'nonascii', glossary: false },
@@ -233,4 +236,5 @@ test('a fake namer produces chapter-names.yaml and the second pass consumes it',
   assert.deepEqual(await chapterFiles(ctx), ['001-overview.md'], 'the second pass consumed the naming table');
   const sidecar = await readYamlFile(path.join(ctx.outDir, 'split', 'chapters', '001-overview.yaml'));
   assert.equal(sidecar['name-en'], 'Overview');
+  assert.equal(sidecar.source.pages, null, 'a flat source records null pages');
 });

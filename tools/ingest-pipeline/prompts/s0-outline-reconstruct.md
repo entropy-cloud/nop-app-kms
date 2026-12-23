@@ -16,21 +16,21 @@ YAML shape and nothing else:
 entries:
   - title: <section title exactly as printed>
     depth: <1 for top-level sections, 2 for subsections (e.g. "1.1"), 3 for deeper>
-    page: <physical PDF page number where the section starts — use the "--- page N ---" markers>
+    page: <physical page number where the section starts, or null when the text has no pages>
 ```
 
 Rules:
 - Use ONLY section headings or TOC lines actually visible in the text; never invent entries.
-- Physical page numbers: the text is prefixed with "--- page N ---" markers; a section's
-  page is the N of the marker where the section heading itself appears. If you only see the
-  section in a table-of-contents list (not its body), use the TOC's printed page number.
+- The text is prefixed with marker blocks; a section starts at the marker where its heading
+  itself appears. Follow the page hint in the input for how to treat page numbers and order,
+  and when a section is visible only in a table-of-contents list, prefer the TOC's own line.
 - Numbered headings determine depth: "1" -> 1, "1.1" -> 2, "1.1.1" -> 3; unindented major
   parts (Chapter/Appendix) -> 1.
 - Preserve titles in their original language, exactly as printed.
-- Order entries by page. 3-40 entries. If no section structure is visible at all, output
-  `entries: []`.
+- 3-40 entries. If no section structure is visible at all, output `entries: []`.
 
 <!-- user-data -->
 Document: {target}
+Page hint: {page_hint}
 Front-pages raw text:
 {front_pages}

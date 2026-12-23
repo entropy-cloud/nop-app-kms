@@ -16,6 +16,7 @@ import { dump as dumpYaml, load as parseYaml } from 'js-yaml';
 import { initialState, readState, writeState } from '../src/core/state.mjs';
 import { writeManifest } from '../src/core/office-manifest.mjs';
 import { outlineFromMarkdown } from '../src/core/conversion-workdir.mjs';
+import { writeDecision } from '../src/core/artifacts.mjs';
 import {
   CANONICAL_SOURCE_FILES,
   DISPATCH,
@@ -36,6 +37,8 @@ import {
 const sha256 = (bytes) => createHash('sha256').update(bytes).digest('hex');
 const LEGACY_FORMATS = ['doc', 'xls', 'ppt', 'odt', 'ods', 'odp', 'rtf'];
 const OOXML_FORMATS = ['docx', 'pptx', 'xlsx'];
+const PKG_ROOT = path.resolve(import.meta.dirname, '..');
+const AI_OUTLINE_YAML = 'entries:\n  - title: Introduction\n    depth: 1\n  - title: Usage\n    depth: 2\n';
 
 async function exists(target) {
   try {
@@ -46,8 +49,17 @@ async function exists(target) {
   }
 }
 
-/** One fresh workdir with an initialized state.yaml. */
-async function makeEnv(t, { inputName = 'sample.odt', input = Buffer.from('legacy-bytes\n') } = {}) {
+/**
+ * One fresh workdir with an initialized state.yaml and the cli-shaped ctx
+ * (complete/promptsDir/decision). Every generative call is recorded in `calls`;
+ * `complete` supplies its answer (default: no visible structure).
+ */
+async function makeEnv(t, {
+  inputName = 'sample.odt',
+  input = Buffer.from('legacy-bytes\n'),
+  complete = null,
+  config = {},
+} = {}) {
   const root = await mkdtemp(path.join(tmpdir(), 'source-adapter-test-'));
   t.after(() => rm(root, { recursive: true, force: true }));
   const inputPath = path.join(root, inputName);
@@ -56,14 +68,22 @@ async function makeEnv(t, { inputName = 'sample.odt', input = Buffer.from('legac
   await mkdir(outDir, { recursive: true });
   await writeState(outDir, initialState({ target: 'sample', source: inputPath }));
   const logs = [];
+  const calls = [];
   const ctx = {
     input: inputPath,
     outDir,
     target: 'sample',
-    config: {},
+    config,
+    promptsDir: path.join(PKG_ROOT, 'prompts'),
     log: (message) => logs.push(message),
+    complete: async (role, rendered) => {
+      calls.push({ role, rendered });
+      const answer = typeof complete === 'function' ? await complete(role, rendered) : complete;
+      return { text: answer ?? 'entries: []', usage: null };
+    },
+    decision: (id, obj) => writeDecision(outDir, id, obj),
   };
-  return { root, inputPath, outDir, logs, ctx };
+  return { root, inputPath, outDir, logs, calls, ctx };
 }
 
 /** WI4/WI5-shaped staging: out.md + media/ + assets/manifest.yaml plus the result record. */
@@ -441,19 +461,41 @@ test('resume validation refuses every canonical mismatch with resume-mismatch an
   }
 });
 
-test('a canonical workdir without a done S2 is refused existing-workdir', async (t) => {
+test('a crash after materialization re-validates and continues instead of refusing existing-workdir', async (t) => {
+  const env = await makeEnv(t, { inputName: 'sample.odt', config: { pipeline: { structure: { source: 'auto' } } } });
+  const legacy = fakeConverter();
+  await prepareSource(env.ctx, { converters: { convertLegacy: legacy.convert }, until: 'S0' });
+
+  // The process died before the stage plan was written: canonical artifacts exist,
+  // S0 is still pending and source-format is not pinned.
+  await writeState(env.outDir, initialState({ target: 'sample', source: env.inputPath }));
+
+  const resumed = await prepareSource(env.ctx, { converters: { convertLegacy: legacy.convert }, until: 'S3' });
+
+  assert.equal(resumed.converted, false);
+  assert.equal(legacy.calls.length, 1, 'the crash window never reconverts');
+  assert.equal((await readState(env.outDir))['source-format'], 'odt', 'the stage plan is written after the recovery');
+  assert.ok(env.logs.some((line) => line.includes('crash-window recovery')));
+});
+
+test('a partial canonical workdir is still refused existing-workdir', async (t) => {
+  const env = await makeEnv(t, { inputName: 'sample.odt' });
+  await writeFile(path.join(env.outDir, 'outline.yaml'), 'entries: []\n');
+
+  await assert.rejects(prepareSource(env.ctx), isAdapterError('output-invalid', 'existing-workdir'));
+});
+
+test('crash-window recovery still refuses artifacts that do not belong to the input', async (t) => {
   const env = await makeEnv(t, { inputName: 'sample.odt' });
   const legacy = fakeConverter();
-  await prepareSource(env.ctx, { converters: { convertLegacy: legacy.convert } });
-
-  // A fresh run without --resume resets state in the CLI before the adapter runs.
+  await prepareSource(env.ctx, { converters: { convertLegacy: legacy.convert }, until: 'S0' });
   await writeState(env.outDir, initialState({ target: 'sample', source: env.inputPath }));
+  await writeFile(env.inputPath, Buffer.from('different bytes\n'));
 
   await assert.rejects(
     prepareSource(env.ctx, { converters: { convertLegacy: legacy.convert } }),
-    isAdapterError('output-invalid', 'existing-workdir'),
+    isAdapterError('output-invalid', 'resume-mismatch'),
   );
-  assert.equal(legacy.calls.length, 1);
 });
 
 // --- failure propagation ---------------------------------------------------
@@ -497,4 +539,128 @@ test('a materialize failure keeps the converter staging and publishes no canonic
   const state = await readState(env.outDir);
   assert.equal(state.stages['S0-structure-source'].status, 'pending');
   assert.equal(state.stages['S2-convert'].status, 'pending');
+});
+
+// --- flat-source structure reconstruction ----------------------------------
+
+test('a flat prose source reconstructs outline.ai.yaml before the stage plan', async (t) => {
+  const text = '# Overview\n\nbody\n';
+  const env = await makeEnv(t, {
+    inputName: 'notes.md',
+    input: Buffer.from(text),
+    complete: AI_OUTLINE_YAML,
+    config: { pipeline: { structure: { source: 'auto' } } },
+  });
+
+  const result = await prepareSource(env.ctx);
+
+  assert.equal(result.converted, true);
+  assert.equal(env.calls.length, 1, 'one summarizer reconstruction call');
+  assert.equal(env.calls[0].role, 'summarizer');
+  assert.match(env.calls[0].rendered.userData, /--- section 1 ---/, 'the markdown is sampled as labelled sections');
+  assert.match(env.calls[0].rendered.userData, /Page hint: no page numbers; list sections in document order/);
+
+  const ai = parseYaml(await readFile(path.join(env.outDir, 'outline.ai.yaml'), 'utf8'));
+  assert.deepEqual(ai, {
+    target: 'md',
+    source: 'notes.md',
+    'outline-source': 'ai-reconstruct-markdown',
+    'total-pages': 0,
+    'page-model': 'none',
+    entries: [
+      { title: 'Introduction', depth: 1, page: null },
+      { title: 'Usage', depth: 2, page: null },
+    ],
+    stats: { entries: 2, 'max-depth': 2, 'unresolved-pages': 2 },
+  });
+  assert.deepEqual(
+    parseYaml(await readFile(path.join(env.outDir, 'outline.yaml'), 'utf8')),
+    outlineFromMarkdown(text, { target: 'md', source: 'notes.md' }),
+    'outline.yaml stays heading-canonical',
+  );
+  const decision = parseYaml(await readFile(path.join(env.outDir, 'decisions', 'structure-reconstruct.yaml'), 'utf8'));
+  assert.equal(decision.detail.action, 'reconstruct');
+  assert.equal(decision.detail.reason, 'reconstructed');
+  assert.equal(decision.detail.flat, true);
+  assert.equal((await readState(env.outDir)).stages['S0-structure-source'].status, 'done');
+});
+
+test('--until S0 makes no reconstruction call; a later resume reconstructs it', async (t) => {
+  const env = await makeEnv(t, {
+    inputName: 'notes.md',
+    input: Buffer.from('# Overview\n\nbody\n'),
+    complete: AI_OUTLINE_YAML,
+    config: { pipeline: { structure: { source: 'auto' } } },
+  });
+
+  await prepareSource(env.ctx, { until: 'S0' });
+
+  assert.equal(env.calls.length, 0, 'no model call when the run stops at S0');
+  assert.equal(await exists(path.join(env.outDir, 'outline.ai.yaml')), false);
+  const decision = parseYaml(await readFile(path.join(env.outDir, 'decisions', 'structure-reconstruct.yaml'), 'utf8'));
+  assert.equal(decision.detail.reason, 'until-before-s1');
+
+  const resumed = await prepareSource(env.ctx, { until: 'S3' });
+
+  assert.equal(resumed.validated, true);
+  assert.equal(env.calls.length, 1, 'the resume cannot skip the reconstruction');
+  assert.ok(await exists(path.join(env.outDir, 'outline.ai.yaml')));
+});
+
+test('a non-flat prose source and a spreadsheet source are never reconstructed', async (t) => {
+  const prose = await makeEnv(t, {
+    inputName: 'notes.md',
+    input: Buffer.from('# One\n\n## Two\n\n### Three\n'),
+    complete: AI_OUTLINE_YAML,
+    config: { pipeline: { structure: { source: 'auto' } } },
+  });
+  await prepareSource(prose.ctx);
+  assert.equal(prose.calls.length, 0);
+  assert.equal(await exists(path.join(prose.outDir, 'outline.ai.yaml')), false);
+
+  const sheet = await makeEnv(t, {
+    inputName: 'sample.xls',
+    complete: AI_OUTLINE_YAML,
+    config: { pipeline: { structure: { source: 'auto' } } },
+  });
+  const legacy = fakeConverter({ markdown: '# Sheet One\n\nrow\n' });
+  await prepareSource(sheet.ctx, { converters: { convertLegacy: legacy.convert } });
+  assert.equal(sheet.calls.length, 0, 'a spreadsheet is never flat');
+  assert.equal(await exists(path.join(sheet.outDir, 'outline.ai.yaml')), false);
+});
+
+test('an invalid outline.ai.yaml is quarantined before S1 and S1 keeps running', async (t) => {
+  const corrupt = 'entries: not-a-list\nstats: nope\n';
+  const env = await makeEnv(t, {
+    inputName: 'notes.md',
+    input: Buffer.from('# Overview\n\nbody\n'),
+    complete: AI_OUTLINE_YAML,
+    config: { pipeline: { structure: { source: 'auto' } } },
+  });
+  await writeFile(path.join(env.outDir, 'outline.ai.yaml'), corrupt);
+
+  await prepareSource(env.ctx, { until: 'S0' });
+
+  assert.equal(await exists(path.join(env.outDir, 'outline.ai.yaml')), false);
+  assert.equal(await readFile(path.join(env.outDir, 'outline.ai.yaml.invalid'), 'utf8'), corrupt);
+  assert.equal(env.calls.length, 0, 'the quarantine run does not reconstruct');
+  const decision = parseYaml(await readFile(path.join(env.outDir, 'decisions', 'structure-reconstruct.yaml'), 'utf8'));
+  assert.equal(decision.detail.reason, 'invalid-ai-outline-quarantined');
+});
+
+test('a provider failure during reconstruction degrades to the heading outline', async (t) => {
+  const env = await makeEnv(t, {
+    inputName: 'notes.md',
+    input: Buffer.from('# Overview\n\nbody\n'),
+    complete: async () => { throw new Error('endpoint down'); },
+    config: { pipeline: { structure: { source: 'auto' } } },
+  });
+
+  const result = await prepareSource(env.ctx);
+
+  assert.equal(result.converted, true, 'the source preparation proceeds on failure');
+  assert.equal(await exists(path.join(env.outDir, 'outline.ai.yaml')), false);
+  const decision = parseYaml(await readFile(path.join(env.outDir, 'decisions', 'structure-reconstruct.yaml'), 'utf8'));
+  assert.equal(decision.detail.reason, 'provider-error');
+  assert.equal((await readState(env.outDir)).stages['S0-structure-source'].status, 'done');
 });

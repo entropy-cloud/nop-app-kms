@@ -172,6 +172,12 @@ test('a legacy .doc source converts offline, reaches S3 natively and never spawn
   assert.equal(existsSync(path.join(workdir, 'out.md')), false, 'out.md was moved into conversion/full.md');
   const classify = parseYaml(await readFile(path.join(workdir, 'classify.yaml'), 'utf8'));
   assert.equal(classify['doc-class'], 'A', 'S1 classified the converted markdown');
+  // The .doc converter extracts body text without heading styles: a flat prose source,
+  // so S0's reconstruction calls the summarizer role and the stub answer degrades.
+  const reconstruct = parseYaml(await readFile(path.join(workdir, 'decisions', 'structure-reconstruct.yaml'), 'utf8'));
+  assert.equal(reconstruct.detail.flat, true, 'no headings is flat');
+  assert.equal(reconstruct.detail.reason, 'malformed-answer', 'the stub chat reply is not an outline');
+  assert.equal(existsSync(path.join(workdir, 'outline.ai.yaml')), false, 'a degraded reconstruction writes no AI outline');
   const { files } = await assertNativeSplit(workdir);
   assert.ok(files.length >= 1, 'a heading-less but non-empty source still splits into line chunks');
   assert.doesNotMatch(result.stdout, /naming:/, 'naming is disabled, so the namer is never reached');
@@ -185,8 +191,10 @@ test('a markdown source is identity text and splits natively to S3', async (t) =
   const input = path.join(FIXTURES, 'md', 'custom-dsl.md');
   const config = await namingOffConfig(dir);
 
-  // --until S3 keeps this row inside mechanical stages: the classifier still runs
-  // (S1), but no S4/S5 provider (vision/summarizer) is reached.
+  // --until S3 keeps this row out of the S4/S5 stages: the classifier still runs
+  // (S1) and no S4/S5 stage provider (vision/summary) is reached. It is not a
+  // "no summarizer at all" claim: S0's flat-source structure reconstruction also
+  // uses the summarizer role (this fixture has many headings, so it is not flat).
   const result = await runCli(
     ['--input', input, '--output', output, '--until', 'S3', '--config', config],
     { env: { MINERU_CLI: sentinel.cli, OMLX_URL: stub.url } },
@@ -202,6 +210,10 @@ test('a markdown source is identity text and splits natively to S3', async (t) =
   // prose cuts at the shallowest heading <= max-level: the fixture has one H1, so one chapter.
   assert.deepEqual(files.length, 1);
   assert.equal(titles[0], '自定义DSL模型开发指南');
+  const reconstruct = parseYaml(await readFile(path.join(workdir, 'decisions', 'structure-reconstruct.yaml'), 'utf8'));
+  assert.equal(reconstruct.detail.flat, false, 'the fixture carries a full heading outline');
+  assert.equal(reconstruct.detail.reason, 'not-flat');
+  assert.equal(existsSync(path.join(workdir, 'outline.ai.yaml')), false);
   assert.doesNotMatch(result.stdout, /naming:/);
   assert.equal(existsSync(sentinel.marker), false, 'MinerU was never spawned');
 });

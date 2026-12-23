@@ -24,9 +24,9 @@ async function fixturePdf() {
   return p;
 }
 
-function ctxWith({ decisions, replies }, source = 'auto') {
+function ctxWith({ decisions, replies, onCall }, source = 'auto') {
   return makeCtx({
-    providers: fakeProviders({ decisions, replies }),
+    providers: fakeProviders({ decisions, replies, onCall }),
     config: {
       models: { classifier: {}, arbiter: {} },
       pipeline: { structure: { source, 'reconstruct-first-pages': 4, 'reconstruct-page-chars': 500 } },
@@ -39,9 +39,11 @@ const AI_OUTLINE_YAML = '```yaml\nentries:\n  - title: "1. Alpha"\n    depth: 1\
 
 test('S0 auto: empty outline + ai-reconstruct route -> outline rebuilt from generative output', async () => {
   const pdfPath = await fixturePdf();
+  const calls = [];
   const ctx = await ctxWith({
     decisions: [{ answers: { q_structure_source: { choice: 'ai-reconstruct', confidence: 0.8 } } }],
     replies: { complete: AI_OUTLINE_YAML },
+    onCall: (name, call) => { if (name === 'summarizer.complete') calls.push(call); },
   });
   ctx.input = pdfPath;
   const res = await s0(ctx);
@@ -53,7 +55,24 @@ test('S0 auto: empty outline + ai-reconstruct route -> outline rebuilt from gene
   const dec = await readYamlFile(path.join(ctx.outDir, 'decisions', 'S0-structure-source.yaml'));
   assert.equal(dec.detail.route, 'ai-reconstruct');
   assert.equal(dec.detail['reconstructed-entries'], 2);
-  // no AI call happened without the decision? (decision first, then reconstruction) — implied by route
+  // The shared prompt is rendered with the PDF page hint; the page-mode validator keeps pages.
+  assert.equal(calls.length, 1);
+  assert.match(calls[0].userData, /Page hint: page numbers are authoritative; order by page/);
+  assert.match(calls[0].userData, /--- page 1 ---/);
+});
+
+test('S0 auto: pdf page mode still clamps pages and drops page-less entries', async () => {
+  const pdfPath = await fixturePdf();
+  const ctx = await ctxWith({
+    decisions: [{ answers: { q_structure_source: { choice: 'ai-reconstruct', confidence: 0.8 } } }],
+    replies: {
+      complete: '```yaml\nentries:\n  - title: "Clamped"\n    depth: 1\n    page: 999\n  - title: "No page"\n    depth: 2\n```',
+    },
+  });
+  ctx.input = pdfPath;
+  await s0(ctx);
+  const outline = await readYamlFile(path.join(ctx.outDir, 'outline.yaml'));
+  assert.deepEqual(outline.entries.map((e) => [e.title, e.page]), [['Clamped', 12]], 'clamped to numPages, page-less dropped');
 });
 
 test('S0 auto: toc-regex route keeps entries empty (no generative call), S3 fallback applies downstream', async () => {

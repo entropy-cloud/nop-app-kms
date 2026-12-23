@@ -74,7 +74,10 @@ pipeline:
     source: auto                # outline | auto | toc-regex | ai-reconstruct
                                 # auto: empty PDF outline -> StartLux routes to TOC-regex /
                                 # AI reconstruction (front pages -> generative outline) / chunks
-    reconstruct-first-pages: 10 # pages of text fed to AI reconstruction
+                                # A flat markdown source reconstructs only for auto/ai-reconstruct.
+    flat-min-entries: 3         # prose source flatter than this (< N heading entries) is "flat":
+                                # its structure is reconstructed into outline.ai.yaml
+    reconstruct-first-pages: 10 # pages of text fed to AI reconstruction (markdown: windows)
     reconstruct-page-chars: 1500
   split:                        # S3 — delegates to the repo split-chapters flow (outline-driven)
     level: 3

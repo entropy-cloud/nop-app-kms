@@ -274,3 +274,51 @@ test('S1: a non-PDF source samples conversion/full.md at 25/50/75% character off
   for (const marker of ['ALPHA25', 'BETA50', 'GAMMA75']) assert.ok(signals.includes(marker), marker);
   assert.equal(signals.includes('(unreadable)'), false, 'the markdown path did not fall back to the page reader');
 });
+
+test('S1 consumes outline.ai.yaml stats (three numbers) and records the source', async () => {
+  const requests = [];
+  const providers = fakeProviders({
+    decisions: [{ answers: { q_class: { choice: 'A', confidence: 0.95, probabilities: { A: 0.95 } } } }],
+    onCall: (name, request) => { if (name === 'classifier.decide') requests.push(request); },
+  });
+  const ctx = await makeCtx({ providers });
+  const { writeYamlFile } = await import('../src/config.mjs');
+  await writeYamlFile(path.join(ctx.outDir, 'outline.yaml'), OUTLINE);
+  await writeYamlFile(path.join(ctx.outDir, 'outline.ai.yaml'), {
+    target: 'md',
+    source: 'doc.md',
+    'outline-source': 'ai-reconstruct-markdown',
+    'total-pages': 0,
+    'page-model': 'none',
+    entries: [{ title: 'One', depth: 1, page: null }],
+    stats: { entries: 7, 'max-depth': 2, 'unresolved-pages': 7 },
+  });
+
+  await s1(ctx);
+
+  assert.equal(requests.length, 1);
+  assert.match(String(requests[0].state), /Outline entries: 7 \(max depth 2, unresolved pages 7\)/);
+  const cls = await readYamlFile(path.join(ctx.outDir, 'classify.yaml'));
+  assert.equal(cls['request-variables'].outline_entries, 7);
+  assert.equal(cls['request-variables'].max_depth, 2);
+  assert.equal(cls['request-variables'].unresolved, 7);
+  assert.equal(cls['request-variables'].total_pages, 100, 'the page model stays outline.yaml\'s');
+  assert.deepEqual(cls['outline-consumed'], { file: 'outline.ai.yaml', source: 'ai-reconstruct-markdown' });
+});
+
+test('S1 still runs after a corrupt outline.ai.yaml, falling back to the heading outline', async () => {
+  const providers = fakeProviders({
+    decisions: [{ answers: { q_class: { choice: 'A', confidence: 0.95, probabilities: { A: 0.95 } } } }],
+  });
+  const ctx = await makeCtx({ providers });
+  const { writeYamlFile } = await import('../src/config.mjs');
+  await writeYamlFile(path.join(ctx.outDir, 'outline.yaml'), OUTLINE);
+  await writeFile(path.join(ctx.outDir, 'outline.ai.yaml'), 'entries: not-a-list\nstats: nope\n', 'utf8');
+
+  assert.deepEqual(await s1(ctx), {});
+
+  const cls = await readYamlFile(path.join(ctx.outDir, 'classify.yaml'));
+  assert.equal(cls['request-variables'].outline_entries, 42);
+  assert.equal(cls['outline-consumed'].file, 'outline.yaml');
+  assert.ok(ctx.logs.some((line) => line.includes('outline.ai.yaml is invalid')), 'the fallback is logged, not silent');
+});

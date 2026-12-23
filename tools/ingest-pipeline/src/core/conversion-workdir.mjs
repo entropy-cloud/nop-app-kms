@@ -55,6 +55,8 @@ export const CONVERSION_WORKDIR_LAYOUT = Object.freeze({
   mediaDir: 'media',
   manifest: 'assets/manifest.yaml',
   outline: 'outline.yaml',
+  outlineAi: 'outline.ai.yaml',
+  outlineAiInvalid: 'outline.ai.yaml.invalid',
 });
 
 /**
@@ -65,6 +67,16 @@ export const OUTLINE_SOURCES = Object.freeze(['pdf-outline', 'ai-reconstruct', '
 
 /** Outline provenance for a markdown-native source. */
 export const MARKDOWN_OUTLINE_SOURCE = 'markdown-headings';
+
+/**
+ * Outline provenance of the AI structure outline for a flat markdown source.
+ * It lives in outline.ai.yaml, never in outline.yaml (which stays
+ * heading-canonical), so it is its own enum next to OUTLINE_SOURCES.
+ */
+export const AI_MARKDOWN_OUTLINE_SOURCE = 'ai-reconstruct-markdown';
+
+/** Closed enum of outline.ai.yaml provenance values. */
+export const OUTLINE_AI_SOURCES = Object.freeze([AI_MARKDOWN_OUTLINE_SOURCE]);
 
 /** `page-model: none` distinguishes a page-less outline from a real zero-page PDF. */
 export const PAGE_MODEL_NONE = 'none';

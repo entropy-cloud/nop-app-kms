@@ -14,6 +14,8 @@ import { loadPrompt, renderSegments } from '../prompts.mjs';
 import { loadPdf, pageText } from '../pdfio.mjs';
 import { ProviderError } from '../http.mjs';
 import { isNonPdfFormat } from '../source-adapter.mjs';
+import { CONVERSION_WORKDIR_LAYOUT } from '../conversion-workdir.mjs';
+import { readAiOutline } from '../structure-reconstruct.mjs';
 import { writeYamlFile, readYamlFile } from '../../config.mjs';
 
 const require = createRequire(import.meta.url);
@@ -112,10 +114,23 @@ async function aiTiebreak(ctx, body) {
 }
 
 export async function run(ctx) {
-  const outlinePath = path.join(ctx.outDir, 'outline.yaml');
+  const outlinePath = path.join(ctx.outDir, CONVERSION_WORKDIR_LAYOUT.outline);
   const outline = await readYamlFile(outlinePath);
-  const stats = outline.stats;
+  // The flat-source consumer: when S0 reconstructed an AI outline it is the
+  // structure authority for these three statistics, while outline.yaml stays
+  // canonical for the resume validation and the split. An invalid file degrades
+  // to the heading outline (the adapter quarantines it before S1 in a real run).
+  const aiOutline = await readAiOutline(ctx.outDir);
+  if (aiOutline.status === 'invalid') {
+    ctx.log(`S1: ${CONVERSION_WORKDIR_LAYOUT.outlineAi} is invalid (${aiOutline.reason}) - using the heading outline`);
+  }
+  const ai = aiOutline.status === 'valid' ? aiOutline.outline : null;
+  const stats = ai?.stats ?? outline.stats;
+  const outlineConsumed = ai
+    ? { file: CONVERSION_WORKDIR_LAYOUT.outlineAi, source: ai['outline-source'] ?? null }
+    : { file: CONVERSION_WORKDIR_LAYOUT.outline, source: outline['outline-source'] ?? null };
   const nPages = outline['total-pages'];
+  ctx.log(`S1 outline: ${outlineConsumed.file} (${outlineConsumed.source ?? 'unknown'}) ${stats.entries} entr(ies), max depth ${stats['max-depth']}, unresolved ${stats['unresolved-pages']}`);
 
   const floor = Number(ctx.config.models.classifier.confidence_floor ?? 0.6);
   const variables = {
@@ -163,6 +178,7 @@ export async function run(ctx) {
       'engine-route': ['A', 'B', 'D'].includes(override.class) ? 'mineru' : 'legacy-pipeline',
       ...(genre ? { 'doc-genre': genre, 'genre-confidence': genreConf, 'genre-judged-by': 'startlux-decision (model, under agent override)' } : {}),
       override: { match: override.match, class: override.class, reason: override.reason },
+      'outline-consumed': outlineConsumed,
       'request-variables': variables,
     };
     await writeYamlFile(path.join(ctx.outDir, 'classify.yaml'), record);
@@ -180,6 +196,7 @@ export async function run(ctx) {
     probabilities: probs,
     'engine-route': ['A', 'B', 'D'].includes(choice) ? 'mineru' : 'legacy-pipeline',
     ...(genre ? { 'doc-genre': genre, 'genre-confidence': genreConf, 'genre-judged-by': judgedBy } : {}),
+    'outline-consumed': outlineConsumed,
     'request-variables': variables,
   });
 

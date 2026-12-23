@@ -151,7 +151,7 @@ async function main() {
   // other format is converted first and pinned up to S5 (S1 markdown samples, S2
   // no-op, native S3, asset-backed S4, markdown S5). S6 acceptance stays beyond
   // the cap until WI20.
-  const source = await prepareSource(ctx);
+  const source = await prepareSource(ctx, { until });
   if (!source.pdf && (!until || STAGES.indexOf(until) > STAGES.indexOf(SOURCE_UNTIL_CAP))) {
     until = SOURCE_UNTIL_CAP;
     log('non-PDF source: capping at S5 until S6 acceptance is adapted');

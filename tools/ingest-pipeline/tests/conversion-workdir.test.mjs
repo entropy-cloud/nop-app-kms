@@ -16,6 +16,7 @@ import { dump as dumpYaml, load as parseYaml } from 'js-yaml';
 import { OFFICE_ENGINE_DEFAULTS } from '../src/config.mjs';
 import { MEDIA_EXTENSIONS, writeManifest } from '../src/core/office-manifest.mjs';
 import {
+  AI_MARKDOWN_OUTLINE_SOURCE,
   CONVERSION_META_FIELDS,
   CONVERSION_PUBLISH_ORDER,
   CONVERSION_STAGING_PREFIX,
@@ -25,6 +26,7 @@ import {
   ConversionWorkdirError,
   HTML_EXTENSIONS,
   MARKDOWN_OUTLINE_SOURCE,
+  OUTLINE_AI_SOURCES,
   OUTLINE_SOURCES,
   PAGE_MODEL_NONE,
   materializeConversion,
@@ -152,8 +154,14 @@ test('the canonical contract constants are the pinned layout and vocabularies', 
     mediaDir: 'media',
     manifest: 'assets/manifest.yaml',
     outline: 'outline.yaml',
+    outlineAi: 'outline.ai.yaml',
+    outlineAiInvalid: 'outline.ai.yaml.invalid',
   });
   assert.deepEqual(OUTLINE_SOURCES, ['pdf-outline', 'ai-reconstruct', 'markdown-headings']);
+  // The AI outline has its own provenance enum: outline.yaml stays canonical.
+  assert.deepEqual(OUTLINE_AI_SOURCES, ['ai-reconstruct-markdown']);
+  assert.equal(AI_MARKDOWN_OUTLINE_SOURCE, 'ai-reconstruct-markdown');
+  assert.equal(OUTLINE_SOURCES.includes(AI_MARKDOWN_OUTLINE_SOURCE), false, 'the AI outline source never enters outline.yaml');
   assert.equal(MARKDOWN_OUTLINE_SOURCE, 'markdown-headings');
   assert.equal(PAGE_MODEL_NONE, 'none');
   assert.deepEqual(CONVERSION_META_FIELDS, ['format', 'target', 'converter', 'source', 'summary', 'html']);

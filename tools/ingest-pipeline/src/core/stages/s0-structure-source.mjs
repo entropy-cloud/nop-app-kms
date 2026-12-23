@@ -15,6 +15,7 @@ import path from 'node:path';
 import { createRequire } from 'node:module';
 import { loadPdf, extractOutlineEntries, pageText } from '../pdfio.mjs';
 import { loadPrompt, renderSegments } from '../prompts.mjs';
+import { PAGE_HINTS, frontPagesText, validateReconstructedEntries } from '../structure-reconstruct.mjs';
 import { writeYamlFile } from '../../config.mjs';
 
 const require = createRequire(import.meta.url);
@@ -65,45 +66,21 @@ function statsOf(entries) {
   };
 }
 
-// Validate AI-reconstructed entries: title length, depth clamp, page clamp, dedupe, order.
-function validateReconstructedEntries(raw, nPages) {
-  const clean = [];
-  for (const e of Array.isArray(raw) ? raw : []) {
-    const title = String(e?.title || '').trim();
-    if (title.length < 3) continue;
-    const depth = Math.min(Math.max(1, Number(e?.depth) || 1), 6);
-    let page = Number(e?.page);
-    if (!Number.isFinite(page)) continue;
-    page = Math.min(Math.max(1, Math.round(page)), nPages);
-    clean.push({ title, depth, page });
-  }
-  clean.sort((a, b) => a.page - b.page || a.depth - b.depth);
-  return dedupeEntries(clean);
-}
-
-async function frontPagesText(ctx, doc, nPages, count, capPerPage) {
-  const parts = [];
-  for (let p = 1; p <= Math.min(count, nPages); p++) {
-    const txt = await pageText(doc, p, { maxChars: capPerPage });
-    parts.push(`--- page ${p} ---\n${txt}`);
-  }
-  return parts.join('\n\n');
-}
-
 async function reconstructOutline(ctx, doc, nPages) {
   const count = Number(ctx.config.pipeline?.structure?.['reconstruct-first-pages'] || 10);
   const capPerPage = Number(ctx.config.pipeline?.structure?.['reconstruct-page-chars'] || 1500);
   const prompt = await loadPrompt(ctx.promptsDir, 's0-outline-reconstruct');
   const rendered = renderSegments(prompt, {
     target: ctx.target,
-    front_pages: await frontPagesText(ctx, doc, nPages, count, capPerPage),
+    page_hint: PAGE_HINTS.pdf,
+    front_pages: await frontPagesText(doc, nPages, count, capPerPage),
   });
   const completion = await ctx.complete('summarizer', rendered);
   const parsed = parseYamlLoose(completion.text);
   // no parseable structure (null, chatter scalar, empty entries) all degrade to zero
   // entries — an honest "no visible structure", not a failure; provider errors still throw.
   if (!parsed || typeof parsed !== 'object') return [];
-  return validateReconstructedEntries(parsed.entries, nPages);
+  return validateReconstructedEntries(parsed.entries, { pageMode: 'pdf', pageCount: nPages });
 }
 
 export async function run(ctx) {

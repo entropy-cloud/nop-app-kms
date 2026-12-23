@@ -13,6 +13,10 @@
 // conversion/meta.yaml, outline.yaml, assets/manifest.yaml) through
 // materializeConversion and then pins the stage plan: only S0 done (the outline
 // comes from the converted headings and the canonical artifacts are in place).
+// Before the stage plan is written, a flat prose source reconstructs its
+// structure into outline.ai.yaml (structure-reconstruct.mjs); a crash during that
+// model call therefore leaves S0 pending, and the next run re-validates the
+// canonical artifacts instead of refusing them as an existing workdir.
 // S1 and S2 stay for the orchestrator: S1 classifies samples of the converted
 // markdown and S2 is a no-op that records done, so a classification halt follows
 // the normal node-runner path (S1 running, exit 2, --resume legal) instead of a
@@ -382,9 +386,14 @@ async function convertSource(ctx, { input, format, converters }) {
     ctx.log?.(`source: ${format} materialize failed (${error?.code ?? 'unknown'}): ${error?.message ?? error} — staging kept for retry`);
     throw new SourceAdapterError('output-invalid', `canonical materialization failed: ${error?.message ?? error}`, { detail: error?.code ?? 'materialize', cause: error });
   }
-
-  await markSourceStages(outDir, format);
   ctx.log?.(`source: ${format} converted and canonicalized (MinerU not called)`);
+}
+
+// The reconstruction module imports FORMAT_FAMILY from this file, so it is loaded
+// lazily here: the adapter stays the single dispatch point without a load cycle.
+async function reconstructStructure({ ctx, format, until }) {
+  const { prepareAiOutline } = await import('./structure-reconstruct.mjs');
+  return prepareAiOutline({ ctx, format, until });
 }
 
 /**
@@ -395,8 +404,13 @@ async function convertSource(ctx, { input, format, converters }) {
  * already-completed workdir, converts (canonical artifacts + stage plan), or
  * writes the md identity. `converters` injects `convertOffice`, `convertLegacy`
  * and `materializeConversion` for tests.
+ *
+ * `until` is the effective stop stage (null = a default run). It is an option,
+ * not a ctx field: structure reconstruction only runs when the run reaches S1,
+ * so `--until S0` makes no model call while a later `--resume --until S3` still
+ * reconstructs.
  */
-export async function prepareSource(ctx, { converters = {} } = {}) {
+export async function prepareSource(ctx, { converters = {}, until = null } = {}) {
   const input = path.resolve(String(ctx.input));
   const format = await resolveSourceFormat(input);
   if (format === null) {
@@ -425,26 +439,44 @@ export async function prepareSource(ctx, { converters = {} } = {}) {
     && state.stages['S0-structure-source']?.status === 'done';
   if (prepared) {
     await validateCanonicalSource({ input, outDir: ctx.outDir });
+    // The resume path reconstructs too: a --until S0 run skipped it, a later
+    // --resume --until S3 must not. An invalid outline.ai.yaml is quarantined here
+    // so S1 always reads a valid file or none.
+    await reconstructStructure({ ctx, format, until });
     ctx.log?.(`source: ${format} already prepared (S0 done) — canonical artifacts re-validated (MinerU not called)`);
     return { format, pdf: false, converted: false, validated: true };
   }
 
   const existing = await canonicalArtifactsPresent(ctx.outDir);
   if (existing.length > 0) {
-    throw new SourceAdapterError(
-      'output-invalid',
-      `workdir already has canonical artifacts: ${existing.join(', ')}`,
-      'existing-workdir',
-    );
+    if (existing.length < CANONICAL_SOURCE_FILES.length) {
+      throw new SourceAdapterError(
+        'output-invalid',
+        `workdir already has canonical artifacts: ${existing.join(', ')}`,
+        'existing-workdir',
+      );
+    }
+    // Crash-window recovery: the source was materialized but the stage plan was
+    // never written (for example the process died during the S0 reconstruction
+    // model call). Re-validating is what proves the artifacts belong to this
+    // input; the existing-workdir refusal applies only to a partial workdir.
+    await validateCanonicalSource({ input, outDir: ctx.outDir });
+    ctx.log?.('source: canonical artifacts present with S0 pending — re-validated (crash-window recovery)');
   }
 
-  if (DISPATCH[format] === 'identity') {
-    await writeIdentitySource({ input, outDir: ctx.outDir });
-    await markSourceStages(ctx.outDir, format);
-    ctx.log?.('source: md identity written (MinerU not called)');
-    return { format, pdf: false, converted: true, validated: false };
+  if (existing.length === 0) {
+    if (DISPATCH[format] === 'identity') {
+      await writeIdentitySource({ input, outDir: ctx.outDir });
+      ctx.log?.('source: md identity written (MinerU not called)');
+    } else {
+      await convertSource(ctx, { input, format, converters });
+    }
   }
 
-  await convertSource(ctx, { input, format, converters });
-  return { format, pdf: false, converted: true, validated: false };
+  // Before the stage plan: a crash during the reconstruction model call leaves
+  // S0 pending (never a done stage with a missing artifact), which is exactly the
+  // crash-window recovery above.
+  await reconstructStructure({ ctx, format, until });
+  await markSourceStages(ctx.outDir, format);
+  return { format, pdf: false, converted: existing.length === 0, validated: false };
 }

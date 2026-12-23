@@ -38,7 +38,7 @@ audit-rounds: 0
 
 ### M3 — Optional Intelligence Profile
 
-- [ ] WI17 AI structure reconstruction and chapter naming for flat sources (Owner: `docs/architecture/ingest-pipeline.md`; Deliverable: the S0 outline reconstruction and S3 chapter-naming flow reused for markdown-native sources, producing `chapter-names.yaml` with no page dependency; deps: WI8)
+- [x] WI17 AI structure reconstruction and chapter naming for flat sources (Owner: `docs/architecture/ingest-pipeline.md`; Deliverable: the S0 outline reconstruction and S3 chapter-naming flow reused for markdown-native sources, producing `chapter-names.yaml` with no page dependency; deps: WI8)
 - [ ] WI18 Office-aware S5 summaries and document rollup (Owner: `docs/architecture/ingest-pipeline.md`; Deliverable: per-chapter summaries plus `document.yaml`/`summary.md` from markdown and assets without loading a PDF, gated by an explicit intelligence profile switch; deps: WI9)
 - [ ] WI19 Retrieval index handoff and query validation (Owner: `docs/architecture/knowledge-query.md`; Deliverable: Office chapters are indexed by the existing walker, queries return Office evidence, and a rebuild proves the index is disposable; deps: WI11, WI18)
 - [ ] WI20 Acceptance and claims mode for non-page sources (Owner: `docs/architecture/ingest-pipeline.md`; Deliverable: S6 acceptance without page anchors and claims expressed as markdown offsets or section anchors with stale detection; deps: WI18)
