@@ -19,6 +19,7 @@ import { run as s4, mimeTypeOf } from '../src/core/stages/s4-images.mjs';
 import { prepareSource } from '../src/core/source-adapter.mjs';
 import {
   run as s5,
+  extractiveOverview,
   extractiveSummary,
   INTELLIGENCE_MODES,
   MECHANICAL_REASON,
@@ -696,6 +697,14 @@ test('S5: the intelligence profile contract is closed', async () => {
 
   const { ctx } = await makeS5Env({ intelligence: 'turbo' });
   await assert.rejects(() => s5(ctx), /invalid run\.intelligence: turbo/);
+});
+
+test('S5: the mechanical overview strips chapter list numbers', () => {
+  const block = [1, 2, 3, 4, 5, 6].map((n) => `${n}. Chapter${n}: unique${n} sentence.`).join('\n');
+  const overview = extractiveOverview(block);
+  assert.doesNotMatch(overview, /^\s*1\./);
+  assert.match(overview, /unique1/);
+  assert.match(overview, /unique3/, 'it must not stop at the second chapter');
 });
 
 test('S5: extractive bounds - sentence cap, char cap and total cap', () => {

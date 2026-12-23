@@ -91,7 +91,15 @@ export function extractiveSummary(body, limits = MECHANICAL_LIMITS) {
 
 /** Extractive document overview from the same joined chapter-summary block the full prompt reads. */
 export function extractiveOverview(chapterBlock, limits = OVERVIEW_LIMITS) {
-  return collectSentences(String(chapterBlock ?? '').replace(/\s+/g, ' ').trim(), limits);
+  // The block is `N. Title: summary` per chapter; the list number is not a
+  // sentence, so it is stripped before sentence collection.
+  const text = String(chapterBlock ?? '')
+    .split(/\r?\n/)
+    .map((line) => line.replace(/^\s*\d+\.\s+/, ''))
+    .join(' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  return collectSentences(text, limits);
 }
 
 /**
