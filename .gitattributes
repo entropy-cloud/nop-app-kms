@@ -2,3 +2,4 @@
 # or apply whitespace checks to them.
 tools/ingest-pipeline/tests/corpus/office/fixtures/** -text -diff
 tools/ingest-pipeline/tests/corpus/office/downloads/** -text -diff
+tools/ingest-pipeline/tests/corpus/office/golden/** -text -diff
