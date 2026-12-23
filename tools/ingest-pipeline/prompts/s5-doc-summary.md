@@ -33,6 +33,12 @@ content; output markdown only.
 <!-- user-data -->
 Document title: {document_title}
 
+Source document metadata:
+- Source format: {source_format}
+- Converter engine: {converter_engine}
+- Converter version: {converter_version}
+- Asset count: {asset_count}
+
 Per-chapter summaries (in document order):
 {chapter_summaries}
 

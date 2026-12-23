@@ -16,7 +16,12 @@ import { outlineFromMarkdown } from '../src/core/conversion-workdir.mjs';
 import { executeStage } from '../src/orchestrator/node-runner.mjs';
 import { run as s2 } from '../src/core/stages/s2-convert.mjs';
 import { run as s4, mimeTypeOf } from '../src/core/stages/s4-images.mjs';
-import { run as s5 } from '../src/core/stages/s5-summaries.mjs';
+import {
+  run as s5,
+  extractiveSummary,
+  INTELLIGENCE_MODES,
+  MECHANICAL_REASON,
+} from '../src/core/stages/s5-summaries.mjs';
 import { REGISTRY_TOOL_VERSION } from '../src/core/asset-registry.mjs';
 
 const PNG = Buffer.from(
@@ -396,4 +401,264 @@ test('S5 non-PDF: the document summary reads markdown sections, never a PDF, cap
   assert.equal(input.includes('BEYOND-CAP'), false, 'the excerpt is capped at first-pages * 3000 chars');
   const document = await readYamlFile(path.join(ctx.outDir, 'document.yaml'));
   assert.equal(document['chapter-count'], 1);
+});
+
+/**
+ * One S5 workdir: chapter markdown + sidecar, conversion/full.md and the canonical
+ * meta.yaml / manifest.yaml. `meta` / `manifest` may be false (missing) or a raw
+ * string (malformed). Returns the ctx, the summarizer calls and the chapter dir.
+ */
+async function makeS5Env({
+  chapters = [{ name: '001-a.md', title: 'A', body: 'Chapter body A.' }],
+  meta = true,
+  manifest = true,
+  input = 'sample.docx',
+  format = 'docx',
+  intelligence = null,
+} = {}) {
+  const calls = [];
+  const ctx = await makeCtx({
+    providers: fakeProviders({
+      onCall: (kind, call) => {
+        if (kind === 'summarizer.complete') calls.push(call);
+      },
+      replies: {
+        complete: (call) => (call.userData.includes('Chapter title:')
+          ? 'title: T\nsummary: A quiet English summary.\nkeywords: []'
+          : '# Document Summary - Demo\n\n## Overview\nEnglish overview.'),
+      },
+    }),
+    config: {
+      models: { classifier: {}, arbiter: {} },
+      images: {},
+      pipeline: { summaries: { 'first-pages': 1, 'chapter-max-chars': 5000, 'trivial-max-chars': 0 } },
+      ...(intelligence ? { run: { intelligence } } : {}),
+    },
+    input,
+  });
+  ctx.sourceFormat = format;
+  await mkdir(path.join(ctx.outDir, 'conversion'), { recursive: true });
+  await mkdir(path.join(ctx.outDir, 'assets'), { recursive: true });
+  await writeFile(path.join(ctx.outDir, 'conversion', 'full.md'), '# Doc\n\nopening text\n', 'utf8');
+  if (meta !== false) {
+    await writeFile(path.join(ctx.outDir, 'conversion', 'meta.yaml'), typeof meta === 'string' ? meta : [
+      'format: docx',
+      'target: md',
+      'converter: {engine: fake, version: "1", argvTemplate: []}',
+      `source: {name: sample.docx, sha256: ${'a'.repeat(64)}}`,
+      'summary: {sourceMedia: 2, engineMedia: 0, extracted: 2, referenced: 2, unreferenced: 0, totalRefs: 2}',
+      'html: false',
+      '',
+    ].join('\n'), 'utf8');
+  }
+  if (manifest !== false) {
+    if (typeof manifest === 'string') {
+      await writeFile(path.join(ctx.outDir, 'assets', 'manifest.yaml'), manifest, 'utf8');
+    } else {
+      const assets = ['a.png', 'b.png'].map((name, i) => ({
+        name, path: `media/${name}`, origin: `archive/${name}`, bytes: 1, sha256: String(i + 1).repeat(64),
+        status: 'referenced', refs: 1,
+      }));
+      await writeYamlFile(path.join(ctx.outDir, 'assets', 'manifest.yaml'), {
+        version: 1,
+        format: 'docx',
+        target: 'md',
+        converter: { engine: 'fake', version: '1', argvTemplate: [] },
+        source: { name: 'sample.docx', sha256: 'a'.repeat(64) },
+        assets,
+        summary: { sourceMedia: 2, engineMedia: 0, extracted: 2, referenced: 2, unreferenced: 0, totalRefs: 2 },
+      });
+    }
+  }
+  const chaptersDir = path.join(ctx.outDir, 'split', 'chapters');
+  await mkdir(chaptersDir, { recursive: true });
+  for (const [i, chapter] of chapters.entries()) {
+    await writeFile(
+      path.join(chaptersDir, chapter.name),
+      `---\ntitle: "${chapter.title}"\npages: 1-2\nsha256: x\n---\n${chapter.body}`,
+      'utf8',
+    );
+    await writeYamlFile(path.join(chaptersDir, chapter.name.replace(/\.md$/, '.yaml')), {
+      seq: i + 1,
+      file: chapter.name,
+      title: chapter.title,
+      source: { pages: [1, 2], sha256: 'x' },
+      'ai-status': 'split',
+    });
+  }
+  return { ctx, calls, chaptersDir };
+}
+
+test('S5 non-PDF: full mode records Office metadata in the sidecar, document.yaml, summary.md and the prompt', async () => {
+  const { ctx, calls, chaptersDir } = await makeS5Env();
+
+  await s5(ctx);
+
+  const sidecar = await readYamlFile(path.join(chaptersDir, '001-a.yaml'));
+  assert.equal(sidecar['ai-status'], 'summarized');
+  assert.equal(sidecar.reason, null);
+  assert.deepEqual(sidecar.source, {
+    pages: [1, 2],
+    sha256: 'x',
+    format: 'docx',
+    converter: { engine: 'fake', version: '1' },
+    assets: 2,
+  }, 'the Office metadata merges into the existing source block');
+
+  const document = await readYamlFile(path.join(ctx.outDir, 'document.yaml'));
+  assert.equal(document['source-format'], 'docx');
+  assert.deepEqual(document.converter, { engine: 'fake', version: '1' });
+  assert.deepEqual(document.assets, { count: 2 });
+  assert.equal(document['ai-status'], 'summarized');
+  assert.equal(document.reason, null);
+
+  const summary = await readFile(path.join(ctx.outDir, 'summary.md'), 'utf8');
+  assert.match(summary, /^# Document Summary/m);
+  assert.match(summary, /^## Overview$/m);
+  assert.match(summary, /^## Source Document$/m);
+  assert.match(summary, /^- Format: docx$/m);
+  assert.match(summary, /^- Converter: fake 1$/m);
+  assert.match(summary, /^- Assets: 2$/m);
+  assert.ok(summary.indexOf('## Source Document') < summary.indexOf('## Chapter Summaries'), 'the source block precedes the chapter table');
+
+  const docCall = calls.find((call) => call.userData.includes('Per-chapter summaries'));
+  assert.ok(docCall, 'the document summary was called');
+  assert.match(docCall.userData, /Source format: docx/);
+  assert.match(docCall.userData, /Converter engine: fake/);
+  assert.match(docCall.userData, /Converter version: 1/);
+  assert.match(docCall.userData, /Asset count: 2/);
+});
+
+test('S5 non-PDF: mechanical profile writes extractive summaries with zero provider calls', async () => {
+  const body = [
+    '# Glossary heading',
+    'First sentence. Second sentence is here! Third one? Fourth must be dropped.',
+    'Another paragraph follows.',
+  ].join('\n');
+  const { ctx, calls, chaptersDir } = await makeS5Env({
+    chapters: [{ name: '001-a.md', title: 'A', body }],
+    intelligence: 'mechanical',
+  });
+
+  await s5(ctx);
+
+  assert.equal(calls.length, 0, 'the mechanical profile makes no model call');
+  const sidecar = await readYamlFile(path.join(chaptersDir, '001-a.yaml'));
+  assert.equal(sidecar['ai-status'], 'mechanical');
+  assert.equal(sidecar.reason, MECHANICAL_REASON);
+  assert.deepEqual(sidecar.keywords, []);
+  assert.equal(sidecar.truncated, false);
+  assert.equal(sidecar.summary, 'First sentence. Second sentence is here! Third one?', 'first three non-heading sentences');
+  assert.equal(sidecar.summary.includes('Glossary heading'), false, 'headings are not extracted');
+  assert.equal(sidecar.source.format, 'docx');
+
+  const document = await readYamlFile(path.join(ctx.outDir, 'document.yaml'));
+  assert.equal(document['ai-status'], 'mechanical');
+  assert.equal(document.reason, MECHANICAL_REASON);
+  assert.equal(document['source-format'], 'docx');
+  assert.equal(document['chapter-count'], 1);
+
+  const summary = await readFile(path.join(ctx.outDir, 'summary.md'), 'utf8');
+  assert.match(summary, /^# Document Summary - doc$/m);
+  assert.match(summary, /^## Overview$/m);
+  assert.match(summary, /^## Source Document$/m);
+  assert.match(summary, /^## Chapter Summaries$/m);
+  assert.ok(summary.indexOf('## Overview') < summary.indexOf('## Source Document'), 'overview first');
+  assert.ok(summary.indexOf('## Source Document') < summary.indexOf('## Chapter Summaries'), 'source block before the table');
+  const overview = summary.match(/^## Overview\n(.+)$/m)?.[1] ?? '';
+  assert.match(overview, /First sentence\./, 'the overview extracts the joined chapter summaries');
+});
+
+test('S5 non-PDF: missing or malformed conversion metadata records nulls plus a note and never fails', async () => {
+  const { ctx, chaptersDir } = await makeS5Env({ meta: false, manifest: '::: not yaml :::\n' });
+
+  await s5(ctx);
+
+  const sidecar = await readYamlFile(path.join(chaptersDir, '001-a.yaml'));
+  assert.equal(sidecar['ai-status'], 'summarized');
+  assert.equal(sidecar.source.format, 'docx', 'the format comes from ctx.sourceFormat, not meta.yaml');
+  assert.equal(sidecar.source.converter, null);
+  assert.equal(sidecar.source.assets, null);
+  assert.equal(sidecar.reason, null);
+
+  const document = await readYamlFile(path.join(ctx.outDir, 'document.yaml'));
+  assert.equal(document['source-format'], 'docx');
+  assert.equal(document.converter, null);
+  assert.deepEqual(document.assets, { count: null });
+  assert.equal(document['ai-status'], 'summarized');
+  assert.ok(ctx.logs.some((line) => /conversion\/meta\.yaml: missing/.test(line)), 'the missing meta is noted');
+  assert.ok(ctx.logs.some((line) => /assets\/manifest\.yaml: unreadable or invalid yaml/.test(line)), 'the malformed manifest is noted');
+  const summary = await readFile(path.join(ctx.outDir, 'summary.md'), 'utf8');
+  assert.match(summary, /^- Converter: unknown$/m);
+  assert.match(summary, /^- Assets: unknown$/m);
+});
+
+test('S5: the upgrade is one-way - full overwrites mechanical, mechanical never overwrites summarized', async () => {
+  const { ctx, calls, chaptersDir } = await makeS5Env({ intelligence: 'mechanical' });
+  const sidecarPath = path.join(chaptersDir, '001-a.yaml');
+
+  await s5(ctx);
+  assert.equal(calls.length, 0);
+  assert.equal((await readYamlFile(sidecarPath))['ai-status'], 'mechanical');
+
+  ctx.config.run.intelligence = 'full';
+  await s5(ctx);
+  assert.equal(calls.length, 2, 'one chapter call + one document call');
+  const upgraded = await readYamlFile(sidecarPath);
+  assert.equal(upgraded['ai-status'], 'summarized');
+  assert.equal(upgraded.reason, null);
+  assert.equal(upgraded.summary, 'A quiet English summary.');
+
+  ctx.config.run.intelligence = 'mechanical';
+  await s5(ctx);
+  assert.equal(calls.length, 2, 'the summarized chapter is never overwritten');
+  assert.equal((await readYamlFile(sidecarPath))['ai-status'], 'summarized');
+});
+
+test('S5 PDF: the mechanical profile falls back extractively without reading the PDF or recording null metadata', async () => {
+  const { ctx, calls, chaptersDir } = await makeS5Env({
+    format: null,
+    input: '/nonexistent/input.pdf',
+    intelligence: 'mechanical',
+  });
+
+  await s5(ctx);
+
+  assert.equal(calls.length, 0);
+  const sidecar = await readYamlFile(path.join(chaptersDir, '001-a.yaml'));
+  assert.equal(sidecar['ai-status'], 'mechanical');
+  assert.equal(sidecar.reason, MECHANICAL_REASON);
+  assert.deepEqual(sidecar.source, { pages: [1, 2], sha256: 'x' }, 'a PDF sidecar gains no null-note metadata');
+  const document = await readYamlFile(path.join(ctx.outDir, 'document.yaml'));
+  assert.equal('source-format' in document, false);
+  assert.equal('converter' in document, false);
+  assert.equal('assets' in document, false);
+  assert.equal(document['ai-status'], 'mechanical');
+  assert.equal(document.reason, MECHANICAL_REASON);
+});
+
+test('S5: the intelligence profile contract is closed', async () => {
+  assert.deepEqual(INTELLIGENCE_MODES, ['full', 'mechanical']);
+  assert.equal(MECHANICAL_REASON, 'intelligence-profile-mechanical');
+
+  const { ctx } = await makeS5Env({ intelligence: 'turbo' });
+  await assert.rejects(() => s5(ctx), /invalid run\.intelligence: turbo/);
+});
+
+test('S5: extractive bounds - sentence cap, char cap and total cap', () => {
+  assert.equal(extractiveSummary('One. Two. Three. Four.'), 'One. Two. Three.');
+  const long = extractiveSummary(`${'x'.repeat(400)}. Tail.`, { maxSentences: 1, maxSentenceChars: 300, maxTotalChars: 1200 });
+  assert.equal(long.length, 300);
+  assert.ok(long.endsWith('…'));
+  const capped = extractiveSummary(`${'a'.repeat(600)}. ${'b'.repeat(600)}.`, { maxSentences: 3, maxSentenceChars: 300, maxTotalChars: 400 });
+  assert.ok(capped.length <= 400, `total cap honored, got ${capped.length}`);
+});
+
+test('S5 non-PDF: loadPdf throws on the non-PDF input (no module mock)', async () => {
+  const ctx = await makeCtx({ input: 'source.md' });
+  const inputPath = path.join(ctx.outDir, 'source.md');
+  await writeFile(inputPath, '# markdown, not a pdf\n\nbody\n', 'utf8');
+  ctx.input = inputPath;
+  const { loadPdf } = await import('../src/core/pdfio.mjs');
+  await assert.rejects(() => loadPdf(ctx.input), 'a converted source is never a PDF');
 });

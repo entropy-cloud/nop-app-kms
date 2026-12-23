@@ -14,6 +14,7 @@ import { listChapters, readChapterBody, writeSidecar } from '../chapterio.mjs';
 import { loadPrompt, renderSegments } from '../prompts.mjs';
 import { loadPdf, pageText } from '../pdfio.mjs';
 import { isNonPdfFormat } from '../source-adapter.mjs';
+import { CONVERSION_WORKDIR_LAYOUT } from '../conversion-workdir.mjs';
 import { writeYamlFile } from '../../config.mjs';
 
 const require = createRequire(import.meta.url);
@@ -28,6 +29,167 @@ function looksLikeTemplateEcho(parsed) {
 }
 
 const CJK_RE = /[\u4e00-\u9fff\u3400-\u4dbf]/;
+
+/** Intelligence profiles S5 honors (`run.intelligence`). */
+export const INTELLIGENCE_MODES = Object.freeze(['full', 'mechanical']);
+
+/** Reason recorded on a summary produced by the mechanical profile. */
+export const MECHANICAL_REASON = 'intelligence-profile-mechanical';
+
+/** Bounds of one extractive chapter summary: 3 sentences, at most 300 chars each and 1200 in total. */
+export const MECHANICAL_LIMITS = Object.freeze({ maxSentences: 3, maxSentenceChars: 300, maxTotalChars: 1200 });
+
+/** Bounds of the mechanical document overview (it reads the joined chapter summaries). */
+export const OVERVIEW_LIMITS = Object.freeze({ maxSentences: 5, maxSentenceChars: 300, maxTotalChars: 1500 });
+
+/** The resolved profile; an unknown value is a config error, never a silent fallback. */
+export function intelligenceProfile(config) {
+  const value = config?.run?.intelligence ?? 'full';
+  if (!INTELLIGENCE_MODES.includes(value)) {
+    throw new Error(`invalid run.intelligence: ${String(value)} (expected ${INTELLIGENCE_MODES.join(' | ')})`);
+  }
+  return value;
+}
+
+function splitSentences(text) {
+  return String(text).split(/(?<=[.!?。！？])\s+/).filter(Boolean);
+}
+
+function collectSentences(text, { maxSentences, maxSentenceChars, maxTotalChars }) {
+  const picked = [];
+  let total = 0;
+  for (const raw of splitSentences(text)) {
+    const sentence = raw.trim();
+    if (!sentence) continue;
+    const bounded = sentence.length > maxSentenceChars
+      ? `${sentence.slice(0, maxSentenceChars - 1).trimEnd()}…`
+      : sentence;
+    const next = picked.length ? total + 1 + bounded.length : bounded.length;
+    if (next > maxTotalChars) break;
+    picked.push(bounded);
+    total = next;
+    if (picked.length >= maxSentences) break;
+  }
+  return picked.join(' ');
+}
+
+/**
+ * Extractive chapter summary for the mechanical profile: the first three
+ * non-heading sentences, each at most 300 chars and 1200 chars in total.
+ */
+export function extractiveSummary(body, limits = MECHANICAL_LIMITS) {
+  const text = String(body ?? '')
+    .replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n/, '')
+    .replace(/<a id="[^"]*"><\/a>/g, ' ')
+    .split(/\r?\n/)
+    .filter((line) => !/^\s{0,3}#{1,6}\s/.test(line))
+    .join(' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  return collectSentences(text, limits);
+}
+
+/** Extractive document overview from the same joined chapter-summary block the full prompt reads. */
+export function extractiveOverview(chapterBlock, limits = OVERVIEW_LIMITS) {
+  return collectSentences(String(chapterBlock ?? '').replace(/\s+/g, ' ').trim(), limits);
+}
+
+/**
+ * Read converter provenance and asset count from the canonical workdir.
+ * Only called for a converted source; a missing or malformed file records
+ * nulls plus a note and never makes S5 fail.
+ */
+async function readSourceMetadata(ctx) {
+  const notes = [];
+  const readMapping = async (relative) => {
+    try {
+      const parsed = yaml.load(await readFile(path.join(ctx.outDir, relative), 'utf8'));
+      if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) {
+        notes.push(`${relative}: not a yaml mapping`);
+        return null;
+      }
+      return parsed;
+    } catch (error) {
+      notes.push(`${relative}: ${error?.code === 'ENOENT' ? 'missing' : 'unreadable or invalid yaml'}`);
+      return null;
+    }
+  };
+  const meta = await readMapping(CONVERSION_WORKDIR_LAYOUT.meta);
+  let converter = null;
+  if (meta && typeof meta.converter?.engine === 'string' && typeof meta.converter?.version === 'string') {
+    converter = { engine: meta.converter.engine, version: meta.converter.version };
+  } else if (meta) {
+    notes.push(`${CONVERSION_WORKDIR_LAYOUT.meta}: converter is missing or malformed`);
+  }
+  const manifest = await readMapping(CONVERSION_WORKDIR_LAYOUT.manifest);
+  let assets = null;
+  if (manifest && Array.isArray(manifest.assets)) {
+    assets = manifest.assets.length;
+  } else if (manifest) {
+    notes.push(`${CONVERSION_WORKDIR_LAYOUT.manifest}: assets is missing or malformed`);
+  }
+  return { format: ctx.sourceFormat, converter, assets, notes };
+}
+
+/** The sidecar fields of this profile: Office metadata (converted sources) and the reason. */
+function sidecarProfileFields(ch, metadata, profile) {
+  const fields = {};
+  if (metadata) {
+    fields.source = {
+      ...(ch.sidecar.source ?? {}),
+      format: metadata.format,
+      converter: metadata.converter,
+      assets: metadata.assets,
+    };
+  }
+  if (metadata || profile === 'mechanical') {
+    fields.reason = profile === 'mechanical' ? MECHANICAL_REASON : null;
+  }
+  return fields;
+}
+
+/** The document.yaml fields of this profile; a PDF run records no null-note metadata. */
+function documentProfileFields(metadata, profile) {
+  const fields = {};
+  if (metadata) {
+    fields['source-format'] = metadata.format;
+    fields.converter = metadata.converter;
+    fields.assets = { count: metadata.assets };
+  }
+  if (metadata || profile === 'mechanical') {
+    fields['ai-status'] = profile === 'mechanical' ? 'mechanical' : 'summarized';
+    fields.reason = profile === 'mechanical' ? MECHANICAL_REASON : null;
+  }
+  return fields;
+}
+
+/** The human-readable source metadata block of summary.md. */
+function sourceDocumentLines(metadata) {
+  if (!metadata) return [];
+  return [
+    `- Format: ${metadata.format}`,
+    `- Converter: ${metadata.converter ? `${metadata.converter.engine} ${metadata.converter.version}` : 'unknown'}`,
+    `- Assets: ${metadata.assets === null ? 'unknown' : metadata.assets}`,
+  ];
+}
+
+/** The Office variables of the document-summary prompt (the template must carry them). */
+function promptSourceVariables(ctx, metadata) {
+  if (!metadata) {
+    return {
+      source_format: ctx.sourceFormat ?? 'pdf',
+      converter_engine: 'n/a',
+      converter_version: 'n/a',
+      asset_count: 'n/a',
+    };
+  }
+  return {
+    source_format: metadata.format,
+    converter_engine: metadata.converter?.engine ?? 'null',
+    converter_version: metadata.converter?.version ?? 'null',
+    asset_count: metadata.assets === null ? 'null' : metadata.assets,
+  };
+}
 
 // Glossary/definitions-style outlines bookmark every term, so S3 yields hundreds of
 // one-term chapters. Summarizing those with an LLM is cost without insight: the body
@@ -109,16 +271,50 @@ export async function run(ctx) {
   const sumCfg = ctx.config.pipeline?.summaries || {};
   const maxChars = Number(sumCfg['chapter-max-chars'] || 12000);
   const trivialChars = Number(sumCfg['trivial-max-chars'] ?? 400);
+  const profile = intelligenceProfile(ctx.config);
+  const mechanicalProfile = profile === 'mechanical';
+  // A converted source carries the Office metadata; a PDF run records no null-note metadata.
+  const metadata = isNonPdfFormat(ctx.sourceFormat) ? await readSourceMetadata(ctx) : null;
+  for (const note of metadata?.notes ?? []) ctx.log(`s5: ${note} — recording null source metadata`);
 
-  const prompt = await loadPrompt(ctx.promptsDir, 's5-chapter-summary');
+  let prompt = null;
   const nonEnglish = [];
 
   for (const ch of chapters) {
-    if ((ch.sidecar['ai-status'] === 'summarized' || ch.sidecar['ai-status'] === 'mechanical') && ch.sidecar.summary) {
+    const status = ch.sidecar['ai-status'];
+    // One-way upgrade: full mode redoes a mechanical summary, mechanical mode never
+    // overwrites a summarized one.
+    const settled = ch.sidecar.summary && (status === 'summarized' || (mechanicalProfile && status === 'mechanical'));
+    if (settled) {
+      // A resumed run still fills in metadata a crashed run left off the sidecar,
+      // without touching the summary or its status.
+      if (metadata && ch.sidecar.source?.format === undefined) {
+        await writeSidecar(ch, {
+          source: {
+            ...(ch.sidecar.source ?? {}),
+            format: metadata.format,
+            converter: metadata.converter,
+            assets: metadata.assets,
+          },
+        });
+      }
       ctx.log(`chapter ${ch.sidecar.seq ?? ch.file}: already summarized (${ch.sidecar['ai-status']}) — skip`);
       continue;
     }
     let body = await readChapterBody(ch.mdPath);
+    if (mechanicalProfile) {
+      const summary = extractiveSummary(body) || String(ch.sidecar.title || ch.file);
+      await writeSidecar(ch, {
+        title: ch.sidecar.title || ch.file,
+        summary,
+        keywords: [],
+        truncated: false,
+        'ai-status': 'mechanical',
+        ...sidecarProfileFields(ch, metadata, profile),
+      });
+      ctx.log(`chapter ${ch.sidecar.seq ?? ch.file}: mechanical summary (run.intelligence: mechanical) [${chapters.indexOf(ch) + 1}/${chapters.length}]`);
+      continue;
+    }
     if (trivialChars > 0 && body.length <= trivialChars) {
       await writeSidecar(ch, {
         title: ch.sidecar.title || ch.file,
@@ -126,10 +322,12 @@ export async function run(ctx) {
         keywords: [],
         truncated: false,
         'ai-status': 'mechanical',
+        ...sidecarProfileFields(ch, metadata, profile),
       });
       ctx.log(`chapter ${ch.sidecar.seq ?? ch.file}: mechanical (trivial, ${body.length} chars) [${chapters.indexOf(ch) + 1}/${chapters.length}]`);
       continue;
     }
+    prompt ??= await loadPrompt(ctx.promptsDir, 's5-chapter-summary');
     let truncated = false;
     if (body.length > maxChars) {
       body = body.slice(0, maxChars);
@@ -171,6 +369,7 @@ export async function run(ctx) {
       keywords: Array.isArray(parsed.keywords) ? parsed.keywords.map(String) : [],
       truncated,
       'ai-status': 'summarized',
+      ...sidecarProfileFields(ch, metadata, profile),
     });
     ctx.log(`chapter ${ch.sidecar.seq ?? ch.file}: summarized${truncated ? ' (truncated)' : ''} [${chapters.indexOf(ch) + 1}/${chapters.length}]`);
   }
@@ -187,23 +386,6 @@ export async function run(ctx) {
     truncated: ch.sidecar.truncated === true,
   }));
 
-  // document summary: chapter summaries + first N pages, one call
-  const docPrompt = await loadPrompt(ctx.promptsDir, 's5-doc-summary');
-  const nFirst = Number(sumCfg['first-pages'] || 5);
-  let firstPages;
-  if (isNonPdfFormat(ctx.sourceFormat)) {
-    // No PDF exists for a converted source: the opening block is the markdown head,
-    // sectioned at headings (a heading-less document is one section).
-    const fullMd = await readFile(path.join(ctx.outDir, 'conversion', 'full.md'), 'utf8');
-    const block = markdownFirstSections(fullMd, { firstPages: nFirst });
-    firstPages = block ? [block] : [];
-  } else {
-    const { doc } = await loadPdf(ctx.input);
-    firstPages = [];
-    for (let p = 1; p <= Math.min(nFirst, doc.numPages); p++) {
-      firstPages.push(`--- page ${p} ---\n${await pageText(doc, p, { maxChars: 3000 })}`);
-    }
-  }
   // document summary: chapter summaries + first N pages, one call.
   // The chapter list must be bounded: a 486-chapter code table (formats-tc) fed in
   // full produced a ~75K-token prompt whose generation exceeded the 10-min request
@@ -224,44 +406,72 @@ export async function run(ctx) {
     chapterBlock = `${head.slice(0, Math.floor(docMaxChars * 0.7))}\n[… ${chapterLines.length} chapters total; middle entries omitted from the doc summary input …]\n${tail.slice(-Math.floor(docMaxChars * 0.3))}`;
     chaptersClipped = true;
   }
-  const docRendered = renderSegments(docPrompt, {
-    document_title: ctx.target,
-    chapter_summaries: chapterBlock,
-    first_pages: firstPages.join('\n\n'),
-  });
   if (chaptersClipped) {
     ctx.log(`s5 doc summary: chapter block clipped to ${chapterBlock.length} chars (${chapterIndex.length} chapters)`);
   }
-  // quality gate + retry: reject chatter ("We need answer...") and schema echoes the
-  // same way chapter summaries are guarded; the structure is part of the prompt contract.
   let docSummaryMd = '';
-  for (let attempt = 0; attempt < 3; attempt++) {
-    const docCompletion = await ctx.complete('summarizer', docRendered);
-    docSummaryMd = String(docCompletion.text).trim();
-    const ok = /# Document Summary/.test(docSummaryMd) && /## Overview/.test(docSummaryMd)
-      && !/^We need/.test(docSummaryMd) && !/<one paragraph/.test(docSummaryMd) && !/<5-10 bullet/.test(docSummaryMd);
-    if (ok) break;
-    ctx.log(`doc summary rejected (attempt ${attempt + 1}/3) — head: ${docSummaryMd.slice(0, 120).replace(/\n/g, ' ')}`);
-    docSummaryMd = '';
+  if (mechanicalProfile) {
+    // No model call: the overview is extracted from the same chapter-summary block
+    // the full prompt would read, so the two profiles stay comparable.
+    const overview = extractiveOverview(chapterBlock);
+    docSummaryMd = `# Document Summary - ${ctx.target}\n\n## Overview\n${overview || '(no chapter summaries)'}`;
+  } else {
+    // document summary: chapter summaries + first N pages, one call
+    const docPrompt = await loadPrompt(ctx.promptsDir, 's5-doc-summary');
+    const nFirst = Number(sumCfg['first-pages'] || 5);
+    let firstPages;
+    if (isNonPdfFormat(ctx.sourceFormat)) {
+      // No PDF exists for a converted source: the opening block is the markdown head,
+      // sectioned at headings (a heading-less document is one section).
+      const fullMd = await readFile(path.join(ctx.outDir, CONVERSION_WORKDIR_LAYOUT.fullMd), 'utf8');
+      const block = markdownFirstSections(fullMd, { firstPages: nFirst });
+      firstPages = block ? [block] : [];
+    } else {
+      const { doc } = await loadPdf(ctx.input);
+      firstPages = [];
+      for (let p = 1; p <= Math.min(nFirst, doc.numPages); p++) {
+        firstPages.push(`--- page ${p} ---\n${await pageText(doc, p, { maxChars: 3000 })}`);
+      }
+    }
+    const docRendered = renderSegments(docPrompt, {
+      document_title: ctx.target,
+      chapter_summaries: chapterBlock,
+      first_pages: firstPages.join('\n\n'),
+      ...promptSourceVariables(ctx, metadata),
+    });
+    // quality gate + retry: reject chatter ("We need answer...") and schema echoes the
+    // same way chapter summaries are guarded; the structure is part of the prompt contract.
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const docCompletion = await ctx.complete('summarizer', docRendered);
+      docSummaryMd = String(docCompletion.text).trim();
+      const ok = /# Document Summary/.test(docSummaryMd) && /## Overview/.test(docSummaryMd)
+        && !/^We need/.test(docSummaryMd) && !/<one paragraph/.test(docSummaryMd) && !/<5-10 bullet/.test(docSummaryMd);
+      if (ok) break;
+      ctx.log(`doc summary rejected (attempt ${attempt + 1}/3) — head: ${docSummaryMd.slice(0, 120).replace(/\n/g, ' ')}`);
+      docSummaryMd = '';
+    }
+    if (!docSummaryMd) throw new Error('document summary failed quality gate after retry');
+    if (CJK_RE.test(docSummaryMd)) nonEnglish.push('summary.md');
   }
-  if (!docSummaryMd) throw new Error('document summary failed quality gate after retry');
-  if (CJK_RE.test(docSummaryMd)) nonEnglish.push('summary.md');
 
-  const summaryMd = [
-    docSummaryMd,
-    '',
+  const sourceLines = sourceDocumentLines(metadata);
+  const summaryParts = [docSummaryMd.trim(), ''];
+  if (sourceLines.length) summaryParts.push('## Source Document', '', ...sourceLines, '');
+  summaryParts.push(
     '## Chapter Summaries',
     '',
     '| # | Chapter | Summary |',
     '| --- | --- | --- |',
     ...chapterIndex.map((c) => `| ${c.seq ?? ''} | ${c.title.replace(/\|/g, '\\|')} | ${String(c.summary || '').replace(/\|/g, '\\|').replace(/\n/g, ' ')} |`),
     '',
-  ].join('\n');
+  );
+  const summaryMd = summaryParts.join('\n');
   await writeFile(path.join(ctx.outDir, 'summary.md'), summaryMd, 'utf8');
 
   const document = {
     doc: ctx.target,
     source: ctx.input,
+    ...documentProfileFields(metadata, profile),
     'summary-md': docSummaryMd,
     'chapter-count': chapterIndex.length,
     'chapter-index': chapterIndex,
@@ -275,6 +485,6 @@ export async function run(ctx) {
       detail: nonEnglish,
     });
   }
-  ctx.log(`s5 done: ${chapterIndex.length} chapter summaries + document summary${nonEnglish.length ? ` (NON-ENGLISH: ${nonEnglish.join(', ')})` : ''}`);
+  ctx.log(`s5 done (${profile}): ${chapterIndex.length} chapter summaries + document summary${nonEnglish.length ? ` (NON-ENGLISH: ${nonEnglish.join(', ')})` : ''}`);
   return {};
 }

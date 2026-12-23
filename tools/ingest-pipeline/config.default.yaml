@@ -6,6 +6,9 @@ run:
   language: en                  # all AI products and logs are English
   until: S6                     # default stop after the acceptance gate (S7 stays off)
   stage_retry: 1                # retries per stage on provider failure
+  intelligence: full            # full | mechanical: mechanical makes S5 write extractive
+                                # chapter/document summaries and zero model calls
+                                # (deterministic, offline); full is the AI summarizer
 
 models:                         # role -> concrete model; roles are the stable abstraction
   classifier:                   # bounded-choice decisions (S1 class, S6 verdict)
