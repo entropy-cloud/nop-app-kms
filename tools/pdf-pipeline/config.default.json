@@ -61,6 +61,10 @@
       "routeTimeoutMs": 20000
     }
   },
+  "dependencies": {
+    "probe": false,
+    "timeoutMs": 10000
+  },
   "workers": {
     "concurrency": 1,
     "idlePollMs": 1000,

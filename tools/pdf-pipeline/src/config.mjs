@@ -66,6 +66,8 @@ const ENV_OVERRIDES = Object.freeze([
   ['PDF_PIPELINE_LOG_DIR', ['log', 'dir'], 'string'],
   ['PDF_PIPELINE_AUTH_REQUIRED', ['auth', 'required'], 'boolean'],
   ['PDF_PIPELINE_ANALYZED_ROOT', ['publish', 'analyzedRoot'], 'string'],
+  ['PDF_PIPELINE_DEPENDENCIES_PROBE', ['dependencies', 'probe'], 'boolean'],
+  ['PDF_PIPELINE_DEPENDENCIES_TIMEOUT_MS', ['dependencies', 'timeoutMs'], 'number'],
 ]);
 
 // [CLI flag without dashes, dotted config path, value kind]
@@ -411,6 +413,22 @@ export function validatePublishConfig(publish) {
   requirePositiveInteger(index.routeTimeoutMs, 'publish.index.routeTimeoutMs');
 }
 
+// The startup dependency probe: on/off plus its one deadline. The probe is
+// advisory (it never changes readiness), so a bad value is still a config error
+// rather than a silently ignored one.
+export function validateDependenciesConfig(dependencies) {
+  if (!isPlainObject(dependencies)) {
+    throw new ConfigError('dependencies', 'dependencies must be an object');
+  }
+  if (typeof dependencies.probe !== 'boolean') {
+    throw new ConfigError(
+      'dependencies.probe',
+      `dependencies.probe must be a boolean, got ${JSON.stringify(dependencies.probe)}`,
+    );
+  }
+  requirePositiveInteger(dependencies.timeoutMs, 'dependencies.timeoutMs');
+}
+
 export function validateConfig(config) {
   if (!isPlainObject(config)) throw new ConfigError('', 'config must be a JSON object');
 
@@ -512,4 +530,5 @@ export function validateConfig(config) {
   validateEventsConfig(config.events);
   validateCallbacksConfig(config.callbacks);
   validatePublishConfig(config.publish);
+  validateDependenciesConfig(config.dependencies);
 }

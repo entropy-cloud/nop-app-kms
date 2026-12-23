@@ -26,6 +26,8 @@ agent / CLI / curl ──HTTP──► pdf-pipeline service (:8130)
 | Requirement | Check |
 | --- | --- |
 | Node.js >= 25 | `node --version` |
+| JDK 22+ for nop-cli | `java -version` (or `$JAVA_HOME/bin/java -version`) |
+| The nop-cli jar and launcher | `~/.nop/cli/bin/nop-cli --version` (installed by `tools/pdf-pipeline/deploy/install-nop-cli.mjs`) |
 | The ingest CLI | `tools/ingest-pipeline/cli.mjs` exists |
 | MinerU venv | `tools/ingest-pipeline/vendor/mineru-venv/bin/mineru` exists (and `MINERU_HOME` is set, see `docs/context/public-tool-locations.md`) |
 | Model endpoints | the local model services are running (`docs/guides/local-model-deployment.md`) |
@@ -121,6 +123,60 @@ The renderer substitutes this checkout's repository root, the node binary, the e
 
 Pass `--env-file` only when the file exists: Node itself claims that flag name and exits before the renderer when the named file is missing.
 
+## Toolchain: JDK, nop-cli and pins
+
+### JDK
+
+`nop-cli` needs Java 22 or newer; the dependency probe verifies the parsed version against `pins.json`.
+
+```bash
+# macOS
+brew install openjdk
+export JAVA_HOME="$(brew --prefix openjdk)"
+# Linux (Debian/Ubuntu example)
+sudo apt-get install openjdk-25-jdk
+```
+
+An offline machine installs from a local JDK archive instead; record the archive's `shasum -a 256` in this runbook's deployment notes before unpacking it, and point `JAVA_HOME` at the unpacked directory. Put `JAVA_HOME` in the env file (`deploy/env.example`), not in a shell profile: the service reads it from there.
+
+### nop-cli install
+
+The jar is a local file; the installer never downloads one.
+
+```bash
+node tools/pdf-pipeline/deploy/install-nop-cli.mjs --jar /path/to/nop-cli.jar
+node tools/pdf-pipeline/deploy/install-nop-cli.mjs --verify
+```
+
+The installer checks the jar's sha256 and its manifest `Implementation-Version` (normalized to `major.minor`) against `tools/pdf-pipeline/deploy/pins.json`, refuses an existing install without `--force`, and writes `<target>/nop-cli.jar` plus the launcher `<target>/bin/nop-cli` (`--target` defaults to `~/.nop/cli`). The launcher exports `NOP_CLI_JAR` and `NOP_CLI_OPTS`; it never sets `-Xmx` because the ingest engine derives the heap cap from `engines.office.jvm-max-heap-mb` and appends it. `--verify` also checks the installed launcher against the template and the ingest lockfile against its pinned hash (`--lock`, default `tools/ingest-pipeline/pnpm-lock.yaml`).
+
+### Pin refresh
+
+`pins.json` is a reviewed file: change a value only after recomputing it and reading the diff. `--print-pins` prints the recomputed values, and the same hashes can be checked by hand:
+
+```bash
+node tools/pdf-pipeline/deploy/install-nop-cli.mjs --jar /path/to/nop-cli.jar --print-pins
+shasum -a 256 /path/to/nop-cli.jar tools/ingest-pipeline/pnpm-lock.yaml tools/pdf-pipeline/deploy/nop-cli-launcher.tpl
+```
+
+The launcher pin is the hash of the template, not of the installed file, so a fresh machine can verify the pin before its first install. `node` and `java` are minimum ranges, not exact versions.
+
+## Offline install
+
+On a connected machine, seed a pnpm store (pnpm is required: Node 25 does not ship corepack, so install it once with `npm i -g pnpm`):
+
+```bash
+pnpm -C tools/ingest-pipeline fetch --store-dir /media/usb/pnpm-store
+```
+
+Copy the store and the nop-cli jar to the offline machine, then:
+
+```bash
+tools/pdf-pipeline/deploy/offline-install.sh --jar /media/usb/nop-cli.jar --store /media/usb/pnpm-store
+```
+
+The script fails fast when the store is missing or empty, runs `pnpm -C tools/ingest-pipeline install --offline --frozen-lockfile --store-dir <store>` (the only `pnpm-lock.yaml` is there), installs the pinned jar with `install-nop-cli.mjs`, verifies it and runs the dependency probe. `--dry-run` prints the exact commands. MinerU is provisioned per machine by its own guide (`docs/guides/local-model-deployment.md`, paths in `docs/context/public-tool-locations.md`).
+
 ## Start, stop and status
 
 ### launchd (macOS user service)
@@ -196,6 +252,21 @@ unzip -l /tmp/result.zip
 ```
 
 A succeeded job writes a workdir ZIP with a manifest; `unzip -t` must report no errors. `--until S0` is the cheapest real end-to-end check; stages S1 and later need MinerU and the model endpoints.
+
+## Dependency probe
+
+`/health` and `/v1/capabilities` carry a path-free `dependencies` summary: `status` (`ok` or `degraded`), `counts` over the closed vocabulary `ok`, `missing`, `version-mismatch`, `checksum-mismatch`, and per-dependency items (capabilities adds a `probe` flag). It checks Node, Java, nop-cli (launcher version and jar hash), MinerU and the ingest package's JS dependencies. It never carries command output, a path or a secret, and it never changes readiness or the HTTP status.
+
+The probe is off in the shipped service defaults and enabled in `deploy/env.example`; set `PDF_PIPELINE_DEPENDENCIES_PROBE=true` to turn it on. `PDF_PIPELINE_DEPENDENCIES_TIMEOUT_MS` bounds one probe (default 10000; the child gets SIGKILL on expiry). The service spawns `node <ingestCli> --doctor --json` once at startup, so the summary can be stale until the service restarts. The probe reads the same reviewed `tools/pdf-pipeline/deploy/pins.json` as the installer.
+
+The same probe runs by hand:
+
+```bash
+node tools/ingest-pipeline/cli.mjs --doctor
+node tools/ingest-pipeline/cli.mjs --doctor --json
+```
+
+It exits non-zero only when a required dependency is not ok. `DOC_PIPELINE_FORMATS` decides whether MinerU is required (`pdf` in the list); the service writes it from its own format registry, so do not maintain it by hand. The MinerU version is informational: it is reported, not pinned in `pins.json`.
 
 ## Token rotation
 
@@ -329,6 +400,9 @@ Set `workers.concurrency` to what MinerU and the model endpoints can actually se
 | Job `failed` `pipeline-halt` (exit 2) | the pipeline needs agent arbitration | read `error.details.workitems`, resolve them in the workdir, then retry the job |
 | Job stuck `running` after a crash | the worker died with the process | restart the service: startup recovery marks it `failed` / `worker-lost`, then retry it |
 | S1+ fails while S0 works | MinerU or a model endpoint is down | `llmctl status`, check `MINERU_HOME`, see `docs/context/public-tool-locations.md` |
+| `/health` `dependencies.status: degraded` | a required tool is missing or mismatched | `node tools/ingest-pipeline/cli.mjs --doctor`; fix the named dependency (`PATH`, `JAVA_HOME`, `NOP_CLI`, `NOP_CLI_JAR` in the env file) and restart |
+| probe times out | the ingest CLI or one of its tools hangs | fix the hanging tool or raise `PDF_PIPELINE_DEPENDENCIES_TIMEOUT_MS`; serving is not blocked |
+| `nop-cli checksum-mismatch` | the jar differs from the pin | reinstall the pinned jar with `install-nop-cli.mjs` |
 
 ## Security
 

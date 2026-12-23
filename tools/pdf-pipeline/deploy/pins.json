@@ -1,0 +1,10 @@
+{
+  "node": ">=25",
+  "java": ">=22",
+  "nopCli": {
+    "version": "2.0",
+    "jarSha256": "55b6ce21244c27e2a6a7201bec224782dc718082564cb68bd458d60cd51e39fe"
+  },
+  "launcherSha256": "07a66796288f5426c5f9f48b86448077c3d19f8623e4fafd519fa894d34774f6",
+  "ingestLockSha256": "c13e38a2fbc61ff535b725a66497934bf7922720905633ec95d4e21e1c6a3c56"
+}

@@ -8,11 +8,12 @@
 // State machine: <output>/<pdf-stem>/state.yaml is the sole authority. Exit codes:
 //   0 complete (or --until stage reached)   2 halt (agent arbitration required)   3 failed
 
-import { mkdir } from 'node:fs/promises';
+import { mkdir, readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawn } from 'node:child_process';
 import { loadConfig, PACKAGE_ROOT } from './src/config.mjs';
+import { defaultPinsPath, probeDependencies } from './src/core/doctor.mjs';
 import { makeProviders, ProviderError } from './src/core/providers.mjs';
 import { PrefixCacheGuard, lintPromptLibrary, loadPrompt, renderSegments } from './src/core/prompts.mjs';
 import { writeWorkitem, writeDecision } from './src/core/artifacts.mjs';
@@ -43,6 +44,8 @@ function parseArgs(argv) {
     if (a === '--help') args.help = true;
     else if (a === '--resume') args.resume = true;
     else if (a === '--strict-prefix') args.strictPrefix = true;
+    else if (a === '--doctor') args.doctor = true;
+    else if (a === '--json') args.json = true;
     else if (a.startsWith('--')) args[a.slice(2)] = argv[++i] ?? true;
   }
   return args;
@@ -65,6 +68,9 @@ Options:
   --strict-prefix        fail on any prefix-cache violation (overrides config)
   --orchestrator <impl>  langgraph | sequential (overrides config)
   --target <t>           record this target id in state/records (default: source stem)
+  --doctor               probe the runtime dependencies (node, java, nop-cli,
+                         mineru, JS packages) and exit; --json prints the record
+  --json                 with --doctor: print the machine-readable probe record
   --help                 this text
 
 Non-PDF sources run through S6 acceptance (S1 classifies markdown samples, S2 is
@@ -74,9 +80,40 @@ S7 extraction stays pending.
 Exit codes: 0 complete / until reached · 2 halt (agent arbitration) · 3 stage or source failed`);
 }
 
+// The dependency probe: reads the reviewed pins, prints the pinned record and
+// exits non-zero only when a required dependency is not ok. It never loads the
+// model config or touches a workdir.
+async function runDoctor(args) {
+  const pinsPath = defaultPinsPath();
+  let pins;
+  try {
+    pins = JSON.parse(await readFile(pinsPath, 'utf8'));
+  } catch (error) {
+    process.stderr.write(`[FATAL ${TOOL}] cannot read dependency pins: ${error.message}\n`);
+    process.exitCode = 2;
+    return;
+  }
+  const record = await probeDependencies({ pins, env: process.env });
+  if (args.json) {
+    process.stdout.write(`${JSON.stringify(record, null, 2)}\n`);
+  } else {
+    process.stdout.write(`dependency probe: ${record.status} (nop-cli pin ${record.pinsNopCliVersion})\n`);
+    for (const dep of record.dependencies) {
+      const flags = [dep.required ? 'required' : 'optional'];
+      if (dep.timedOut) flags.push('timed out');
+      process.stdout.write(
+        `  ${dep.name.padEnd(20)} ${String(dep.status).padEnd(18)} ${dep.version ?? '-'}  ${flags.join(', ')}\n`,
+      );
+    }
+  }
+  const failed = record.dependencies.filter((dep) => dep.required && dep.status !== 'ok');
+  process.exitCode = failed.length === 0 ? 0 : 1;
+}
+
 async function main() {
   const args = parseArgs(process.argv.slice(2));
   if (args.help) return usage();
+  if (args.doctor) return runDoctor(args);
   if (!args.input || !args.output) {
     return die('--input <source> and --output <dir> are required (see --help)');
   }

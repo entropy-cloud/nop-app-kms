@@ -452,12 +452,15 @@ The code set is closed and each code has exactly one HTTP status:
   "formats": [ { "format": "pdf", "extensions": ["pdf"], "contentTypes": ["application/pdf"], "maxUploadBytes": 268435456 }, "…" ],
   "jobStates": ["queued", "running", "succeeded", "failed", "cancelled", "expired"],
   "pipeline": { "stages": ["S0-structure-source", "…"], "options": { "until": ["S0", "…", "S6"] } },
+  "dependencies": { "probe": true, "status": "ok", "counts": { "ok": 12, "missing": 0, "version-mismatch": 0, "checksum-mismatch": 0 } },
   "endpoints": [ { "method": "POST", "path": "/v1/jobs", "scope": "jobs:write", "summary": "Upload a document and create a job" } ],
   "links": { "openapi": "/openapi.json", "health": "/health" }
 }
 ```
 
 `GET /openapi.json` is OpenAPI 3.1 generated from the same route registry: every route appears exactly once, request schemas name their content types, and error responses reference the closed code set. A test asserts registry ⇔ capabilities ⇔ OpenAPI.
+
+`dependencies` is the startup probe summary (see §Health): `probe` says whether the probe is enabled, `status` is `ok` or `degraded`, and `counts` carries the closed probe vocabulary. It never exposes command output, a path or a secret.
 
 `GET /health` reports the health object inside the standard success envelope:
 
@@ -472,6 +475,7 @@ The code set is closed and each code has exactly one HTTP status:
     "storage": { "dataRoot": "…", "freeBytes": 123, "minFreeBytes": 456, "ok": true },
     "pipeline": { "ingestCli": "…", "available": true },
     "auth": { "required": true },
+    "dependencies": { "status": "ok", "counts": { "ok": 12, "missing": 0, "version-mismatch": 0, "checksum-mismatch": 0 }, "items": [ { "name": "java", "required": true, "status": "ok" } ] },
     "reasons": []
   },
   "requestId": "req_..."
@@ -495,6 +499,7 @@ Readiness is `ok`: the data root is writable, the ingest CLI exists, and free sp
         "storage": { "dataRoot": "…", "freeBytes": 123, "minFreeBytes": 456, "ok": true },
         "pipeline": { "ingestCli": "…", "available": false },
         "auth": { "required": true },
+        "dependencies": { "status": "ok", "counts": { "ok": 12, "missing": 0, "version-mismatch": 0, "checksum-mismatch": 0 }, "items": [ { "name": "java", "required": true, "status": "ok" } ] },
         "reasons": ["pipeline-unavailable"]
       }
     }
@@ -504,6 +509,8 @@ Readiness is `ok`: the data root is writable, the ingest CLI exists, and free sp
 ```
 
 `details.reasons` is a fixed-order subset of `data-root-unwritable`, `disk-below-floor` and `pipeline-unavailable`.
+
+The `dependencies` summary is the startup dependency probe projected path-free: `{status, counts, items}`, where `status` is `ok` or `degraded`, `counts` carries the closed probe vocabulary (`ok`, `missing`, `version-mismatch`, `checksum-mismatch`) and each item is `{name, required, status}`. It never carries command output, a path or a secret, and it never changes readiness or the HTTP status: a degraded probe stays visible while the service answers 200 as long as the data root, the disk and the ingest CLI are ready. The probe is enabled by `dependencies.probe` and runs once at startup, so its answer can be stale until the service restarts (the checks above are per-request by contrast).
 
 `queue.paused` and `workers` reflect the live runner. `jobs.corrupt`, `jobs.orphan` and `jobs.missingInput` are informational counts: they never add a readiness reason. A job whose input file is missing stays visible and counted; when it is claimed the worker's first check fails it with `invalid-input` (`details.path` is the absolute input path), so it leaves the queue with an audit trail instead of staying queued forever.
 
@@ -567,8 +574,12 @@ Environment variables (all optional except as noted):
 | `PDF_PIPELINE_LOG_DIR` | optional rotating log directory |
 | `PDF_PIPELINE_AUTH_REQUIRED` | `auth.required` as a strict `true`/`false` env value (an empty value is ignored; anything else is `invalid-config` at `auth.required`) |
 | `PDF_PIPELINE_CONFIG` | config-file path used when `--config` is absent (an explicit `--config` wins); a deployment unit passes no flags, so this is its config channel |
+| `PDF_PIPELINE_DEPENDENCIES_PROBE` | run the startup dependency probe as a strict `true`/`false` env value (the shipped default is `false`; `deploy/env.example` enables it) |
+| `PDF_PIPELINE_DEPENDENCIES_TIMEOUT_MS` | probe deadline in milliseconds (default `10000`; the child receives SIGKILL on expiry) |
 
 `callbacks` holds the webhook settings: `enabled` (default false), `secretEnv` (the closed name `PDF_PIPELINE_CALLBACK_SECRET`), `allowedHosts` (SSRF allow-list entries `host[:port]` or `[ipv6][:port]`), `maxDeliveries` (1..10), `baseDelayMs`, `maxDelayMs` (at least `baseDelayMs`), `timeoutMs`, and `pollMs` (the dispatcher's idle scan interval). `events` holds the SSE lifecycle: `followPollMs`, `heartbeatMs` (at least 100 and less than `maxFollowMs`) and `maxFollowMs`. Enabling callbacks with an empty `allowedHosts` is `invalid-config`, and enabling them without a resolved secret exits 2 before bind. `pipeline.profiles` maps a profile name to an ingest pipeline YAML config path; `limits.maxAttempts` bounds how many worker starts a job may have; `limits.maxJobDurationMs` bounds one child run. `workers.pollMs` is the interval at which a running child is checked for the durable cancel flag, `workers.killGraceMs` is the SIGTERM-to-SIGKILL grace, `workers.idlePollMs` is the runner's idle wait (the wake-latency bound) and `limits.retentionSweepMs` is the retention sweep interval; all four are validated positive integers. `limits.uploadRatePerMinute` and `limits.uploadBurst` are the upload token bucket, `limits.maxQueueDepth` bounds active jobs for create and retry, and `limits.maxBatchFiles`/`limits.maxBatchBytes` bound one multipart batch (all in `LIMIT_KEYS`, validated as positive integers). `limits.maxUploadBytesByFormat` is deliberately not a `LIMIT_KEYS` entry: it is a map validated in its own branch after the deep merge, so a partial user map merges over the defaults and every registered format must end up with a positive integer. `auth.tokens` is validated as described in §Authentication. `server.bodyLimitBytes` bounds JSON request bodies on non-upload routes, while a document upload body is bounded by `limits.maxUploadBytesByFormat[format]` (fallback `limits.maxUploadBytes`) per part and `limits.maxBatchBytes` per batch.
+
+`dependencies` holds the startup probe: `probe` (boolean, default false) and `timeoutMs` (positive integer, default 10000). When enabled, the service spawns `process.execPath <ingestCli> --doctor --json` once at startup with `DOC_PIPELINE_FORMATS` written from its own format registry, then projects the record into `/health` and `/v1/capabilities`; it never imports an ingest module, and a probe failure never prevents serving.
 
 `publish` holds the KMS publication settings: `enabled` (default false), `analyzedRoot` (default `analyzed`; `PDF_PIPELINE_ANALYZED_ROOT` overrides it), `onConflict` (`fail` or `suffix`), and `index` with `enabled` (default false), `command` (an argv array), `timeoutMs` (default 1800000) and `routeTimeoutMs` (default 20000). Enabling the index with an empty command is `invalid-config`.
 
@@ -579,7 +590,7 @@ Config validation is fail-fast: unknown enum values, negative limits, a missing 
 - One process per data root; the lock file reports the owner on refusal.
 - Logs are one JSON object per line on stderr and optionally a daily rotating file; job logs are separate plain-text files. Every request emits exactly one `http.request` access line (requestId, method, route template, operationId, status, durationMs, tokenId) and never the raw URL, query string, headers, body or token value; error lines are separate `error`-level events.
 - `GET /metrics` (scope `jobs:read`) returns one JSON snapshot: `uptimeMs`; `http` requests/errors/byStatus/byOperation/durationMs; `jobs` (the store summary); `queue` paused and oldest queued age; `workers` total/busy; `uploads` accepted/bytes/rejected; `downloads` count/bytes (streamed bodies only, never HEAD); `pipeline` runs plus the exclusive succeeded/failed/cancelled/timeout/halt buckets; `retention` sweeps/purged/failed; `callbacks` pending/delivered/failed/inFlight; `auth` enabled/rejected. Job, queue and worker values come from the live store and runner authorities; counters cover only what those authorities cannot derive. Startup recovery and a rejected worker run are not pipeline events (no settled record).
-- Deployment assets for macOS (launchd) and Linux (systemd) live in `tools/pdf-pipeline/deploy/` (plist and unit templates, an env template, the zero-dependency `render.mjs` renderer and the `run-pdf-pipeline.sh` wrapper that loads the env file). The operations guide `docs/guides/pdf-pipeline-operations.md` covers install, start/stop, token rotation, logs, backup, upgrade, retention/capacity and troubleshooting.
+- Deployment assets for macOS (launchd) and Linux (systemd) live in `tools/pdf-pipeline/deploy/` (plist and unit templates, an env template, the zero-dependency `render.mjs` renderer and the `run-pdf-pipeline.sh` wrapper that loads the env file), together with the reviewed `pins.json`, the `install-nop-cli.mjs` installer with its `nop-cli-launcher.tpl` launcher, and `offline-install.sh` for a network-free install from a seeded pnpm store. The operations guide `docs/guides/pdf-pipeline-operations.md` covers install, start/stop, token rotation, logs, backup, upgrade, retention/capacity and troubleshooting.
 - Backups only need `job.json` records and whatever the operator wants to keep; results are reproducible from inputs and the analyzed corpus is separately authoritative.
 
 ## Agent Client

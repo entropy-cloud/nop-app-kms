@@ -9,8 +9,9 @@ import { parseArgs } from 'node:util';
 import { createAuthGate } from './src/auth.mjs';
 import { createCallbackDispatcher } from './src/callbacks.mjs';
 import { ConfigError, loadConfig, resolveCallbackSecret } from './src/config.mjs';
+import { FORMATS } from './src/formats.mjs';
 import { createDiskGuard, createRateLimiter } from './src/guards.mjs';
-import { probeHealth } from './src/health.mjs';
+import { createDependencyProbe, probeHealth } from './src/health.mjs';
 import { createJobsService } from './src/jobs.mjs';
 import { startServer } from './src/lifecycle.mjs';
 import { createLogger } from './src/log.mjs';
@@ -27,6 +28,13 @@ const LOOPBACK_HOSTS = Object.freeze(['127.0.0.1', '::1', 'localhost']);
 
 export function isLoopbackHost(host) {
   return LOOPBACK_HOSTS.includes(String(host ?? ''));
+}
+
+// The dependency probe is one child process; DOC_PIPELINE_FORMATS is written
+// from the service format registry so the probe's MinerU policy and intake
+// cannot drift (a consistency test pins env.example to the same value).
+export function dependencyProbeEnv(env = process.env) {
+  return { ...env, DOC_PIPELINE_FORMATS: FORMATS.map((entry) => entry.format).join(',') };
 }
 
 const USAGE = `Usage: node server.mjs <command> [options]
@@ -141,6 +149,14 @@ async function serve(config) {
     return 1;
   }
 
+  // Advisory and bounded: the record is projected into /health and
+  // /v1/capabilities, and a failure never prevents serving.
+  const dependencyRecord = await createDependencyProbe({
+    config,
+    env: dependencyProbeEnv(),
+  })();
+  const dependencies = () => dependencyRecord;
+
   let store;
   try {
     store = await JobStore.open({ dataRoot: config.storage.dataRoot, now, log });
@@ -188,6 +204,7 @@ async function serve(config) {
       now,
       summary: () => store.summary(),
       workerStatus: () => runner.status(),
+      dependencies,
     });
   const jobs = createJobsService({
     store,
@@ -204,7 +221,7 @@ async function serve(config) {
     callbacks: () =>
       dispatcher?.status() ?? { pending: 0, delivered: 0, failed: 0, inFlight: 0 },
   });
-  const routes = buildRoutes({ config, health, jobs, now, log });
+  const routes = buildRoutes({ config, health, jobs, now, log, dependencies });
 
   let running;
   try {

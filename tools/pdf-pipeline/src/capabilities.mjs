@@ -4,6 +4,7 @@
 import { maxUploadBytesFor, untilOptions } from './config.mjs';
 import { AUTH_SCHEMES, AUTH_SCOPES, JOB_STATES } from './contract.mjs';
 import { FORMATS } from './formats.mjs';
+import { projectDependencies } from './health.mjs';
 import { SERVICE_DESCRIPTION, SERVICE_NAME } from './version.mjs';
 
 function unique(values) {
@@ -22,7 +23,10 @@ export function responseContentTypes(registry) {
   );
 }
 
-export function buildCapabilities({ registry, config, version }) {
+export function buildCapabilities({ registry, config, version, dependencies = null }) {
+  // Advisory startup probe: status and counts only, never command output or a
+  // path. `probe` tells a client whether the summary was actually collected.
+  const dependencySummary = projectDependencies(dependencies);
   return {
     service: SERVICE_NAME,
     version,
@@ -58,6 +62,11 @@ export function buildCapabilities({ registry, config, version }) {
     pipeline: {
       stages: [...config.pipeline.stages],
       options: { until: untilOptions(config) },
+    },
+    dependencies: {
+      probe: Boolean(config.dependencies?.probe),
+      status: dependencySummary.status,
+      counts: dependencySummary.counts,
     },
     endpoints: registry.map((route) => ({
       method: route.method,

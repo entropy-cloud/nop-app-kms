@@ -116,12 +116,14 @@ export function heapOptions(existing, heapMb) {
   return `${base ? `${base} ` : ''}-Xmx${heapMb}m`;
 }
 
-function parseVersion(text) {
+// Exported for the dependency probe (doctor.mjs): `nop-cli --version` keeps
+// this parser, and the jar/pin comparisons use the same dotted comparison.
+export function parseVersion(text) {
   const tokens = String(text ?? '').match(/\d+(?:\.\d+)*/g);
   return tokens && tokens.length ? tokens[tokens.length - 1] : null;
 }
 
-function compareVersions(a, b) {
+export function compareVersions(a, b) {
   const left = a.split('.').map(Number);
   const right = b.split('.').map(Number);
   const length = Math.max(left.length, right.length);

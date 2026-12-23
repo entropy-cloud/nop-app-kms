@@ -44,7 +44,14 @@ const RESULT_FILE_CONTENT_TYPES = [
   'application/octet-stream',
 ];
 
-export function buildRoutes({ config, health, jobs, now = Date.now, log = null }) {
+export function buildRoutes({
+  config,
+  health,
+  jobs,
+  now = Date.now,
+  log = null,
+  dependencies = () => null,
+}) {
   // `health` is a function/closure, not a snapshot: the ingest CLI can disappear
   // after start and the next /health must observe that.
   const probeHealth = typeof health === 'function' ? health : () => health;
@@ -113,7 +120,17 @@ export function buildRoutes({ config, health, jobs, now = Date.now, log = null }
     requestContentTypes: [],
     responses: { 200: jsonResponse('Capabilities document') },
     handler: ({ res, requestId }) => {
-      sendJson(res, 200, buildCapabilities({ registry: routes, config, version: VERSION }), requestId);
+      sendJson(
+        res,
+        200,
+        buildCapabilities({
+          registry: routes,
+          config,
+          version: VERSION,
+          dependencies: dependencies(),
+        }),
+        requestId,
+      );
     },
   });
 
