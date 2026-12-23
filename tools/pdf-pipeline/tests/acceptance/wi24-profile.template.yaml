@@ -1,0 +1,32 @@
+# WI24 final acceptance drill: the ingest profile the drill registers under the
+# service's pipeline.profiles as `wi24-acceptance`.
+#
+# The harness sets WI24_FAKE_MODEL_URL to the local fake model server's ephemeral
+# base URL (tests/acceptance/fake-model-server.mjs) - no literal port is committed.
+# Every model role that a converted run can reach points at that one server:
+#   classifier -> POST /v1/systemone          (S1, and S6 if it ever ran)
+#   summarizer -> POST /v1/chat/completions   (S5 full profile; unused here)
+#   vision     -> inherits summarizer         (S4 image triage + Mermaid synthesis)
+#   namer      -> inherits summarizer         (S3 naming; disabled below)
+#
+# The drill stops at S5 on the upload query (`until=S5`): S6 needs an
+# acceptance.yaml the drill does not author, so a full run would be a designed
+# halt rather than a conversion result.
+run:
+  intelligence: mechanical      # S5 writes extractive summaries: zero model calls
+pipeline:
+  structure:
+    source: outline             # no AI outline reconstruction (deterministic S0)
+  naming:
+    enabled: false              # the namer is never reached
+retrieval:
+  index: false                  # the service is the only index authority; the drill indexes itself
+models:
+  classifier:
+    endpoint: ${WI24_FAKE_MODEL_URL}
+  arbiter:
+    endpoint: ${WI24_FAKE_MODEL_URL}
+  summarizer:
+    endpoint: ${WI24_FAKE_MODEL_URL}
+  namer:
+    endpoint: ${WI24_FAKE_MODEL_URL}
