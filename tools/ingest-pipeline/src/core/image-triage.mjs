@@ -92,6 +92,7 @@ export const TRIAGE_REASONS = Object.freeze([
   'dangling-mismatch',
   'undispositioned',
   'registry-problem',
+  'unsupported-ref',
 ]);
 
 /** Aggregate review workitem id and generator recorded in its body. */

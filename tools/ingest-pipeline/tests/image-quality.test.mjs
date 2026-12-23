@@ -276,7 +276,7 @@ test('problems are sorted by (code, detail) and every report problem carries an 
 // --- shared queue ---------------------------------------------------------
 
 test('the quality reasons are part of the one shared closed set', () => {
-  assert.deepEqual(QUALITY_REASONS, ['dangling-ref', 'dangling-mismatch', 'undispositioned', 'registry-problem']);
+  assert.deepEqual(QUALITY_REASONS, ['dangling-ref', 'dangling-mismatch', 'undispositioned', 'registry-problem', 'unsupported-ref']);
   for (const reason of QUALITY_REASONS) assert.ok(TRIAGE_REASONS.includes(reason), reason);
 });
 
@@ -355,4 +355,18 @@ test('two runs produce byte-identical report and queue files', async (t) => {
   const second = await runOnce();
   assert.equal(second.report, first.report);
   assert.equal(second.queue, first.queue);
+});
+
+test('an unsupported image form is reported and queued while ok stays true', async (t) => {
+  const work = await makeWorkdir(t);
+  await writeFullMd(work, '# Doc\n\n<img src="media/a.png">\n');
+
+  const audit = await auditImages({ workdir: work, registry: makeRegistry() });
+
+  assert.equal(audit.ok, true, 'an unsupported form is a quality finding, not a dangling ref');
+  assert.equal(audit.refs.unsupported.length, 1);
+  assert.match(audit.refs.unsupported[0], /<img/);
+  assert.deepEqual(qualityQueueEntries(audit), [
+    { kind: 'pipeline', assetId: null, file: audit.refs.unsupported[0], reason: 'unsupported-ref', detail: null },
+  ]);
 });

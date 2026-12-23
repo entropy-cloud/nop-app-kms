@@ -103,7 +103,7 @@ test('the floor defaults to 0.5 and the fallback confidences are fixed', () => {
     'dangling-mismatch', 'dangling-ref', 'default-fallback', 'emf-fallback', 'empty-output',
     'export-failed', 'expression-failed', 'invalid-answer', 'low-confidence', 'mermaid-invalid',
     'provider-error', 'provider-unavailable', 'registry-problem', 'small-fallback', 'svg-fallback',
-    'textify-failed', 'undispositioned', 'unknown-class', 'unsupported-type',
+    'textify-failed', 'undispositioned', 'unknown-class', 'unsupported-ref', 'unsupported-type',
   ]);
 });
 

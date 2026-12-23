@@ -49,6 +49,7 @@ export const QUALITY_REASONS = Object.freeze([
   'dangling-mismatch',
   'undispositioned',
   'registry-problem',
+  'unsupported-ref',
 ]);
 
 const compareText = (left, right) => (left === right ? 0 : left < right ? -1 : 1);
@@ -116,7 +117,8 @@ export async function auditImages({ workdir, registry } = {}) {
     fullMd = '';
   }
 
-  const refEntries = [...scanAssetRefs(fullMd).refs.entries()]
+  const scanned = scanAssetRefs(fullMd);
+  const refEntries = [...scanned.refs.entries()]
     .map(([ref, count]) => {
       const entry = resolveRef(ref, resolved);
       return { ref, count, resolved: entry !== null, assetId: entry?.assetId ?? null };
@@ -125,11 +127,13 @@ export async function auditImages({ workdir, registry } = {}) {
   const danglingRefs = refEntries.filter((entry) => !entry.resolved).length;
   const persistedDangling = Number.isInteger(resolved?.stats?.dangling) ? resolved.stats.dangling : 0;
   const mismatch = persistedDangling === danglingRefs ? null : { refs: danglingRefs, stats: persistedDangling };
+  const unsupported = [...scanned.unsupported].sort();
   const refs = {
     total: refEntries.length,
     resolved: refEntries.length - danglingRefs,
     dangling: danglingRefs,
     mismatch,
+    unsupported,
     entries: refEntries,
   };
 
@@ -184,6 +188,9 @@ export function qualityQueueEntries(audit) {
   if (audit?.refs?.mismatch) {
     const { refs, stats } = audit.refs.mismatch;
     entries.push(qualityEntry({ reason: 'dangling-mismatch', detail: `refs=${refs} stats=${stats}` }));
+  }
+  for (const form of audit?.refs?.unsupported ?? []) {
+    entries.push(qualityEntry({ reason: 'unsupported-ref', file: form }));
   }
   for (const asset of audit?.assets?.entries ?? []) {
     if (asset.dispositioned) continue;
