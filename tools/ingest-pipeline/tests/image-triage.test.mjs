@@ -100,10 +100,10 @@ test('the floor defaults to 0.5 and the fallback confidences are fixed', () => {
   assert.deepEqual(FALLBACK_CONFIDENCE, { svg: 0.4, emf: 0.2, wmf: 0.2, small: 0.3, default: 0.1 });
   assert.equal(TRIAGE_REASONS.length, new Set(TRIAGE_REASONS).size);
   assert.deepEqual([...TRIAGE_REASONS].sort(), [
-    'default-fallback', 'emf-fallback', 'empty-output', 'export-failed', 'expression-failed',
-    'invalid-answer', 'low-confidence', 'mermaid-invalid', 'provider-error',
-    'provider-unavailable', 'small-fallback', 'svg-fallback', 'textify-failed',
-    'unknown-class', 'unsupported-type',
+    'dangling-mismatch', 'dangling-ref', 'default-fallback', 'emf-fallback', 'empty-output',
+    'export-failed', 'expression-failed', 'invalid-answer', 'low-confidence', 'mermaid-invalid',
+    'provider-error', 'provider-unavailable', 'registry-problem', 'small-fallback', 'svg-fallback',
+    'textify-failed', 'undispositioned', 'unknown-class', 'unsupported-type',
   ]);
 });
 

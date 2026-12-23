@@ -286,7 +286,31 @@ test('a dangling markdown ref is dangling-reference and never throws on the coun
   const { stats, problems } = await validateRegistry(registry, { workdir: work, fullMd });
   assert.equal(stats.dangling, 1);
   assert.equal(stats.total, 1);
-  assert.ok(problems.some((item) => item.code === 'dangling-reference' && item.detail === 'media/gone.png'), JSON.stringify(problems));
+  assert.ok(
+    problems.some((item) => item.code === 'dangling-reference' && item.id === 'ref-dangling' && item.detail === 'media/gone.png'),
+    JSON.stringify(problems),
+  );
+});
+
+test('every registry problem carries an id from PROBLEM_CODES with its mapped code', async (t) => {
+  const work = await makeWorkdir(t);
+  await writeFullMd(work, '# Doc\n\n![gone](media/gone.png)\n');
+  await writeAssetManifest(work, {
+    assets: [{ name: 'missing.png', origin: 'word/media/missing.png', bytes: 3, sha256: sha256('abc'), refs: 1 }],
+  });
+  const registry = await registryFromManifest({
+    workdir: work,
+    manifest: await readYamlFile(path.join(work, 'assets', 'manifest.yaml')),
+  });
+  const { problems } = await validateRegistry(registry, { workdir: work, fullMd: await readFile(path.join(work, 'conversion', 'full.md'), 'utf8') });
+
+  assert.ok(problems.some((item) => item.id === 'asset-file-missing'), JSON.stringify(problems));
+  assert.ok(problems.some((item) => item.id === 'ref-dangling'), JSON.stringify(problems));
+  for (const item of problems) {
+    assert.ok(Object.keys(PROBLEM_CODES).includes(item.id), `id is a PROBLEM_CODES key: ${item.id}`);
+    assert.equal(item.code, PROBLEM_CODES[item.id]);
+    assert.equal(typeof item.message, 'string');
+  }
 });
 
 test('an empty asset set normalizes to no entries and zero stats', async (t) => {

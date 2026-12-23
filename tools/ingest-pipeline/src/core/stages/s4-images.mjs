@@ -29,6 +29,7 @@ import { isNonPdfFormat } from '../source-adapter.mjs';
 import { outlineFromMarkdown } from '../conversion-workdir.mjs';
 import { atomicWriteText } from './s2-convert.mjs';
 import {
+  AssetRegistryError,
   dispositionOf,
   emptyRegistry,
   mergeRegistry,
@@ -39,6 +40,7 @@ import {
   validateRegistry,
 } from '../asset-registry.mjs';
 import { TRIAGE_WORKITEM_ID, confidenceFloor, triageRegistry, triageWorkitem, workitemEntry } from '../image-triage.mjs';
+import { auditImages, mergeReviewQueue, qualityQueueEntries, writeQualityReport } from '../image-quality.mjs';
 import { synthesizeMermaid } from '../mermaid.mjs';
 import {
   ASCII_MAX_COLUMNS,
@@ -209,6 +211,27 @@ async function writeReviewWorkitem(ctx, entries) {
 }
 
 /**
+ * The final quality gate: audit the written workdir, write the report and merge
+ * the findings into the review queue, then fail the stage on a dangling ref (or a
+ * stale dangling count). Undispositioned assets and registry problems are queued
+ * only. Both artifacts are written before any throw.
+ */
+async function runQualityGate(ctx, registry) {
+  const audit = await auditImages({ workdir: ctx.outDir, registry });
+  await writeQualityReport({ workdir: ctx.outDir, report: audit.report });
+  await mergeReviewQueue({ workdir: ctx.outDir, entries: qualityQueueEntries(audit) });
+  if (audit.refs.dangling > 0) {
+    throw new AssetRegistryError('dangling-reference', 'dangling image reference in conversion/full.md');
+  }
+  if (audit.refs.mismatch) {
+    const { refs, stats } = audit.refs.mismatch;
+    throw new AssetRegistryError('dangling-mismatch', `dangling image count mismatch: refs=${refs} stats=${stats}`);
+  }
+  ctx.log(`s4: quality report ok: ${audit.refs.total} ref(s), ${audit.assets.total} asset(s), ${audit.report.problemCount} registry problem(s)`);
+  return audit;
+}
+
+/**
  * Per-run reconciliation of `images/converted/`: the expected file set comes from
  * the current `converted.target` values, every other `<assetId>.*` is stale.
  */
@@ -365,6 +388,9 @@ async function runFromManifest(ctx) {
   if (!assets.length) {
     await settleStats(ctx, registry, md);
     await writeYamlFile(regPath, registry);
+    // The registry may already hold entries after mergeRegistry, so the early
+    // return runs the same gate: a dangling ref still fails the stage.
+    await runQualityGate(ctx, registry);
     ctx.log('s4: no image assets in the manifest');
     return { skipped: 'no image assets' };
   }
@@ -455,6 +481,7 @@ async function runFromManifest(ctx) {
   const { reSplitNative } = await import('./s3-split.mjs');
   await reSplitNative(ctx);
 
+  await runQualityGate(ctx, registry);
   ctx.log(`s4 done (non-PDF): ${registry.stats.disposition.textified} textified, ${registry.stats.disposition.kept} kept, ${registry.stats.disposition.removed} removed, ${registry.stats.disposition.review} review, ${registry.stats.disposition.unsupported} unsupported`);
   return {};
 }
@@ -743,6 +770,7 @@ export async function run(ctx) {
   }
 
   await rm(journalPath, { force: true });
+  await runQualityGate(ctx, registry);
   ctx.log(`s4 done: ${registry.stats.disposition.kept} kept, ${registry.stats.disposition.converted} converted, ${registry.stats.disposition.removed} removed, ${registry.stats.disposition.review} review, ${registry.stats.disposition.unclassified} unclassified, ${attached} image ref(s) attached to sidecars`);
   return {};
 }

@@ -621,3 +621,172 @@ test('S4: a second run is byte-stable and makes zero vision calls for settled en
   assert.equal(await readFile(registryPath, 'utf8'), firstText, 'the second run is byte-stable');
   assert.equal(log.length, calls, 'zero vision calls for settled entries');
 });
+
+// --- Quality gate integration --------------------------------------------
+
+const qualityPath = (ctx) => path.join(ctx.outDir, 'images', 'quality-report.yaml');
+const queuePath = (ctx) => path.join(ctx.outDir, 'workitems', 'S4-image-review.yaml');
+
+test('S4 quality: a clean run writes an ok report and no queue', async () => {
+  const log = [];
+  const vision = scriptedVision(log, {
+    classify: (call) => (call.userData.includes('/a.png')
+      ? 'classification: flow\nconfidence: 0.9'
+      : 'classification: photo\nconfidence: 0.9'),
+  });
+  const { ctx } = await makeS4Env(log, { vision });
+  await mkdir(path.join(ctx.outDir, 'split'), { recursive: true });
+
+  await s4(ctx);
+
+  const report = await readYamlFile(qualityPath(ctx));
+  assert.equal(report.ok, true);
+  assert.equal(report.refs.total, 1, 'the kept photo link is the only surviving image ref');
+  assert.equal(report.refs.dangling, 0);
+  assert.equal(report.refs.mismatch, null);
+  assert.equal(report.assets.total, 2);
+  assert.equal(report.assets.undispositioned, 0);
+  assert.equal(report.problemCount, 0);
+  const registry = await readYamlFile(path.join(ctx.outDir, 'images', 'image-registry.yaml'));
+  assert.deepEqual(report.metrics, registry.stats.disposition);
+  assert.equal(existsSync(queuePath(ctx)), false, 'a clean run writes no queue');
+});
+
+test('S4 quality: a dangling ref fails the stage after writing the report and the queue', async () => {
+  const log = [];
+  const { ctx, fullMdPath } = await makeS4Env(log);
+  await mkdir(path.join(ctx.outDir, 'split'), { recursive: true });
+  await writeFile(fullMdPath, `${await readFile(fullMdPath, 'utf8')}\n![gone](doc:x/page:0/gone.png)\n`);
+
+  await assert.rejects(
+    s4(ctx),
+    (error) => error.name === 'AssetRegistryError'
+      && error.code === 'dangling-reference'
+      && error.message === 'dangling image reference in conversion/full.md',
+  );
+
+  const report = await readYamlFile(qualityPath(ctx));
+  assert.equal(report.ok, false);
+  assert.equal(report.refs.dangling, 1);
+  const queue = await readWorkitem(ctx);
+  const item = queue.entries.find((entry) => entry.reason === 'dangling-ref');
+  assert.deepEqual(item, {
+    kind: 'pipeline',
+    assetId: null,
+    file: 'doc:x/page:0/gone.png',
+    reason: 'dangling-ref',
+    detail: null,
+  });
+  // The registry was written before the gate failed.
+  const registry = await readYamlFile(path.join(ctx.outDir, 'images', 'image-registry.yaml'));
+  assert.equal(registry.stats.dangling, 1);
+});
+
+test('S4 quality: an undispositioned asset is queued and the stage succeeds', async () => {
+  const log = [];
+  const { ctx, registryPath } = await makeS4Env(log);
+  await mkdir(path.join(ctx.outDir, 'split'), { recursive: true });
+  const registry = await readYamlFile(registryPath);
+  registry.images.push({
+    seq: 99,
+    file: 'mineru-locator::doc:x/page:0/orphan.png',
+    page: 1,
+    verification: { status: 'extracted', confidence: null, notes: '' },
+  });
+  await writeYamlFile(registryPath, registry);
+
+  await s4(ctx);
+
+  const report = await readYamlFile(qualityPath(ctx));
+  assert.equal(report.ok, true, 'an undispositioned asset does not fail the stage');
+  assert.equal(report.assets.undispositioned, 1);
+  const queue = await readWorkitem(ctx);
+  const item = queue.entries.find((entry) => entry.reason === 'undispositioned');
+  assert.equal(item.assetId, assetIdFromLocator('doc:x/page:0/orphan.png'));
+  assert.equal(item.file, 'mineru-locator::doc:x/page:0/orphan.png');
+});
+
+test('S4 quality: a registry problem keeps its problem id in the queue and the stage succeeds', async () => {
+  const log = [];
+  const { ctx, registryPath } = await makeS4Env(log);
+  await mkdir(path.join(ctx.outDir, 'split'), { recursive: true });
+  const registry = await readYamlFile(registryPath);
+  registry.images.push({
+    seq: 98,
+    file: 'mineru-locator::doc:x/page:0/orphan2.png',
+    'asset-ref': 'images/assets/img-999.png',
+    verification: { status: 'extracted', confidence: null, notes: '' },
+  });
+  await writeYamlFile(registryPath, registry);
+
+  await s4(ctx);
+
+  const report = await readYamlFile(qualityPath(ctx));
+  assert.equal(report.ok, true, 'a registry problem is queued only');
+  assert.ok(report.problems.some((problem) => problem.id === 'asset-ref-missing'), JSON.stringify(report.problems));
+  const queue = await readWorkitem(ctx);
+  const item = queue.entries.find((entry) => entry.reason === 'registry-problem');
+  assert.deepEqual(item, {
+    kind: 'pipeline',
+    assetId: null,
+    file: 'images/assets/img-999.png',
+    reason: 'registry-problem',
+    detail: 'asset-ref-missing',
+  });
+});
+
+test('S4 quality: the queue merge keeps a pre-existing triage entry guess and confidence', async () => {
+  const log = [];
+  const { ctx, registryPath } = await makeS4Env(log);
+  await mkdir(path.join(ctx.outDir, 'split'), { recursive: true });
+  const registry = await readYamlFile(registryPath);
+  registry.images.push({
+    seq: 97,
+    file: 'mineru-locator::doc:x/page:0/orphan3.png',
+    verification: { status: 'extracted', confidence: null, notes: '' },
+  });
+  await writeYamlFile(registryPath, registry);
+  const triage = {
+    assetId: assetIdFromLocator('doc:x/page:0/a.png'),
+    file: 'images/assets/img-001.png',
+    guess: 'table',
+    confidence: 0.37,
+    reason: 'low-confidence',
+    kind: 'triage',
+  };
+  await mkdir(path.join(ctx.outDir, 'workitems'), { recursive: true });
+  await writeYamlFile(queuePath(ctx), { generatedBy: 'S4-image-triage', entries: [triage] });
+
+  await s4(ctx);
+
+  const queue = await readWorkitem(ctx);
+  const kept = queue.entries.find((entry) => entry.reason === 'low-confidence');
+  assert.deepEqual(kept, triage, 'the full existing entry is kept, not rebuilt from the key');
+  assert.equal(kept.guess, 'table');
+  assert.equal(kept.confidence, 0.37);
+  assert.ok(queue.entries.some((entry) => entry.reason === 'undispositioned'), 'the new finding merged in');
+});
+
+test('S4 quality: a second run is byte-stable for the report and the queue', async () => {
+  const log = [];
+  const { ctx, registryPath } = await makeS4Env(log);
+  await mkdir(path.join(ctx.outDir, 'split'), { recursive: true });
+  const registry = await readYamlFile(registryPath);
+  registry.images.push({
+    seq: 96,
+    file: 'mineru-locator::doc:x/page:0/orphan4.png',
+    verification: { status: 'extracted', confidence: null, notes: '' },
+  });
+  await writeYamlFile(registryPath, registry);
+
+  await s4(ctx);
+  const firstReport = await readFile(qualityPath(ctx), 'utf8');
+  const firstQueue = await readFile(queuePath(ctx), 'utf8');
+  assert.match(firstReport, /ok: true/);
+  assert.match(firstQueue, /undispositioned/);
+
+  await s4(ctx);
+
+  assert.equal(await readFile(qualityPath(ctx), 'utf8'), firstReport, 'the report is byte-stable');
+  assert.equal(await readFile(queuePath(ctx), 'utf8'), firstQueue, 'the queue is byte-stable');
+});

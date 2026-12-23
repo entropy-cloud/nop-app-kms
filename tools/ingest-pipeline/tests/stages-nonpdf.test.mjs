@@ -208,6 +208,18 @@ test('S4 non-PDF: manifest assets are classified, textified/kept/removed and re-
   assert.equal(reg.stats.dangling, 0);
   assert.equal(reg.stats.missing, 0);
 
+  // The quality gate ran after the final writes: the report is ok, every asset is
+  // dispositioned and a clean run leaves no queue.
+  const quality = await readYamlFile(path.join(ctx.outDir, 'images', 'quality-report.yaml'));
+  assert.equal(quality.ok, true);
+  assert.equal(quality['source-format'], 'docx');
+  assert.equal(quality.refs.total, 1, 'the kept photo is the only surviving image ref');
+  assert.equal(quality.refs.dangling, 0);
+  assert.equal(quality.assets.total, 3);
+  assert.equal(quality.assets.undispositioned, 0);
+  assert.equal(quality.problemCount, 0);
+  assert.equal(existsSync(path.join(ctx.outDir, 'workitems', 'S4-image-review.yaml')), false, 'no queue for a clean run');
+
   // outline regenerated from the final markdown (the adapter's resume check compares them)
   const outline = await readYamlFile(path.join(ctx.outDir, 'outline.yaml'));
   assert.deepEqual(outline, outlineFromMarkdown(full, { target: 'md', source: 'sample.docx' }));
@@ -238,6 +250,29 @@ test('S4 non-PDF: zero assets writes the empty registry and skips with the expli
   assert.deepEqual(reg.stats.disposition, { converted: 0, textified: 0, kept: 0, removed: 0, review: 0, unclassified: 0, unsupported: 0, byClass: {}, discarded: 0 });
   assert.equal(await readFile(path.join(ctx.outDir, 'conversion', 'full.md'), 'utf8'), fullBefore);
   assert.equal(existsSync(path.join(ctx.outDir, 'split')), false, 'nothing changed, so no re-split');
+  const quality = await readYamlFile(path.join(ctx.outDir, 'images', 'quality-report.yaml'));
+  assert.equal(quality.ok, true);
+  assert.deepEqual(quality.refs.entries, []);
+  assert.deepEqual(quality.assets.entries, []);
+  assert.deepEqual(quality.metrics, reg.stats.disposition);
+  assert.equal(existsSync(path.join(ctx.outDir, 'workitems', 'S4-image-review.yaml')), false);
+});
+
+test('S4 non-PDF: the no-image-assets early return still fails on a dangling ref', async () => {
+  const ctx = await makeNativeEnv({ markdown: '# Doc\n\n![gone](media/gone.png)\n', assets: [] });
+
+  await assert.rejects(
+    s4(ctx),
+    (error) => error.name === 'AssetRegistryError'
+      && error.code === 'dangling-reference'
+      && error.message === 'dangling image reference in conversion/full.md',
+  );
+
+  const quality = await readYamlFile(path.join(ctx.outDir, 'images', 'quality-report.yaml'));
+  assert.equal(quality.ok, false);
+  assert.equal(quality.refs.dangling, 1);
+  const queue = await readYamlFile(path.join(ctx.outDir, 'workitems', 'S4-image-review.yaml'));
+  assert.deepEqual(queue.entries.map((entry) => [entry.reason, entry.file]), [['dangling-ref', 'media/gone.png']]);
 });
 
 test('S4 non-PDF: an unsupported mime is kept, counted and never sent to vision', async () => {

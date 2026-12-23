@@ -342,7 +342,7 @@ export function dispositionOf(registry) {
 function problem(id, message, detail) {
   const code = PROBLEM_CODES[id];
   if (!code) throw new Error(`unmapped registry problem id ${id}`);
-  const out = { code, message };
+  const out = { id, code, message };
   if (detail !== undefined) out.detail = detail;
   return out;
 }

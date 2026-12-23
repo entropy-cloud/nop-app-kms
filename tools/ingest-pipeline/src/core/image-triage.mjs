@@ -87,6 +87,11 @@ export const TRIAGE_REASONS = Object.freeze([
   'unsupported-type',
   'empty-output',
   'expression-failed',
+  // Quality-gate reasons (image-quality.mjs): the same one queue, not a second one.
+  'dangling-ref',
+  'dangling-mismatch',
+  'undispositioned',
+  'registry-problem',
 ]);
 
 /** Aggregate review workitem id and generator recorded in its body. */
