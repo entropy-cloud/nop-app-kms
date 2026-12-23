@@ -67,8 +67,9 @@ Options:
   --target <t>           record this target id in state/records (default: source stem)
   --help                 this text
 
-Non-PDF sources are capped at S5 until S6 acceptance is adapted (S1 classifies
-markdown samples, S2 is a no-op and S4/S5 read the converted workdir; no MinerU call).
+Non-PDF sources run through S6 acceptance (S1 classifies markdown samples, S2 is
+a no-op, S4/S5 read the converted workdir and S6 gates acceptance; no MinerU call).
+S7 extraction stays pending.
 
 Exit codes: 0 complete / until reached · 2 halt (agent arbitration) · 3 stage or source failed`);
 }
@@ -148,13 +149,12 @@ async function main() {
   if (args.until && !until) return die(`unknown --until stage ${args.until}`);
 
   // Source dispatch: a PDF is a no-op here (the S0-S2 path runs unchanged); every
-  // other format is converted first and pinned up to S5 (S1 markdown samples, S2
-  // no-op, native S3, asset-backed S4, markdown S5). S6 acceptance stays beyond
-  // the cap until WI20.
+  // other format is converted first and pinned up to S6 (S1 markdown samples, S2
+  // no-op, native S3, asset-backed S4, markdown S5, source-kind acceptance S6).
   const source = await prepareSource(ctx, { until });
   if (!source.pdf && (!until || STAGES.indexOf(until) > STAGES.indexOf(SOURCE_UNTIL_CAP))) {
     until = SOURCE_UNTIL_CAP;
-    log('non-PDF source: capping at S5 until S6 acceptance is adapted');
+    log('non-PDF source: capping at S6 acceptance (S7 extraction stays pending)');
   }
 
   // The stage implementations branch on the workdir's source format (S1 samples

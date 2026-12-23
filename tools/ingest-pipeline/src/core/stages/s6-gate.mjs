@@ -4,18 +4,87 @@
 // gate halts with guidance (an external acceptance agent fills it); with status=accepted
 // the StartLux decision model re-judges the round (agent verdict prevails on divergence,
 // which is recorded as a workitem); S5+S6 are then closed together.
+//
+// WI20: acceptance is source-kind aware. `acceptance.yaml` carries `source-kind`
+// (pdf|nonpdf) which must match the workdir's own source format. Every source-kind
+// problem is a designed halt carrying an AcceptanceError, recorded in
+// decisions/S6-acceptance.yaml (never a stage failure, never a silent mismatch that
+// would cross-verdict the wrong source kind).
 
-import { access, mkdir } from 'node:fs/promises';
+import { mkdir } from 'node:fs/promises';
 import path from 'node:path';
 import { createRequire } from 'node:module';
 import { loadPrompt, renderSegments } from '../prompts.mjs';
 import { readYamlFile, writeYamlFile } from '../../config.mjs';
+import { readState } from '../state.mjs';
+import { isNonPdfFormat } from '../source-adapter.mjs';
 import { verifyClaims } from '../claims.mjs';
 
 const require = createRequire(import.meta.url);
 const yaml = require('js-yaml');
 
 const FENCE_RE = /```systemone\s*\n([\s\S]*?)```/;
+
+/** Closed enum of the acceptance source kinds. */
+export const ACCEPTANCE_SOURCE_KINDS = Object.freeze(['pdf', 'nonpdf']);
+
+/** A source-kind contract violation: a halt, not a stage failure. */
+export class AcceptanceError extends Error {
+  constructor(code, message) {
+    super(message);
+    this.name = 'AcceptanceError';
+    this.code = code;
+  }
+}
+
+/** The workdir's own source kind: `nonpdf` for a converted source, `pdf` otherwise. */
+async function workdirSourceKind(ctx) {
+  let format = ctx.sourceFormat;
+  if (format === undefined || format === null) {
+    const state = await readState(ctx.outDir).catch(() => null);
+    format = state?.['source-format'] ?? null;
+  }
+  return isNonPdfFormat(format) ? 'nonpdf' : 'pdf';
+}
+
+/**
+ * Record and return one source-kind halt: the decisions/S6-acceptance.yaml record
+ * `{code, source-kind, expected, message}`, the worker log line, and the halt result
+ * carrying the AcceptanceError. No workitem is created.
+ */
+async function sourceKindHalt(ctx, { code, kind, expected }) {
+  const message = `${code}: source-kind ${kind ?? 'missing'} (expected ${expected})`;
+  await ctx.decision('S6-acceptance', {
+    code,
+    'source-kind': kind,
+    expected,
+    message,
+  });
+  ctx.log(`S6 acceptance halted: ${code}`);
+  return { halt: message, error: new AcceptanceError(code, message) };
+}
+
+/**
+ * Enforce the source-kind contract. `expected` is the workdir kind; a PDF workdir
+ * defaults a missing value to `pdf`, a non-PDF workdir requires `nonpdf`.
+ */
+async function checkSourceKind(ctx, acc, expected) {
+  const declared = acc['source-kind'];
+  const kind = declared === undefined || declared === null ? null : String(declared);
+  if (kind !== null && !ACCEPTANCE_SOURCE_KINDS.includes(kind)) {
+    return sourceKindHalt(ctx, { code: 'acceptance-invalid', kind, expected });
+  }
+  if (kind === null) {
+    if (expected === 'nonpdf') {
+      return sourceKindHalt(ctx, { code: 'acceptance-source-kind-missing', kind, expected });
+    }
+    return null;
+  }
+  if (kind !== expected) {
+    return sourceKindHalt(ctx, { code: 'acceptance-source-kind-mismatch', kind, expected });
+  }
+  return null;
+}
 
 export async function run(ctx) {
   // WI12: claim verification precedes the acceptance gate. A changed evidence hash marks the
@@ -54,8 +123,8 @@ export async function run(ctx) {
     }
     if (unruled.length) {
       const queue = unruled.map((item) => ({
-        page: item.page,
         claimKey: item.claimKey,
+        page: item.page,
         uri: item.uri,
         reason: item.reason,
       }));
@@ -73,12 +142,14 @@ export async function run(ctx) {
         halt:
           `stale claims block S6 acceptance (${unruled.map((item) => item.claimKey).join(', ')}) — ` +
           'refresh the evidence quote/span and full 64-hex textHash of the current ' +
-          'conversion/full.md body in claims.yaml (ordered per-page queue: ' +
+          'conversion/full.md body in claims.yaml (rework queue: ' +
           'workitems/claim-rework.yaml), or record decisions/claim-ruling-<claimKey>.yaml ' +
           'with status: accepted|rejected, then re-invoke with --resume',
       };
     }
   }
+
+  const expectedKind = await workdirSourceKind(ctx);
 
   const accPath = path.join(ctx.outDir, 'acceptance.yaml');
   let acc = null;
@@ -97,17 +168,30 @@ export async function run(ctx) {
     acc = null;
   }
   if (!acc) {
+    if (expectedKind === 'nonpdf') {
+      return {
+        halt: 'acceptance.yaml missing — run the acceptance pass for this non-PDF source: ' +
+          'inspect summary.md, document.yaml and the markdown evidence URIs in claims.yaml ' +
+          '(analyzed://<target>/full.md#chars=<a>-<b>[&section=<heading>]), write acceptance.yaml ' +
+          'with source-kind: nonpdf, then re-invoke with --resume',
+      };
+    }
     return {
       halt: 'acceptance.yaml missing — run the acceptance agent per ' +
         'docs/skills/analyzed-acceptance-prompt.md (three-way comparison: analyzed output vs ' +
         'legacy reference vs source PDF page renders), write acceptance.yaml, then re-invoke with --resume',
     };
   }
+
+  const kindHalt = await checkSourceKind(ctx, acc, expectedKind);
+  if (kindHalt) return kindHalt;
+
   if (acc.status !== 'accepted') {
     return { halt: `acceptance status=${acc.status} — iterate per the gap list, then re-invoke with --resume` };
   }
 
   // accepted: model cross-verdict (S6-verdict), agent verdict prevails
+  const nonPdf = expectedKind === 'nonpdf';
   const rounds = acc.rounds || [];
   const last = rounds.length ? rounds[rounds.length - 1] : {};
   const variables = {
@@ -115,7 +199,9 @@ export async function run(ctx) {
     round: last.round ?? '?',
     major_count: last.major ?? '?',
     minor_count: last.minor ?? '?',
-    vision_done: acc['vision-coverage'] ? 'done' : 'pending',
+    vision_line: nonPdf
+      ? 'not applicable (non-PDF source: no page renders); markdown evidence was checked against conversion/full.md'
+      : `${acc['vision-coverage'] ? 'done' : 'pending'} (page renders checked by independent visual judge)`,
     gap_categories: rounds.map((r) => String(r.note ?? '').slice(0, 80)).join('; ') || 'none',
   };
   try {

@@ -18,7 +18,7 @@ state: |
   Acceptance round {round} for {target}.
   Gap inventory: {major_count} major, {minor_count} minor.
   Gap categories observed: {gap_categories}
-  Vision verification: {vision_done} (page renders checked by independent visual judge)
+  Vision verification: {vision_line}
   Termination gate: two consecutive accept rounds with zero major gaps.
 questions:
   q_verdict:

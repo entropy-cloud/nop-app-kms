@@ -189,7 +189,7 @@ test('the source contract constants are the pinned dispatch and stage plan', () 
   assert.deepEqual(SOURCE_STAGE_PLAN, {
     'S0-structure-source': { status: 'done' },
   });
-  assert.equal(SOURCE_UNTIL_CAP, 'S5-fidelity-review');
+  assert.equal(SOURCE_UNTIL_CAP, 'S6-acceptance');
   assert.deepEqual(SOURCE_ADAPTER_ERROR_CODES, ['unsupported-format', 'output-invalid']);
   assert.deepEqual(IDENTITY_CONVERTER, { engine: 'identity', version: '1', argvTemplate: [] });
   assert.deepEqual(ZERO_SUMMARY, {

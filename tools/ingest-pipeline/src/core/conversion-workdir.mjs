@@ -150,6 +150,47 @@ const ATX_HEADING = /^ {0,3}(#{1,6})(?:[ \t]+(.*?))?[ \t]*$/;
 const FENCE = /^\s*(`{3,}|~{3,})/;
 
 /**
+ * Every fence-aware ATX heading of a markdown text, in document order.
+ *
+ * Returns `{level, title, lineStart, contentStart}` with no dedupe and no
+ * empty-title filtering (consumers apply their own policy):
+ *
+ * - `lineStart` is the index of the heading line's first character, including
+ *   its 0-3 leading spaces; `contentStart` is the index after the line
+ *   terminator (`\n` or `\r\n`; a lone `\r` is not a terminator), or the text
+ *   length for a final line without one.
+ * - `title` is the raw text between the ATX marker and the line end (untrimmed,
+ *   closing sequence kept): `# C#` is `C#`, `# Foo #` is `Foo #`.
+ * - Backtick and tilde fences are honored, so a heading-shaped line inside a
+ *   fenced block is never a heading.
+ */
+export function scanMarkdownHeadings(text) {
+  const source = String(text ?? '');
+  const headings = [];
+  let fence = null;
+  let lineStart = 0;
+  while (lineStart <= source.length) {
+    const newline = source.indexOf('\n', lineStart);
+    const lineEnd = newline < 0 ? source.length : newline;
+    let line = source.slice(lineStart, lineEnd);
+    if (line.endsWith('\r')) line = line.slice(0, -1);
+    const contentStart = newline < 0 ? source.length : newline + 1;
+    const marker = FENCE.exec(line);
+    if (fence) {
+      if (marker && marker[1][0] === fence.char && marker[1].length >= fence.length) fence = null;
+    } else if (marker) {
+      fence = { char: marker[1][0], length: marker[1].length };
+    } else {
+      const match = ATX_HEADING.exec(line);
+      if (match) headings.push({ level: match[1].length, title: match[2] ?? '', lineStart, contentStart });
+    }
+    if (newline < 0) break;
+    lineStart = newline + 1;
+  }
+  return headings;
+}
+
+/**
  * Derive S0's outline schema from markdown headings.
  *
  * ATX headings only (`#` .. `######`), fenced code ignored, empty titles dropped
@@ -161,25 +202,13 @@ const FENCE = /^\s*(`{3,}|~{3,})/;
 export function outlineFromMarkdown(text, { target, source } = {}) {
   const entries = [];
   const seen = new Set();
-  let fence = null;
-  for (const line of String(text ?? '').split(/\r?\n/)) {
-    const marker = FENCE.exec(line);
-    if (fence) {
-      if (marker && marker[1][0] === fence.char && marker[1].length >= fence.length) fence = null;
-      continue;
-    }
-    if (marker) {
-      fence = { char: marker[1][0], length: marker[1].length };
-      continue;
-    }
-    const match = ATX_HEADING.exec(line);
-    if (!match) continue;
-    const title = (match[2] ?? '').replace(/\s+#+\s*$/, '').trim();
+  for (const heading of scanMarkdownHeadings(text)) {
+    const title = heading.title.replace(/\s+#+\s*$/, '').trim();
     if (title === '') continue;
     const key = title.toLowerCase();
     if (seen.has(key)) continue;
     seen.add(key);
-    entries.push({ title, depth: match[1].length, page: null });
+    entries.push({ title, depth: heading.level, page: null });
   }
   return {
     target,

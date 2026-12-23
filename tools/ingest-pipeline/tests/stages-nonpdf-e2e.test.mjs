@@ -13,6 +13,7 @@
 
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { chmod, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { createServer } from 'node:http';
@@ -21,6 +22,7 @@ import path from 'node:path';
 import test from 'node:test';
 
 import { load as parseYaml } from 'js-yaml';
+import { dump as dumpYaml } from 'js-yaml';
 
 import { REGISTRY_TOOL_VERSION } from '../src/core/asset-registry.mjs';
 
@@ -53,6 +55,8 @@ async function startFakeServer(t) {
           answers: {
             q_class: { choice: 'A', confidence: 0.95, probabilities: { A: 0.95 } },
             q_genre: { choice: 'ops-manual', confidence: 0.9, probabilities: {} },
+            // S6's cross-verdict question; S1 ignores the extra answer.
+            q_verdict: { choice: 'accept', confidence: 0.9, probabilities: { accept: 0.9 } },
           },
         };
       } else if (req.url === '/v1/chat/completions') {
@@ -101,10 +105,16 @@ function runCli(args, { env = {} } = {}) {
 }
 
 /**
- * One fresh CLI run: fresh temp dir, fresh output dir, fresh fake server and fresh
- * sentinels. `extraConfig` lines are appended to the config file.
+ * One fresh environment: temp dir, output dir, fake server, sentinels and config.
+ * `run(args)` invokes the CLI; several runs can share the output dir, which is what
+ * a resume after authoring claims.yaml / acceptance.yaml needs. `extraConfig` lines
+ * are appended to the config file.
  */
-async function runPipeline(t, { extraConfig = [] } = {}) {
+async function openPipeline(t, {
+  extraConfig = [],
+  input = path.join(FIXTURES, 'doc', '47304.doc'),
+  stem = '47304',
+} = {}) {
   const dir = await mkdtemp(path.join(tmpdir(), 'nonpdf-e2e-'));
   t.after(() => rm(dir, { recursive: true, force: true }));
   const output = path.join(dir, 'out');
@@ -129,12 +139,19 @@ async function runPipeline(t, { extraConfig = [] } = {}) {
     '',
   ].join('\n'));
 
-  const result = await runCli(
-    ['--input', path.join(FIXTURES, 'doc', '47304.doc'), '--output', output, '--config', config],
+  const run = (args = []) => runCli(
+    ['--input', input, '--output', output, '--config', config, ...args],
     { env: { OMLX_URL: fake.url, MINERU_CLI: mineru.cli } },
   );
-  const workdir = path.join(output, '47304');
-  return { dir, output, workdir, fake, mineru, indexer, result };
+  const workdir = path.join(output, stem);
+  return { dir, output, workdir, fake, mineru, indexer, run };
+}
+
+/** One fresh environment plus one CLI run (default: stop at S5). */
+async function runPipeline(t, { args = ['--until', 'S5'], ...options } = {}) {
+  const env = await openPipeline(t, options);
+  const result = await env.run(args);
+  return { ...env, result };
 }
 
 async function chapterFiles(workdir) {
@@ -149,7 +166,6 @@ test('a legacy document runs to S5 in full mode with Office metadata and exact c
   const { workdir, fake, mineru, indexer, result } = await runPipeline(t);
 
   assert.equal(result.code, 0, `stdout:\n${result.stdout}\nstderr:\n${result.stderr}`);
-  assert.match(result.stdout, /non-PDF source: capping at S5 until S6 acceptance is adapted/);
   assert.match(result.stdout, /non-PDF source: already converted by the source adapter; MinerU not called/);
   assert.match(result.stdout, /retrieval handoff skipped: .*retrieval\.index: false/);
   assert.equal(existsSync(mineru.marker), false, 'MinerU was never spawned');
@@ -163,7 +179,9 @@ test('a legacy document runs to S5 in full mode with Office metadata and exact c
   assert.equal(state.stages['S4-images'].status, 'skipped');
   assert.equal(state.stages['S4-images'].reason, 'no image assets');
   assert.equal(state.stages['S5-fidelity-review'].status, 'done');
-  assert.equal(state.stages['S6-acceptance'].status, 'pending', 'capped before S6');
+  // This run is scoped to S5; the S6 acceptance surface is proven by the two
+  // claims/acceptance e2e tests below.
+  assert.equal(state.stages['S6-acceptance'].status, 'pending');
   assert.equal(state.stages['S7-extract'].status, 'pending', 'S7 is pending, not skipped');
 
   const classify = await readYaml(path.join(workdir, 'classify.yaml'));
@@ -281,4 +299,116 @@ test('a legacy document runs to S5 in mechanical mode with an extractive rollup 
   // Zero chat-completion requests; the classifier route is counted separately and still ran.
   assert.equal(fake.requests.filter((r) => r.route === '/v1/chat/completions').length, 0);
   assert.equal(fake.requests.filter((r) => r.route === '/v1/systemone').length, 1);
+});
+
+// --- S6 acceptance for a non-PDF source -------------------------------------
+
+/**
+ * A real S5 workdir from the rtf Office fixture (one top-level heading), plus the
+ * first section's body. The body/hash are computed here independently of claims.mjs.
+ */
+async function preparedS5(t) {
+  const env = await openPipeline(t, {
+    input: path.join(FIXTURES, 'rtf', 'tracked-changes.rtf'),
+    stem: 'tracked-changes',
+  });
+  const first = await env.run(['--until', 'S5']);
+  assert.equal(first.code, 0, `stdout:\n${first.stdout}\nstderr:\n${first.stderr}`);
+  const full = await readFile(path.join(env.workdir, 'conversion', 'full.md'), 'utf8');
+  const headingAt = full.search(/^#{1,6}[ \t]+/m);
+  const lineEnd = full.indexOf('\n', headingAt);
+  const headingLine = full.slice(headingAt, lineEnd).replace(/\r$/, '');
+  const title = headingLine.replace(/^#{1,6}[ \t]+/, '').replace(/\s+#+\s*$/, '').trim();
+  const body = full.slice(lineEnd + 1);
+  assert.ok(body.length >= 8, 'the fixture body is long enough for two claims');
+  return { ...env, full, title, body, bodyStart: lineEnd + 1 };
+}
+
+function mdClaim(claimKey, target, start, end, section, textHash) {
+  return {
+    claimKey,
+    evidence: [{
+      uri: `analyzed://${target}/full.md#chars=${start}-${end}&section=${encodeURIComponent(section)}`,
+      quote: 'q',
+      textHash,
+    }],
+  };
+}
+
+async function writeAcceptance(workdir) {
+  await writeFile(path.join(workdir, 'acceptance.yaml'), dumpYaml({
+    status: 'accepted',
+    'source-kind': 'nonpdf',
+    rounds: [{ round: 1, verdict: 'accept', major: 0, minor: 0 }],
+  }), 'utf8');
+}
+
+test('an Office document with two md claims and an accepted acceptance.yaml completes S6', async (t) => {
+  const env = await preparedS5(t);
+  const hash = createHash('sha256').update(env.body, 'utf8').digest('hex');
+  await writeFile(path.join(env.workdir, 'claims.yaml'), JSON.stringify({
+    claims: [
+      mdClaim('claim-a', 'tracked-changes', env.bodyStart, env.bodyStart + 4, env.title, hash),
+      mdClaim('claim-b', 'tracked-changes', env.bodyStart + 5, env.bodyStart + 8, env.title, hash),
+    ],
+  }), 'utf8');
+  await writeAcceptance(env.workdir);
+  const chatBefore = env.fake.requests.filter((r) => r.route === '/v1/chat/completions').length;
+
+  // --until S7 is capped back to S6 for a non-PDF source (the cap is logged).
+  const second = await env.run(['--resume', '--until', 'S7']);
+
+  assert.equal(second.code, 0, `stdout:\n${second.stdout}\nstderr:\n${second.stderr}`);
+  assert.match(second.stdout, /non-PDF source: capping at S6 acceptance \(S7 extraction stays pending\)/);
+  const state = await readYaml(path.join(env.workdir, 'state.yaml'));
+  assert.equal(state.stages['S6-acceptance'].status, 'done');
+  assert.equal(state.stages['S7-extract'].status, 'pending', 'S7 stays pending behind the cap');
+
+  // The claims read was non-empty and both md claims verified: S6 did not halt.
+  const claims = await readYaml(path.join(env.workdir, 'claims.yaml'));
+  assert.equal(claims.claims.length, 2);
+  assert.equal(existsSync(path.join(env.workdir, 'workitems', 'claim-stale.yaml')), false);
+  assert.equal(existsSync(path.join(env.workdir, 'workitems', 'claim-rework.yaml')), false);
+
+  const verdict = await readYaml(path.join(env.workdir, 'decisions', 'S6-model-verdict.yaml'));
+  assert.equal(verdict['model-verdict'], 'accept');
+  assert.equal(
+    env.fake.requests.filter((r) => r.route === '/v1/systemone' && r.body?.questions?.q_verdict).length,
+    1,
+    'the cross-verdict asked exactly one q_verdict',
+  );
+  assert.equal(
+    env.fake.requests.filter((r) => r.route === '/v1/chat/completions').length,
+    chatBefore,
+    'S6 adds no chat-completion call',
+  );
+});
+
+test('an accepted non-PDF document with a stale md claim halts at S6 without a cross-verdict', async (t) => {
+  const env = await preparedS5(t);
+  await writeFile(path.join(env.workdir, 'claims.yaml'), JSON.stringify({
+    claims: [mdClaim(
+      'claim-stale',
+      'tracked-changes',
+      env.bodyStart,
+      env.bodyStart + 4,
+      env.title,
+      createHash('sha256').update('wrong', 'utf8').digest('hex'),
+    )],
+  }), 'utf8');
+  await writeAcceptance(env.workdir);
+
+  const second = await env.run(['--resume']);
+
+  assert.equal(second.code, 2, `stdout:\n${second.stdout}\nstderr:\n${second.stderr}`);
+  assert.match(second.stdout, /stale claims block S6 acceptance/);
+  assert.match(second.stdout, /claim-stale/, 'the halt names the stale claim');
+  assert.equal(existsSync(path.join(env.workdir, 'decisions', 'S6-model-verdict.yaml')), false, 'no S6 cross-verdict file');
+  assert.equal(
+    env.fake.requests.filter((r) => r.route === '/v1/systemone' && r.body?.questions?.q_verdict).length,
+    0,
+    'no S6 cross-verdict call',
+  );
+  const queue = await readYaml(path.join(env.workdir, 'workitems', 'claim-rework.yaml'));
+  assert.deepEqual(queue.queue.map((row) => [row.claimKey, row.page]), [['claim-stale', null]]);
 });

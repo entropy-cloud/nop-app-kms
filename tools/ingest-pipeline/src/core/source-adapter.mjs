@@ -21,8 +21,8 @@
 // markdown and S2 is a no-op that records done, so a classification halt follows
 // the normal node-runner path (S1 running, exit 2, --resume legal) instead of a
 // pre-written illegal state. The effective `--until` for such a source is capped
-// at S5 by the CLI (S3 splits natively, S4 is asset-backed and S5 reads the
-// markdown); S6 acceptance waits for WI20.
+// at S6 by the CLI (S3 splits natively, S4 is asset-backed, S5 reads the markdown
+// and S6 gates acceptance); S7 extraction stays pending.
 //
 // Resumability is state-driven: when state.yaml carries `source-format` and
 // S0-structure-source is done the canonical artifacts are re-validated instead
@@ -101,8 +101,8 @@ export const FORMAT_FAMILY = Object.freeze({
   md: 'prose',
 });
 
-/** The stage a non-PDF run stops after: S5 summarizes the markdown; S6 acceptance waits for WI20. */
-export const SOURCE_UNTIL_CAP = 'S5-fidelity-review';
+/** The stage a non-PDF run stops after: S6 gates acceptance; S7 extraction stays pending. */
+export const SOURCE_UNTIL_CAP = 'S6-acceptance';
 
 /**
  * True when a workdir's `source-format` names a converted non-PDF source.
