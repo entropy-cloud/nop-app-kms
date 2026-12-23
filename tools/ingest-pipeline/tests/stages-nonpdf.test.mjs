@@ -635,6 +635,38 @@ test('S5: the upgrade is one-way - full overwrites mechanical, mechanical never 
   assert.equal((await readYamlFile(sidecarPath))['ai-status'], 'summarized');
 });
 
+test('S5: a resumed run restores a missing reason on a settled sidecar', async () => {
+  const { ctx, calls, chaptersDir } = await makeS5Env();
+  const sidecarPath = path.join(chaptersDir, '001-a.yaml');
+
+  await s5(ctx);
+  const first = await readYamlFile(sidecarPath);
+  const callsAfterFirst = calls.length;
+  assert.equal(first.reason, null);
+  delete first.reason;
+  await writeYamlFile(sidecarPath, first);
+
+  await s5(ctx);
+  const filled = await readYamlFile(sidecarPath);
+  assert.equal(filled.reason, null, 'the absent reason is backfilled as an explicit null');
+  assert.equal(filled.summary, first.summary, 'the summary is untouched');
+  assert.equal(calls.length, callsAfterFirst + 1, 'only the document call runs again');
+});
+
+test('S5: a resumed mechanical sidecar keeps its mechanical reason', async () => {
+  const { ctx, chaptersDir } = await makeS5Env({ intelligence: 'mechanical' });
+  const sidecarPath = path.join(chaptersDir, '001-a.yaml');
+
+  await s5(ctx);
+  const first = await readYamlFile(sidecarPath);
+  assert.equal(first.reason, 'intelligence-profile-mechanical');
+  delete first.reason;
+  await writeYamlFile(sidecarPath, first);
+
+  await s5(ctx);
+  assert.equal((await readYamlFile(sidecarPath)).reason, 'intelligence-profile-mechanical');
+});
+
 test('S5 PDF: the mechanical profile falls back extractively without reading the PDF or recording null metadata', async () => {
   const { ctx, calls, chaptersDir } = await makeS5Env({
     format: null,

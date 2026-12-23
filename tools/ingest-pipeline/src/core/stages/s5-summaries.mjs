@@ -288,7 +288,7 @@ export async function run(ctx) {
     if (settled) {
       // A resumed run still fills in metadata a crashed run left off the sidecar,
       // without touching the summary or its status.
-      if (metadata && ch.sidecar.source?.format === undefined) {
+      if (metadata && (ch.sidecar.source?.format === undefined || ch.sidecar.reason === undefined)) {
         await writeSidecar(ch, {
           source: {
             ...(ch.sidecar.source ?? {}),
@@ -296,6 +296,7 @@ export async function run(ctx) {
             converter: metadata.converter,
             assets: metadata.assets,
           },
+          reason: ch.sidecar.reason ?? (status === 'mechanical' ? MECHANICAL_REASON : null),
         });
       }
       ctx.log(`chapter ${ch.sidecar.seq ?? ch.file}: already summarized (${ch.sidecar['ai-status']}) — skip`);
