@@ -122,6 +122,13 @@ test('stripCode documents its heuristic limit: indented code blocks are scanned'
   assert.deepEqual([...scanMediaRefs(indented).counts.keys()], ['indented.png']);
 });
 
+test('stripCode does not treat a 4-space-indented fence as a fence', () => {
+  // CommonMark: four spaces indent the fence as an indented code block, so the
+  // body stays visible to the scanner (over-count, never hide an image).
+  const text = '    ```\n![y](media/y.png)\n    ```\n';
+  assert.match(stripCode(text), /media\/y\.png/);
+});
+
 test('scanMediaRefs counts refs, strips angle brackets and ignores code', () => {
   const text = '![a](media/a.png)\n![b](<media/b.png>)\n![a](media/a.png)\n`![x](media/x.png)`\n';
   const { counts, totalRefs } = scanMediaRefs(text);

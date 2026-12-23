@@ -122,7 +122,7 @@ export function stripCode(text) {
   const kept = [];
   let fence = null;
   for (const line of text.split(/\r?\n/)) {
-    const marker = /^\s*(`{3,}|~{3,})/.exec(line);
+    const marker = /^ {0,3}(`{3,}|~{3,})/.exec(line);
     if (fence) {
       if (marker && marker[1][0] === fence.char && marker[1].length >= fence.length) fence = null;
       continue;
@@ -141,7 +141,9 @@ export function stripCode(text) {
   ));
   // A code span never crosses a blank line (CommonMark), so a stray backtick
   // cannot swallow a real reference further down the document.
-  return masked.replace(/(`+)((?:[^\n]|\n(?!\s*\n))*?)\1/g, '').split(MASK).join('`');
+  // Inline code spans pair runs of one or two backticks; a run of three or more
+  // is a fence marker and must not swallow a body across lines.
+  return masked.replace(/(?<!`)(`{1,2})(?!`)((?:[^\n]|\n(?!\s*\n))*?)(?<!`)\1(?!`)/g, '').split(MASK).join('`');
 }
 
 const RAW_IMAGE_REF = /!\[[^\]]*\](?:\([^)]*\)|\[[^\]]*\])?/;
