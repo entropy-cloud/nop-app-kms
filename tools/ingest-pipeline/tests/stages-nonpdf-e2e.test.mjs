@@ -147,7 +147,7 @@ test('a legacy document runs to S5 with recorded reasons and no MinerU/PDF/index
   assert.deepEqual(registry.images, []);
   assert.equal(registry.stats.total, 0);
   assert.deepEqual(registry.stats['by-format'], {});
-  assert.deepEqual(registry.stats.disposition, { converted: 0, textified: 0, kept: 0, removed: 0, unclassified: 0, unsupported: 0, byClass: {}, discarded: 0 });
+  assert.deepEqual(registry.stats.disposition, { converted: 0, textified: 0, kept: 0, removed: 0, review: 0, unclassified: 0, unsupported: 0, byClass: {}, discarded: 0 });
 
   const summary = await readFile(path.join(workdir, 'summary.md'), 'utf8');
   assert.match(summary, /# Document Summary - Legacy Doc/);

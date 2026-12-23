@@ -110,14 +110,14 @@ export const VERIFICATION_STATUSES = Object.freeze([
 ]);
 
 /** S4 disposition values recorded on an entry. */
-export const ASSET_ACTIONS = Object.freeze(['kept', 'converted', 'removed']);
+export const ASSET_ACTIONS = Object.freeze(['kept', 'converted', 'removed', 'review']);
 
 /** Base stat counters (registry-owned). */
 export const BASE_STATS_FIELDS = Object.freeze(['total', 'by-format', 'deduped', 'dangling', 'missing']);
 
 /** Disposition counters (S4-owned; exactly S4's existing keys). */
 export const DISPOSITION_FIELDS = Object.freeze([
-  'converted', 'textified', 'kept', 'removed', 'unclassified', 'unsupported', 'byClass', 'discarded',
+  'converted', 'textified', 'kept', 'removed', 'review', 'unclassified', 'unsupported', 'byClass', 'discarded',
 ]);
 
 /** Ref forms the registry grammar recognizes. */
@@ -260,14 +260,14 @@ export function emptyVerification() {
 
 export function emptyDisposition() {
   return {
-    converted: 0, textified: 0, kept: 0, removed: 0, unclassified: 0, unsupported: 0, byClass: {}, discarded: 0,
+    converted: 0, textified: 0, kept: 0, removed: 0, review: 0, unclassified: 0, unsupported: 0, byClass: {}, discarded: 0,
   };
 }
 
 function normalizeDisposition(value) {
   const out = emptyDisposition();
   if (value === null || typeof value !== 'object') return out;
-  for (const key of ['converted', 'textified', 'kept', 'removed', 'unclassified', 'unsupported', 'discarded']) {
+  for (const key of ['converted', 'textified', 'kept', 'removed', 'review', 'unclassified', 'unsupported', 'discarded']) {
     if (Number.isInteger(value[key]) && value[key] >= 0) out[key] = value[key];
   }
   if (value.byClass && typeof value.byClass === 'object') {
@@ -326,6 +326,7 @@ export function dispositionOf(registry) {
     if (image.action === 'converted') out.converted += 1;
     if (image.action === 'kept') out.kept += 1;
     if (image.action === 'removed') out.removed += 1;
+    if (image.action === 'review') out.review += 1;
     if (!image.classification) out.unclassified += 1;
     if (image.verification?.status === 'textified') out.textified += 1;
     if (image.verification?.status === 'unsupported') out.unsupported += 1;
@@ -800,6 +801,7 @@ function mergeEntry(base, incoming) {
     merged.verification = base.verification ?? incoming.verification;
     merged.classification = base.classification ?? incoming.classification ?? null;
     merged.action = base.action ?? incoming.action ?? null;
+    merged.converted = base.converted ?? incoming.converted ?? null;
     merged.refs = Number.isInteger(base.refs) ? base.refs : incoming.refs;
   }
   return merged;
@@ -809,8 +811,8 @@ function mergeEntry(base, incoming) {
  * Merge two registries keyed by assetId.
  *
  * Incoming structural fields win, except that `seq` and `asset-ref` are always
- * preserved and `verification`, `classification`, `action` and `refs` survive
- * unless the incoming entry carries a new classification. Aliases are unioned
+ * preserved and `verification`, `classification`, `action`, `converted` and
+ * `refs` survive unless the incoming entry carries a new classification. Aliases are unioned
  * and sorted, top-level `discarded` is unioned and deduped by assetId, base
  * stats stay registry-owned while `stats.disposition` is S4-owned, and images
  * are ordered by assetId. Merging twice equals merging once.

@@ -19,6 +19,13 @@ export const PACKAGE_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.
 
 export const REQUIRED_MODEL_ROLES = ['classifier', 'summarizer'];
 
+/** Default confidence floor for a model image classification (S4 triage). */
+export const IMAGE_CONFIDENCE_FLOOR_DEFAULT = 0.5;
+
+/** Default class dispositions before `images.*_classes` overrides (S4 triage). */
+export const IMAGE_CONVERT_CLASSES_DEFAULT = Object.freeze(['table', 'form', 'flow']);
+export const IMAGE_REMOVE_CLASSES_DEFAULT = Object.freeze(['logo', 'decorative']);
+
 // engines.office defaults mirror config.default.yaml; the adapter applies them so
 // a caller holding only a partial engines.office object still gets one full config.
 export const OFFICE_ENGINE_DEFAULTS = Object.freeze({
@@ -70,6 +77,27 @@ export function interpolate(value, env = process.env) {
 
 export function isPlainObject(v) {
   return v !== null && typeof v === 'object' && !Array.isArray(v);
+}
+
+/**
+ * Resolve the `images` disposition section into the two class lists S4 layers
+ * over its base table. A class in both lists is a ConfigError: the winning
+ * disposition would otherwise depend on evaluation order.
+ */
+export function imageDispositionConfig(images = {}) {
+  if (images === null || images === undefined) images = {};
+  if (!isPlainObject(images)) throw new ConfigError('images must be a mapping');
+  const convert = images.convert_classes === undefined ? [...IMAGE_CONVERT_CLASSES_DEFAULT] : images.convert_classes;
+  const remove = images.remove_classes === undefined ? [...IMAGE_REMOVE_CLASSES_DEFAULT] : images.remove_classes;
+  for (const [key, value] of [['convert_classes', convert], ['remove_classes', remove]]) {
+    if (!Array.isArray(value) || value.some((item) => typeof item !== 'string' || item === '')) {
+      throw new ConfigError(`images.${key} must be an array of class names`);
+    }
+  }
+  const removeSet = new Set(remove);
+  const overlap = [...new Set(convert)].filter((cls) => removeSet.has(cls)).sort();
+  if (overlap.length) throw new ConfigError(`images.convert_classes and remove_classes overlap: ${overlap[0]}`);
+  return { convert: [...new Set(convert)].sort(), remove: [...new Set(remove)].sort() };
 }
 
 export function deepMerge(base, override) {
@@ -155,6 +183,7 @@ export function validateConfig(config) {
     resolveModelRole(config.models, role);
   }
   if (!config.pipeline?.split) throw new ConfigError('pipeline.split section is missing');
+  if (config.images !== undefined) imageDispositionConfig(config.images);
   if (config.engines?.office !== undefined) validateOfficeConfig(config.engines.office);
   return config;
 }

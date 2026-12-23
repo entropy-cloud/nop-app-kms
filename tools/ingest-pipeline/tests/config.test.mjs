@@ -184,3 +184,19 @@ test('engines.office: a non-mapping section is rejected', () => {
     assert.throws(() => validateConfig(withOffice(office)), /engines\.office/, JSON.stringify(office));
   }
 });
+
+// --- images ---------------------------------------------------------------
+
+test('images: a class in both convert_classes and remove_classes is a ConfigError', () => {
+  const withImages = (images) => ({ ...validPipeline(), images });
+  assert.ok(validateConfig(withImages({})), 'defaults are not an overlap');
+  assert.throws(
+    () => validateConfig(withImages({ convert_classes: ['logo'], remove_classes: ['logo', 'decorative'] })),
+    (error) => error instanceof ConfigError
+      && error.message === 'images.convert_classes and remove_classes overlap: logo',
+  );
+  assert.throws(
+    () => validateConfig(withImages({ convert_classes: ['table'], remove_classes: ['table'] })),
+    /images\.convert_classes and remove_classes overlap: table/,
+  );
+});

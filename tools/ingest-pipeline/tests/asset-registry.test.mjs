@@ -107,7 +107,7 @@ test('the contract constants pin every field with a type, a default, a producer 
     'refs', 'seq', 'asset-ref', 'classification', 'action', 'converted', 'verification',
   ]);
   assert.deepEqual(DISPOSITION_FIELDS, [
-    'converted', 'textified', 'kept', 'removed', 'unclassified', 'unsupported', 'byClass', 'discarded',
+    'converted', 'textified', 'kept', 'removed', 'review', 'unclassified', 'unsupported', 'byClass', 'discarded',
   ]);
   assert.deepEqual(ASSET_REGISTRY_ERROR_CODES, [
     'registry-invalid', 'asset-missing', 'dangling-reference', 'hash-mismatch', 'manifest-invalid',
@@ -443,6 +443,26 @@ test('merge preserves a prior vision verdict across a producer re-export', () =>
   assert.equal(image.action, 'kept');
   assert.equal(image.verification.status, 'classified');
   assert.equal(dispositionOf(merged).kept, 1, 'the S4 disposition derives from the preserved verdict');
+});
+
+test('merge preserves converted when the incoming entry carries no new classification', () => {
+  const existing = locatorRegistry({
+    assetRef: 'images/assets/img-001.png',
+    classification: 'flow',
+    verification: { status: 'textified', confidence: 0.9, notes: 'flow' },
+  });
+  existing.images[0].action = 'converted';
+  existing.images[0].converted = { kind: 'mermaid', target: 'images/converted/img-001.mmd' };
+  // registryFromManifest writes converted: null for every incoming entry.
+  const incoming = locatorRegistry();
+  incoming.images[0].converted = null;
+  assert.equal(incoming.images[0].converted, null);
+
+  const merged = mergeRegistry(existing, incoming);
+
+  assert.deepEqual(merged.images[0].converted, { kind: 'mermaid', target: 'images/converted/img-001.mmd' });
+  assert.equal(merged.images[0].classification, 'flow');
+  assert.equal(merged.images[0].action, 'converted');
 });
 
 test('merging twice equals merging once (byte-identical)', () => {

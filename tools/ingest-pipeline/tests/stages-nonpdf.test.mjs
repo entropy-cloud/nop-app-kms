@@ -161,7 +161,6 @@ test('S4 non-PDF: manifest assets are classified, textified/kept/removed and re-
 
   assert.deepEqual(res, {});
   assert.equal(existsSync(sentinel.marker), false, 'MinerU was never spawned');
-  assert.deepEqual(log, ['classify', 'convert', 'classify', 'classify']);
 
   const full = await readFile(path.join(ctx.outDir, 'conversion', 'full.md'), 'utf8');
   assert.match(full, /<table data-src="a\.png">/);
@@ -183,8 +182,11 @@ test('S4 non-PDF: manifest assets are classified, textified/kept/removed and re-
   const byFile = new Map(reg.images.map((i) => [i.file, i]));
   assert.deepEqual(['media/a.png', 'media/b.png', 'media/c.png'].map((file) => byFile.get(file).verification.status), ['textified', 'kept', 'removed']);
   assert.deepEqual(['media/a.png', 'media/b.png', 'media/c.png'].map((file) => byFile.get(file).action), ['converted', 'kept', 'removed']);
+  // Triage classifies every launched asset first (assetId order), then the
+  // converted one is textified: three classifications, one conversion.
+  assert.deepEqual(log, ['classify', 'classify', 'classify', 'convert']);
   assert.deepEqual(reg.discarded.map((d) => d.file), ['media/c.png']);
-  assert.deepEqual(reg.stats.disposition, { converted: 1, textified: 1, kept: 1, removed: 1, unclassified: 0, unsupported: 0, byClass: { logo: 1, photo: 1, table: 1 }, discarded: 1 });
+  assert.deepEqual(reg.stats.disposition, { converted: 1, textified: 1, kept: 1, removed: 1, review: 0, unclassified: 0, unsupported: 0, byClass: { logo: 1, photo: 1, table: 1 }, discarded: 1 });
   assert.equal(reg.stats.total, 3);
   assert.deepEqual(reg.stats['by-format'], { png: 3 });
   assert.equal(reg.stats.dangling, 0);
@@ -217,7 +219,7 @@ test('S4 non-PDF: zero assets writes the empty registry and skips with the expli
   assert.deepEqual(reg.discarded, []);
   assert.equal(reg.stats.total, 0);
   assert.deepEqual(reg.stats['by-format'], {});
-  assert.deepEqual(reg.stats.disposition, { converted: 0, textified: 0, kept: 0, removed: 0, unclassified: 0, unsupported: 0, byClass: {}, discarded: 0 });
+  assert.deepEqual(reg.stats.disposition, { converted: 0, textified: 0, kept: 0, removed: 0, review: 0, unclassified: 0, unsupported: 0, byClass: {}, discarded: 0 });
   assert.equal(await readFile(path.join(ctx.outDir, 'conversion', 'full.md'), 'utf8'), fullBefore);
   assert.equal(existsSync(path.join(ctx.outDir, 'split')), false, 'nothing changed, so no re-split');
 });
@@ -267,6 +269,10 @@ test('S4 non-PDF: a second run preserves the prior classification and seq withou
   for (const image of second.images) {
     assert.equal(image.seq, prior.get(image.file).seq, `${image.file}: seq unchanged`);
     assert.equal(image.classification, prior.get(image.file).classification, `${image.file}: classification preserved`);
+  }
+  assert.deepEqual(second.images, first.images, 'the full entry (including converted) is preserved');
+  for (const image of first.images.filter((i) => i.converted)) {
+    assert.ok(existsSync(path.join(ctx.outDir, image.converted.target)), `${image.file}: converted artifact exists`);
   }
   assert.equal(log.length, calls, 'no second vision pass for already dispositioned assets');
   assert.deepEqual(second.stats.disposition, first.stats.disposition);

@@ -103,6 +103,7 @@ pipeline:
 images:
   remove_classes: [logo, decorative]
   convert_classes: [table, form, flow]   # -> HTML / HTML / mermaid, source image kept as link
+  confidence_floor: 0.5                 # a model class below this is reviewed, never applied silently
 
 orchestrator:
   impl: langgraph               # langgraph | sequential (dependency-free fallback)
