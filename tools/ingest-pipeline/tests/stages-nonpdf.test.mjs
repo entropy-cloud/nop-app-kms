@@ -16,6 +16,7 @@ import { outlineFromMarkdown } from '../src/core/conversion-workdir.mjs';
 import { executeStage } from '../src/orchestrator/node-runner.mjs';
 import { run as s2 } from '../src/core/stages/s2-convert.mjs';
 import { run as s4, mimeTypeOf } from '../src/core/stages/s4-images.mjs';
+import { prepareSource } from '../src/core/source-adapter.mjs';
 import {
   run as s5,
   extractiveSummary,
@@ -261,6 +262,25 @@ test('S4 non-PDF: zero assets writes the empty registry and skips with the expli
   assert.deepEqual(quality.assets.entries, []);
   assert.deepEqual(quality.metrics, reg.stats.disposition);
   assert.equal(existsSync(path.join(ctx.outDir, 'workitems', 'S4-image-review.yaml')), false);
+});
+
+test('S4 non-PDF: an md identity workdir manifest is accepted and skips with zero assets', async () => {
+  const ctx = await makeCtx({ input: 'sample.md' });
+  const inputPath = path.join(ctx.outDir, 'sample.md');
+  await writeFile(inputPath, '# Doc\n\nplain text, no images\n', 'utf8');
+  ctx.input = inputPath;
+  await writeState(ctx.outDir, initialState({ target: 'doc', source: 'sample.md' }));
+  const prepared = await prepareSource(ctx, { until: 'S0' });
+  assert.equal(prepared.format, 'md');
+  ctx.sourceFormat = 'md';
+
+  const res = await s4(ctx);
+
+  assert.deepEqual(res, { skipped: 'no image assets' });
+  const reg = await readYamlFile(path.join(ctx.outDir, 'images', 'image-registry.yaml'));
+  assert.deepEqual(reg.images, []);
+  assert.equal(reg['source-format'], 'md');
+  assert.equal(reg.stats.total, 0);
 });
 
 test('S4 non-PDF: the no-image-assets early return still fails on a dangling ref', async () => {

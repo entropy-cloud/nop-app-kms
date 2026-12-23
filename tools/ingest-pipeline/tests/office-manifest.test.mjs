@@ -26,6 +26,7 @@ import {
   scanImageRefs,
   writeManifest,
 } from '../src/core/office-manifest.mjs';
+import { SOURCE_FORMATS } from '../src/core/source-adapter.mjs';
 
 async function makeWorkdir(t) {
   const dir = await mkdtemp(path.join(tmpdir(), 'office-manifest-test-'));
@@ -73,7 +74,9 @@ function validManifest(overrides = {}) {
 
 test('the manifest schema constants are the closed sets the adapters rely on', () => {
   assert.equal(MANIFEST_VERSION, 1);
-  assert.deepEqual(FORMATS, ['doc', 'xls', 'ppt', 'docx', 'xlsx', 'pptx', 'odt', 'ods', 'odp', 'rtf']);
+  // The manifest represents every markdown-native source format: the pdf path
+  // never writes this manifest and html is refused before conversion.
+  assert.deepEqual([...FORMATS].sort(), SOURCE_FORMATS.filter((format) => format !== 'pdf' && format !== 'html').sort());
   assert.deepEqual(CONVERT_TARGETS, { ooxml: ['md'], legacy: ['md'] });
   assert.deepEqual(OFFICE_MEDIA_PREFIXES, {
     docx: 'word/media/',

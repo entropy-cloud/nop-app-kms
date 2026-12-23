@@ -38,7 +38,9 @@ import {
   shortIdOf,
   validateRegistry,
 } from '../src/core/asset-registry.mjs';
-import { writeManifest } from '../src/core/office-manifest.mjs';
+import { assertManifestRepresentable, writeManifest } from '../src/core/office-manifest.mjs';
+import { prepareSource } from '../src/core/source-adapter.mjs';
+import { initialState, writeState } from '../src/core/state.mjs';
 import { extractOfficeAssets } from '../src/core/office-assets.mjs';
 import { convertLegacy } from '../src/core/legacy-convert.mjs';
 import { materializeConversion } from '../src/core/conversion-workdir.mjs';
@@ -327,6 +329,28 @@ test('an empty asset set normalizes to no entries and zero stats', async (t) => 
   assert.deepEqual(registry.stats.disposition, emptyDisposition());
   const { problems } = await validateRegistry(registry, { workdir: work, fullMd: '# Doc\n\nno images\n' });
   assert.deepEqual(problems, []);
+});
+
+test('an md identity workdir manifest is representable and normalizes to no entries', async (t) => {
+  const work = await makeWorkdir(t);
+  const input = path.join(work, 'sample.md');
+  await writeFile(input, '# Doc\n\nplain text, no images\n', 'utf8');
+  const outDir = path.join(work, 'out');
+  await mkdir(outDir, { recursive: true });
+  await writeState(outDir, initialState({ target: 'doc', source: 'sample.md' }));
+
+  const prepared = await prepareSource({ input, outDir, log: () => {} }, { until: 'S0' });
+  assert.equal(prepared.format, 'md');
+
+  const manifest = await readYamlFile(path.join(outDir, 'assets', 'manifest.yaml'));
+  assert.equal(manifest.format, 'md', 'the identity writes its own format into the manifest');
+  assert.deepEqual(manifest.assets, []);
+  assert.doesNotThrow(() => assertManifestRepresentable(manifest));
+
+  const registry = await registryFromManifest({ workdir: outDir, manifest });
+  assert.deepEqual(registry.images, []);
+  assert.equal(registry['source-format'], 'md');
+  assert.equal(registry.stats.total, 0);
 });
 
 test('the ref grammar recognizes all four forms and keeps the code-fence policy', () => {

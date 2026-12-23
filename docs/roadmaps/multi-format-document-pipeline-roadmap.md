@@ -50,6 +50,10 @@ audit-rounds: 0
 - [x] WI23 Deployment, operations and version pinning (Owner: `docs/guides/pdf-pipeline-operations.md`; Deliverable: Java/nop-cli install and pinning with a jar checksum, a locked JS dependency set, a startup capability probe, an offline install path and an updated runbook; deps: WI10)
 - [ ] WI24 Final end-to-end acceptance and completion report (Owner: `docs/architecture/ingest-pipeline.md`; Deliverable: a customer-material drill for every supported format (upload -> wait -> ZIP -> markdown/HTML/assets/Mermaid inspection -> optional index query) with recorded results and a completion summary; deps: WI19, WI20, WI21, WI22, WI23)
 
+### M5 — Follow-ups From Acceptance
+
+- [x] WI25 md identity manifest representability (Owner: `docs/architecture/ingest-pipeline.md`; Deliverable: the md identity conversion writes an asset manifest the registry accepts (add `md` to the closed `FORMATS` set or skip the manifest for zero-asset sources), with regression tests and a re-run of the WI24 md row; deps: WI12)
+
 ## Framework / Platform Reuse
 
 - `nop-cli convert` and `nop-cli split` already cover docx -> markdown, xlsx -> markdown/html/shtml, pptx -> markdown, markdown split by heading level and shtml split by sheet (`nop-format/nop-converter` registry plus `nop-excel` `SimpleHtmlSplitter`). The roadmap reuses them instead of reimplementing OOXML.
@@ -102,6 +106,8 @@ flowchart LR
   WI21 --> WI24
   WI22 --> WI24
   WI23 --> WI24
+  WI12 --> WI25
+  WI25 --> WI24
 ```
 
 ## Cross-Cutting

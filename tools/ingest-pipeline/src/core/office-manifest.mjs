@@ -19,8 +19,12 @@ import { dump as dumpYaml } from 'js-yaml';
 /** Current manifest schema version. */
 export const MANIFEST_VERSION = 1;
 
-/** Closed set of formats a converted document can have. */
-export const FORMATS = Object.freeze(['doc', 'xls', 'ppt', 'docx', 'xlsx', 'pptx', 'odt', 'ods', 'odp', 'rtf']);
+/**
+ * Closed set of formats a converted document can have. `md` is a source format
+ * served by the identity path (source-adapter.mjs): it extracts no media, so its
+ * zero-asset manifest is representable here and S4 skips it.
+ */
+export const FORMATS = Object.freeze(['doc', 'xls', 'ppt', 'docx', 'xlsx', 'pptx', 'odt', 'ods', 'odp', 'rtf', 'md']);
 
 /** Media extensions the manifest can represent. */
 export const MEDIA_EXTENSIONS = Object.freeze([
