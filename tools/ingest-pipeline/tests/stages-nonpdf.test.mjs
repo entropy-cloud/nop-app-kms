@@ -336,6 +336,7 @@ test('S4 non-PDF: a second run preserves the prior classification and seq withou
 
   await s4(ctx);
   const first = await readYamlFile(registryPath);
+  assert.ok(first.images.length > 0, 'the fixture really produced images');
   const prior = new Map(first.images.map((image) => [image.file, { seq: image.seq, classification: image.classification }]));
   const calls = log.length;
 

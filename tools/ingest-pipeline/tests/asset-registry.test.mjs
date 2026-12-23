@@ -534,6 +534,40 @@ test('merging twice equals merging once (byte-identical)', () => {
   assert.deepEqual(once.images.map((image) => image.assetId), [...once.images.map((image) => image.assetId)].sort());
 });
 
+test('merge renumbers a new entry whose seq collides with a preserved one', () => {
+  const base = { doc: 'doc', 'source-format': 'pptx', images: [{ file: 'mineru-locator::doc:x/page:0/a.png', seq: 1 }], discarded: [], stats: {} };
+  const incoming = { doc: 'doc', 'source-format': 'pptx', images: [{ file: 'mineru-locator::doc:x/page:0/b.png', seq: 1 }], discarded: [], stats: {} };
+
+  const merged = mergeRegistry(base, incoming);
+
+  assert.equal(merged.images.length, 2);
+  const seqs = merged.images.map((image) => image.seq);
+  assert.equal(new Set(seqs).size, 2, 'seq values stay unique');
+  const preserved = merged.images.find((image) => image.file === 'mineru-locator::doc:x/page:0/a.png');
+  assert.equal(preserved.seq, 1, 'the base entry keeps its seq');
+  const added = merged.images.find((image) => image.file === 'mineru-locator::doc:x/page:0/b.png');
+  assert.equal(added.seq, 2, 'the colliding new entry is renumbered to max+1');
+});
+
+test('a legacy file-backed entry without a hash derives its id from the file bytes', async () => {
+  const dir = await mkdtemp(path.join(tmpdir(), 'asset-legacy-'));
+  try {
+    await mkdir(path.join(dir, 'media'), { recursive: true });
+    const bytes = Buffer.from('png-bytes');
+    await writeFile(path.join(dir, 'media', 'a.png'), bytes);
+
+    const normalized = await normalizeRegistry({ doc: 'doc', images: [{ file: 'media/a.png', seq: 1 }] }, { workdir: dir });
+
+    const [image] = normalized.images;
+    const digest = createHash('sha256').update(bytes).digest('hex');
+    assert.equal(image.sha256, digest);
+    assert.equal(image.bytes, bytes.length);
+    assert.equal(image.assetId, assetIdFromSha256(digest));
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
 test('a legacy locator registry is normalized on read, keeping seq and asset-ref', async () => {
   const normalized = await normalizeRegistry({
     doc: 'doc',

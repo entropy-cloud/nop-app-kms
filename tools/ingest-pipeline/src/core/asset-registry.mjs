@@ -388,10 +388,6 @@ export function scanAssetRefs(text) {
   return { refs, unsupported };
 }
 
-// office-manifest owns stripCode; imported statically at the bottom of the
-// import list to keep the dependency direction one-way (registry -> manifest).
-import { stripCode as stripCodeShared } from './office-manifest.mjs';
-
 /** Resolve one ref against a registry through file, asset-ref or aliases. */
 export function resolveRef(ref, registry) {
   const wanted = normalizeRef(ref);
@@ -827,6 +823,26 @@ export function mergeRegistry(existing, incoming) {
     const base = byId.get(entry.assetId);
     byId.set(entry.assetId, base ? mergeEntry(base, entry) : entry);
   }
+  const images = [...byId.values()].sort(byAssetId);
+  // A preserved seq must win over an incoming one: reserve every seq owned by
+  // the base registry first, then renumber only the colliding new entries.
+  const baseIds = new Set((left?.images ?? []).map((entry) => entry.assetId));
+  const used = new Set();
+  let next = Math.max(0, ...images.map((entry) => (Number.isInteger(entry.seq) ? entry.seq : 0))) + 1;
+  for (const entry of images) {
+    if (!baseIds.has(entry.assetId)) continue;
+    if (Number.isInteger(entry.seq)) used.add(entry.seq);
+  }
+  for (const entry of images) {
+    if (baseIds.has(entry.assetId)) continue;
+    if (Number.isInteger(entry.seq) && !used.has(entry.seq)) {
+      used.add(entry.seq);
+      continue;
+    }
+    entry.seq = next;
+    used.add(next);
+    next += 1;
+  }
   const disposition = isEmptyDisposition(right?.stats?.disposition)
     ? normalizeDisposition(left?.stats?.disposition)
     : normalizeDisposition(right?.stats?.disposition);
@@ -837,7 +853,7 @@ export function mergeRegistry(existing, incoming) {
     'source-sha256': right?.['source-sha256'] ?? left?.['source-sha256'] ?? null,
     'source-sha256-full': right?.['source-sha256-full'] ?? left?.['source-sha256-full'] ?? null,
     'tool-version': right?.['tool-version'] ?? left?.['tool-version'] ?? REGISTRY_TOOL_VERSION,
-    images: [...byId.values()].sort(byAssetId),
+    images,
     discarded: [...(left?.discarded ?? []), ...(right?.discarded ?? [])],
     stats: {
       deduped: Math.max(left?.stats?.deduped ?? 0, right?.stats?.deduped ?? 0),
