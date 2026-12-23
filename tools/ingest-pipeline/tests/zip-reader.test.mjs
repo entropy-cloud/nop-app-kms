@@ -6,7 +6,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { ZIP_LIMITS, ZipError, openZip } from '../src/core/zip-reader.mjs';
+import { MAX_COMPRESSION_RATIO, ZIP_LIMITS, ZipError, openZip } from '../src/core/zip-reader.mjs';
 import { buildZip, centralOffset } from './helpers/build-zip.mjs';
 
 const code = (expected) => (error) => {
@@ -102,4 +102,12 @@ test('duplicate central-directory names are refused instead of last-one-wins', (
     { name: 'dup.txt', data: 'second' },
   ]);
   assert.throws(() => openZip(zip), (error) => error.code === 'zip-invalid' && error.detail === 'duplicate-entry');
+});
+
+test('a declared compression ratio above MAX_COMPRESSION_RATIO is refused before inflation', () => {
+  assert.equal(MAX_COMPRESSION_RATIO, 100);
+  // A normal document entry stays far below the cap.
+  assert.doesNotThrow(() => openZip(buildZip([{ name: 'a.xml', data: '<a>normal text</a>' }])));
+  const bomb = buildZip([{ name: 'bomb.bin', data: Buffer.alloc(1 << 20) }]);
+  assert.throws(() => openZip(bomb), (error) => error.code === 'zip-too-large' && error.detail === 'compression-ratio');
 });

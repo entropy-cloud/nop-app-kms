@@ -15,6 +15,17 @@
 
 import { inflateRawSync } from 'node:zlib';
 
+/**
+ * Maximum declared `uncompressed / compressed` ratio of one entry.
+ *
+ * A ZIP bomb is a small archive that declares (and inflates to) a huge payload;
+ * the byte caps alone let a 64 MiB entry hide behind a few kilobytes. A normal
+ * document entry stays far below this (text is the worst case at roughly 10-30x,
+ * media is already compressed); anything above it is refused before the entry is
+ * inflated. The actual-output cap stays the backstop for a lying header.
+ */
+export const MAX_COMPRESSION_RATIO = 100;
+
 /** Named caps: enforced on the declared sizes and on the actual inflated output. */
 export const ZIP_LIMITS = Object.freeze({
   MAX_ENTRIES: 4096,
@@ -134,6 +145,13 @@ export function openZip(input, { limits = ZIP_LIMITS } = {}) {
     }
     if (size > limits.MAX_ENTRY_BYTES) {
       throw new ZipError('zip-too-large', `${name} declares ${size} bytes (cap ${limits.MAX_ENTRY_BYTES})`, 'entry-bytes');
+    }
+    if (size > 0 && (compressedSize === 0 || size / compressedSize > MAX_COMPRESSION_RATIO)) {
+      throw new ZipError(
+        'zip-too-large',
+        `${name} declares a ${compressedSize === 0 ? 'infinite' : Math.floor(size / compressedSize)}x compression ratio (cap ${MAX_COMPRESSION_RATIO}x)`,
+        'compression-ratio',
+      );
     }
     declaredTotal += size;
     if (declaredTotal > limits.MAX_TOTAL_BYTES) {

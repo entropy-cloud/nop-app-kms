@@ -118,6 +118,7 @@ test('engines.office: shipped defaults are the pinned adapter defaults', async (
     'max-input-bytes': 134217728,
     'max-output-bytes': 67108864,
     'max-stdio-bytes': 65536,
+    'jvm-max-heap-mb': 512,
   });
   assert.deepEqual(cfg.engines.office, { ...OFFICE_ENGINE_DEFAULTS });
 });
@@ -165,7 +166,7 @@ test('engines.office: min-version must be a string of numeric dot segments', () 
 });
 
 test('engines.office: every limit must be a finite positive integer', () => {
-  const keys = ['timeout-ms', 'kill-grace-ms', 'max-input-bytes', 'max-output-bytes', 'max-stdio-bytes'];
+  const keys = ['timeout-ms', 'kill-grace-ms', 'max-input-bytes', 'max-output-bytes', 'max-stdio-bytes', 'jvm-max-heap-mb'];
   const badValues = [0, -1, 1.5, NaN, Infinity, '1000', null, true];
   for (const key of keys) {
     for (const value of badValues) {
@@ -182,6 +183,18 @@ test('engines.office: every limit must be a finite positive integer', () => {
 test('engines.office: a non-mapping section is rejected', () => {
   for (const office of ['nop-cli', 42, ['nop-cli'], null]) {
     assert.throws(() => validateConfig(withOffice(office)), /engines\.office/, JSON.stringify(office));
+  }
+});
+
+test('engines.office: jvm-max-heap-mb defaults to 512 and must be a positive integer', () => {
+  assert.equal(OFFICE_ENGINE_DEFAULTS['jvm-max-heap-mb'], 512);
+  assert.ok(validateConfig(withOffice({ 'jvm-max-heap-mb': 1024 })));
+  for (const value of [0, -1, 1.5, NaN, Infinity, '512', null, true]) {
+    assert.throws(
+      () => validateConfig(withOffice({ 'jvm-max-heap-mb': value })),
+      /engines\.office\.jvm-max-heap-mb/,
+      JSON.stringify(value),
+    );
   }
 });
 

@@ -1,0 +1,223 @@
+# tests/corpus/office/hostile/manifest.yaml - hostile fixture manifest.
+#
+# Every row names one generated fixture (build-hostile.mjs writes it into the
+# gitignored out/), the production entry that consumes it and the exact outcome
+# the security suite asserts. Codes are the boundary codes from the plan's
+# mapping table (the internal SecurityError code is disambiguated by detail);
+# expectedRecord carries a recorded log field, expectedSignal a killed process.
+#
+# kind is the threat id from src/core/office-security.mjs THREATS (plus the
+# non-threat rows normal/opaque/zip-invalid).
+version: 1
+rows:
+  - id: ratio-bomb
+    format: docx
+    kind: zip-bomb
+    entry: officeEngine.convert
+    expect: fail
+    expectedCode: input-invalid
+    expectedDetail: zip
+    expectedSignal: null
+    expectedRecord: null
+    notes: one media entry declares a compression ratio above MAX_COMPRESSION_RATIO
+
+  - id: ratio-bomb-assets
+    format: docx
+    kind: zip-bomb
+    entry: extractOfficeAssets
+    expect: fail
+    expectedCode: asset-too-large
+    expectedDetail: compression-ratio
+    expectedSignal: null
+    expectedRecord: null
+    notes: the same bomb at the asset-extraction boundary keeps the zip-cap code
+
+  - id: ratio-bomb-legacy
+    format: odt
+    kind: zip-bomb
+    entry: convertLegacy
+    expect: fail
+    expectedCode: asset-too-large
+    expectedDetail: compression-ratio
+    expectedSignal: null
+    expectedRecord: null
+    notes: a real ODT container plus one bomb entry
+
+  - id: entity-utf16
+    format: docx
+    kind: xml-entity
+    entry: officeEngine.convert
+    expect: fail
+    expectedCode: input-invalid
+    expectedDetail: xml-entity
+    expectedSignal: null
+    expectedRecord: null
+    notes: UTF-16LE XML part with a DOCTYPE/ENTITY declaration
+
+  - id: entity-utf16-legacy
+    format: odt
+    kind: xml-entity
+    entry: convertLegacy
+    expect: fail
+    expectedCode: archive-invalid
+    expectedDetail: xml-entity
+    expectedSignal: null
+    expectedRecord: null
+    notes: a real ODT container plus a UTF-16LE entity part under Pictures/
+
+  - id: macro-docx
+    format: docx
+    kind: macro
+    entry: officeEngine.convert
+    expect: pass
+    expectedCode: null
+    expectedDetail: null
+    expectedSignal: null
+    expectedRecord:
+      macros: true
+    notes: word/vbaProject.bin is detected and logged, never extracted
+
+  - id: macro-odf
+    format: odt
+    kind: macro
+    entry: convertLegacy
+    expect: pass
+    expectedCode: null
+    expectedDetail: null
+    expectedSignal: null
+    expectedRecord:
+      macros: true
+    notes: a Basic/ entry in a real ODT container
+
+  - id: macro-ole
+    format: doc
+    kind: macro
+    entry: convertLegacy
+    expect: pass
+    expectedCode: null
+    expectedDetail: null
+    expectedSignal: null
+    expectedRecord:
+      macros: undetected-legacy
+    notes: OLE2 compound file; no CFB macro scanner exists yet
+
+  - id: traversal
+    format: docx
+    kind: traversal
+    entry: extractOfficeAssets
+    expect: fail
+    expectedCode: asset-unsafe
+    expectedDetail: entry-name
+    expectedSignal: null
+    expectedRecord: null
+    notes: word/media/../evil.png would escape the staging directory
+
+  - id: normal-docx
+    format: docx
+    kind: normal
+    entry: officeEngine.convert
+    expect: pass
+    expectedCode: null
+    expectedDetail: null
+    expectedSignal: null
+    expectedRecord: null
+    notes: an ordinary package must not be refused by any guard
+
+  - id: normal-odt
+    format: odt
+    kind: normal
+    entry: convertLegacy
+    expect: pass
+    expectedCode: null
+    expectedDetail: null
+    expectedSignal: null
+    expectedRecord: null
+    notes: the committed ODT corpus fixture converts through the worker
+
+  - id: embedded-object
+    format: docx
+    kind: nested
+    entry: inspectArchive
+    expect: pass
+    expectedCode: null
+    expectedDetail: null
+    expectedSignal: null
+    expectedRecord: null
+    notes: a bare-ZIP embedded object at depth 1 is allowed
+
+  - id: nested-bomb
+    format: docx
+    kind: nested
+    entry: inspectArchive
+    expect: fail
+    expectedCode: archive-nested
+    expectedDetail: depth
+    expectedSignal: null
+    expectedRecord: null
+    notes: ZIP inside ZIP inside ZIP reaches depth 2
+
+  - id: opaque-zip-magic
+    format: docx
+    kind: opaque
+    entry: inspectArchive
+    expect: pass
+    expectedCode: null
+    expectedDetail: null
+    expectedSignal: null
+    expectedRecord: null
+    notes: an entry starting with bare ZIP magic but no central directory is opaque data
+
+  - id: truncated
+    format: docx
+    kind: zip-invalid
+    entry: inspectArchive
+    expect: fail
+    expectedCode: zip-invalid
+    expectedDetail: eocd
+    expectedSignal: null
+    expectedRecord: null
+    notes: the top-level input has ZIP magic but no parseable central directory
+
+  - id: oversize
+    format: docx
+    kind: oversize
+    entry: officeEngine.convert
+    expect: fail
+    expectedCode: input-invalid
+    expectedDetail: too-large
+    expectedSignal: null
+    expectedRecord: null
+    notes: larger than the engine's configured max-input-bytes
+
+  - id: busy-loop
+    format: test-busy-loop
+    kind: timeout
+    entry: legacyWorker.parse
+    expect: fail
+    expectedCode: timeout
+    expectedDetail: null
+    expectedSignal: null
+    expectedRecord: null
+    notes: a synthetic parser that never yields; the worker is terminated
+
+  - id: heap-allocator
+    format: test-heap-allocator
+    kind: memory
+    entry: legacyWorker.parse
+    expect: fail
+    expectedCode: memory-limit
+    expectedDetail: null
+    expectedSignal: null
+    expectedRecord: null
+    notes: a synthetic parser that exhausts the worker heap
+
+  - id: jvm-oom
+    format: docx
+    kind: jvm-heap
+    entry: officeEngine.convert
+    expect: fail
+    expectedCode: engine-failed
+    expectedDetail: null
+    expectedSignal: SIGTERM
+    expectedRecord: null
+    notes: a fake engine killed by a signal stands in for a JVM OOM exit

@@ -68,6 +68,7 @@ engines:
     max-input-bytes: 134217728  # 128 MiB
     max-output-bytes: 67108864  # 64 MiB
     max-stdio-bytes: 65536      # captured stdout/stderr per stream (truncated with a marker)
+    jvm-max-heap-mb: 512        # -Xmx appended to NOP_CLI_OPTS for the JVM engine (never overwrites it)
 
 prompts:
   dir: prompts                  # default prompt library shipped with the tool

@@ -36,10 +36,11 @@ export const OFFICE_ENGINE_DEFAULTS = Object.freeze({
   'max-input-bytes': 134217728,
   'max-output-bytes': 67108864,
   'max-stdio-bytes': 65536,
+  'jvm-max-heap-mb': 512,
 });
 
 export const OFFICE_ENGINE_LIMIT_KEYS = Object.freeze([
-  'timeout-ms', 'kill-grace-ms', 'max-input-bytes', 'max-output-bytes', 'max-stdio-bytes',
+  'timeout-ms', 'kill-grace-ms', 'max-input-bytes', 'max-output-bytes', 'max-stdio-bytes', 'jvm-max-heap-mb',
 ]);
 
 // One executable only: whitespace separates arguments and these characters let a

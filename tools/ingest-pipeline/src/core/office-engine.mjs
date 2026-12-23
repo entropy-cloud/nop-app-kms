@@ -15,6 +15,13 @@ import {
 } from 'node:fs/promises';
 import path from 'node:path';
 import { PACKAGE_ROOT, officeEngineConfig } from '../config.mjs';
+import {
+  SecurityError,
+  assertNoEntityParts,
+  inspectArchiveCached,
+  macroRecord,
+  readFileBounded,
+} from './office-security.mjs';
 
 // format -> targets the engine can produce. WI4/WI5 extend this table.
 export const OFFICE_SUPPORTED_PAIRS = Object.freeze({
@@ -84,6 +91,29 @@ function sha256(bytes) {
 
 function stderrTail(text) {
   return (text || '').slice(-STDERR_TAIL_BYTES);
+}
+
+// The pre-scan's internal codes become the engine's one boundary code: the
+// detail names the guard that refused (zip | zip-invalid | xml-entity |
+// archive-nested), never a temp path or an internal class name.
+function mapSecurityError(error) {
+  if (!(error instanceof SecurityError)) return error;
+  const detail = {
+    'zip-too-large': 'zip',
+    'zip-invalid': 'zip-invalid',
+    'xml-entity-unsupported': 'xml-entity',
+    'archive-nested': 'archive-nested',
+  }[error.code] ?? 'zip-invalid';
+  return new OfficeEngineError('input-invalid', error.message, { detail });
+}
+
+/**
+ * The JVM options for one conversion: append the heap cap to whatever
+ * NOP_CLI_OPTS already carries instead of replacing it.
+ */
+export function heapOptions(existing, heapMb) {
+  const base = typeof existing === 'string' ? existing.trim() : '';
+  return `${base ? `${base} ` : ''}-Xmx${heapMb}m`;
 }
 
 function parseVersion(text) {
@@ -246,12 +276,13 @@ function runEngine({ command, argv, cwd, env, signal, config }) {
   const killGraceMs = config['kill-grace-ms'];
   const maxStdio = config['max-stdio-bytes'];
   const useProcessGroup = process.platform !== 'win32';
+  const engineEnv = { ...env, NOP_CLI_OPTS: heapOptions(env.NOP_CLI_OPTS, config['jvm-max-heap-mb']) };
 
   let child;
   try {
     child = spawn(command, argv, {
       cwd,
-      env,
+      env: engineEnv,
       stdio: ['ignore', 'pipe', 'pipe'],
       detached: useProcessGroup,
       shell: false,
@@ -580,11 +611,36 @@ export function createOfficeEngine({ config = {}, log = () => {}, env = process.
     // outputPath and assetsDir are part of the contract as absolute paths.
     outDir = path.resolve(outDir);
 
+    await validateInput(inputPath, format, engineConfig);
+
+    // Guard order: validateInput -> bounded read -> inspectArchive -> resolve/
+    // probe -> spawn. A hostile input is refused before the engine is even
+    // resolved, so the version probe and the conversion never run for it.
+    let inputBytes;
+    try {
+      inputBytes = await readFileBounded(inputPath, engineConfig['max-input-bytes']);
+    } catch (error) {
+      if (error instanceof SecurityError) throw mapSecurityError(error);
+      const detail = error?.code === 'EACCES' || error?.code === 'EPERM' ? 'unreadable' : 'read-failed';
+      throw new OfficeEngineError('input-invalid', 'input file could not be read', { detail });
+    }
+    let inspection;
+    try {
+      inspection = inspectArchiveCached(inputBytes);
+      assertNoEntityParts(inspection);
+    } catch (error) {
+      throw mapSecurityError(error);
+    }
+    const macros = macroRecord(inspection.macros);
+    if (macros !== false) {
+      // A macro-enabled file is a warning, never a refusal: the parts stay in
+      // the archive as inert data and are never extracted to media/.
+      log(`office-engine: warning: macros: ${macros} (macro parts are never extracted)`);
+    }
+
     const command = await resolveCommand(String(engineConfig.command), mergedEnv);
     const engineVersion = await engineVersionFor(command);
     log(`office-engine: ${path.basename(command)} ${engineVersion} ${format}->${target}`);
-
-    await validateInput(inputPath, format, engineConfig);
 
     try {
       await mkdir(outDir, { recursive: true });

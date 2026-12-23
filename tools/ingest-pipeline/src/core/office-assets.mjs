@@ -23,7 +23,13 @@ import {
   isAllowedMediaName,
   mediaExtensionOf,
 } from './office-manifest.mjs';
-import { ZipError, openZip } from './zip-reader.mjs';
+import {
+  SecurityError,
+  assertNoEntityParts,
+  inspectArchiveCached,
+  readFileBounded,
+} from './office-security.mjs';
+import { ZIP_LIMITS, ZipError, openZip } from './zip-reader.mjs';
 
 export {
   OFFICE_CONVERT_ERROR_CODES,
@@ -51,6 +57,19 @@ export function mapZipError(error) {
     return new OfficeConvertError('archive-invalid', error.message, { detail: 'encrypted' });
   }
   return new OfficeConvertError('archive-invalid', error.message, { detail: error.detail ?? 'zip-invalid' });
+}
+
+// The pre-scan's internal codes at this boundary: the ZIP cap is the asset cap,
+// everything else is one archive-invalid whose detail names the guard.
+function mapSecurityError(error) {
+  if (!(error instanceof SecurityError)) return error;
+  if (error.code === 'zip-too-large') {
+    return new OfficeConvertError('asset-too-large', error.message, { detail: error.detail ?? 'zip' });
+  }
+  const detail = error.code === 'zip-invalid'
+    ? (error.detail ?? 'zip-invalid')
+    : error.code === 'xml-entity-unsupported' ? 'xml-entity' : 'archive-nested';
+  return new OfficeConvertError('archive-invalid', error.message, { detail });
 }
 
 function assetUnsafe(detail) {
@@ -96,9 +115,18 @@ export async function extractOfficeAssets({ sourcePath, format, stagingDir } = {
 
   let bytes;
   try {
-    bytes = await readFile(sourcePath);
-  } catch {
+    bytes = await readFileBounded(sourcePath, ZIP_LIMITS.MAX_TOTAL_BYTES);
+  } catch (error) {
+    if (error instanceof SecurityError) throw mapSecurityError(error);
     throw new OfficeConvertError('archive-invalid', 'source archive could not be read', { detail: 'source-read' });
+  }
+
+  // The same pre-scan the engine runs: reads every entry under the bounds,
+  // refuses entity-bearing XML and over-deep nesting before any staging write.
+  try {
+    assertNoEntityParts(inspectArchiveCached(bytes));
+  } catch (error) {
+    throw mapSecurityError(error);
   }
 
   let zip;

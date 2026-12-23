@@ -159,7 +159,7 @@ test('a bad archive is archive-invalid; encrypted and ZIP64 keep their detail', 
   await writeFile(encryptedPath, encrypted);
   await assert.rejects(
     extractOfficeAssets({ sourcePath: encryptedPath, format: 'docx', stagingDir: path.join(dir, 'stage-2') }),
-    convertError('archive-invalid', 'encrypted'),
+    convertError('archive-invalid', 'zip-encrypted'),
   );
 
   const zip64 = buildZip([{ name: 'word/media/a.png', data: 'a' }]);
@@ -168,7 +168,7 @@ test('a bad archive is archive-invalid; encrypted and ZIP64 keep their detail', 
   await writeFile(zip64Path, zip64);
   await assert.rejects(
     extractOfficeAssets({ sourcePath: zip64Path, format: 'docx', stagingDir: path.join(dir, 'stage-3') }),
-    convertError('archive-invalid', 'zip64'),
+    convertError('archive-invalid', 'zip64-unsupported'),
   );
 });
 

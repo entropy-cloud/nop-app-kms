@@ -1,43 +1,42 @@
 // src/core/legacy-convert.mjs — legacy/ODF/RTF conversion through JS parsers.
 //
 // convertLegacy is the JS-library counterpart of convertOffice: it validates one
-// input, dispatches it to a per-format adapter, extracts ODF `Pictures/` media,
-// scans the produced markdown, and publishes out.md + media/ +
+// input, runs the shared archive pre-scan, parses it through the worker-isolated
+// adapter (legacy-worker.mjs + legacy-adapters.mjs), extracts ODF `Pictures/`
+// media, scans the produced markdown, and publishes out.md + media/ +
 // assets/manifest.yaml all-or-nothing with the same version-1 manifest the OOXML
 // path uses (office-manifest.mjs owns that schema).
 //
 // Error contract: LegacyConvertError with the closed vocabulary below. Legacy
 // conversion deliberately does not reuse the engine's OfficeEngineError.
 //
-// `signal` is checked before parsing and before publishing. The JS parsers are
-// synchronous, so an abort cannot interrupt a parse in progress; an aborted
-// signal surfaces as its own AbortError (Node's signal.reason) at the next check,
-// never as a half-published output.
+// `signal` is checked before parsing and before publishing. The parse itself runs
+// in a worker thread with a heap limit and a timeout, so a hung parser is
+// terminated instead of blocking the process; an aborted signal surfaces as its
+// own AbortError (Node's signal.reason) at the next check, never as a
+// half-published output.
 //
 // Code -> raiser:
 //   unsupported-format  dispatch with no library / a format outside the legacy set
 //   parse-failed        the library throws
 //   empty-output        the adapter produced no text
+//   timeout             the parse worker exceeded engines.office.timeout-ms
+//   memory-limit        the parse worker exhausted its heap limit
 //   asset-unsafe        an ODF Pictures entry has an unsafe name or duplicates another case-insensitively
 //   asset-too-large     an ODF Pictures entry exceeds the shared ZIP caps
-//   archive-invalid     the ODF container is not a readable ZIP
+//   archive-invalid     the ODF container is not a readable ZIP (or the pre-scan refused it)
 //   asset-missing       markdown references media that was not extracted
 //   manifest-invalid    the manifest shape (or an unresolvable image reference) is invalid
 //   output-invalid      publish, target, outDir or a pre-existing destination
 //   input-invalid       input checks (regular file, not a symlink, extension, size)
 
 import { createHash, randomUUID } from 'node:crypto';
-import { readFileSync } from 'node:fs';
 import { lstat, mkdir, mkdtemp, readFile, rename, rmdir, rm, writeFile } from 'node:fs/promises';
-import { createRequire } from 'node:module';
 import path from 'node:path';
 
-import { parseOffice } from 'officeparser';
-import PPT from 'ppt-to-text';
-import WordExtractor from 'word-extractor';
-import * as XLSX from 'xlsx';
-
 import { OFFICE_ENGINE_DEFAULTS } from '../config.mjs';
+import { adapterInfo } from './legacy-adapters.mjs';
+import { LegacyWorkerError, parseLegacyInWorker } from './legacy-worker.mjs';
 import {
   CONVERT_TARGETS,
   FORMATS,
@@ -47,6 +46,12 @@ import {
   scanImageRefs,
   writeManifest,
 } from './office-manifest.mjs';
+import {
+  SecurityError,
+  assertNoEntityParts,
+  inspectArchiveCached,
+  macroRecord,
+} from './office-security.mjs';
 import { ZipError, openZip } from './zip-reader.mjs';
 
 /** The closed legacy format set (everything in FORMATS that is not OOXML). */
@@ -65,6 +70,13 @@ export const LEGACY_CONVERT_ERROR_CODES = Object.freeze([
   'output-invalid',
   'input-invalid',
 ]);
+
+/**
+ * Codes the worker path adds. The base array stays the in-process refusal set;
+ * the full legacy vocabulary is their union (LEGACY_ERROR_CODES).
+ */
+export const LEGACY_WORKER_ERROR_CODES = Object.freeze(['timeout', 'memory-limit']);
+export const LEGACY_ERROR_CODES = Object.freeze([...LEGACY_CONVERT_ERROR_CODES, ...LEGACY_WORKER_ERROR_CODES]);
 
 export class LegacyConvertError extends Error {
   constructor(code, message, extra = {}) {
@@ -91,6 +103,19 @@ function mapLegacyZipError(error) {
     return new LegacyConvertError('asset-too-large', error.message, { detail: error.detail ?? 'zip' });
   }
   return new LegacyConvertError('archive-invalid', error.message, { detail: error.detail ?? 'zip-invalid' });
+}
+
+// The pre-scan's internal codes at this boundary: the ZIP cap is the asset cap,
+// everything else is one archive-invalid whose detail names the guard.
+function mapSecurityError(error) {
+  if (!(error instanceof SecurityError)) return error;
+  if (error.code === 'zip-too-large') {
+    return new LegacyConvertError('asset-too-large', error.message, { detail: error.detail ?? 'zip' });
+  }
+  const detail = error.code === 'zip-invalid'
+    ? (error.detail ?? 'zip-invalid')
+    : error.code === 'xml-entity-unsupported' ? 'xml-entity' : 'archive-nested';
+  return new LegacyConvertError('archive-invalid', error.message, { detail });
 }
 
 async function pathExists(target) {
@@ -236,6 +261,8 @@ export async function convertLegacy({
   outDir,
   signal,
   maxInputBytes,
+  timeoutMs,
+  log = (message) => { process.stderr.write(`${message}\n`); },
 } = {}) {
   if (!CONVERT_TARGETS.legacy.includes(target)) {
     throw new LegacyConvertError('output-invalid', `target ${String(target)} is not supported by convertLegacy`, { detail: 'target' });
@@ -247,10 +274,11 @@ export async function convertLegacy({
     throw new LegacyConvertError('output-invalid', 'outDir is required', { detail: 'out-dir' });
   }
   outDir = path.resolve(outDir);
-  await validateInput({ inputPath, format, maxInputBytes: resolveMaxInputBytes(maxInputBytes) });
+  const maxInput = resolveMaxInputBytes(maxInputBytes);
+  await validateInput({ inputPath, format, maxInputBytes: maxInput });
   signal?.throwIfAborted();
 
-  const adapter = ADAPTERS.get(format);
+  const adapter = adapterInfo(format);
   if (!adapter) {
     throw new LegacyConvertError('unsupported-format', `no legacy converter for ${format}`, { detail: 'dispatch' });
   }
@@ -278,19 +306,48 @@ export async function convertLegacy({
     } catch {
       throw new LegacyConvertError('input-invalid', 'input file could not be read', { detail: 'unreadable' });
     }
+    // The archive pre-scan runs before any library parser sees the bytes. A
+    // non-ZIP legacy input is opaque here (its parser is not an XML/ZIP reader
+    // in this path) and an OLE2 file records that macros are undetectable.
+    let inspection;
+    try {
+      inspection = inspectArchiveCached(bytes);
+      assertNoEntityParts(inspection);
+    } catch (error) {
+      throw mapSecurityError(error);
+    }
+    const macros = macroRecord(inspection.macros);
+    if (macros !== false) {
+      log(`legacy-convert: warning: macros: ${macros} (macro parts are never extracted)`);
+    }
     const sourceSha256 = sha256(bytes);
 
     const sourceMediaDir = path.join(stageDir, 'source-media');
     const pictures = await extractOdfPictures({ bytes, format, stagingDir: sourceMediaDir });
 
+    // One library parse in an isolated worker with a heap limit and a
+    // timeout; the parent keeps its state and cleans the staging dirs.
     let text;
     try {
-      ({ text } = await adapter.parse({ bytes, inputPath, format }));
+      ({ markdown: text } = await parseLegacyInWorker({
+        format,
+        bytes,
+        options: { timeoutMs, maxInputBytes: maxInput },
+      }));
     } catch (error) {
-      if (error instanceof LegacyConvertError) throw error;
-      throw new LegacyConvertError('parse-failed', `${adapter.name} could not parse ${format}: ${error?.message ?? error}`, {
-        detail: 'library',
-      });
+      if (!(error instanceof LegacyWorkerError)) throw error;
+      if (error.code === 'timeout') {
+        throw new LegacyConvertError('timeout', `legacy parse exceeded ${timeoutMs ?? OFFICE_ENGINE_DEFAULTS['timeout-ms']}ms`, {
+          detail: 'worker',
+        });
+      }
+      if (error.code === 'memory-limit') {
+        throw new LegacyConvertError('memory-limit', 'legacy parse exceeded the worker memory limit', { detail: 'worker' });
+      }
+      if (error.code === 'input-invalid' || error.code === 'unsupported-format') {
+        throw new LegacyConvertError(error.code, error.message, { detail: 'worker' });
+      }
+      throw new LegacyConvertError('parse-failed', `${adapter.name} could not parse ${format}`, { detail: 'library' });
     }
     if (typeof text !== 'string' || text.trim() === '') {
       throw new LegacyConvertError('empty-output', `${adapter.name} produced no text for ${format}`, { detail: 'empty' });
@@ -390,210 +447,9 @@ export async function convertLegacy({
   }
 }
 
-// ---------------------------------------------------------------------------
-// Adapters
-// ---------------------------------------------------------------------------
-
-const require = createRequire(import.meta.url);
-
-/** Installed version of one dependency (package.json may be hidden by `exports`). */
-function libraryVersion(name) {
-  try {
-    const pkg = require(`${name}/package.json`);
-    if (pkg?.version) return pkg.version;
-  } catch {
-    // Fall through: walk up from the resolved entry point.
-  }
-  let dir = path.dirname(require.resolve(name));
-  for (;;) {
-    try {
-      const pkg = JSON.parse(readFileSync(path.join(dir, 'package.json'), 'utf8'));
-      if (pkg.name === name && pkg.version) return pkg.version;
-    } catch {
-      // Keep walking to the package root.
-    }
-    const parent = path.dirname(dir);
-    if (parent === dir) break;
-    dir = parent;
-  }
-  throw new Error(`cannot resolve the installed version of ${name}`);
-}
-
-const oneLine = (text) => String(text ?? '').replace(/\s*\n\s*/g, ' ').trim();
-const escapeCell = (text) => oneLine(text).replace(/\|/g, '\\|');
-
-/** Render rows of cell text as one markdown table (the first row is the header). */
-function markdownTable(rows) {
-  const cells = rows
-    .map((row) => row.map((cell) => escapeCell(cell)))
-    .filter((row) => row.some((cell) => cell !== ''));
-  if (cells.length === 0) return [];
-  const width = Math.max(...cells.map((row) => row.length));
-  const normalized = cells.map((row) => [...row, ...Array(width - row.length).fill('')]);
-  const lines = [];
-  normalized.forEach((row, index) => {
-    lines.push(`| ${row.join(' | ')} |`);
-    if (index === 0) lines.push(`| ${row.map(() => '---').join(' | ')} |`);
-  });
-  return lines;
-}
-
-const astRow = (row) => (row.children ?? []).filter((child) => child.type === 'cell').map((cell) => cell.text);
-
-/**
- * Render officeparser content nodes as markdown.
- *
- * Covers the contract's text/headings/lists/tables; images, charts and drawings
- * are dropped because no library asset is merged (ODF Pictures come from the
- * container, not the parser). `headingOffset` demotes headings inside a slide.
- */
-function renderNodes(nodes, { headingOffset = 0 } = {}) {
-  const out = [];
-  const push = (lines) => {
-    for (const line of lines) out.push(line);
-  };
-  for (const node of nodes ?? []) {
-    switch (node.type) {
-      case 'heading': {
-        const level = Math.min(6, Math.max(1, Number(node.metadata?.level ?? 1) + headingOffset));
-        const text = oneLine(node.text);
-        if (text) push([`${'#'.repeat(level)} ${text}`, '']);
-        break;
-      }
-      case 'paragraph': {
-        const text = String(node.text ?? '').trim();
-        if (text) push([text, '']);
-        break;
-      }
-      case 'list': {
-        const text = String(node.text ?? '').trim();
-        if (text) {
-          const indent = '  '.repeat(Math.max(0, Number(node.metadata?.indentation ?? 0)));
-          const marker = node.metadata?.listType === 'ordered' ? '1.' : '-';
-          push([`${indent}${marker} ${text}`]);
-        }
-        break;
-      }
-      case 'table': {
-        const lines = markdownTable((node.children ?? []).filter((child) => child.type === 'row').map(astRow));
-        if (lines.length) push([...lines, '']);
-        break;
-      }
-      case 'break':
-        push(['']);
-        break;
-      case 'image':
-      case 'chart':
-      case 'drawing':
-        break;
-      default: {
-        if (Array.isArray(node.children) && node.children.length > 0) {
-          push(renderNodes(node.children, { headingOffset }));
-          break;
-        }
-        const text = String(node.text ?? '').trim();
-        if (text) push([text, '']);
-      }
-    }
-  }
-  return out;
-}
-
-/** Render one ODF/RTF AST as markdown, keeping the sheet/slide grouping. */
-function renderOfficeAst(ast, format) {
-  const lines = [];
-  if (format === 'ods') {
-    const sheets = (ast.content ?? []).filter((node) => node.type === 'sheet').map((sheet) => {
-      const body = markdownTable((sheet.children ?? []).filter((child) => child.type === 'row').map(astRow));
-      for (const line of renderNodes((sheet.children ?? []).filter((child) => child.type !== 'row'))) body.push(line);
-      return { name: oneLine(sheet.metadata?.sheetName) || 'Sheet', body };
-    });
-    if (!sheets.some((sheet) => sheet.body.some((line) => line.trim() !== ''))) return '';
-    for (const sheet of sheets) {
-      lines.push(`# ${sheet.name}`, '');
-      if (sheet.body.length > 0) lines.push(...sheet.body, '');
-    }
-  } else if (format === 'odp') {
-    const slides = (ast.content ?? []).filter((node) => node.type === 'slide').map((slide, index) => {
-      const body = renderNodes(slide.children ?? [], { headingOffset: 2 });
-      while (body.length > 0 && body[body.length - 1] === '') body.pop();
-      return { number: slide.metadata?.slideNumber ?? index + 1, body };
-    });
-    if (slides.length > 0) {
-      if (!slides.some((slide) => slide.body.some((line) => line.trim() !== ''))) return '';
-      for (const slide of slides) {
-        lines.push(`## Slide ${slide.number}`, '');
-        if (slide.body.length > 0) lines.push(...slide.body, '');
-      }
-    } else {
-      lines.push(...renderNodes(ast.content ?? []));
-    }
-  } else {
-    lines.push(...renderNodes(ast.content ?? []));
-  }
-  const text = lines.join('\n').replace(/\n{3,}/g, '\n\n').trim();
-  return text === '' ? '' : `${text}\n`;
-}
-
-const documentAdapter = (format) => ({
-  name: 'officeparser',
-  version: libraryVersion('officeparser'),
-  parse: async ({ bytes }) => ({ text: renderOfficeAst(await parseOffice(bytes), format) }),
-});
-
-ADAPTERS.set('doc', {
-  name: 'word-extractor',
-  version: libraryVersion('word-extractor'),
-  // word-extractor exposes body text only: no paragraph styles, so no headings.
-  parse: async ({ bytes }) => ({ text: (await new WordExtractor().extract(bytes)).getBody() }),
-});
-
-ADAPTERS.set('xls', {
-  name: 'xlsx',
-  version: libraryVersion('xlsx'),
-  parse: async ({ bytes }) => {
-    // SheetJS happily reads arbitrary text as a one-cell worksheet; a legacy
-    // .xls is an OLE2 compound file, so anything else is refused as malformed.
-    const OLE2_MAGIC = [0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1];
-    if (!OLE2_MAGIC.every((byte, index) => bytes[index] === byte)) throw new Error('not an OLE2 compound file');
-    const workbook = XLSX.read(bytes, { type: 'buffer' });
-    const sections = workbook.SheetNames.map((name) => {
-      const rows = XLSX.utils.sheet_to_json(workbook.Sheets[name], { header: 1, raw: false, defval: '' });
-      return { name, rows: rows.filter((row) => row.some((cell) => String(cell).trim() !== '')) };
-    });
-    const lines = [];
-    for (const section of sections) {
-      lines.push(`# ${section.name}`, '');
-      const table = markdownTable(section.rows.map((row) => row.map(String)));
-      if (table.length > 0) lines.push(...table, '');
-    }
-    return { text: `${lines.join('\n').trim()}\n` };
-  },
-});
-
-ADAPTERS.set('ppt', {
-  name: 'ppt-to-text',
-  version: libraryVersion('ppt-to-text'),
-  parse: async ({ bytes }) => {
-    const presentation = PPT.readBuffer(bytes);
-    const slides = PPT.utils.to_text(presentation);
-    if (!slides.some((slide) => String(slide).trim() !== '')) return { text: '' };
-    const lines = [];
-    slides.forEach((slide, index) => {
-      lines.push(`## Slide ${index + 1}`, '');
-      const text = String(slide).trim();
-      if (text) lines.push(text, '');
-    });
-    return { text: `${lines.join('\n').trim()}\n` };
-  },
-});
-
-for (const format of ['odt', 'ods', 'odp', 'rtf']) ADAPTERS.set(format, documentAdapter(format));
-
 /** The library behind one legacy format, or null when the format is not legacy. */
 export function legacyAdapterInfo(format) {
-  const adapter = ADAPTERS.get(format);
-  return adapter ? { name: adapter.name, version: adapter.version } : null;
+  return adapterInfo(format);
 }
 
 // Keep the closed-set relationship explicit: every legacy format is a manifest format.
