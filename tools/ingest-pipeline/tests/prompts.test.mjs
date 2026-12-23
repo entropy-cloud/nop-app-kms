@@ -100,7 +100,7 @@ test('library lint: var in user-prefix is flagged', async () => {
 });
 
 test('loadPrompt: all shipped prompts load and carry stage/role/output', async () => {
-  for (const name of ['s1-classify', 's1-arbitrate', 's4-image-classify', 's4-image-convert', 's5-chapter-summary', 's5-doc-summary', 's6-verdict']) {
+  for (const name of ['s1-classify', 's1-arbitrate', 's4-image-classify', 's5-chapter-summary', 's5-doc-summary', 's6-verdict']) {
     const p = await loadPrompt(path.join(PACKAGE_ROOT, 'prompts'), name);
     assert.ok(p.stage && p.role && p.output, `${name} frontmatter complete`);
     assert.equal(p.name, name);

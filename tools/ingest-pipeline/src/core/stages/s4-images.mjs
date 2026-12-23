@@ -39,7 +39,14 @@ import {
   validateRegistry,
 } from '../asset-registry.mjs';
 import { TRIAGE_WORKITEM_ID, confidenceFloor, triageRegistry, triageWorkitem, workitemEntry } from '../image-triage.mjs';
-import { MERMAID_REVIEW_REASONS, synthesizeMermaid } from '../mermaid.mjs';
+import { synthesizeMermaid } from '../mermaid.mjs';
+import {
+  ASCII_MAX_COLUMNS,
+  chooseExpression,
+  expressionMarkdown,
+  synthesizeAscii,
+  synthesizeHtmlTable,
+} from '../image-expression.mjs';
 
 const pexecFile = promisify(execFile);
 
@@ -71,24 +78,6 @@ export function mimeTypeOf(name) {
 // (never textified) and recorded as unsupported. Applies to every source kind so
 // the emf/wmf fallback rule stays a unit-tested contract, not a live path.
 const VISION_UNSUPPORTED_MIMES = new Set(['image/emf', 'image/wmf']);
-
-/**
- * Class -> converted artifact mapping. A class with no entry writes no file even
- * when a config override converts it.
- */
-const CONVERTED_ARTIFACTS = Object.freeze({
-  flow: Object.freeze({ ext: 'mmd', kind: 'mermaid' }),
-  table: Object.freeze({ ext: 'html', kind: 'html-table' }),
-  form: Object.freeze({ ext: 'html', kind: 'html-table' }),
-  diagram: Object.freeze({ ext: 'mmd', kind: 'mermaid' }),
-});
-
-export function convertedArtifactFor(className) {
-  return CONVERTED_ARTIFACTS[className] ?? null;
-}
-
-/** Classes synthesized as Mermaid (validated) instead of textified verbatim. */
-export const MERMAID_CLASSES = Object.freeze(['flow', 'diagram']);
 
 /**
  * One-time migration rule: only a settled diagram whose conversion is the legacy
@@ -244,114 +233,107 @@ async function reconcileConverted(ctx, registry) {
 }
 
 /**
- * Textify one triaged entry, write its artifact and return the markdown
- * replacement. A failing textification call downgrades the entry to kept with a
- * pipeline review item; a failing artifact write aborts the run (the journal
- * keeps the prior entries replayable) rather than leaving a dangling converted.
+ * Pure Mermaid synthesis outcome for one triaged entry: `{ok, code, type, reason}`.
+ * No entry mutation and no artifact write happen here - the expression tree
+ * decides whether this result wins and the single writer below persists it.
  */
-async function textifyEntry(ctx, { entry, ref, context, image, convertPrompt }) {
-  let body;
-  try {
-    const rendered = renderSegments(convertPrompt, {
-      image_kind: entry.classification,
-      image_ref: `![](${ref})`,
-      image_context: context,
-    });
-    const completion = await ctx.complete('vision', rendered, { images: [image] });
-    body = String(completion.text).trim();
-  } catch (e) {
-    ctx.log(`textify failed for ${entry.assetId}: ${e.message}`);
-    entry.action = 'kept';
-    entry.converted = null;
-    entry.verification = {
-      ...entry.verification,
-      status: 'kept',
-      notes: `textify failed: ${String(e.message).slice(0, 120)}`,
-    };
-    return {
-      replacement: `![](${ref})`,
-      item: workitemEntry({ assetId: entry.assetId, file: ref, reason: 'textify-failed', kind: 'pipeline' }),
-    };
-  }
-  const artifact = convertedArtifactFor(entry.classification);
-  let target = null;
-  if (artifact) {
-    target = `images/converted/${entry.assetId}.${artifact.ext}`;
-    await mkdir(path.join(ctx.outDir, 'images', 'converted'), { recursive: true });
-    await writeFile(path.join(ctx.outDir, target), body, 'utf8');
-  }
-  entry.converted = { kind: artifact?.kind ?? 'text', target };
-  entry.verification = { ...entry.verification, status: 'textified' };
-  return {
-    replacement: `${body}\n\n<details><summary>source image</summary>\n\n![](${ref})\n\n</details>`,
-    item: null,
-  };
-}
-
-/**
- * Mermaid synthesis for one triaged flow/diagram entry: validated code is the only
- * thing written to `.mmd`; any failure keeps the entry with `converted: null`, the
- * source ref retained, a bounded reason note and one pipeline review item.
- */
-async function mermaidEntry(ctx, { entry, ref, context, image, prompts }) {
+async function mermaidOutcome(ctx, { entry, ref, context, image, prompts, diagramTypeHint }) {
   const outcome = await synthesizeMermaid({
     context: {
       assetId: entry.assetId,
-      file: entry.file,
+      file: entry.file ?? ref,
       format: entry.format,
       assetKind: entry.classification,
       text: context,
     },
     vision: { complete: (call) => ctx.complete('vision', call, { images: [image] }) },
     prompts,
-    config: { maxAttempts: 2, diagramTypeHint: entry.classification === 'flow' ? 'flowchart' : null },
+    config: { maxAttempts: 2, diagramTypeHint },
   });
-  if (!outcome.ok) {
-    entry.action = 'kept';
+  return { ok: outcome.ok, code: outcome.code, type: outcome.type, reason: outcome.reason, errors: outcome.errors };
+}
+
+/**
+ * Append the expression attempt summary to the triage rationale; the whole note
+ * stays bounded to 200 characters (the registry schema is unchanged).
+ */
+function expressionNote(rationale, outcome) {
+  const summary = `expression: ${outcome.kind}; attempts: ${outcome.attempts.map((attempt) => attempt.reason).join(',')}`;
+  if (summary.length >= 200) return summary.slice(0, 200);
+  const base = String(rationale ?? '').trim();
+  if (base === '') return summary;
+  // The attempt summary is the new evidence: a long rationale is trimmed first.
+  const head = base.slice(0, 200 - summary.length - 2);
+  return head === '' ? summary : `${head}; ${summary}`;
+}
+
+/**
+ * Run the one expression tree for a triaged entry and write only the winning
+ * artifact (the single writer). The tree owns the markdown replacement; a total
+ * failure keeps the image and raises one pipeline review item.
+ */
+async function expressEntry(ctx, { entry, ref, context, image, prompts }) {
+  const assetContext = (asset) => ({
+    assetId: asset.assetId,
+    file: asset.file ?? ref,
+    format: asset.format,
+    assetKind: asset.classification,
+    text: context,
+  });
+  const vision = { complete: (call) => ctx.complete('vision', call, { images: [image] }) };
+  const outcome = await chooseExpression({
+    asset: entry,
+    synthesizeMermaid: ({ asset, diagramTypeHint }) => mermaidOutcome(ctx, {
+      entry: asset,
+      ref,
+      context: assetContext(asset),
+      image,
+      prompts: prompts.mermaid,
+      diagramTypeHint,
+    }),
+    synthesizeAscii: ({ asset }) => synthesizeAscii({
+      context: assetContext(asset),
+      vision,
+      prompt: prompts.ascii,
+      config: { maxColumns: ASCII_MAX_COLUMNS },
+    }),
+    synthesizeHtmlTable: ({ asset }) => synthesizeHtmlTable({
+      context: assetContext(asset),
+      vision,
+      prompt: prompts.html,
+      config: {},
+    }),
+  });
+
+  const treeRan = outcome.attempts.some((attempt) => attempt.step !== 'image');
+  if (outcome.artifact) {
+    const targetPath = path.join(ctx.outDir, outcome.artifact.target);
+    await mkdir(path.dirname(targetPath), { recursive: true });
+    await writeFile(targetPath, outcome.text, 'utf8');
+    entry.converted = { kind: outcome.artifact.kind, target: outcome.artifact.target };
+    entry.verification = {
+      ...entry.verification,
+      status: 'textified',
+      notes: expressionNote(entry.verification?.notes, outcome),
+    };
+  } else if (treeRan) {
     entry.converted = null;
     entry.verification = {
       ...entry.verification,
       status: 'kept',
-      notes: mermaidFailureNote(outcome).slice(0, 200),
-    };
-    ctx.log(`s4: ${path.basename(ref)}: Mermaid synthesis failed (${outcome.reason}) - kept, no artifact`);
-    return {
-      replacement: `![](${ref})`,
-      item: workitemEntry({
-        assetId: entry.assetId,
-        file: ref,
-        reason: MERMAID_REVIEW_REASONS[outcome.reason],
-        kind: 'pipeline',
-      }),
+      notes: expressionNote(entry.verification?.notes, outcome),
     };
   }
-  const target = `images/converted/${entry.assetId}.mmd`;
-  await mkdir(path.join(ctx.outDir, 'images', 'converted'), { recursive: true });
-  await writeFile(path.join(ctx.outDir, target), outcome.code, 'utf8');
-  entry.converted = { kind: 'mermaid', target };
-  entry.verification = { ...entry.verification, status: 'textified' };
-  return {
-    replacement: `${outcome.code}\n\n<details><summary>source image</summary>\n\n![](${ref})\n\n</details>`,
-    item: null,
-  };
-}
 
-/** Bounded verification note for a failed synthesis; never the provider's message. */
-function mermaidFailureNote(outcome) {
-  switch (outcome.reason) {
-    case 'provider-error':
-      return 'provider-error: provider call failed';
-    case 'unsupported-type':
-      return `unsupported-type: ${outcome.type ?? 'unknown'}`;
-    case 'empty-output':
-      return 'empty-output: empty answer';
-    default: {
-      const first = outcome.errors?.[0];
-      return first
-        ? `mermaid-invalid: line ${first.line}: ${first.message}`
-        : 'mermaid-invalid: parser rejected the diagram';
-    }
+  let item = null;
+  if (outcome.reason === 'expression-failed') {
+    entry.action = 'kept';
+    item = workitemEntry({ assetId: entry.assetId, file: ref, reason: 'expression-failed', kind: 'pipeline' });
+    ctx.log(`s4: ${path.basename(ref)}: every expression failed - kept, no artifact`);
+  } else if (outcome.artifact) {
+    ctx.log(`s4: ${path.basename(ref)}: expressed as ${outcome.kind} -> ${outcome.artifact.target}`);
   }
+  return { replacement: expressionMarkdown(outcome, ref), item };
 }
 
 /**
@@ -389,10 +371,13 @@ async function runFromManifest(ctx) {
 
   imageDispositionConfig(ctx.config.images || {});
   const classifyPrompt = await loadPrompt(ctx.promptsDir, 's4-image-classify');
-  const convertPrompt = await loadPrompt(ctx.promptsDir, 's4-image-convert');
-  const mermaidPrompts = {
-    synthesize: await loadPrompt(ctx.promptsDir, 's4-mermaid-synthesize'),
-    repair: await loadPrompt(ctx.promptsDir, 's4-mermaid-repair'),
+  const expressionPrompts = {
+    mermaid: {
+      synthesize: await loadPrompt(ctx.promptsDir, 's4-mermaid-synthesize'),
+      repair: await loadPrompt(ctx.promptsDir, 's4-mermaid-repair'),
+    },
+    ascii: await loadPrompt(ctx.promptsDir, 's4-image-ascii'),
+    html: await loadPrompt(ctx.promptsDir, 's4-image-html-table'),
   };
 
   const byId = new Map(registry.images.map((entry) => [entry.assetId, entry]));
@@ -441,23 +426,16 @@ async function runFromManifest(ctx) {
   for (const id of [...launched, ...migration].sort()) {
     const entry = byId.get(id);
     const ref = entry['asset-ref'] ?? entry.file;
-    let replacement;
+    const idx = md.indexOf(`](${entry.file})`);
+    const context = idx >= 0 ? surroundingContext(md, idx) : '(reference position not found)';
+    let image = null;
     if (entry.action === 'converted') {
       const absPath = path.join(ctx.outDir, entry.file);
-      const idx = md.indexOf(`](${entry.file})`);
-      const context = idx >= 0 ? surroundingContext(md, idx) : '(reference position not found)';
-      const image = { dataBase64: (await readFile(absPath)).toString('base64'), mimeType: mimeTypeOf(entry.file) };
-      const outcome = MERMAID_CLASSES.includes(entry.classification)
-        ? await mermaidEntry(ctx, { entry, ref, context, image, prompts: mermaidPrompts })
-        : await textifyEntry(ctx, { entry, ref, context, image, convertPrompt });
-      replacement = outcome.replacement;
-      if (outcome.item) pipelineItems.push(outcome.item);
-    } else if (entry.action === 'removed') {
-      replacement = '';
-    } else {
-      replacement = `![](${ref})`;
+      image = { dataBase64: (await readFile(absPath)).toString('base64'), mimeType: mimeTypeOf(entry.file) };
     }
-    md = replaceAssetRef(md, entry.file, replacement);
+    const outcome = await expressEntry(ctx, { entry, ref, context, image, prompts: expressionPrompts });
+    if (outcome.item) pipelineItems.push(outcome.item);
+    md = replaceAssetRef(md, entry.file, outcome.replacement);
   }
 
   await writeReviewWorkitem(ctx, [...(triaged.workitem?.entries ?? []), ...pipelineItems]);
@@ -507,10 +485,13 @@ export async function run(ctx) {
   const cropTimeout = Number(conv['read-timeout-ms'] || 120000);
 
   const classifyPrompt = await loadPrompt(ctx.promptsDir, 's4-image-classify');
-  const convertPrompt = await loadPrompt(ctx.promptsDir, 's4-image-convert');
-  const mermaidPrompts = {
-    synthesize: await loadPrompt(ctx.promptsDir, 's4-mermaid-synthesize'),
-    repair: await loadPrompt(ctx.promptsDir, 's4-mermaid-repair'),
+  const expressionPrompts = {
+    mermaid: {
+      synthesize: await loadPrompt(ctx.promptsDir, 's4-mermaid-synthesize'),
+      repair: await loadPrompt(ctx.promptsDir, 's4-mermaid-repair'),
+    },
+    ascii: await loadPrompt(ctx.promptsDir, 's4-image-ascii'),
+    html: await loadPrompt(ctx.promptsDir, 's4-image-html-table'),
   };
 
   // Per-image disposition journal (images/.s4-journal.jsonl): one JSON line per
@@ -665,32 +646,28 @@ export async function run(ctx) {
   const triageReview = new Map((triaged.workitem?.entries ?? []).map((entry) => [entry.assetId, entry]));
   const byId = new Map(registry.images.map((entry) => [entry.assetId, entry]));
 
-  // pass 3: synthesize/textify converted entries, rewrite every launched ref, journal.
+  // pass 3: choose one expression per entry, rewrite every launched ref, journal.
   for (const id of [...launched, ...migration].sort()) {
     const entry = byId.get(id);
     const record = records.get(id) ?? migrationRecords.get(id);
     const ref = record?.refPath ?? persistedAssetRef(entry) ?? entry.file;
-    // The synthesis below replaces `converted`, so the legacy artifact is captured first.
+    // The expression below replaces `converted`, so the legacy artifact is captured first.
     const legacyTarget = entry.converted?.kind === 'text' ? entry.converted.target : null;
     const entryReviews = [];
-    let replacement;
+    let image = null;
+    let context = '(reference position not found)';
     if (entry.action === 'converted') {
-      const anchor = record.locators[0] ?? ref;
+      const anchor = record?.locators?.[0] ?? ref;
       const idx = anchor ? md.indexOf(`](${anchor})`) : -1;
-      const context = idx >= 0 ? surroundingContext(md, idx) : '(reference position not found)';
-      const image = { dataBase64: (await readFile(record.absPath)).toString('base64'), mimeType: mimeTypeOf(ref) };
-      const outcome = MERMAID_CLASSES.includes(entry.classification)
-        ? await mermaidEntry(ctx, { entry, ref, context, image, prompts: mermaidPrompts })
-        : await textifyEntry(ctx, { entry, ref, context, image, convertPrompt });
-      replacement = outcome.replacement;
-      if (outcome.item) {
-        pipelineItems.push(outcome.item);
-        entryReviews.push(outcome.item);
-      }
-    } else if (entry.action === 'removed') {
-      replacement = '';
-    } else {
-      replacement = `![](${ref})`;
+      if (idx >= 0) context = surroundingContext(md, idx);
+      const absPath = record?.absPath ?? path.join(ctx.outDir, entry.file);
+      image = { dataBase64: (await readFile(absPath)).toString('base64'), mimeType: mimeTypeOf(ref) };
+    }
+    const outcome = await expressEntry(ctx, { entry, ref, context, image, prompts: expressionPrompts });
+    const replacement = outcome.replacement;
+    if (outcome.item) {
+      pipelineItems.push(outcome.item);
+      entryReviews.push(outcome.item);
     }
     if (record.locators.length) {
       for (const locator of record.locators) md = replaceRef(md, locator, replacement);

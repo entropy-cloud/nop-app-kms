@@ -16,18 +16,22 @@ const PNG = Buffer.from(
   'base64',
 );
 
-// Valid Mermaid payloads for the fake synthesis answers.
+// Valid answers for the fake expression synthesizers.
 const VALID_FLOW = 'flowchart TD\n  A[Start] --> B[End]';
 const INVALID_FLOW = 'flowchart TD\n  A --> B\n  B --> ';
 const VALID_MINDMAP = 'mindmap\n  root((root))\n    A';
+const VALID_ASCII = '┌────────┐\n│ READY  │\n└────────┘';
+const INVALID_ASCII = '┌──┐'; // one line: rejected by the ASCII validator
+const VALID_TABLE = '<table><tbody><tr><td>cell</td></tr></tbody></table>';
 
 const isMermaidRepair = (call) => call.system.includes('repair Mermaid');
 const isMermaidSynthesize = (call) => call.system.includes('Mermaid diagram author');
-const isConvert = (call) => call.system.includes('transcription');
+const isAscii = (call) => call.system.includes('monospace text');
+const isHtmlTable = (call) => call.system.includes('inline HTML');
 const isClassify = (call) => call.system.includes('image classifier');
 
 // fake vision role: classify replies keyed by the locator in the rendered context;
-// flow/diagram classes go through Mermaid synthesis, table/form through conversion.
+// convert classes walk the expression tree Mermaid > ASCII > HTML.
 function makeVision(log) {
   return {
     adapter: 'fake',
@@ -40,9 +44,13 @@ function makeVision(log) {
         log.push('mermaid-synthesize');
         return { text: VALID_FLOW, usage: null };
       }
-      if (isConvert(call)) {
-        log.push('convert');
-        return { text: '<table><tbody><tr><td>cell</td></tr></tbody></table>', usage: null };
+      if (isAscii(call)) {
+        log.push('ascii');
+        return { text: INVALID_ASCII, usage: null };
+      }
+      if (isHtmlTable(call)) {
+        log.push('html-table');
+        return { text: VALID_TABLE, usage: null };
       }
       assert.ok(isClassify(call), `unexpected vision call: ${call.system}`);
       log.push('classify');
@@ -79,8 +87,12 @@ async function makeS4Env(log, { vision = makeVision(log) } = {}) {
   };
 }
 
-/** A scriptable vision role: each call kind is decided per call. */
-function scriptedVision(log, { classify, synthesize, repair, convert } = {}) {
+/**
+ * A scriptable vision role: each call kind is decided per call. ASCII defaults to
+ * an invalid answer and HTML to a valid table, so a table reaches its last
+ * fallback unless a test scripts otherwise.
+ */
+function scriptedVision(log, { classify, synthesize, repair, ascii, htmlTable } = {}) {
   return {
     adapter: 'fake',
     async complete(call) {
@@ -92,10 +104,13 @@ function scriptedVision(log, { classify, synthesize, repair, convert } = {}) {
         log.push('mermaid-synthesize');
         return { text: synthesize ? synthesize(call) : VALID_FLOW, usage: null };
       }
-      if (isConvert(call)) {
-        log.push('convert');
-        if (convert) return convert(call);
-        return { text: '<table><tbody><tr><td>cell</td></tr></tbody></table>', usage: null };
+      if (isAscii(call)) {
+        log.push('ascii');
+        return { text: ascii ? ascii(call) : INVALID_ASCII, usage: null };
+      }
+      if (isHtmlTable(call)) {
+        log.push('html-table');
+        return { text: htmlTable ? htmlTable(call) : VALID_TABLE, usage: null };
       }
       assert.ok(isClassify(call), `unexpected vision call: ${call.system}`);
       log.push('classify');
@@ -133,7 +148,7 @@ test('S4: mid-run crash journals finished images; resume replays without re-burn
   assert.deepEqual(log.slice(before), ['classify', 'mermaid-synthesize'], 'image 1 replayed from journal; image 2 is classified and synthesized');
   const full = await readFile(fullMdPath, 'utf8');
   assert.match(full, /flowchart TD/);
-  assert.match(full, /!\[\]\(images\/assets\/img-002\.png\)/);
+  assert.match(full, /\[source image\]\(images\/assets\/img-002\.png\)/);
   await assert.rejects(readFile(journalPath), /ENOENT/, 'journal removed once S4 completes');
   const reg = await readYamlFile(registryPath);
   assert.equal(reg.stats.disposition.converted, 2);
@@ -255,13 +270,14 @@ test('S4: an export failure is a pipeline review item and leaves the entry untou
   });
 });
 
-test('S4: a failed textification downgrades to kept with a pipeline item and no dangling converted', async () => {
+test('S4: an all-failed expression downgrades to kept with one pipeline item and no dangling converted', async () => {
   const log = [];
   const vision = scriptedVision(log, {
     classify: (call) => (call.userData.includes('/a.png')
-      ? 'classification: table\nconfidence: 0.9\nrationale: table'
+      // A long rationale must never truncate the attempt summary away.
+      ? `classification: table\nconfidence: 0.9\nrationale: ${'table '.repeat(50)}`
       : 'classification: photo\nconfidence: 0.9\nrationale: photo'),
-    convert: () => { throw new Error('convert exploded'); },
+    htmlTable: () => { throw new ProviderError('conn', 'vision endpoint down'); },
   });
   const { ctx, registryPath } = await makeS4Env(log, { vision });
   await mkdir(path.join(ctx.outDir, 'split'), { recursive: true });
@@ -273,10 +289,14 @@ test('S4: a failed textification downgrades to kept with a pipeline item and no 
   assert.equal(a.action, 'kept');
   assert.equal(a.converted, null, 'never left with a dangling converted');
   assert.equal(a.verification.status, 'kept');
-  assert.match(a.verification.notes, /textify failed/);
+  assert.ok(
+    a.verification.notes.endsWith('expression: image; attempts: mermaid-failed,ascii-failed,html-failed,image-kept'),
+    `the attempt summary survives a long rationale: ${a.verification.notes}`,
+  );
+  assert.ok(a.verification.notes.length <= 200);
   assert.equal(existsSync(path.join(ctx.outDir, 'images', 'converted', `${a.assetId}.html`)), false);
   const workitem = await readWorkitem(ctx);
-  const item = workitem.entries.find((entry) => entry.reason === 'textify-failed');
+  const item = workitem.entries.find((entry) => entry.reason === 'expression-failed');
   assert.equal(item.kind, 'pipeline');
   assert.equal(item.guess, null);
   assert.equal(item.confidence, null);
@@ -375,6 +395,7 @@ test('S4: a still-invalid flow is kept with a pipeline item; resume replays it w
       return INVALID_FLOW;
     },
     repair: () => INVALID_FLOW,
+    htmlTable: () => '<table><tr><td style="x">x</td></tr></table>',
   });
   const { ctx, registryPath, fullMdPath, journalPath } = await makeS4Env(log, { vision });
   await mkdir(path.join(ctx.outDir, 'split'), { recursive: true });
@@ -383,7 +404,7 @@ test('S4: a still-invalid flow is kept with a pipeline item; resume replays it w
   const rec = JSON.parse((await readFile(journalPath, 'utf8')).trim().split('\n')[0]);
   assert.equal(rec.action, 'kept');
   assert.equal(rec.converted, undefined, 'a failure never journals a converted artifact');
-  assert.deepEqual(rec.reviews.map((review) => review.reason), ['mermaid-invalid']);
+  assert.deepEqual(rec.reviews.map((review) => review.reason), ['expression-failed']);
 
   const resumeVision = scriptedVision(log, {
     classify: () => 'classification: photo\nconfidence: 0.9',
@@ -399,40 +420,43 @@ test('S4: a still-invalid flow is kept with a pipeline item; resume replays it w
   assert.equal(a.action, 'kept');
   assert.equal(a.converted, null);
   assert.equal(a.verification.status, 'kept');
-  assert.match(a.verification.notes, /^mermaid-invalid: /);
+  assert.match(a.verification.notes, /^expression: image; attempts: mermaid-failed,ascii-failed,html-failed,image-kept/);
   assert.ok(a.verification.notes.length <= 200);
   assert.match(await readFile(fullMdPath, 'utf8'), /!\[\]\(images\/assets\/img-001\.png\)/, 'the source ref is retained');
   const workitem = await readWorkitem(ctx);
-  assert.deepEqual(workitem.entries.map((entry) => [entry.reason, entry.kind]), [['mermaid-invalid', 'pipeline']]);
-  assert.equal(existsSync(path.join(ctx.outDir, 'images', 'converted', `${a.assetId}.mmd`)), false);
+  assert.deepEqual(workitem.entries.map((entry) => [entry.reason, entry.kind]), [['expression-failed', 'pipeline']]);
+  for (const ext of ['mmd', 'txt', 'html']) {
+    assert.equal(existsSync(path.join(ctx.outDir, 'images', 'converted', `${a.assetId}.${ext}`)), false, `no ${ext} artifact`);
+  }
 
   const calls = log.length;
   await s4(ctx);
   assert.equal(log.length, calls, 'a settled failure makes zero vision calls on the next run');
 });
 
-test('S4: a Mermaid provider error is kept with a provider-error item, never mermaid-invalid', async () => {
+test('S4: a Mermaid provider error falls back to ASCII and emits no review item', async () => {
   const log = [];
   const vision = scriptedVision(log, {
     classify: () => 'classification: flow\nconfidence: 0.9',
     synthesize: () => { throw new ProviderError('conn', 'vision endpoint down'); },
+    ascii: () => VALID_ASCII,
   });
-  const { ctx, registryPath } = await makeS4Env(log, { vision });
+  const { ctx, registryPath, fullMdPath } = await makeS4Env(log, { vision });
   await mkdir(path.join(ctx.outDir, 'split'), { recursive: true });
 
   await s4(ctx);
 
+  assert.equal(log.includes('html-table'), false, 'the tree stops at the first valid expression');
   const reg = await readYamlFile(registryPath);
   for (const image of reg.images) {
-    assert.equal(image.action, 'kept');
-    assert.equal(image.converted, null);
-    assert.equal(image.verification.notes, 'provider-error: provider call failed');
+    assert.equal(image.action, 'converted');
+    assert.equal(image.converted.kind, 'ascii');
+    assert.match(image.verification.notes, /expression: ascii; attempts: mermaid-failed,ascii-ok$/);
   }
-  const workitem = await readWorkitem(ctx);
-  assert.deepEqual([...new Set(workitem.entries.map((entry) => entry.reason))], ['provider-error']);
-  assert.ok(workitem.entries.every((entry) => entry.kind === 'pipeline'));
-  const convertedDir = path.join(ctx.outDir, 'images', 'converted');
-  assert.equal(existsSync(convertedDir) ? (await readdir(convertedDir)).length : 0, 0, 'no artifact for any failure');
+  const md = await readFile(fullMdPath, 'utf8');
+  assert.match(md, /```text/);
+  assert.match(md, /\[source image\]\(images\/assets\/img-001\.png\)/);
+  assert.equal(existsSync(path.join(ctx.outDir, 'workitems', 'S4-image-review.yaml')), false, 'no review item when a later expression succeeds');
 });
 
 test('S4: a diagram asset now converts to Mermaid', async () => {
@@ -522,4 +546,78 @@ test('S4: a photo stays a kept image and a table still textifies as HTML', async
   assert.equal(b.action, 'converted');
   assert.equal(b.converted.kind, 'html-table');
   assert.ok(existsSync(path.join(ctx.outDir, b.converted.target)));
+});
+
+// --- Expression tree integration -----------------------------------------
+
+test('S4: a terminal screenshot falls back from Mermaid to ASCII and writes a .txt artifact', async () => {
+  const log = [];
+  const vision = scriptedVision(log, {
+    classify: () => 'classification: flow\nconfidence: 0.9',
+    synthesize: () => INVALID_FLOW,
+    repair: () => INVALID_FLOW,
+    ascii: () => VALID_ASCII,
+  });
+  const { ctx, registryPath, fullMdPath } = await makeS4Env(log, { vision });
+  await mkdir(path.join(ctx.outDir, 'split'), { recursive: true });
+
+  await s4(ctx);
+
+  const reg = await readYamlFile(registryPath);
+  const a = reg.images.find((image) => image.file.endsWith('/a.png'));
+  assert.equal(a.action, 'converted');
+  assert.deepEqual(a.converted, { kind: 'ascii', target: `images/converted/${a.assetId}.txt` });
+  assert.equal(await readFile(path.join(ctx.outDir, a.converted.target), 'utf8'), VALID_ASCII);
+  const md = await readFile(fullMdPath, 'utf8');
+  assert.match(md, /```text\n┌────────┐/);
+  assert.match(md, /\[source image\]\(images\/assets\/img-001\.png\)/);
+  assert.equal(log.filter((line) => line === 'mermaid-repair').length, 2, 'Mermaid keeps its one repair per asset');
+});
+
+test('S4: an inline HTML table is the last fallback and the source link follows it', async () => {
+  const log = [];
+  const vision = scriptedVision(log, {
+    classify: () => 'classification: table\nconfidence: 0.9',
+    synthesize: () => 'sequenceDiagram\n  A->>B: wrong shape',
+  });
+  const { ctx, registryPath, fullMdPath } = await makeS4Env(log, { vision });
+  await mkdir(path.join(ctx.outDir, 'split'), { recursive: true });
+
+  await s4(ctx);
+
+  const reg = await readYamlFile(registryPath);
+  const a = reg.images.find((image) => image.file.endsWith('/a.png'));
+  assert.equal(a.converted.kind, 'html-table');
+  assert.equal(await readFile(path.join(ctx.outDir, a.converted.target), 'utf8'), VALID_TABLE);
+  const md = await readFile(fullMdPath, 'utf8');
+  assert.match(md, /<table><tbody><tr><td>cell<\/td><\/tr><\/tbody><\/table>\n\n\[source image\]\(images\/assets\/img-001\.png\)/);
+});
+
+test('S4: a second run is byte-stable and makes zero vision calls for settled entries', async () => {
+  const log = [];
+  const vision = scriptedVision(log, {
+    classify: (call) => (call.userData.includes('/a.png')
+      ? 'classification: flow\nconfidence: 0.9'
+      : 'classification: table\nconfidence: 0.9'),
+    synthesize: () => INVALID_FLOW,
+    repair: () => INVALID_FLOW,
+    ascii: (call) => (call.userData.includes('Image kind: flow') ? VALID_ASCII : INVALID_ASCII),
+    htmlTable: () => '<table><tr><td style="x">x</td></tr></table>',
+  });
+  const { ctx, registryPath } = await makeS4Env(log, { vision });
+  await mkdir(path.join(ctx.outDir, 'split'), { recursive: true });
+
+  await s4(ctx);
+  const first = await readYamlFile(registryPath);
+  const a = first.images.find((image) => image.file.endsWith('/a.png'));
+  const b = first.images.find((image) => image.file.endsWith('/b.png'));
+  assert.equal(a.converted?.kind, 'ascii', 'non-vacuity: one expressed entry');
+  assert.equal(b.action, 'kept', 'non-vacuity: one settled failure');
+  const firstText = await readFile(registryPath, 'utf8');
+  const calls = log.length;
+
+  await s4(ctx);
+
+  assert.equal(await readFile(registryPath, 'utf8'), firstText, 'the second run is byte-stable');
+  assert.equal(log.length, calls, 'zero vision calls for settled entries');
 });

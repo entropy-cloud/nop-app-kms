@@ -86,6 +86,7 @@ export const TRIAGE_REASONS = Object.freeze([
   'mermaid-invalid',
   'unsupported-type',
   'empty-output',
+  'expression-failed',
 ]);
 
 /** Aggregate review workitem id and generator recorded in its body. */

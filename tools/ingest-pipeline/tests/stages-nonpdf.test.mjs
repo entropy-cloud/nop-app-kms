@@ -34,16 +34,31 @@ async function mineruSentinel(dir) {
   return { cli, marker };
 }
 
-/** Fake vision role: classifies by a context token; the convert call keeps the src ref. */
+/**
+ * Fake vision role: classifies by a context token. The expression steps answer
+ * deterministically: Mermaid (and its repair) and ASCII fail, the inline HTML
+ * table is valid, so a table asset is expressed by the last fallback.
+ */
 function makeVision(log, { failOn = [] } = {}) {
   const byContext = { 'TABLE-CONTEXT': 'table', 'PHOTO-CONTEXT': 'photo', 'LOGO-CONTEXT': 'logo' };
   return {
     adapter: 'fake',
     async complete(call) {
-      if (call.system.includes('transcription')) {
-        log.push('convert');
-        const name = (call.userData.match(/Source image reference to preserve: !\[\]\(media\/([^)]+)\)/) || [])[1] || '?';
-        return { text: `<table data-src="${name}"><tbody><tr><td>cell</td></tr></tbody></table>`, usage: null };
+      if (call.system.includes('Mermaid diagram author')) {
+        log.push('mermaid');
+        return { text: 'not a mermaid diagram', usage: null };
+      }
+      if (call.system.includes('repair Mermaid')) {
+        log.push('mermaid-repair');
+        return { text: 'still not a mermaid diagram', usage: null };
+      }
+      if (call.system.includes('monospace text')) {
+        log.push('ascii');
+        return { text: 'plain prose, not a drawing', usage: null };
+      }
+      if (call.system.includes('inline HTML')) {
+        log.push('html-table');
+        return { text: '<table><tbody><tr><td>cell</td></tr></tbody></table>', usage: null };
       }
       log.push('classify');
       const token = Object.keys(byContext).find((k) => call.userData.includes(k));
@@ -163,10 +178,10 @@ test('S4 non-PDF: manifest assets are classified, textified/kept/removed and re-
   assert.equal(existsSync(sentinel.marker), false, 'MinerU was never spawned');
 
   const full = await readFile(path.join(ctx.outDir, 'conversion', 'full.md'), 'utf8');
-  assert.match(full, /<table data-src="a\.png">/);
+  assert.match(full, /<table><tbody><tr><td>cell<\/td><\/tr><\/tbody><\/table>/, 'the table is expressed as raw inline HTML');
+  assert.match(full, /\[source image\]\(media\/a\.png\)/, 'the source link follows the artifact');
   assert.match(full, /!\[\]\(media\/b\.png\)/, 'photo kept as an image link');
   assert.equal(full.includes('media/c.png'), false, 'logo ref removed');
-  assert.ok(full.includes('<details><summary>source image</summary>'));
 
   const reg = await readYamlFile(path.join(ctx.outDir, 'images', 'image-registry.yaml'));
   assert.equal(reg.doc, path.basename(ctx.outDir));
@@ -183,8 +198,9 @@ test('S4 non-PDF: manifest assets are classified, textified/kept/removed and re-
   assert.deepEqual(['media/a.png', 'media/b.png', 'media/c.png'].map((file) => byFile.get(file).verification.status), ['textified', 'kept', 'removed']);
   assert.deepEqual(['media/a.png', 'media/b.png', 'media/c.png'].map((file) => byFile.get(file).action), ['converted', 'kept', 'removed']);
   // Triage classifies every launched asset first (assetId order), then the
-  // converted one is textified: three classifications, one conversion.
-  assert.deepEqual(log, ['classify', 'classify', 'classify', 'convert']);
+  // converted one walks the expression tree: Mermaid + its one repair, ASCII,
+  // then the valid inline HTML table.
+  assert.deepEqual(log, ['classify', 'classify', 'classify', 'mermaid', 'mermaid-repair', 'ascii', 'html-table']);
   assert.deepEqual(reg.discarded.map((d) => d.file), ['media/c.png']);
   assert.deepEqual(reg.stats.disposition, { converted: 1, textified: 1, kept: 1, removed: 1, review: 0, unclassified: 0, unsupported: 0, byClass: { logo: 1, photo: 1, table: 1 }, discarded: 1 });
   assert.equal(reg.stats.total, 3);
