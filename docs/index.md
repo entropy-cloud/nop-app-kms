@@ -32,6 +32,7 @@ This `docs/` tree is the durable memory and routing surface for `nop-app-kms`.
 | Deploy / operate local model services | `docs/guides/local-model-deployment.md` → `docs/architecture/llm-config-decision.md` |
 | Understand the current app-layer baseline | `docs/design/app-overview.md` |
 | Classify derived knowledge / define a report envelope | `docs/design/knowledge-surface-epistemics.md` |
+| Understand requirement traceability semantics, identity rules, and AI/human confirmation boundaries | `docs/design/requirements-traceability-design.md` |
 | Understand the current technical baseline | `docs/architecture/system-baseline.md`, `module-boundaries.md` |
 | Understand or operate the PDF pipeline REST service | `docs/architecture/pdf-pipeline-service.md` → `docs/roadmaps/pdf-pipeline-service-roadmap.md` |
 | Plan or review multi-format (Office/legacy) document support | `docs/roadmaps/multi-format-document-pipeline-roadmap.md` → `docs/discussions/2026-12-22-2130-office-format-support.md` |
