@@ -11,6 +11,7 @@ Use this directory for research, design tradeoffs, comparisons, and conclusions 
 
 ## Reviews
 
+- [erp-dev-guide 逐条证据化复核（G2-WI3）](2026-12-24-1000-dev-guide-evidence-review.md) — decision-matrix 15 行逐行（registry 语义回读 + 能力权威/erp 源 file:line 交叉）与 8 手段文件逐文件判定（21 consistent / 2 guide-stale 计数失真 / 0 tool-false-positive / 0 erp-defect），delta 装配 28/29 交叉与 15-vs-36 decision-row 映射说明，findings 按三型登记（含 WI2 D1–D4 处置），全部仅登记不实施。
 - [指南创作提示词端到端演练（G1-WI2）](2026-12-24-0900-guide-authoring-prompt-drill.md) — dev/impl 两条真实定制需求按提示词 Step 1–4 实跑（qa 候选 + lesson 09 语义回读 + registry/beans/config 证据路径），四 verify key exit 0，产出带分型（guide-stale / tool-false-positive / erp-defect 候选）的修订建议清单 7 条，声明为 WI6 输入。
 - [定制问答基准（C2-WI8）](2026-12-23-0121-customization-question-benchmark.md) — erp 定制问答 14 题（需求归类/定制点定位/定制步骤/升级影响/完备性证明引用 + 2 负例），证据面 C/S/K/M/O/F/X，每题带只读 replay 与 expect token；机器可读副本为同名的 `.json`（`analysis-benchmark-v1`）。
 - [定制问答基准答案记录（C2-WI8）](2026-12-23-0121-customization-question-benchmark-answers.md) — 逐题 Joins/Tool/Answer/Evidence，负例带 Verdict 与 `means=` 交叉核对；由 `tools/check-answer-record.mjs` 对 `_tmp/` 下的 replay record 做覆盖与引用检查。
