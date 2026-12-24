@@ -11,6 +11,7 @@ Use this directory for research, design tradeoffs, comparisons, and conclusions 
 
 ## Reviews
 
+- [指南创作提示词端到端演练（G1-WI2）](2026-12-24-0900-guide-authoring-prompt-drill.md) — dev/impl 两条真实定制需求按提示词 Step 1–4 实跑（qa 候选 + lesson 09 语义回读 + registry/beans/config 证据路径），四 verify key exit 0，产出带分型（guide-stale / tool-false-positive / erp-defect 候选）的修订建议清单 7 条，声明为 WI6 输入。
 - [定制问答基准（C2-WI8）](2026-12-23-0121-customization-question-benchmark.md) — erp 定制问答 14 题（需求归类/定制点定位/定制步骤/升级影响/完备性证明引用 + 2 负例），证据面 C/S/K/M/O/F/X，每题带只读 replay 与 expect token；机器可读副本为同名的 `.json`（`analysis-benchmark-v1`）。
 - [定制问答基准答案记录（C2-WI8）](2026-12-23-0121-customization-question-benchmark-answers.md) — 逐题 Joins/Tool/Answer/Evidence，负例带 Verdict 与 `means=` 交叉核对；由 `tools/check-answer-record.mjs` 对 `_tmp/` 下的 replay record 做覆盖与引用检查。
 - [第二项目试点报告（WI12）](2026-12-22-0800-second-project-pilot.md) — 在 nop-entropy（HEAD `1ab3348c0a`，只读）上实跑通用化机制：P5 口径、benchmark harness、可达性规则真正可迁移；ORM/模型索引、xdef 源、收敛产物不可得的原因逐项实测登记。

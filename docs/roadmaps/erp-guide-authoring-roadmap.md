@@ -22,7 +22,7 @@ audit-rounds: 0
 ### G1 — 提示词沉淀
 
 - [x] WI1 两个 guide 拟制提示词落库（Deliverable: `docs/skills/common/erp-dev-guide-authoring-prompt.md` + `docs/skills/common/erp-impl-guide-authoring-prompt.md`，含证据工作流/认识论标注/验收门，注册进 `docs/skills/README.md` common 表；直接交付：文档撰写）
-- [ ] WI2 提示词演练（Deliverable: 各取 1 条真实定制需求端到端跑通提示词流程并产出对现有 guide 的修订建议清单，演练记录落 `docs/analysis/`；修订建议本身进 WI6 输入，不在本项实施）（deps: WI1）
+- [x] WI2 提示词演练（Deliverable: 各取 1 条真实定制需求端到端跑通提示词流程并产出对现有 guide 的修订建议清单，演练记录落 `docs/analysis/`；修订建议本身进 WI6 输入，不在本项实施）（deps: WI1）
 
 ### G2 — 证据化复核（只读 erp）
 
