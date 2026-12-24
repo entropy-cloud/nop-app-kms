@@ -35,7 +35,7 @@ Evidence workflow (every guide claim passes through it):
 3. Constrain: read the registry entry's `upgradeImpact` (level + basis) and the owner-doc section the
    entry points to; a means without its constraints (reserved layer, upgrade impact, forbidden zones)
    must not be published.
-4. Verify: every means file ends in the verification section — which check (fsm-check, MC, registry
+4. Verify: every means file ends in the verification section — which check (fsm-check, `tools/check-model-consistency.mjs`, registry
    extract --verify, delta reconciliation) proves the customization landed without breaking base.
 
 Authoring rules:

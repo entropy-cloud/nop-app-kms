@@ -32,7 +32,7 @@ audit-rounds: 0
 ### G3 — 增补与收敛
 
 - [x] WI5 guide 增补批次（Deliverable: 把 WI3/WI4 判定的 `guide-stale` 修进 erp guide 文件（本 roadmap 唯一授权写 erp 的项，erp 侧改动 + erp 侧自查记录）；`erp-defect` 转 erp 上游渠道登记；修后重跑 registry extract `--verify` 并给出计数变化证明）（deps: WI3, WI4）
-- [ ] WI6 收敛验收（Deliverable: WI2 演练建议全部被 WI5 吸收或登记为不做并写明理由；问答基准 drill + replay + answers 校验全绿；`node tools/plan-status.mjs --roadmap docs/roadmaps/erp-guide-authoring-roadmap.md` 全绿）（deps: WI2, WI5）
+- [x] WI6 收敛验收（Deliverable: WI2 演练建议全部被 WI5 吸收或登记为不做并写明理由；问答基准 drill + replay + answers 校验全绿；`node tools/plan-status.mjs --roadmap docs/roadmaps/erp-guide-authoring-roadmap.md` 全绿）（deps: WI2, WI5）
 
 ## Framework / Platform Reuse
 
