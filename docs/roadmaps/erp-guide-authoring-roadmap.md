@@ -27,7 +27,7 @@ audit-rounds: 0
 ### G2 — 证据化复核（只读 erp）
 
 - [x] WI3 erp-dev-guide 逐条复核（Deliverable: decision-matrix 15 行 + 8 手段文件逐条对 registry entry、erp 源文件、delta 装配统计交叉核对，findings 按 `tool-false-positive`/`guide-stale`/`erp-defect` 分型落 `docs/analysis/` 具名记录）（deps: WI1）
-- [ ] WI4 erp-impl-guide 逐条复核（Deliverable: 6 配置面文件 + recipes 10 行逐条对 registry、实际启用计数、live key/路径核对，负例边界逐面验证，findings 同型落 `docs/analysis/`）（deps: WI1）
+- [x] WI4 erp-impl-guide 逐条复核（Deliverable: 6 配置面文件 + recipes 10 行逐条对 registry、实际启用计数、live key/路径核对，负例边界逐面验证，findings 同型落 `docs/analysis/`）（deps: WI1）
 
 ### G3 — 增补与收敛
 
