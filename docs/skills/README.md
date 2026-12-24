@@ -51,6 +51,8 @@ Do not add broad business-scenario skills as replacements for owner docs. Promot
 | `common/code-refactor-prompt.md` | behavior-preserving structural refactor is the task | target area, invariants, verification commands | safe refactor execution and proof |
 | `common/development-wisdom-gate-prompt.md` | AI self-check before declaring non-trivial output complete | current output, assumption inventory | challenged output, surfaced assumptions |
 | `common/evidence-matching.md` | claims or citations need evidence matching across ingest and query packages | quote, canonical page text, textHash, evidence URI | match mode, number-guard result, locate-before-write verdict |
+| `common/erp-dev-guide-authoring-prompt.md` | a Nop product's development customization guide (delta means, decision matrix) needs drafting or evidence-backed revision | customization-qa skill, registry.json, erp capability authority, docs-for-ai | evidence-cited guide sections, verified decision matrix |
+| `common/erp-impl-guide-authoring-prompt.md` | a Nop product's configuration customization guide (config surfaces, recipes) needs drafting or evidence-backed revision | customization-qa skill, registry.json, erp capability authority | config-surface files with escalation boundaries, recipes rows |
 
 ### frontend (optional — not installed)
 

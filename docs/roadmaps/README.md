@@ -23,5 +23,6 @@ A roadmap is a milestone index and a work-item status surface — the planning l
 | `pdf-pipeline-service-roadmap.md` | expose the PDF ingest pipeline as a LAN REST service: durable asynchronous job queue, upload/wait/download-ZIP flow, full queue management, agent discovery, operations, batch/events/callbacks and KMS publication |
 | `multi-format-document-pipeline-roadmap.md` | extend the document service beyond PDF: OOXML conversion with asset extraction, legacy/ODF JS parsers, deterministic splitting and service intake, image triage with Mermaid/ASCII/HTML expression, optional intelligence profile, hardening and final acceptance |
 | `erp-customization-qa-roadmap.md` | 让工具 + AI 能回答任何 nop-app-erp 定制性问题：定制面普查（config/delta/beans/action）、知识面摄入补齐（delta-override 图、config ingest）、定制点决策知识库与问答基准、跨模型数学校验（DAG/BOM/模板平衡/invariants）、定制问答 agent 技能；配套交付 erp-impl-guide / erp-dev-guide 目录 |
+| `erp-guide-authoring-roadmap.md` | 把 erp-dev-guide / erp-impl-guide 的拟制方法沉淀为两个可复用提示词（配 customization-qa/registry 工具取证），并用工具链对两个已交付 guide 做逐条证据化复核与增补收敛 |
 
 When adding a roadmap, create `docs/plans/<slug>/` in the same change and add the row here.
