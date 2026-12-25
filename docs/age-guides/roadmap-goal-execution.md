@@ -31,10 +31,6 @@ Humans can add/reorder pending items while implementation continues. AI can refi
 
 Task-document content access uses built-in Read/Edit/Write-class tools and their existing conflict feedback, not shell/script document writers or the legacy status setter. The normal completion update is sufficient: no extra full-roadmap reread, revision/CAS check or custom synchronizer. Validators may internally parse documents and emit results, but do not finalize task documents for the agent.
 
-### No Auto-Commit
-
-There is **no** Git hook, scheduler, or status transition that commits when a plan closes. One accepted plan = **one commit**, triggered explicitly by the coordinator via `tools/commit-plan.mjs --commit`. Closing a plan without invoking the helper leaves changes uncommitted; a plain `git commit` / `git add -A` is not the delivery path and can cause mixed or duplicate commits.
-
 ### Backend Boundary
 
 Engine-style backends (batched plan drafting, run-scoped session handles reused across steps, engine terminal state as completion) are **not equivalent** to this single-plan coordinator contract without separately arranged independent actors and delivery; engine step names alone never provide independent audit. `tools/` refers to this repository's root `tools/` directory — the standalone helpers are the only execution machinery here.

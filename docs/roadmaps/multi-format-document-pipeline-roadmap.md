@@ -47,7 +47,7 @@ audit-rounds: 0
 
 - [x] WI21 Corpus regression and golden conversions (Owner: `docs/architecture/ingest-pipeline.md`; Deliverable: golden markdown/HTML/assets per format behind a deliberate re-baseline gate, plus one opt-in real-stack probe; deps: WI6, WI16)
 - [x] WI22 Untrusted-input security and resource limits (Owner: `docs/architecture/pdf-pipeline-service.md`; Deliverable: zip-bomb, XML-entity, macro-enabled-file, timeout and memory guards for both the JVM and JS parsers, temp-dir cleanup, and a hostile-input fixture set; deps: WI10)
-- [x] WI23 Deployment, operations and version pinning (Owner: `docs/manuals/pdf-pipeline-operations.md`; Deliverable: Java/nop-cli install and pinning with a jar checksum, a locked JS dependency set, a startup capability probe, an offline install path and an updated runbook; deps: WI10)
+- [x] WI23 Deployment, operations and version pinning (Owner: `docs/handbook/pdf-pipeline-operations.md`; Deliverable: Java/nop-cli install and pinning with a jar checksum, a locked JS dependency set, a startup capability probe, an offline install path and an updated runbook; deps: WI10)
 - [x] WI24 Final end-to-end acceptance and completion report (Owner: `docs/architecture/ingest-pipeline.md`; Deliverable: a customer-material drill for every supported format (upload -> wait -> ZIP -> markdown/HTML/assets/Mermaid inspection -> optional index query) with recorded results and a completion summary; deps: WI19, WI20, WI21, WI22, WI23)
 
 ### M5 — Follow-ups From Acceptance

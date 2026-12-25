@@ -423,7 +423,7 @@ binding nothing, does not enforce the LAN bind rule.
 (`node tools/pdf-pipeline/deploy/render.mjs --platform launchd|systemd --out <dir>`)
 and `run-pdf-pipeline.sh`, the wrapper that loads the env file and execs the
 service. The install, token-rotation, backup, upgrade and troubleshooting
-runbook is `docs/manuals/pdf-pipeline-operations.md`.
+runbook is `docs/handbook/pdf-pipeline-operations.md`.
 
 ## Owner doc
 

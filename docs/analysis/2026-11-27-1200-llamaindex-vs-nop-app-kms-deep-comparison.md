@@ -37,8 +37,8 @@
 | --- | --- | --- |
 | llamaIndex 源码 | `~/ai/llama_index` | GitHub `run-llama/llama_index` main tarball（256 MB），`llama-index-core` 版本 **0.14.26** |
 | llamaIndex 运行时 | `~/ai/kms-vs-llamaindex-eval/.venv` | `llama-index-core==0.14.26`、`llama-index-retrievers-bm25==0.6.5` |
-| COBOL 6.4 LR | `~/ai/kms-vs-llamaindex-eval/manuals/cobol-6.4-language-reference.pdf` | `igy6lr40.pdf`，906 页，4.1 MB |
-| COBOL 6.5 LR | `~/ai/kms-vs-llamaindex-eval/manuals/cobol-6.5-language-reference.pdf` | `lrmvs.pdf`（SC27-8713-04，2026-10-05 更新），924 页，4.2 MB，667/674 条 outline |
+| COBOL 6.4 LR | `~/ai/kms-vs-llamaindex-eval/handbook/cobol-6.4-language-reference.pdf` | `igy6lr40.pdf`，906 页，4.1 MB |
+| COBOL 6.5 LR | `~/ai/kms-vs-llamaindex-eval/handbook/cobol-6.5-language-reference.pdf` | `lrmvs.pdf`（SC27-8713-04，2026-10-05 更新），924 页，4.2 MB，667/674 条 outline |
 | 实测子集 | `~/ai/kms-vs-llamaindex-eval/subset/` | 物理页 20–100 → 81 页 PDF（384 KB）+ 文本 181,322 字符 + 113 条该范围内 outline |
 | kms 分析对象 | `~/app/nop-app-kms` | `tools/ingest-pipeline`（Node ESM）与 `tools/knowledge-query`（Node≥25 `node:sqlite`） |
 
@@ -457,7 +457,7 @@ S4  11 image reference(s) → oMLX vision 分类（img-001: diagram, conf 0.90 �
 6. **填充漂移文档**：`flow-overview.md`/`mvp.md` 是空模板，`chapter-naming-design.md`、`analyzed-acceptance-prompt.md` 被代码引用但不存在；README 与 owner doc 在 `conversion/full.md` 路径和图像类别数（6 vs 7）上不一致。
 7. **`engine-route` 要么生效要么删除**：目前 S1 记录 `mineru`/`legacy-pipeline` 但 S2 永远走 MinerU，属于“配置验证但不消费”的噪音。
 8. **embed_cache 无 GC**：`dropDoc` 不清理 `embed_cache`，反复重摄取大手册会膨胀；补上按 hash 引用计数的清理。
-9. **修正本机工具路径漂移**：`docs/manuals/local-model-deployment.md` 原来写 MinerU venv 在 `tools/ingest-pipeline/vendor/mineru-venv/`，实际在 `~/workspace/card-knowledge-base/_tmp/mineru-venv/bin/mineru`。本次已新增 `docs/context/public-tool-locations.md` 并修正该指南；建议把 `MINERU_HOME=~/ai-stack/kms-shared/mineru-home` 写入验证命令基线，保证解析产物始终落在外置盘公共位置。
+9. **修正本机工具路径漂移**：`docs/handbook/local-model-deployment.md` 原来写 MinerU venv 在 `tools/ingest-pipeline/vendor/mineru-venv/`，实际在 `~/workspace/card-knowledge-base/_tmp/mineru-venv/bin/mineru`。本次已新增 `docs/context/public-tool-locations.md` 并修正该指南；建议把 `MINERU_HOME=~/ai-stack/kms-shared/mineru-home` 写入验证命令基线，保证解析产物始终落在外置盘公共位置。
 10. **修复检索 handoff 的 corpus/target 假设**：实测中 `--output ~/ai-stack/kms-shared/kms-ingest-test` + `--target cobol65-p20-100-real` 会导致 pipeline 末尾的 `index.ts --target` 在默认 `analyzed/` 里找不到文档（退出 1，被 warn 吞掉）。应让 handoff 显式继承本次的 `--output`/`--corpus` 与**工作目录名**（而非 `--target` id），或在失败时以 exit 3/显式 workitem 告知，而不是静默 warn。
 
 ### 对 llamaIndex
@@ -651,8 +651,8 @@ Java 版必须实现的功能集合 = canonical 8 操作 + DTO 可选结构属�
 ```
 ~/ai/llama_index/                                  # llamaIndex 0.14.26 源码
 ~/ai/kms-vs-llamaindex-eval/
-  manuals/cobol-6.4-language-reference.pdf         # 906 页
-  manuals/cobol-6.5-language-reference.pdf         # 924 页（主测）
+  handbook/cobol-6.4-language-reference.pdf         # 906 页
+  handbook/cobol-6.5-language-reference.pdf         # 924 页（主测）
   subset/cobol65-p20-100.pdf/.md/outline.json      # p20-100 子集
   subset/kms_chapters.json                         # 11 章清单
   kms-work/analyzed/cobol65-p20-100/               # 11 章合成工作目录

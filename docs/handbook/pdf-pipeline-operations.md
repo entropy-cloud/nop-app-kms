@@ -1,7 +1,7 @@
 # PDF Pipeline Service Operations
 
 > Operator runbook for the asynchronous PDF pipeline service: install, start, stop, verify, rotate tokens, read logs, back up, upgrade, size and troubleshoot one deployment.
-> Related: `docs/architecture/pdf-pipeline-service.md` (the service contract), `tools/pdf-pipeline/README.md` (the package and client), `docs/manuals/local-model-deployment.md` and `docs/context/public-tool-locations.md` (MinerU and the model endpoints).
+> Related: `docs/architecture/pdf-pipeline-service.md` (the service contract), `tools/pdf-pipeline/README.md` (the package and client), `docs/handbook/local-model-deployment.md` and `docs/context/public-tool-locations.md` (MinerU and the model endpoints).
 
 ## Overview
 
@@ -30,7 +30,7 @@ agent / CLI / curl ──HTTP──► pdf-pipeline service (:8130)
 | The nop-cli jar and launcher | `~/.nop/cli/bin/nop-cli --version` (installed by `tools/pdf-pipeline/deploy/install-nop-cli.mjs`) |
 | The ingest CLI | `tools/ingest-pipeline/cli.mjs` exists |
 | MinerU venv | `tools/ingest-pipeline/vendor/mineru-venv/bin/mineru` exists (and `MINERU_HOME` is set, see `docs/context/public-tool-locations.md`) |
-| Model endpoints | the local model services are running (`docs/manuals/local-model-deployment.md`) |
+| Model endpoints | the local model services are running (`docs/handbook/local-model-deployment.md`) |
 | A writable data root | `mkdir -p pipeline-data` (or an absolute path in the env file) |
 | A writable corpus root | `analyzed/` (only needed when publication is enabled) |
 | A service manager | launchd on macOS, systemd on Linux |
@@ -175,7 +175,7 @@ Copy the store and the nop-cli jar to the offline machine, then:
 tools/pdf-pipeline/deploy/offline-install.sh --jar /media/usb/nop-cli.jar --store /media/usb/pnpm-store
 ```
 
-The script fails fast when the store is missing or empty, runs `pnpm -C tools/ingest-pipeline install --offline --frozen-lockfile --store-dir <store>` (the only `pnpm-lock.yaml` is there), installs the pinned jar with `install-nop-cli.mjs`, verifies it and runs the dependency probe. `--dry-run` prints the exact commands. MinerU is provisioned per machine by its own guide (`docs/manuals/local-model-deployment.md`, paths in `docs/context/public-tool-locations.md`).
+The script fails fast when the store is missing or empty, runs `pnpm -C tools/ingest-pipeline install --offline --frozen-lockfile --store-dir <store>` (the only `pnpm-lock.yaml` is there), installs the pinned jar with `install-nop-cli.mjs`, verifies it and runs the dependency probe. `--dry-run` prints the exact commands. MinerU is provisioned per machine by its own guide (`docs/handbook/local-model-deployment.md`, paths in `docs/context/public-tool-locations.md`).
 
 ## Start, stop and status
 

@@ -24,7 +24,7 @@ audit-rounds: 0
 
 - [x] WI5 Access control and operational hardening (Owner: `docs/architecture/pdf-pipeline-service.md` §Authentication, §Security And Limits, §Operations; Deliverable: bearer/X-Api-Key tokens with closed scopes and timing-safe comparison, fail-closed non-loopback bind, rate limit, free-disk guard, queue cap, structured JSON logs with redaction, `/metrics`; deps: WI2)
 - [x] WI6 Agent workflow and client (Owner: `docs/architecture/pdf-pipeline-service.md` §Discovery; Deliverable: long-poll `GET /v1/jobs/{id}/wait`, operator/agent client CLI (`upload --wait --download`, `status`, `wait`, `list`, `cancel`, `retry`, `queue`, `download`, `files`, `doctor`) with `--json`, usage examples, and a registry ⇔ capabilities ⇔ OpenAPI consistency test; deps: WI3, WI4)
-- [x] WI7 Deployment and operations runbook (Owner: `docs/architecture/pdf-pipeline-service.md` §Operations; Deliverable: launchd plist + systemd unit + env template with placeholder-free structure, `docs/manuals/pdf-pipeline-operations.md` install/token/backup/upgrade/troubleshooting runbook, linted units and one live supervised probe; deps: WI5)
+- [x] WI7 Deployment and operations runbook (Owner: `docs/architecture/pdf-pipeline-service.md` §Operations; Deliverable: launchd plist + systemd unit + env template with placeholder-free structure, `docs/handbook/pdf-pipeline-operations.md` install/token/backup/upgrade/troubleshooting runbook, linted units and one live supervised probe; deps: WI5)
 
 ### M3 — Ecosystem
 

@@ -471,7 +471,7 @@ const UPSTREAM_TOKEN_ENVS = ['NOP_LLM_TOKEN', 'OMLX_API_KEY', 'DS_LLM_API_KEY'];
 const UPSTREAM_TOKEN_FILE = path.join(homedir(), 'ai-stack/llm-servers/.llm-token');
 
 // Same-machine callers of the local model services must send the shared token too: those
-// services bind to the LAN with API-key auth on (see docs/manuals/local-model-deployment.md)
+// services bind to the LAN with API-key auth on (see docs/handbook/local-model-deployment.md)
 // and omlx has no loopback exemption once a key is configured. Precedence: an explicit
 // config value -> env -> the machine token file. An empty config value falls through
 // (config.default.yaml interpolates it as ${DS_LLM_API_KEY:-}).

@@ -23,7 +23,7 @@ async function buildCorpus(t: any) {
   });
   const docs: [string, [string, string, string][]][] = [
     [
-      'org-a/manuals/terminal-guide',
+      'org-a/handbook/terminal-guide',
       [
         [
           '001-fees.md',
@@ -142,32 +142,32 @@ interface Task {
 const TASKS: Task[] = [
   {
     q: 'sync window rates program tier',
-    expectDoc: 'org-a/manuals/terminal-guide',
+    expectDoc: 'org-a/handbook/terminal-guide',
     expectChapter: '001-fees.md',
   },
   {
     q: '0420 reversal advice message structure',
-    expectDoc: 'org-a/manuals/terminal-guide',
+    expectDoc: 'org-a/handbook/terminal-guide',
     expectChapter: '002-reversal-0420.md',
   },
   {
     q: 'response code 05 do not honor',
-    expectDoc: 'org-a/manuals/terminal-guide',
+    expectDoc: 'org-a/handbook/terminal-guide',
     expectChapter: '003-response-codes.md',
   },
   {
     q: 'TCR transaction session-b record',
-    expectDoc: 'org-a/manuals/terminal-guide',
+    expectDoc: 'org-a/handbook/terminal-guide',
     expectChapter: '004-session-b-tcr.md',
   },
   {
     q: 'stand-in processing triggers consumer unreachable',
-    expectDoc: 'org-a/manuals/terminal-guide',
+    expectDoc: 'org-a/handbook/terminal-guide',
     expectChapter: '005-stand-in.md',
   },
   {
     q: 'PIN block encryption ZPK terminal',
-    expectDoc: 'org-a/manuals/terminal-guide',
+    expectDoc: 'org-a/handbook/terminal-guide',
     expectChapter: '006-pin-block.md',
   },
   {

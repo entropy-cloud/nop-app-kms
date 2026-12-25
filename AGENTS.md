@@ -11,12 +11,13 @@
 | --- | --- |
 | `docs/index.md` | top-level docs router |
 | `docs/context/` | `project-context.md` identity, stack, real verification commands · `codebase-map.md` entry points, change routing, fragile files · `ai-autonomy-policy.md` autonomy levels, protected areas |
-| `docs/age-guides/` | AGE template workflow guides (normative, current-tense) · project-authored operational manuals/runbooks/walkthroughs live in `docs/manuals/`, externally collected reference material (transcripts/corpora & vendor research) in `docs/references/`, binding specs/registries in `docs/architecture/` |
+| `docs/age-guides/` | AGE template workflow guides (normative, current-tense) · project-authored operational handbook/runbooks/walkthroughs live in `docs/handbook/`, externally collected reference material (transcripts/corpora & vendor research) in `docs/references/`, binding specs/registries in `docs/architecture/` |
 | `docs/roadmaps/` + `docs/plans/<roadmap-slug>/` | milestones + work-item checkboxes · execution plans isolated per roadmap |
 | `docs/requirements/` · `docs/design/` · `docs/architecture/` | implementation-ready requirement synthesis · owner docs: app-layer behavior baseline · technical structure baseline |
 | `docs/audits/` · `docs/analysis/` · `docs/lessons/` · `docs/bugs/` · `docs/logs/{year}/` | stored audit records (non-trivial only) · investigations, tradeoffs, rejected directions · numbered durable lessons · regression and root-cause notes · append-only daily dev log |
 | `docs/skills/common/` (+ your shelf) · `.agents/skills/` | reusable method/audit prompts · operational skills (nop-git, nop-grillme) |
 | on-demand: `discussions/ input/ testing/ references/ retrospectives/ examples/ articles/ archive/` | created only when first real content exists (`docs/age-guides/doc-organization.md`) |
+| record or triage an unresolved issue | `docs/age-guides/issue-writing.md` |
 
 ## Task Routing
 
@@ -30,7 +31,7 @@ Classify the task before acting; then read the matching guide/owner doc first:
 | run roadmap execution in explicit fast/parallel mode | `docs/age-guides/parallel-roadmap-execution.md` + `docs/age-guides/roadmap-goal-execution.md` |
 | write/execute/review/close a plan | `docs/age-guides/plan-authoring-and-execution.md` |
 | run any audit or review | `docs/age-guides/audit-execution.md` + `docs/skills/README.md` |
-| deploy or operate the PDF pipeline service | `docs/manuals/pdf-pipeline-operations.md` |
+| deploy or operate the PDF pipeline service | `docs/handbook/pdf-pipeline-operations.md` |
 | hand off a non-trivial change | `docs/age-guides/change-handoff-checklist.md` |
 | clarify a fuzzy requirement | `.agents/skills/nop-grillme/SKILL.md` |
 | commit, rebase, search history | `.agents/skills/nop-git/SKILL.md` |
