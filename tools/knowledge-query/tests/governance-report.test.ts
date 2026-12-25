@@ -397,3 +397,85 @@ void test('CLI minted object is retrievable via the existing store surface', asy
   assert.ok(Array.isArray(report.gaps));
   assert.equal(report.evidence.graphFingerprint, 'absent');
 });
+
+// ---- T1 keyed rowset (requirements-traceability design §2.2(6)) ----
+
+void test('report rows follow the keyed rowset: vertex rows, conflicts, unresolved keys', async (t) => {
+  const store = fixtureStore(t);
+  const seed = (
+    title: string,
+    logicalKey?: string,
+    status: KnowledgeObject['status'] = 'accepted',
+    links?: { type: any; to: string }[],
+  ) =>
+    store
+      .put({
+        type: 'requirement',
+        title,
+        status,
+        provenance: {
+          sourcePath: `fixture://t1/${title}`,
+          contentHash: `hash-${title}`,
+          capturedAt: CAPTURED_AT,
+          producer: 't1-report-test-fixture',
+        },
+        body: `body of ${title}`,
+        ...(logicalKey ? { logicalKey } : {}),
+        links,
+      })
+      .object;
+  // keyed chain: prior (accepted, superseded) ← current head — one row for the vertex
+  const prior = seed('g prior', 'acme:chain');
+  const head = seed('g head', 'acme:chain', 'accepted', [{ type: 'supersedes', to: prior.id }]);
+  // conflict group: two independent accepted vertices
+  const ambA = seed('g amb a', 'acme:amb');
+  const ambB = seed('g amb b', 'acme:amb');
+  // unresolved key: draft only
+  seed('g draft', 'acme:draft', 'draft');
+  // unkeyed: baseline per-object row
+  seed('g bare', undefined, 'draft');
+  const report = await buildTraceabilityReport(store, { scope: 'traceability' });
+  // rows: head vertex + unkeyed object only; the superseded accepted prior is excluded
+  assert.equal(report.requirements.length, 2);
+  const headRow = report.requirements.find((r) => r.requirementId === head.id)!;
+  assert.equal(headRow.requirementKey, 'acme:chain');
+  assert.equal(headRow.versionState, 'current');
+  assert.deepEqual(
+    Object.keys(headRow).sort(),
+    [
+      'confirmationState',
+      'coverage',
+      'fingerprintState',
+      'gapCount',
+      'requirementId',
+      'requirementKey',
+      'reviewState',
+      'versionState',
+    ].sort(),
+  );
+  assert.equal(headRow.reviewState, 'unconfirmed');
+  assert.equal(headRow.confirmationState, 'unconfirmed');
+  const bareRow = report.requirements.find((r) => r.requirementId !== head.id)!;
+  assert.equal(bareRow.requirementKey, undefined);
+  assert.equal(bareRow.versionState, 'unversioned');
+  void prior;
+  // conflict channel: sorted, all candidates, never a tiebreak row
+  assert.deepEqual(report.conflicts, [
+    {
+      logicalKey: 'acme:amb',
+      candidateIds: [ambA.id, ambB.id].sort(),
+      reason: 'multiple-accepted-vertices',
+    },
+  ]);
+  // unresolved keys channel
+  const draftIds = store
+    .list({ type: 'requirement' })
+    .filter((o) => o.logicalKey === 'acme:draft')
+    .map((o) => o.id)
+    .sort();
+  assert.deepEqual(report.unresolvedKeys, [
+    { logicalKey: 'acme:draft', state: 'no-accepted-version', objectIds: draftIds },
+  ]);
+  // coverage counts ROWS only (2 rows), conflict groups not counted
+  assert.equal(report.coverage.requirements, 2);
+});

@@ -330,3 +330,116 @@ void test('WI7 enrichment: pre-enrichment stored rows gain anchors via addAnchor
     },
   ]);
 });
+
+// ---- T1 logical-key sidecar (requirements-traceability design §2.2(3)) ----
+
+const reqMd = (name: string): string => `---\ntitle: 需求 T1：${name}\n---\n\n正文\n`;
+
+function writeReq(root: string, name: string, body?: string): string {
+  const reqDir = path.join(root, 'req-root');
+  mkdirSync(reqDir, { recursive: true });
+  const file = path.join(reqDir, name);
+  writeFileSync(file, body ?? reqMd(name));
+  return file;
+}
+
+function captureReq(root: string, store: KnowledgeObjectStore): CaptureEnvelope {
+  return captureBatch('requirement', {
+    store,
+    repoRoot: root,
+    requirementRoot: path.join(root, 'req-root'),
+    capturedAt: CAPTURED_AT,
+  });
+}
+
+void test('requirement sidecar three states: absent → null key, valid → key set, always draft', (t) => {
+  const { root, store } = fixtureRepo(t);
+  writeReq(root, 'a-no-sidecar.md');
+  writeReq(root, 'b-with-sidecar.md');
+  writeFileSync(path.join(root, 'req-root', 'b-with-sidecar.requirement.json'), '{"logicalKey":"acme:r-b"}');
+  const env = captureReq(root, store);
+  assert.equal(env.skipped.length, 0);
+  const noKey = env.objects.find((o) => o.title.includes('a-no-sidecar'))!;
+  const keyed = env.objects.find((o) => o.title.includes('b-with-sidecar'))!;
+  assert.equal(store.get(noKey.id)!.logicalKey, undefined);
+  assert.equal(store.get(keyed.id)!.logicalKey, 'acme:r-b');
+  // adapter writes honest drafts; accepted comes only from human governance
+  assert.equal(store.get(keyed.id)!.status, 'draft');
+});
+
+void test('invalid sidecars skip the document with the closed reasons; the batch continues', (t) => {
+  const { root, store } = fixtureRepo(t);
+  writeReq(root, 'good.md');
+  writeFileSync(path.join(root, 'req-root', 'good.requirement.json'), '{"logicalKey":"acme:good"}');
+  writeReq(root, 'bad-json.md');
+  writeFileSync(path.join(root, 'req-root', 'bad-json.requirement.json'), '{nope');
+  writeReq(root, 'extra-keys.md');
+  writeFileSync(
+    path.join(root, 'req-root', 'extra-keys.requirement.json'),
+    '{"logicalKey":"acme:x","note":"hi"}',
+  );
+  writeReq(root, 'bad-syntax.md');
+  writeFileSync(path.join(root, 'req-root', 'bad-syntax.requirement.json'), '{"logicalKey":"ACME:x"}');
+  const env = captureReq(root, store);
+  const reasons = Object.fromEntries(env.skipped.map((s) => [path.basename(s.path!), s.reason]));
+  assert.deepEqual(reasons, {
+    'bad-json.md': 'invalid-logical-key-sidecar',
+    'extra-keys.md': 'invalid-logical-key-sidecar',
+    'bad-syntax.md': 'invalid-logical-key',
+  });
+  // the healthy document still landed
+  assert.equal(env.objects.length, 1);
+  assert.equal(env.objects[0].title.includes('good'), true);
+});
+
+void test('sidecar key conflicting with a stored immutable key skips with logical-key-immutable', (t) => {
+  const { root, store } = fixtureRepo(t);
+  const file = writeReq(root, 'same.md');
+  writeFileSync(path.join(root, 'req-root', 'same.requirement.json'), '{"logicalKey":"acme:same"}');
+  // first capture stores the sidecar key
+  const first = captureReq(root, store);
+  assert.equal(first.skipped.length, 0);
+  assert.equal(first.objects[0].created, true);
+  assert.equal(store.get(first.objects[0].id)!.logicalKey, 'acme:same');
+  // content unchanged; the sidecar now declares a DIFFERENT key — same ko id, rejected
+  writeFileSync(path.join(root, 'req-root', 'same.requirement.json'), '{"logicalKey":"acme:other"}');
+  const second = captureBatch('requirement', {
+    store,
+    repoRoot: root,
+    requirementRoot: path.join(root, 'req-root'),
+    capturedAt: '2026-12-18T01:00:00.000Z',
+  });
+  assert.equal(second.skipped.length, 1);
+  assert.equal(second.skipped[0].reason, 'logical-key-immutable');
+  assert.equal(second.skipped[0].path, file);
+  assert.equal(store.get(first.objects[0].id)!.logicalKey, 'acme:same', 'stored key untouched');
+});
+
+void test('supersedes chain: written only onto a unique accepted head; idempotent re-ingest adds none', (t) => {
+  const { root, store } = fixtureRepo(t);
+  writeReq(root, 'v1.md');
+  writeFileSync(path.join(root, 'req-root', 'v1.requirement.json'), '{"logicalKey":"acme:chain"}');
+  const v1 = captureReq(root, store).objects[0];
+  // draft only → no accepted head → no link
+  assert.equal(store.list({ linkTarget: v1.id }).length, 0);
+  // human governance accepts v1 (the only accepted path)
+  store.setStatus(v1.id, 'accepted');
+  writeReq(root, 'v2.md', reqMd('v2').replace('正文', '正文 v2'));
+  writeFileSync(path.join(root, 'req-root', 'v2.requirement.json'), '{"logicalKey":"acme:chain"}');
+  const v2 = captureReq(root, store).objects.find((o) => o.id !== v1.id)!;
+  const links = store.get(v2.id)!.links;
+  assert.equal(links.length, 1);
+  assert.equal(links[0].type, 'supersedes');
+  assert.equal(links[0].to, v1.id);
+  // two accepted heads for the key → no unique vertex → no further link
+  writeReq(root, 'v3.md', reqMd('v3').replace('正文', '正文 v3'));
+  writeFileSync(path.join(root, 'req-root', 'v3.requirement.json'), '{"logicalKey":"acme:chain"}');
+  store.setStatus(v2.id, 'accepted');
+  const v3 = captureReq(root, store).objects.find((o) => o.id !== v1.id && o.id !== v2.id)!;
+  assert.deepEqual(store.get(v3.id)!.links, []);
+  // idempotent re-ingest of v2: dedup hit, no additional links
+  const again = captureReq(root, store);
+  const v2Ref = again.objects.find((o) => o.id === v2.id)!;
+  assert.equal(v2Ref.created, false);
+  assert.equal(store.get(v2.id)!.links.length, 1);
+});

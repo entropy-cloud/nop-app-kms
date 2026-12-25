@@ -157,9 +157,15 @@ const gapSchema = {
 
 const traceabilityResponse = {
   type: 'object',
-  required: ['requirementId', 'chain', 'gaps', 'coverage', 'fingerprintState'],
+  required: ['requirementId', 'versionState', 'chain', 'gaps', 'coverage', 'fingerprintState'],
   properties: {
     requirementId: { type: 'string' },
+    requirementKey: { type: 'string', description: 'the resolved logical key (T1)' },
+    versionState: {
+      type: 'string',
+      enum: ['current', 'historical', 'unaccepted', 'conflict', 'unversioned'],
+      description: 'exhaustive per-object version state (requirements-traceability §2.2)',
+    },
     chain: { type: 'array', items: chainLegSchema },
     gaps: { type: 'array', items: gapSchema },
     coverage: {
@@ -173,15 +179,28 @@ const traceabilityResponse = {
 
 const traceabilityGapsResponse = {
   type: 'object',
-  required: ['requirements', 'total', 'kinds'],
+  required: ['requirements', 'total', 'kinds', 'conflicts', 'unresolvedKeys'],
   properties: {
     requirements: {
       type: 'array',
       items: {
         type: 'object',
-        required: ['requirementId', 'coverage', 'gaps', 'fingerprintState'],
+        required: [
+          'requirementId',
+          'versionState',
+          'coverage',
+          'gaps',
+          'fingerprintState',
+          'reviewState',
+          'confirmationState',
+        ],
         properties: {
           requirementId: { type: 'string' },
+          requirementKey: { type: 'string', description: 'the row logical key (T1)' },
+          versionState: {
+            type: 'string',
+            enum: ['current', 'historical', 'unaccepted', 'conflict', 'unversioned'],
+          },
           coverage: {
             type: 'object',
             required: ['implemented', 'verified'],
@@ -189,10 +208,37 @@ const traceabilityGapsResponse = {
           },
           gaps: { type: 'array', items: gapSchema },
           fingerprintState: { type: 'string' },
+          reviewState: { type: 'string', description: 'T3 takes this over; honest default' },
+          confirmationState: { type: 'string', description: 'T3 takes this over; honest default' },
         },
       },
     },
     total: { type: 'integer' },
+    conflicts: {
+      type: 'array',
+      description: 'ambiguous logical keys — never resolved by a capture-time tiebreak',
+      items: {
+        type: 'object',
+        required: ['logicalKey', 'candidateIds', 'reason'],
+        properties: {
+          logicalKey: { type: 'string' },
+          candidateIds: { type: 'array', items: { type: 'string' } },
+          reason: { type: 'string', enum: ['multiple-accepted-vertices', 'supersedes-cycle'] },
+        },
+      },
+    },
+    unresolvedKeys: {
+      type: 'array',
+      items: {
+        type: 'object',
+        required: ['logicalKey', 'state', 'objectIds'],
+        properties: {
+          logicalKey: { type: 'string' },
+          state: { type: 'string', enum: ['no-accepted-version'] },
+          objectIds: { type: 'array', items: { type: 'string' } },
+        },
+      },
+    },
     kinds: {
       type: 'array',
       items: {
@@ -496,6 +542,35 @@ export function buildOpenApiDocument(): Record<string, unknown> {
           },
         },
       },
+      '/v1/traceability/requirement': {
+        get: {
+          operationId: 'traceabilityRequirementQuery',
+          summary:
+            'T1 traceability chain by requirementId (version) or requirementKey (resolved version)',
+          description:
+            'Query parameters requirementId and requirementKey are mutually exclusive — exactly one. requirementKey resolves through the shared T1 version resolver over the supersedes chain: an ambiguous key (cycle or multiple accepted vertices) is HTTP 409 code nop.err.kq.traceability.ambiguous-key with errors.candidates[]/errors.reason; no accepted version or unknown key is 404 (a non-accepted record adds errors.state no-accepted-version); parameter errors are 400. The /v1/traceability/requirement/{id} path stays frozen to requirementId.',
+          parameters: [
+            {
+              name: 'requirementId',
+              in: 'query',
+              schema: { type: 'string' },
+              description: 'knowledge-object requirement version id (ko_) — exclusive with requirementKey',
+            },
+            {
+              name: 'requirementKey',
+              in: 'query',
+              schema: { type: 'string' },
+              description: 'logical key <authority>:<key> resolved to the accepted version — exclusive with requirementId',
+            },
+          ],
+          responses: {
+            200: ok({ $ref: '#/components/schemas/TraceabilityResponse' }),
+            400: err('parameter errors (both/neither, invalid key)'),
+            404: err('unknown id/key or no accepted version'),
+            409: err('ambiguous logical key (cycle or multiple accepted vertices)'),
+          },
+        },
+      },
       '/v1/traceability/gaps': {
         get: {
           operationId: 'traceabilityGaps',
@@ -616,7 +691,10 @@ export function traceabilityToolSchemas(): Record<
     };
   };
   return {
-    traceability_requirement: derive('/v1/traceability/requirement/{id}', 'TraceabilityResponse'),
+    // T1: the requirement tool takes its schema from the NEW query path (requirementId /
+    // requirementKey are already flat argument names — no rename needed); the frozen
+    // /{id} path remains the schema source for nothing and is kept out of MCP.
+    traceability_requirement: derive('/v1/traceability/requirement', 'TraceabilityResponse'),
     traceability_gaps: derive('/v1/traceability/gaps', 'TraceabilityGapsResponse'),
     symbol_trace: derive('/v1/traceability/symbol/{ref}', 'SymbolTraceResponse'),
   };

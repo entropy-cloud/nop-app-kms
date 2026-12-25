@@ -67,6 +67,7 @@ import type { ObjectProvenance, PutObjectResult } from './knowledge-objects.ts';
 import { openKnowledgeStore, type KnowledgeStore } from './knowledge-store.ts';
 import {
   TRACEABILITY_GAP_KINDS,
+  resolveRequirementVersion,
   traceabilityChain,
   type TraceabilityGap,
   type TraceabilityGapKind,
@@ -96,9 +97,28 @@ export const FORBIDDEN_CONCLUSION_PHRASES: readonly string[] = [
 
 export interface GovernanceReportRequirementRow {
   requirementId: string;
+  /** present exactly when the row represents a keyed group's accepted vertex (T1) */
+  requirementKey?: string;
+  versionState: string;
   coverage: { implemented: boolean; verified: boolean };
   gapCount: number;
   fingerprintState: GraphFingerprintState;
+  /** T3 takes confirmation over; the honest default until then (design §2.2(6)) */
+  reviewState: 'unconfirmed';
+  /** T3 takes confirmation over; the honest default until then (design §2.2(6)) */
+  confirmationState: 'unconfirmed';
+}
+
+export interface GovernanceReportKeyConflict {
+  logicalKey: string;
+  candidateIds: string[];
+  reason: 'multiple-accepted-vertices' | 'supersedes-cycle';
+}
+
+export interface GovernanceReportUnresolvedKey {
+  logicalKey: string;
+  state: 'no-accepted-version';
+  objectIds: string[];
 }
 
 export interface GovernanceReportGap extends TraceabilityGap {
@@ -113,6 +133,10 @@ export interface GovernanceReport {
   requirements: GovernanceReportRequirementRow[];
   /** ALWAYS present — an empty array is an honest answer, never omitted (design §4) */
   gaps: GovernanceReportGap[];
+  /** T1: ambiguous logical keys — never resolved by a capture-time tiebreak */
+  conflicts: GovernanceReportKeyConflict[];
+  /** T1: keys with stored versions but no accepted one */
+  unresolvedKeys: GovernanceReportUnresolvedKey[];
   fingerprintState: GraphFingerprintState;
   summary: string;
   /** design §7 risk 4: the pinned graph fingerprint VALUE, truthfully recorded */
@@ -139,17 +163,41 @@ export async function buildTraceabilityReport(
   const scope = opts.scope ?? DEFAULT_REPORT_SCOPE;
   const rows: GovernanceReportRequirementRow[] = [];
   const gaps: GovernanceReportGap[] = [];
+  const conflicts: GovernanceReportKeyConflict[] = [];
+  const unresolvedKeys: GovernanceReportUnresolvedKey[] = [];
   let implemented = 0;
   let verified = 0;
   let withGaps = 0;
   let fingerprintState: GraphFingerprintState = 'absent';
-  for (const obj of store.list({ type: 'requirement' })) {
+  // T1 rowset (requirements-traceability design §2.2(6)): the same aggregation the
+  // traceabilityGaps report uses — keyed groups contribute only their uniquely resolved
+  // accepted vertex; conflict groups and no-accepted-version keys land in the dedicated
+  // channels and are NOT tiebroken into coverage; key-less requirements keep one row
+  // each. Coverage and the summary count ROWS only.
+  const all = store.list({ type: 'requirement' });
+  const keyed = new Map<string, typeof all>();
+  const unkeyed: typeof all = [];
+  for (const obj of all) {
+    if (obj.logicalKey) {
+      const group = keyed.get(obj.logicalKey) ?? [];
+      group.push(obj);
+      keyed.set(obj.logicalKey, group);
+    } else unkeyed.push(obj);
+  }
+  const rowFor = async (
+    obj: (typeof all)[number],
+    requirementKey?: string,
+  ): Promise<void> => {
     const chain = await traceabilityChain(store, obj.id);
     rows.push({
       requirementId: obj.id,
+      ...(requirementKey !== undefined ? { requirementKey } : {}),
+      versionState: chain.versionState,
       coverage: chain.coverage,
       gapCount: chain.gaps.length,
       fingerprintState: chain.fingerprintState,
+      reviewState: 'unconfirmed',
+      confirmationState: 'unconfirmed',
     });
     for (const gap of chain.gaps) gaps.push({ ...gap, requirementId: obj.id });
     if (chain.coverage.implemented) implemented += 1;
@@ -157,19 +205,44 @@ export async function buildTraceabilityReport(
     if (chain.gaps.length > 0) withGaps += 1;
     if (FINGERPRINT_RANK[chain.fingerprintState] > FINGERPRINT_RANK[fingerprintState])
       fingerprintState = chain.fingerprintState;
+  };
+  for (const [logicalKey, group] of [...keyed.entries()].sort((a, b) => (a[0] < b[0] ? -1 : 1))) {
+    const resolution = resolveRequirementVersion(store, logicalKey);
+    if (resolution.state === 'resolved') {
+      const vertex = group.find((o) => o.id === resolution.requirementId)!;
+      await rowFor(vertex, logicalKey);
+    } else if (resolution.state === 'logical-key-conflict') {
+      conflicts.push({
+        logicalKey,
+        candidateIds: resolution.candidates!,
+        reason: resolution.reason!,
+      });
+    } else if (resolution.state === 'no-accepted-version') {
+      unresolvedKeys.push({
+        logicalKey,
+        state: 'no-accepted-version',
+        objectIds: group.map((o) => o.id).sort(),
+      });
+    }
   }
+  for (const obj of unkeyed) await rowFor(obj);
+  rows.sort((a, b) => (a.requirementId < b.requirementId ? -1 : 1));
   const summary =
-    `Traceability report for scope '${scope}' derived from ${rows.length} stored requirement ` +
-    `objects: ${implemented} implemented, ${verified} verified, ${withGaps} carrying open gap items. ` +
-    `The gaps array lists all ${gaps.length} open gap items (an empty list means the store ` +
-    `currently exposes none, not that none can ever appear). ` +
-    `Graph fingerprint state pinned at generation time: ${fingerprintState}.`;
+    `Traceability report for scope '${scope}' derived from ${rows.length} rowset rows ` +
+    `(${all.length} stored requirement objects; ${conflicts.length} ambiguous keys and ` +
+    `${unresolvedKeys.length} keys without an accepted version are reported separately, ` +
+    `never tiebroken): ${implemented} implemented, ${verified} verified, ${withGaps} ` +
+    `carrying open gap items. The gaps array lists all ${gaps.length} open gap items ` +
+    `(an empty list means the store currently exposes none, not that none can ever ` +
+    `appear). Graph fingerprint state pinned at generation time: ${fingerprintState}.`;
   return {
     scope,
     generatedFrom: { requirementCount: rows.length, kinds: [...TRACEABILITY_GAP_KINDS] },
     coverage: { requirements: rows.length, implemented, verified, withGaps },
     requirements: rows,
     gaps,
+    conflicts,
+    unresolvedKeys,
     fingerprintState,
     summary,
     evidence: { graphFingerprint: fingerprintState },

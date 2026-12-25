@@ -109,6 +109,18 @@ export function apiCatalog(): ApiCatalog {
       },
       {
         m: 'GET',
+        p: '/v1/traceability/requirement',
+        d: 'T1 traceability chain by requirementId (version) or requirementKey (resolved accepted version); exactly one query parameter; ambiguous keys are 409 nop.err.kq.traceability.ambiguous-key, unknown/no-accepted 404, parameter errors 400; thin adapter over KnowledgeQueryApi__traceability',
+        params: {
+          requirementId: 'ko_ version id (exclusive with requirementKey, str)',
+          requirementKey: 'logical key <authority>:<key> (exclusive with requirementId, str)',
+        },
+        returns:
+          '{requirementId,requirementKey?,versionState,chain:[...],gaps:[...],coverage:{implemented,verified},fingerprintState}',
+        ex: '/v1/traceability/requirement?requirementKey=acme%3Areq-1',
+      },
+      {
+        m: 'GET',
         p: '/v1/traceability/requirement/{id}',
         d: 'WI8 traceability chain for one requirement (implements/verifies/derived-from legs + typed gaps + coverage); thin adapter over KnowledgeQueryApi__traceability',
         params: { id: 'knowledge-object requirement id (required, str)' },
@@ -335,7 +347,7 @@ export const USAGE = {
   graph:
     'Deterministic structure graph over glossary terms and extracted structures. Node ids are graph node ids (term:<id> or <org>/<system>/structure/<type>/<fileId>); structure targets double as search docs. Next: /v1/search?q= for content, /v1/chapter for text.',
   traceability:
-    'WI8 coverage questions over the knowledge-object store (absent store = honest empty answer). requirement/{id} = one chain; gaps?kind= = per-requirement gap report; symbol/{ref} = reverse trace from an anchor ref. Canonical forms: /r/KnowledgeQueryApi__traceability(-Gaps), /r/KnowledgeQueryApi__symbolTrace.',
+    'WI8 coverage questions over the knowledge-object store (absent store = honest empty answer). requirement?requirementId=|requirementKey= = one chain by version or resolved logical key (T1; ambiguous keys 409); requirement/{id} = the frozen by-id chain; gaps?kind= = per-requirement gap report (key rowset with conflicts/unresolvedKeys); symbol/{ref} = reverse trace from an anchor ref. Canonical forms: /r/KnowledgeQueryApi__traceability(-Gaps), /r/KnowledgeQueryApi__symbolTrace.',
   modelChecks:
     'M-K6 check-result retrieval over the knowledge-object store (absent store / un-ingested tool / unknown status = honest empty answer): proof four-state + consistency error|warn results with tool provenance and model anchors. Filters: tool, status, model. Canonical form: /r/KnowledgeQueryApi__modelChecks.',
   derivedKnowledge:

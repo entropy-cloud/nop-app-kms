@@ -99,6 +99,10 @@ export interface TraceabilityChainLeg {
 
 export interface TraceabilityChainResult {
   requirementId: string;
+  /** the requirement's logical key, echoed when the object carries one (T1 §2.2(5)) */
+  requirementKey?: string;
+  /** exhaustive per-object version state over the shared resolver (T1 §2.2(5)) */
+  versionState: RequirementVersionState;
   chain: TraceabilityChainLeg[];
   gaps: TraceabilityGap[];
   /** derived from REAL legs only — a degraded anchor still counts as implemented
@@ -374,6 +378,8 @@ export async function traceabilityChain(
 
   return {
     requirementId,
+    ...(requirement.logicalKey ? { requirementKey: requirement.logicalKey } : {}),
+    versionState: requirementVersionState(requirement, store),
     chain,
     gaps,
     coverage: { implemented, verified },
@@ -382,6 +388,112 @@ export async function traceabilityChain(
 }
 
 // ---- evidence-backed link writer ----------------------------------------------
+
+// ---- T1 version resolution (requirements-traceability design §2.2(4)/(5)) ------
+//
+// The ONE resolver shared by the query faces and the gaps/report rowsets. Candidates =
+// type=requirement ∧ status=accepted ∧ same logicalKey; the partial order is the
+// resolved `supersedes` transitive closure over the candidate set (only links whose
+// target also belongs to the candidate set count). No cycle + exactly one vertex →
+// selected; any cycle or ≠1 vertices → logical-key-conflict over ALL candidates (never
+// a capture-time tiebreak). Empty candidate set → no-accepted-version when the key has
+// any non-accepted object, else not-found. `vfs:...` refs are syntactically valid keys
+// with no candidates — they resolve as not-found and are never stored as logicalKey.
+
+export type RequirementVersionState =
+  | 'current'
+  | 'historical'
+  | 'unaccepted'
+  | 'conflict'
+  | 'unversioned';
+
+export type VersionConflictReason = 'multiple-accepted-vertices' | 'supersedes-cycle';
+
+export interface RequirementVersionResolution {
+  state: 'resolved' | 'logical-key-conflict' | 'no-accepted-version' | 'not-found';
+  /** the selected accepted vertex (state = resolved) */
+  requirementId?: string;
+  /** conflict reason (state = logical-key-conflict) */
+  reason?: VersionConflictReason;
+  /** the accepted candidate ids, UTF-8 sorted (state = logical-key-conflict) */
+  candidates?: string[];
+}
+
+/** Resolve the accepted version for one logical key — the shared query/report resolver. */
+export function resolveRequirementVersion(
+  store: KnowledgeStore,
+  logicalKey: string,
+): RequirementVersionResolution {
+  const candidates = store
+    .list({ type: 'requirement', status: 'accepted' })
+    .filter((o) => o.logicalKey === logicalKey)
+    .sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+  if (candidates.length === 0) {
+    const anyWithKey = store
+      .list({ type: 'requirement' })
+      .some((o) => o.logicalKey === logicalKey);
+    return { state: anyWithKey ? 'no-accepted-version' : 'not-found' };
+  }
+  const ids = new Set(candidates.map((c) => c.id));
+  // adjacency: A → B means "A supersedes B" (A reachable-to B ⇒ A supersedes B),
+  // counting only resolved supersedes links whose target is itself a candidate
+  const edges = new Map<string, string[]>();
+  for (const c of candidates) {
+    const outs = c.links
+      .filter((l) => l.type === 'supersedes' && l.resolved && ids.has(l.to))
+      .map((l) => l.to);
+    edges.set(c.id, outs);
+  }
+  // transitive closure via DFS per node + cycle detection (gray-node back edge)
+  const reaches = new Map<string, Set<string>>();
+  let cycle = false;
+  const visit = (start: string): Set<string> => {
+    const cached = reaches.get(start);
+    if (cached) return cached;
+    const acc = new Set<string>();
+    const stack: { node: string; seen: Set<string> }[] = [];
+    for (const first of edges.get(start) ?? []) stack.push({ node: first, seen: new Set([start]) });
+    while (stack.length) {
+      const { node, seen } = stack.pop()!;
+      if (seen.has(node)) {
+        cycle = true; // back edge within the candidate subgraph
+        continue;
+      }
+      if (acc.has(node)) continue;
+      acc.add(node);
+      const nextSeen = new Set(seen).add(node);
+      for (const next of edges.get(node) ?? []) stack.push({ node: next, seen: nextSeen });
+    }
+    reaches.set(start, acc);
+    return acc;
+  };
+  for (const c of candidates) visit(c.id);
+  const vertices = candidates.filter((c) => !candidates.some((o) => o.id !== c.id && reaches.get(o.id)!.has(c.id)));
+  if (cycle || vertices.length !== 1)
+    return {
+      state: 'logical-key-conflict',
+      reason: cycle ? 'supersedes-cycle' : 'multiple-accepted-vertices',
+      candidates: candidates.map((c) => c.id),
+    };
+  return { state: 'resolved', requirementId: vertices[0]!.id };
+}
+
+/** Exhaustive per-object versionState mapping (design §2.2(5)): unversioned (no key) →
+ *  conflict (in a conflicted candidate set) → current (unique acyclic vertex) →
+ *  historical (accepted/superseded under a key) → unaccepted (everything else). */
+export function requirementVersionState(
+  obj: Pick<KnowledgeObject, 'id' | 'status' | 'logicalKey'>,
+  store: KnowledgeStore,
+): RequirementVersionState {
+  if (!obj.logicalKey) return 'unversioned';
+  const resolution = resolveRequirementVersion(store, obj.logicalKey);
+  if (resolution.state === 'logical-key-conflict' && resolution.candidates!.includes(obj.id))
+    return 'conflict';
+  if (resolution.state === 'resolved' && resolution.requirementId === obj.id) return 'current';
+  if (obj.status === 'accepted' || obj.status === 'superseded') return 'historical';
+  return 'unaccepted';
+}
+
 
 export interface EvidenceBackedLinkResult {
   link: ResolvedLink;

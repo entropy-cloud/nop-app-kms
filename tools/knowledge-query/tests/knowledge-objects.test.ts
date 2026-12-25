@@ -335,3 +335,82 @@ void test('deriveObjectId is deterministic and content-sensitive', () => {
   assert.notEqual(a, d);
   assert.match(a, /^ko_[0-9a-f]{32}$/);
 });
+
+// ---- T1 logical key (requirements-traceability design §2.2) --------------------
+
+import { KnowledgeObjectStore as KoStore, LogicalKeyError, validateLogicalKey } from '../src/knowledge-objects.ts';
+
+void test('logicalKey round-trips and does not change the content-addressed ko id', (t) => {
+  const kos = tmpKoStore(t);
+  const keyed = baseInput({ logicalKey: 'nop.kms:R-12' });
+  const { object, created } = kos.put(keyed);
+  assert.ok(created);
+  assert.equal(object.logicalKey, 'nop.kms:R-12');
+  assert.equal(kos.get(object.id)!.logicalKey, 'nop.kms:R-12');
+  // identity: the same content under a different key derives the SAME id
+  assert.equal(deriveObjectId(keyed, sha256Hex(keyed.body)), deriveObjectId(baseInput(), sha256Hex(keyed.body)));
+  // a key-less twin keeps logicalKey absent (stored null → not surfaced)
+  const bare = kos.put(baseInput({ title: '另一条需求', provenance: keyed.provenance }));
+  assert.equal(bare.object.logicalKey, undefined);
+});
+
+void test('logicalKey syntax rejections carry field and code detail', () => {
+  const invalid = ['NOP:K', 'UPPER:x', 'no-colon', ':key', 'a: ', 'a:has space', 'a:tab\tkey', `a:${'k'.repeat(257)}`];
+  for (const key of invalid) {
+    assert.throws(
+      () => validateLogicalKey(key),
+      (e: unknown) => {
+        assert.ok(e instanceof LogicalKeyError);
+        assert.equal((e as LogicalKeyError).code, 'logical-key-invalid');
+        assert.deepEqual((e as LogicalKeyError).detail, { field: 'logicalKey', code: 'logical-key-invalid' });
+        assert.match((e as LogicalKeyError).message, /authority/);
+        return true;
+      },
+      `expected rejection for '${key}'`,
+    );
+  }
+  // the boundary is inclusive: exactly 256 key characters are legal
+  validateLogicalKey(`a:${'k'.repeat(256)}`);
+});
+
+void test('put enforces the T1 key rules: idempotent, one-time attach, immutable conflict', (t) => {
+  const kos = tmpKoStore(t);
+  const first = kos.put(baseInput());
+  assert.ok(first.created);
+  // stored null + provided key → one-time attach through put, same id
+  const attach = kos.put(baseInput({ logicalKey: 'acme:req.1' }));
+  assert.equal(attach.created, false);
+  assert.equal(attach.object.logicalKey, 'acme:req.1');
+  // same key again → idempotent, unchanged
+  const again = kos.put(baseInput({ logicalKey: 'acme:req.1' }));
+  assert.equal(again.created, false);
+  assert.equal(again.object.logicalKey, 'acme:req.1');
+  // different key on a keyed object → rejected, never silently replaced
+  assert.throws(
+    () => kos.put(baseInput({ logicalKey: 'acme:req.2' })),
+    (e: unknown) => {
+      assert.ok(e instanceof LogicalKeyError);
+      assert.equal((e as LogicalKeyError).code, 'logical-key-immutable');
+      assert.deepEqual((e as LogicalKeyError).detail, { field: 'logicalKey', code: 'logical-key-immutable' });
+      return true;
+    },
+  );
+  assert.equal(kos.get(first.object.id)!.logicalKey, 'acme:req.1', 'stored key untouched');
+  // invalid syntax is rejected on both the new and the existing-id path
+  assert.throws(() => kos.put(baseInput({ title: '新需求', provenance: { ...baseInput().provenance, contentHash: 'other' }, logicalKey: 'BAD:x' })), LogicalKeyError);
+  assert.throws(() => kos.put(baseInput({ logicalKey: 'BAD:x' })), LogicalKeyError);
+});
+
+void test('attachLogicalKey covers the three branches', (t) => {
+  const kos = tmpKoStore(t);
+  const bare = kos.put(baseInput()).object;
+  const first = kos.attachLogicalKey(bare.id, 'acme:r1');
+  assert.deepEqual(first, { logicalKey: 'acme:r1', created: true });
+  const noop = kos.attachLogicalKey(bare.id, 'acme:r1');
+  assert.deepEqual(noop, { logicalKey: 'acme:r1', created: false });
+  assert.throws(() => kos.attachLogicalKey(bare.id, 'acme:r2'), (e: unknown) => (e as LogicalKeyError).code === 'logical-key-immutable');
+  assert.throws(() => kos.attachLogicalKey(bare.id, 'BAD:x'), (e: unknown) => (e as LogicalKeyError).code === 'logical-key-invalid');
+  assert.throws(() => kos.attachLogicalKey('ko_' + '0'.repeat(32), 'acme:r9'), /not found/);
+  const keyed = kos.put(baseInput({ title: '已带键需求', provenance: { ...baseInput().provenance, contentHash: 'h2' }, logicalKey: 'acme:r3' })).object;
+  assert.throws(() => kos.attachLogicalKey(keyed.id, 'acme:r4'), LogicalKeyError);
+});

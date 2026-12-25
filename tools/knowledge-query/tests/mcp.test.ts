@@ -341,6 +341,7 @@ import { TRACEABILITY_GAP_KINDS } from '../src/traceability.ts';
 import { buildOpenApiDocument, traceabilityToolSchemas } from '../src/openapi.ts';
 import {
   traceabilityRequirementData,
+  traceabilityRequirementQueryData,
   traceabilityGapsData,
   symbolTraceData,
   derivedKnowledgeData,
@@ -478,13 +479,25 @@ void test('WI12 traceability tool schemas are derived from the openapi document'
     doc.components.schemas.TraceabilityGapsResponse,
   );
   assert.deepEqual(schemas.symbol_trace.outputSchema, doc.components.schemas.SymbolTraceResponse);
-  // inputSchema: openapi path/query parameters become MCP arguments (id -> requirementId)
-  const reqParams = doc.paths['/v1/traceability/requirement/{id}'].get.parameters;
-  assert.deepEqual(schemas.traceability_requirement.inputSchema.required, ['requirementId']);
-  assert.equal(
+  // inputSchema: openapi path/query parameters become MCP arguments. T1: the
+  // requirement tool derives from the NEW /v1/traceability/requirement query path —
+  // requirementId and requirementKey are both OPTIONAL (exactly-one enforced at call
+  // time), so no required array exists and both descriptions match the document.
+  const reqParams = doc.paths['/v1/traceability/requirement'].get.parameters;
+  assert.deepEqual(
     schemas.traceability_requirement.inputSchema.properties.requirementId.description,
     reqParams[0].description,
   );
+  assert.deepEqual(
+    schemas.traceability_requirement.inputSchema.properties.requirementKey.description,
+    reqParams[1].description,
+  );
+  assert.equal(schemas.traceability_requirement.inputSchema.required, undefined);
+  assert.deepEqual(Object.keys(schemas.traceability_requirement.inputSchema.properties).sort(), [
+    '@selection',
+    'requirementId',
+    'requirementKey',
+  ]);
   const gapsParam = doc.paths['/v1/traceability/gaps'].get.parameters[0];
   assert.deepEqual(
     schemas.traceability_gaps.inputSchema.properties.kind.enum,
@@ -629,7 +642,13 @@ void test('WI12 absent-store honesty: empty envelopes, never errors', async (t) 
   const fx = await buildTraceabilityFixture(t, false);
 
   const gaps = await fx.ok('traceability_gaps', {});
-  assert.deepEqual(gaps, { requirements: [], total: 0, kinds: [...TRACEABILITY_GAP_KINDS] });
+  assert.deepEqual(gaps, {
+    requirements: [],
+    total: 0,
+    kinds: [...TRACEABILITY_GAP_KINDS],
+    conflicts: [],
+    unresolvedKeys: [],
+  });
   const trace = await fx.ok('symbol_trace', { ref: 'nop-code:svc:order' });
   assert.deepEqual(trace, {
     ref: 'nop-code:svc:order',
@@ -816,4 +835,33 @@ void test('M3-WI9 derived_knowledge: registered read-only, mirrors canonical, pr
   const badSelection = await fx.call('derived_knowledge', { '@selection': 'total,nope' });
   assert.equal(badSelection.error.code, -32602);
   assert.match(badSelection.error.message, /nope/);
+});
+
+void test('WI12 traceability_requirement accepts requirementKey (T1) and mirrors the canonical face', async (t) => {
+  const fx = await buildTraceabilityFixture(t, true);
+  const ko = fx.state.koStoreFor();
+  const r1 = fx.requirementId('R1 order flow');
+  ko!.attachLogicalKey(r1, 'acme:r1');
+  ko!.setStatus(r1, 'accepted');
+  const viaKey = await fx.ok('traceability_requirement', { requirementKey: 'acme:r1' });
+  assert.equal(viaKey.requirementId, r1);
+  assert.equal(viaKey.requirementKey, 'acme:r1');
+  assert.equal(viaKey.versionState, 'current');
+  // mirror parity with the canonical operation on the same store
+  const canonical = JSON.parse(
+    JSON.stringify(await traceabilityRequirementQueryData(fx.state, { requirementKey: 'acme:r1' })),
+  );
+  assert.deepEqual(viaKey, canonical);
+  // both/neither is the protocol error
+  const both = await fx.call('traceability_requirement', {
+    requirementId: r1,
+    requirementKey: 'acme:r1',
+  });
+  assert.equal(both.error.code, -32602);
+  const neither = await fx.call('traceability_requirement', {});
+  assert.equal(neither.error.code, -32602);
+  // unknown key → the canonical error surface, translated to the -32602 protocol error
+  const unknown = await fx.call('traceability_requirement', { requirementKey: 'acme:never' });
+  assert.equal(unknown.error.code, -32602);
+  assert.match(unknown.error.message, /requirementKey not found/);
 });

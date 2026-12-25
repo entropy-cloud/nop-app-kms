@@ -68,10 +68,13 @@ import { buildGuidance, sendV1Error, classifyThrown, codeForStatus } from './v1.
 import { synthesizeMessages } from './deepsearch/prompts.ts';
 import { evaluateRanking, answerAnchorCoverage, type RankedItem } from './metrics.ts';
 import { buildOpenApiDocument } from './openapi.ts';
+import { validateLogicalKey, type KnowledgeObject } from './knowledge-objects.ts';
 import { openKnowledgeStore, type KnowledgeStore } from './knowledge-store.ts';
 import {
   TRACEABILITY_GAP_KINDS,
   traceabilityChain,
+  type TraceabilityGap as TraceabilityGapType,
+  resolveRequirementVersion,
   type TraceabilityChainResult,
   type TraceabilityGapKind,
 } from './traceability.ts';
@@ -820,6 +823,7 @@ const RPC_ERRORS = Object.freeze({
   authRequired: 'nop.err.kq.auth.required',
   permissionDenied: 'nop.err.kq.auth.permission-denied',
   notFound: 'nop.err.kq.doc.not-found',
+  ambiguousKey: 'nop.err.kq.traceability.ambiguous-key',
   llmUnavailable: 'nop.err.kq.analysis.llm-unavailable',
   internal: 'nop.err.kq.internal',
   routeMultiLibrary: 'nop.err.kq.route.multi-library',
@@ -882,6 +886,9 @@ function rpcHttpStatus(code: string): number {
     code === RPC_ERRORS.libraryNotFound
   )
     return 404;
+  // T1 ambiguous logical key (requirements-traceability design §2.2(5)): a conflict is
+  // never a client syntax mistake — it is a state the caller must resolve (409).
+  if (code === RPC_ERRORS.ambiguousKey) return 409;
   if (
     code === RPC_ERRORS.indexNotReady ||
     code === RPC_ERRORS.llmUnavailable ||
@@ -1846,16 +1853,33 @@ async function serveRpc(state: any, req: any, res: any, url: URL): Promise<void>
       // the honest-empty case, never a 503. Flat args only; @selection projects the
       // envelope like every other operation.
       if (operation === 'KnowledgeQueryApi__traceability') {
-        const requirementId = String(body.requirementId ?? query.requirementId ?? '').trim();
-        if (!requirementId)
-          throw new RpcError(RPC_ERRORS.invalidParameter, 'requirementId is required', {
-            field: 'requirementId',
-          });
+        // T1: exactly one of requirementId / requirementKey (validation inside the
+        // shared query core); the frozen by-id lookup stays the requirementId path.
+        const requirementId = body.requirementId ?? query.requirementId;
+        const requirementKey = body.requirementKey ?? query.requirementKey;
+        const hasId = requirementId !== undefined && String(requirementId).trim() !== '';
+        const hasKey = requirementKey !== undefined && String(requirementKey).trim() !== '';
+        if (!hasId && !hasKey)
+          throw new RpcError(
+            RPC_ERRORS.invalidParameter,
+            'requirementId or requirementKey is required',
+            { field: 'requirementId/requirementKey' },
+          );
         try {
-          ok(project(await traceabilityRequirementData(state, requirementId)));
+          ok(
+            project(
+              await traceabilityRequirementQueryData(state, {
+                ...(hasId ? { requirementId: String(requirementId) } : {}),
+                ...(hasKey ? { requirementKey: String(requirementKey) } : {}),
+              }),
+            ),
+          );
         } catch (e) {
           if (e instanceof TraceabilityRequirementNotFound)
-            throw new RpcError(RPC_ERRORS.notFound, `requirement not found: ${requirementId}`);
+            throw new RpcError(
+              RPC_ERRORS.notFound,
+              `requirement not found: ${e.message}`,
+            );
           throw e;
         }
         return;
@@ -3615,6 +3639,12 @@ async function serveV1(
       serveTraceabilityGapsAdapter(state, url.searchParams, res);
       return;
     }
+    // T1 requirementKey query path (design §2.2(5)): exactly one of requirementId /
+    // requirementKey; 409 on an ambiguous key, 400 parameter errors, 404 unknown.
+    if (sub === '/traceability/requirement' && req.method === 'GET') {
+      serveTraceabilityRequirementQueryAdapter(state, url.searchParams, res);
+      return;
+    }
     if (sub.startsWith('/traceability/requirement/') && req.method === 'GET') {
       serveTraceabilityRequirementAdapter(
         state,
@@ -3876,6 +3906,69 @@ export async function traceabilityRequirementData(
   return traceabilityChain(ko, requirementId);
 }
 
+// ---- T1 requirementKey query core (requirements-traceability design §2.2(5)) ----
+//
+// `KnowledgeQueryApi__traceability` accepts EXACTLY ONE of requirementId (the frozen
+// by-version lookup above) or requirementKey (resolved through the shared T1 resolver in
+// traceability.ts). Errors are canonical: invalid-parameter (both/neither, or a
+// syntactically invalid key), doc.not-found (no candidate; a non-accepted record adds
+// `errors.state: "no-accepted-version"`), and the registered ambiguous-key conflict code
+// carrying `errors.candidates[]` (UTF-8 sorted) + `errors.reason`.
+export const AMBIGUOUS_KEY_ERROR = RPC_ERRORS.ambiguousKey;
+
+export interface TraceabilityRequirementQuery {
+  requirementId?: string;
+  requirementKey?: string;
+}
+
+export async function traceabilityRequirementQueryData(
+  state: any,
+  params: TraceabilityRequirementQuery,
+): Promise<TraceabilityChainResult> {
+  const id = params.requirementId?.trim();
+  const key = params.requirementKey?.trim();
+  if ((id !== undefined && id !== '' && key !== undefined && key !== '') || !id && !key)
+    throw new RpcError(RPC_ERRORS.invalidParameter, 'exactly one of requirementId or requirementKey is required', {
+      field: 'requirementId/requirementKey',
+    });
+  if (!koStorePresent(state)) throw new TraceabilityRequirementNotFound(id ?? key!);
+  const ko = state.koStoreFor();
+  if (id) return traceabilityRequirementData(state, id);
+  // validate the key syntax up front (design: "其他参数错误沿用既有约定") — a `vfs:...`
+  // string is syntactically valid and resolves as no-candidate/not-found downstream
+  try {
+    validateLogicalKey(key!);
+  } catch {
+    throw new RpcError(RPC_ERRORS.invalidParameter, `invalid requirementKey: ${key}`, {
+      field: 'requirementKey',
+    });
+  }
+  const resolution = resolveRequirementVersion(ko, key!);
+  if (resolution.state === 'logical-key-conflict')
+    throw new RpcError(
+      RPC_ERRORS.ambiguousKey,
+      `requirementKey '${key}' is ambiguous: ${resolution.reason}`,
+      { candidates: resolution.candidates, reason: resolution.reason },
+    );
+  if (resolution.state === 'resolved')
+    return traceabilityChain(ko, resolution.requirementId!);
+  const nonAccepted = ko
+    .list({ type: 'requirement' })
+    .some((o: KnowledgeObject) => o.logicalKey === key);
+  throw new RpcError(
+    RPC_ERRORS.notFound,
+    nonAccepted ? `no accepted version for requirementKey: ${key}` : `requirementKey not found: ${key}`,
+    nonAccepted ? { state: 'no-accepted-version' } : undefined,
+  );
+}
+
+/** Present-and-openable ko store check shared by the T1 query paths. */
+function koStorePresent(state: any): boolean {
+  const ko = state.koStoreFor();
+  return ko != null;
+}
+
+
 /** Validate the flat optional `kind` against the WI7 closed union. `stale-anchor`
  *  (design §3's wording) is deliberately not accepted; the union is the contract. */
 function validateGapKind(raw: unknown): TraceabilityGapKind | null {
@@ -3889,26 +3982,116 @@ function validateGapKind(raw: unknown): TraceabilityGapKind | null {
   return kind as TraceabilityGapKind;
 }
 
+export interface TraceabilityRequirementRow {
+  requirementId: string;
+  /** present exactly when the row represents a keyed group's accepted vertex (T1) */
+  requirementKey?: string;
+  versionState: string;
+  coverage: { implemented: boolean; verified: boolean };
+  gaps: TraceabilityGapType[];
+  fingerprintState: string;
+  /** T3 takes confirmation over; the honest default until then (design §2.2(6)) */
+  reviewState: 'unconfirmed';
+  /** T3 takes confirmation over; the honest default until then (design §2.2(6)) */
+  confirmationState: 'unconfirmed';
+}
+
+export interface TraceabilityKeyConflict {
+  logicalKey: string;
+  candidateIds: string[];
+  reason: 'multiple-accepted-vertices' | 'supersedes-cycle';
+}
+
+export interface TraceabilityUnresolvedKey {
+  logicalKey: string;
+  state: 'no-accepted-version';
+  objectIds: string[];
+}
+
 export async function traceabilityGapsData(
   state: any,
   kind: TraceabilityGapKind | null,
-): Promise<{ requirements: unknown[]; total: number; kinds: readonly string[] }> {
+): Promise<{
+  requirements: TraceabilityRequirementRow[];
+  total: number;
+  kinds: readonly string[];
+  conflicts: TraceabilityKeyConflict[];
+  unresolvedKeys: TraceabilityUnresolvedKey[];
+}> {
   const ko = state.koStoreFor();
-  const requirements: unknown[] = [];
+  const requirements: TraceabilityRequirementRow[] = [];
+  const conflicts: TraceabilityKeyConflict[] = [];
+  const unresolvedKeys: TraceabilityUnresolvedKey[] = [];
   if (ko) {
-    for (const obj of ko.list({ type: 'requirement' })) {
+    const all = ko.list({ type: 'requirement' });
+    // T1 rowset (requirements-traceability design §2.2(6)): keyed groups collapse to
+    // their uniquely resolved accepted vertex (one row); conflict groups and
+    // no-accepted-version keys surface in the dedicated top-level channels, never as a
+    // tiebroken row; key-less requirements keep the baseline one-row-per-object shape;
+    // accepted historical (non-current) versions are excluded from the rowset.
+    const keyed = new Map<string, typeof all>();
+    const unkeyed: typeof all = [];
+    for (const obj of all) {
+      if (obj.logicalKey) {
+        const group = keyed.get(obj.logicalKey) ?? [];
+        group.push(obj);
+        keyed.set(obj.logicalKey, group);
+      } else unkeyed.push(obj);
+    }
+    const rowFor = async (
+      obj: (typeof all)[number],
+      requirementKey?: string,
+    ): Promise<TraceabilityRequirementRow | null> => {
       const chain = await traceabilityChain(ko, obj.id);
       const gaps = kind ? chain.gaps.filter((g) => g.kind === kind) : chain.gaps;
-      if (kind && !gaps.length) continue; // kind-filtered report: only matching rows
-      requirements.push({
+      if (kind && !gaps.length) return null; // kind-filtered report: only matching rows
+      return {
         requirementId: obj.id,
+        ...(requirementKey !== undefined ? { requirementKey } : {}),
+        versionState: chain.versionState,
         coverage: chain.coverage,
         gaps,
         fingerprintState: chain.fingerprintState,
-      });
+        reviewState: 'unconfirmed',
+        confirmationState: 'unconfirmed',
+      };
+    };
+    for (const [logicalKey, group] of [...keyed.entries()].sort((a, b) => (a[0] < b[0] ? -1 : 1))) {
+      const resolution = resolveRequirementVersion(ko, logicalKey);
+      if (resolution.state === 'resolved') {
+        const vertex = group.find((o: KnowledgeObject) => o.id === resolution.requirementId)!;
+        const row = await rowFor(vertex, logicalKey);
+        if (row) requirements.push(row);
+      } else if (resolution.state === 'logical-key-conflict') {
+        conflicts.push({
+          logicalKey,
+          candidateIds: resolution.candidates!,
+          reason: resolution.reason!,
+        });
+      } else if (resolution.state === 'no-accepted-version') {
+        unresolvedKeys.push({
+          logicalKey,
+          state: 'no-accepted-version',
+          objectIds: group.map((o: KnowledgeObject) => o.id).sort(),
+        });
+      }
+      // state 'not-found' cannot occur for a group read from the store
+    }
+    for (const obj of unkeyed) {
+      const row = await rowFor(obj);
+      if (row) requirements.push(row);
     }
   }
-  return { requirements, total: requirements.length, kinds: [...TRACEABILITY_GAP_KINDS] };
+  requirements.sort((a, b) => (a.requirementId < b.requirementId ? -1 : 1));
+  conflicts.sort((a, b) => (a.logicalKey < b.logicalKey ? -1 : 1));
+  unresolvedKeys.sort((a, b) => (a.logicalKey < b.logicalKey ? -1 : 1));
+  return {
+    requirements,
+    total: requirements.length,
+    kinds: [...TRACEABILITY_GAP_KINDS],
+    conflicts,
+    unresolvedKeys,
+  };
 }
 
 export function symbolTraceData(
@@ -3954,8 +4137,13 @@ export function symbolTraceData(
 function sendTraceabilityV1Error(res: any, e: unknown): void {
   // Thin translation of the canonical error onto the /v1 taxonomy — same mapping rule
   // as serveGraphNeighbors (400 invalid-parameter with {field,allowed}, 404 not-found).
+  // T1: the ambiguous-key conflict maps to HTTP 409 with the full registered nop code.
   if (e instanceof TraceabilityRequirementNotFound) {
     sendV1Error(res, 404, 'not-found', `requirement not found: ${e.message}`);
+    return;
+  }
+  if (e instanceof RpcError && e.code === RPC_ERRORS.ambiguousKey) {
+    sendV1Error(res, 409, RPC_ERRORS.ambiguousKey, e.message, e.detail);
     return;
   }
   if (e instanceof RpcError) {
@@ -3969,6 +4157,27 @@ function sendTraceabilityV1Error(res: any, e: unknown): void {
     return;
   }
   sendV1Error(res, 500, 'internal-error', 'internal error');
+}
+
+/** T1 `/v1/traceability/requirement` GET query adapter (design §2.2(5)): query params
+ *  `requirementId?`/`requirementKey?`, exactly one; conflict → 409, parameter errors →
+ *  400, unknown/no-accepted → 404. The frozen `/{id}` adapter above stays untouched. */
+function serveTraceabilityRequirementQueryAdapter(
+  state: any,
+  params: URLSearchParams,
+  res: any,
+): void {
+  traceabilityRequirementQueryData(state, {
+    ...(params.get('requirementId') !== null ? { requirementId: params.get('requirementId')! } : {}),
+    ...(params.get('requirementKey') !== null ? { requirementKey: params.get('requirementKey')! } : {}),
+  }).then(
+    (data) => {
+      send(res, 200, { usage: USAGE.traceability, ...data });
+    },
+    (e: unknown) => {
+      sendTraceabilityV1Error(res, e);
+    },
+  );
 }
 
 function serveTraceabilityRequirementAdapter(state: any, id: string, res: any): void {

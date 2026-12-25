@@ -29,6 +29,7 @@ CREATE TABLE IF NOT EXISTS knowledge_objects (
   status TEXT NOT NULL,
   provenance TEXT NOT NULL,
   body_hash TEXT NOT NULL,
+  logical_key TEXT,
   anchors TEXT NOT NULL,
   links TEXT NOT NULL,
   unresolved_links TEXT NOT NULL,
@@ -66,6 +67,18 @@ export const KNOWLEDGE_OBJECT_SCHEMA_VERSION = '1';
 /** Idempotent: safe to run on every open; never migrates or drops existing rows. */
 export function ensureKnowledgeObjectTables(db: DatabaseSync): void {
   db.exec(KNOWLEDGE_OBJECT_SCHEMA);
+  // T1 (requirements-traceability design §2.2): `logical_key` rides on the same
+  // idempotent-DDL convention — a database created before T1 lacks the column, and
+  // CREATE TABLE IF NOT EXISTS never amends an existing table. Add it in place
+  // (existing rows keep logical_key = NULL); never drops or rewrites anything.
+  const columns = db.prepare('PRAGMA table_info(knowledge_objects)').all() as { name: string }[];
+  if (!columns.some((c) => c.name === 'logical_key'))
+    db.exec('ALTER TABLE knowledge_objects ADD COLUMN logical_key TEXT');
+  // after the column is guaranteed to exist (fresh or amended alike)
+  db.exec(
+    'CREATE INDEX IF NOT EXISTS idx_knowledge_objects_type_logical_key ' +
+      'ON knowledge_objects(type, logical_key)',
+  );
   db.prepare(
     'INSERT INTO knowledge_object_meta(key, value) VALUES (?, ?) ON CONFLICT(key) DO NOTHING',
   ).run('schema_version', KNOWLEDGE_OBJECT_SCHEMA_VERSION);

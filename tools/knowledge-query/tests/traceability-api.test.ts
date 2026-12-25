@@ -138,6 +138,11 @@ async function startSeededService(t: any) {
   return { root, ...svc };
 }
 
+const getJson = async (url: string): Promise<{ status: number; body: any }> => {
+  const r = await fetch(url);
+  return { status: r.status, body: await r.json() };
+};
+
 const rpc = async (base: string, op: string, payload: any, token?: string) => {
   const r = await fetch(`${base}/r/${op}`, {
     method: 'POST',
@@ -167,7 +172,10 @@ void test('traceability returns the WI7 honest envelope through the canonical op
     'fingerprintState',
     'gaps',
     'requirementId',
+    'versionState',
   ]);
+  // key-less fixtures are honestly unversioned
+  assert.equal(d.versionState, 'unversioned');
   assert.equal(d.requirementId, req1.id);
   assert.deepEqual(d.coverage, { implemented: true, verified: true });
   // shipped absent mode: the anchors resolve degraded, so degraded-anchor gaps are the
@@ -213,7 +221,16 @@ void test('traceability failure modes are typed: missing arg and unknown require
   assert.equal(missing.status, 400);
   assert.equal(missing.body.status, -1);
   assert.equal(missing.body.code, 'nop.err.kq.search.invalid-parameter');
-  assert.match(missing.body.msg, /requirementId is required/);
+  assert.match(missing.body.msg, /requirementId or requirementKey is required/);
+  assert.equal(missing.body.errors.field, 'requirementId/requirementKey');
+  // both together is the same exclusive-or parameter error
+  const both = await rpc(base, 'KnowledgeQueryApi__traceability', {
+    requirementId: 'ko_' + '0'.repeat(32),
+    requirementKey: 'acme:x',
+  });
+  assert.equal(both.status, 400);
+  assert.equal(both.body.code, 'nop.err.kq.search.invalid-parameter');
+  assert.equal(both.body.errors.field, 'requirementId/requirementKey');
   const unknown = await rpc(base, 'KnowledgeQueryApi__traceability', {
     requirementId: 'ko_' + '0'.repeat(32),
   });
@@ -229,17 +246,31 @@ void test('traceabilityGaps reports every requirement and filters by the closed 
   const all = await rpc(base, 'KnowledgeQueryApi__traceabilityGaps', {});
   assert.equal(all.status, 200);
   assert.equal(all.body.status, 0);
-  assert.deepEqual(Object.keys(all.body.data).sort(), ['kinds', 'requirements', 'total']);
+  assert.deepEqual(Object.keys(all.body.data).sort(), [
+    'conflicts',
+    'kinds',
+    'requirements',
+    'total',
+    'unresolvedKeys',
+  ]);
+  assert.deepEqual(all.body.data.conflicts, []);
+  assert.deepEqual(all.body.data.unresolvedKeys, []);
   assert.deepEqual(all.body.data.kinds, [...TRACEABILITY_GAP_KINDS]);
   assert.equal(all.body.data.total, 3);
   assert.equal(all.body.data.requirements.length, 3);
   for (const row of all.body.data.requirements) {
     assert.deepEqual(Object.keys(row).sort(), [
+      'confirmationState',
       'coverage',
       'fingerprintState',
       'gaps',
       'requirementId',
+      'reviewState',
+      'versionState',
     ]);
+    assert.equal(row.versionState, 'unversioned');
+    assert.equal(row.reviewState, 'unconfirmed');
+    assert.equal(row.confirmationState, 'unconfirmed');
     assert.ok(Array.isArray(row.gaps)); // gaps always present, possibly empty
   }
   const r2 = all.body.data.requirements.find((r: any) => r.coverage.verified === false);
@@ -368,6 +399,8 @@ void test('absent ko store answers honest empty envelopes, never a 500', async (
     requirements: [],
     total: 0,
     kinds: [...TRACEABILITY_GAP_KINDS],
+    conflicts: [],
+    unresolvedKeys: [],
   });
   const symbols = await rpc(base, 'KnowledgeQueryApi__symbolTrace', { ref: 'nop-code:x' });
   assert.equal(symbols.status, 200);
@@ -398,4 +431,112 @@ void test('configured-but-absent db reports {configured:true, present:false} at 
   const { base } = await startService(t, root, cfgPath, path.join(root, 'missing.sqlite'));
   const health = await (await fetch(`${base}/health`)).json();
   assert.deepEqual(health.knowledgeObjects, { configured: true, present: false });
+});
+
+// ---- T1 requirementKey query surfaces (requirements-traceability design §2.2(5)) ----
+
+async function startKeyedService(t: any) {
+  const { root, cfgPath } = await buildFixture(t);
+  const store = new KnowledgeObjectStore(path.join(root, 'ko.sqlite'), path.join(root, 'ko-blobs'));
+  const seeded = (title: string, logicalKey: string | undefined, status: any, links?: any[]) =>
+    store
+      .put({
+        type: 'requirement',
+        title,
+        status,
+        provenance: {
+          sourcePath: `fixture://t1/${title}`,
+          contentHash: `hash-${title}`,
+          capturedAt: CAPTURED_AT,
+          producer: 't1-api-test-fixture',
+        },
+        body: `body of ${title}`,
+        ...(logicalKey ? { logicalKey } : {}),
+        links,
+      })
+      .object;
+  // seed order matters: the prior version exists first, then the current head supersedes it
+  const prior = seeded('K1 keyed prior', 'acme:one', 'accepted');
+  const current = seeded('K1 keyed current', 'acme:one', 'accepted', [
+    { type: 'supersedes', to: prior.id },
+  ]);
+  seeded('K2 draft only', 'acme:draft', 'draft');
+  const ambA = seeded('K3 amb a', 'acme:amb', 'accepted');
+  const ambB = seeded('K3 amb b', 'acme:amb', 'accepted');
+  store.close();
+  const svc = await startService(t, root, cfgPath, path.join(root, 'ko.sqlite'));
+  return { root, ...svc, current, ambA, ambB };
+}
+
+void test('requirementKey resolves to the accepted version and echoes the key', async (t) => {
+  const { base, current } = await startKeyedService(t);
+  const res = await rpc(base, 'KnowledgeQueryApi__traceability', { requirementKey: 'acme:one' });
+  assert.equal(res.status, 200);
+  assert.equal(res.body.data.requirementId, current.id);
+  assert.equal(res.body.data.requirementKey, 'acme:one');
+  assert.equal(res.body.data.versionState, 'current');
+});
+
+void test('draft-only key is a 404 with errors.state no-accepted-version; unknown key is a plain 404', async (t) => {
+  const { base } = await startKeyedService(t);
+  const draft = await rpc(base, 'KnowledgeQueryApi__traceability', { requirementKey: 'acme:draft' });
+  assert.equal(draft.status, 404);
+  assert.equal(draft.body.code, 'nop.err.kq.doc.not-found');
+  assert.equal(draft.body.errors.state, 'no-accepted-version');
+  const unknown = await rpc(base, 'KnowledgeQueryApi__traceability', { requirementKey: 'acme:never' });
+  assert.equal(unknown.status, 404);
+  assert.equal(unknown.body.code, 'nop.err.kq.doc.not-found');
+  assert.equal(unknown.body.errors, undefined);
+  // vfs: path#section is never accepted as a logical key — no candidates, plain 404
+  const vfs = await rpc(base, 'KnowledgeQueryApi__traceability', {
+    requirementKey: 'vfs:/docs/r.md#sec',
+  });
+  assert.equal(vfs.status, 404);
+  assert.equal(vfs.body.errors, undefined);
+  // a syntactically invalid key is a parameter error
+  const bad = await rpc(base, 'KnowledgeQueryApi__traceability', { requirementKey: 'BAD:x y' });
+  assert.equal(bad.status, 400);
+  assert.equal(bad.body.errors.field, 'requirementKey');
+});
+
+void test('ambiguous key is nop.err.kq.traceability.ambiguous-key with sorted candidates and reason', async (t) => {
+  const { base, ambA, ambB } = await startKeyedService(t);
+  const canonical = await rpc(base, 'KnowledgeQueryApi__traceability', { requirementKey: 'acme:amb' });
+  assert.equal(canonical.status, 409);
+  assert.equal(canonical.body.code, 'nop.err.kq.traceability.ambiguous-key');
+  assert.deepEqual(canonical.body.errors.candidates, [ambA.id, ambB.id].sort());
+  assert.equal(canonical.body.errors.reason, 'multiple-accepted-vertices');
+  // the /v1 query adapter maps the same conflict to HTTP 409 + the full registered code
+  const v1 = await getJson(
+    `${base}/v1/traceability/requirement?requirementKey=${encodeURIComponent('acme:amb')}`,
+  );
+  assert.equal(v1.status, 409);
+  assert.equal(v1.body.error.code, 'nop.err.kq.traceability.ambiguous-key');
+  assert.deepEqual(v1.body.error.detail.candidates, [ambA.id, ambB.id].sort());
+  assert.equal(v1.body.error.detail.reason, 'multiple-accepted-vertices');
+  // /v1 happy path and draft-only path
+  const ok1 = await getJson(
+    `${base}/v1/traceability/requirement?requirementKey=${encodeURIComponent('acme:one')}`,
+  );
+  assert.equal(ok1.status, 200);
+  assert.equal(ok1.body.requirementKey, 'acme:one');
+  assert.equal(ok1.body.versionState, 'current');
+  const draftV1 = await getJson(
+    `${base}/v1/traceability/requirement?requirementKey=${encodeURIComponent('acme:draft')}`,
+  );
+  assert.equal(draftV1.status, 404);
+  assert.equal(draftV1.body.error.code, 'not-found');
+  // both/neither parameters are a 400 on /v1
+  const both = await getJson(
+    `${base}/v1/traceability/requirement?requirementKey=acme%3Aone&requirementId=${ambA.id}`,
+  );
+  assert.equal(both.status, 400);
+  assert.equal(both.body.error.code, 'invalid-parameter');
+  const neither = await getJson(`${base}/v1/traceability/requirement`);
+  assert.equal(neither.status, 400);
+  // the frozen /{id} adapter keeps working unchanged
+  const frozen = await getJson(`${base}/v1/traceability/requirement/${ambA.id}`);
+  assert.equal(frozen.status, 200);
+  assert.equal(frozen.body.requirementId, ambA.id);
+  assert.equal(frozen.body.versionState, 'conflict');
 });

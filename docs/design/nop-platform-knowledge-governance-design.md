@@ -34,6 +34,8 @@ KnowledgeObject
   title, status            # draft|accepted|superseded|deprecated
   provenance: { sourcePath, contentHash, capturedAt, producer }
   body: blobRef            # 原文
+  logicalKey?: string      # 需求逻辑键 `<authority>:<key>`（契约：docs/design/requirements-traceability-design.md §2.2；
+                           # 语法校验、不可变写入与 `attachLogicalKey` 一次性附加见该节；不进入内容身份，不新铸 ko 版本）
   anchors: [Anchor]        # 2.3
   links: [TypedLink]       # 2.4
 ```
@@ -42,7 +44,7 @@ KnowledgeObject
 
 | 来源 | 映射 |
 |---|---|
-| nop-entropy 需求文档 | type=requirement |
+| nop-entropy 需求文档 | type=requirement；跨版本稳定逻辑键由同目录 sidecar `<doc>.requirement.json`（`{"logicalKey":"<authority>:<key>"}`，唯一键）声明——sidecar 缺省写 `logicalKey=null`，不可读/非法 JSON/键集不符/语法非法/与已存不可变 key 冲突时跳过该文档并在批处理 envelope `skipped` 记录原因，同批其余文档继续；新需求成功写入后，若同 key 存在唯一 accepted 顶点则写 `supersedes` 链（契约：requirements-traceability-design §2.2(3)） |
 | `docs/plans/**/*-plan.md`、`docs/roadmaps/*.md`（含 checkbox 状态） | plan / workitem / governance-state |
 | `test-results/`、e2e 日志 | test-result |
 | decisions/ 目录、ADR | decision |
@@ -76,6 +78,8 @@ TypedLink { type: derived-from | implements | verifies | supersedes |
 
 需求–实现–测试链路由三类 link + anchor 组成：requirement —implements→ anchor(code-symbol) ←verifies— test-result。任何一环缺失即可被覆盖度查询暴露（WI8），缺失本身是查询结果而非错误。
 
+`supersedes` 同时承载需求版本链：对同一 `logicalKey` 的多个 `accepted` 候选，唯一的版本解析器（查询与报告共用，见 requirements-traceability-design §2.2(4)）取 `supersedes` 传递闭包——无环且恰一个顶点即选中；有环（`supersedes-cycle`）或顶点数 ≠1（`multiple-accepted-vertices`）判定 `logical-key-conflict`，全部候选归入冲突，不按 `capturedAt` 或内容哈希择一；候选集为空时按是否存在非 accepted 版本区分 `no-accepted-version` 与 `not-found`。
+
 ### 2.5 nop 资源感知索引（WI4）
 
 KMS 图中新增 nop 资源节点（与 Anchor 互补：Anchor 是弱引用，本节是 KMS 自己持有的可导航节点）：
@@ -90,14 +94,15 @@ KMS 图中新增 nop 资源节点（与 Anchor 互补：Anchor 是弱引用，�
 - **图导航**：`graph.ts` 增加对象类型节点与 TypedLink 边（`crossrefs.ts` 现有 `CROSSREF_KINDS` 仅 relates-to/parent-of，implements/verifies/supersedes/affects/cites 为新增 kind，沿用其模式）；跨锚点导航（文档图 → 代码图）封装为独立模块 `code-anchor.ts`：输入 ko_id，返回代码图侧路径/影响结果（调用 nop-code GraphQL）。
 - **deepsearch 扩展**：deepsearch 是预算驱动的轮次引擎（presets quick/standard/deep，langgraph + sequential fallback 双实现），在其节点图中新增 `cross-code-graph` 节点（retrieve 之后、verify 之前），受 max-llm-calls/wall-clock-ms 预算约束；两个引擎实现都要接线；代码图返回的 gaps 原样带回，不吞掉。
 - **覆盖度查询 API**（WI8）：canonical 操作登记在 `/r/` 面，`/v1/traceability/*` 仅作为兼容适配器（见 §5）：
-  - canonical：`KnowledgeQueryApi__traceability`（requirement/{id} 链路 + 缺口）、`KnowledgeQueryApi__traceabilityGaps`（kind=untested|unimplemented|stale-anchor）、`KnowledgeQueryApi__symbolTrace`（反向：代码符号关联的需求/测试）
-  - 兼容面：`GET /v1/traceability/requirement/{id}`、`GET /v1/traceability/gaps?kind=...`、`GET /v1/traceability/symbol/{ref}`，均转发到 canonical 操作，不独立实现逻辑；WI8 落地时同步更新 `docs/architecture/api-response-conventions.md` 的操作注册表。
+  - canonical：`KnowledgeQueryApi__traceability`（恰接受 `requirementId`（版本 ko_ id）或 `requirementKey`（经上述解析器解析的逻辑键）之一；响应携带 `requirementKey?` 与封闭集 `versionState ∈ current|historical|unaccepted|conflict|unversioned`；冲突回 `nop.err.kq.traceability.ambiguous-key` 携带排序 `errors.candidates[]` 与 `errors.reason`）、`KnowledgeQueryApi__traceabilityGaps`（按 key 行集：可唯一解析 accepted 顶点的组取该顶点一行，无 key 需求逐对象一行，非 current 历史 accepted 版本不入行集；顶层 `conflicts[]`/`unresolvedKeys[]`；行字段恰为 `{requirementId, requirementKey?, versionState, coverage, gaps[], fingerprintState, reviewState, confirmationState}`，`reviewState`/`confirmationState` 为诚实缺省 `"unconfirmed"` 并由 T3 接管）、`KnowledgeQueryApi__symbolTrace`（反向：代码符号关联的需求/测试）
+  - 兼容面：`GET /v1/traceability/requirement?requirementId=|requirementKey=`（恰一个查询参数；冲突映射 409，参数错误 400，未知/无 accepted 404）、冻结的 `GET /v1/traceability/requirement/{id}`（只接受版本 id）、`GET /v1/traceability/gaps?kind=...`、`GET /v1/traceability/symbol/{ref}`，均转发到 canonical 操作，不独立实现逻辑；`KnowledgeQueryApi__traceability` 与 MCP `traceability_requirement` 的输入 schema 从该 OpenAPI 查询路径经 `buildOpenApiDocument`/`traceabilityToolSchemas` 派生，不手写平行 schema；错误码与 errors 字段随实现登记在 `docs/architecture/api-response-conventions.md`。
 
 ## 4. 治理闭环（WI3/WI9/WI11）
 
 - **状态生命周期**：status 变迁记录在 decisions 风格的追加日志中；superseded 对象保留并回链。
 - **Drift 检测**：复用 `check-doc-timeliness`/`check-doc-references` 模式，新增两类检查：锚点指纹过期（代码漂移）、link 目标失效（知识漂移）。检查结果生成 type=analysis-finding 的对象，进入同一检索/图体系。
 - **治理报告**（WI9）：覆盖度/gap 报告是普通 KnowledgeObject（type=governance-state），可被引用、可被 supersede；报告必须携带 gaps 段落，禁止"完整无缺口"式结论措辞（信封校验做成发布门）。
+  - T1 行集口径：报告 body 携带 `conflicts[]`/`unresolvedKeys[]`；`requirements[]` 每行 `{requirementId, requirementKey?, versionState, coverage{implemented,verified}, gapCount, fingerprintState, reviewState, confirmationState}`；覆盖度与 summary 只按行集计算，冲突组不择一计数（契约：requirements-traceability-design §2.2(6)）。
 
 ## 5. 控制台与 MCP（WI10/WI12）
 

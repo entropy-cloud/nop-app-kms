@@ -18,7 +18,7 @@ import {
   parseDeepsearchRequest,
   parseSelection,
   applySelection,
-  traceabilityRequirementData,
+  traceabilityRequirementQueryData,
   traceabilityGapsData,
   symbolTraceData,
   TraceabilityRequirementNotFound,
@@ -219,10 +219,11 @@ const TOOL_DEFINITIONS = [
     description:
       'READ-ONLY traceability chain for ONE requirement over the knowledge-object store ' +
       '(the same honest envelope the canonical face returns): chain legs, typed gaps, ' +
-      'coverage {implemented, verified}, fingerprintState. Use when the agent must know ' +
-      'whether a specific requirement is implemented/verified. Missing legs are typed gaps ' +
-      'in the answer, never errors; a nonexistent requirementId is the single error case. ' +
-      'Optional @selection projects the envelope (unknown fields are a hard error).',
+      'coverage {implemented, verified}, fingerprintState, versionState. Pass exactly one ' +
+      'of requirementId (a ko_ version id) or requirementKey (a logical key resolved to ' +
+      'its accepted version; ambiguous keys error with the candidate list). Missing legs ' +
+      'are typed gaps in the answer, never errors; an unknown id/key is the single error ' +
+      'case. Optional @selection projects the envelope (unknown fields are a hard error).',
     inputSchema: TRACEABILITY_TOOL_SCHEMAS['traceability_requirement'].inputSchema,
   },
   {
@@ -580,16 +581,26 @@ function mcpProjection(data: unknown, rawSelection: unknown) {
 }
 
 async function callTraceabilityRequirement(state: any, args: any) {
-  const requirementId = String(args.requirementId ?? '').trim();
-  if (!requirementId) throw new FilterError('requirementId is required');
+  // T1: exactly one of requirementId / requirementKey, mirrored from the canonical face
+  // (the derived schema carries both as optional query-parameter arguments).
+  const requirementId =
+    args.requirementId === undefined ? undefined : String(args.requirementId).trim();
+  const requirementKey =
+    args.requirementKey === undefined ? undefined : String(args.requirementKey).trim();
+  if ((requirementId && requirementKey) || (!requirementId && !requirementKey))
+    throw new FilterError('exactly one of requirementId or requirementKey is required');
   try {
     return mcpProjection(
-      await traceabilityRequirementData(state, requirementId),
+      await traceabilityRequirementQueryData(state, {
+        ...(requirementId ? { requirementId } : {}),
+        ...(requirementKey ? { requirementKey } : {}),
+      }),
       args['@selection'],
     );
   } catch (e) {
     if (e instanceof TraceabilityRequirementNotFound)
-      throw new Error(`requirement not found: ${requirementId}`);
+      throw new Error(`requirement not found: ${requirementId ?? requirementKey}`);
+    if (e instanceof RpcError) throw new FilterError(e.message);
     throw e;
   }
 }

@@ -13,6 +13,8 @@ import {
   type Store,
   type StorePort,
 } from '../src/store.ts';
+import { KnowledgeObjectStore } from '../src/knowledge-objects.ts';
+import { DatabaseSync } from 'node:sqlite';
 
 // Typecheck-only proof: the concrete SQLite adapter satisfies the language-neutral seam.
 // The arrow is never called; it exists so any drift in StorePort becomes a compile error.
@@ -238,4 +240,37 @@ void test('rebuildAtomically: failed build leaves the original index intact', as
   const check = openStore(dbPath, { tokenizer: 'trigram' });
   assert.equal(check.docCount(), 1, 'original untouched');
   check.close();
+});
+
+// ---- T1 logical-key column: idempotent DDL over a pre-T1 knowledge-object database
+void test('ensureKnowledgeObjectTables adds logical_key in place to a pre-T1 database', (t) => {
+  const dir = mkdtempSync(path.join(tmpdir(), 'kqs-ko-migrate-'));
+  t.after(() => {
+    rmSync(dir, { recursive: true, force: true });
+  });
+  const dbPath = path.join(dir, 'ko.sqlite');
+  const legacy = new DatabaseSync(dbPath);
+  legacy.exec(`CREATE TABLE IF NOT EXISTS knowledge_objects (
+    id TEXT PRIMARY KEY, type TEXT NOT NULL, title TEXT NOT NULL, status TEXT NOT NULL,
+    provenance TEXT NOT NULL, body_hash TEXT NOT NULL, anchors TEXT NOT NULL,
+    links TEXT NOT NULL, unresolved_links TEXT NOT NULL, created_at INTEGER NOT NULL)`);
+  legacy.close();
+  const ko = new KnowledgeObjectStore(dbPath, path.join(dir, 'blobs'));
+  const put = ko.put({
+    type: 'requirement',
+    title: '迁移库中的需求',
+    status: 'draft',
+    provenance: {
+      sourcePath: 'fixture://legacy/r1',
+      contentHash: 'hash-legacy-r1',
+      capturedAt: '2026-12-25T00:00:00Z',
+      producer: 't1-test-fixture',
+    },
+    body: 'legacy row body',
+  });
+  assert.ok(put.created);
+  assert.equal(put.object.logicalKey, undefined);
+  const attach = ko.attachLogicalKey(put.object.id, 'acme:legacy-r1');
+  assert.deepEqual(attach, { logicalKey: 'acme:legacy-r1', created: true });
+  ko.close();
 });

@@ -190,7 +190,7 @@ void test('canonical traceability reports an unknown requirement id as ApiRespon
   const missing = await rpc(base, 'KnowledgeQueryApi__traceability', {});
   assert.equal(missing.status, 400);
   assert.equal(missing.body.code, 'nop.err.kq.search.invalid-parameter');
-  assert.match(missing.body.msg, /requirementId is required/);
+  assert.match(missing.body.msg, /requirementId or requirementKey is required/);
 });
 
 void test('canonical traceabilityGaps rejects an unknown kind with the allowed closed union', async (t) => {

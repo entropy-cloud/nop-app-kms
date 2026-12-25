@@ -36,6 +36,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { sha256Hex } from './blobs.ts';
+import { LogicalKeyError, validateLogicalKey } from './knowledge-objects.ts';
 import {
   type ObjectProvenance,
   type ObjectType,
@@ -205,6 +206,9 @@ function putArtifact(
     /** WI7 enrichment: `vfs:` resource-path anchors for plan/workitem objects
      *  (their own repo source path); undefined for anchor-free families. */
     anchors?: { kind: 'resource-path'; ref: string; confidence: 'heuristic' }[];
+    /** T1 (requirements-traceability design §2.2): sidecar-declared logical key;
+     *  undefined for key-less documents (stored null). */
+    logicalKey?: string;
   },
 ): PutObjectResult {
   const result = store.put({
@@ -219,6 +223,7 @@ function putArtifact(
     } satisfies ObjectProvenance,
     body: input.body,
     anchors: input.anchors,
+    ...(input.logicalKey !== undefined ? { logicalKey: input.logicalKey } : {}),
   });
   // WI7 producer enrichment (Decision, plan Phase 2): `canonicalIdentity` does NOT
   // include anchors (WI1 header item 1), so re-capture of an already-stored object
@@ -262,32 +267,128 @@ function envelope(
 
 // ---- (a) requirements adapter --------------------------------------------------
 
+/** T1 sidecar path (requirements-traceability design §2.2(3)): `<doc>.requirement.json`
+ *  next to the requirement document, where `<doc>` is the filename with ONLY the last
+ *  extension stripped. The sidecar is the single key source — never frontmatter, never
+ *  body inference. */
+function logicalKeySidecarPath(file: string): string {
+  return path.join(
+    path.dirname(file),
+    `${path.basename(file).replace(/\.[^.]+$/, '')}.requirement.json`,
+  );
+}
+
+/** Skips the whole document (nothing is written) with a reason from the closed T1 set:
+ *  `invalid-logical-key-sidecar` (unreadable / illegal JSON / key-set mismatch) or
+ *  `invalid-logical-key` (declared key fails the closed syntax). The third reason,
+ *  `logical-key-immutable`, surfaces from the store write itself. */
+class SidecarRejection extends Error {
+  readonly reason: 'invalid-logical-key-sidecar' | 'invalid-logical-key';
+  constructor(reason: 'invalid-logical-key-sidecar' | 'invalid-logical-key') {
+    super(reason);
+    this.reason = reason;
+  }
+}
+
+/** Read + validate one requirement sidecar. Returns the declared key, or `undefined`
+ *  when no sidecar exists (stored `logicalKey = null`, design §2.2(3)). */
+function readLogicalKeySidecar(file: string): string | undefined {
+  const sidecarPath = logicalKeySidecarPath(file);
+  if (!existsSync(sidecarPath)) return undefined;
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(readFileSync(sidecarPath, 'utf8'));
+  } catch {
+    throw new SidecarRejection('invalid-logical-key-sidecar');
+  }
+  if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed))
+    throw new SidecarRejection('invalid-logical-key-sidecar');
+  const keys = Object.keys(parsed as Record<string, unknown>);
+  const logicalKey = (parsed as Record<string, unknown>).logicalKey;
+  // the sidecar schema is closed: exactly one key, `logicalKey`, a string value
+  if (keys.length !== 1 || keys[0] !== 'logicalKey' || typeof logicalKey !== 'string')
+    throw new SidecarRejection('invalid-logical-key-sidecar');
+  try {
+    validateLogicalKey(logicalKey);
+  } catch {
+    throw new SidecarRejection('invalid-logical-key');
+  }
+  return logicalKey;
+}
+
+/** T1 supersedes wiring (requirements-traceability design §2.2(3)): for a NEWLY minted
+ *  keyed requirement, when the store holds exactly one accepted vertex for the same key
+ *  and it is not the new object itself, chain the new draft to that head. No unique
+ *  accepted vertex → no link; a dedup hit (created=false) never writes another link. */
+function wireSupersedesHead(
+  store: KnowledgeStore,
+  created: boolean,
+  id: string,
+  logicalKey: string,
+): void {
+  if (!created) return;
+  const heads = store
+    .list({ type: 'requirement', status: 'accepted' })
+    .filter((o) => o.logicalKey === logicalKey);
+  if (heads.length === 1 && heads[0].id !== id)
+    store.addLink(id, { type: 'supersedes', to: heads[0].id });
+}
+
 /** nop-entropy requirement docs → `type=requirement`. External, read-only root; absent
- *  root = honest skip, never a faked capture. */
+ *  root = honest skip, never a faked capture. T1: an invalid logical-key sidecar (or an
+ *  immutable-key conflict with a stored object) skips THAT document only, reported in
+ *  the batch envelope's `skipped` channel — the rest of the batch continues. Objects
+ *  always land as honest `draft`; the accepted status comes only from the human
+ *  governance transitions (design §2.2(4) accept path). */
 export function captureRequirements(
   store: KnowledgeStore,
   opts: CaptureBatchOptions,
   root: string,
   capturedAt: string,
   tally: PutTally,
-): SkippedSource | null {
-  if (!existsSync(root)) return { source: 'requirement', reason: 'source-root-absent', path: root };
+  skipped: SkippedSource[],
+): void {
+  if (!existsSync(root)) {
+    skipped.push({ source: 'requirement', reason: 'source-root-absent', path: root });
+    return;
+  }
   for (const file of walkFiles(root).filter(isMarkdown)) {
+    let logicalKey: string | undefined;
+    try {
+      logicalKey = readLogicalKeySidecar(file);
+    } catch (e) {
+      if (e instanceof SidecarRejection) {
+        skipped.push({ source: 'requirement', reason: e.reason, path: file });
+        continue;
+      }
+      throw e;
+    }
     const bytes = readFileSync(file);
     const text = bytes.toString('utf8');
     const fm = parseFrontmatter(text, file);
-    putArtifact(store, tally, {
-      type: 'requirement',
-      title: resolveTitle(text, fm, file),
-      body: text,
-      file,
-      repoRoot: opts.repoRoot ?? defaultRepoRoot(),
-      contentHash: sha256Hex(bytes),
-      capturedAt,
-      producer: PRODUCER.requirement,
-    });
+    let put: ReturnType<typeof putArtifact>;
+    try {
+      put = putArtifact(store, tally, {
+        type: 'requirement',
+        title: resolveTitle(text, fm, file),
+        body: text,
+        file,
+        repoRoot: opts.repoRoot ?? defaultRepoRoot(),
+        contentHash: sha256Hex(bytes),
+        capturedAt,
+        producer: PRODUCER.requirement,
+        logicalKey,
+      });
+    } catch (e) {
+      if (e instanceof LogicalKeyError && e.code === 'logical-key-immutable') {
+        skipped.push({ source: 'requirement', reason: 'logical-key-immutable', path: file });
+        continue;
+      }
+      throw e;
+    }
+    if (put.object.logicalKey !== undefined)
+      wireSupersedesHead(store, put.created, put.object.id, put.object.logicalKey);
   }
-  return null;
 }
 
 // ---- (b) plans / roadmaps adapter ----------------------------------------------
@@ -508,13 +609,15 @@ export function captureBatch(source: CaptureSource, opts: CaptureBatchOptions): 
       continue;
     }
     const root = resolveSourceRoot(family, opts);
-    const skip =
-      family === 'requirement'
-        ? captureRequirements(opts.store, opts, root, capturedAt, tally)
-        : family === 'test-results'
+    if (family === 'requirement')
+      captureRequirements(opts.store, opts, root, capturedAt, tally, skipped);
+    else {
+      const skip =
+        family === 'test-results'
           ? captureTestResults(opts.store, opts, root, capturedAt, tally)
           : captureDecisions(opts.store, opts, root, capturedAt, tally);
-    if (skip) skipped.push(skip);
+      if (skip) skipped.push(skip);
+    }
   }
   return envelope(source, capturedAt, tally, skipped);
 }

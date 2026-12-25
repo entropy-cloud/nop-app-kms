@@ -81,6 +81,8 @@ export interface KnowledgeStore {
     link: { type: TypedLinkType; to: string; evidence?: string },
   ): { link: ResolvedLink; created: boolean };
   addAnchor(id: string, anchor: ObjectAnchor): { anchor: ObjectAnchor; created: boolean };
+  /** T1 logical-key attach (requirements-traceability design §2.2(2)): set-once accessor. */
+  attachLogicalKey(id: string, logicalKey: string): { logicalKey: string; created: boolean };
 
   // ---- query ----
   list(filter?: ObjectListFilter): KnowledgeObject[];

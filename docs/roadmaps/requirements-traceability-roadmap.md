@@ -16,7 +16,7 @@ Source docs:
 
 ### M1 — 需求身份与解析基础
 
-- [ ] WI1 需求逻辑键与版本解析（T1）：`logicalKey` 元数据与不可变写入、sidecar 声明、`supersedes` 版本解析、`requirementKey` 查询（`/v1/traceability/requirement` + 派生 MCP schema）、gaps/报告按 key 行集与冲突报告（Owner: `docs/design/nop-platform-knowledge-governance-design.md`、`docs/architecture/knowledge-query.md`、`docs/architecture/api-response-conventions.md`; deps: none)
+- [x] WI1 需求逻辑键与版本解析（T1）：`logicalKey` 元数据与不可变写入、sidecar 声明、`supersedes` 版本解析、`requirementKey` 查询（`/v1/traceability/requirement` + 派生 MCP schema）、gaps/报告按 key 行集与冲突报告（Owner: `docs/design/nop-platform-knowledge-governance-design.md`、`docs/architecture/knowledge-query.md`、`docs/architecture/api-response-conventions.md`; deps: none)
 - [ ] WI2 链腿证据保留（T7）：`TraceabilityChainLeg.evidenceRefs[]`，所有方向同逻辑链腿合并并保留全部不同证据，`evidence` 兼容旧消费者（Owner: `docs/architecture/knowledge-query.md`、`docs/architecture/api-response-conventions.md`; deps: none)
 - [ ] WI3 资源路径锚点语义（T8）：`ResourcePathResolver` 注入 seam，`vfs:` 锚点/链接 ref 与 `symbolTrace` 统一按 scheme 解析，`SymbolTraceResponse` 加法字段（anchorKind/anchorStatus/reason/gaps），解析器缺失时显式 `unresolved`（Owner: `docs/design/nop-platform-knowledge-governance-design.md`、`docs/architecture/knowledge-query.md`、`docs/architecture/api-response-conventions.md`; deps: none)
 

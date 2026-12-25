@@ -138,6 +138,11 @@ export interface KnowledgeObjectInput {
   body: string;
   anchors?: ObjectAnchor[];
   links?: { type: TypedLinkType; to: string; evidence?: string }[];
+  /** requirements-traceability design §2.2(T1): cross-version stable logical key
+   *  `<authority>:<key>` declared by the requirement source. Opaque to the store;
+   *  NOT part of `canonicalIdentity` (never mints a new ko version); immutable once
+   *  set (see the put/attach rules below). */
+  logicalKey?: string;
 }
 
 export interface KnowledgeObject extends KnowledgeObjectInput {
@@ -170,6 +175,54 @@ function requireString(value: unknown, field: string): string {
   return value;
 }
 
+// ---- logical key (requirements-traceability design §2.2 T1) --------------------
+//
+// Syntax: split at the FIRST ':' into <authority>:<key>; authority matches
+// /^[a-z0-9][a-z0-9._-]{0,63}$/; key is non-empty, ≤ 256 chars, and carries no
+// whitespace or control characters. The key is single-valued, opaque, and excluded
+// from canonicalIdentity — content identity is untouched, so the same content under a
+// different key derives the SAME ko id and key changes surface as the immutable-write
+// rules below instead of new object versions.
+
+/** Human-readable syntax contract embedded in every rejection detail (design §2.2(1)). */
+export const LOGICAL_KEY_SYNTAX =
+  'logicalKey must be <authority>:<key> split at the first ":" — authority matches ' +
+  '/^[a-z0-9][a-z0-9._-]{0,63}$/ (lowercase start, then lowercase digits . _ -), key is ' +
+  'non-empty, at most 256 characters, and contains no whitespace or control characters';
+
+/** Structured rejection for the logical-key write rules: `field`/`code` travel with the
+ *  error so transport faces can surface them without re-parsing messages. */
+export class LogicalKeyError extends Error {
+  /** 'logical-key-invalid' (syntax) | 'logical-key-immutable' (write conflict) */
+  code: 'logical-key-invalid' | 'logical-key-immutable';
+  detail: { field: 'logicalKey'; code: 'logical-key-invalid' | 'logical-key-immutable' };
+
+  constructor(code: 'logical-key-invalid' | 'logical-key-immutable', message: string) {
+    super(message);
+    this.code = code;
+    this.detail = { field: 'logicalKey', code };
+  }
+}
+
+/** Validate one logical key against the T1 closed syntax; throws LogicalKeyError
+ *  ('logical-key-invalid') on any violation. Undefined/absent is "no key", not an error. */
+export function validateLogicalKey(logicalKey: string): void {
+  const idx = logicalKey.indexOf(':');
+  if (idx <= 0)
+    throw new LogicalKeyError(
+      'logical-key-invalid',
+      `invalid logical key '${logicalKey}': no authority separator — ${LOGICAL_KEY_SYNTAX}`,
+    );
+  const authority = logicalKey.slice(0, idx);
+  const key = logicalKey.slice(idx + 1);
+  if (!/^[a-z0-9][a-z0-9._-]{0,63}$/.test(authority) || key === '' || key.length > 256 ||
+      /\s|\p{C}/u.test(key))
+    throw new LogicalKeyError(
+      'logical-key-invalid',
+      `invalid logical key '${logicalKey}': ${LOGICAL_KEY_SYNTAX}`,
+    );
+}
+
 /** Canonical identity string behind the content-addressed ko id (see header, item 1). */
 export function canonicalIdentity(input: KnowledgeObjectInput, bodyHash: string): string {
   return [
@@ -198,6 +251,7 @@ function validateInput(input: KnowledgeObjectInput): void {
     );
   requireString(input.title, 'title');
   requireString(input.body, 'body');
+  if (input.logicalKey !== undefined) validateLogicalKey(input.logicalKey);
   const prov = input.provenance;
   // runtime guard over untrusted input: the static type says provenance is always an
   // object, but callers may pass hand-built payloads that never went through TypeScript
@@ -250,6 +304,7 @@ interface ObjectRow {
   status: ObjectStatus;
   provenance: string;
   body_hash: string;
+  logical_key: string | null;
   anchors: string;
   links: string;
   unresolved_links: string;
@@ -310,7 +365,27 @@ export class KnowledgeObjectStore {
       unresolvedLinks: unresolved,
     };
     const existing = this.get(id);
-    if (existing) return { object: existing, created: false };
+    if (existing) {
+      // T1 immutable-key rules over an existing content-addressed id: absent-or-equal
+      // input is idempotent; stored null + provided input is the ONE attach; stored
+      // non-null + different input is a rejected write — never a silent replacement.
+      if (input.logicalKey !== undefined) {
+        const stored = existing.logicalKey ?? null;
+        if (stored === null) {
+          this.db
+            .prepare('UPDATE knowledge_objects SET logical_key = ? WHERE id = ?')
+            .run(input.logicalKey, id);
+          existing.logicalKey = input.logicalKey;
+        } else if (stored !== input.logicalKey) {
+          throw new LogicalKeyError(
+            'logical-key-immutable',
+            `logical key conflict for ${id}: stored '${stored}' ≠ provided '${input.logicalKey}' — ` +
+              'a logical key is immutable; change content or source path to mint a new ko_ version',
+          );
+        }
+      }
+      return { object: existing, created: false };
+    }
     const blob = this.blobs.put(input.body);
     if (blob.hash !== bodyHash) throw new Error(`blob store hash mismatch for ${id}`);
     this.db.exec('BEGIN');
@@ -318,7 +393,7 @@ export class KnowledgeObjectStore {
       this.db
         .prepare(
           `INSERT INTO knowledge_objects(id, type, title, status, provenance, body_hash,
-             anchors, links, unresolved_links, created_at) VALUES (?,?,?,?,?,?,?,?,?,?)`,
+             logical_key, anchors, links, unresolved_links, created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?)`,
         )
         .run(
           id,
@@ -327,6 +402,7 @@ export class KnowledgeObjectStore {
           input.status,
           JSON.stringify(input.provenance),
           bodyHash,
+          input.logicalKey ?? null,
           JSON.stringify(anchors),
           JSON.stringify(resolved),
           JSON.stringify(unresolved),
@@ -568,6 +644,29 @@ export class KnowledgeObjectStore {
   close(): void {
     this.db.close();
   }
+
+  /** T1 attach accessor (requirements-traceability design §2.2(2)): sets the logical key
+   *  of an existing object EXACTLY once — an object whose stored key is null accepts the
+   *  attach (created=true); re-attaching the same key is a no-op (created=false); a
+   *  different key on a keyed object, an invalid key, or an unknown id is a rejected
+   *  write. Never silently replaces a stored key. */
+  attachLogicalKey(id: string, logicalKey: string): { logicalKey: string; created: boolean } {
+    validateLogicalKey(logicalKey);
+    const obj = this.get(id);
+    if (!obj) throw new Error(`knowledge object not found: ${id}`);
+    const stored = obj.logicalKey ?? null;
+    if (stored === logicalKey) return { logicalKey, created: false };
+    if (stored !== null)
+      throw new LogicalKeyError(
+        'logical-key-immutable',
+        `logical key conflict for ${id}: stored '${stored}' ≠ attaching '${logicalKey}' — ` +
+          'a logical key is immutable; change content or source path to mint a new ko_ version',
+      );
+    this.db
+      .prepare('UPDATE knowledge_objects SET logical_key = ? WHERE id = ?')
+      .run(logicalKey, id);
+    return { logicalKey, created: true };
+  }
 }
 
 function rowToObject(row: ObjectRow, blobs: BlobStore): KnowledgeObject {
@@ -582,6 +681,7 @@ function rowToObject(row: ObjectRow, blobs: BlobStore): KnowledgeObject {
     provenance: JSON.parse(row.provenance),
     body,
     bodyHash: row.body_hash,
+    ...(row.logical_key != null ? { logicalKey: row.logical_key } : {}),
     anchors: JSON.parse(row.anchors),
     links: JSON.parse(row.links),
     unresolvedLinks: JSON.parse(row.unresolved_links),

@@ -247,10 +247,11 @@ Knowledge-object anchors become navigable: the `nop-code:` evidence scheme, the 
 
 The design §2.4 chain — requirement —implements→ anchor(code-symbol) ←verifies— test-result, plus derived-from legs — is derived and validated over stored knowledge objects by the internal module `tools/knowledge-query/src/traceability.ts` (contract: `docs/design/nop-platform-knowledge-governance-design.md` §2.3 + §2.4). This is an internal traceability API only: no HTTP, router, MCP, openapi, or `/v1` surface exists here; the WI8 plan wraps these exports in query endpoints without logic moves.
 
-- **Chain query (`traceabilityChain(store, requirementId, opts?)`)**: returns the honest envelope `{ requirementId, chain, gaps, coverage, fingerprintState }`. Chain legs cover outgoing `implements`/`derived-from` links of the requirement, incoming `verifies`/`derived-from` links, and the requirement's stored code-symbol anchors (resolved through the WI6 `code-anchor.ts` surface with the injected `NopCodeResolver` seam; `implements` links targeting an anchor ref compose the same resolution). `coverage.implemented`/`coverage.verified` are derived from real legs only — a degraded (absent-fingerprint) anchor still counts as implemented because the reference exists; only a missing or unresolvable leg flips the boolean. A nonexistent requirement id is the single error case (caller mistake); a chain with missing legs is never an error.
+- **Chain query (`traceabilityChain(store, requirementId, opts?)`)**: returns the honest envelope `{ requirementId, requirementKey?, versionState, chain, gaps, coverage, fingerprintState }`. Chain legs cover outgoing `implements`/`derived-from` links of the requirement, incoming `verifies`/`derived-from` links, and the requirement's stored code-symbol anchors (resolved through the WI6 `code-anchor.ts` surface with the injected `NopCodeResolver` seam; `implements` links targeting an anchor ref compose the same resolution). `coverage.implemented`/`coverage.verified` are derived from real legs only — a degraded (absent-fingerprint) anchor still counts as implemented because the reference exists; only a missing or unresolvable leg flips the boolean. `versionState` maps every object exhaustively over the shared T1 version resolver: `unversioned` (no `logicalKey`), `conflict` (member of a conflicted accepted candidate set), `current` (the unique acyclic accepted vertex), `historical` (accepted/superseded under a key), `unaccepted` (everything else); `requirementKey` echoes the object's logical key when present. A nonexistent requirement id is the single error case (caller mistake); a chain with missing legs is never an error.
 - **Gap taxonomy**: a closed union `unimplemented | untested | unresolved-link | degraded-anchor`; each gap carries the missing/degraded leg (typed link type or the anchor leg), its expected target class, and a truthful reason. Missing legs are query results, not errors (design §2.4); the taxonomy may extend additively for WI9 report kinds, and WI8 may map `degraded-anchor` onto its own surface kinds (the design §3 `stale-anchor` kind stays WI8 scope).
 - **Absent fingerprint mode**: the shipped state composes anchors in degraded absent mode only — `fingerprintState: 'absent'`, heuristic confidence, `ABSENT_RESOLVER_REASON` verbatim in the gap reasons. No code path reports a `matched` fingerprint while the external resolver is absent; `matched`/`stale` activate solely through the live WI10 seam client, exactly as in `code-anchor.ts`.
 - **Evidence-backed links**: `writeEvidenceBackedLink(store, fromId, link, evidenceText)` stores the evidence text as a content-addressed blob (`tools/knowledge-query/src/blobs.ts`) and writes the typed link with `evidence: <blobRef>` through the WI3 `addLink` write path; content-hash dedup is inherited from both layers.
+- **Version resolution (`resolveRequirementVersion(store, logicalKey)` / `requirementVersionState(obj, store)`)**: the ONE resolver shared by the query faces and the report rowsets (contract: `docs/design/requirements-traceability-design.md` §2.2(4)). Candidates are `type=requirement ∧ status=accepted ∧ same logicalKey`; the partial order is the resolved `supersedes` transitive closure over the candidate set. No cycle plus exactly one vertex selects it; any cycle (`supersedes-cycle`) or ≠1 vertices (`multiple-accepted-vertices`) is a `logical-key-conflict` over ALL candidates — never a `capturedAt`/hash tiebreak. An empty candidate set distinguishes `no-accepted-version` (non-accepted versions exist) from `not-found`. A `vfs:<path>#<section>` string is syntactically a key with no candidates — it resolves as `not-found` and is never stored as a `logicalKey`.
 - **Producer enrichment**: plan and workitem objects minted by the WI2 adapters carry exactly one `resource-path` anchor `vfs:<repo-relative source path>` (`confidence: 'heuristic'`, no fingerprint) pointing at their own source file; requirement and governance-state objects stay anchor-free. Because `canonicalIdentity` deliberately excludes anchors, re-capture derives the same ko id and enrichment lands on already-stored rows through the strictly-additive `KnowledgeObjectStore.addAnchor` accessor (the anchor-side sibling of WI3's `addLink`, idempotent per kind+ref+fingerprint+confidence) — dedup identity is unchanged, and objects stored before enrichment gain their anchor on the next capture instead of minting new ids.
 
 ## Traceability Navigation (WI8)
@@ -260,15 +261,34 @@ The WI7 chain API is exposed as three canonical operations on the `/r/` surface 
 forward-only compatibility adapters (the wire contract lives in
 [api-response-conventions.md](api-response-conventions.md) §3):
 
-- **`KnowledgeQueryApi__traceability`** (`GET /v1/traceability/requirement/{id}`): flat
-  required `requirementId` → the WI7 honest envelope `{requirementId, chain, gaps, coverage,
-  fingerprintState}` verbatim. A nonexistent id is the single `not-found` error case.
-- **`KnowledgeQueryApi__traceabilityGaps`** (`GET /v1/traceability/gaps?kind=...`): iterates
-  stored requirement objects, runs the chain query per requirement, and reports
-  `{requirements: [{requirementId, coverage, gaps, fingerprintState}], total, kinds}`. The
-  optional flat `kind` filter binds to the WI7 closed union (`unimplemented | untested |
-  unresolved-link | degraded-anchor`); "which requirements lack tests" reads
-  `coverage.verified=false` or `kind=untested`.
+- **`KnowledgeQueryApi__traceability`** (`GET /v1/traceability/requirement`, with the frozen
+  by-id `GET /v1/traceability/requirement/{id}` kept for version-id lookups): flat arguments
+  accept EXACTLY ONE of `requirementId` (a ko_ version id) or `requirementKey` (a logical
+  key resolved through the shared version resolver) — both present or both absent is
+  `nop.err.kq.search.invalid-parameter` with `errors.field: "requirementId/requirementKey"`.
+  Success returns the honest envelope `{requirementId, requirementKey?, versionState, chain,
+  gaps, coverage, fingerprintState}`; a resolved key echoes `requirementKey` and returns the
+  selected accepted version's `requirementId`. No candidate is `nop.err.kq.doc.not-found`
+  (a non-accepted record adds `errors.state: "no-accepted-version"` — drafts are never
+  guessed into answers); an ambiguous key is the registered
+  `nop.err.kq.traceability.ambiguous-key` with `errors.candidates[]` (UTF-8 sorted) and
+  `errors.reason` (`multiple-accepted-vertices | supersedes-cycle`). The `/v1` query adapter
+  maps the conflict to HTTP 409, parameter errors to 400, unknown/no-accepted to 404.
+- **`KnowledgeQueryApi__traceabilityGaps`** (`GET /v1/traceability/gaps?kind=...`): builds
+  the T1 keyed rowset (design §2.2(6)) and reports
+  `{requirements, total, kinds, conflicts, unresolvedKeys}`. Keyed groups collapse to one
+  row for their uniquely resolved accepted vertex; key-less requirements keep the baseline
+  one-row-per-object shape; accepted historical (non-current) versions stay out of the
+  rowset. Each row is exactly
+  `{requirementId, requirementKey?, versionState, coverage, gaps, fingerprintState,
+  reviewState, confirmationState}` — `reviewState`/`confirmationState` carry the honest
+  default `"unconfirmed"` until T3 owns them. Conflict groups land in the top-level
+  `conflicts: [{logicalKey, candidateIds, reason}]` (UTF-8 sorted by `logicalKey`) and
+  keys with stored but non-accepted versions in
+  `unresolvedKeys: [{logicalKey, state: "no-accepted-version", objectIds}]`; `total` is
+  `requirements.length` and `kinds` is unchanged. The optional flat `kind` filter binds to
+  the WI7 closed union (`unimplemented | untested | unresolved-link | degraded-anchor`);
+  "which requirements lack tests" reads `coverage.verified=false` or `kind=untested`.
 - **`KnowledgeQueryApi__symbolTrace`** (`GET /v1/traceability/symbol/{ref}`): flat required
   `ref` (`nop-code:`/`vfs:` anchor ref or ko id) → reverse report
   `{ref, objects: [{id, type, title, leg, direction, resolved, evidence?}], total,
@@ -296,26 +316,29 @@ explicitly.
 
 The three WI8 traceability operations are also callable as read-only MCP tools on the
 stdio transport, appended after the wiki tools in `tools/list` in this order:
-`traceability_requirement` (required `requirementId`), `traceability_gaps` (optional
-`kind`), and `symbol_trace` (required `ref`). Each tool also accepts an optional
+`traceability_requirement` (exactly one of `requirementId` / `requirementKey`),
+`traceability_gaps` (optional `kind`), and `symbol_trace` (required `ref`). Each tool also accepts an optional
 `@selection` string argument that projects the tool's JSON output exactly like the
 canonical `/r/` face; an unknown selection field is a hard JSON-RPC `-32602` error naming
 the field (`nop.err.kq.search.invalid-selection` semantics).
 
 The tool input/output schemas are derived, not hand-written: `traceabilityToolSchemas()` in
 `tools/knowledge-query/src/openapi.ts` maps the `/v1/traceability/*` OpenAPI path/query
-parameters into MCP `inputSchema` arguments (`id` becomes `requirementId`) and takes each
-`outputSchema` directly from the `TraceabilityResponse` / `TraceabilityGapsResponse` /
+parameters into MCP `inputSchema` arguments (the requirement tool derives from the
+`/v1/traceability/requirement` query path — `requirementId`/`requirementKey` are both
+optional there, exactly-one is enforced at call time) and takes each `outputSchema`
+directly from the `TraceabilityResponse` / `TraceabilityGapsResponse` /
 `SymbolTraceResponse` component schemas. A change to the REST contract therefore flows to
 the MCP face through the same single schema source (design §5 "MCP mirrors REST").
 
 The tool bodies forward to the same shared helpers behind the canonical operations
-(`traceabilityRequirementData` / `traceabilityGapsData` / `symbolTraceData`), so tool
+(shared T1 query core `traceabilityRequirementQueryData` / `traceabilityGapsData` /
+`symbolTraceData`), so tool
 output deep-equals the canonical `ApiResponse.data` envelope for the same state and
 arguments. The `kind` argument binds to the frozen WI7 union
 (`unimplemented | untested | unresolved-link | degraded-anchor`); an unknown kind is a
-`-32602` protocol error carrying that union. A nonexistent `requirementId` is the single
-tool-error case (`result.isError`), mirroring the canonical `not-found`; absent-store
+`-32602` protocol error carrying that union. An unknown `requirementId`/`requirementKey`
+translates the canonical error onto the tool face; absent-store
 `traceability_gaps` and `symbol_trace` answers stay honest empty envelopes, never errors.
 
 Like the read-only wiki tools, the stdio transport carries no token/scope material and the
@@ -326,10 +349,16 @@ inherits this decision and must re-open it before exposing these tools beyond lo
 ## Governance Reports (WI9)
 
 A coverage/gap report is itself a first-class knowledge object of `type=governance-state`,
-minted by `tools/knowledge-query/src/governance-report.ts` (design §4). The generator runs
-the frozen WI8 `traceabilityChain` derivation over every stored requirement object and
+minted by `tools/knowledge-query/src/governance-report.ts` (design §4). The generator
 assembles the report payload `{scope, generatedFrom, coverage: {requirements, implemented,
-verified, withGaps}, requirements: [...], gaps, fingerprintState, summary, evidence}`. The
+verified, withGaps}, requirements: [...], gaps, conflicts, unresolvedKeys, fingerprintState,
+summary, evidence}` over the T1 keyed rowset (the same aggregation as
+`traceabilityGapsData`: keyed groups contribute only their uniquely resolved accepted
+vertex; conflict groups and no-accepted-version keys land in the dedicated channels and
+are never tiebroken into coverage). Each `requirements` row is exactly
+`{requirementId, requirementKey?, versionState, coverage, gapCount, fingerprintState,
+reviewState, confirmationState}`; coverage and the summary count rows only, so conflict
+groups are not counted by any tiebreak. The
 `gaps` array is ALWAYS present — an empty array is the honest answer for a fully-covered
 store, never an omitted field — and every open item (unimplemented / untested /
 unresolved-link / degraded-anchor) is listed with its owning `requirementId`. An empty

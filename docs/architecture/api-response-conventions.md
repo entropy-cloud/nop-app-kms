@@ -63,7 +63,7 @@ Alien to ad-hoc wrappers; match the nop-entropy `io.nop.api.core.beans.ApiRespon
 | `KnowledgeWikiApi__pages` | — (new, delivered) | library-scoped published wiki pages only: `library`, optional `target`; `{library,pages[],total}` |
 | `KnowledgeWikiApi__page` | — (new, delivered) | one published wiki page by `key` or `target`+`page`; explicit `not-found` / `unpublished` reasons |
 | `KnowledgeWikiApi__wikiStatus` | — (new, delivered) | published wiki status: `pageCount`, `trustDistribution`, `compileKey`, `sourceKernel`, per-target detail |
-| `KnowledgeQueryApi__traceability` | `GET /v1/traceability/requirement/{id}` | WI8 chain query for one requirement: legs + typed gaps + real-leg coverage |
+| `KnowledgeQueryApi__traceability` | `GET /v1/traceability/requirement` (`?requirementId=` or `?requirementKey=`, exactly one; frozen by-id `GET /v1/traceability/requirement/{id}` kept) | chain query for one requirement — by version id or by T1 logical key resolved to its accepted version: legs + typed gaps + real-leg coverage + `requirementKey?`/`versionState` |
 | `KnowledgeQueryApi__traceabilityGaps` | `GET /v1/traceability/gaps?kind=...` | WI8 per-requirement gap report; optional `kind` filter over the closed gap union |
 | `KnowledgeQueryApi__symbolTrace` | `GET /v1/traceability/symbol/{ref}` | WI8 reverse trace: objects anchoring or linking to a `nop-code:`/`vfs:` ref or ko id |
 | `KnowledgeQueryApi__modelChecks` | `GET /v1/model/checks?tool=&status=&model=` | M-K6 check-result retrieval over the knowledge-object store: optional flat `tool` / `status` / `model` filters; returns `{filters, checks[], counts, total}` |
@@ -144,14 +144,22 @@ verbs; no canonical operation exposes them.
 The three `KnowledgeQueryApi__traceability` / `__traceabilityGaps` / `__symbolTrace`
 operations are delivered and read-only (design `docs/design/nop-platform-knowledge-governance-design.md`
 §3): they wrap the internal `tools/knowledge-query/src/traceability.ts` chain API with no
-logic moves, take flat arguments (`requirementId`; optional `kind`; required `ref`), require
+logic moves, take flat arguments (exactly one of `requirementId` / `requirementKey` for the
+chain query; optional `kind`; required `ref`), require
 the `search` scope, and support `@selection` with the usual unknown-field hard failure
 `nop.err.kq.search.invalid-selection`. They read the knowledge-object store configured via
 `knowledge-objects.db` / `knowledge-objects.blob-root` (defaults matching the CLI tools:
 `index-data/knowledge-objects.sqlite` + `<db dir>/blobs`); an unconfigured or absent store
-answers the honest empty envelope (`requirements: []`, `objects: []`), never an error, and
+answers the honest empty envelope (`requirements: []`, `objects: []`, `conflicts: []`,
+`unresolvedKeys: []`), never an error, and
 the fact is visible at `/health` as `knowledgeObjects: {configured, present}`. A nonexistent
-requirement id is the single `nop.err.kq.doc.not-found` (HTTP 404) case; missing chain legs
+requirement id is the single `nop.err.kq.doc.not-found` (HTTP 404) case; a `requirementKey`
+with no accepted version returns the same code with `errors.state: "no-accepted-version"`
+when non-accepted records exist (drafts are never guessed into answers); an ambiguous
+logical key is `nop.err.kq.traceability.ambiguous-key` (mapped to HTTP 409 on
+`/v1/traceability/requirement`) carrying `errors.candidates[]` (UTF-8 sorted accepted
+candidate ids) and `errors.reason` (`multiple-accepted-vertices | supersedes-cycle`) — a
+conflict is never resolved by a capture-time tiebreak. Missing chain legs
 are typed gaps, never errors, and no response ever claims coverage "complete". `kind` is
 validated against the closed WI7 union `unimplemented | untested | unresolved-link |
 degraded-anchor` — an unknown value is `nop.err.kq.search.invalid-parameter` carrying
@@ -248,7 +256,8 @@ Codes follow nop's `nop.err.[module].[subdomain].[error]` convention with dot se
 
 | Code | Condition |
 | --- | --- |
-| `nop.err.kq.search.invalid-parameter` | bad `q` / `limit` / filter / override key / unknown `library` id (carries `errors.param=library`) |
+| `nop.err.kq.search.invalid-parameter` | bad `q` / `limit` / filter / override key / unknown `library` id (carries `errors.param=library`); chain query with both or neither of `requirementId`/`requirementKey` (carries `errors.field: "requirementId/requirementKey"`, and `errors.field: "requirementKey"` for a syntactically invalid key) |
+| `nop.err.kq.traceability.ambiguous-key` | a `requirementKey` resolves to a `supersedes` cycle or multiple accepted vertices; carries `errors.candidates[]` + `errors.reason` (HTTP 409 on `/v1/traceability/requirement`) |
 | `nop.err.kq.search.invalid-selection` | unknown field in `@selection` |
 | `nop.err.kq.index.not-ready` | index missing or inconsistent with the corpus |
 | `nop.err.kq.auth.required` / `nop.err.kq.auth.permission-denied` | `/v1` and legacy faces only: bearer token missing / scope check failed (the canonical `/r/` face uses the `nop.err.auth.*` codes below) |

@@ -373,9 +373,13 @@ cases:
     expectStatus: 0
     expectCode: null
     expectHttpStatus: 200
-    expectKeys: [requirements, total, kinds]
+    expectKeys: [requirements, total, kinds, conflicts, unresolvedKeys]
     expectShape:
       - path: data.requirements
+        keys: []
+      - path: data.conflicts
+        keys: []
+      - path: data.unresolvedKeys
         keys: []
 
   - name: symbolTrace.empty-store-honest-envelope

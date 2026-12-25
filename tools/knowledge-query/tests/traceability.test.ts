@@ -19,6 +19,8 @@ import {
 import { ABSENT_RESOLVER_REASON, type NopCodeResolver } from '../src/code-anchor.ts';
 import {
   TRACEABILITY_GAP_KINDS,
+  resolveRequirementVersion,
+  requirementVersionState,
   traceabilityChain,
   writeEvidenceBackedLink,
 } from '../src/traceability.ts';
@@ -321,4 +323,107 @@ void test('chain query over mixed WI2-shaped fixtures: verified, unverified, mis
   assert.deepEqual(c.coverage, { implemented: false, verified: false });
   assert.deepEqual(c.gaps.map((g) => g.kind).sort(), ['unimplemented', 'untested']);
   assert.equal(c.chain.length, 0);
+});
+
+// ---- T1 version resolution (requirements-traceability design §2.2(4)/(5)) ----
+
+function seedReq(
+  store: KnowledgeObjectStore,
+  input: {
+    title: string;
+    logicalKey?: string;
+    status?: KnowledgeObject['status'];
+    links?: { type: any; to: string }[];
+  },
+): KnowledgeObject {
+  return store
+    .put({
+      type: 'requirement',
+      title: input.title,
+      status: input.status ?? 'accepted',
+      provenance: {
+        sourcePath: `fixture://t1/${input.title}`,
+        contentHash: `hash-${input.title}`,
+        capturedAt: '2026-12-25T00:00:00.000Z',
+        producer: 't1-test-fixture',
+      },
+      body: `body of ${input.title}`,
+      ...(input.logicalKey ? { logicalKey: input.logicalKey } : {}),
+      links: input.links,
+    })
+    .object;
+}
+
+void test('resolveRequirementVersion picks the unique supersedes vertex', (t) => {
+  const store = fixtureStore(t);
+  const old = seedReq(store, { title: 'v1', logicalKey: 'acme:one' });
+  const newer = seedReq(store, {
+    title: 'v2',
+    logicalKey: 'acme:one',
+    links: [{ type: 'supersedes', to: old.id }],
+  });
+  const res = resolveRequirementVersion(store, 'acme:one');
+  assert.deepEqual(res, { state: 'resolved', requirementId: newer.id });
+  // vertex versionState is current; the superseded accepted member is historical
+  assert.equal(requirementVersionState(newer, store), 'current');
+  assert.equal(requirementVersionState(old, store), 'historical');
+});
+
+void test('resolveRequirementVersion reports both conflict reasons over all candidates', (t) => {
+  const store = fixtureStore(t);
+  const a = seedReq(store, { title: 'a', logicalKey: 'acme:multi' });
+  const b = seedReq(store, { title: 'b', logicalKey: 'acme:multi' });
+  const multi = resolveRequirementVersion(store, 'acme:multi');
+  assert.equal(multi.state, 'logical-key-conflict');
+  assert.equal(multi.reason, 'multiple-accepted-vertices');
+  assert.deepEqual(multi.candidates, [a.id, b.id].sort());
+  // cycle: x supersedes y supersedes x
+  const x = seedReq(store, { title: 'x', logicalKey: 'acme:cycle' });
+  const y = seedReq(store, {
+    title: 'y',
+    logicalKey: 'acme:cycle',
+    links: [{ type: 'supersedes', to: x.id }],
+  });
+  store.addLink(x.id, { type: 'supersedes', to: y.id });
+  const cyc = resolveRequirementVersion(store, 'acme:cycle');
+  assert.equal(cyc.state, 'logical-key-conflict');
+  assert.equal(cyc.reason, 'supersedes-cycle');
+  assert.deepEqual(cyc.candidates!.sort(), [x.id, y.id].sort());
+  // conflict candidates carry versionState=conflict, never a tiebreak
+  assert.equal(requirementVersionState(x, store), 'conflict');
+  assert.equal(requirementVersionState(y, store), 'conflict');
+});
+
+void test('resolveRequirementVersion empty-set states and vfs: rejection-by-no-candidate', (t) => {
+  const store = fixtureStore(t);
+  // draft-only key → no-accepted-version
+  const draft = seedReq(store, { title: 'draft-only', logicalKey: 'acme:draft', status: 'draft' });
+  assert.deepEqual(resolveRequirementVersion(store, 'acme:draft'), { state: 'no-accepted-version' });
+  assert.equal(requirementVersionState(draft, store), 'unaccepted');
+  // unknown key → not-found; a vfs: path#section string is just a key with no candidates
+  assert.deepEqual(resolveRequirementVersion(store, 'acme:never'), { state: 'not-found' });
+  assert.deepEqual(resolveRequirementVersion(store, 'vfs:/docs/r.md#sec'), { state: 'not-found' });
+  // no key at all → unversioned
+  const bare = seedReq(store, { title: 'bare', status: 'draft' });
+  assert.equal(requirementVersionState(bare, store), 'unversioned');
+});
+
+void test('traceabilityChain echoes requirementKey and versionState (T1 response fields)', async (t) => {
+  const store = fixtureStore(t);
+  const old = seedReq(store, { title: 'c1', logicalKey: 'acme:echo' });
+  const newer = seedReq(store, {
+    title: 'c2',
+    logicalKey: 'acme:echo',
+    links: [{ type: 'supersedes', to: old.id }],
+  });
+  const head = await traceabilityChain(store, newer.id);
+  assert.equal(head.requirementKey, 'acme:echo');
+  assert.equal(head.versionState, 'current');
+  const prior = await traceabilityChain(store, old.id);
+  assert.equal(prior.requirementKey, 'acme:echo');
+  assert.equal(prior.versionState, 'historical');
+  const bare = seedReq(store, { title: 'bare2', status: 'draft' });
+  const noKey = await traceabilityChain(store, bare.id);
+  assert.equal(noKey.requirementKey, undefined);
+  assert.equal(noKey.versionState, 'unversioned');
 });
