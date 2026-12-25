@@ -67,5 +67,6 @@ WI1 与 WI3 无相互依赖，可并行；M2 依赖 M1 相应项；M3 依赖 M2 
 - **owner 文档同变更**：每个 WI 验收含对应 owner 文档更新与 `npm run check:docs` 通过；跨仓改动（nop-app-erp）在该仓按其纪律提交。
 - **单一 schema 来源**：新增查询响应与 MCP schema 从 OpenAPI 派生；错误码随实现登记 `docs/architecture/api-response-conventions.md`。
 - **回归防护**：每个 WI 的 plan 必须覆盖既有基线回归（markdown+sidecar 路径、幂等摄入、T1–T8 查询面）。
+- **工件放置边界**：需求登记表 SSOT 留在 nop-app-erp（来源权威，KMS 不存副本当源）；摄入派生物（`ko_` 对象、`test-result-v1`）进 KMS 知识对象库与 `analyzed/erp-*/` 语料工作区（index 可丢弃、可重建）；实测证据（真实测试日志、store 查询输出、新旧口径核对差异表）进 KMS `docs/plans/erp-practice-absorption/` 各 plan 的 Proof 区；持久口径结论进 owner 文档（current-tense），调查性分析（全量裁定表）进 KMS `docs/analysis/`；ERP 旧 `docs/testing/feature-coverage.json` 在 WI6 核对完成后由新对账结论替代（ERP 侧更新，不保留双报告面）。
 
 ## Deep Audit Record
