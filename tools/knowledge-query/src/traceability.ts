@@ -56,6 +56,7 @@ import {
   type ResourcePathResolver,
 } from './code-anchor.ts';
 import type { BlobPutResult } from './blobs.ts';
+import { deriveConfirmation, reviewStateFor, type ConfirmationSummary, type ReviewState } from './confirmations.ts';
 
 // ---- closed gap taxonomy -------------------------------------------------------
 
@@ -138,6 +139,12 @@ export interface TraceabilityChainResult {
    *  denominator. Absent when the requirement declares no sidecar — absence stays
    *  absence, no denominator is ever faked. */
   acceptanceRefs?: AcceptanceRef[];
+  /** T3 (requirements-traceability design §5.3(5)): human-confirmation summary derived
+   *  at query time from the stored `confirmation-v1` objects — never a second status
+   *  surface. `coverage.verified` is NEVER interpreted as confirmation. */
+  confirmation: ConfirmationSummary;
+  /** T3: `current | pending-review | unconfirmed | conflict`, derived per §5.3(4). */
+  reviewState: ReviewState;
 }
 
 /** One deduped test fact in `verification.tests[]` (T2 §5.2(2)): v1 objects carry their
@@ -591,6 +598,7 @@ export async function traceabilityChain(
   const outcomes = { passed: 0, failed: 0, skipped: 0, unknown: 0 };
   for (const t of tests) outcomes[t.outcome] += 1;
 
+  const confirmation = deriveConfirmation(store, requirementId);
   return {
     requirementId,
     ...(requirement.logicalKey ? { requirementKey: requirement.logicalKey } : {}),
@@ -600,6 +608,8 @@ export async function traceabilityChain(
     coverage: { implemented, verified },
     fingerprintState: anchorResult.fingerprintState,
     verification: { tests, outcomes },
+    confirmation,
+    reviewState: reviewStateFor(store, requirement, confirmation),
     ...(requirement.acceptanceRefs !== undefined
       ? { acceptanceRefs: requirement.acceptanceRefs }
       : {}),

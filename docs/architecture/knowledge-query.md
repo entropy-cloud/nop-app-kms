@@ -269,7 +269,7 @@ forward-only compatibility adapters (the wire contract lives in
   key resolved through the shared version resolver) — both present or both absent is
   `nop.err.kq.search.invalid-parameter` with `errors.field: "requirementId/requirementKey"`.
   Success returns the honest envelope `{requirementId, requirementKey?, versionState, chain,
-  gaps, coverage, fingerprintState, verification}`; a resolved key echoes `requirementKey` and returns the
+  gaps, coverage, fingerprintState, verification, confirmation, reviewState}`; a resolved key echoes `requirementKey` and returns the
   selected accepted version's `requirementId`. No candidate is `nop.err.kq.doc.not-found`
   (a non-accepted record adds `errors.state: "no-accepted-version"` — drafts are never
   guessed into answers); an ambiguous key is the registered
@@ -283,8 +283,11 @@ forward-only compatibility adapters (the wire contract lives in
   one-row-per-object shape; accepted historical (non-current) versions stay out of the
   rowset. Each row is exactly
   `{requirementId, requirementKey?, versionState, coverage, gaps, fingerprintState,
-  reviewState, confirmationState}` — `reviewState`/`confirmationState` carry the honest
-  default `"unconfirmed"` until T3 owns them. Conflict groups land in the top-level
+  reviewState, confirmationState}` — `reviewState`/`confirmationState` are the T3
+  derivation (see "Human confirmations (T3)" below): `confirmationState` equals the row
+  requirement's `confirmation.state` (`confirmed | partial | unconfirmed | conflict`,
+  conflict first) and `reviewState ∈ current | pending-review | unconfirmed | conflict`.
+  Conflict groups land in the top-level
   `conflicts: [{logicalKey, candidateIds, reason}]` (UTF-8 sorted by `logicalKey`) and
   keys with stored but non-accepted versions in
   `unresolvedKeys: [{logicalKey, state: "no-accepted-version", objectIds}]`; `total` is
@@ -357,6 +360,61 @@ traceability tools are read-only: the `search`-scope requirement remains an HTTP
 property and no MCP-side auth argument exists. Any future network-facing MCP transport
 inherits this decision and must re-open it before exposing these tools beyond local stdio.
 
+## Human confirmations (T3)
+
+A human confirmation of a requirement / acceptance criterion is a `decision`-typed
+knowledge object in the dedicated `confirmation-v1` format (contract:
+`docs/design/requirements-traceability-design.md` §5.3; module
+`tools/knowledge-query/src/confirmations.ts`, provenance namespace
+`confirmation:<authority>` with `unversioned` for key-less targets). The field set is
+closed: `{logicalKey, targetObjectId, targetContentHash, acRefs, verdict
+(confirm|reject|revoke), actor ("human:<id>"), rationale, observedAt, evidence[],
+attestation}`. `title = "confirmation :: <targetObjectId> :: <normalizedAcRefs.join(",")">`,
+`status=accepted`, `capturedAt=observedAt` (taken from the review record, never the run
+clock), `contentHash = sha256(canonicalJson(<contract field set>))`, and one
+`derived-from → targetObjectId` link are deterministic. `acRefs` normalizes to `["*"]`
+when omitted or `["*"]`, rejects `[]` and `*` mixed with concrete refs, dedupes and
+UTF-8 sorts the rest, and (except `*`) must be a subset of the target's declared
+`acceptanceRefs` — an undeclared ref rejects with `unknown-acceptance-ref`. A keyed
+target requires an equal `logicalKey`; a key-less target requires it omitted/null (the
+body uniformly writes null). The `attestation` syntax is
+`<pipeline>:<runId>:<sha256>` and its `<sha256>` must equal the hash of approval-product
+bytes present in the blob store. Covering a `manual` acceptanceRef (including via
+`["*"]`) requires at least one `evidence` entry. Identical content dedupes; a different
+`rationale`/`observedAt` mints a NEW object (history is never overwritten); re-confirming
+appends a new record with a `supersedes` link to the retired record.
+
+The ONLY write entry is the restricted CLI
+`node tools/knowledge-query/src/ingest-confirmations.ts --input <records.json> --producer <id> [--allow <p1,p2,...>]`
+(write-only: no query, no derivation output; a standalone entrypoint reusing
+`tools/knowledge-query/src/cli.ts` parseArgs/isEntrypoint/runMain utilities). The producer must be in the operator-config
+`--allow` trusted allowlist — an empty or absent allowlist rejects every record (honest
+default). Each record is validated independently; a violation rejects that record with a
+closed-set `reason` (registered in `docs/architecture/api-response-conventions.md`) and
+never blocks the others. The canonical/MCP/`/v1` query surfaces provide NO confirmation
+write operation, and AI agents must not write human confirmations or invoke the
+restricted channel (requirements-traceability design §7 权限矩阵).
+
+Every confirmation state is derived at query time from the stored objects — there is no
+second status surface, no `verified.lock`, no frozen-baseline file:
+`traceability.confirmation` carries `{targetRequirementId, requirementKey?, state
+(confirmed|partial|unconfirmed|conflict, conflict first), confirmedRefs, unconfirmedRefs,
+conflicts[] (same-scope same-observedAt different-verdict ties, never auto-resolved),
+latest[] (accepted non-superseded records, (observedAt, objectId) ascending)}`, and
+`reviewState ∈ current | pending-review | unconfirmed | conflict` follows §5.3(4)
+(`pending-review` requires the queried object to be the current accepted vertex with a
+supersedes-reachable earlier version that once held a valid confirmation for a currently
+missing scope). The scope denominator is the target's declared `acceptanceRefs`, else the
+requirement-level `*`. `coverage.verified` is NEVER interpreted as confirmation — the two
+summaries live on separate response fields.
+
+Trust boundary (declared verbatim in the CLI `--help` text): KMS does NOT authenticate
+human identity. `actor`/`attestation` authenticity is guaranteed upstream by the source
+review process / CI credentials; an agent holding a local shell that forges a trusted
+producer credential can still write — a documented residual risk and process violation,
+made visible through provenance/attestation trails and query output, never claimed
+cryptographically unbreakable.
+
 ## Governance Reports (WI9)
 
 A coverage/gap report is itself a first-class knowledge object of `type=governance-state`,
@@ -368,8 +426,9 @@ summary, evidence}` over the T1 keyed rowset (the same aggregation as
 vertex; conflict groups and no-accepted-version keys land in the dedicated channels and
 are never tiebroken into coverage). Each `requirements` row is exactly
 `{requirementId, requirementKey?, versionState, coverage, gapCount, fingerprintState,
-reviewState, confirmationState}`; coverage and the summary count rows only, so conflict
-groups are not counted by any tiebreak. The
+reviewState, confirmationState}` — the `reviewState`/`confirmationState` pair carries the
+same T3 derivation as the gaps rowset; coverage and the summary count rows only, so
+conflict groups are not counted by any tiebreak. The
 `gaps` array is ALWAYS present — an empty array is the honest answer for a fully-covered
 store, never an omitted field — and every open item (unimplemented / untested /
 unresolved-link / degraded-anchor) is listed with its owning `requirementId`. An empty

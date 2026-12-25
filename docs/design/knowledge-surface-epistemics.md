@@ -313,6 +313,11 @@ epistemic := 不赋值                      // legacy 不是 v1，不断言类�
 - **查询面**：摄取后的对象类型是 `derived-knowledge`，经 `derived_knowledge` MCP 工具或 `GET /v1/knowledge/derived` 读取（投影在 `tools/knowledge-query/src/derived-knowledge.ts`）。对象不自动进入 FTS chunk 索引：摄取只写知识对象库，检索面需另行索引。
 - **重跑与摄取**：`node tools/customization-registry.mjs --input <erp-root> --output analyzed/erp-customization-registry --verify` 生成 `registry.json` 与 `registry-report.json`（确定性字节，重复运行逐字节相同）；`node tools/knowledge-query/src/ingest-knowledge-report.ts --report analyzed/erp-customization-registry/registry-report.json` 写入知识对象库，重跑同一报告 `minted=0`（内容哈希去重）。
 
+## 4.6 人类确认的认识论地位（T3）
+
+- 人类确认（`confirmation-v1`，契约：requirements-traceability-design §5.3）是 `judged` 类事实的受审形态：`verdict` 由人类在来源评审流程给出，`observedAt` 来自评审记录而非运行时钟，`attestation` 携带来源审批产物（`<pipeline>:<runId>:<sha256>`，其字节必须已入 blob 存储），`evidence[]` 对 manual 验收项必填。KMS 不认证人类身份：`actor`/`attestation` 的真实性由来源评审流程/CI 凭证保证；拥有本机 shell 的代理伪造受信任生产者凭证仍可写入，这是明确记录的残余风险与流程违规，KMS 只通过 provenance/attestation 留痕与查询暴露，不声称密码学防绕过。唯一写入口是受限 CLI `tools/knowledge-query/src/ingest-confirmations.ts`（`producer` 受操作者 allowlist 约束，缺省空 = 全部拒绝）；AI 不得写入人类确认，canonical/MCP 查询面不提供任何确认写操作。
+- 确认状态全部由查询推导（`traceability.confirmation` + `reviewState`；gaps 行与治理报告行携带 `reviewState`/`confirmationState`），无第二状态面、无 `verified.lock`；同 scope 同 `observedAt` 不同 verdict 的未取代记录显式呈现为 `conflict`，冲突优先于其他状态，永不自动消解。`coverage.verified`（T2 测试事实）永不被解释为人类确认——机器验证与人类确认是两个互不派生的独立字段。
+
 ## 5. 消费规则
 
 类别只由 owner doc 登记，任何消费方不得改写。以下义务是规范性的（MUST / MUST NOT）：

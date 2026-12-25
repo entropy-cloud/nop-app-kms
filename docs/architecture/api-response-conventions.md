@@ -63,8 +63,8 @@ Alien to ad-hoc wrappers; match the nop-entropy `io.nop.api.core.beans.ApiRespon
 | `KnowledgeWikiApi__pages` | — (new, delivered) | library-scoped published wiki pages only: `library`, optional `target`; `{library,pages[],total}` |
 | `KnowledgeWikiApi__page` | — (new, delivered) | one published wiki page by `key` or `target`+`page`; explicit `not-found` / `unpublished` reasons |
 | `KnowledgeWikiApi__wikiStatus` | — (new, delivered) | published wiki status: `pageCount`, `trustDistribution`, `compileKey`, `sourceKernel`, per-target detail |
-| `KnowledgeQueryApi__traceability` | `GET /v1/traceability/requirement` (`?requirementId=` or `?requirementKey=`, exactly one; frozen by-id `GET /v1/traceability/requirement/{id}` kept) | chain query for one requirement — by version id or by T1 logical key resolved to its accepted version: legs + typed gaps + real-leg coverage + `requirementKey?`/`versionState` + T2 `verification` (`tests[]` deduped by objectId with the v1/legacy `rawEvidence` rules, `outcomes` histogram; field registration only — no new error codes; `coverage.verified` semantics unchanged, `verified=true` never means tests passed) + optional T6 `acceptanceRefs` (the declared acceptance denominator echoed verbatim from the requirement object's metadata, UTF-8 sorted; field registration only — no new error codes; absent when the requirement declares no sidecar, never faked with an empty array) |
-| `KnowledgeQueryApi__traceabilityGaps` | `GET /v1/traceability/gaps?kind=...` | WI8 per-requirement gap report; optional `kind` filter over the closed gap union |
+| `KnowledgeQueryApi__traceability` | `GET /v1/traceability/requirement` (`?requirementId=` or `?requirementKey=`, exactly one; frozen by-id `GET /v1/traceability/requirement/{id}` kept) | chain query for one requirement — by version id or by T1 logical key resolved to its accepted version: legs + typed gaps + real-leg coverage + `requirementKey?`/`versionState` + T2 `verification` (`tests[]` deduped by objectId with the v1/legacy `rawEvidence` rules, `outcomes` histogram; field registration only — no new error codes; `coverage.verified` semantics unchanged, `verified=true` never means tests passed) + optional T6 `acceptanceRefs` (the declared acceptance denominator echoed verbatim from the requirement object's metadata, UTF-8 sorted; field registration only — no new error codes; absent when the requirement declares no sidecar, never faked with an empty array) + T3 `confirmation` (`{targetRequirementId, requirementKey?, state ∈ confirmed|partial|unconfirmed|conflict, confirmedRefs, unconfirmedRefs, conflicts[], latest[]}` derived at query time from stored `confirmation-v1` objects; field registration only — no new error codes) + T3 `reviewState ∈ current|pending-review|unconfirmed|conflict` |
+| `KnowledgeQueryApi__traceabilityGaps` | `GET /v1/traceability/gaps?kind=...` | WI8 per-requirement gap report; optional `kind` filter over the closed gap union; rows carry the T3-derived `reviewState`/`confirmationState` pair (field registration only — no new error codes) |
 | `KnowledgeQueryApi__symbolTrace` | `GET /v1/traceability/symbol/{ref}` | T8 reverse trace: objects anchoring or linking to a `nop-code:`/`vfs:` ref or ko id; stored-anchor legs carry `anchorKind`/`anchorStatus`/`reason` and the `<anchorKind>-anchor` leg name, resolved per scheme through the injected resolver seams; top-level `gaps[]` is always present (unresolved → `unresolved-link`, degraded → `degraded-anchor`) |
 | `KnowledgeQueryApi__modelChecks` | `GET /v1/model/checks?tool=&status=&model=` | M-K6 check-result retrieval over the knowledge-object store: optional flat `tool` / `status` / `model` filters; returns `{filters, checks[], counts, total}` |
 | `KnowledgeQueryApi__derivedKnowledge` | `GET /v1/knowledge/derived?epistemic=&channel=&kind=&subject=&scope=` | M3-WI9 derived-knowledge retrieval over the knowledge-object store: optional flat filters; judgment entries read-only with `actor` / `rationale` |
@@ -301,6 +301,22 @@ introduced.
 The TypeScript server defines the same strings in `tools/knowledge-query/web/src/api.js` (`KQ_ERRORS`) and throws `KqsError` carrying `status`, `code`, `msg`. A future Java server must define them as `ErrorCode` constants (e.g. `KqSearchErrors.ERR_INVALID_SELECTION`) and throw `NopException` with `.param(...)`; no Java source exists in this repository.
 
 `KnowledgeQueryApi__evaluate` exposes the dependency-free metric registry from `tools/knowledge-query/src/metrics.ts`: `hit_rate`, `mrr`, `precision`, `recall`, `ap`, `ndcg`, plus KMS's `answer_anchor_coverage` (defining sentences present in returned contexts). It is the in-service equivalent of llamaIndex's `RetrieverEvaluator` + `metrics.py`, and keeps KMS's answer-grade metric as a first-class citizen.
+
+### T3 ingest-confirmations CLI rejection reasons
+
+The restricted `confirmation-v1` ingestion CLI `tools/knowledge-query/src/ingest-confirmations.ts`
+(the only confirmation write channel; the query faces expose no confirmation write operation)
+reports per-record rejections with a closed-set machine `reason` (from
+`CONFIRMATION_REJECT_REASONS` in `tools/knowledge-query/src/confirmations.ts`):
+`unknown-field`, `producer-not-allowed`, `target-not-found`, `invalid-target-object-id`,
+`target-content-hash-mismatch`, `logical-key-mismatch`, `logical-key-not-allowed`,
+`empty-ac-refs`, `ac-ref-star-mixed`, `invalid-ac-ref`, `unknown-acceptance-ref`,
+`invalid-verdict`, `actor-not-human`, `invalid-rationale`, `invalid-observed-at`,
+`invalid-evidence`, `evidence-required`, `attestation-syntax`, `attestation-blob-missing`,
+`invalid-supersedes`, `invalid-record`. These are CLI stdout envelope values, not
+`nop.err.*` codes: the CLI mints nothing for a rejected record, exits 0 only when every
+record is accepted, and an empty producer allowlist (the honest default) rejects every
+record with `producer-not-allowed`.
 
 ## 7. AJAX adapter (single wrapper, no per-component edits)
 

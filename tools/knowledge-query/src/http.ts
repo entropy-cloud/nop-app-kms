@@ -3999,10 +3999,11 @@ export interface TraceabilityRequirementRow {
   coverage: { implemented: boolean; verified: boolean };
   gaps: TraceabilityGapType[];
   fingerprintState: string;
-  /** T3 takes confirmation over; the honest default until then (design §2.2(6)) */
-  reviewState: 'unconfirmed';
-  /** T3 takes confirmation over; the honest default until then (design §2.2(6)) */
-  confirmationState: 'unconfirmed';
+  /** T3 (requirements-traceability design §5.3(5)): derived by this WI — see
+   *  traceability.confirmation.state for the full derivation inputs */
+  reviewState: string;
+  /** equals `confirmation.state` of the row's requirement (T3 §5.3(5)) */
+  confirmationState: string;
 }
 
 export interface TraceabilityKeyConflict {
@@ -4061,8 +4062,8 @@ export async function traceabilityGapsData(
         coverage: chain.coverage,
         gaps,
         fingerprintState: chain.fingerprintState,
-        reviewState: 'unconfirmed',
-        confirmationState: 'unconfirmed',
+        reviewState: chain.reviewState,
+        confirmationState: chain.confirmation.state,
       };
     };
     for (const [logicalKey, group] of [...keyed.entries()].sort((a, b) => (a[0] < b[0] ? -1 : 1))) {

@@ -213,6 +213,8 @@ const traceabilityResponse = {
     'coverage',
     'fingerprintState',
     'verification',
+    'confirmation',
+    'reviewState',
   ],
   properties: {
     requirementId: { type: 'string' },
@@ -252,6 +254,69 @@ const traceabilityResponse = {
       description:
         'T2 normalized test facts (requirements-traceability §5.2): read THIS for outcomes — coverage.verified never means tests passed',
     },
+    confirmation: {
+      type: 'object',
+      description:
+        'T3 human-confirmation summary (requirements-traceability §5.3(5)), derived at query time from stored confirmation-v1 objects — no second status surface; coverage.verified is never interpreted as confirmation',
+      required: ['targetRequirementId', 'state', 'confirmedRefs', 'unconfirmedRefs', 'conflicts', 'latest'],
+      properties: {
+        targetRequirementId: { type: 'string' },
+        requirementKey: { type: 'string', description: 'the resolved logical key (T1)' },
+        state: {
+          type: 'string',
+          enum: ['confirmed', 'partial', 'unconfirmed', 'conflict'],
+          description: 'conflict takes priority over the other states',
+        },
+        confirmedRefs: { type: 'array', items: { type: 'string' } },
+        unconfirmedRefs: { type: 'array', items: { type: 'string' } },
+        conflicts: {
+          type: 'array',
+          description: 'same-scope same-observedAt different-verdict ties (never auto-resolved)',
+          items: {
+            type: 'object',
+            required: ['scope', 'confirmations'],
+            properties: {
+              scope: { type: 'string' },
+              confirmations: {
+                type: 'array',
+                items: {
+                  type: 'object',
+                  required: ['objectId', 'verdict', 'observedAt'],
+                  properties: {
+                    objectId: { type: 'string' },
+                    verdict: { type: 'string', enum: ['confirm', 'reject', 'revoke'] },
+                    observedAt: { type: 'string' },
+                  },
+                },
+              },
+            },
+          },
+        },
+        latest: {
+          type: 'array',
+          description: 'accepted, non-superseded records of this target version, (observedAt, objectId) ascending',
+          items: {
+            type: 'object',
+            required: ['objectId', 'actor', 'verdict', 'acRefs', 'observedAt', 'rationale', 'evidence'],
+            properties: {
+              objectId: { type: 'string' },
+              actor: { type: 'string' },
+              verdict: { type: 'string', enum: ['confirm', 'reject', 'revoke'] },
+              acRefs: { type: 'array', items: { type: 'string' } },
+              observedAt: { type: 'string' },
+              rationale: { type: 'string' },
+              evidence: { type: 'array', items: { type: 'string' } },
+            },
+          },
+        },
+      },
+    },
+    reviewState: {
+      type: 'string',
+      enum: ['current', 'pending-review', 'unconfirmed', 'conflict'],
+      description:
+        'T3 (requirements-traceability §5.3(4)): current = unique accepted vertex + confirmed; pending-review = current vertex missing scopes a supersedes-reachable earlier version once had confirmed',
+    },
   },
 };
 
@@ -286,8 +351,16 @@ const traceabilityGapsResponse = {
           },
           gaps: { type: 'array', items: gapSchema },
           fingerprintState: { type: 'string' },
-          reviewState: { type: 'string', description: 'T3 takes this over; honest default' },
-          confirmationState: { type: 'string', description: 'T3 takes this over; honest default' },
+          reviewState: {
+            type: 'string',
+            enum: ['current', 'pending-review', 'unconfirmed', 'conflict'],
+            description: 'T3 derived per requirements-traceability §5.3(4)',
+          },
+          confirmationState: {
+            type: 'string',
+            enum: ['confirmed', 'partial', 'unconfirmed', 'conflict'],
+            description: 'equals the row requirement confirmation.state (T3 §5.3(5))',
+          },
         },
       },
     },

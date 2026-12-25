@@ -170,10 +170,12 @@ void test('traceability returns the WI7 honest envelope through the canonical op
   const d = res.body.data;
   assert.deepEqual(Object.keys(d).sort(), [
     'chain',
+    'confirmation',
     'coverage',
     'fingerprintState',
     'gaps',
     'requirementId',
+    'reviewState',
     'verification',
     'versionState',
   ]);
@@ -285,10 +287,12 @@ void test('acceptanceRefs echo: declared denominator surfaces, absence stays abs
   assert.deepEqual(Object.keys(d).sort(), [
     'acceptanceRefs',
     'chain',
+    'confirmation',
     'coverage',
     'fingerprintState',
     'gaps',
     'requirementId',
+    'reviewState',
     'verification',
     'versionState',
   ]);

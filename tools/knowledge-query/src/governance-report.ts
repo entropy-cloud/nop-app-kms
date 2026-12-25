@@ -103,10 +103,11 @@ export interface GovernanceReportRequirementRow {
   coverage: { implemented: boolean; verified: boolean };
   gapCount: number;
   fingerprintState: GraphFingerprintState;
-  /** T3 takes confirmation over; the honest default until then (design §2.2(6)) */
-  reviewState: 'unconfirmed';
-  /** T3 takes confirmation over; the honest default until then (design §2.2(6)) */
-  confirmationState: 'unconfirmed';
+  /** T3 (requirements-traceability design §5.3(5)): derived by this WI from the stored
+   *  confirmation-v1 objects */
+  reviewState: string;
+  /** equals `confirmation.state` of the row's requirement (T3 §5.3(5)) */
+  confirmationState: string;
 }
 
 export interface GovernanceReportKeyConflict {
@@ -196,8 +197,8 @@ export async function buildTraceabilityReport(
       coverage: chain.coverage,
       gapCount: chain.gaps.length,
       fingerprintState: chain.fingerprintState,
-      reviewState: 'unconfirmed',
-      confirmationState: 'unconfirmed',
+      reviewState: chain.reviewState,
+      confirmationState: chain.confirmation.state,
     });
     for (const gap of chain.gaps) gaps.push({ ...gap, requirementId: obj.id });
     if (chain.coverage.implemented) implemented += 1;
