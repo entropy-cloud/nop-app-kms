@@ -8,7 +8,7 @@ verify: [test, doc-hygiene]
 # 2026-12-22-0625-wi7-deployment-runbook-plan M2-WI7 Deployment and operations runbook
 
 > Source: roadmap `docs/roadmaps/pdf-pipeline-service-roadmap.md` M2-WI7
-> Related: `docs/architecture/pdf-pipeline-service.md` (§Operations, §Configuration), `docs/context/public-tool-locations.md` (MinerU / model service locations), `docs/references/local-model-deployment.md`
+> Related: `docs/architecture/pdf-pipeline-service.md` (§Operations, §Configuration), `docs/context/public-tool-locations.md` (MinerU / model service locations), `docs/manuals/local-model-deployment.md`
 
 ## Current Baseline
 
@@ -36,7 +36,7 @@ verify: [test, doc-hygiene]
 ## Task Route
 
 - Type: `implementation-only change`
-- Owner Docs: `docs/architecture/pdf-pipeline-service.md`, new `docs/references/pdf-pipeline-operations.md`
+- Owner Docs: `docs/architecture/pdf-pipeline-service.md`, new `docs/manuals/pdf-pipeline-operations.md`
 - Skill Selection Basis: none apply. Shell/plist/unit files and a Node renderer; no Office document, desktop UI or DSH plugin.
 
 ## Infrastructure And Config Prereqs
@@ -81,11 +81,11 @@ Exit Criteria:
 
 ## Phase 3 — Operations runbook
 
-Targets: `docs/references/pdf-pipeline-operations.md`
+Targets: `docs/manuals/pdf-pipeline-operations.md`
 
 - [x] Write the current-tense runbook with copyable commands:
   - Overview and the two-service picture (pipeline service + query service).
-  - Prerequisites: Node >= 25, the ingest CLI and MinerU venv, model endpoints, a writable data root and `analyzed/` root; links to `docs/context/public-tool-locations.md` and `docs/references/local-model-deployment.md`.
+  - Prerequisites: Node >= 25, the ingest CLI and MinerU venv, model endpoints, a writable data root and `analyzed/` root; links to `docs/context/public-tool-locations.md` and `docs/manuals/local-model-deployment.md`.
   - Install: render units, create the env file (`chmod 600`), generate a token, choose loopback vs LAN bind, create the data root, dry-run `check-config`.
   - Start/stop/status: launchd (`launchctl bootstrap gui/$UID …`, `bootout`, `print`) and systemd (`systemctl enable --now`, `status`, `stop`), plus the foreground form.
   - Verify: `/health`, `/v1/capabilities`, `client.mjs doctor`, and one small `--until S0` upload/download.
@@ -107,10 +107,10 @@ Exit Criteria:
 
 Targets: `docs/index.md`, `docs/age-guides/README.md`, `AGENTS.md`, `docs/context/codebase-map.md`, `docs/logs/2026/12-22.md`, `tools/pdf-pipeline/README.md`, `docs/architecture/pdf-pipeline-service.md`
 
-- [x] Add `docs/references/pdf-pipeline-operations.md` to the `docs/index.md` routing table.
+- [x] Add `docs/manuals/pdf-pipeline-operations.md` to the `docs/index.md` routing table.
 - [x] Update the owner doc's environment table with `PDF_PIPELINE_AUTH_REQUIRED` and `PDF_PIPELINE_CONFIG`, and point §Operations at the runbook and rendered deploy assets.
 - [x] Add the guide row to `docs/age-guides/README.md` ("Adding A Guide" requires it in the same change).
-- [x] Add an `AGENTS.md` Task Routing row: deploying or operating the PDF pipeline service → `docs/references/pdf-pipeline-operations.md` (deployment is a real task class; if the maintainer prefers no row, record the reason instead).
+- [x] Add an `AGENTS.md` Task Routing row: deploying or operating the PDF pipeline service → `docs/manuals/pdf-pipeline-operations.md` (deployment is a real task class; if the maintainer prefers no row, record the reason instead).
 - [x] Add a deploy-assets row to `docs/context/codebase-map.md` Common Change Routes.
 - [x] Link the runbook from `tools/pdf-pipeline/README.md`.
 - [x] Append a WI7 entry to the top of `docs/logs/2026/12-22.md` with decisions and evidence.
@@ -153,7 +153,7 @@ Exit Criteria:
 
 ## Verification
 
-- payload b18d2e99de2017f15b9779a0e144ed7ff07ddb02bf7f319a29a2ac821f27c9a8 base=0d0b906cb9e872edc6fb7450e06703da2e8a1731 paths=["AGENTS.md","docs/architecture/pdf-pipeline-service.md","docs/context/codebase-map.md","docs/age-guides/README.md","docs/references/pdf-pipeline-operations.md","docs/index.md","docs/logs/2026/12-22.md","docs/plans/pdf-pipeline-service/2026-12-22-0625-wi7-deployment-runbook-plan.md","docs/roadmaps/pdf-pipeline-service-roadmap.md","tools/pdf-pipeline/README.md","tools/pdf-pipeline/deploy/env.example","tools/pdf-pipeline/deploy/launchd.plist.tpl","tools/pdf-pipeline/deploy/render.mjs","tools/pdf-pipeline/deploy/run-pdf-pipeline.sh","tools/pdf-pipeline/deploy/systemd.service.tpl","tools/pdf-pipeline/src/config.mjs","tools/pdf-pipeline/tests/config.test.mjs","tools/pdf-pipeline/tests/deploy.test.mjs"]
+- payload b18d2e99de2017f15b9779a0e144ed7ff07ddb02bf7f319a29a2ac821f27c9a8 base=0d0b906cb9e872edc6fb7450e06703da2e8a1731 paths=["AGENTS.md","docs/architecture/pdf-pipeline-service.md","docs/context/codebase-map.md","docs/age-guides/README.md","docs/manuals/pdf-pipeline-operations.md","docs/index.md","docs/logs/2026/12-22.md","docs/plans/pdf-pipeline-service/2026-12-22-0625-wi7-deployment-runbook-plan.md","docs/roadmaps/pdf-pipeline-service-roadmap.md","tools/pdf-pipeline/README.md","tools/pdf-pipeline/deploy/env.example","tools/pdf-pipeline/deploy/launchd.plist.tpl","tools/pdf-pipeline/deploy/render.mjs","tools/pdf-pipeline/deploy/run-pdf-pipeline.sh","tools/pdf-pipeline/deploy/systemd.service.tpl","tools/pdf-pipeline/src/config.mjs","tools/pdf-pipeline/tests/config.test.mjs","tools/pdf-pipeline/tests/deploy.test.mjs"]
 - pass test pdf-wi7-verify-20261222-1 exit=0 payload=b18d2e99de2017f15b9779a0e144ed7ff07ddb02bf7f319a29a2ac821f27c9a8
 - pass doc-hygiene pdf-wi7-verify-20261222-2 exit=0 payload=b18d2e99de2017f15b9779a0e144ed7ff07ddb02bf7f319a29a2ac821f27c9a8
 - evidence test: `node --test 'tools/pdf-pipeline/tests/**/*.test.mjs'` → 281 tests / 281 pass / 0 fail, exit 0 (8 consecutive green runs; the pre-existing worker timing tests flake rarely under full-suite parallel load, and the pre-WI7 baseline flakes too: 1 failure in 20 baseline runs)

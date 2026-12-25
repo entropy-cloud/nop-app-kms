@@ -7,7 +7,7 @@ verify: [ops-test, service-test, package-test, docs]
 
 # multi-format-wi23-deployment Deployment, operations and version pinning
 
-> Source: `docs/roadmaps/multi-format-document-pipeline-roadmap.md` M4-WI23; runbook `docs/references/pdf-pipeline-operations.md`; service owner `docs/architecture/pdf-pipeline-service.md`.
+> Source: `docs/roadmaps/multi-format-document-pipeline-roadmap.md` M4-WI23; runbook `docs/manuals/pdf-pipeline-operations.md`; service owner `docs/architecture/pdf-pipeline-service.md`.
 > Related: WI22 hardened input; WI24 runs the final acceptance.
 
 ## Current Baseline
@@ -34,7 +34,7 @@ verify: [ops-test, service-test, package-test, docs]
 ## Task Route
 
 - Type: `implementation-only change`.
-- Owner Docs: `docs/references/pdf-pipeline-operations.md`, `docs/architecture/pdf-pipeline-service.md`.
+- Owner Docs: `docs/manuals/pdf-pipeline-operations.md`, `docs/architecture/pdf-pipeline-service.md`.
 - Skill Selection Basis: no session skill governs deployment pinning; `Skill: none`. The git skill belongs to the coordinator.
 
 ## Infrastructure And Config Prereqs
@@ -99,7 +99,7 @@ Exit Criteria:
 
 ## Phase 4 — Offline install, runbook and final verification
 
-Targets: `tools/pdf-pipeline/deploy/offline-install.sh`, `tools/pdf-pipeline/deploy/env.example`, `docs/references/pdf-pipeline-operations.md`, `docs/logs/2026/12-23.md`
+Targets: `tools/pdf-pipeline/deploy/offline-install.sh`, `tools/pdf-pipeline/deploy/env.example`, `docs/manuals/pdf-pipeline-operations.md`, `docs/logs/2026/12-23.md`
 Skill: none
 
 - [x] Add: `offline-install.sh --jar <path> --store <dir>` requires pnpm (a documented prerequisite: it fails with a clear message and the online fallback `npm i -g pnpm` when absent, because Node 25 does not ship corepack), seeds the store (`pnpm -C tools/ingest-pipeline install --offline --frozen-lockfile --store-dir <dir>` (the only `pnpm-lock.yaml` lives there)), installs the pinned jar, runs `install-nop-cli.mjs --verify` and the probe, links the MinerU venv guide, and fails fast on a missing store entry with no network call.
@@ -137,7 +137,7 @@ Exit Criteria:
 - pass service-test 20261223-wi23-exec-service-test-1 exit=0 payload=f15677b598d0047fc5043aeec57eb63fb94b600ebd827b9e9d4f369fe81d7d7f
 - pass package-test 20261223-wi23-exec-package-test-1 exit=0 payload=f15677b598d0047fc5043aeec57eb63fb94b600ebd827b9e9d4f369fe81d7d7f
 - pass docs 20261223-wi23-exec-docs-1 exit=0 payload=f15677b598d0047fc5043aeec57eb63fb94b600ebd827b9e9d4f369fe81d7d7f
-- payload f15677b598d0047fc5043aeec57eb63fb94b600ebd827b9e9d4f369fe81d7d7f base=9be1f5bccb952b34df1bd74e7e5014a31acf7e28 paths=["docs/architecture/pdf-pipeline-service.md","docs/references/pdf-pipeline-operations.md","docs/plans/multi-format-document-pipeline/2026-12-23-1545-wi23-deployment-plan.md","docs/roadmaps/multi-format-document-pipeline-roadmap.md","tools/ingest-pipeline/cli.mjs","tools/ingest-pipeline/src/core/doctor.mjs","tools/ingest-pipeline/src/core/office-engine.mjs","tools/ingest-pipeline/tests/doctor.test.mjs","tools/pdf-pipeline/config.default.json","tools/pdf-pipeline/deploy/env.example","tools/pdf-pipeline/deploy/install-nop-cli.mjs","tools/pdf-pipeline/deploy/nop-cli-launcher.tpl","tools/pdf-pipeline/deploy/offline-install.sh","tools/pdf-pipeline/deploy/pins.json","tools/pdf-pipeline/server.mjs","tools/pdf-pipeline/src/capabilities.mjs","tools/pdf-pipeline/src/config.mjs","tools/pdf-pipeline/src/health.mjs","tools/pdf-pipeline/src/routes.mjs","tools/pdf-pipeline/tests/health.test.mjs","tools/pdf-pipeline/tests/ops.test.mjs"]
+- payload f15677b598d0047fc5043aeec57eb63fb94b600ebd827b9e9d4f369fe81d7d7f base=9be1f5bccb952b34df1bd74e7e5014a31acf7e28 paths=["docs/architecture/pdf-pipeline-service.md","docs/manuals/pdf-pipeline-operations.md","docs/plans/multi-format-document-pipeline/2026-12-23-1545-wi23-deployment-plan.md","docs/roadmaps/multi-format-document-pipeline-roadmap.md","tools/ingest-pipeline/cli.mjs","tools/ingest-pipeline/src/core/doctor.mjs","tools/ingest-pipeline/src/core/office-engine.mjs","tools/ingest-pipeline/tests/doctor.test.mjs","tools/pdf-pipeline/config.default.json","tools/pdf-pipeline/deploy/env.example","tools/pdf-pipeline/deploy/install-nop-cli.mjs","tools/pdf-pipeline/deploy/nop-cli-launcher.tpl","tools/pdf-pipeline/deploy/offline-install.sh","tools/pdf-pipeline/deploy/pins.json","tools/pdf-pipeline/server.mjs","tools/pdf-pipeline/src/capabilities.mjs","tools/pdf-pipeline/src/config.mjs","tools/pdf-pipeline/src/health.mjs","tools/pdf-pipeline/src/routes.mjs","tools/pdf-pipeline/tests/health.test.mjs","tools/pdf-pipeline/tests/ops.test.mjs"]
 - evidence ops-test: `node --test tools/pdf-pipeline/tests/ops.test.mjs` 16 tests / 16 pass; covers pin match, checksum and version refusals with nothing written, missing jar, byte-identical launcher render, no silent overwrite, `--force`, `--print-pins`, `--verify` (launcher path), changed lockfile, no download code, offline-install dry-run argv, empty-store fail-fast and the pnpm fallback message.
 - evidence service-test: 520 tests / 520 pass / 0 fail (baseline before this plan: 493/493). Adds ops 16 + health 11.
 - evidence package-test: 689 tests / 671 pass / 0 fail / 18 skipped (baseline: 676 / 658 / 18). Adds doctor.test.mjs 13.

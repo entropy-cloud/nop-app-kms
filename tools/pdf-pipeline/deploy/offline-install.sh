@@ -87,4 +87,4 @@ run node tools/pdf-pipeline/deploy/install-nop-cli.mjs --jar "$JAR"
 run node tools/pdf-pipeline/deploy/install-nop-cli.mjs --verify
 run node tools/ingest-pipeline/cli.mjs --doctor --json
 
-echo "offline-install: done. MinerU is provisioned per machine: see docs/references/local-model-deployment.md and docs/context/public-tool-locations.md" >&2
+echo "offline-install: done. MinerU is provisioned per machine: see docs/manuals/local-model-deployment.md and docs/context/public-tool-locations.md" >&2

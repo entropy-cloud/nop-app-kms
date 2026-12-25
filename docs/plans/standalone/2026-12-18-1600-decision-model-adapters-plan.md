@@ -8,7 +8,7 @@ verify: [test]
 # 2026-12-18 Decision Model Adapters (d3-flash + StartLux)
 
 > Source: direct user request — `nop-app-kms` must use d3-flash as a decision model while staying compatible with StartLux; adding files and a design doc is authorized.
-> Related: `docs/design/decision-model-adapter-design.md`, `docs/context/public-tool-locations.md`, `docs/references/local-model-deployment.md`
+> Related: `docs/design/decision-model-adapter-design.md`, `docs/context/public-tool-locations.md`, `docs/manuals/local-model-deployment.md`
 
 ## Current Baseline
 

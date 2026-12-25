@@ -457,7 +457,7 @@ S4  11 image reference(s) → oMLX vision 分类（img-001: diagram, conf 0.90 �
 6. **填充漂移文档**：`flow-overview.md`/`mvp.md` 是空模板，`chapter-naming-design.md`、`analyzed-acceptance-prompt.md` 被代码引用但不存在；README 与 owner doc 在 `conversion/full.md` 路径和图像类别数（6 vs 7）上不一致。
 7. **`engine-route` 要么生效要么删除**：目前 S1 记录 `mineru`/`legacy-pipeline` 但 S2 永远走 MinerU，属于“配置验证但不消费”的噪音。
 8. **embed_cache 无 GC**：`dropDoc` 不清理 `embed_cache`，反复重摄取大手册会膨胀；补上按 hash 引用计数的清理。
-9. **修正本机工具路径漂移**：`docs/references/local-model-deployment.md` 原来写 MinerU venv 在 `tools/ingest-pipeline/vendor/mineru-venv/`，实际在 `~/workspace/card-knowledge-base/_tmp/mineru-venv/bin/mineru`。本次已新增 `docs/context/public-tool-locations.md` 并修正该指南；建议把 `MINERU_HOME=~/ai-stack/kms-shared/mineru-home` 写入验证命令基线，保证解析产物始终落在外置盘公共位置。
+9. **修正本机工具路径漂移**：`docs/manuals/local-model-deployment.md` 原来写 MinerU venv 在 `tools/ingest-pipeline/vendor/mineru-venv/`，实际在 `~/workspace/card-knowledge-base/_tmp/mineru-venv/bin/mineru`。本次已新增 `docs/context/public-tool-locations.md` 并修正该指南；建议把 `MINERU_HOME=~/ai-stack/kms-shared/mineru-home` 写入验证命令基线，保证解析产物始终落在外置盘公共位置。
 10. **修复检索 handoff 的 corpus/target 假设**：实测中 `--output ~/ai-stack/kms-shared/kms-ingest-test` + `--target cobol65-p20-100-real` 会导致 pipeline 末尾的 `index.ts --target` 在默认 `analyzed/` 里找不到文档（退出 1，被 warn 吞掉）。应让 handoff 显式继承本次的 `--output`/`--corpus` 与**工作目录名**（而非 `--target` id），或在失败时以 exit 3/显式 workitem 告知，而不是静默 warn。
 
 ### 对 llamaIndex

@@ -43,7 +43,7 @@ Service bind / LAN access: oMLX (`:8091`) and StartLux decision (`:8090`) bind `
 default; the internal llama.cpp backend (`:8081`) is loopback-only. LAN address of this machine
 is `http://192.168.31.253:<port>` (`en1`); clients send `Authorization: Bearer <token>` from the
 file above. `/health` needs no token. Full curl examples and startup/shutdown are in
-`docs/references/local-model-deployment.md` §2.1 and §5.
+`docs/manuals/local-model-deployment.md` §2.1 and §5.
 
 ## Decision model profiles
 
