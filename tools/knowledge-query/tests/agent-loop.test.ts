@@ -1,5 +1,5 @@
 // tests/agent-loop.test.ts — WI-A3 3-hop suite: a deterministic, LLM-free agent walks
-// the cookbook loop (docs/guides/agent-cookbook.md §1) over the REST /v1 surface:
+// the cookbook loop (docs/age-guides/agent-cookbook.md §1) over the REST /v1 surface:
 //   hop1  GET /v1/search?q=... (limit=8, the API default) → results + guidance.dig_deeper
 //   hop2  open the top candidate chapter  → /v1/chapter?doc&file
 //   hop3  (miss only) re-search narrowed by filters_seen/org, open again

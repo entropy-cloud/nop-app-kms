@@ -42,7 +42,7 @@ verify: [qa-selftest, qa-test, qa-drill, benchmark-verify, answer-record, doc-re
 ## Task Route
 
 - Type: `implementation-only change`（技能文档 + 确定性取证 CLI + 基准重基线；无公共 REST 契约变化）
-- Owner Docs: `docs/architecture/knowledge-query.md`（取证面与检索边界）、`docs/guides/analysis-benchmark.md`（benchmark/replay 语义与重基线）、`docs/context/codebase-map.md`（工具路由）、`.agents/skills/README.md`（运维技能索引）
+- Owner Docs: `docs/architecture/knowledge-query.md`（取证面与检索边界）、`docs/architecture/analysis-benchmark.md`（benchmark/replay 语义与重基线）、`docs/context/codebase-map.md`（工具路由）、`.agents/skills/README.md`（运维技能索引）
 - Skill Selection Basis: 本计划**交付**一个技能而非使用技能；无其他专门技能适用。
 
 ## Infrastructure And Config Prereqs
@@ -71,7 +71,7 @@ Skill: none
 - [x] (Add) 六步工作流，每一步钉死**命令 + 期望输出**：
       1. **定制面归类**：`node tools/customization-qa.mjs --requirement "<text>"` → K 候选（id/means/epistemic/source.file）与 C/S 候选；结合 `K.recommendedPoint.means` 与备选给归类；无候选 → `no-candidates`（不编造）。
       2. **定制点定位**：若需求对应 WI8 题，跑 `node tools/customization-qa.mjs --benchmark docs/analysis/2026-12-23-0121-customization-question-benchmark.json --question Qn`；否则用第 1 步候选 + 直接读 `C/S` JSON。Delta 证据路径固定为 `analyzed/erp-assembly/beans.json` 中 `file` 含 `/_delta/` 的 bean 声明（实测 28 个 delta 文件 / 29 条声明）；**不**引用 `index-data/kb.sqlite` 的图计数——该索引可能早于 WI4，旧索引会返回 0，必须当 stale 而不是“无 delta”。
-      3. **定制步骤**：按 registry `source.file` 打开 erp `docs/guides/erp-impl-guide/`（配置）或 `erp-dev-guide/`（开发）的具体章节（`${ERP_DIR:-/Volumes/data2/app/nop-app-erp}/<source.file>`）。
+      3. **定制步骤**：按 registry `source.file` 打开 erp `docs/age-guides/erp-impl-guide/`（配置）或 `erp-dev-guide/`（开发）的具体章节（`${ERP_DIR:-/Volumes/data2/app/nop-app-erp}/<source.file>`）。
       4. **影响面**：registry `upgradeImpact`、`S.beanToDependents`、第 2 步 delta 点。
       5. **完备性证明引用**：状态机问题引用 `F=analyzed/erp-orm/check-reports/state-machine-proofs.json`；模型/凭证模板问题引用 `X=analyzed/erp-model/consistency-report.json`（MC-01..09）与 `meta.invariants`（I1–I3，经 `node tools/fsm-check.mjs /Volumes/data2/app/nop-app-erp/app-erp-all/_dump/nop-app/nop/schema/biz/state-machine.xdef $(find /Volumes/data2/app/nop-app-erp/state-machines -name '*.fsm.xml')`（必须递归选文件：顶层只有 4 个，`generated/` 下 103 个，共 107 个；shell glob 不递归会漏检） 查看）。
       6. **报告**：按 `references/report-template.md` 五节 + 每节 `Evidence (<codes>): <path>` 与 `Epistemic:` 行。
@@ -113,7 +113,7 @@ Exit Criteria:
 Targets: `docs/analysis/2026-12-23-0121-customization-question-benchmark.json`, `docs/analysis/2026-12-23-0121-customization-question-benchmark.md`, `docs/analysis/2026-12-23-0121-customization-question-benchmark-answers.md`, `docs/plans/erp-customization-qa/2026-12-23-customization-qa-exercise.md`, `tools/customization-qa.mjs`
 Skill: none
 
-- [x] (Add) **Q11 重基线（Decision）**：Q11 的 replay 是全量 `checkCounts` 求和；WI9/WI10 合法地新增 MC-06..09，实测 `mc-total=4064`、`mc-errors=38`（MC-06 的 38 条 error 级 finding），`fsm-models=107`、`fsm-fail=64` 不变。把 Q11 的 `expect`、**源记录 `…-benchmark.md` 的 Q11 段**、以及答案记录 Q11 的 **Tool/Evidence/Answer 叙述**（“模型一致性无 error 级结论”已不成立）更新为实测值；新 expect 必须等于执行时 live replay 的输出（先跑后写，不抄旧数），并在 `docs/guides/analysis-benchmark.md` 记录“聚合题必须随检查器族重基线”的规则。备选“把 Q11 聚合 scope 到 MC-01..05”被拒：那会让题目不再反映当前报告，掩盖新增检查。
+- [x] (Add) **Q11 重基线（Decision）**：Q11 的 replay 是全量 `checkCounts` 求和；WI9/WI10 合法地新增 MC-06..09，实测 `mc-total=4064`、`mc-errors=38`（MC-06 的 38 条 error 级 finding），`fsm-models=107`、`fsm-fail=64` 不变。把 Q11 的 `expect`、**源记录 `…-benchmark.md` 的 Q11 段**、以及答案记录 Q11 的 **Tool/Evidence/Answer 叙述**（“模型一致性无 error 级结论”已不成立）更新为实测值；新 expect 必须等于执行时 live replay 的输出（先跑后写，不抄旧数），并在 `docs/architecture/analysis-benchmark.md` 记录“聚合题必须随检查器族重基线”的规则。备选“把 Q11 聚合 scope 到 MC-01..05”被拒：那会让题目不再反映当前报告，掩盖新增检查。
 - [x] (Decision) 重基线是 WI8 已登记 reopening event 的显式裁定（“加题并保持既有 expect 不变”对聚合题不可行）；只改 Q11 一题，其他 13 题 expect 逐字节不变，并写理由。
 - [x] (Proof) `node tools/benchmark-verify.mjs --benchmark docs/analysis/2026-12-23-0121-customization-question-benchmark.json --record _tmp/customization-benchmark-replay.json` exit=0（14/14）。
 - [x] (Proof) `node tools/check-answer-record.mjs --answers docs/analysis/2026-12-23-0121-customization-question-benchmark-answers.md --replay _tmp/customization-benchmark-replay.json --benchmark docs/analysis/2026-12-23-0121-customization-question-benchmark.json` exit=0。
@@ -130,11 +130,11 @@ Exit Criteria:
 
 ## Phase 4 — Owner docs、全量验证与闭环准备
 
-Targets: `docs/architecture/knowledge-query.md`, `docs/guides/analysis-benchmark.md`, `docs/context/codebase-map.md`, `.agents/skills/README.md`, `docs/logs/2026/12-23.md`, `docs/roadmaps/erp-customization-qa-roadmap.md`
+Targets: `docs/architecture/knowledge-query.md`, `docs/architecture/analysis-benchmark.md`, `docs/context/codebase-map.md`, `.agents/skills/README.md`, `docs/logs/2026/12-23.md`, `docs/roadmaps/erp-customization-qa-roadmap.md`
 Skill: none
 
-- [x] (Add) `docs/architecture/knowledge-query.md`：新增“定制问答取证面（customization-qa）”小节（证据面代号/路径表、报告五节与 epistemic 标注、可检索性边界）。`docs/guides/analysis-benchmark.md`：聚合题重基线规则与技能验收引用。`docs/context/codebase-map.md`：工具路由行。`.agents/skills/README.md`：登记 `nop-customization-qa`（运维技能层，不动 `docs/skills/README.md`）。全部当前时态。
-- [x] (Decision) 交付 payload 路径集固定为：本 plan、`docs/roadmaps/erp-customization-qa-roadmap.md`（C4-WI11 tick）、`.agents/skills/nop-customization-qa/SKILL.md`、`.agents/skills/nop-customization-qa/references/report-template.md`、`.agents/skills/README.md`、`tools/customization-qa.mjs`、`tools/tests/customization-qa.test.mjs`、`docs/architecture/knowledge-query.md`、`docs/guides/analysis-benchmark.md`、`docs/context/codebase-map.md`、`docs/analysis/2026-12-23-0121-customization-question-benchmark.json`、`docs/analysis/2026-12-23-0121-customization-question-benchmark.md`、`docs/analysis/2026-12-23-0121-customization-question-benchmark-answers.md`、`docs/plans/erp-customization-qa/2026-12-23-customization-qa-exercise.md`。`docs/logs/2026/12-23.md` 不进入 payload（共享面含其他会话未提交条目，沿用前序先例）。顺序：closure audit 通过 → coordinator tick roadmap → 最终 `--snapshot`。
+- [x] (Add) `docs/architecture/knowledge-query.md`：新增“定制问答取证面（customization-qa）”小节（证据面代号/路径表、报告五节与 epistemic 标注、可检索性边界）。`docs/architecture/analysis-benchmark.md`：聚合题重基线规则与技能验收引用。`docs/context/codebase-map.md`：工具路由行。`.agents/skills/README.md`：登记 `nop-customization-qa`（运维技能层，不动 `docs/skills/README.md`）。全部当前时态。
+- [x] (Decision) 交付 payload 路径集固定为：本 plan、`docs/roadmaps/erp-customization-qa-roadmap.md`（C4-WI11 tick）、`.agents/skills/nop-customization-qa/SKILL.md`、`.agents/skills/nop-customization-qa/references/report-template.md`、`.agents/skills/README.md`、`tools/customization-qa.mjs`、`tools/tests/customization-qa.test.mjs`、`docs/architecture/knowledge-query.md`、`docs/architecture/analysis-benchmark.md`、`docs/context/codebase-map.md`、`docs/analysis/2026-12-23-0121-customization-question-benchmark.json`、`docs/analysis/2026-12-23-0121-customization-question-benchmark.md`、`docs/analysis/2026-12-23-0121-customization-question-benchmark-answers.md`、`docs/plans/erp-customization-qa/2026-12-23-customization-qa-exercise.md`。`docs/logs/2026/12-23.md` 不进入 payload（共享面含其他会话未提交条目，沿用前序先例）。顺序：closure audit 通过 → coordinator tick roadmap → 最终 `--snapshot`。
 - [x] (Proof) 快照前完成全部 payload 内容，然后按 `commit-plan.mjs --snapshot` 固定点流程记录 payload 行；按绑定表顺序运行全部 verify keys 并在 `## Verification` 记录 pass 行。
 - [x] (Proof) `node tools/plan-status.mjs --check docs/plans/erp-customization-qa/2026-12-23-0411-wi11-customization-qa-skill-plan.md` 与 `node tools/plan-status.mjs --roadmap docs/roadmaps/erp-customization-qa-roadmap.md` 通过。
 
@@ -164,7 +164,7 @@ Exit Criteria:
 ## Verification
 
 - measured (erp checkout + data plane, read-only): skill .agents/skills/nop-customization-qa/SKILL.md 86 lines; helper self-test 23 assertions; helper tests 12/12; drill 14/14; benchmark replay 14/14; answer-record 14; Q11 re-baselined to fsm-models=107 fsm-fail=64 mc-total=4064 mc-errors=38 in the benchmark JSON, source record and answers narrative; exercise report 29 backticked paths, 0 missing.
-- payload 47f19310ab6081b1d0aa536e96ea7aa1d9cc46059c70f1fc9200e9ad146a397b base=c1da05d0e68f4d70624024a1ccc48d653de98486 paths=[".agents/skills/README.md",".agents/skills/nop-customization-qa/SKILL.md",".agents/skills/nop-customization-qa/references/report-template.md","docs/analysis/2026-12-23-0121-customization-question-benchmark-answers.md","docs/analysis/2026-12-23-0121-customization-question-benchmark.json","docs/analysis/2026-12-23-0121-customization-question-benchmark.md","docs/architecture/knowledge-query.md","docs/context/codebase-map.md","docs/guides/analysis-benchmark.md","docs/plans/erp-customization-qa/2026-12-23-0411-wi11-customization-qa-skill-plan.md","docs/plans/erp-customization-qa/2026-12-23-customization-qa-exercise.md","docs/roadmaps/erp-customization-qa-roadmap.md","tools/customization-qa.mjs","tools/tests/customization-qa.test.mjs"]
+- payload 47f19310ab6081b1d0aa536e96ea7aa1d9cc46059c70f1fc9200e9ad146a397b base=c1da05d0e68f4d70624024a1ccc48d653de98486 paths=[".agents/skills/README.md",".agents/skills/nop-customization-qa/SKILL.md",".agents/skills/nop-customization-qa/references/report-template.md","docs/analysis/2026-12-23-0121-customization-question-benchmark-answers.md","docs/analysis/2026-12-23-0121-customization-question-benchmark.json","docs/analysis/2026-12-23-0121-customization-question-benchmark.md","docs/architecture/knowledge-query.md","docs/context/codebase-map.md","docs/architecture/analysis-benchmark.md","docs/plans/erp-customization-qa/2026-12-23-0411-wi11-customization-qa-skill-plan.md","docs/plans/erp-customization-qa/2026-12-23-customization-qa-exercise.md","docs/roadmaps/erp-customization-qa-roadmap.md","tools/customization-qa.mjs","tools/tests/customization-qa.test.mjs"]
 - pass qa-selftest 20261223-wi11-lead-selftest-1 exit=0 payload=47f19310ab6081b1d0aa536e96ea7aa1d9cc46059c70f1fc9200e9ad146a397b
 - pass qa-test 20261223-wi11-lead-qatest-1 exit=0 payload=47f19310ab6081b1d0aa536e96ea7aa1d9cc46059c70f1fc9200e9ad146a397b
 - pass qa-drill 20261223-wi11-lead-drill-1 exit=0 payload=47f19310ab6081b1d0aa536e96ea7aa1d9cc46059c70f1fc9200e9ad146a397b

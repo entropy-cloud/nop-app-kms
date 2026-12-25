@@ -7,12 +7,12 @@ verify: [harness-test, benchmark-check, benchmark-verify, answer-record, doc-ref
 
 # 2026-12-23-0121-wi8-customization-benchmark-plan 定制问答基准与回放（C2-WI8）
 
-> Source: `docs/roadmaps/erp-customization-qa-roadmap.md` C2-WI8；格式权威 `docs/guides/analysis-benchmark.md`
+> Source: `docs/roadmaps/erp-customization-qa-roadmap.md` C2-WI8；格式权威 `docs/architecture/analysis-benchmark.md`
 > Related: WI7 registry `docs/plans/erp-customization-qa/2026-12-23-0011-wi7-customization-registry-plan.md`（本基准的主要证据面）；既有 erp 深度问题基准 `docs/analysis/2026-12-22-0730-erp-deep-question-benchmark.json`
 
 ## Current Baseline
 
-- 既有基准机制（`docs/guides/analysis-benchmark.md`）：
+- 既有基准机制（`docs/architecture/analysis-benchmark.md`）：
   - schema `analysis-benchmark-v1`：`{schema, project, sourceRecord?, questions:[{id, question, evidence, answerForm, replay, expect}]}`；`id` 匹配 `Q<n>[a-z]?` 且唯一；`evidence` 至少 **2 个不同**非空 surface code；`replay` 是可执行只读命令；`expect` 非空去重，必须全部出现在 replay stdout。
   - 校验器 `tools/benchmark-check.mjs --benchmark <file.json>`（exit 0/1/2）。
   - 回放 harness `tools/benchmark-verify.mjs --benchmark <file.json> [--only Q1,Q2] [--json]`：逐题 `bash -c` 执行 replay（默认 cwd=仓库根、超时 120s），核对 exit=0 与 expect token；结果只打印不落盘；`--json` 打印整个 result 对象。
@@ -43,7 +43,7 @@ verify: [harness-test, benchmark-check, benchmark-verify, answer-record, doc-ref
 ## Task Route
 
 - Type: `implementation-only change`（基准内容 + harness 记录模式 + 答案检查器；无产品 API 契约变化）
-- Owner Docs: `docs/guides/analysis-benchmark.md`（Phase 4 更新）
+- Owner Docs: `docs/architecture/analysis-benchmark.md`（Phase 4 更新）
 - Skill Selection Basis: 无专门技能适用；标准 plan → 独立 draft review → 独立执行 → 独立 closure audit。
 
 ## Infrastructure And Config Prereqs
@@ -132,12 +132,12 @@ Exit Criteria:
 
 ## Phase 4 — Owner doc、全量验证与闭环准备
 
-Targets: `docs/guides/analysis-benchmark.md`, `docs/analysis/README.md`, `docs/logs/2026/12-23.md`, `docs/roadmaps/erp-customization-qa-roadmap.md`
+Targets: `docs/architecture/analysis-benchmark.md`, `docs/analysis/README.md`, `docs/logs/2026/12-23.md`, `docs/roadmaps/erp-customization-qa-roadmap.md`
 Skill: none
 
-- [x] (Add) 更新 `docs/guides/analysis-benchmark.md`（record 示例路径写成 `_tmp/<record>.json`，走 doc-refs 的 example 分类，避免要求临时文件存在）：`--record` 模式与 `benchmark-replay-v1` schema、`_tmp/` 路径守卫、定制证据面代号（C/S/K/M/O/F/X）、类别题干前缀约定、AI 答案记录（Joins/Tool/Answer/Evidence/Verdict）与 `check-answer-record` 解析规则，并注明负例的 `config-key-hits` 是名字模式启发式（不是配置语义证明）。当前时态。
+- [x] (Add) 更新 `docs/architecture/analysis-benchmark.md`（record 示例路径写成 `_tmp/<record>.json`，走 doc-refs 的 example 分类，避免要求临时文件存在）：`--record` 模式与 `benchmark-replay-v1` schema、`_tmp/` 路径守卫、定制证据面代号（C/S/K/M/O/F/X）、类别题干前缀约定、AI 答案记录（Joins/Tool/Answer/Evidence/Verdict）与 `check-answer-record` 解析规则，并注明负例的 `config-key-hits` 是名字模式启发式（不是配置语义证明）。当前时态。
 - [x] (Add) `docs/analysis/README.md` 索引加入新 benchmark 与答案记录两行。
-- [x] (Decision) 交付 payload 路径集固定为：本 plan、`docs/roadmaps/erp-customization-qa-roadmap.md`（C2-WI8 tick）、`docs/guides/analysis-benchmark.md`、`docs/analysis/README.md`、`docs/analysis/2026-12-23-0121-customization-question-benchmark.md`、`docs/analysis/2026-12-23-0121-customization-question-benchmark.json`、`docs/analysis/2026-12-23-0121-customization-question-benchmark-answers.md`、`tools/benchmark-verify.mjs`、`tools/tests/benchmark-verify.test.mjs`、`tools/check-answer-record.mjs`、`tools/tests/check-answer-record.test.mjs`。`docs/logs/2026/12-23.md` 不进入 payload（共享面含其他会话未提交条目，沿用前序先例）。顺序：closure audit 通过 → coordinator tick roadmap → 最终 `--snapshot`。
+- [x] (Decision) 交付 payload 路径集固定为：本 plan、`docs/roadmaps/erp-customization-qa-roadmap.md`（C2-WI8 tick）、`docs/architecture/analysis-benchmark.md`、`docs/analysis/README.md`、`docs/analysis/2026-12-23-0121-customization-question-benchmark.md`、`docs/analysis/2026-12-23-0121-customization-question-benchmark.json`、`docs/analysis/2026-12-23-0121-customization-question-benchmark-answers.md`、`tools/benchmark-verify.mjs`、`tools/tests/benchmark-verify.test.mjs`、`tools/check-answer-record.mjs`、`tools/tests/check-answer-record.test.mjs`。`docs/logs/2026/12-23.md` 不进入 payload（共享面含其他会话未提交条目，沿用前序先例）。顺序：closure audit 通过 → coordinator tick roadmap → 最终 `--snapshot`。
 - [x] (Proof) 快照前完成全部 payload 内容，然后按 `commit-plan.mjs --snapshot` 固定点流程记录 payload 行；按绑定表顺序运行全部 verify keys 并在 `## Verification` 记录 pass 行。
 - [x] (Proof) `node tools/plan-status.mjs --check <plan>` 与 `node tools/plan-status.mjs --roadmap docs/roadmaps/erp-customization-qa-roadmap.md` 通过。
 
@@ -169,7 +169,7 @@ Exit Criteria:
 ## Verification
 
 - measured: 14 questions (需求归类 3 / 定制点定位 3 / 定制步骤 2 / 升级影响 2 / 完备性证明引用 2 / 负例 2), every question declares >=2 evidence surfaces and every replay reads >=2 artifacts; benchmark-check OK (14); replay 14/14 with ok=true, exit=0 and all expect tokens found; answer-record checker OK (14); harness tests 29/29.
-- payload 9a64cd22833c9fcc0cbbdedf1eee0d40a1325e1679c588a52292e3e2878007a1 base=473bc4ce8ed306e7eba1912ea3f7d6fbe9ea18f7 paths=["docs/analysis/2026-12-23-0121-customization-question-benchmark-answers.md","docs/analysis/2026-12-23-0121-customization-question-benchmark.json","docs/analysis/2026-12-23-0121-customization-question-benchmark.md","docs/analysis/README.md","docs/guides/analysis-benchmark.md","docs/plans/erp-customization-qa/2026-12-23-0121-wi8-customization-benchmark-plan.md","docs/roadmaps/erp-customization-qa-roadmap.md","tools/benchmark-verify.mjs","tools/check-answer-record.mjs","tools/tests/benchmark-verify.test.mjs","tools/tests/check-answer-record.test.mjs"]
+- payload 9a64cd22833c9fcc0cbbdedf1eee0d40a1325e1679c588a52292e3e2878007a1 base=473bc4ce8ed306e7eba1912ea3f7d6fbe9ea18f7 paths=["docs/analysis/2026-12-23-0121-customization-question-benchmark-answers.md","docs/analysis/2026-12-23-0121-customization-question-benchmark.json","docs/analysis/2026-12-23-0121-customization-question-benchmark.md","docs/analysis/README.md","docs/architecture/analysis-benchmark.md","docs/plans/erp-customization-qa/2026-12-23-0121-wi8-customization-benchmark-plan.md","docs/roadmaps/erp-customization-qa-roadmap.md","tools/benchmark-verify.mjs","tools/check-answer-record.mjs","tools/tests/benchmark-verify.test.mjs","tools/tests/check-answer-record.test.mjs"]
 - pass harness-test 20261223-wi8-lead-harness-1 exit=0 payload=9a64cd22833c9fcc0cbbdedf1eee0d40a1325e1679c588a52292e3e2878007a1
 - pass benchmark-check 20261223-wi8-lead-bcheck-1 exit=0 payload=9a64cd22833c9fcc0cbbdedf1eee0d40a1325e1679c588a52292e3e2878007a1
 - pass benchmark-verify 20261223-wi8-lead-bverify-1 exit=0 payload=9a64cd22833c9fcc0cbbdedf1eee0d40a1325e1679c588a52292e3e2878007a1

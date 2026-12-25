@@ -151,7 +151,7 @@ void test('legacy routes match the frozen golden contract', async (t) => {
     assert.deepEqual(
       shots[name],
       expected,
-      `legacy contract drift on ${name} — if intentional, update docs/guides/api-changelog.md and regenerate with KQS_GOLDEN_UPDATE=1`,
+      `legacy contract drift on ${name} — if intentional, update docs/age-guides/api-changelog.md and regenerate with KQS_GOLDEN_UPDATE=1`,
     );
   }
   // and nothing disappeared: the captured set covers exactly the frozen surface

@@ -1,6 +1,6 @@
 // decision-registry.mjs — 决策登记表的机械校验与查询（append-only 约定）。
 //
-// 权威格式：docs/guides/decision-registry.md。一个登记文件 = markdown 决策表 +
+// 权威格式：docs/architecture/decision-registry.md。一个登记文件 = markdown 决策表 +
 // 末尾 `## decisions-json` 代码块里的机器可读副本。
 //
 // 一致性判据（两边必须同时成立）：

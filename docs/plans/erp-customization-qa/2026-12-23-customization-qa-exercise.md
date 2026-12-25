@@ -10,7 +10,7 @@
 - 需求原文：客户要求“采购订单新增两级审批”。
 - registry 语义扫描（按类别关键词回读 `analyzed/erp-customization-registry/registry.json`）：
   - `cp-f86379f0bb99` 改业务逻辑（多步骤编排/审核流）：means=delta，alternatives=delta|reserved-layer，epistemic=measured，来源 `/Volumes/data2/app/nop-app-erp/docs/architecture/customization-capabilities.md`。
-  - `cp-57f3f2725d24` 拓扑可变的多步编排：means=delta，alternatives=processor，epistemic=measured，来源 `/Volumes/data2/app/nop-app-erp/docs/guides/erp-dev-guide/decision-matrix.md`。
+  - `cp-57f3f2725d24` 拓扑可变的多步编排：means=delta，alternatives=processor，epistemic=measured，来源 `/Volumes/data2/app/nop-app-erp/docs/age-guides/erp-dev-guide/decision-matrix.md`。
 - tokenizer 候选是启发式：本次 5 条 K 候选都由“客户/新增”等泛 bigram 命中（score=1），没有命中上面两条；因此不能把 `--requirement` 的排序当结论，必须回读 registry 类别语义。
 - 结论：首选 Delta 覆盖（备选保留层 / Processor 扩展），不是纯配置。config 面未见审批层级配置；erp-pur 的 10 个 key 中只有 `erp-pur.return-approval-required` 与审批开关相关。
 - Evidence (K): `analyzed/erp-customization-registry/registry.json` exists
@@ -30,13 +30,13 @@
 
 ## 3. 定制步骤
 
-- 手段：Delta 差量覆盖，步骤按 `/Volumes/data2/app/nop-app-erp/docs/guides/erp-dev-guide/delta-customization.md`：
+- 手段：Delta 差量覆盖，步骤按 `/Volumes/data2/app/nop-app-erp/docs/age-guides/erp-dev-guide/delta-customization.md`：
   1. 确认目标文件的 VFS 路径（审批逻辑在 `/Volumes/data2/app/nop-app-erp/module-purchase/erp-pur-service/src/main/resources/_vfs/erp/pur/beans/app-service.beans.xml` 的 Processor bean 上）。
   2. 在 _delta/{deltaDir}/ 建同路径文件，首行 `x:extends="super"`（漏写等于整文件替换，平台 bean 会静默丢失）。
   3. 只写差异节点；列表类节点配 `x:override="bounded-merge"`。
   4. 两级审批优先通过覆盖/扩展 `ErpPurOrderApproveProcessor` 实现；若改状态机迁移，按同名状态机 bean 覆盖（`/Volumes/data2/app/nop-app-erp/docs/architecture/entity-state-machine-bean.md` §5/§6）。
-  5. 回归定制场景 + 基线场景；升级前按 `/Volumes/data2/app/nop-app-erp/docs/guides/erp-dev-guide/verification-checklist.md` 第 6 项对账 delta 落点。
-- 参考：`/Volumes/data2/app/nop-app-erp/docs/guides/erp-dev-guide/processor-extension.md`（Processor 扩展边界）与 `/Volumes/data2/app/nop-app-erp/docs/guides/erp-dev-guide/decision-matrix.md`（手段选择）。
+  5. 回归定制场景 + 基线场景；升级前按 `/Volumes/data2/app/nop-app-erp/docs/age-guides/erp-dev-guide/verification-checklist.md` 第 6 项对账 delta 落点。
+- 参考：`/Volumes/data2/app/nop-app-erp/docs/age-guides/erp-dev-guide/processor-extension.md`（Processor 扩展边界）与 `/Volumes/data2/app/nop-app-erp/docs/age-guides/erp-dev-guide/decision-matrix.md`（手段选择）。
 - Evidence (K): `analyzed/erp-customization-registry/registry.json` exists
 - Epistemic: measured（guide 原文步骤）; judged（把“两级审批”映射到 Processor 覆盖，actor: executor-wi11，rationale: 现有审批 action/processor 已存在，需求是加一层而非新建流程引擎）
 

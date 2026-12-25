@@ -2,7 +2,7 @@
 
 > Plan: `docs/plans/erp-guide-authoring/2026-12-24-0900-wi3-dev-guide-review-plan.md`（Phase 1–2）
 > 方法依据：`docs/lessons/09-heuristic-ranking-must-be-cross-checked-against-semantic-source.md`（启发式排序只是候选生成器；每条结论回读 registry `requirementCategory` 语义源 + erp 能力权威/源码，不用 means 排名当真值）。
-> 复核目标（STRICTLY READ-ONLY，全程未修改）：`/Volumes/data2/app/nop-app-erp/docs/guides/erp-dev-guide/`（README + decision-matrix 15 行 + 8 手段文件 + verification-checklist）、`docs/architecture/customization-capabilities.md`、erp 源码（orm/beans/delta/Java）。
+> 复核目标（STRICTLY READ-ONLY，全程未修改）：`/Volumes/data2/app/nop-app-erp/docs/age-guides/erp-dev-guide/`（README + decision-matrix 15 行 + 8 手段文件 + verification-checklist）、`docs/architecture/customization-capabilities.md`、erp 源码（orm/beans/delta/Java）。
 > **Epistemic 纪律**：`measured` 仅用于可机械核查的声明（命令退出码、文件存在性、file:line、计数）；凡语义判断一律标 `judged` 并给出 actor（executor-wi3）与理由。
 > 输入演练建议：`docs/analysis/2026-12-24-0900-guide-authoring-prompt-drill.md` D1–D4（处置见文末小节）。
 
@@ -19,8 +19,8 @@
 registry 共 87 entries，其中 decision-row 36 条，按 `source.file` 机械分组：
 
 - 11 条 ← `docs/architecture/customization-capabilities.md:214-224`（能力权威矩阵）
-- 15 条 ← `docs/guides/erp-dev-guide/decision-matrix.md:7-21`（本复核对象）
-- 10 条 ← `docs/guides/erp-impl-guide/recipes.md:9-18`（impl 速查表）
+- 15 条 ← `docs/age-guides/erp-dev-guide/decision-matrix.md:7-21`（本复核对象）
+- 10 条 ← `docs/age-guides/erp-impl-guide/recipes.md:9-18`（impl 速查表）
 
 11 + 15 + 10 = 36。registry 的 decision-row 刻意覆盖「双 guide + 能力权威」三面；本复核只消费其中 dev 的 15 条，与 36 不构成行数失配。`registry-verify` exit 0 同时守住了 87-entry 总量门。
 

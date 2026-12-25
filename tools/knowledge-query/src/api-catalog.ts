@@ -32,7 +32,7 @@ export function apiCatalog(): ApiCatalog {
     deprecation_policy:
       'Breaking changes ship only on /v1 with a major version bump; legacy (unversioned) ' +
       'routes are frozen byte-compatible. A route slated for removal is announced here ' +
-      '(deprecations[]) and in docs/guides/api-changelog.md at least one minor version ' +
+      '(deprecations[]) and in docs/age-guides/api-changelog.md at least one minor version ' +
       'ahead, with its successor named — no silent removals.',
     deprecations: [],
     howto:

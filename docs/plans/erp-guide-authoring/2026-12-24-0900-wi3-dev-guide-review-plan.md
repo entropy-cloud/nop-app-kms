@@ -12,7 +12,7 @@ verify: [doc-refs, doc-timeliness, registry-verify]
 
 ## Current Baseline
 
-- erp-dev-guide（只读 `/Volumes/data2/app/nop-app-erp/docs/guides/erp-dev-guide/`）：README 索引 + decision-matrix.md（15 行）+ 8 手段文件（model-first / delta-customization / reserved-layer / processor-extension / derived-fields / dynamic-models / module-assembly / tenant-overlay）+ verification-checklist.md。
+- erp-dev-guide（只读 `/Volumes/data2/app/nop-app-erp/docs/age-guides/erp-dev-guide/`）：README 索引 + decision-matrix.md（15 行）+ 8 手段文件（model-first / delta-customization / reserved-layer / processor-extension / derived-fields / dynamic-models / module-assembly / tenant-overlay）+ verification-checklist.md。
 - 权威源：`nop-app-erp/docs/architecture/customization-capabilities.md`（能力权威）、erp 源码（orm/beans/delta）、`analyzed/erp-customization-registry/registry.json`（87 entries）、`analyzed/erp-assembly/beans.json`（delta-files=28 / delta-beans=29）。
 - 已知偏差源（lesson 09 / WI7 P2 / WI2 D1–D4）：registry 关键词首命中误分类、upgradeImpact absent/双条目不一致、MC 引用不可达。
 

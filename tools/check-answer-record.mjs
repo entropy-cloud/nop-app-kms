@@ -1,6 +1,6 @@
 // check-answer-record.mjs — 机械检查 AI 答案记录（markdown）与 benchmark replay record 的覆盖与引用。
 //
-// 权威：docs/guides/analysis-benchmark.md。
+// 权威：docs/architecture/analysis-benchmark.md。
 // 口径：不评价答案语义正确性，只证明「每题都有答案节、答案引用真实证据面、token 来自该题 replay 的 stdout」。
 // 用法：node tools/check-answer-record.mjs --answers <md> --replay <json> --benchmark <json>
 // 退出码：0 全过；1 有错逐题列出；2 用法/IO 错误。

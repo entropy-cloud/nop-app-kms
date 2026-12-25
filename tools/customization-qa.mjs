@@ -2,7 +2,7 @@
 // customization-qa.mjs — 定制问答确定性取证助手（C4-WI11）。
 //
 // 权威：.agents/skills/nop-customization-qa/SKILL.md、references/report-template.md；
-// 基准与 replay 语义：docs/guides/analysis-benchmark.md。
+// 基准与 replay 语义：docs/architecture/analysis-benchmark.md。
 // 只读：除 --self-test 的临时目录外不写仓库；不调用 LLM。
 //
 // 用法：
@@ -318,7 +318,7 @@ export function selfTest({ surfaces = null } = {}) {
           alternatives: [{ means: 'model-first' }],
           upgradeImpact: { level: 'low', basis: 'measured' },
           epistemic: 'measured',
-          source: { file: 'docs/guides/erp-impl-guide/recipes.md' },
+          source: { file: 'docs/age-guides/erp-impl-guide/recipes.md' },
         },
         {
           id: 'k-po',
@@ -327,7 +327,7 @@ export function selfTest({ surfaces = null } = {}) {
           alternatives: [{ means: 'delta' }],
           upgradeImpact: { level: 'medium', basis: 'inferred' },
           epistemic: 'heuristic',
-          source: { file: 'docs/guides/erp-dev-guide/processor-extension.md' },
+          source: { file: 'docs/age-guides/erp-dev-guide/processor-extension.md' },
         },
       ],
     });

@@ -1,6 +1,6 @@
 // customization-qa.test.mjs — 定制问答取证助手与技能文档的结构测试（C4-WI11）。
 //
-// 权威：.agents/skills/nop-customization-qa/SKILL.md、docs/guides/analysis-benchmark.md。
+// 权威：.agents/skills/nop-customization-qa/SKILL.md、docs/architecture/analysis-benchmark.md。
 // 全部用例使用临时 fixture 证据面（--surfaces 内部 seam），不依赖本机 analyzed/ 数据面。
 
 import { test, before, after } from 'node:test';
@@ -42,7 +42,7 @@ before(() => {
         alternatives: [{ means: 'model-first' }],
         upgradeImpact: { level: 'low', basis: 'measured' },
         epistemic: 'measured',
-        source: { file: 'docs/guides/erp-impl-guide/recipes.md' },
+        source: { file: 'docs/age-guides/erp-impl-guide/recipes.md' },
       },
       {
         id: 'k-po',
@@ -51,7 +51,7 @@ before(() => {
         alternatives: [{ means: 'delta' }],
         upgradeImpact: { level: 'medium', basis: 'inferred' },
         epistemic: 'heuristic',
-        source: { file: 'docs/guides/erp-dev-guide/processor-extension.md' },
+        source: { file: 'docs/age-guides/erp-dev-guide/processor-extension.md' },
       },
     ],
   });

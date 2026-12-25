@@ -1,6 +1,6 @@
 // benchmark-check.mjs — 分析基准（analysis-benchmark-v1）结构校验器。
 //
-// 权威：docs/guides/analysis-benchmark.md。
+// 权威：docs/architecture/analysis-benchmark.md。
 // 用法：node tools/benchmark-check.mjs --benchmark <file.json> [--json]
 // 退出码：0 合法；1 校验失败（逐条列出）；2 用法/IO 错误。
 

@@ -12,7 +12,7 @@ verify: [doc-refs, doc-timeliness, registry-verify]
 
 ## Current Baseline
 
-- erp-impl-guide（只读 `/Volumes/data2/app/nop-app-erp/docs/guides/erp-impl-guide/`）：README（配置优先入口 + 六类配置面表含升级影响列）+ 6 配置面文件（feature-flags / dictionaries / voucher-templates / master-data-config / permissions-config / deployment-config）+ recipes.md（10 行）。
+- erp-impl-guide（只读 `/Volumes/data2/app/nop-app-erp/docs/age-guides/erp-impl-guide/`）：README（配置优先入口 + 六类配置面表含升级影响列）+ 6 配置面文件（feature-flags / dictionaries / voucher-templates / master-data-config / permissions-config / deployment-config）+ recipes.md（10 行）。
 - 权威源：`customization-capabilities.md`、erp 源/配置（orm、字典定义、feature 开关定义）、registry（87 entries；config-surface 13、recipes decision-row 10）。
 - WI2 已实测：ErpFinVoucherTemplate.acctSchemaId（orm:594，账套级，无组织维度）；I1 = voucher-templates 升级影响 declared/inferred 双条目不一致；I3 = voucher-templates.md 未提 acctSchemaId。
 

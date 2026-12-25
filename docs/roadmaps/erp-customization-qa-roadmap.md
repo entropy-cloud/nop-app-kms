@@ -7,7 +7,7 @@ audit-rounds: 0
 > Format rules: `docs/age-guides/roadmap-authoring.md`. 执行指南：`docs/age-guides/roadmap-goal-execution.md`。
 > 目标：让「**任何关于 nop-app-erp 定制性的问题**——这个需求能不能配出来、在哪里定制、用什么手段、如何做、做了会不会破坏升级、业务逻辑模型本身是否完备正确——」都能由 **KMS 工具 + AI 智能分析**给出**带证据路径的可追溯回答**，而不是靠人翻文档和 grep。
 > 被分析对象：`/Volumes/data2/app/nop-app-erp`（独立 git 仓库，只在本 roadmap 明确授权的工作项里写入）。
-> 配套交付（产品侧文档，已落地）：`nop-app-erp/docs/guides/erp-impl-guide/`（配置定制，索引 + 6 配置面文件 + recipes）、`nop-app-erp/docs/guides/erp-dev-guide/`（开发定制，索引 + 决策矩阵 + 8 手段 + 验证清单）；能力权威 `nop-app-erp/docs/architecture/customization-capabilities.md`。
+> 配套交付（产品侧文档，已落地）：`nop-app-erp/docs/age-guides/erp-impl-guide/`（配置定制，索引 + 6 配置面文件 + recipes）、`nop-app-erp/docs/age-guides/erp-dev-guide/`（开发定制，索引 + 决策矩阵 + 8 手段 + 验证清单）；能力权威 `nop-app-erp/docs/architecture/customization-capabilities.md`。
 
 ## 问题定义（"定制问题无法回答"的可操作含义）
 
@@ -22,8 +22,8 @@ audit-rounds: 0
 
 ### M0 — 定制指南交付（产品侧，直接交付）
 
-- [x] WI1 erp-impl-guide 配置定制实施指南（Deliverable: `nop-app-erp/docs/guides/erp-impl-guide/` 目录：README 索引 + 配置优先决策入口 + feature-flags/dictionaries/voucher-templates/master-data-config/permissions-config/deployment-config 六配置面文件 + recipes 需求映射；直接交付：文档撰写，lead 撰写并自审）
-- [x] WI2 erp-dev-guide 开发定制指南（Deliverable: `nop-app-erp/docs/guides/erp-dev-guide/` 目录：README 索引（决策链 + 硬规则 + 两层边界 + 手段索引表）+ decision-matrix + 8 手段文件（model-first/delta-customization/reserved-layer/processor-extension/derived-fields/dynamic-models/module-assembly/tenant-overlay）+ verification-checklist；直接交付：文档撰写，lead 撰写并自审）
+- [x] WI1 erp-impl-guide 配置定制实施指南（Deliverable: `nop-app-erp/docs/age-guides/erp-impl-guide/` 目录：README 索引 + 配置优先决策入口 + feature-flags/dictionaries/voucher-templates/master-data-config/permissions-config/deployment-config 六配置面文件 + recipes 需求映射；直接交付：文档撰写，lead 撰写并自审）
+- [x] WI2 erp-dev-guide 开发定制指南（Deliverable: `nop-app-erp/docs/age-guides/erp-dev-guide/` 目录：README 索引（决策链 + 硬规则 + 两层边界 + 手段索引表）+ decision-matrix + 8 手段文件（model-first/delta-customization/reserved-layer/processor-extension/derived-fields/dynamic-models/module-assembly/tenant-overlay）+ verification-checklist；直接交付：文档撰写，lead 撰写并自审）
 
 ### C0 — 定制面基线
 

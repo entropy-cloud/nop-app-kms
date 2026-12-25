@@ -18,11 +18,11 @@ import { validateKnowledgeReport } from '../knowledge-report.mjs';
 
 const CLI = fileURLToPath(new URL('../customization-registry.mjs', import.meta.url));
 const CAP = 'docs/architecture/customization-capabilities.md';
-const DECISION_MATRIX = 'docs/guides/erp-dev-guide/decision-matrix.md';
-const RECIPES = 'docs/guides/erp-impl-guide/recipes.md';
-const IMPL_README = 'docs/guides/erp-impl-guide/README.md';
-const DEV_README = 'docs/guides/erp-dev-guide/README.md';
-const VERIFICATION = 'docs/guides/erp-dev-guide/verification-checklist.md';
+const DECISION_MATRIX = 'docs/age-guides/erp-dev-guide/decision-matrix.md';
+const RECIPES = 'docs/age-guides/erp-impl-guide/recipes.md';
+const IMPL_README = 'docs/age-guides/erp-impl-guide/README.md';
+const DEV_README = 'docs/age-guides/erp-dev-guide/README.md';
+const VERIFICATION = 'docs/age-guides/erp-dev-guide/verification-checklist.md';
 
 const runCli = (...args) => spawnSync(process.execPath, [CLI, ...args], { encoding: 'utf8' });
 const runCliEnv = (env, ...args) => spawnSync(process.execPath, [CLI, ...args], { encoding: 'utf8', env: { ...process.env, ...env } });
@@ -228,13 +228,13 @@ void test('a missing pinned source exits 1 but still writes the package for diag
   const root = makeFixtureRoot();
   const out = path.join(root, '_out');
   try {
-    fs.rmSync(path.join(root, 'docs/guides/erp-dev-guide/tenant-overlay.md'));
+    fs.rmSync(path.join(root, 'docs/age-guides/erp-dev-guide/tenant-overlay.md'));
     const result = runCli('--input', root, '--output', out);
     assert.equal(result.status, 1);
     assert.match(result.stderr, /missing required source/);
     const registry = JSON.parse(fs.readFileSync(path.join(out, REGISTRY_FILE), 'utf8'));
-    assert.ok(registry.diagnostics.some((d) => d.severity === 'error' && d.file === 'docs/guides/erp-dev-guide/tenant-overlay.md'));
-    assert.equal(registry.totals.bySource['docs/guides/erp-dev-guide/tenant-overlay.md'], 0);
+    assert.ok(registry.diagnostics.some((d) => d.severity === 'error' && d.file === 'docs/age-guides/erp-dev-guide/tenant-overlay.md'));
+    assert.equal(registry.totals.bySource['docs/age-guides/erp-dev-guide/tenant-overlay.md'], 0);
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
   }

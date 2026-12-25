@@ -8,7 +8,7 @@ verify: [test, doc-hygiene]
 # 2026-12-22-0625-wi7-deployment-runbook-plan M2-WI7 Deployment and operations runbook
 
 > Source: roadmap `docs/roadmaps/pdf-pipeline-service-roadmap.md` M2-WI7
-> Related: `docs/architecture/pdf-pipeline-service.md` (§Operations, §Configuration), `docs/context/public-tool-locations.md` (MinerU / model service locations), `docs/guides/local-model-deployment.md`
+> Related: `docs/architecture/pdf-pipeline-service.md` (§Operations, §Configuration), `docs/context/public-tool-locations.md` (MinerU / model service locations), `docs/references/local-model-deployment.md`
 
 ## Current Baseline
 
@@ -36,7 +36,7 @@ verify: [test, doc-hygiene]
 ## Task Route
 
 - Type: `implementation-only change`
-- Owner Docs: `docs/architecture/pdf-pipeline-service.md`, new `docs/guides/pdf-pipeline-operations.md`
+- Owner Docs: `docs/architecture/pdf-pipeline-service.md`, new `docs/references/pdf-pipeline-operations.md`
 - Skill Selection Basis: none apply. Shell/plist/unit files and a Node renderer; no Office document, desktop UI or DSH plugin.
 
 ## Infrastructure And Config Prereqs
@@ -81,11 +81,11 @@ Exit Criteria:
 
 ## Phase 3 — Operations runbook
 
-Targets: `docs/guides/pdf-pipeline-operations.md`
+Targets: `docs/references/pdf-pipeline-operations.md`
 
 - [x] Write the current-tense runbook with copyable commands:
   - Overview and the two-service picture (pipeline service + query service).
-  - Prerequisites: Node >= 25, the ingest CLI and MinerU venv, model endpoints, a writable data root and `analyzed/` root; links to `docs/context/public-tool-locations.md` and `docs/guides/local-model-deployment.md`.
+  - Prerequisites: Node >= 25, the ingest CLI and MinerU venv, model endpoints, a writable data root and `analyzed/` root; links to `docs/context/public-tool-locations.md` and `docs/references/local-model-deployment.md`.
   - Install: render units, create the env file (`chmod 600`), generate a token, choose loopback vs LAN bind, create the data root, dry-run `check-config`.
   - Start/stop/status: launchd (`launchctl bootstrap gui/$UID …`, `bootout`, `print`) and systemd (`systemctl enable --now`, `status`, `stop`), plus the foreground form.
   - Verify: `/health`, `/v1/capabilities`, `client.mjs doctor`, and one small `--until S0` upload/download.
@@ -105,12 +105,12 @@ Exit Criteria:
 
 ## Phase 4 — Registration and full-suite verification
 
-Targets: `docs/index.md`, `docs/guides/README.md`, `AGENTS.md`, `docs/context/codebase-map.md`, `docs/logs/2026/12-22.md`, `tools/pdf-pipeline/README.md`, `docs/architecture/pdf-pipeline-service.md`
+Targets: `docs/index.md`, `docs/age-guides/README.md`, `AGENTS.md`, `docs/context/codebase-map.md`, `docs/logs/2026/12-22.md`, `tools/pdf-pipeline/README.md`, `docs/architecture/pdf-pipeline-service.md`
 
-- [x] Add `docs/guides/pdf-pipeline-operations.md` to the `docs/index.md` routing table.
+- [x] Add `docs/references/pdf-pipeline-operations.md` to the `docs/index.md` routing table.
 - [x] Update the owner doc's environment table with `PDF_PIPELINE_AUTH_REQUIRED` and `PDF_PIPELINE_CONFIG`, and point §Operations at the runbook and rendered deploy assets.
-- [x] Add the guide row to `docs/guides/README.md` ("Adding A Guide" requires it in the same change).
-- [x] Add an `AGENTS.md` Task Routing row: deploying or operating the PDF pipeline service → `docs/guides/pdf-pipeline-operations.md` (deployment is a real task class; if the maintainer prefers no row, record the reason instead).
+- [x] Add the guide row to `docs/age-guides/README.md` ("Adding A Guide" requires it in the same change).
+- [x] Add an `AGENTS.md` Task Routing row: deploying or operating the PDF pipeline service → `docs/references/pdf-pipeline-operations.md` (deployment is a real task class; if the maintainer prefers no row, record the reason instead).
 - [x] Add a deploy-assets row to `docs/context/codebase-map.md` Common Change Routes.
 - [x] Link the runbook from `tools/pdf-pipeline/README.md`.
 - [x] Append a WI7 entry to the top of `docs/logs/2026/12-22.md` with decisions and evidence.
@@ -134,7 +134,7 @@ Exit Criteria:
   - Blocking (the launchd asset cannot start the service): the wrapper resolves `node` from PATH, but launchd jobs run with `/usr/bin:/bin:/usr/sbin:/sbin` (`launchctl getenv PATH` is empty; node is `/opt/homebrew/bin/node`) and the plist sets only `PDF_PIPELINE_ENV_FILE`, while `{{NODE}}` (`process.execPath`) is used only by the systemd template. `StandardOutPath`/`StandardErrorPath` also point into `{{LOG_DIR}}` (`$HOME/Library/Logs/pdf-pipeline`), which does not exist and which neither `render.mjs` nor the install steps create. The Phase 2 probe runs under the interactive PATH, so it passes while the real plist fails. Fix: pass `{{NODE}}` to the wrapper (e.g. plist `EnvironmentVariables` `PDF_PIPELINE_NODE`) or set PATH, create `{{LOG_DIR}}`, and have the probe spawn the wrapper with a launchd-like minimal PATH plus an assertion that the plist's log dir exists after render.
   - Blocking (rotation does not revoke the old token): the step "add the new token as `PDF_PIPELINE_TOKEN`, move the old to `_PREVIOUS`, restart, then remove the old" omits a restart after removal; tokens resolve once at startup (`createAuthGate` in `server.mjs`), so the old token stays accepted until the next restart. Fix: pin the second restart (`launchctl kickstart -k` / `systemctl restart`) after removing `_PREVIOUS`, and state that env changes apply only at process start.
   - Blocking (Phase 3 exit criteria are asserted, not proven): the only proof is a self-classification ("executed by a test or marked operator-only") plus `check-doc-references`, so every command can be marked operator-only, including the safe local ones (`/health`, `/v1/capabilities`, `client.mjs doctor`, one `--until S0` upload/download on a temp data root — WI4 already ran a real S0 probe). Fix: require a recorded walkthrough on a temp data root with its output in `## Verification`, reserving operator-only for launchctl/systemctl and MinerU/model-dependent steps, each with a reason.
-  - Blocking (registration incomplete): Phase 4 registers the guide only in `docs/index.md` (plus codebase-map, README and log). `docs/guides/README.md` ("Adding A Guide") requires its row there in the same change, and a decision on an `AGENTS.md` Task Routing row. Fix: add `docs/guides/README.md` to Phase 4 targets/items and either add the AGENTS.md row or state why it is not task-relevant.
+  - Blocking (registration incomplete): Phase 4 registers the guide only in `docs/index.md` (plus codebase-map, README and log). `docs/age-guides/README.md` ("Adding A Guide") requires its row there in the same change, and a decision on an `AGENTS.md` Task Routing row. Fix: add `docs/age-guides/README.md` to Phase 4 targets/items and either add the AGENTS.md row or state why it is not task-relevant.
   - Non-blocking: pin the wrapper's missing-env-file behavior (today "source when present" silently starts the loopback defaults with the repo data root); warn-and-continue vs refuse should be explicit.
   - Non-blocking: `env.example` defaults to `0.0.0.0` with no TLS; consider `127.0.0.1` as the default with a commented LAN block (the runbook still explains the reverse proxy).
   - Non-blocking: pin the unit's `Description`/`After`/`Wants` values and the exact install command the renderer prints; XML values (`{{REPO_ROOT}}`, `{{LOG_DIR}}`) are substituted without `&`/`<` escaping.
@@ -143,7 +143,7 @@ Exit Criteria:
 
 - dispatch review #review-pdf-wi7-20261222-2-4f9c1b83 to pdf-wi7-reviewer
 - 2026-12-22：iteration 2，共识 pass #review-pdf-wi7-20261222-2-4f9c1b83
-  - The five iteration-1 blockers are substantively resolved: the LAN path now has an env channel (`PDF_PIPELINE_AUTH_REQUIRED`, `PDF_PIPELINE_CONFIG`) with a positive wrapper probe (0.0.0.0 + token → `/v1/queue` 200/401), the launchd asset passes `PDF_PIPELINE_NODE` and the renderer creates the log dir (probe runs with `PATH=/usr/bin:/bin`), rotation pins both restarts with old-401/new-200 checks, Phase 3 requires a recorded temp-root walkthrough, and Phase 4 registers the guide in `docs/guides/README.md` and `AGENTS.md`.
+  - The five iteration-1 blockers are substantively resolved: the LAN path now has an env channel (`PDF_PIPELINE_AUTH_REQUIRED`, `PDF_PIPELINE_CONFIG`) with a positive wrapper probe (0.0.0.0 + token → `/v1/queue` 200/401), the launchd asset passes `PDF_PIPELINE_NODE` and the renderer creates the log dir (probe runs with `PATH=/usr/bin:/bin`), rotation pins both restarts with old-401/new-200 checks, Phase 3 requires a recorded temp-root walkthrough, and Phase 4 registers the guide in `docs/age-guides/README.md` and `AGENTS.md`.
   - Non-blocking: Phase 1 now changes the service config contract, but Goals/Non-Goals still say deployment assets only / "no change to service behavior" and Rollback does not mention reverting the config change; reconcile those three sections and add the two env vars to the package README's Configuration list in Phase 4.
   - Non-blocking: pin the second probe case's env (`PDF_PIPELINE_AUTH_REQUIRED` unset) so the asserted `auth.required` proves the bind rule; with `AUTH_REQUIRED=true` and no token, `createAuthGate` fails with field `auth.tokens` whose message ("auth.required needs at least one resolved token") also matches the substring.
   - Non-blocking: pin empty-string behavior for `PDF_PIPELINE_AUTH_REQUIRED` (other env overrides skip empty via `isApplied`, while "anything else is ConfigError" reads as empty → error).
@@ -153,7 +153,7 @@ Exit Criteria:
 
 ## Verification
 
-- payload b18d2e99de2017f15b9779a0e144ed7ff07ddb02bf7f319a29a2ac821f27c9a8 base=0d0b906cb9e872edc6fb7450e06703da2e8a1731 paths=["AGENTS.md","docs/architecture/pdf-pipeline-service.md","docs/context/codebase-map.md","docs/guides/README.md","docs/guides/pdf-pipeline-operations.md","docs/index.md","docs/logs/2026/12-22.md","docs/plans/pdf-pipeline-service/2026-12-22-0625-wi7-deployment-runbook-plan.md","docs/roadmaps/pdf-pipeline-service-roadmap.md","tools/pdf-pipeline/README.md","tools/pdf-pipeline/deploy/env.example","tools/pdf-pipeline/deploy/launchd.plist.tpl","tools/pdf-pipeline/deploy/render.mjs","tools/pdf-pipeline/deploy/run-pdf-pipeline.sh","tools/pdf-pipeline/deploy/systemd.service.tpl","tools/pdf-pipeline/src/config.mjs","tools/pdf-pipeline/tests/config.test.mjs","tools/pdf-pipeline/tests/deploy.test.mjs"]
+- payload b18d2e99de2017f15b9779a0e144ed7ff07ddb02bf7f319a29a2ac821f27c9a8 base=0d0b906cb9e872edc6fb7450e06703da2e8a1731 paths=["AGENTS.md","docs/architecture/pdf-pipeline-service.md","docs/context/codebase-map.md","docs/age-guides/README.md","docs/references/pdf-pipeline-operations.md","docs/index.md","docs/logs/2026/12-22.md","docs/plans/pdf-pipeline-service/2026-12-22-0625-wi7-deployment-runbook-plan.md","docs/roadmaps/pdf-pipeline-service-roadmap.md","tools/pdf-pipeline/README.md","tools/pdf-pipeline/deploy/env.example","tools/pdf-pipeline/deploy/launchd.plist.tpl","tools/pdf-pipeline/deploy/render.mjs","tools/pdf-pipeline/deploy/run-pdf-pipeline.sh","tools/pdf-pipeline/deploy/systemd.service.tpl","tools/pdf-pipeline/src/config.mjs","tools/pdf-pipeline/tests/config.test.mjs","tools/pdf-pipeline/tests/deploy.test.mjs"]
 - pass test pdf-wi7-verify-20261222-1 exit=0 payload=b18d2e99de2017f15b9779a0e144ed7ff07ddb02bf7f319a29a2ac821f27c9a8
 - pass doc-hygiene pdf-wi7-verify-20261222-2 exit=0 payload=b18d2e99de2017f15b9779a0e144ed7ff07ddb02bf7f319a29a2ac821f27c9a8
 - evidence test: `node --test 'tools/pdf-pipeline/tests/**/*.test.mjs'` → 281 tests / 281 pass / 0 fail, exit 0 (8 consecutive green runs; the pre-existing worker timing tests flake rarely under full-suite parallel load, and the pre-WI7 baseline flakes too: 1 failure in 20 baseline runs)

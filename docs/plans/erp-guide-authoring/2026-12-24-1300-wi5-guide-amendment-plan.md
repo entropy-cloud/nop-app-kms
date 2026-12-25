@@ -39,7 +39,7 @@ verify: [doc-refs, doc-timeliness, registry-verify, registry-rerun]
 ## Task Route
 
 - Type: documentation amendment（erp guide 文件，授权写入）
-- Owner Docs: erp `docs/guides/erp-dev-guide/`、`erp-impl-guide/`；kms 侧 `docs/roadmaps/erp-guide-authoring-roadmap.md`（tick）
+- Owner Docs: erp `docs/age-guides/erp-dev-guide/`、`erp-impl-guide/`；kms 侧 `docs/roadmaps/erp-guide-authoring-roadmap.md`（tick）
 - Skill Selection Basis: 标准 plan → 独立 draft review → 独立执行 → 独立 closure audit。
 
 ## Infrastructure And Config Prereqs
@@ -56,7 +56,7 @@ verify: [doc-refs, doc-timeliness, registry-verify, registry-rerun]
 
 ## Phase 1 — dev-guide 修正（F-1..F-4）
 
-Targets: erp `docs/guides/erp-dev-guide/model-first.md`, `reserved-layer.md`, `processor-extension.md`, `README.md`
+Targets: erp `docs/age-guides/erp-dev-guide/model-first.md`, `reserved-layer.md`, `processor-extension.md`, `README.md`
 Skill: none
 
 - [x] (Fix) F-1：model-first.md 计数改为实测口径（19 个 source ORM 模型文件 / 481 实体，删除不可复现的 162）。
@@ -70,7 +70,7 @@ Exit Criteria:
 
 ## Phase 2 — impl-guide 修正（F-7..F-10、F-13）与 registry 重跑证明
 
-Targets: erp `docs/guides/erp-impl-guide/permissions-config.md`, `deployment-config.md`, `dictionaries.md`, `voucher-templates.md`, `recipes.md`, `README.md`
+Targets: erp `docs/age-guides/erp-impl-guide/permissions-config.md`, `deployment-config.md`, `dictionaries.md`, `voucher-templates.md`, `recipes.md`, `README.md`
 Skill: none
 
 - [x] (Fix) F-7：permissions-config.md 82→58（如可注口径：19 web×2 + 19 app + 1 app-erp-all）。

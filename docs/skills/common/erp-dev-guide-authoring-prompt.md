@@ -1,6 +1,6 @@
 # ERP Dev-Guide Authoring Prompt
 
-Use this prompt when drafting or revising the development-side customization guide for a Nop-platform product (reference instance: `nop-app-erp/docs/guides/erp-dev-guide/` — README index + decision matrix + per-means files + verification checklist). It turns a customization capability into evidence-backed developer guidance: for each business development need, which delta/customization means to use, at which customization point, with what constraints and verification.
+Use this prompt when drafting or revising the development-side customization guide for a Nop-platform product (reference instance: `nop-app-erp/docs/age-guides/erp-dev-guide/` — README index + decision matrix + per-means files + verification checklist). It turns a customization capability into evidence-backed developer guidance: for each business development need, which delta/customization means to use, at which customization point, with what constraints and verification.
 
 Do not use it for pure configuration-surface guidance (use `erp-impl-guide-authoring-prompt.md`) or for answering one-off customization questions (use the `customization-qa` skill).
 

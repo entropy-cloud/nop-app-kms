@@ -31,10 +31,10 @@
 ### 2.1 sage-wiki — 与 KMS 最接近的设计孪生
 
 - 架构几乎同形：`raw/` 不可变 → 编译器生成 `wiki/` + `.sage/wiki.db`（FTS5 + 向量 + 本体 + 队列）+ `.manifest.json`（源↔文章映射）；图是“编译输出”而非第二数据库（README.md:32-36）。
-- 检索统一管线：强信号 BM25 探测（top≥0.4 且 2× gap 跳过改写）→ 1 次 LLM 产生 2 lex + 1 vec + 1 HyDE → chunk/doc BM25 + 向量 + 图邻近（≤2 跳）→ 文档键加权 RRF `w/(60+rank)` → rerank top-15（位置权重 75/25、60/40、40/60）→ 覆盖门 → token 预算（`docs/guides/search-quality.md:9-63,90-99`）。
+- 检索统一管线：强信号 BM25 探测（top≥0.4 且 2× gap 跳过改写）→ 1 次 LLM 产生 2 lex + 1 vec + 1 HyDE → chunk/doc BM25 + 向量 + 图邻近（≤2 跳）→ 文档键加权 RRF `w/(60+rank)` → rerank top-15（位置权重 75/25、60/40、40/60）→ 覆盖门 → token 预算（`docs/age-guides/search-quality.md:9-63,90-99`）。
 - 治理明显更强：compile key = 源 hash + 管线版本 + 模板 hash + 模型配置（`internal/compiler/compilekey.go:20-53,97-143`）；输出信任隔离（pending/confirmed/conflict/stale）、双时态图边、事件流/HMAC webhook、成本账本、S3 镜像/PITR（README.md:431-508,612-688）。
 - 19 MCP 工具 + 20 条 REST/OpenAPI 3.1 +  SDK（README.md:274-304）。
-- 弱点：pre-1.0 契约易变；证据 span 来自摘要而非原始 PDF（`docs/guides/graph-memory.md:31-41`）；跨进程向量缓存不一致（`search-quality.md:101-107`）。
+- 弱点：pre-1.0 契约易变；证据 span 来自摘要而非原始 PDF（`docs/age-guides/graph-memory.md:31-41`）；跨进程向量缓存不一致（`search-quality.md:101-107`）。
 
 ### 2.2 openwiki — 最强的增量/审计模型
 

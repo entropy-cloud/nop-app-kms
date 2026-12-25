@@ -5,7 +5,7 @@ audit-rounds: 0
 # Roadmap：ERP 双 Guide 证据化复核与提示词沉淀（ERP Guide Authoring）
 
 > Format rules: `docs/age-guides/roadmap-authoring.md`. 执行指南：`docs/age-guides/roadmap-goal-execution.md`。
-> 背景：`nop-app-erp/docs/guides/erp-dev-guide/` 与 `erp-impl-guide/` 已由 `erp-customization-qa-roadmap` WI1/WI2 交付并验收（2026-12-22）。本 roadmap 不重写它们，而是：(a) 把「如何拟制/修订这两个 guide」沉淀为两个可复用提示词；(b) 用已建成的分析工具链对两个 guide 做逐条证据化复核与增补，使 guide 内容与 registry / erp 源保持可验证一致。
+> 背景：`nop-app-erp/docs/age-guides/erp-dev-guide/` 与 `erp-impl-guide/` 已由 `erp-customization-qa-roadmap` WI1/WI2 交付并验收（2026-12-22）。本 roadmap 不重写它们，而是：(a) 把「如何拟制/修订这两个 guide」沉淀为两个可复用提示词；(b) 用已建成的分析工具链对两个 guide 做逐条证据化复核与增补，使 guide 内容与 registry / erp 源保持可验证一致。
 > 被写对象：`/Volumes/data2/app/nop-app-erp`（独立 git 仓库，仅 WI5 明确授权写入；WI1–WI4、WI6 全程只读 erp）。
 > 原理参考：`/Volumes/data2/app/nop-entropy/docs-for-ai`（只读）。
 

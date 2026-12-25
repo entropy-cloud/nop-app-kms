@@ -14,8 +14,8 @@ verify: [test, typecheck, registry-selftest, registry-test, registry-erp, regist
 
 - 知识源（erp checkout `/Volumes/data2/app/nop-app-erp`，只读；`ERP_DIR` 可覆盖）固定 **20** 份文档：
   - `docs/architecture/customization-capabilities.md`（260 行）：8 行能力总览表、Model→Delta→Java 决策顺序、**11 行定制场景决策矩阵**（约 208-224）、“升级路径保护”5 条编号项 + 每能力“实证状态注记”。
-  - `docs/guides/erp-impl-guide/`：`README.md`（配置优先入口 + 六类配置面表，含“升级影响”列）、`feature-flags.md`、`dictionaries.md`、`voucher-templates.md`、`master-data-config.md`、`permissions-config.md`、`deployment-config.md`、`recipes.md`（10 行客户需求→配置映射表）。
-  - `docs/guides/erp-dev-guide/`：`README.md`（决策链 + A–H 手段索引）、`decision-matrix.md`（**15 行**定制需求→首选手段/备选/关键约束）、`model-first.md`、`delta-customization.md`、`reserved-layer.md`、`processor-extension.md`、`derived-fields.md`、`dynamic-models.md`、`module-assembly.md`、`tenant-overlay.md`、`verification-checklist.md`（8 条交付前清单 + 5 条反模式）。
+  - `docs/age-guides/erp-impl-guide/`：`README.md`（配置优先入口 + 六类配置面表，含“升级影响”列）、`feature-flags.md`、`dictionaries.md`、`voucher-templates.md`、`master-data-config.md`、`permissions-config.md`、`deployment-config.md`、`recipes.md`（10 行客户需求→配置映射表）。
+  - `docs/age-guides/erp-dev-guide/`：`README.md`（决策链 + A–H 手段索引）、`decision-matrix.md`（**15 行**定制需求→首选手段/备选/关键约束）、`model-first.md`、`delta-customization.md`、`reserved-layer.md`、`processor-extension.md`、`derived-fields.md`、`dynamic-models.md`、`module-assembly.md`、`tenant-overlay.md`、`verification-checklist.md`（8 条交付前清单 + 5 条反模式）。
 - 文档结构：Markdown；决策表是 GFM 表格；means/config 文件是 `# 标题` + `## 适用 / 位置 / 步骤 / 升级影响 / 已知陷阱 / 实证状态与升级影响` 等 H2 段落；全部人类叙事，无机器格式。
 - 现有派生事实机制（`docs/design/knowledge-surface-epistemics.md` §2/§4）：
   - `tools/knowledge-report.mjs`：`knowledge-report-v1` 信封（通道即类别：`checks→proved`、`facts→measured`、`signals→heuristic`、`judgments→judged`；`buildKnowledgeReport` / `validateKnowledgeReport` / `serializeReport` / `makeFact` / `makeSignal`）。fact/signal 的 `id` 是**内容身份**（`fact-<hex16>` / `signal-<hex16>`），不接受外部指定。报告体禁止时间戳。

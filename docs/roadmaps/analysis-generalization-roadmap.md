@@ -37,13 +37,13 @@ audit-rounds: 0
 
 ### G3 — 深度问答基准（可复用方法）
 
-- [x] WI6 benchmark schema + 校验器：`tools/benchmark-check.mjs`（`analysis-benchmark-v1` 封闭键校验：唯一 `Q<n>` id、question ≥10 字符、≥2 个不同证据面、answerForm、replay）+ `docs/guides/analysis-benchmark.md` + 结构化题集 `docs/analysis/2026-12-22-0730-erp-deep-question-benchmark.json`。验收：erp 11 题全部被接受（Q10 补了第二个证据面 M），测试 3/3；CLI `OK（11 题）` exit 0。
+- [x] WI6 benchmark schema + 校验器：`tools/benchmark-check.mjs`（`analysis-benchmark-v1` 封闭键校验：唯一 `Q<n>` id、question ≥10 字符、≥2 个不同证据面、answerForm、replay）+ `docs/architecture/analysis-benchmark.md` + 结构化题集 `docs/analysis/2026-12-22-0730-erp-deep-question-benchmark.json`。验收：erp 11 题全部被接受（Q10 补了第二个证据面 M），测试 3/3；CLI `OK（11 题）` exit 0。
 - [x] WI7 replay harness：`tools/benchmark-verify.mjs` 执行每题 `replay`（bash、只读、120s 超时）并核对 `expect` 片段；schema 扩了必填 `expect[]`（validator 与 guide 同步）。验收：erp 11 题真实 replay 全通过（6/6 测试，含真实命令的集成测试）；篡改一个声明数字 → 该题 `missing:<token>` 失败；replay 非零退出 → `replay-exit:<code>`；schema 非法 → 零执行。
 - [x] WI8 第二个项目的问答集：`docs/analysis/2026-12-22-0745-entropy-deep-question-benchmark.json`，6 题全部通过 `benchmark-check` 与 `benchmark-verify`（真实 replay）。与 erp 基准的差异已记录：投影面是 `FSM`/`KERNEL`/`TREE`（没有 model/orm/runtime 索引可用）；`_tmp` 是 symlink，根级 `find` 不跟随，必须单列 pilot 目录；kernel 的 P1 witness 按模型序不排序；`nop-entropy` checkout 内 tracked fsm 为 0，语料只在 `_tmp`。
 
 ### G4 — 决策与收敛（通用流程）
 
-- [x] WI9 decision registry 工具化：`tools/decision-registry.mjs`（解析 markdown 表 + `decisions-json` 副本；校验 id 集合相等且各自唯一、status 两侧一致且 ∈ `decided|implemented|superseded|deferred`、JSON 必填字段；`--check`/`--list`/`--query`）+ `docs/guides/decision-registry.md`。验收：现有 erp 登记表 `--check` OK、`--query P3` 命中 D-02；篡改 JSON 副本 status、删除 id、重复 id、非法 status 均失败（6/6 测试）。
+- [x] WI9 decision registry 工具化：`tools/decision-registry.mjs`（解析 markdown 表 + `decisions-json` 副本；校验 id 集合相等且各自唯一、status 两侧一致且 ∈ `decided|implemented|superseded|deferred`、JSON 必填字段；`--check`/`--list`/`--query`）+ `docs/architecture/decision-registry.md`。验收：现有 erp 登记表 `--check` OK、`--query P3` 命中 D-02；篡改 JSON 副本 status、删除 id、重复 id、非法 status 均失败（6/6 测试）。
 - [x] WI10 convergence report：`tools/convergence.mjs`（`--consistency` + 可选 `--attributed` 名单与 `--benchmark`）输出 `{error, warn, info, problems, attributed, unexplained, deepQuestionsFailed, exitCode, unexplainedKeys}`；`info` 不是问题，`unexplained = problems - attributed`，失败题或未解释项使退出码为 1。验收：当前 erp 报告实测 `error=0 warn=0 info=3920 unexplained=0` exit 0；注入一条未归因 error → unexplained 1 且 exit 1；加入归因名单后归零；失败的 benchmark 题使 `deepQuestionsFailed=1`（6/6 测试）。
 - [x] WI11 baseline-update discipline：`tools/baseline-check.mjs`（对比 before/after 的列表字段并按 canonical JSON 归一化；有 added/removed 时理由字段必须非空且与 before 不同，否则 exit 1）。验收：对 union 重基线回放（`git show c88fe57^:...failset-baseline.json` vs 当前）复算 **added 2 / removed 3**、exit 0；6/6 测试。
 

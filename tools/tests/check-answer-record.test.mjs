@@ -9,7 +9,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const CLI = fileURLToPath(new URL('../check-answer-record.mjs', import.meta.url));
-const DOC = 'docs/guides/analysis-benchmark.md';
+const DOC = 'docs/architecture/analysis-benchmark.md';
 const TOOL = 'tools/benchmark-check.mjs';
 const dirs = [];
 after(() => dirs.forEach((d) => rmSync(d, { recursive: true, force: true })));

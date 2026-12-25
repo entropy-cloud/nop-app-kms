@@ -136,7 +136,7 @@ Skill: none
   - inferred-final 改标仅作用于 P2/P3/P4 的 **PASS** 判定；真实 FAIL 保持 FAIL。理由：把真实结构违例改标 VACUOUS 会吞掉基线 6 条 FAIL，直接违反本计划"基线不回归也不消失"的硬约束；设计权威 §8"判定对象为空→VACUOUS"支持该读法。
   - vendor"头注"以目录级 `tools/vendor/proof-kernel/README.md` 承载（来源仓/分支/提交/映射/同步方式）；5 个内核文件本体保持字节一致，任何内嵌头注都会破坏 sha256 校验——两者不可兼得，按 sync-check 优先裁决。
   - failset-equality 的 XDEF 物化保持计划钉死的正则机制（放宽为兼容 `export const XDEF_TEXT` 具名导出形态）；未采用 import 消费——erp 单体是 CLI 入口，import 会执行其顶层全量校验逻辑。
-  - erp 起始工作区不干净（另一切片 F2：`docs/guides/README.md`、`package.json` modified，F2 untracked 文件 3 个）。WI4 与 F2 在 `package.json` 存在共享脏文件交集：WI4 在其中新增 `check:proof-kernel-sync` 一行，按协调者指示**不提交、由协调者裁决**。
+  - erp 起始工作区不干净（另一切片 F2：`docs/age-guides/README.md`、`package.json` modified，F2 untracked 文件 3 个）。WI4 与 F2 在 `package.json` 存在共享脏文件交集：WI4 在其中新增 `check:proof-kernel-sync` 一行，按协调者指示**不提交、由协调者裁决**。
   - erp 侧文档检查（其仓内 `tools/check-doc-references.mjs` / `check-doc-timeliness.mjs`）exit 1 为**既有红灯**：失败点全部位于 WI4 未触碰的 `docs/skills/*`（指向 ../nop-entropy 的 local 引用）与 `docs/design/*`（dated heading），工作区未修改这些文件。
 
 ## Closure

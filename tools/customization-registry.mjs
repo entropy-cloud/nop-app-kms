@@ -89,30 +89,30 @@ export const REPORT_FILE = 'registry-report.json';
 /** The pinned 20-source set, in the plan's baseline order. */
 export const SOURCE_DOCS = Object.freeze([
   'docs/architecture/customization-capabilities.md',
-  'docs/guides/erp-impl-guide/README.md',
-  'docs/guides/erp-impl-guide/feature-flags.md',
-  'docs/guides/erp-impl-guide/dictionaries.md',
-  'docs/guides/erp-impl-guide/voucher-templates.md',
-  'docs/guides/erp-impl-guide/master-data-config.md',
-  'docs/guides/erp-impl-guide/permissions-config.md',
-  'docs/guides/erp-impl-guide/deployment-config.md',
-  'docs/guides/erp-impl-guide/recipes.md',
-  'docs/guides/erp-dev-guide/README.md',
-  'docs/guides/erp-dev-guide/decision-matrix.md',
-  'docs/guides/erp-dev-guide/model-first.md',
-  'docs/guides/erp-dev-guide/delta-customization.md',
-  'docs/guides/erp-dev-guide/reserved-layer.md',
-  'docs/guides/erp-dev-guide/processor-extension.md',
-  'docs/guides/erp-dev-guide/derived-fields.md',
-  'docs/guides/erp-dev-guide/dynamic-models.md',
-  'docs/guides/erp-dev-guide/module-assembly.md',
-  'docs/guides/erp-dev-guide/tenant-overlay.md',
-  'docs/guides/erp-dev-guide/verification-checklist.md',
+  'docs/age-guides/erp-impl-guide/README.md',
+  'docs/age-guides/erp-impl-guide/feature-flags.md',
+  'docs/age-guides/erp-impl-guide/dictionaries.md',
+  'docs/age-guides/erp-impl-guide/voucher-templates.md',
+  'docs/age-guides/erp-impl-guide/master-data-config.md',
+  'docs/age-guides/erp-impl-guide/permissions-config.md',
+  'docs/age-guides/erp-impl-guide/deployment-config.md',
+  'docs/age-guides/erp-impl-guide/recipes.md',
+  'docs/age-guides/erp-dev-guide/README.md',
+  'docs/age-guides/erp-dev-guide/decision-matrix.md',
+  'docs/age-guides/erp-dev-guide/model-first.md',
+  'docs/age-guides/erp-dev-guide/delta-customization.md',
+  'docs/age-guides/erp-dev-guide/reserved-layer.md',
+  'docs/age-guides/erp-dev-guide/processor-extension.md',
+  'docs/age-guides/erp-dev-guide/derived-fields.md',
+  'docs/age-guides/erp-dev-guide/dynamic-models.md',
+  'docs/age-guides/erp-dev-guide/module-assembly.md',
+  'docs/age-guides/erp-dev-guide/tenant-overlay.md',
+  'docs/age-guides/erp-dev-guide/verification-checklist.md',
 ]);
 
 const CAP_DOC = SOURCE_DOCS[0];
 const IMPL_README = SOURCE_DOCS[1];
-const RECIPES = 'docs/guides/erp-impl-guide/recipes.md';
+const RECIPES = 'docs/age-guides/erp-impl-guide/recipes.md';
 const DEV_README = SOURCE_DOCS[9];
 const DECISION_MATRIX = SOURCE_DOCS[10];
 const VERIFICATION = SOURCE_DOCS[19];
@@ -1030,8 +1030,8 @@ function extractDoc(file, doc, out) {
   if (file === DECISION_MATRIX) return extractDecisionMatrix(file, doc, out);
   if (file === RECIPES) return extractRecipes(file, doc, out);
   if (file === VERIFICATION) return extractVerification(file, doc, out);
-  if (file.startsWith('docs/guides/erp-impl-guide/')) return extractConfigSurface(file, doc, out);
-  if (file.startsWith('docs/guides/erp-dev-guide/')) return extractMeansSurface(file, doc, out);
+  if (file.startsWith('docs/age-guides/erp-impl-guide/')) return extractConfigSurface(file, doc, out);
+  if (file.startsWith('docs/age-guides/erp-dev-guide/')) return extractMeansSurface(file, doc, out);
   return undefined;
 }
 
@@ -1599,7 +1599,7 @@ function miniCorpus() {
     '**两层边界**：改自己的生成保留层用非下划线文件；定制基线产品用 Delta。',
     '',
   ].join('\n');
-  files['docs/guides/erp-dev-guide/model-first.md'] = [
+  files['docs/age-guides/erp-dev-guide/model-first.md'] = [
     '# 手段 A：改源模型 + codegen（model-first）',
     '',
     '## 位置',
@@ -1611,7 +1611,7 @@ function miniCorpus() {
     '源模型随产品演进，升级时可能字段冲突。',
     '',
   ].join('\n');
-  files['docs/guides/erp-dev-guide/reserved-layer.md'] = [
+  files['docs/age-guides/erp-dev-guide/reserved-layer.md'] = [
     '# 手段 C：非下划线保留层（reserved-layer）',
     '',
     '## 步骤',
@@ -1623,7 +1623,7 @@ function miniCorpus() {
     '✅ 实证安全：基线升级时生成层刷新、保留层定制保留。',
     '',
   ].join('\n');
-  files['docs/guides/erp-dev-guide/delta-customization.md'] = [
+  files['docs/age-guides/erp-dev-guide/delta-customization.md'] = [
     '# 手段 B：Delta 差量覆盖（delta-customization）',
     '',
     '## 已知陷阱',
@@ -1635,7 +1635,7 @@ function miniCorpus() {
     '- 升级影响：基线升级后 delta 自动重新合并，定制保留。',
     '',
   ].join('\n');
-  files['docs/guides/erp-dev-guide/dynamic-models.md'] = '# 手段 F：EAV 扩展字段 / nop-dyn 动态实体（dynamic-models）\n\n正文。\n';
+  files['docs/age-guides/erp-dev-guide/dynamic-models.md'] = '# 手段 F：EAV 扩展字段 / nop-dyn 动态实体（dynamic-models）\n\n正文。\n';
   files[VERIFICATION] = [
     '# 验证清单',
     '',
@@ -1728,9 +1728,9 @@ export function selfTest() {
 
   // --- means-surface detail fallback ------------------------------
   const meansEntries = (file) => first.entries.filter((e) => e.source.file === file && e.entryType === 'means-surface');
-  assert(meansEntries('docs/guides/erp-dev-guide/model-first.md')[0].recommendedPoint.detail === '实体元模型：各域 `erp-*-meta` 的 `.xmeta`。', 'detail falls back to the 位置 first sentence');
-  assert(meansEntries('docs/guides/erp-dev-guide/reserved-layer.md')[0].recommendedPoint.detail === '确认目标实体的生成基线存在（`_gen/_Xxx.view.xml`）。', 'detail falls back to the 步骤 first sentence when 位置 is missing');
-  assert(meansEntries('docs/guides/erp-dev-guide/dynamic-models.md')[0].recommendedPoint.detail === '手段 F：EAV 扩展字段 / nop-dyn 动态实体（dynamic-models）', 'detail falls back to the H1 title');
+  assert(meansEntries('docs/age-guides/erp-dev-guide/model-first.md')[0].recommendedPoint.detail === '实体元模型：各域 `erp-*-meta` 的 `.xmeta`。', 'detail falls back to the 位置 first sentence');
+  assert(meansEntries('docs/age-guides/erp-dev-guide/reserved-layer.md')[0].recommendedPoint.detail === '确认目标实体的生成基线存在（`_gen/_Xxx.view.xml`）。', 'detail falls back to the 步骤 first sentence when 位置 is missing');
+  assert(meansEntries('docs/age-guides/erp-dev-guide/dynamic-models.md')[0].recommendedPoint.detail === '手段 F：EAV 扩展字段 / nop-dyn 动态实体（dynamic-models）', 'detail falls back to the H1 title');
 
   const devEntries = first.entries.filter((e) => e.source.file === DEV_README);
   assert(devEntries.length === 4, 'dev README decision chain yields model-first, delta, reserved-layer and processor');

@@ -29,14 +29,14 @@ This `docs/` tree is the durable memory and routing surface for `nop-app-kms`.
 | Know where a document belongs / how to name it | `docs/age-guides/doc-organization.md` |
 | Choose the next work item | the roadmap in `docs/roadmaps/` + `docs/age-guides/roadmap-authoring.md` |
 | Understand the project goal and product shape | `docs/architecture/project-vision.md` → `docs/design/app-overview.md` |
-| Deploy / operate local model services | `docs/guides/local-model-deployment.md` → `docs/architecture/llm-config-decision.md` |
+| Deploy / operate local model services | `docs/references/local-model-deployment.md` → `docs/architecture/llm-config-decision.md` |
 | Understand the current app-layer baseline | `docs/design/app-overview.md` |
 | Classify derived knowledge / define a report envelope | `docs/design/knowledge-surface-epistemics.md` |
 | Understand requirement traceability semantics, identity rules, and AI/human confirmation boundaries | `docs/design/requirements-traceability-design.md` |
 | Understand the current technical baseline | `docs/architecture/system-baseline.md`, `module-boundaries.md` |
 | Understand or operate the PDF pipeline REST service | `docs/architecture/pdf-pipeline-service.md` → `docs/roadmaps/pdf-pipeline-service-roadmap.md` |
 | Plan or review multi-format (Office/legacy) document support | `docs/roadmaps/multi-format-document-pipeline-roadmap.md` → `docs/discussions/2026-12-22-2130-office-format-support.md` |
-| Deploy or operate the PDF pipeline service (install, tokens, logs, backup, upgrade, troubleshooting) | `docs/guides/pdf-pipeline-operations.md` |
+| Deploy or operate the PDF pipeline service (install, tokens, logs, backup, upgrade, troubleshooting) | `docs/references/pdf-pipeline-operations.md` |
 | Route a task before coding | `AGENTS.md` Task Routing → `docs/skills/README.md` + the owner doc |
 | Start or review a non-trivial implementation | `docs/age-guides/plan-authoring-and-execution.md` + the active plan |
 | Review audit workflows | `docs/age-guides/audit-execution.md` + the relevant prompt in `docs/skills/common/` |
@@ -65,7 +65,8 @@ This `docs/` tree is the durable memory and routing surface for `nop-app-kms`.
 Default skeleton:
 
 - `docs/context/` - mandatory AI context and autonomy rules
-- `docs/guides/` - how-to guides (normative)
+- `docs/age-guides/` - AGE template workflow guides (normative)
+- `docs/references/` - project operational runbooks/manuals (lookup/how-to)
 - `docs/roadmaps/` - roadmaps: milestone/work-item status surfaces
 - `docs/plans/<roadmap>/` - execution plans with closure criteria
 - `docs/requirements/` - synthesized implementation-ready requirements

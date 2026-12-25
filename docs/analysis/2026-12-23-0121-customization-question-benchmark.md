@@ -1,7 +1,7 @@
 # 定制问答基准（erp customization questions）
 
 > 机器可读副本：`docs/analysis/2026-12-23-0121-customization-question-benchmark.json`（`analysis-benchmark-v1`）
-> 格式权威：`docs/guides/analysis-benchmark.md`；定制点知识库：`analyzed/erp-customization-registry/registry.json`（C2-WI7）
+> 格式权威：`docs/architecture/analysis-benchmark.md`；定制点知识库：`analyzed/erp-customization-registry/registry.json`（C2-WI7）
 
 本记录定义“定制问答”的五类问题与负例，并为每题钉死证据面、答案形态、只读 replay 与 expect token。基准面向 `nop-app-erp` 的定制性分析，所有 replay 都从仓库根执行，只读 `analyzed/` 下已生成的 JSON 数据面。
 
@@ -129,7 +129,7 @@ Joins:
 
 ### Q11 [完备性证明引用] 状态机证明与模型一致性
 
-fsm 证明报告覆盖 107 个状态机、64 个 FAIL；模型一致性报告 MC-01..09 的检查项累计 4064、error 级 finding 为 38（全部来自 MC-06 的 ORM↔FSM 值域交叉）。可引用“状态机已逐模型证明并固化 FAIL 基线”，不可引用“全部状态机通过”；在 38 条 error 未逐条裁定前也不可引用“模型一致性无 error 级结论”。聚合值随检查器族变化，重基线规则见 `docs/guides/analysis-benchmark.md`。
+fsm 证明报告覆盖 107 个状态机、64 个 FAIL；模型一致性报告 MC-01..09 的检查项累计 4064、error 级 finding 为 38（全部来自 MC-06 的 ORM↔FSM 值域交叉）。可引用“状态机已逐模型证明并固化 FAIL 基线”，不可引用“全部状态机通过”；在 38 条 error 未逐条裁定前也不可引用“模型一致性无 error 级结论”。聚合值随检查器族变化，重基线规则见 `docs/architecture/analysis-benchmark.md`。
 
 重基线裁定（2026-12-23）：WI9/WI10 合法地加入 MC-06..09，聚合值因此从 3920/0 变为 4064/38，本次按实测值更新基准与两份配套记录；备选“把 Q11 scope 到 MC-01..05”被拒，因为那会让题目不再反映当前报告、掩盖新增检查。
 

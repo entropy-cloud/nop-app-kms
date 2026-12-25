@@ -1,6 +1,6 @@
 // benchmark-verify.mjs — 执行 benchmark 每题的 replay 并核对声明的关键数字（G3-WI7）。
 //
-// 权威：docs/guides/analysis-benchmark.md。
+// 权威：docs/architecture/analysis-benchmark.md。
 // 信任模型：benchmark 文件与测试文件同级，属受信任输入（命令由提交者 review）。
 // 只读：replay 命令必须是只读命令；除显式 --record（限 _tmp/）外 harness 不写仓库。
 //

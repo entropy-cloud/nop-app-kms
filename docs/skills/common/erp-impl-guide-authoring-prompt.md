@@ -1,6 +1,6 @@
 # ERP Impl-Guide Authoring Prompt
 
-Use this prompt when drafting or revising the implementation-side customization guide for a Nop-platform product (reference instance: `nop-app-erp/docs/guides/erp-impl-guide/` — README index + per-config-surface files + recipes mapping). It turns customer requirements into configuration-first answers: which config surface absorbs the requirement, with which keys/values, and when it must escalate to a development means.
+Use this prompt when drafting or revising the implementation-side customization guide for a Nop-platform product (reference instance: `nop-app-erp/docs/age-guides/erp-impl-guide/` — README index + per-config-surface files + recipes mapping). It turns customer requirements into configuration-first answers: which config surface absorbs the requirement, with which keys/values, and when it must escalate to a development means.
 
 Do not use it for development means (delta modules, processors, model extensions — use `erp-dev-guide-authoring-prompt.md`) or for one-off Q&A (use the `customization-qa` skill).
 

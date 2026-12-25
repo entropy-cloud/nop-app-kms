@@ -2,7 +2,7 @@
 
 > 依据：本机同硬件实测基准（Mac Studio M4 Max / 128GB，下称"性能文档"，
 > 机器级目录 `${LLM_SERVERS_ROOT}/README.md` 汇总）× 本项目 ingest 流水线实测
-> （批量分类运行记录）。路径占位见 `docs/guides/local-model-deployment.md` 顶部"路径约定"。
+> （批量分类运行记录）。路径占位见 `docs/references/local-model-deployment.md` 顶部"路径约定"。
 > 服务管理统一走 `${LLM_SERVERS_ROOT}/bin/`（llmctl.sh / startlux.sh / omlx.sh），
 > **禁止手工 nohup 起服务**（手工启动与该基建并存，是决策服务午夜崩溃的共因之一）。
 
@@ -53,4 +53,4 @@
   （备选 StartLux 时再加 `startlux.sh test`）。
 - 健康自愈：ingest 编排器（LangGraph / sequential fallback）的判别调用失败按
   "阶段 failed + 图终止"处理（不静默回退），重跑前先 `llmctl.sh status` 排障。
-- 部署/端口/token/故障排查的操作权威：`docs/guides/local-model-deployment.md`。
+- 部署/端口/token/故障排查的操作权威：`docs/references/local-model-deployment.md`。

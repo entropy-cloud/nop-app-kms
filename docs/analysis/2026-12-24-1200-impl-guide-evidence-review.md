@@ -2,7 +2,7 @@
 
 > Plan: `docs/plans/erp-guide-authoring/2026-12-24-1100-wi4-impl-guide-review-plan.md`（Phase 1–2；Draft Review Record 的三条 non-blocking（82/58、18/19、279/300）已带入执行并逐条 reconcile）
 > 方法依据：`docs/lessons/09-heuristic-ranking-must-be-cross-checked-against-semantic-source.md`（registry decision-row 只是排序面；每行回读 `requirementCategory` 语义 + erp live 源交叉，不以行号命中当真值）。
-> 复核目标（STRICTLY READ-ONLY，全程未修改）：`/Volumes/data2/app/nop-app-erp/docs/guides/erp-impl-guide/`（README + 6 配置面文件 + recipes 10 行）、`docs/architecture/customization-capabilities.md`、erp 源/配置。
+> 复核目标（STRICTLY READ-ONLY，全程未修改）：`/Volumes/data2/app/nop-app-erp/docs/age-guides/erp-impl-guide/`（README + 6 配置面文件 + recipes 10 行）、`docs/architecture/customization-capabilities.md`、erp 源/配置。
 > **Epistemic 纪律**：`measured` 仅用于可机械核查的声明（命令退出码、git ls-files 计数、file:line 存在性）；凡语义判断一律标 `judged` 并给出 actor（executor-wi4）与理由。每面单列「offline 已核 / not-run-offline」行（WI2 Step-4 先例）。
 
 ## Verify keys 实跑汇总
@@ -15,7 +15,7 @@
 
 ## 10-row pin 与 36-decision-row 映射（measured）
 
-- recipes.md 速查表 10 行（`:9-18`）；registry `decision-row` 共 36 条，按 `source.file` 机械分组：11 ← `docs/architecture/customization-capabilities.md:214-224`、15 ← `docs/guides/erp-dev-guide/decision-matrix.md:7-21`、**10 ← `docs/guides/erp-impl-guide/recipes.md:9-18`**。11+15+10=36；本复核只消费 recipes 的 10 条，与 36 不构成失配（口径与 WI3 记录一致）。
+- recipes.md 速查表 10 行（`:9-18`）；registry `decision-row` 共 36 条，按 `source.file` 机械分组：11 ← `docs/architecture/customization-capabilities.md:214-224`、15 ← `docs/age-guides/erp-dev-guide/decision-matrix.md:7-21`、**10 ← `docs/age-guides/erp-impl-guide/recipes.md:9-18`**。11+15+10=36；本复核只消费 recipes 的 10 条，与 36 不构成失配（口径与 WI3 记录一致）。
 - 行数交叉：`registry-verify` 的 87-entry 总量门（含 10 条 recipes decision-row + 13 条 config-surface）exit 0 即守住 10-row pin；判定见文末。
 - registry `config-surface` 13 条 = README 整体 1（`cp-aac11b3e0560`，source `README.md:1`）+ README 六面行 6（`README.md:35-40`）+ 6 surface 文件行 6（各 `*.md:1`）——机械可复算。
 
