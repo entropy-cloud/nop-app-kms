@@ -159,7 +159,13 @@ when non-accepted records exist (drafts are never guessed into answers); an ambi
 logical key is `nop.err.kq.traceability.ambiguous-key` (mapped to HTTP 409 on
 `/v1/traceability/requirement`) carrying `errors.candidates[]` (UTF-8 sorted accepted
 candidate ids) and `errors.reason` (`multiple-accepted-vertices | supersedes-cycle`) — a
-conflict is never resolved by a capture-time tiebreak. Missing chain legs
+conflict is never resolved by a capture-time tiebreak. Each `chain[]` leg carries
+`evidenceRefs: string[]` (required, UTF-8 sorted and deduped, `[]` when the leg has no
+evidence) aggregating all distinct evidence of the leg's matching links, which merge per
+logical key `(direction, source.id?, type, to)` with `resolved` true when any matching link
+resolved — unresolved writes still surface in `gaps` link by link; the legacy
+`evidence?: string` field stays as the `evidenceRefs[0]` projection (absent when
+`evidenceRefs` is empty). Missing chain legs
 are typed gaps, never errors, and no response ever claims coverage "complete". `kind` is
 validated against the closed WI7 union `unimplemented | untested | unresolved-link |
 degraded-anchor` — an unknown value is `nop.err.kq.search.invalid-parameter` carrying

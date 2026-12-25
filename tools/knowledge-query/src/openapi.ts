@@ -128,7 +128,7 @@ const deepsearchResponse = {
 // answers, never errors; fingerprintState is 'absent' in the shipped no-resolver mode.
 const chainLegSchema = {
   type: 'object',
-  required: ['leg', 'direction', 'to', 'resolved'],
+  required: ['leg', 'direction', 'to', 'resolved', 'evidenceRefs'],
   properties: {
     leg: { type: 'string' },
     direction: { type: 'string', enum: ['outgoing', 'incoming', 'stored-anchor'] },
@@ -136,7 +136,16 @@ const chainLegSchema = {
     to: { type: 'string' },
     resolved: { type: 'boolean' },
     anchor: { type: 'object' },
-    evidence: { type: 'string' },
+    evidenceRefs: {
+      type: 'array',
+      items: { type: 'string' },
+      description:
+        'ALL distinct evidence blobRefs of the leg (T7) — UTF-8 sorted, deduped, [] when none',
+    },
+    evidence: {
+      type: 'string',
+      description: 'the evidenceRefs[0] projection kept for legacy consumers',
+    },
   },
 };
 

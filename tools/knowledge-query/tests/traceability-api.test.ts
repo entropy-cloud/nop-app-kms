@@ -188,6 +188,13 @@ void test('traceability returns the WI7 honest envelope through the canonical op
   assert.equal(implementsLeg.anchor.status, 'degraded');
   const verifiesLeg = d.chain.find((l: any) => l.leg === 'verifies');
   assert.equal(verifiesLeg.direction, 'incoming');
+  // T7: every leg carries evidenceRefs (always present, [] when no evidence); the
+  // legacy `evidence` projection stays absent for evidence-free legs
+  for (const leg of d.chain) {
+    assert.ok(Array.isArray(leg.evidenceRefs), 'evidenceRefs is always present');
+    if (leg.evidenceRefs.length === 0) assert.equal(leg.evidence, undefined);
+    else assert.equal(leg.evidence, leg.evidenceRefs[0]);
+  }
   // absent-mode anchor gaps carry the truthful absent reason
   const degraded = d.chain.filter((l: any) => l.leg === 'code-symbol-anchor');
   assert.ok(degraded.length >= 1);

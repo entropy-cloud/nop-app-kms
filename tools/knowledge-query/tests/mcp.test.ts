@@ -507,6 +507,15 @@ void test('WI12 traceability tool schemas are derived from the openapi document'
     ...TRACEABILITY_GAP_KINDS,
   ]);
   assert.deepEqual(schemas.symbol_trace.inputSchema.required, ['ref']);
+  // T7: the derived output schema carries evidenceRefs on every chain leg — single
+  // source, no hand-written parallel schema
+  const legSchema = doc.components.schemas.TraceabilityResponse.properties.chain.items;
+  assert.ok(legSchema.required.includes('evidenceRefs'));
+  assert.equal(legSchema.properties.evidenceRefs.type, 'array');
+  assert.deepEqual(
+    schemas.traceability_requirement.outputSchema.properties.chain.items,
+    legSchema,
+  );
   // every tool accepts the optional @selection projection argument
   for (const name of ['traceability_requirement', 'traceability_gaps', 'symbol_trace']) {
     assert.equal(schemas[name].inputSchema.properties['@selection'].type, 'string');

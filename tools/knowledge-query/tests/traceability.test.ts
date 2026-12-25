@@ -427,3 +427,145 @@ void test('traceabilityChain echoes requirementKey and versionState (T1 response
   assert.equal(noKey.requirementKey, undefined);
   assert.equal(noKey.versionState, 'unversioned');
 });
+
+// ---- T7 chain-leg evidence aggregation (requirements-traceability-design §4.1) ----
+
+void test('T7: one leg keeps ALL of its distinct evidences, UTF-8 sorted and deduped; evidence is the evidenceRefs[0] projection', async (t) => {
+  const store = fixtureStore(t);
+  const target = seed(store, { type: 'design', title: 'T7 design target' });
+  const req = seed(store, {
+    type: 'requirement',
+    title: 'T7 evidence fan',
+    links: [{ type: 'derived-from', to: target.id, evidence: 'bbb' }],
+  });
+  assert.equal(store.addLink(req.id, { type: 'derived-from', to: target.id, evidence: 'aaa' }).created, true);
+  // identical (type, to, evidence) re-add is a no-op — dedupe never double-counts
+  assert.equal(store.addLink(req.id, { type: 'derived-from', to: target.id, evidence: 'bbb' }).created, false);
+  assert.equal(store.addLink(req.id, { type: 'derived-from', to: target.id, evidence: 'ccc' }).created, true);
+  const result = await traceabilityChain(store, req.id);
+  assert.equal(result.chain.length, 1); // one logical leg, not three
+  const leg = result.chain[0];
+  assert.deepEqual(leg.evidenceRefs, ['aaa', 'bbb', 'ccc']); // UTF-8 sorted
+  assert.equal(leg.evidence, 'aaa'); // legacy consumers keep reading evidenceRefs[0]
+  // coverage/gaps do not change with the evidence count
+  assert.deepEqual(result.coverage, { implemented: false, verified: false });
+  assert.deepEqual(result.gaps.map((g) => g.kind).sort(), ['unimplemented', 'untested']);
+});
+
+void test('T7: evidence-free legs carry evidenceRefs=[] with no evidence field (all three directions)', async (t) => {
+  const store = fixtureStore(t);
+  const req = seed(store, {
+    type: 'requirement',
+    title: 'T7 bare legs',
+    anchors: [CODE_ANCHOR], // stored-anchor direction, never carries link evidence
+    links: [
+      { type: 'implements', to: 'nop-code:svc:order' }, // outgoing direction
+      { type: 'derived-from', to: `ko_${'3'.repeat(32)}` }, // unresolved outgoing leg
+    ],
+  });
+  seed(store, {
+    type: 'test-result',
+    title: 'T7 bare verifier',
+    links: [{ type: 'verifies', to: req.id }], // incoming direction
+  });
+  const result = await traceabilityChain(store, req.id);
+  assert.ok(result.chain.length >= 4);
+  for (const leg of result.chain) {
+    assert.deepEqual(leg.evidenceRefs, []);
+    assert.equal('evidence' in leg, false); // absent, not null/empty-string
+  }
+});
+
+void test('T7: each direction merges its same logical legs — outgoing anchor-ref, incoming verifies — into one leg with unioned evidence', async (t) => {
+  const store = fixtureStore(t);
+  const req = seed(store, {
+    type: 'requirement',
+    title: 'T7 direction merges',
+    anchors: [CODE_ANCHOR],
+    links: [{ type: 'implements', to: 'nop-code:svc:order', evidence: 'ev-out-2' }],
+  });
+  assert.equal(
+    store.addLink(req.id, { type: 'implements', to: 'nop-code:svc:order', evidence: 'ev-out-1' })
+      .created,
+    true,
+  );
+  const verifier = seed(store, {
+    type: 'test-result',
+    title: 'T7 merging verifier',
+    links: [{ type: 'verifies', to: req.id, evidence: 'ev-in-2' }],
+  });
+  assert.equal(
+    store.addLink(verifier.id, { type: 'verifies', to: req.id, evidence: 'ev-in-1' }).created,
+    true,
+  );
+  const result = await traceabilityChain(store, req.id);
+  // stored-anchor leg + merged outgoing implements leg + merged incoming verifies leg
+  assert.equal(result.chain.length, 3);
+  const anchorLeg = result.chain.find((l) => l.leg === 'code-symbol-anchor')!;
+  assert.equal(anchorLeg.direction, 'stored-anchor');
+  assert.deepEqual(anchorLeg.evidenceRefs, []);
+  const implementsLeg = result.chain.find((l) => l.leg === 'implements')!;
+  assert.equal(implementsLeg.direction, 'outgoing');
+  assert.deepEqual(implementsLeg.evidenceRefs, ['ev-out-1', 'ev-out-2']);
+  const verifiesLeg = result.chain.find((l) => l.leg === 'verifies')!;
+  assert.equal(verifiesLeg.direction, 'incoming');
+  assert.equal(verifiesLeg.fromId, verifier.id);
+  assert.deepEqual(verifiesLeg.evidenceRefs, ['ev-in-1', 'ev-in-2']);
+  assert.equal(verifiesLeg.evidence, 'ev-in-1');
+  assert.deepEqual(result.coverage, { implemented: true, verified: true });
+});
+
+void test('T7: mixed resolved/unresolved links on ONE logical leg merge to resolved=true while the unresolved write still reaches the gap channel', async (t) => {
+  // Same-(type,to) links always share one write-time resolution through the concrete
+  // store (targets are never deleted), so the mixed case is driven at the KnowledgeStore
+  // seam with crafted rows — the accumulator rule (any resolved=true wins) is what T7
+  // pins, and the unresolved link must still surface in gaps link by link.
+  const missingId = `ko_${'4'.repeat(32)}`;
+  const store = fixtureStore(t);
+  const req = seed(store, {
+    type: 'requirement',
+    title: 'T7 mixed resolution',
+    links: [{ type: 'implements', to: missingId }],
+  });
+  const stored = store.get(req.id)!;
+  const fakeChain = await traceabilityChain(
+    {
+      get: (id: string) => (id === req.id ? stored : undefined),
+      list: (q: any) => (q.linkTarget ? [] : []),
+      resolveAnchors: async () => ({ resolutions: [], fingerprintState: 'absent' }),
+    } as any,
+    req.id,
+  );
+  assert.equal(fakeChain.chain.length, 1);
+  assert.equal(fakeChain.chain[0].resolved, false);
+  assert.equal(fakeChain.coverage.implemented, false);
+  assert.equal(fakeChain.gaps.filter((g) => g.kind === 'unresolved-link').length, 1);
+  // now the crafted mixed rows: one resolved + one unresolved implements link to the
+  // SAME target — the merged leg reports resolved=true, the gap channel still names
+  // the unresolved write, and both evidences are unioned.
+  const mixedReq = {
+    ...stored,
+    id: req.id,
+    links: [
+      { type: 'implements', to: missingId, resolved: true, evidence: 'ev-resolved' },
+      { type: 'implements', to: missingId, resolved: false, evidence: 'ev-unresolved' },
+    ],
+    unresolvedLinks: [{ type: 'implements', to: missingId, reason: 'target-not-found' }],
+  };
+  const mixed = await traceabilityChain(
+    {
+      get: (id: string) => (id === req.id ? mixedReq : undefined),
+      list: (q: any) => (q.linkTarget ? [] : []),
+      resolveAnchors: async () => ({ resolutions: [], fingerprintState: 'absent' }),
+    } as any,
+    req.id,
+  );
+  assert.equal(mixed.chain.length, 1);
+  assert.equal(mixed.chain[0].resolved, true);
+  assert.deepEqual(mixed.chain[0].evidenceRefs, ['ev-resolved', 'ev-unresolved']);
+  assert.equal(mixed.coverage.implemented, true); // coverage follows the resolved leg
+  const unresolvedGap = mixed.gaps.find(
+    (g) => g.kind === 'unresolved-link' && g.ref === missingId,
+  );
+  assert.ok(unresolvedGap, 'the unresolved write still reaches the gap channel');
+});

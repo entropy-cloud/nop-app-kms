@@ -93,7 +93,11 @@ export interface TraceabilityChainLeg {
   resolved: boolean;
   /** present when the leg composes an anchor through the WI6 resolution surface */
   anchor?: AnchorResolution;
-  /** evidence blobRef carried by the typed link, when present (design §2.4) */
+  /** ALL distinct evidence blobRefs of the leg's matching links — always present,
+   *  UTF-8 sorted and deduped (T7: requirements-traceability-design §4.1) */
+  evidenceRefs: string[];
+  /** evidence blobRef carried by the typed link, when present (design §2.4);
+   *  the `evidenceRefs[0]` projection, absent when the leg carries no evidence */
   evidence?: string;
 }
 
@@ -180,6 +184,32 @@ function unresolvedReasonFor(obj: KnowledgeObject, link: ResolvedLink): string {
     : `link target not found in the store: ${link.type} → ${link.to}`;
 }
 
+// ---- leg aggregation (T7: requirements-traceability-design §4.1) ---------------
+//
+// All directions merge into ONE leg per logical key `(direction, source.id?, type, to)`:
+// `evidenceRefs` unions every matching link's evidence (UTF-8 sorted, deduped),
+// `resolved` is true when ANY matching link resolved, and unresolved links still reach
+// the gap channel link by link (aggregation never hides an unresolved write).
+
+interface LegAccumulator {
+  leg: ChainLegName;
+  direction: TraceabilityChainLeg['direction'];
+  fromId?: string;
+  to: string;
+  resolved: boolean;
+  anchor?: AnchorResolution;
+  evidence: Set<string>;
+}
+
+function legKey(
+  direction: TraceabilityChainLeg['direction'],
+  leg: ChainLegName,
+  fromId: string | undefined,
+  to: string,
+): string {
+  return `${direction}|${fromId ?? ''}|${leg}|${to}`;
+}
+
 // ---- chain derivation ----------------------------------------------------------
 
 /**
@@ -196,7 +226,45 @@ export async function traceabilityChain(
   if (!requirement)
     throw new Error(`traceabilityChain: requirement object not found: ${requirementId}`);
   const resolver = opts.resolver ?? null;
-  const chain: TraceabilityChainLeg[] = [];
+  const legs = new Map<string, LegAccumulator>();
+  const pushLeg = (
+    leg: ChainLegName,
+    direction: TraceabilityChainLeg['direction'],
+    to: string,
+    legOpts: { fromId?: string; resolved: boolean; anchor?: AnchorResolution; evidence?: string },
+  ): void => {
+    const key = legKey(direction, leg, legOpts.fromId, to);
+    const existing = legs.get(key);
+    if (!existing) {
+      legs.set(key, {
+        leg,
+        direction,
+        ...(legOpts.fromId ? { fromId: legOpts.fromId } : {}),
+        to,
+        resolved: legOpts.resolved,
+        ...(legOpts.anchor ? { anchor: legOpts.anchor } : {}),
+        evidence: new Set(legOpts.evidence ? [legOpts.evidence] : []),
+      });
+      return;
+    }
+    // merge into the same logical leg: any resolved link wins, evidence unions
+    if (legOpts.resolved) existing.resolved = true;
+    if (legOpts.evidence) existing.evidence.add(legOpts.evidence);
+  };
+  const chainOf = (): TraceabilityChainLeg[] =>
+    [...legs.values()].map((a) => {
+      const evidenceRefs = [...a.evidence].sort((x, y) => (x < y ? -1 : x > y ? 1 : 0));
+      return {
+        leg: a.leg,
+        direction: a.direction,
+        ...(a.fromId ? { fromId: a.fromId } : {}),
+        to: a.to,
+        resolved: a.resolved,
+        ...(a.anchor ? { anchor: a.anchor } : {}),
+        evidenceRefs,
+        ...(evidenceRefs.length ? { evidence: evidenceRefs[0] } : {}),
+      };
+    });
   const gaps: TraceabilityGap[] = [];
 
   // Stored code-symbol anchors, resolved through the WI6 surface (absent-mode default).
@@ -205,10 +273,7 @@ export async function traceabilityChain(
   for (const resolution of anchorResult.resolutions) {
     if (resolution.kind !== 'code-symbol') continue;
     resolutionByRef.set(resolution.ref, resolution);
-    chain.push({
-      leg: 'code-symbol-anchor',
-      direction: 'stored-anchor',
-      to: resolution.ref,
+    pushLeg('code-symbol-anchor', 'stored-anchor', resolution.ref, {
       resolved: resolution.status !== 'unresolved',
       anchor: resolution,
     });
@@ -240,10 +305,7 @@ export async function traceabilityChain(
     if (!CHAIN_LINK_TYPES.has(link.type)) continue;
     if (link.type === 'implements') {
       if (isKoId(link.to)) {
-        chain.push({
-          leg: 'implements',
-          direction: 'outgoing',
-          to: link.to,
+        pushLeg('implements', 'outgoing', link.to, {
           resolved: link.resolved,
           evidence: link.evidence,
         });
@@ -260,10 +322,7 @@ export async function traceabilityChain(
       } else if (isWellFormedAnchorRef(link.to)) {
         const resolution =
           resolutionByRef.get(link.to) ?? (await resolveAnchorRef(link.to, resolver));
-        chain.push({
-          leg: 'implements',
-          direction: 'outgoing',
-          to: link.to,
+        pushLeg('implements', 'outgoing', link.to, {
           resolved: resolution.status !== 'unresolved',
           anchor: resolution,
           evidence: link.evidence,
@@ -301,10 +360,7 @@ export async function traceabilityChain(
       continue;
     }
     // outgoing derived-from
-    chain.push({
-      leg: 'derived-from',
-      direction: 'outgoing',
-      to: link.to,
+    pushLeg('derived-from', 'outgoing', link.to, {
       resolved: link.resolved,
       evidence: link.evidence,
     });
@@ -320,20 +376,15 @@ export async function traceabilityChain(
   }
 
   // Incoming verifies / derived-from legs (test-result —verifies→ requirement;
-  // design/plan —derived-from→ requirement).
+  // design/plan —derived-from→ requirement). T7: incoming legs merge by
+  // `(direction, source.id, type, to)` — the baseline `(source.id, link.type, link.to)`
+  // dedupe that silently dropped later evidence is replaced by an evidence union.
   let verified = false;
-  const seenIncoming = new Set<string>();
   for (const source of store.list({ linkTarget: requirementId })) {
     for (const link of source.links) {
       if (link.to !== requirementId || !CHAIN_LINK_TYPES.has(link.type)) continue;
-      const dedupeKey = `${source.id}|${link.type}|${link.to}`;
-      if (seenIncoming.has(dedupeKey)) continue;
-      seenIncoming.add(dedupeKey);
-      chain.push({
-        leg: link.type as ChainLegName,
-        direction: 'incoming',
+      pushLeg(link.type as ChainLegName, 'incoming', requirementId, {
         fromId: source.id,
-        to: requirementId,
         resolved: link.resolved,
         evidence: link.evidence,
       });
@@ -380,7 +431,7 @@ export async function traceabilityChain(
     requirementId,
     ...(requirement.logicalKey ? { requirementKey: requirement.logicalKey } : {}),
     versionState: requirementVersionState(requirement, store),
-    chain,
+    chain: chainOf(),
     gaps,
     coverage: { implemented, verified },
     fingerprintState: anchorResult.fingerprintState,
