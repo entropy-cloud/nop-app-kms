@@ -4,7 +4,7 @@ audit-rounds: 0
 
 # PDF Pipeline Service Roadmap
 
-> Format rules: `docs/guides/roadmap-authoring.md`. Owner doc: `docs/architecture/pdf-pipeline-service.md`.
+> Format rules: `docs/age-guides/roadmap-authoring.md`. Owner doc: `docs/architecture/pdf-pipeline-service.md`.
 > Scope basis: the KMS needs one LAN host that runs the expensive PDF conversion and exposes it as an asynchronous REST service, so AI agents and thin clients upload a PDF, wait, and download a ZIP without installing MinerU or model endpoints.
 > Verification commands: `docs/context/project-context.md`.
 

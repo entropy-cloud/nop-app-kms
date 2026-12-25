@@ -4,7 +4,7 @@ audit-rounds: 0
 
 # Roadmap：分析证据链的通用化与硬化（Analysis Evidence Generalization）
 
-> Format rules: `docs/guides/roadmap-authoring.md`. 执行指南：`docs/guides/roadmap-goal-execution.md`。
+> Format rules: `docs/age-guides/roadmap-authoring.md`. 执行指南：`docs/age-guides/roadmap-goal-execution.md`。
 > 目的：把 knowledge-surface 与 erp 分析过程中验证过的机制，从「本项目/本语料可用」提升为**其它项目也能直接复用、且实测有效**的工具、模板与验收流程。
 > 适用范围：任何被本仓工具分析的代码库（示例与第二试点：`nop-entropy`；领域语料：`nop-app-erp`）。
 > 判据：每个工作项必须有**真实语料上的实测证据**（命令 + 数字 + 可复算），不接受只写文档或只在 fixture 上通过。

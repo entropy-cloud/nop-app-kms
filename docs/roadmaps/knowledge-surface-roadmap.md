@@ -4,7 +4,7 @@ audit-rounds: 0
 
 # Roadmap：知识面与验证认识论（Knowledge Surface）
 
-> Format rules: `docs/guides/roadmap-authoring.md`. Design truth: `docs/design/knowledge-surface-epistemics.md`.
+> Format rules: `docs/age-guides/roadmap-authoring.md`. Design truth: `docs/design/knowledge-surface-epistemics.md`.
 > 本 roadmap 拥有"派生知识如何分类、呈现、消费"的工程化，不拥有任何领域判定语义（那是各工具 owner doc 的事）。
 > 与 `nop-platform-proof-completion-roadmap.md` 的边界：那条 roadmap 证明模型与运行时语义，本 roadmap 决定这些结论以何种知识形态进入 AI 与人的决策。
 

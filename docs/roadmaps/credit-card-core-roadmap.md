@@ -6,7 +6,7 @@ audit-rounds: 0
 
 > Purpose: build a complete credit-card core (issuer/processor) system on the Nop platform,
 > grounded in the card-network standards corpus indexed through KMS.
-> Format: `docs/guides/roadmap-authoring.md`. Execution loop: `docs/guides/roadmap-goal-execution.md`.
+> Format: `docs/age-guides/roadmap-authoring.md`. Execution loop: `docs/age-guides/roadmap-goal-execution.md`.
 > Standards corpus: `~/ai-stack/card-standards/` (external; provenance in its `notes/`).
 
 ## Work Item Status

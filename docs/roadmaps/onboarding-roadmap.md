@@ -1,6 +1,6 @@
 # nop-app-kms Roadmap
 
-> Format rules: `docs/guides/roadmap-authoring.md`. This roadmap owns milestone scope; feature status lives in `docs/design/feature-inventory.md`.
+> Format rules: `docs/age-guides/roadmap-authoring.md`. This roadmap owns milestone scope; feature status lives in `docs/design/feature-inventory.md`.
 
 ## Work Item Status
 

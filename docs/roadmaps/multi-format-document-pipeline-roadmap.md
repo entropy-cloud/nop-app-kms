@@ -4,7 +4,7 @@ audit-rounds: 0
 
 # Multi-Format Document Pipeline Roadmap
 
-> Format rules: `docs/guides/roadmap-authoring.md`. Owner docs: `docs/architecture/ingest-pipeline.md` (conversion and splitting), `docs/architecture/pdf-pipeline-service.md` (REST service), `docs/architecture/knowledge-query.md` (retrieval handoff).
+> Format rules: `docs/age-guides/roadmap-authoring.md`. Owner docs: `docs/architecture/ingest-pipeline.md` (conversion and splitting), `docs/architecture/pdf-pipeline-service.md` (REST service), `docs/architecture/knowledge-query.md` (retrieval handoff).
 > Scope basis: customers hand over raw material in mixed formats. Every input must convert deterministically, split into chapters, and be delivered as markdown (with HTML where it carries structure the markdown loses) plus extracted assets. Images are classified and expressed as Mermaid where possible, with ASCII-diagram and inline-HTML fallbacks. Intelligent splitting, summaries and index handoff are an optional profile on top of the deterministic core.
 > Strategy analysis: `docs/discussions/2026-12-22-2130-office-format-support.md`.
 > Verification commands: `docs/context/project-context.md`.

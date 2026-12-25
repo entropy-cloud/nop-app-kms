@@ -89,7 +89,7 @@ Exit Criteria:
 
 - [x] A cold session can generate a report with one CLI call, re-run it idempotently (dedupe, exit 0), and see a gate rejection (exit 2, violations printed, nothing minted) on a doctored dishonest payload.
 - [x] `docs/architecture/knowledge-query.md` documents the delivered report object current-tense with the exact gate rule; doc hygiene checks pass; the WI10/WI12 write-ordering constraint was honored (no concurrent write).
-- [x] `docs/logs/` carries the aggregate WI9 entry per `docs/guides/log-writing.md` (decision-bearing content only) — or "No log entry required" if all decisions were already logged in Phase 1.
+- [x] `docs/logs/` carries the aggregate WI9 entry per `docs/age-guides/log-writing.md` (decision-bearing content only) — or "No log entry required" if all decisions were already logged in Phase 1.
 
 ## Draft Review Record
 

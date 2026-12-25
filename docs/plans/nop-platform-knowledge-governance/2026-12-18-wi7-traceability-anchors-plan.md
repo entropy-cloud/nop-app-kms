@@ -41,7 +41,7 @@ verify: [test, typecheck, doc-refs, doc-timeliness]
 
 - Type: `implementation-only change`
 - Owner Docs: `docs/design/nop-platform-knowledge-governance-design.md` (§2.3, §2.4, §3, §4), `docs/architecture/knowledge-query.md` (module section update, current-tense), `docs/context/project-context.md`
-- Skill Selection Basis: `Skill: none` — no reusable skill covers traceability derivation; conventions come from `docs/guides/coding-conventions.md` + the WI6 plan's honest-envelope pattern.
+- Skill Selection Basis: `Skill: none` — no reusable skill covers traceability derivation; conventions come from `docs/architecture/coding-conventions.md` + the WI6 plan's honest-envelope pattern.
 
 ## Infrastructure And Config Prereqs
 
@@ -100,7 +100,7 @@ Exit Criteria:
 
 - [x] Internal API boundary holds: traceability is importable by a future WI8 endpoint module but wired into no transport; full four-key verification green on the final worktree.
 - [x] `docs/architecture/knowledge-query.md` documents the delivered module current-tense; no owner-doc drift remains.
-- [x] `docs/logs/` updated with the aggregate WI7 entry per `docs/guides/log-writing.md` (one entry covering the phases; decision-bearing content only).
+- [x] `docs/logs/` updated with the aggregate WI7 entry per `docs/age-guides/log-writing.md` (one entry covering the phases; decision-bearing content only).
 
 ## Draft Review Record
 

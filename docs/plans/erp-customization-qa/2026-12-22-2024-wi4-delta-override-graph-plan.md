@@ -46,7 +46,7 @@ verify: [test, typecheck, doc-refs, doc-timeliness]
 
 - Type: `implementation-only change`（collector 输入面 + 配置 + served graph 解耦；无公共 REST 契约变化，端点形状不变）
 - Owner Docs: `docs/architecture/knowledge-query.md`（§ Nop Resource Index 在 Phase 4 更新）；参考 `docs/design/nop-platform-knowledge-governance-design.md` §2.5（只读，契约不变）
-- Skill Selection Basis: 无专门技能适用；走标准 plan → 独立 draft review → 独立执行 → 独立 closure audit 流程（`docs/guides/plan-authoring-and-execution.md`）。
+- Skill Selection Basis: 无专门技能适用；走标准 plan → 独立 draft review → 独立执行 → 独立 closure audit 流程（`docs/age-guides/plan-authoring-and-execution.md`）。
 
 ## Infrastructure And Config Prereqs
 
@@ -129,7 +129,7 @@ Skill: none
 
 - [x] (Add) 更新 `docs/architecture/knowledge-query.md` § Nop Resource Index：多根 union 语义与根优先级、glob 条目及排除目录、空输入不写表的规则、`nop-resources.vfs-root` 配置键与 `config.erp.yaml`、nop 图独立于 `domain.conceptMap` 的服务面、erp 实测口径（114 根 / 4626 唯一文件 / 16 delta / 11 配对）与 `nop-module-dep` 数据缺口（指向 WI9）。当前时态，不写历史叙述。
 - [x] (Decision) 交付 payload 路径集固定为：本 plan、`docs/roadmaps/erp-customization-qa-roadmap.md`（C1-WI4 tick）、`docs/logs/2026/12-22.md`（闭环条目）、`docs/architecture/knowledge-query.md`、`tools/knowledge-query/config.default.yaml`、`tools/knowledge-query/config.erp.yaml`、`tools/knowledge-query/index.ts`、`tools/knowledge-query/src/{nop-resources,graph,types,config}.ts`、`tools/knowledge-query/tests/{nop-resources,graph,config}.test.ts`。顺序固定：closure audit 通过 → coordinator tick roadmap（`plan-authoring-and-execution.md` §When Closing 第 9 条）→ 最终 `--snapshot` 在 tick 之后运行并记录 payload 行。日志是 `docs/logs/` 共享面：本次快照时该文件确含其他会话未提交条目，按 `roadmap-goal-execution.md` 的 shared-surface 规则**日志不进入本次 payload**（条目保留在工作区，由后续提交者带上）；除此以外路径集如上。`commit-plan.mjs` 的 changed-path 校验只针对显式 paths，故排除共享日志不产生 mixed ownership。
-- [x] (Proof) 快照前完成全部 payload 内容（Phase 勾选、roadmap tick、log、owner doc），然后按 `docs/guides/roadmap-goal-execution.md` 的 `commit-plan.mjs --snapshot` 固定点流程记录 payload 行。
+- [x] (Proof) 快照前完成全部 payload 内容（Phase 勾选、roadmap tick、log、owner doc），然后按 `docs/age-guides/roadmap-goal-execution.md` 的 `commit-plan.mjs --snapshot` 固定点流程记录 payload 行。
 - [x] (Proof) 运行全部 verify keys 并在 `## Verification` 记录 pass 行：`test`、`typecheck`、`doc-refs`、`doc-timeliness`（真实命令见上表）。
 - [x] (Proof) `node tools/plan-status.mjs --check docs/plans/erp-customization-qa/2026-12-22-2024-wi4-delta-override-graph-plan.md` 与 `node tools/plan-status.mjs --roadmap docs/roadmaps/erp-customization-qa-roadmap.md` 结构检查通过。
 - [x] (Follow-up) `nop-module-dep` 的重开触发器：erp 或平台 checkout 出现带 `dependsOn` 的 `app.module.yaml`，或 WI9 的 Maven 模块依赖 DAG 落地（届时以 Maven 边补充，不伪造清单）。

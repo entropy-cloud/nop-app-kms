@@ -4,7 +4,7 @@ audit-rounds: 3
 
 # KMS Improvement Roadmap
 
-> Format rules: `docs/guides/roadmap-authoring.md`. Design truth: `docs/design/kms-improvement-design.md`.
+> Format rules: `docs/age-guides/roadmap-authoring.md`. Design truth: `docs/design/kms-improvement-design.md`.
 > Scope basis: internal company knowledge base with subdomains, each served by one unified index.
 > Registry target: `docs/architecture/knowledge-query.md` §Library Registry.
 > Verification commands: `docs/context/project-context.md`.

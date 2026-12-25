@@ -586,7 +586,7 @@ AI 可以写得更多，但不能证明得更多。模型驱动架构给了我�
 | 证据匹配 | [证据匹配规范](../skills/common/evidence-matching.md) | 一句引文是否真的来自原文？数字被改过怎么办？ |
 | Wiki 生成与信任 | [Wiki 生成设计](../design/wiki-generation-design.md) | 机器写的页面如何被审核、被发布、被失效？ |
 | 运行期捕获 | [运行期知识摄入](../architecture/runtime-knowledge-ingestion.md) | 一个正在运行的系统如何变成可分析的知识？ |
-| 计划交付闭环 | [路线图目标执行](../guides/roadmap-goal-execution.md)、[审计执行](../guides/audit-execution.md) | 谁执行、谁评审、谁验收、如何证明？ |
+| 计划交付闭环 | [路线图目标执行](../age-guides/roadmap-goal-execution.md)、[审计执行](../age-guides/audit-execution.md) | 谁执行、谁评审、谁验收、如何证明？ |
 | 教训与技能 | `docs/lessons/`、`docs/skills/` | 一次错误如何变成不再犯的规则？ |
 
 ## 附录 B：四类提问模板

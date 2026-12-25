@@ -4,7 +4,7 @@ audit-rounds: 0
 
 # Wiki Skill Parity Roadmap
 
-> Format rules: `docs/guides/roadmap-authoring.md`. Evidence basis: `docs/analysis/2026-11-29-1200-nop-wiki-skill-vs-openwiki-and-field.md`.
+> Format rules: `docs/age-guides/roadmap-authoring.md`. Evidence basis: `docs/analysis/2026-11-29-1200-nop-wiki-skill-vs-openwiki-and-field.md`.
 > Goal: make `.agents/skills/nop-wiki` **measurably surpass** langchain-ai/openwiki at the skill/orchestration level, and prove it with real runs.
 > Verification commands: `docs/context/project-context.md`.
 

@@ -4,7 +4,7 @@ audit-rounds: 0
 
 # Roadmap：erp 定制性问答能力（ERP Customization Q&A）
 
-> Format rules: `docs/guides/roadmap-authoring.md`. 执行指南：`docs/guides/roadmap-goal-execution.md`。
+> Format rules: `docs/age-guides/roadmap-authoring.md`. 执行指南：`docs/age-guides/roadmap-goal-execution.md`。
 > 目标：让「**任何关于 nop-app-erp 定制性的问题**——这个需求能不能配出来、在哪里定制、用什么手段、如何做、做了会不会破坏升级、业务逻辑模型本身是否完备正确——」都能由 **KMS 工具 + AI 智能分析**给出**带证据路径的可追溯回答**，而不是靠人翻文档和 grep。
 > 被分析对象：`/Volumes/data2/app/nop-app-erp`（独立 git 仓库，只在本 roadmap 明确授权的工作项里写入）。
 > 配套交付（产品侧文档，已落地）：`nop-app-erp/docs/guides/erp-impl-guide/`（配置定制，索引 + 6 配置面文件 + recipes）、`nop-app-erp/docs/guides/erp-dev-guide/`（开发定制，索引 + 决策矩阵 + 8 手段 + 验证清单）；能力权威 `nop-app-erp/docs/architecture/customization-capabilities.md`。

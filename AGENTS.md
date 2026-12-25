@@ -16,7 +16,7 @@
 | `docs/requirements/` · `docs/design/` · `docs/architecture/` | implementation-ready requirement synthesis · owner docs: app-layer behavior baseline · technical structure baseline |
 | `docs/audits/` · `docs/analysis/` · `docs/lessons/` · `docs/bugs/` · `docs/logs/{year}/` | stored audit records (non-trivial only) · investigations, tradeoffs, rejected directions · numbered durable lessons · regression and root-cause notes · append-only daily dev log |
 | `docs/skills/common/` (+ your shelf) · `.agents/skills/` | reusable method/audit prompts · operational skills (nop-git, nop-grillme) |
-| on-demand: `discussions/ input/ testing/ references/ retrospectives/ examples/ articles/ archive/` | created only when first real content exists (`docs/guides/doc-organization.md`) |
+| on-demand: `discussions/ input/ testing/ references/ retrospectives/ examples/ articles/ archive/` | created only when first real content exists (`docs/age-guides/doc-organization.md`) |
 
 ## Task Routing
 
@@ -24,21 +24,21 @@ Classify the task before acting; then read the matching guide/owner doc first:
 
 | You are about to... | Read first |
 | --- | --- |
-| place or name any document | `docs/guides/doc-organization.md` |
-| plan or choose the next work | `docs/guides/roadmap-authoring.md` + the roadmap |
-| coordinate roadmap/goal execution and accepted-plan delivery | `docs/guides/roadmap-goal-execution.md` |
-| run roadmap execution in explicit fast/parallel mode | `docs/guides/parallel-roadmap-execution.md` + `docs/guides/roadmap-goal-execution.md` |
-| write/execute/review/close a plan | `docs/guides/plan-authoring-and-execution.md` |
-| run any audit or review | `docs/guides/audit-execution.md` + `docs/skills/README.md` |
+| place or name any document | `docs/age-guides/doc-organization.md` |
+| plan or choose the next work | `docs/age-guides/roadmap-authoring.md` + the roadmap |
+| coordinate roadmap/goal execution and accepted-plan delivery | `docs/age-guides/roadmap-goal-execution.md` |
+| run roadmap execution in explicit fast/parallel mode | `docs/age-guides/parallel-roadmap-execution.md` + `docs/age-guides/roadmap-goal-execution.md` |
+| write/execute/review/close a plan | `docs/age-guides/plan-authoring-and-execution.md` |
+| run any audit or review | `docs/age-guides/audit-execution.md` + `docs/skills/README.md` |
 | deploy or operate the PDF pipeline service | `docs/guides/pdf-pipeline-operations.md` |
-| hand off a non-trivial change | `docs/guides/change-handoff-checklist.md` |
+| hand off a non-trivial change | `docs/age-guides/change-handoff-checklist.md` |
 | clarify a fuzzy requirement | `.agents/skills/nop-grillme/SKILL.md` |
 | commit, rebase, search history | `.agents/skills/nop-git/SKILL.md` |
-| process raw input into requirement candidates · synthesize requirements | `docs/guides/input-processing.md` · `docs/guides/requirements-synthesis.md` |
-| fix a non-obvious bug | `docs/guides/bug-fix-note.md` |
-| write a dated record: log · manual/exploratory testing · discussion | `docs/guides/log-writing.md` · `docs/guides/testing-note.md` · `docs/guides/discussion-writing.md` |
-| check which docs to update after a change | `docs/guides/doc-maintenance-checklist.md` |
-| look up coding conventions · follow the default workflow | `docs/guides/coding-conventions.md` · `docs/guides/application-development-workflow.md` |
+| process raw input into requirement candidates · synthesize requirements | `docs/age-guides/input-processing.md` · `docs/age-guides/requirements-synthesis.md` |
+| fix a non-obvious bug | `docs/age-guides/bug-fix-note.md` |
+| write a dated record: log · manual/exploratory testing · discussion | `docs/age-guides/log-writing.md` · `docs/age-guides/testing-note.md` · `docs/age-guides/discussion-writing.md` |
+| check which docs to update after a change | `docs/age-guides/doc-maintenance-checklist.md` |
+| look up coding conventions · follow the default workflow | `docs/architecture/coding-conventions.md` · `docs/age-guides/application-development-workflow.md` |
 
 ## Hard Rules
 

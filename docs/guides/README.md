@@ -1,6 +1,6 @@
 # Guides Index
 
-All how-to guides live here. Guides are **normative documents**: they state the current method, carry no history, and are updated in place (see `docs/guides/doc-organization.md`).
+All how-to guides live here. Guides are **normative documents**: they state the current method, carry no history, and are updated in place (see `docs/age-guides/doc-organization.md`).
 
 Before doing any of the following, read the matching guide first — `AGENTS.md` Task Routing points here.
 

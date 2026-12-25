@@ -749,8 +749,8 @@ Preserve original + OCR’d copy + output; verify no text-layer conflict.
 - `docs/context/project-context.md`
 - `docs/context/ai-autonomy-policy.md`
 - `docs/context/public-tool-locations.md`
-- `docs/guides/doc-organization.md`
-- `docs/guides/log-writing.md`
+- `docs/age-guides/doc-organization.md`
+- `docs/age-guides/log-writing.md`
 - `tools/ingest-pipeline/README.md`
 - `tools/ingest-pipeline/config.default.yaml`
 - `tools/ingest-pipeline/src/core/stages/index.mjs`

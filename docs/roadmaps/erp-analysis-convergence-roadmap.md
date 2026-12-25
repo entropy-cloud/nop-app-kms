@@ -4,7 +4,7 @@ audit-rounds: 0
 
 # Roadmap：erp 分析收敛与深度问答（ERP Analysis Convergence）
 
-> Format rules: `docs/guides/roadmap-authoring.md`. 执行指南：`docs/guides/roadmap-goal-execution.md`。
+> Format rules: `docs/age-guides/roadmap-authoring.md`. 执行指南：`docs/age-guides/roadmap-goal-execution.md`。
 > 本 roadmap 拥有「用 nop-app-kms 的工具分析 nop-app-erp、迭代工具、把真实 erp 缺陷修在上游、并让分析能回答深刻业务问题」这一循环的工程化，不拥有任何单个检查器的领域判定语义（那是各工具 owner doc 的事）。
 > 被分析对象：`/Volumes/data2/app/nop-app-erp`（独立 git 仓库，只在该 roadmap 明确授权的工作项里写入）。
 > 并发提醒：本 checkout 与其它会话共享，`docs/roadmaps/README.md` 等共享文件可能带他人未提交改动；写入前先看 `git status --porcelain`，必要时只暂存本 roadmap 的行。

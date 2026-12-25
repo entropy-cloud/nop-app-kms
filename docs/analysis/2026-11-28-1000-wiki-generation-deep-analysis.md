@@ -174,7 +174,7 @@ WG 是 L3"Wiki 协作层"的**机器侧 companion**：机器生成草稿 → 人
   decisions/  workitems/   # 复用现有仲裁目录
 ```
 
-信任态：`draft → reviewed → published`；冲突/失效走 `conflict|stale`，与现有 `claim.status` 对齐。逐页完成清单吸收 openwiki 的 `{fingerprint, pageVersion, completedBy, completedRunId}`，但**只存在于 `wiki-state.yaml` 这一处**，不建平行账本（遵守 `docs/guides/doc-organization.md` 的 one-fact-one-surface）。
+信任态：`draft → reviewed → published`；冲突/失效走 `conflict|stale`，与现有 `claim.status` 对齐。逐页完成清单吸收 openwiki 的 `{fingerprint, pageVersion, completedBy, completedRunId}`，但**只存在于 `wiki-state.yaml` 这一处**，不建平行账本（遵守 `docs/age-guides/doc-organization.md` 的 one-fact-one-surface）。
 
 ### 5.3 统一证据锚点
 
@@ -236,7 +236,7 @@ compileKey = sha256( fixed-order JSON of {
 
 ### 5.8 与现有 roadmap 的关系
 
-WG 不替换 `onboarding-roadmap.md` M3 的人工 delta 工作，而是为其提供机器生成上游。建议新增独立里程碑或 roadmap（wiki-generation-roadmap），每个 WI 一个 plan，按 `docs/guides/plan-authoring-and-execution.md` 执行独立审查/执行/收口审计。**触发 planning**：本设计触及新数据形状（wiki 产物 + state）、新 canonical 操作、跨包集成与 >5 文件，属于 must-plan 级别。
+WG 不替换 `onboarding-roadmap.md` M3 的人工 delta 工作，而是为其提供机器生成上游。建议新增独立里程碑或 roadmap（wiki-generation-roadmap），每个 WI 一个 plan，按 `docs/age-guides/plan-authoring-and-execution.md` 执行独立审查/执行/收口审计。**触发 planning**：本设计触及新数据形状（wiki 产物 + state）、新 canonical 操作、跨包集成与 >5 文件，属于 must-plan 级别。
 
 ## 6. 吸收 / 删除：最终判定表
 
@@ -261,9 +261,9 @@ WG 不替换 `onboarding-roadmap.md` M3 的人工 delta 工作，而是为其提
 
 1. 用户确认 §7 的决策 1–3（源范围、删除授权、设计正式化）。
 2. 将 §5 提升为 owner 设计文档，并在同一变更中更新 `docs/architecture/system-baseline.md`（L3）与 `docs/index.md`（如新增 roadmap）。
-3. 新建 wiki-generation roadmap 与 WI，按 `docs/guides/plan-authoring-and-execution.md` 逐 WI 立 plan、独立执行与收口审计。
+3. 新建 wiki-generation roadmap 与 WI，按 `docs/age-guides/plan-authoring-and-execution.md` 逐 WI 立 plan、独立执行与收口审计。
 4. ✅ 用户批准后，已在 nop-entropy 中删除 §6 列出的 53 个文件并保留 1 个历史样例（2026-11-28 执行）。
-5. 所有实质变更按 `docs/guides/log-writing.md` 写入 `docs/logs/2026/`。
+5. 所有实质变更按 `docs/age-guides/log-writing.md` 写入 `docs/logs/2026/`。
 
 ## 9. 参考证据索引
 

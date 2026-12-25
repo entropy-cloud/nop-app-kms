@@ -102,7 +102,7 @@ Exit Criteria:
 
 - [x] `docs/architecture/api-response-conventions.md` registry lists all three delivered operations with their `/v1` legacy routes; no owner-doc drift remains (registry count statement matches reality).
 - [x] `docs/architecture/knowledge-query.md` documents the delivered surface current-tense; doc hygiene checks pass.
-- [x] Full four-key verification green; `docs/logs/` carries the aggregate WI8 entry per `docs/guides/log-writing.md` (decision-bearing content only).
+- [x] Full four-key verification green; `docs/logs/` carries the aggregate WI8 entry per `docs/age-guides/log-writing.md` (decision-bearing content only).
 
 ## Draft Review Record
 

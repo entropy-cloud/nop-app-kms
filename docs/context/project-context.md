@@ -18,7 +18,7 @@ This file is the AI entry point. The following `docs/context/` companions are re
 | `codebase-map.md` | When locating code, making cross-module changes, or entering an unfamiliar area — entry points, common change routes, fragile files |
 | `public-tool-locations.md` | Before running any ingest/query verification or referring to a model service — concrete absolute paths for oMLX / StartLux / MinerU, the shared external-disk MinerU home, and token file |
 
-When facts conflict or it is unclear which doc is authoritative, read `docs/guides/doc-organization.md` (Source-Of-Truth Precedence + Legacy Or Stale-Docs Mode).
+When facts conflict or it is unclear which doc is authoritative, read `docs/age-guides/doc-organization.md` (Source-Of-Truth Precedence + Legacy Or Stale-Docs Mode).
 
 ## Project Identity
 

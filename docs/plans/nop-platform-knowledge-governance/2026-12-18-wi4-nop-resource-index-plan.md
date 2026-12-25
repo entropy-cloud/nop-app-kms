@@ -36,7 +36,7 @@ verify: [test, typecheck, doc-refs, doc-timeliness]
 
 - Type: `implementation-only change` (graph data model + collector; no public API surface change)
 - Owner Docs: `docs/design/nop-platform-knowledge-governance-design.md` §2.5; `docs/design/library-registry-and-access-design.md` (storage context); `docs/architecture/knowledge-query.md` (graph/index architecture, update at closure)
-- Skill Selection Basis: no specialized skill applies; standard plan → independent execution → independent audit flow per `docs/guides/plan-authoring-and-execution.md`.
+- Skill Selection Basis: no specialized skill applies; standard plan → independent execution → independent audit flow per `docs/age-guides/plan-authoring-and-execution.md`.
 
 ## Infrastructure And Config Prereqs
 

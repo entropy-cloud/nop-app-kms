@@ -65,4 +65,4 @@
 - **现在能不能"超过"？** 不能整体超过。编排层面（规划、页所有权、claim 决策、失败恢复、逐页恢复、成本上限）openwiki 明显更强；人审闭环 llm_wiki 更强；lint 深度 karpathy 更强。
 - **我们已经超过的**：证据保真、信任边界、确定性门禁、离线默认、与 Java 兼容 canonical 契约的可对接性。这些是 openwiki 类通用代码 wiki 不具备的。
 - **最小可宣称路径**：先落地清单 1–3（review + diff + JSON），即可诚实宣称"在证据可验证性与人审可审计性上超过 openwiki"；要宣称"整体编排能力超过"，需要 4–7 全部落地。
-- 本判定不修改产品范围；升级项需按 `docs/guides/plan-authoring-and-execution.md` 另立 roadmap/plan 并经独立审查后执行。
+- 本判定不修改产品范围；升级项需按 `docs/age-guides/plan-authoring-and-execution.md` 另立 roadmap/plan 并经独立审查后执行。

@@ -29,13 +29,13 @@ verify: [test, typecheck, doc-refs, doc-timeliness]
 - No new code, endpoints, config keys, or schema changes — glossary data + tests + docs only; `glossary.ts`/`query-expansion.ts` are read-only baseline for this plan.
 - No bilingual table (`extracted/domain/terms-bilingual.yaml`) or concept-map (`extracted/domain/concept-map.yaml`) edits — the WI-DM4/DM5 surfaces stay untouched.
 - No exhaustive nop dictionary: 7+ seed terms only; extending per corpus remains the file's stated convention.
-- No roadmap edits, no `docs/logs/` writes by the drafter, no commits (delivery per `docs/guides/roadmap-goal-execution.md`).
+- No roadmap edits, no `docs/logs/` writes by the drafter, no commits (delivery per `docs/age-guides/roadmap-goal-execution.md`).
 
 ## Task Route
 
 - Type: `implementation-only change` (domain data pack + verification; no API/contract change)
 - Owner Docs: `docs/architecture/knowledge-query.md` (Query Understanding layer — update in Phase 3); `docs/design/nop-platform-knowledge-governance-design.md` §3/§7 (read-only spec source)
-- Skill Selection Basis: no specialized skill applies; standard plan → independent execution → independent audit flow per `docs/guides/plan-authoring-and-execution.md`.
+- Skill Selection Basis: no specialized skill applies; standard plan → independent execution → independent audit flow per `docs/age-guides/plan-authoring-and-execution.md`.
 
 ## Infrastructure And Config Prereqs
 
@@ -63,7 +63,7 @@ Exit Criteria:
 
 - [x] The file parses, all seven (or more) nop entries load, each with both `en` and `zh-Hans` surfaces, ids unique, no normalized-surface collisions with existing entries — verified by the Phase 2 behavioral test.
 - [x] No owner-doc update required at this phase (Phase 3 owns it).
-- [x] `docs/logs/` — satisfied by one aggregate closure entry when phases land (per `docs/guides/plan-authoring-and-execution.md` "When Executing" #7), or "No log entry required" if phases close same-day without a distinct decision. No log entry by the executor (plan Non-Goals; aggregate closure entry is the coordinating session's at closure). Baseline note (reviewer finding, not fixed): the plan says "15 CL entries" but the file carries 16 `cl-*` (17 ids incl. `0100`), as recorded in the Draft Review Record.
+- [x] `docs/logs/` — satisfied by one aggregate closure entry when phases land (per `docs/age-guides/plan-authoring-and-execution.md` "When Executing" #7), or "No log entry required" if phases close same-day without a distinct decision. No log entry by the executor (plan Non-Goals; aggregate closure entry is the coordinating session's at closure). Baseline note (reviewer finding, not fixed): the plan says "15 CL entries" but the file carries 16 `cl-*` (17 ids incl. `0100`), as recorded in the Draft Review Record.
 
 ## Phase 2 — Behavioral verification: nop terms actually expand queries
 

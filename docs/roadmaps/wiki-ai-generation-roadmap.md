@@ -4,7 +4,7 @@ audit-rounds: 0
 
 # Wiki AI Generation Roadmap
 
-> Format rules: `docs/guides/roadmap-authoring.md`. Design truth: `docs/design/wiki-generation-design.md`.
+> Format rules: `docs/age-guides/roadmap-authoring.md`. Design truth: `docs/design/wiki-generation-design.md`.
 > Scope basis: complete the AI half of wiki generation — a prompt-driven LLM narrative provider and an operational agent skill that drives the existing CLI pipeline.
 > Verification commands: `docs/context/project-context.md`.
 

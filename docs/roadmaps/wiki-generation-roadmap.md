@@ -4,7 +4,7 @@ audit-rounds: 0
 
 # Wiki Generation Roadmap
 
-> Format rules: `docs/guides/roadmap-authoring.md`. Design truth: `docs/design/wiki-generation-design.md`.
+> Format rules: `docs/age-guides/roadmap-authoring.md`. Design truth: `docs/design/wiki-generation-design.md`.
 > Scope basis: machine-generated, evidence-grounded wiki pages from PDF corpora and pinned source repositories; publication is a human ruling.
 > Verification commands: `docs/context/project-context.md`.
 

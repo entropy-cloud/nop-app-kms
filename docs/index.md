@@ -19,15 +19,15 @@ This `docs/` tree is the durable memory and routing surface for `nop-app-kms`.
 | If you need to... | Read |
 | --- | --- |
 | Understand mandatory AI context | `docs/context/README.md` → `project-context.md`, `ai-autonomy-policy.md`, `codebase-map.md` |
-| Record a requirement clarification discussion | `docs/guides/discussion-writing.md` |
-| Process raw external input | `docs/guides/input-processing.md` |
-| Record manual/exploratory testing | `docs/guides/testing-note.md` |
-| Look up coding conventions | `docs/guides/coding-conventions.md` |
-| Follow the default development workflow | `docs/guides/application-development-workflow.md` |
-| Run the roadmap → goal-directed → accepted-plan delivery loop | `docs/guides/roadmap-goal-execution.md` |
-| Run that loop in explicit fast/parallel mode | `docs/guides/parallel-roadmap-execution.md` |
-| Know where a document belongs / how to name it | `docs/guides/doc-organization.md` |
-| Choose the next work item | the roadmap in `docs/roadmaps/` + `docs/guides/roadmap-authoring.md` |
+| Record a requirement clarification discussion | `docs/age-guides/discussion-writing.md` |
+| Process raw external input | `docs/age-guides/input-processing.md` |
+| Record manual/exploratory testing | `docs/age-guides/testing-note.md` |
+| Look up coding conventions | `docs/architecture/coding-conventions.md` |
+| Follow the default development workflow | `docs/age-guides/application-development-workflow.md` |
+| Run the roadmap → goal-directed → accepted-plan delivery loop | `docs/age-guides/roadmap-goal-execution.md` |
+| Run that loop in explicit fast/parallel mode | `docs/age-guides/parallel-roadmap-execution.md` |
+| Know where a document belongs / how to name it | `docs/age-guides/doc-organization.md` |
+| Choose the next work item | the roadmap in `docs/roadmaps/` + `docs/age-guides/roadmap-authoring.md` |
 | Understand the project goal and product shape | `docs/architecture/project-vision.md` → `docs/design/app-overview.md` |
 | Deploy / operate local model services | `docs/guides/local-model-deployment.md` → `docs/architecture/llm-config-decision.md` |
 | Understand the current app-layer baseline | `docs/design/app-overview.md` |
@@ -38,15 +38,15 @@ This `docs/` tree is the durable memory and routing surface for `nop-app-kms`.
 | Plan or review multi-format (Office/legacy) document support | `docs/roadmaps/multi-format-document-pipeline-roadmap.md` → `docs/discussions/2026-12-22-2130-office-format-support.md` |
 | Deploy or operate the PDF pipeline service (install, tokens, logs, backup, upgrade, troubleshooting) | `docs/guides/pdf-pipeline-operations.md` |
 | Route a task before coding | `AGENTS.md` Task Routing → `docs/skills/README.md` + the owner doc |
-| Start or review a non-trivial implementation | `docs/guides/plan-authoring-and-execution.md` + the active plan |
-| Review audit workflows | `docs/guides/audit-execution.md` + the relevant prompt in `docs/skills/common/` |
-| Pre-flight a non-trivial change hand-off | `docs/guides/change-handoff-checklist.md` |
+| Start or review a non-trivial implementation | `docs/age-guides/plan-authoring-and-execution.md` + the active plan |
+| Review audit workflows | `docs/age-guides/audit-execution.md` + the relevant prompt in `docs/skills/common/` |
+| Pre-flight a non-trivial change hand-off | `docs/age-guides/change-handoff-checklist.md` |
 | Clarify a fuzzy requirement | `.agents/skills/nop-grillme/SKILL.md` |
-| Read raw external inputs (on demand) | create `docs/input/` per `docs/guides/doc-organization.md` |
+| Read raw external inputs (on demand) | create `docs/input/` per `docs/age-guides/doc-organization.md` |
 | Read reference-project research reports | `docs/references/README.md` |
 | Review tradeoffs or open investigations | `docs/analysis/README.md` |
 | Review recent implementation history | `docs/logs/index.md` |
-| Look up a past subtle regression | `docs/bugs/` (guide: `docs/guides/bug-fix-note.md`) |
+| Look up a past subtle regression | `docs/bugs/` (guide: `docs/age-guides/bug-fix-note.md`) |
 | Review durable lessons | `docs/lessons/README.md` |
 | Read implementation-ready requirements | `docs/requirements/README.md` |
 
@@ -78,7 +78,7 @@ Default skeleton:
 - `docs/logs/` - dated implementation memory
 - `docs/skills/common/` (+ your shelf) - reusable prompts and playbooks
 
-On-demand (see `docs/guides/doc-organization.md`): `docs/discussions/`, `docs/input/`, `docs/testing/`, `docs/references/` (reference-project research reports; created for the knowledge-query platform design), `docs/retrospectives/`, `docs/examples/`, `docs/articles/` (long-form explanatory articles synthesizing project practice; first entry: [模型驱动架构下AI原生开发的最佳实践](articles/model-driven-ai-native-development-best-practices.md)), `docs/archive/`.
+On-demand (see `docs/age-guides/doc-organization.md`): `docs/discussions/`, `docs/input/`, `docs/testing/`, `docs/references/` (reference-project research reports; created for the knowledge-query platform design), `docs/retrospectives/`, `docs/examples/`, `docs/articles/` (long-form explanatory articles synthesizing project practice; first entry: [模型驱动架构下AI原生开发的最佳实践](articles/model-driven-ai-native-development-best-practices.md)), `docs/archive/`.
 
 ## Core Principle
 
@@ -86,4 +86,4 @@ Use files for durable truth: requirements capture what to build; design and arch
 
 ## Naming Rule
 
-Stable owner docs keep stable names; time-sensitive records use dated names — see `docs/guides/doc-organization.md`.
+Stable owner docs keep stable names; time-sensitive records use dated names — see `docs/age-guides/doc-organization.md`.
