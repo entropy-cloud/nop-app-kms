@@ -533,6 +533,23 @@ void test('WI12 traceability tool schemas are derived from the openapi document'
     'skipped',
     'unknown',
   ]);
+  // T6: the acceptanceRefs denominator field is registered on the same single source —
+  // additive, OPTIONAL (absent sidecar = absent field), verification is a closed union
+  const acceptanceSchema =
+    doc.components.schemas.TraceabilityResponse.properties.acceptanceRefs;
+  assert.equal(
+    doc.components.schemas.TraceabilityResponse.required.includes('acceptanceRefs'),
+    false,
+  );
+  assert.deepEqual(acceptanceSchema.items.required, ['ref', 'verification']);
+  assert.deepEqual(acceptanceSchema.items.properties.verification.enum, [
+    'automated',
+    'manual',
+  ]);
+  assert.deepEqual(
+    schemas.traceability_requirement.outputSchema.properties.acceptanceRefs,
+    acceptanceSchema,
+  );
   // every tool accepts the optional @selection projection argument
   for (const name of ['traceability_requirement', 'traceability_gaps', 'symbol_trace']) {
     assert.equal(schemas[name].inputSchema.properties['@selection'].type, 'string');

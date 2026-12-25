@@ -230,6 +230,23 @@ const traceabilityResponse = {
       properties: { implemented: { type: 'boolean' }, verified: { type: 'boolean' } },
     },
     fingerprintState: { type: 'string', enum: ['absent', 'matched', 'stale'] },
+    // T6 (requirements-traceability design §2.3): the declared acceptance denominator,
+    // echoed verbatim from the requirement object's metadata. OPTIONAL — absent when the
+    // requirement declares no `<doc>.acceptance.json` sidecar; absence is never faked
+    // with an empty array (empty arrays are rejected at capture).
+    acceptanceRefs: {
+      type: 'array',
+      description:
+        'T6 declared acceptance denominator (requirement-acceptance-v1 sidecar): [{ref, verification ∈ automated|manual}], UTF-8 sorted. Absent when the requirement declares no sidecar — no denominator is faked.',
+      items: {
+        type: 'object',
+        required: ['ref', 'verification'],
+        properties: {
+          ref: { type: 'string' },
+          verification: { type: 'string', enum: ['automated', 'manual'] },
+        },
+      },
+    },
     verification: {
       ...verificationResponse,
       description:

@@ -74,6 +74,14 @@ export function ensureKnowledgeObjectTables(db: DatabaseSync): void {
   const columns = db.prepare('PRAGMA table_info(knowledge_objects)').all() as { name: string }[];
   if (!columns.some((c) => c.name === 'logical_key'))
     db.exec('ALTER TABLE knowledge_objects ADD COLUMN logical_key TEXT');
+  // T6 (requirements-traceability design §2.3): `acceptance_refs` is the object-metadata
+  // JSON column for the requirement-acceptance sidecar denominator — same idempotent-DDL
+  // convention as `logical_key` (storage Decision, plan Phase 1: a dedicated column on
+  // knowledge_objects, NOT the scalar knowledge_object_meta table which is keyed by `key`
+  // alone and cannot hold per-object rows). Excluded from canonicalIdentity; attach-once
+  // rules live in knowledge-objects.ts. Existing rows keep acceptance_refs = NULL.
+  if (!columns.some((c) => c.name === 'acceptance_refs'))
+    db.exec('ALTER TABLE knowledge_objects ADD COLUMN acceptance_refs TEXT');
   // after the column is guaranteed to exist (fresh or amended alike)
   db.exec(
     'CREATE INDEX IF NOT EXISTS idx_knowledge_objects_type_logical_key ' +

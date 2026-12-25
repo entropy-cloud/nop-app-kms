@@ -144,6 +144,11 @@ export interface KnowledgeObjectInput {
    *  NOT part of `canonicalIdentity` (never mints a new ko version); immutable once
    *  set (see the put/attach rules below). */
   logicalKey?: string;
+  /** T6 (requirements-traceability design §2.3): requirement acceptance denominator
+   *  declared by the `<doc>.acceptance.json` sidecar, read by the requirement producer.
+   *  Object metadata ONLY — NOT part of `canonicalIdentity` (never mints a new ko
+   *  version); attach-once and immutable via the same rules as `logicalKey`. */
+  acceptanceRefs?: AcceptanceRef[];
 }
 
 export interface KnowledgeObject extends KnowledgeObjectInput {
@@ -155,6 +160,16 @@ export interface KnowledgeObject extends KnowledgeObjectInput {
   anchors: ObjectAnchor[];
   links: ResolvedLink[];
   unresolvedLinks: UnresolvedLink[];
+}
+
+// ---- acceptance refs (requirements-traceability design §2.3 T6) ----------------
+
+export const ACCEPTANCE_VERIFICATIONS = ['automated', 'manual'] as const;
+export type AcceptanceVerification = (typeof ACCEPTANCE_VERIFICATIONS)[number];
+
+export interface AcceptanceRef {
+  ref: string;
+  verification: AcceptanceVerification;
 }
 
 // ---- validation ---------------------------------------------------------------
@@ -205,6 +220,27 @@ export class LogicalKeyError extends Error {
   }
 }
 
+/** Structured rejection for the acceptance-refs write rules, mirroring
+ *  `LogicalKeyError`: 'acceptance-refs-immutable' travels with the error so transport
+ *  faces and producers can surface it without re-parsing messages. */
+export class AcceptanceRefsError extends Error {
+  code: 'acceptance-refs-immutable';
+  detail: { field: 'acceptanceRefs'; code: 'acceptance-refs-immutable' };
+
+  constructor(message: string) {
+    super(message);
+    this.code = 'acceptance-refs-immutable';
+    this.detail = { field: 'acceptanceRefs', code: 'acceptance-refs-immutable' };
+  }
+}
+
+/** UTF-8 sort of acceptance refs by `ref` — the persisted canonical order (T6: 去重后按
+ *  UTF-8 排序; dedup is the sidecar validator's job, the store sorts for a stable
+ *  persisted form and a well-defined immutability comparison). */
+export function sortAcceptanceRefs(refs: AcceptanceRef[]): AcceptanceRef[] {
+  return [...refs].sort((a, b) => (a.ref < b.ref ? -1 : a.ref > b.ref ? 1 : 0));
+}
+
 /** Validate one logical key against the T1 closed syntax; throws LogicalKeyError
  *  ('logical-key-invalid') on any violation. Undefined/absent is "no key", not an error. */
 export function validateLogicalKey(logicalKey: string): void {
@@ -253,6 +289,34 @@ function validateInput(input: KnowledgeObjectInput): void {
   requireString(input.title, 'title');
   requireString(input.body, 'body');
   if (input.logicalKey !== undefined) validateLogicalKey(input.logicalKey);
+  if (input.acceptanceRefs !== undefined) {
+    const refs = input.acceptanceRefs;
+    if (!Array.isArray(refs) || refs.length === 0)
+      throw new Error(
+        'invalid knowledge object: acceptanceRefs must be a non-empty array (empty arrays are rejected per T6)',
+      );
+    const seen = new Set<string>();
+    for (const item of refs) {
+      if (!item || typeof item !== 'object' || Array.isArray(item))
+        throw new Error('invalid knowledge object: acceptanceRefs entries must be objects');
+      const keys = Object.keys(item as unknown as Record<string, unknown>).sort();
+      if (keys.length !== 2 || keys[0] !== 'ref' || keys[1] !== 'verification')
+        throw new Error(
+          "invalid knowledge object: acceptanceRefs entries must have exactly the keys 'ref' and 'verification'",
+        );
+      if (typeof item.ref !== 'string' || (item.ref as string).trim() === '')
+        throw new Error('invalid knowledge object: acceptanceRefs ref must be a non-empty string');
+      if (!(ACCEPTANCE_VERIFICATIONS as readonly string[]).includes(item.verification))
+        throw new Error(
+          `invalid knowledge object: acceptanceRefs verification must be one of ${ACCEPTANCE_VERIFICATIONS.join('|')} (got '${item.verification}')`,
+        );
+      if (seen.has(item.ref))
+        throw new Error(
+          `invalid knowledge object: duplicate acceptanceRefs ref '${item.ref}' — the same ref must not repeat`,
+        );
+      seen.add(item.ref);
+    }
+  }
   const prov = input.provenance;
   // runtime guard over untrusted input: the static type says provenance is always an
   // object, but callers may pass hand-built payloads that never went through TypeScript
@@ -306,6 +370,7 @@ interface ObjectRow {
   provenance: string;
   body_hash: string;
   logical_key: string | null;
+  acceptance_refs: string | null;
   anchors: string;
   links: string;
   unresolved_links: string;
@@ -385,6 +450,26 @@ export class KnowledgeObjectStore {
           );
         }
       }
+      // T6 immutable-attach rules over an existing content-addressed id, mirroring the
+      // T1 logical-key rules: absent input is idempotent; stored NULL + provided input
+      // is the ONE attach; stored non-empty + a different set is a rejected write —
+      // never a silent replacement. Comparison is over the UTF-8-sorted canonical form.
+      if (input.acceptanceRefs !== undefined) {
+        const storedRefs = existing.acceptanceRefs ?? [];
+        const incoming = sortAcceptanceRefs(input.acceptanceRefs);
+        if (storedRefs.length === 0) {
+          const json = JSON.stringify(incoming);
+          this.db
+            .prepare('UPDATE knowledge_objects SET acceptance_refs = ? WHERE id = ?')
+            .run(json, id);
+          existing.acceptanceRefs = incoming;
+        } else if (JSON.stringify(sortAcceptanceRefs(storedRefs)) !== JSON.stringify(incoming)) {
+          throw new AcceptanceRefsError(
+            `acceptance refs conflict for ${id}: stored set ≠ provided set — acceptanceRefs is ` +
+              'attach-once and immutable; change content or source path to mint a new ko_ version',
+          );
+        }
+      }
       return { object: existing, created: false };
     }
     const blob = this.blobs.put(input.body);
@@ -394,7 +479,8 @@ export class KnowledgeObjectStore {
       this.db
         .prepare(
           `INSERT INTO knowledge_objects(id, type, title, status, provenance, body_hash,
-             logical_key, anchors, links, unresolved_links, created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?)`,
+             logical_key, acceptance_refs, anchors, links, unresolved_links, created_at)
+           VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`,
         )
         .run(
           id,
@@ -404,6 +490,9 @@ export class KnowledgeObjectStore {
           JSON.stringify(input.provenance),
           bodyHash,
           input.logicalKey ?? null,
+          input.acceptanceRefs !== undefined
+            ? JSON.stringify(sortAcceptanceRefs(input.acceptanceRefs))
+            : null,
           JSON.stringify(anchors),
           JSON.stringify(resolved),
           JSON.stringify(unresolved),
@@ -675,6 +764,46 @@ export class KnowledgeObjectStore {
       .run(logicalKey, id);
     return { logicalKey, created: true };
   }
+
+  /** T6 attach accessor (requirements-traceability design §2.3): attaches the acceptance
+   *  refs of an existing object EXACTLY once — an object with no stored refs accepts the
+   *  attach (created=true); re-attaching the identical set is a no-op (created=false); a
+   *  different set on a refs-carrying object, an invalid set, or an unknown id is a
+   *  rejected write. Never silently replaces stored refs. Validation reuses the exact
+   *  closed-set checks of `validateInput`. */
+  attachAcceptanceRefs(
+    id: string,
+    acceptanceRefs: AcceptanceRef[],
+  ): { acceptanceRefs: AcceptanceRef[]; created: boolean } {
+    const incoming = sortAcceptanceRefs(acceptanceRefs);
+    validateInput({
+      type: 'requirement',
+      title: 'probe',
+      status: 'draft',
+      provenance: {
+        sourcePath: 'probe',
+        contentHash: 'probe',
+        capturedAt: 'probe',
+        producer: 'probe',
+      },
+      body: 'probe',
+      acceptanceRefs: incoming,
+    });
+    const obj = this.get(id);
+    if (!obj) throw new Error(`knowledge object not found: ${id}`);
+    const stored = obj.acceptanceRefs ?? [];
+    if (JSON.stringify(sortAcceptanceRefs(stored)) === JSON.stringify(incoming))
+      return { acceptanceRefs: stored, created: false };
+    if (stored.length > 0)
+      throw new AcceptanceRefsError(
+        `acceptance refs conflict for ${id}: stored set ≠ attaching set — acceptanceRefs is ` +
+          'attach-once and immutable; change content or source path to mint a new ko_ version',
+      );
+    this.db
+      .prepare('UPDATE knowledge_objects SET acceptance_refs = ? WHERE id = ?')
+      .run(JSON.stringify(incoming), id);
+    return { acceptanceRefs: incoming, created: true };
+  }
 }
 
 function rowToObject(row: ObjectRow, blobs: BlobStore): KnowledgeObject {
@@ -690,6 +819,9 @@ function rowToObject(row: ObjectRow, blobs: BlobStore): KnowledgeObject {
     body,
     bodyHash: row.body_hash,
     ...(row.logical_key != null ? { logicalKey: row.logical_key } : {}),
+    ...(row.acceptance_refs != null
+      ? { acceptanceRefs: JSON.parse(row.acceptance_refs) as AcceptanceRef[] }
+      : {}),
     anchors: JSON.parse(row.anchors),
     links: JSON.parse(row.links),
     unresolvedLinks: JSON.parse(row.unresolved_links),

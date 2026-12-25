@@ -338,6 +338,7 @@ function seedReq(
     logicalKey?: string;
     status?: KnowledgeObject['status'];
     links?: { type: any; to: string }[];
+    acceptanceRefs?: { ref: string; verification: 'automated' | 'manual' }[];
   },
 ): KnowledgeObject {
   return store
@@ -353,6 +354,7 @@ function seedReq(
       },
       body: `body of ${input.title}`,
       ...(input.logicalKey ? { logicalKey: input.logicalKey } : {}),
+      ...(input.acceptanceRefs ? { acceptanceRefs: input.acceptanceRefs } : {}),
       links: input.links,
     })
     .object;
@@ -805,4 +807,28 @@ void test('T2: verification is always present and empty for requirements without
     tests: [],
     outcomes: { passed: 0, failed: 0, skipped: 0, unknown: 0 },
   });
+});
+
+// ---- T6 acceptanceRefs echo (requirements-traceability design §2.3) --------------
+
+void test('T6: the chain echoes the declared acceptanceRefs denominator verbatim; absence stays absent', async (t) => {
+  const store = fixtureStore(t);
+  const declared = seedReq(store, {
+    title: 'with-denominator',
+    logicalKey: 'acme:den',
+    acceptanceRefs: [
+      { ref: 'acme:ac-2', verification: 'manual' },
+      { ref: 'acme:ac-1', verification: 'automated' },
+    ],
+  });
+  const bare = seedReq(store, { title: 'no-denominator', logicalKey: 'acme:bare-den' });
+  const withRefs = await traceabilityChain(store, declared.id);
+  assert.deepEqual(withRefs.acceptanceRefs, [
+    { ref: 'acme:ac-1', verification: 'automated' },
+    { ref: 'acme:ac-2', verification: 'manual' },
+  ]);
+  const withoutRefs = await traceabilityChain(store, bare.id);
+  // no sidecar → no denominator field at all: absence is never faked with []
+  assert.equal(withoutRefs.acceptanceRefs, undefined);
+  assert.equal('acceptanceRefs' in withoutRefs, false);
 });

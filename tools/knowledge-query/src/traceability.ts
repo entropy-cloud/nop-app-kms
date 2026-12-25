@@ -39,6 +39,7 @@
 import {
   isKoId,
   isWellFormedAnchorRef,
+  type AcceptanceRef,
   type AnchorKind,
   type KnowledgeObject,
   type ResolvedLink,
@@ -132,6 +133,11 @@ export interface TraceabilityChainResult {
    *  UNCHANGED — consumers must read `verification` for outcomes, never equate
    *  `verified=true` with tests passing. */
   verification: VerificationSummary;
+  /** T6 (requirements-traceability design §2.3): the requirement's declared acceptance
+   *  denominator echoed verbatim from its object metadata, so callers can check the AC
+   *  denominator. Absent when the requirement declares no sidecar — absence stays
+   *  absence, no denominator is ever faked. */
+  acceptanceRefs?: AcceptanceRef[];
 }
 
 /** One deduped test fact in `verification.tests[]` (T2 §5.2(2)): v1 objects carry their
@@ -594,6 +600,9 @@ export async function traceabilityChain(
     coverage: { implemented, verified },
     fingerprintState: anchorResult.fingerprintState,
     verification: { tests, outcomes },
+    ...(requirement.acceptanceRefs !== undefined
+      ? { acceptanceRefs: requirement.acceptanceRefs }
+      : {}),
   };
 }
 

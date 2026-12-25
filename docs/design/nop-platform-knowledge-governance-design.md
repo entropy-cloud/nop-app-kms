@@ -36,6 +36,9 @@ KnowledgeObject
   body: blobRef            # 原文
   logicalKey?: string      # 需求逻辑键 `<authority>:<key>`（契约：docs/design/requirements-traceability-design.md §2.2；
                            # 语法校验、不可变写入与 `attachLogicalKey` 一次性附加见该节；不进入内容身份，不新铸 ko 版本）
+  acceptanceRefs?: [AcceptanceRef]  # T6 需求验收声明 `[{ref, verification ∈ automated|manual}]`（契约：
+                           # requirements-traceability-design §2.3；由 `<doc>.acceptance.json` sidecar 声明，
+                           # 持久化为 `acceptance_refs` JSON 元数据列，一次性附加、不可变；不进入内容身份，不新铸 ko 版本）
   anchors: [Anchor]        # 2.3
   links: [TypedLink]       # 2.4
 ```
@@ -44,7 +47,7 @@ KnowledgeObject
 
 | 来源 | 映射 |
 |---|---|
-| nop-entropy 需求文档 | type=requirement；跨版本稳定逻辑键由同目录 sidecar `<doc>.requirement.json`（`{"logicalKey":"<authority>:<key>"}`，唯一键）声明——sidecar 缺省写 `logicalKey=null`，不可读/非法 JSON/键集不符/语法非法/与已存不可变 key 冲突时跳过该文档并在批处理 envelope `skipped` 记录原因，同批其余文档继续；新需求成功写入后，若同 key 存在唯一 accepted 顶点则写 `supersedes` 链（契约：requirements-traceability-design §2.2(3)） |
+| nop-entropy 需求文档 | type=requirement；跨版本稳定逻辑键由同目录 sidecar `<doc>.requirement.json`（`{"logicalKey":"<authority>:<key>"}`，唯一键）声明——sidecar 缺省写 `logicalKey=null`，不可读/非法 JSON/键集不符/语法非法/与已存不可变 key 冲突时跳过该文档并在批处理 envelope `skipped` 记录原因，同批其余文档继续；新需求成功写入后，若同 key 存在唯一 accepted 顶点则写 `supersedes` 链（契约：requirements-traceability-design §2.2(3)）。验收分母由同目录 sidecar `<doc>.acceptance.json`（schema `requirement-acceptance-v1`，顶层唯一键 `acceptanceRefs`，契约：requirements-traceability-design §2.3 T6）声明：非空数组、ref 非空且唯一、按 UTF-8 排序、`verification ∈ automated|manual`；结构性失败（不可读/非法 JSON/键集不符）报 `skipped` `invalid-acceptance-sidecar`，内容失败（空数组/空 ref/重复/越界 verification）报 `invalid-acceptance-refs`，与已存非空集合不同报 `acceptance-refs-immutable`，同批其余文档继续；缺 sidecar 不推测分母 |
 | `docs/plans/**/*-plan.md`、`docs/roadmaps/*.md`（含 checkbox 状态） | plan / workitem / governance-state |
 | `test-results/`、e2e 日志 | test-result；`captureTestResults` 生成 T2 `test-result-v1` 归一化对象（契约：requirements-traceability-design §5.2）：原始结果文件字节入 blob，body 为封闭四字段确定性行格式 `test-result-format: "test-result-v1"` / `outcome ∈ passed|failed|skipped|unknown` / `acs[]`（去重 UTF-8 排序，未知 `[]`）/ `rawEvidence: <sha256>`（原始字节 blobRef）；`title = "test-result :: " + sourcePath + " :: " + outcome`，`status=accepted`，`contentHash = sha256(canonicalJson({sourcePath, outcome, acs, rawEvidence}))`；`outcome` 只由机器可读测试报告形态（node:test JSON reporter、TAP）判定，无法判定一律 `unknown`，不从自由文本猜测；`sourcePath` 为稳定逻辑路径，`capturedAt` 不参与身份，同摘要重复摄入幂等，outcome/acs/原始证据变化新铸 `ko_` 版本 |
 | decisions/ 目录、ADR | decision |
@@ -79,7 +82,7 @@ TypedLink { type: derived-from | implements | verifies | supersedes |
 
 需求–实现–测试链路由三类 link + anchor 组成：requirement —implements→ anchor(code-symbol) ←verifies— test-result。任何一环缺失即可被覆盖度查询暴露（WI8），缺失本身是查询结果而非错误。
 
-- **来源校验与 verification（T2，契约：requirements-traceability-design §5.2）**：`verifies` 链腿只有起点 `type=test-result` 才计入 `coverage.verified`；其他类型来源一律产生 `unresolved-link` 缺口且不计入，判定由已解析 test-result 验证方集合推导，与遍历顺序无关。`traceability` 查询响应携带 `verification: { tests: [{ objectId, outcome, acs[], rawEvidence }], outcomes: { passed, failed, skipped, unknown } }`——`tests[]` 只含对当前需求有已解析 `verifies` 链接的 `test-result` 对象，按 `objectId` 去重排序，`outcomes` 按 `tests[]` 计数；v1 对象投射归一化 body 字段，legacy（无 `test-result-v1` 字段）对象映射为 `{objectId, outcome: "unknown", acs: [], rawEvidence: bodyHash}`（body 文本 blob hash）。`coverage.verified` 语义不改变：`verified=true` 只表示存在已解析的 test-result verifies 链接，不表示测试通过，消费方必须同时读取 `verification`。
+- **来源校验与 verification（T2，契约：requirements-traceability-design §5.2）**：`verifies` 链腿只有起点 `type=test-result` 才计入 `coverage.verified`；其他类型来源一律产生 `unresolved-link` 缺口且不计入，判定由已解析 test-result 验证方集合推导，与遍历顺序无关。`traceability` 查询响应携带 `verification: { tests: [{ objectId, outcome, acs[], rawEvidence }], outcomes: { passed, failed, skipped, unknown } }`——`tests[]` 只含对当前需求有已解析 `verifies` 链接的 `test-result` 对象，按 `objectId` 去重排序，`outcomes` 按 `tests[]` 计数；v1 对象投射归一化 body 字段，legacy（无 `test-result-v1` 字段）对象映射为 `{objectId, outcome: "unknown", acs: [], rawEvidence: bodyHash}`（body 文本 blob hash）。`coverage.verified` 语义不改变：`verified=true` 只表示存在已解析的 test-result verifies 链接，不表示测试通过，消费方必须同时读取 `verification`。`traceability` 查询响应另携带可选 `acceptanceRefs`（T6）回显该需求对象元数据中的验收分母（UTF-8 排序），供调用方核对分母；缺 sidecar 时该字段缺省，不伪造空数组分母。
 
 `supersedes` 同时承载需求版本链：对同一 `logicalKey` 的多个 `accepted` 候选，唯一的版本解析器（查询与报告共用，见 requirements-traceability-design §2.2(4)）取 `supersedes` 传递闭包——无环且恰一个顶点即选中；有环（`supersedes-cycle`）或顶点数 ≠1（`multiple-accepted-vertices`）判定 `logical-key-conflict`，全部候选归入冲突，不按 `capturedAt` 或内容哈希择一；候选集为空时按是否存在非 accepted 版本区分 `no-accepted-version` 与 `not-found`。
 

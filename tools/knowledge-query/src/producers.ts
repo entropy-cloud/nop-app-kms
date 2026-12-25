@@ -36,7 +36,13 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { sha256Hex } from './blobs.ts';
-import { LogicalKeyError, validateLogicalKey } from './knowledge-objects.ts';
+import {
+  AcceptanceRefsError,
+  ACCEPTANCE_VERIFICATIONS,
+  type AcceptanceRef,
+  LogicalKeyError,
+  validateLogicalKey,
+} from './knowledge-objects.ts';
 import {
   type ObjectProvenance,
   type ObjectType,
@@ -209,6 +215,9 @@ function putArtifact(
     /** T1 (requirements-traceability design §2.2): sidecar-declared logical key;
      *  undefined for key-less documents (stored null). */
     logicalKey?: string;
+    /** T6 (requirements-traceability design §2.3): sidecar-declared acceptance
+     *  denominator; undefined for sidecar-less documents (stored null). */
+    acceptanceRefs?: AcceptanceRef[];
   },
 ): PutObjectResult {
   const result = store.put({
@@ -224,6 +233,7 @@ function putArtifact(
     body: input.body,
     anchors: input.anchors,
     ...(input.logicalKey !== undefined ? { logicalKey: input.logicalKey } : {}),
+    ...(input.acceptanceRefs !== undefined ? { acceptanceRefs: input.acceptanceRefs } : {}),
   });
   // WI7 producer enrichment (Decision, plan Phase 2): `canonicalIdentity` does NOT
   // include anchors (WI1 header item 1), so re-capture of an already-stored object
@@ -278,6 +288,16 @@ function logicalKeySidecarPath(file: string): string {
   );
 }
 
+/** T6 sidecar path (requirements-traceability design §2.3): `<doc>.acceptance.json`
+ *  next to the requirement document, where `<doc>` is the filename with ONLY the last
+ *  extension stripped — the same rule as the T1 logical-key sidecar. */
+function acceptanceSidecarPath(file: string): string {
+  return path.join(
+    path.dirname(file),
+    `${path.basename(file).replace(/\.[^.]+$/, '')}.acceptance.json`,
+  );
+}
+
 /** Skips the whole document (nothing is written) with a reason from the closed T1 set:
  *  `invalid-logical-key-sidecar` (unreadable / illegal JSON / key-set mismatch) or
  *  `invalid-logical-key` (declared key fails the closed syntax). The third reason,
@@ -285,6 +305,21 @@ function logicalKeySidecarPath(file: string): string {
 class SidecarRejection extends Error {
   readonly reason: 'invalid-logical-key-sidecar' | 'invalid-logical-key';
   constructor(reason: 'invalid-logical-key-sidecar' | 'invalid-logical-key') {
+    super(reason);
+    this.reason = reason;
+  }
+}
+
+/** Skips the whole requirement document (nothing is written) with a reason from the
+ *  closed T6 set. Reason mapping (plan Phase 1 Decision, following the T1 precedent):
+ *  structural failures — unreadable file, illegal JSON, top-level key-set mismatch, or a
+ *  malformed per-item shape (each entry must be an object with exactly the keys
+ *  `ref`/`verification`) — map to `invalid-acceptance-sidecar`; content validation
+ *  failures — empty array, non-string/empty ref, duplicate refs, out-of-union
+ *  verification — map to `invalid-acceptance-refs`. */
+class AcceptanceSidecarRejection extends Error {
+  readonly reason: 'invalid-acceptance-sidecar' | 'invalid-acceptance-refs';
+  constructor(reason: 'invalid-acceptance-sidecar' | 'invalid-acceptance-refs') {
     super(reason);
     this.reason = reason;
   }
@@ -314,6 +349,50 @@ function readLogicalKeySidecar(file: string): string | undefined {
     throw new SidecarRejection('invalid-logical-key');
   }
   return logicalKey;
+}
+
+/** Read + validate one acceptance sidecar. Returns the declared refs (UTF-8 sorted), or
+ *  `undefined` when no sidecar exists (no denominator is stored, none is faked — design
+ *  §2.3). The sidecar schema is `requirement-acceptance-v1`: an object with EXACTLY the
+ *  top-level key `acceptanceRefs`, a non-empty array of `{ref, verification}` entries,
+ *  refs non-empty and unique, `verification ∈ automated|manual`. */
+function readAcceptanceSidecar(file: string): AcceptanceRef[] | undefined {
+  const sidecarPath = acceptanceSidecarPath(file);
+  if (!existsSync(sidecarPath)) return undefined;
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(readFileSync(sidecarPath, 'utf8'));
+  } catch {
+    throw new AcceptanceSidecarRejection('invalid-acceptance-sidecar');
+  }
+  if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed))
+    throw new AcceptanceSidecarRejection('invalid-acceptance-sidecar');
+  const keys = Object.keys(parsed as Record<string, unknown>);
+  const raw = (parsed as Record<string, unknown>).acceptanceRefs;
+  // closed top-level key set: exactly one key, `acceptanceRefs`
+  if (keys.length !== 1 || keys[0] !== 'acceptanceRefs')
+    throw new AcceptanceSidecarRejection('invalid-acceptance-sidecar');
+  if (!Array.isArray(raw) || raw.length === 0)
+    throw new AcceptanceSidecarRejection('invalid-acceptance-refs');
+  const refs: AcceptanceRef[] = [];
+  for (const item of raw) {
+    if (item === null || typeof item !== 'object' || Array.isArray(item))
+      throw new AcceptanceSidecarRejection('invalid-acceptance-sidecar');
+    const itemKeys = Object.keys(item as Record<string, unknown>).sort();
+    if (itemKeys.length !== 2 || itemKeys[0] !== 'ref' || itemKeys[1] !== 'verification')
+      throw new AcceptanceSidecarRejection('invalid-acceptance-sidecar');
+    const ref = (item as Record<string, unknown>).ref;
+    const verification = (item as Record<string, unknown>).verification;
+    if (typeof ref !== 'string' || ref.trim() === '')
+      throw new AcceptanceSidecarRejection('invalid-acceptance-refs');
+    if (!(ACCEPTANCE_VERIFICATIONS as readonly string[]).includes(verification as never))
+      throw new AcceptanceSidecarRejection('invalid-acceptance-refs');
+    if (refs.some((r) => r.ref === ref))
+      throw new AcceptanceSidecarRejection('invalid-acceptance-refs');
+    refs.push({ ref, verification: verification as AcceptanceRef['verification'] });
+  }
+  // persisted canonical order: deduped by the uniqueness check above, UTF-8 sorted
+  return refs.sort((a, b) => (a.ref < b.ref ? -1 : a.ref > b.ref ? 1 : 0));
 }
 
 /** T1 supersedes wiring (requirements-traceability design §2.2(3)): for a NEWLY minted
@@ -354,10 +433,20 @@ export function captureRequirements(
   }
   for (const file of walkFiles(root).filter(isMarkdown)) {
     let logicalKey: string | undefined;
+    let acceptanceRefs: AcceptanceRef[] | undefined;
     try {
       logicalKey = readLogicalKeySidecar(file);
     } catch (e) {
       if (e instanceof SidecarRejection) {
+        skipped.push({ source: 'requirement', reason: e.reason, path: file });
+        continue;
+      }
+      throw e;
+    }
+    try {
+      acceptanceRefs = readAcceptanceSidecar(file);
+    } catch (e) {
+      if (e instanceof AcceptanceSidecarRejection) {
         skipped.push({ source: 'requirement', reason: e.reason, path: file });
         continue;
       }
@@ -378,10 +467,15 @@ export function captureRequirements(
         capturedAt,
         producer: PRODUCER.requirement,
         logicalKey,
+        acceptanceRefs,
       });
     } catch (e) {
       if (e instanceof LogicalKeyError && e.code === 'logical-key-immutable') {
         skipped.push({ source: 'requirement', reason: 'logical-key-immutable', path: file });
+        continue;
+      }
+      if (e instanceof AcceptanceRefsError) {
+        skipped.push({ source: 'requirement', reason: 'acceptance-refs-immutable', path: file });
         continue;
       }
       throw e;

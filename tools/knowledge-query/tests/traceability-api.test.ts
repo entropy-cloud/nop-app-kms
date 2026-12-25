@@ -64,6 +64,7 @@ function seed(
     body?: string;
     anchors?: ObjectAnchor[];
     links?: { type: any; to: string; evidence?: string }[];
+    acceptanceRefs?: { ref: string; verification: 'automated' | 'manual' }[];
   },
 ): KnowledgeObject {
   const result = store.put({
@@ -79,6 +80,7 @@ function seed(
     body: input.body ?? `body of ${input.title}`,
     anchors: input.anchors,
     links: input.links,
+    ...(input.acceptanceRefs ? { acceptanceRefs: input.acceptanceRefs } : {}),
   });
   return result.object;
 }
@@ -255,6 +257,44 @@ void test('traceability failure modes are typed: missing arg and unknown require
   // failure envelope: status:-1 + code + msg; data absent
   assert.equal(unknown.body.data, undefined);
   assert.ok(unknown.body.msg.length > 0);
+});
+
+// T6 (requirements-traceability §2.3): the declared acceptance denominator is echoed
+// additively on the canonical face; a requirement without a sidecar carries no field.
+void test('acceptanceRefs echo: declared denominator surfaces, absence stays absent', async (t) => {
+  const { base, state } = await startSeededService(t);
+  const ko = state.koStoreFor()!;
+  // seed the denominator-carrying requirement through the live service store so the
+  // pre-existing fixture counts in the other tests stay untouched
+  const declared = seed(ko as unknown as KnowledgeObjectStore, {
+    type: 'requirement',
+    title: 'R4 declared denominator',
+    links: [{ type: 'implements', to: 'nop-code:svc:order' }],
+    acceptanceRefs: [
+      { ref: 'acme:ac-2', verification: 'manual' },
+      { ref: 'acme:ac-1', verification: 'automated' },
+    ],
+  });
+  const res = await rpc(base, 'KnowledgeQueryApi__traceability', { requirementId: declared.id });
+  assert.equal(res.status, 200);
+  const d = res.body.data;
+  assert.deepEqual(d.acceptanceRefs, [
+    { ref: 'acme:ac-1', verification: 'automated' },
+    { ref: 'acme:ac-2', verification: 'manual' },
+  ]);
+  assert.deepEqual(Object.keys(d).sort(), [
+    'acceptanceRefs',
+    'chain',
+    'coverage',
+    'fingerprintState',
+    'gaps',
+    'requirementId',
+    'verification',
+    'versionState',
+  ]);
+  const bare = ko.list({ type: 'requirement' }).find((o) => o.title === 'R1 order flow')!;
+  const bareRes = await rpc(base, 'KnowledgeQueryApi__traceability', { requirementId: bare.id });
+  assert.equal('acceptanceRefs' in bareRes.body.data, false);
 });
 
 void test('traceabilityGaps reports every requirement and filters by the closed kind union', async (t) => {

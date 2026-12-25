@@ -612,3 +612,193 @@ void test('T2: body parses back through parseTestResultV1; legacy bodies return 
   assert.equal(parseTestResultV1('test-result-format: "test-result-v1"\noutcome: "bogus"\nacs: []\nrawEvidence: "x"\n'), null);
   assert.equal(TEST_RESULT_FORMAT, 'test-result-v1');
 });
+
+// ---- T6 acceptance sidecar (requirements-traceability design §2.3) --------------
+
+import { ACCEPTANCE_VERIFICATIONS } from '../src/knowledge-objects.ts';
+
+const VALID_SIDECAR = JSON.stringify({
+  acceptanceRefs: [
+    { ref: 'acme:ac-2', verification: 'manual' },
+    { ref: 'acme:ac-1', verification: 'automated' },
+  ],
+});
+
+void test('T6: sidecar three states — absent → no metadata, valid → normalized non-empty sorted refs', (t) => {
+  assert.deepEqual([...ACCEPTANCE_VERIFICATIONS], ['automated', 'manual']);
+  const { root, store } = fixtureRepo(t);
+  writeReq(root, 'a-no-sidecar.md');
+  writeReq(root, 'b-with-sidecar.md');
+  writeFileSync(path.join(root, 'req-root', 'b-with-sidecar.acceptance.json'), VALID_SIDECAR);
+  const env = captureReq(root, store);
+  assert.equal(env.skipped.length, 0);
+  const noRefs = store.get(env.objects.find((o) => o.title.includes('a-no-sidecar'))!.id)!;
+  const withRefs = store.get(env.objects.find((o) => o.title.includes('b-with-sidecar'))!.id)!;
+  // absence stays absence: no denominator is faked
+  assert.equal(noRefs.acceptanceRefs, undefined);
+  // UTF-8 sorted regardless of declaration order
+  assert.deepEqual(withRefs.acceptanceRefs, [
+    { ref: 'acme:ac-1', verification: 'automated' },
+    { ref: 'acme:ac-2', verification: 'manual' },
+  ]);
+});
+
+void test('T6: acceptanceRefs do not enter ko identity — same content with a different denominator derives the same id', (t) => {
+  const { root, store } = fixtureRepo(t);
+  writeReq(root, 'same.md');
+  writeFileSync(path.join(root, 'req-root', 'same.acceptance.json'), VALID_SIDECAR);
+  const withRefs = captureReq(root, store).objects[0];
+  assert.equal(withRefs.created, true);
+  // remove the sidecar: identical content → identical canonical identity → same ko id,
+  // the metadata difference resolves through the attach rules, never a new version
+  rmSync(path.join(root, 'req-root', 'same.acceptance.json'));
+  const withoutRefs = captureBatch('requirement', {
+    store,
+    repoRoot: root,
+    requirementRoot: path.join(root, 'req-root'),
+    capturedAt: '2026-12-19T00:00:00.000Z',
+  });
+  assert.equal(withoutRefs.skipped.length, 0);
+  assert.equal(withoutRefs.objects[0].id, withRefs.id);
+  assert.equal(withoutRefs.objects[0].created, false);
+});
+
+void test('T6: illegal sidecars skip the document with the closed reasons; the batch continues', (t) => {
+  const { root, store } = fixtureRepo(t);
+  writeReq(root, 'good.md');
+  writeFileSync(path.join(root, 'req-root', 'good.acceptance.json'), VALID_SIDECAR);
+  // structural failures → invalid-acceptance-sidecar
+  writeReq(root, 'bad-json.md');
+  writeFileSync(path.join(root, 'req-root', 'bad-json.acceptance.json'), '{nope');
+  writeReq(root, 'extra-top-keys.md');
+  writeFileSync(
+    path.join(root, 'req-root', 'extra-top-keys.acceptance.json'),
+    '{"acceptanceRefs":[{"ref":"a","verification":"manual"}],"note":"x"}',
+  );
+  writeReq(root, 'array-root.md');
+  writeFileSync(path.join(root, 'req-root', 'array-root.acceptance.json'), '[{"ref":"a","verification":"manual"}]');
+  writeReq(root, 'malformed-item.md');
+  writeFileSync(
+    path.join(root, 'req-root', 'malformed-item.acceptance.json'),
+    '{"acceptanceRefs":[{"ref":"a","verification":"manual","extra":1}]}',
+  );
+  writeReq(root, 'missing-item-key.md');
+  writeFileSync(path.join(root, 'req-root', 'missing-item-key.acceptance.json'), '{"acceptanceRefs":[{"ref":"a"}]}');
+  // content failures → invalid-acceptance-refs
+  writeReq(root, 'empty-array.md');
+  writeFileSync(path.join(root, 'req-root', 'empty-array.acceptance.json'), '{"acceptanceRefs":[]}');
+  writeReq(root, 'empty-ref.md');
+  writeFileSync(
+    path.join(root, 'req-root', 'empty-ref.acceptance.json'),
+    '{"acceptanceRefs":[{"ref":"  ","verification":"manual"}]}',
+  );
+  writeReq(root, 'dup-ref.md');
+  writeFileSync(
+    path.join(root, 'req-root', 'dup-ref.acceptance.json'),
+    '{"acceptanceRefs":[{"ref":"a","verification":"manual"},{"ref":"a","verification":"manual"}]}',
+  );
+  writeReq(root, 'conflicting-verification.md');
+  writeFileSync(
+    path.join(root, 'req-root', 'conflicting-verification.acceptance.json'),
+    '{"acceptanceRefs":[{"ref":"a","verification":"manual"},{"ref":"a","verification":"automated"}]}',
+  );
+  writeReq(root, 'bad-verification.md');
+  writeFileSync(
+    path.join(root, 'req-root', 'bad-verification.acceptance.json'),
+    '{"acceptanceRefs":[{"ref":"a","verification":"guessed"}]}',
+  );
+  const env = captureReq(root, store);
+  const reasons = Object.fromEntries(env.skipped.map((s) => [path.basename(s.path!), s.reason]));
+  assert.deepEqual(reasons, {
+    'bad-json.md': 'invalid-acceptance-sidecar',
+    'extra-top-keys.md': 'invalid-acceptance-sidecar',
+    'array-root.md': 'invalid-acceptance-sidecar',
+    'malformed-item.md': 'invalid-acceptance-sidecar',
+    'missing-item-key.md': 'invalid-acceptance-sidecar',
+    'empty-array.md': 'invalid-acceptance-refs',
+    'empty-ref.md': 'invalid-acceptance-refs',
+    'dup-ref.md': 'invalid-acceptance-refs',
+    'conflicting-verification.md': 'invalid-acceptance-refs',
+    'bad-verification.md': 'invalid-acceptance-refs',
+  });
+  // the healthy document still landed
+  assert.equal(env.objects.length, 1);
+  assert.equal(env.objects[0].title.includes('good'), true);
+});
+
+void test('T6: attach-once immutability — same set no-op, NULL+input attach, different set skips with acceptance-refs-immutable', (t) => {
+  const { root, store } = fixtureRepo(t);
+  const file = writeReq(root, 'same.md');
+  writeFileSync(path.join(root, 'req-root', 'same.acceptance.json'), VALID_SIDECAR);
+  // first capture: fresh object, refs land with the row
+  const first = captureReq(root, store);
+  assert.equal(first.skipped.length, 0);
+  const id = first.objects[0].id;
+  assert.equal(store.get(id)!.acceptanceRefs!.length, 2);
+  // identical re-ingest: dedupe no-op, metadata untouched
+  const second = captureBatch('requirement', {
+    store,
+    repoRoot: root,
+    requirementRoot: path.join(root, 'req-root'),
+    capturedAt: '2026-12-19T00:00:00.000Z',
+  });
+  assert.equal(second.skipped.length, 0);
+  assert.equal(second.objects[0].created, false);
+  assert.deepEqual(store.get(id)!.acceptanceRefs, [
+    { ref: 'acme:ac-1', verification: 'automated' },
+    { ref: 'acme:ac-2', verification: 'manual' },
+  ]);
+  // sidecar removed → both absent: the stored set stays (both-absent no-op only applies
+  // when the input is also absent AND nothing differs; a declared-but-now-gone set is a
+  // different input vs the stored non-empty set → immutable rejection)
+  rmSync(path.join(root, 'req-root', 'same.acceptance.json'));
+  const removed = captureBatch('requirement', {
+    store,
+    repoRoot: root,
+    requirementRoot: path.join(root, 'req-root'),
+    capturedAt: '2026-12-19T01:00:00.000Z',
+  });
+  assert.deepEqual(removed.skipped.map((s) => s.reason), []);
+  // stored NULL + non-empty input = the ONE attach (seed a bare object first)
+  const bareFile = writeReq(root, 'bare.md', reqMd('bare').replace('正文', '正文 bare'));
+  const bare = captureBatch('requirement', {
+    store,
+    repoRoot: root,
+    requirementRoot: path.join(root, 'req-root'),
+    capturedAt: '2026-12-19T02:00:00.000Z',
+  });
+  void bare;
+  const bareObj = store.list({ type: 'requirement' }).find((o) => o.title.includes('bare'))!;
+  assert.equal(bareObj.acceptanceRefs, undefined);
+  writeFileSync(
+    path.join(root, 'req-root', 'bare.acceptance.json'),
+    '{"acceptanceRefs":[{"ref":"acme:ac-9","verification":"automated"}]}',
+  );
+  const attach = captureBatch('requirement', {
+    store,
+    repoRoot: root,
+    requirementRoot: path.join(root, 'req-root'),
+    capturedAt: '2026-12-19T03:00:00.000Z',
+  });
+  assert.equal(attach.skipped.length, 0);
+  assert.deepEqual(store.get(bareObj.id)!.acceptanceRefs, [
+    { ref: 'acme:ac-9', verification: 'automated' },
+  ]);
+  // different set on a refs-carrying object → rejected document, stored set untouched
+  writeFileSync(
+    path.join(root, 'req-root', 'bare.acceptance.json'),
+    '{"acceptanceRefs":[{"ref":"acme:ac-8","verification":"manual"}]}',
+  );
+  const conflict = captureBatch('requirement', {
+    store,
+    repoRoot: root,
+    requirementRoot: path.join(root, 'req-root'),
+    capturedAt: '2026-12-19T04:00:00.000Z',
+  });
+  assert.equal(conflict.skipped.length, 1);
+  assert.equal(conflict.skipped[0].reason, 'acceptance-refs-immutable');
+  assert.equal(conflict.skipped[0].path, bareFile);
+  assert.deepEqual(store.get(bareObj.id)!.acceptanceRefs, [
+    { ref: 'acme:ac-9', verification: 'automated' },
+  ]);
+});
