@@ -443,3 +443,172 @@ void test('supersedes chain: written only onto a unique accepted head; idempoten
   assert.equal(v2Ref.created, false);
   assert.equal(store.get(v2.id)!.links.length, 1);
 });
+
+// ---- T2 test-result-v1 normalization (requirements-traceability design §5.2) ----
+
+import {
+  TEST_RESULT_FORMAT,
+  TEST_RESULT_OUTCOMES,
+  canonicalJson,
+  deriveTestResultOutcome,
+  parseTestResultV1,
+} from '../src/producers.ts';
+
+const JSON_PASSED = JSON.stringify({
+  stats: { tests: 3, passed: 3, failed: 0, skipped: 0 },
+  acs: ['acme:ac-2', 'acme:ac-1', 'acme:ac-2'],
+});
+const JSON_FAILED = JSON.stringify({ stats: { tests: 2, passed: 1, failed: 1, skipped: 0 } });
+const FREE_TEXT = 'PASS 3 tests\nmanually verified by reading the output\n';
+
+function writeTestResult(root: string, name: string, content: string): string {
+  const dir = path.join(root, 'test-results');
+  mkdirSync(dir, { recursive: true });
+  const file = path.join(dir, name);
+  writeFileSync(file, content);
+  return file;
+}
+
+function captureTests(root: string, store: KnowledgeObjectStore): CaptureEnvelope {
+  return captureBatch('test-results', {
+    store,
+    repoRoot: root,
+    capturedAt: CAPTURED_AT,
+  });
+}
+
+void test('T2: outcome recognition accepts only machine-readable report shapes, everything else is unknown', (t) => {
+  assert.deepEqual(deriveTestResultOutcome('r.json', Buffer.from(JSON_PASSED)), {
+    outcome: 'passed',
+    acs: ['acme:ac-1', 'acme:ac-2'], // deduped, UTF-8 sorted
+  });
+  assert.equal(deriveTestResultOutcome('r.json', Buffer.from(JSON_FAILED)).outcome, 'failed');
+  assert.equal(
+    deriveTestResultOutcome('r.tap', Buffer.from('TAP version 14\nok 1 a test\n')).outcome,
+    'passed',
+  );
+  assert.equal(
+    deriveTestResultOutcome('r.tap', Buffer.from('TAP version 14\nnot ok 1 a test\n')).outcome,
+    'failed',
+  );
+  // free text / unparseable JSON / unknown shapes: explicitly unknown, never guessed
+  assert.deepEqual(deriveTestResultOutcome('log.txt', Buffer.from(FREE_TEXT)), {
+    outcome: 'unknown',
+    acs: [],
+  });
+  assert.equal(deriveTestResultOutcome('r.json', Buffer.from('{nope')).outcome, 'unknown');
+  assert.equal(
+    deriveTestResultOutcome('r.json', Buffer.from('{"ok": true}\n')).outcome,
+    'unknown',
+  );
+  // acs declared as anything but string[] stays [] — never guessed
+  assert.deepEqual(deriveTestResultOutcome('r.json', Buffer.from('{"outcome":"failed","acs":"x"}')), {
+    outcome: 'failed',
+    acs: [],
+  });
+  // the closed set is the contract
+  assert.deepEqual([...TEST_RESULT_OUTCOMES], ['passed', 'failed', 'skipped', 'unknown']);
+});
+
+void test('T2: captureTestResults mints normalized v1 objects — closed body, raw-byte evidence, accepted, deterministic identity', (t) => {
+  const { root, store } = fixtureRepo(t);
+  writeTestResult(root, 'unit.json', JSON_PASSED);
+  writeTestResult(root, 'e2e.log', FREE_TEXT);
+  const env = captureTests(root, store);
+  assert.equal(env.objects.length, 2);
+
+  const unit = store.list({ type: 'test-result' }).find((o) => o.title.includes('unit.json'))!;
+  const parsed = parseTestResultV1(unit.body);
+  assert.ok(parsed, 'body parses as test-result-v1');
+  assert.equal(parsed.outcome, 'passed');
+  assert.deepEqual(parsed.acs, ['acme:ac-1', 'acme:ac-2']);
+  // raw bytes are retrievable from the blob store via rawEvidence
+  const raw = store.blobs.get(parsed.rawEvidence);
+  assert.ok(raw, 'rawEvidence blob exists');
+  assert.equal(raw.toString('utf8'), JSON_PASSED);
+  assert.equal(raw.toString('utf8'), readFileSync(path.join(root, 'test-results', 'unit.json'), 'utf8'));
+  // deterministic body format: four `<key>: <JSON>` lines, no timestamps
+  assert.equal(
+    unit.body,
+    [
+      'test-result-format: "test-result-v1"',
+      'outcome: "passed"',
+      'acs: ["acme:ac-1","acme:ac-2"]',
+      `rawEvidence: "${parsed.rawEvidence}"`,
+    ].join('\n'),
+  );
+  assert.equal(unit.bodyHash, sha256Hex(unit.body));
+  // status/title/provenance per contract
+  assert.equal(unit.status, 'accepted');
+  assert.equal(unit.title, 'test-result :: test-results/unit.json :: passed');
+  assert.equal(unit.provenance.sourcePath, 'test-results/unit.json');
+  assert.equal(
+    unit.provenance.contentHash,
+    sha256Hex(
+      canonicalJson({
+        sourcePath: 'test-results/unit.json',
+        outcome: 'passed',
+        acs: ['acme:ac-1', 'acme:ac-2'],
+        rawEvidence: parsed.rawEvidence,
+      }),
+    ),
+  );
+  // the free-text file lands as unknown with empty acs and its own raw evidence
+  const legacyLike = store.list({ type: 'test-result' }).find((o) => o.title.includes('e2e.log'))!;
+  const legacyParsed = parseTestResultV1(legacyLike.body)!;
+  assert.equal(legacyParsed.outcome, 'unknown');
+  assert.deepEqual(legacyParsed.acs, []);
+  assert.equal(
+    store.blobs.get(legacyParsed.rawEvidence)!.toString('utf8'),
+    FREE_TEXT,
+  );
+});
+
+void test('T2: same digest re-ingests as dedupe; outcome/acs/raw-evidence change mints a new ko_; capturedAt is not identity', (t) => {
+  const { root, store } = fixtureRepo(t);
+  writeTestResult(root, 'unit.json', JSON_PASSED);
+  const first = captureTests(root, store);
+  assert.equal(first.minted, 1);
+  const id1 = first.objects[0].id;
+  // re-ingest with a DIFFERENT batch timestamp: same digest → dedupe, same id
+  const again = captureBatch('test-results', {
+    store,
+    repoRoot: root,
+    capturedAt: '2027-01-02T00:00:00.000Z',
+  });
+  assert.equal(again.minted, 0);
+  assert.equal(again.deduped, 1);
+  assert.equal(again.objects[0].id, id1);
+  // outcome change (same file path) → new identity
+  writeTestResult(root, 'unit.json', JSON_FAILED);
+  const failed = captureTests(root, store);
+  assert.equal(failed.minted, 1);
+  const id2 = failed.objects[0].id;
+  assert.notEqual(id2, id1);
+  const failedObj = store.get(id2)!;
+  assert.equal(failedObj.title.endsWith(':: failed'), true);
+  assert.notEqual(failedObj.provenance.contentHash, store.get(id1)!.provenance.contentHash);
+  // acs change (same outcome) → yet another identity
+  writeTestResult(root, 'unit.json', JSON.stringify({ stats: { tests: 2, passed: 2, failed: 0 }, acs: ['acme:ac-9'] }));
+  const acsChanged = captureTests(root, store);
+  assert.equal(acsChanged.minted, 1);
+  assert.notEqual(acsChanged.objects[0].id, id1);
+  assert.notEqual(acsChanged.objects[0].id, id2);
+});
+
+void test('T2: body parses back through parseTestResultV1; legacy bodies return null', (t) => {
+  const v1 = parseTestResultV1(
+    'test-result-format: "test-result-v1"\noutcome: "skipped"\nacs: []\nrawEvidence: "' + 'a'.repeat(64) + '"\n',
+  );
+  assert.deepEqual(v1, {
+    'test-result-format': 'test-result-v1',
+    outcome: 'skipped',
+    acs: [],
+    rawEvidence: 'a'.repeat(64),
+  });
+  // legacy: verbatim raw text, no format line
+  assert.equal(parseTestResultV1('some raw log text\n'), null);
+  // non-conforming v1 shapes are legacy, never half-parsed
+  assert.equal(parseTestResultV1('test-result-format: "test-result-v1"\noutcome: "bogus"\nacs: []\nrawEvidence: "x"\n'), null);
+  assert.equal(TEST_RESULT_FORMAT, 'test-result-v1');
+});

@@ -172,8 +172,17 @@ void test('traceability returns the WI7 honest envelope through the canonical op
     'fingerprintState',
     'gaps',
     'requirementId',
+    'verification',
     'versionState',
   ]);
+  // T2 (requirements-traceability §5.2): the canonical face carries the verification
+  // field — the seeded legacy TR1 verifier maps to {outcome:'unknown', acs:[],
+  // rawEvidence: bodyHash}, and outcomes count over tests[]
+  const tr1 = ko.list({ type: 'test-result' }).find((o: any) => o.title === 'TR1 order tests')!;
+  assert.deepEqual(d.verification, {
+    tests: [{ objectId: tr1.id, outcome: 'unknown', acs: [], rawEvidence: tr1.bodyHash }],
+    outcomes: { passed: 0, failed: 0, skipped: 0, unknown: 1 },
+  });
   // key-less fixtures are honestly unversioned
   assert.equal(d.versionState, 'unversioned');
   assert.equal(d.requirementId, req1.id);

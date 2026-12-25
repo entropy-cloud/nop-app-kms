@@ -164,9 +164,56 @@ const gapSchema = {
   },
 };
 
+// T2 verification (requirements-traceability design §5.2(2)): the normalized test facts
+// behind a requirement. coverage.verified semantics are UNCHANGED — consumers must read
+// verification for outcomes and never equate verified=true with tests passing.
+const verificationResponse = {
+  type: 'object',
+  required: ['tests', 'outcomes'],
+  properties: {
+    tests: {
+      type: 'array',
+      description:
+        'test-result objects with a RESOLVED verifies link to the queried requirement, deduped by objectId (multiple verifies links from one object appear once; link evidence lives in the chain-leg evidenceRefs), UTF-8 sorted. v1 objects carry their normalized fields; legacy (non-v1) objects map honestly to {outcome:"unknown", acs:[], rawEvidence: bodyHash} — the body blob hash.',
+      items: {
+        type: 'object',
+        required: ['objectId', 'outcome', 'acs', 'rawEvidence'],
+        properties: {
+          objectId: { type: 'string' },
+          outcome: { type: 'string', enum: ['passed', 'failed', 'skipped', 'unknown'] },
+          acs: { type: 'array', items: { type: 'string' } },
+          rawEvidence: {
+            type: 'string',
+            description: 'v1: blobRef of the raw result-file bytes; legacy: the body blob hash',
+          },
+        },
+      },
+    },
+    outcomes: {
+      type: 'object',
+      description: 'counts over tests[] — the closed four-key outcome histogram',
+      required: ['passed', 'failed', 'skipped', 'unknown'],
+      properties: {
+        passed: { type: 'integer' },
+        failed: { type: 'integer' },
+        skipped: { type: 'integer' },
+        unknown: { type: 'integer' },
+      },
+    },
+  },
+};
+
 const traceabilityResponse = {
   type: 'object',
-  required: ['requirementId', 'versionState', 'chain', 'gaps', 'coverage', 'fingerprintState'],
+  required: [
+    'requirementId',
+    'versionState',
+    'chain',
+    'gaps',
+    'coverage',
+    'fingerprintState',
+    'verification',
+  ],
   properties: {
     requirementId: { type: 'string' },
     requirementKey: { type: 'string', description: 'the resolved logical key (T1)' },
@@ -183,6 +230,11 @@ const traceabilityResponse = {
       properties: { implemented: { type: 'boolean' }, verified: { type: 'boolean' } },
     },
     fingerprintState: { type: 'string', enum: ['absent', 'matched', 'stale'] },
+    verification: {
+      ...verificationResponse,
+      description:
+        'T2 normalized test facts (requirements-traceability §5.2): read THIS for outcomes — coverage.verified never means tests passed',
+    },
   },
 };
 

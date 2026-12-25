@@ -22,7 +22,7 @@ Source docs:
 
 ### M2 — 验证与人类确认
 
-- [ ] WI4 测试结果归一化（T2）：`test-result-v1` 对象经既有 `captureTestResults` 入口生成、blob 原始证据、`verification` 查询字段、`verifies` 来源一致性修复（仅 test-result 计入）、legacy 行映射（Owner: `docs/design/nop-platform-knowledge-governance-design.md`、`docs/architecture/knowledge-query.md`、`docs/architecture/api-response-conventions.md`; deps: none)
+- [x] WI4 测试结果归一化（T2）：`test-result-v1` 对象经既有 `captureTestResults` 入口生成、blob 原始证据、`verification` 查询字段、`verifies` 来源一致性修复（仅 test-result 计入）、legacy 行映射（Owner: `docs/design/nop-platform-knowledge-governance-design.md`、`docs/architecture/knowledge-query.md`、`docs/architecture/api-response-conventions.md`; deps: none)
 - [ ] WI5 需求验收声明（T6）：`acceptanceRefs` 元数据与 `requirement-acceptance-v1` sidecar、一次性附加规则、非法 sidecar 跳过与 skipped 报告（Owner: `docs/design/nop-platform-knowledge-governance-design.md`、`docs/architecture/knowledge-query.md`、`docs/architecture/api-response-conventions.md`; deps: none)
 - [ ] WI6 人类确认（T3）：`confirmation-v1` 决策对象、受限摄入 CLI `ingest-confirmations`（唯一新增 CLI）、`confirmation`/`reviewState` 查询字段、scope/冲突/待复核推导、信任边界如实声明（Owner: `docs/design/nop-platform-knowledge-governance-design.md`、`docs/design/knowledge-surface-epistemics.md`、`docs/architecture/knowledge-query.md`、`docs/architecture/api-response-conventions.md`; deps: WI1, WI5)
 

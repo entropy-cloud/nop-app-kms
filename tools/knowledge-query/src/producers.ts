@@ -510,8 +510,155 @@ function capturePlans(
 }
 
 // ---- (c) test-results adapter --------------------------------------------------
+//
+// T2 (requirements-traceability design §5.2): every file under the `test-results/` tree
+// is captured as a `test-result-v1` NORMALIZED `test-result` object through the same
+// `captureTestResults` entry (ingest-lifecycle `--source test-results`, no new CLI).
+// The RAW file bytes go into the blob store and their blobRef is the body's
+// `rawEvidence`; the body itself is the deterministic closed four-field format below.
+// Identity is deterministic: `capturedAt` is excluded from canonical identity (WI1),
+// `contentHash` covers `{sourcePath, outcome, acs, rawEvidence}` canonical JSON, so the
+// same digest re-ingests as a dedupe no-op while an outcome/acs/raw-evidence change
+// mints a new `ko_` version.
 
-/** `test-results/` tree (incl. e2e/scenario run logs) → `type=test-result`. */
+/** Closed outcome set of the T2 normalized object (design §5.2(1)). */
+export const TEST_RESULT_OUTCOMES = ['passed', 'failed', 'skipped', 'unknown'] as const;
+export type TestResultOutcome = (typeof TEST_RESULT_OUTCOMES)[number];
+
+export const TEST_RESULT_FORMAT = 'test-result-v1';
+
+/** Machine-readable outcome recognition (T2 Decision, plan Phase 1): ONLY closed
+ *  machine-readable test-report shapes may decide the outcome — node:test JSON reporter
+ *  files (a `stats` object with numeric passed/failed/skipped) and TAP streams. Every
+ *  other file — free-text logs, unparseable JSON, unknown shapes — is explicitly
+ *  `unknown`; outcome is NEVER guessed from prose. `acs[]` comes from the report's own
+ *  declared `acs: string[]` field when present (machine-readable only), deduped and
+ *  UTF-8 sorted; unknown/absent → `[]`. */
+export function deriveTestResultOutcome(
+  file: string,
+  bytes: Uint8Array,
+): { outcome: TestResultOutcome; acs: string[] } {
+  const text = new TextDecoder().decode(bytes);
+  // node:test JSON reporter: {"stats":{"tests":..,"passed":..,"failed":..,"skipped":..}}
+  if (file.endsWith('.json')) {
+    try {
+      const parsed = JSON.parse(text) as unknown;
+      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+        const stats = (parsed as Record<string, unknown>).stats;
+        if (stats && typeof stats === 'object' && !Array.isArray(stats)) {
+          const num = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) ? v : null);
+          const passed = num((stats as Record<string, unknown>).passed);
+          const failed = num((stats as Record<string, unknown>).failed);
+          const skipped = num((stats as Record<string, unknown>).skipped);
+          if (passed !== null || failed !== null || skipped !== null) {
+            const outcome: TestResultOutcome =
+              (failed ?? 0) > 0
+                ? 'failed'
+                : (passed ?? 0) > 0
+                  ? 'passed'
+                  : (skipped ?? 0) > 0
+                    ? 'skipped'
+                    : 'unknown';
+            return { outcome, acs: normalizeAcs((parsed as Record<string, unknown>).acs) };
+          }
+        }
+        // a JSON file with a machine-declared outcome but no recognizable stats
+        const declared = (parsed as Record<string, unknown>).outcome;
+        if (typeof declared === 'string' && (TEST_RESULT_OUTCOMES as readonly string[]).includes(declared))
+          return { outcome: declared as TestResultOutcome, acs: normalizeAcs((parsed as Record<string, unknown>).acs) };
+      }
+    } catch {
+      // unparseable JSON: fall through to unknown — never a guess
+    }
+  }
+  // TAP stream: a `not ok` test point is a machine-readable failure
+  if (/^TAP /m.test(text)) {
+    const notOk = /^not ok /m.test(text);
+    const ok = /^ok /m.test(text);
+    if (notOk) return { outcome: 'failed', acs: [] };
+    if (ok) return { outcome: 'passed', acs: [] };
+  }
+  return { outcome: 'unknown', acs: [] };
+}
+
+/** acs normalization: string[] only, deduped, UTF-8 sorted; anything else is not a
+ *  machine-readable declaration and stays `[]` (never guessed). */
+function normalizeAcs(value: unknown): string[] {
+  if (!Array.isArray(value) || value.some((v) => typeof v !== 'string')) return [];
+  return [...new Set(value as string[])].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
+}
+
+/** Recursive canonical JSON (design §5.2(1)): object keys UTF-8 sorted, no whitespace. */
+export function canonicalJson(value: unknown): string {
+  if (Array.isArray(value)) return `[${value.map(canonicalJson).join(',')}]`;
+  if (value && typeof value === 'object') {
+    const entries = Object.entries(value as Record<string, unknown>)
+      .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+      .map(([k, v]) => `${JSON.stringify(k)}:${canonicalJson(v)}`);
+    return `{${entries.join(',')}}`;
+  }
+  return JSON.stringify(value) ?? 'null';
+}
+
+export interface TestResultV1Body {
+  'test-result-format': typeof TEST_RESULT_FORMAT;
+  outcome: TestResultOutcome;
+  acs: string[];
+  rawEvidence: string;
+}
+
+/** Deterministic closed body: one `<key>: <JSON.stringify(value)>` line per field. */
+function testResultV1Body(body: TestResultV1Body): string {
+  return [
+    `test-result-format: ${JSON.stringify(body['test-result-format'])}`,
+    `outcome: ${JSON.stringify(body.outcome)}`,
+    `acs: ${JSON.stringify(body.acs)}`,
+    `rawEvidence: ${JSON.stringify(body.rawEvidence)}`,
+  ].join('\n');
+}
+
+/** Parse a stored `test-result` body as `test-result-v1`; null = legacy object (no
+ *  format line / non-conforming body). Values are JSON-encoded per the `<key>: <JSON>`
+ *  deterministic line format. Consumed by the traceability verification face. */
+export function parseTestResultV1(body: string): TestResultV1Body | null {
+  const fields = new Map<string, unknown>();
+  for (const line of body.split('\n')) {
+    if (line.trim() === '') continue; // tolerate a trailing newline only
+    const idx = line.indexOf(': ');
+    if (idx <= 0) return null;
+    try {
+      fields.set(line.slice(0, idx), JSON.parse(line.slice(idx + 2)) as unknown);
+    } catch {
+      return null;
+    }
+  }
+  const format = fields.get('test-result-format');
+  const outcome = fields.get('outcome');
+  const rawEvidence = fields.get('rawEvidence');
+  const acs = fields.get('acs');
+  if (
+    format !== TEST_RESULT_FORMAT ||
+    typeof outcome !== 'string' ||
+    !(TEST_RESULT_OUTCOMES as readonly string[]).includes(outcome) ||
+    typeof rawEvidence !== 'string' ||
+    !Array.isArray(acs) ||
+    acs.some((v) => typeof v !== 'string')
+  )
+    return null;
+  return {
+    'test-result-format': TEST_RESULT_FORMAT,
+    outcome: outcome as TestResultOutcome,
+    acs: acs as string[],
+    rawEvidence,
+  };
+}
+
+/** `test-results/` tree (incl. e2e/scenario run logs) → `type=test-result` objects in
+ *  the T2 `test-result-v1` normalized form (design §5.2(1)): raw bytes → blob evidence,
+ *  deterministic closed body, `status: "accepted"`, deterministic identity
+ *  `contentHash = sha256(canonicalJson({sourcePath, outcome, acs, rawEvidence}))`,
+ *  `title = "test-result :: " + sourcePath + " :: " + outcome`. Same digest re-ingests
+ *  as a dedupe no-op; an outcome/acs/raw-evidence change mints a new `ko_` version. */
 export function captureTestResults(
   store: KnowledgeStore,
   opts: CaptureBatchOptions,
@@ -521,17 +668,36 @@ export function captureTestResults(
 ): SkippedSource | null {
   if (!existsSync(root))
     return { source: 'test-results', reason: 'source-root-absent', path: root };
+  const repoRoot = opts.repoRoot ?? defaultRepoRoot();
   for (const file of walkFiles(root)) {
     const bytes = readFileSync(file);
-    putArtifact(store, tally, {
+    const rawEvidence = store.blobs.put(bytes).hash;
+    const sourcePath = stableSourcePath(file, repoRoot);
+    const { outcome, acs } = deriveTestResultOutcome(file, bytes);
+    // closed-set validation: an out-of-union outcome is a rejected capture, never stored
+    if (!(TEST_RESULT_OUTCOMES as readonly string[]).includes(outcome))
+      throw new Error(
+        `invalid test-result-v1 capture for ${sourcePath}: outcome '${outcome}' outside the closed set (${TEST_RESULT_OUTCOMES.join('|')})`,
+      );
+    const body = testResultV1Body({ 'test-result-format': TEST_RESULT_FORMAT, outcome, acs, rawEvidence });
+    const result = store.put({
       type: 'test-result',
-      title: stableSourcePath(file, opts.repoRoot ?? defaultRepoRoot()),
-      body: bytes.toString('utf8'),
-      file,
-      repoRoot: opts.repoRoot ?? defaultRepoRoot(),
-      contentHash: sha256Hex(bytes),
-      capturedAt,
-      producer: PRODUCER['test-results'],
+      title: `test-result :: ${sourcePath} :: ${outcome}`,
+      status: 'accepted',
+      provenance: {
+        sourcePath,
+        contentHash: sha256Hex(canonicalJson({ sourcePath, outcome, acs, rawEvidence })),
+        capturedAt,
+        producer: PRODUCER['test-results'],
+      },
+      body,
+    });
+    tally.refs.push({
+      id: result.object.id,
+      type: 'test-result',
+      title: result.object.title,
+      sourcePath: result.object.provenance.sourcePath,
+      created: result.created,
     });
   }
   return null;

@@ -44,6 +44,7 @@ import {
   type ResolvedLink,
   type TypedLinkType,
 } from './knowledge-objects.ts';
+import { parseTestResultV1, type TestResultOutcome } from './producers.ts';
 import type { KnowledgeStore } from './knowledge-store.ts';
 import {
   ABSENT_RESOLVER_REASON,
@@ -126,6 +127,27 @@ export interface TraceabilityChainResult {
   /** aggregate over resolved anchor legs per `code-anchor.ts` semantics:
    *  `stale` beats `matched` beats `absent`; `absent` is the shipped state */
   fingerprintState: GraphFingerprintState;
+  /** T2 normalized test facts (requirements-traceability design §5.2(2)): the resolved
+   *  `test-result` verifiers of this requirement. `coverage.verified` semantics are
+   *  UNCHANGED — consumers must read `verification` for outcomes, never equate
+   *  `verified=true` with tests passing. */
+  verification: VerificationSummary;
+}
+
+/** One deduped test fact in `verification.tests[]` (T2 §5.2(2)): v1 objects carry their
+ *  normalized body fields; legacy (non-v1) objects map honestly to
+ *  `{outcome: 'unknown', acs: [], rawEvidence: bodyHash}` — the body blob hash. */
+export interface VerificationTestEntry {
+  objectId: string;
+  outcome: TestResultOutcome;
+  acs: string[];
+  rawEvidence: string;
+}
+
+export interface VerificationSummary {
+  tests: VerificationTestEntry[];
+  /** counts over `tests[]` — the closed four-key outcome histogram */
+  outcomes: { passed: number; failed: number; skipped: number; unknown: number };
 }
 
 const CHAIN_LINK_TYPES: ReadonlySet<TypedLinkType> = new Set([
@@ -485,7 +507,14 @@ export async function traceabilityChain(
   // design/plan —derived-from→ requirement). T7: incoming legs merge by
   // `(direction, source.id, type, to)` — the baseline `(source.id, link.type, link.to)`
   // dedupe that silently dropped later evidence is replaced by an evidence union.
-  let verified = false;
+  //
+  // T2 source consistency (design §5.2(3)): `verified` counts ONLY resolved `verifies`
+  // links whose source object is `type=test-result`. Any other source type produces an
+  // `unresolved-link` gap and NEVER contributes to coverage — and because the verdict is
+  // computed from the verifier SET after the full traversal (not a running boolean), a
+  // later non-test-result link can no longer reset an earlier verified=true (the
+  // baseline order-dependence defect is eliminated).
+  const verifierIds = new Set<string>();
   for (const source of store.list({ linkTarget: requirementId })) {
     for (const link of source.links) {
       if (link.to !== requirementId || !CHAIN_LINK_TYPES.has(link.type)) continue;
@@ -494,29 +523,38 @@ export async function traceabilityChain(
         resolved: link.resolved,
         evidence: link.evidence,
       });
-      if (link.type === 'verifies' && link.resolved) {
-        verified = true;
-        if (source.type !== 'test-result') {
+      if (link.type === 'verifies') {
+        if (link.resolved) {
+          if (source.type === 'test-result') verifierIds.add(source.id);
+          else
+            gaps.push({
+              kind: 'unresolved-link',
+              leg: 'verifies',
+              expectedTarget: 'test-result-object',
+              reason: `verifies link originates from a ${source.type} object, not a test-result: ${source.id}`,
+              ref: source.id,
+            });
+        } else {
           gaps.push({
             kind: 'unresolved-link',
             leg: 'verifies',
             expectedTarget: 'test-result-object',
-            reason: `verifies link originates from a ${source.type} object, not a test-result: ${source.id}`,
+            reason: `incoming verifies link stored unresolved at write time (source ${source.id})`,
             ref: source.id,
           });
-          verified = false;
         }
       } else if (!link.resolved) {
         gaps.push({
           kind: 'unresolved-link',
           leg: link.type,
-          expectedTarget: link.type === 'verifies' ? 'test-result-object' : 'source-object',
+          expectedTarget: 'source-object',
           reason: `incoming ${link.type} link stored unresolved at write time (source ${source.id})`,
           ref: source.id,
         });
       }
     }
   }
+  const verified = verifierIds.size > 0;
 
   if (!implemented)
     gaps.push({
@@ -533,6 +571,20 @@ export async function traceabilityChain(
       reason: `requirement ${requirementId} has no resolved verifies leg from a test-result object`,
     });
 
+  // T2 verification assembly (design §5.2(2)): deduped by objectId (multiple verifies
+  // links from one object appear once — link evidence lives in T7 evidenceRefs), UTF-8
+  // sorted for deterministic output. v1 objects project their normalized body fields;
+  // legacy objects map to {outcome:'unknown', acs:[], rawEvidence: bodyHash}.
+  const tests: VerificationTestEntry[] = [...verifierIds].sort().map((id) => {
+    const obj = store.get(id)!;
+    const v1 = parseTestResultV1(obj.body);
+    return v1
+      ? { objectId: id, outcome: v1.outcome, acs: v1.acs, rawEvidence: v1.rawEvidence }
+      : { objectId: id, outcome: 'unknown' as const, acs: [] as string[], rawEvidence: obj.bodyHash };
+  });
+  const outcomes = { passed: 0, failed: 0, skipped: 0, unknown: 0 };
+  for (const t of tests) outcomes[t.outcome] += 1;
+
   return {
     requirementId,
     ...(requirement.logicalKey ? { requirementKey: requirement.logicalKey } : {}),
@@ -541,6 +593,7 @@ export async function traceabilityChain(
     gaps,
     coverage: { implemented, verified },
     fingerprintState: anchorResult.fingerprintState,
+    verification: { tests, outcomes },
   };
 }
 

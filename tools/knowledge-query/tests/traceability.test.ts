@@ -687,3 +687,122 @@ void test('T8: nop-code stored-anchor regression — degraded leg + code-symbol-
   assert.equal(leg.anchor?.status, 'degraded');
   assert.ok(result.gaps.some((g) => g.kind === 'degraded-anchor'));
 });
+
+// ---- T2 source consistency + verification (requirements-traceability-design §5.2) ----
+
+const V1_BODY = (outcome: string, acs: string[], raw: string): string =>
+  [
+    `test-result-format: "test-result-v1"`,
+    `outcome: ${JSON.stringify(outcome)}`,
+    `acs: ${JSON.stringify(acs)}`,
+    `rawEvidence: ${JSON.stringify(raw)}`,
+  ].join('\n');
+
+void test('T2 source consistency: only test-result verifies legs count as verified, order-independently', async (t) => {
+  const store = fixtureStore(t);
+  const req = seed(store, { type: 'requirement', title: 'T2 mixed verifiers' });
+  const testResult = seed(store, {
+    type: 'test-result',
+    title: 'T2 real verifier',
+    links: [{ type: 'verifies', to: req.id }],
+  });
+  // a NON-test-result source also verifies: it must never contribute to coverage
+  seed(store, {
+    type: 'plan',
+    title: 'T2 bogus verifier',
+    links: [{ type: 'verifies', to: req.id }],
+  });
+  const result = await traceabilityChain(store, req.id);
+  // order-independent verdict: the legitimate test-result verifier keeps verified=true
+  // even though a later-traversed non-test-result link also resolves
+  assert.equal(result.coverage.verified, true);
+  // the bogus source still surfaces as an unresolved-link gap with the closed target
+  const gap = result.gaps.find(
+    (g) => g.kind === 'unresolved-link' && g.ref === undefined,
+  ) ?? result.gaps.find((g) => g.kind === 'unresolved-link' && g.leg === 'verifies');
+  assert.ok(gap, 'non-test-result verifies source produces an unresolved-link gap');
+  assert.equal(gap.expectedTarget, 'test-result-object');
+  assert.match(gap.reason, /not a test-result/);
+  // verification carries ONLY the test-result verifier, deduped by objectId
+  assert.deepEqual(result.verification.tests, [
+    {
+      objectId: testResult.id,
+      outcome: 'unknown', // legacy (non-v1) body
+      acs: [],
+      rawEvidence: store.get(testResult.id)!.bodyHash,
+    },
+  ]);
+  assert.deepEqual(result.verification.outcomes, { passed: 0, failed: 0, skipped: 0, unknown: 1 });
+  // chain legs: both incoming verifies legs still present, each from its own source
+  const verifiesLegs = result.chain.filter((l) => l.leg === 'verifies');
+  assert.deepEqual(
+    verifiesLegs.map((l) => l.fromId).sort(),
+    [testResult.id, store.list({ type: 'plan' })[0].id].sort(),
+  );
+});
+
+void test('T2 source consistency: verifies from ONLY non-test-result sources leaves verified=false with the gap', async (t) => {
+  const store = fixtureStore(t);
+  const req = seed(store, { type: 'requirement', title: 'T2 bogus-only' });
+  seed(store, {
+    type: 'design',
+    title: 'T2 bogus design verifier',
+    links: [{ type: 'verifies', to: req.id }],
+  });
+  const result = await traceabilityChain(store, req.id);
+  assert.equal(result.coverage.verified, false);
+  const gap = result.gaps.find((g) => g.kind === 'unresolved-link' && g.leg === 'verifies')!;
+  assert.ok(gap);
+  assert.equal(gap.expectedTarget, 'test-result-object');
+  assert.deepEqual(result.verification, { tests: [], outcomes: { passed: 0, failed: 0, skipped: 0, unknown: 0 } });
+});
+
+void test('T2 verification: v1 objects project normalized fields; outcomes count over tests[]', async (t) => {
+  const store = fixtureStore(t);
+  const req = seed(store, { type: 'requirement', title: 'T2 verification fan' });
+  const raw = store.blobs.put('raw runner bytes').hash;
+  const passed = seed(store, {
+    type: 'test-result',
+    title: 'T2 v1 passed',
+    body: V1_BODY('passed', ['a:ac', 'b:ac'], raw), // v1 bodies are producer-normalized
+    links: [{ type: 'verifies', to: req.id }],
+  });
+  const failed = seed(store, {
+    type: 'test-result',
+    title: 'T2 v1 failed',
+    body: V1_BODY('failed', [], 'f'.repeat(64)),
+    links: [{ type: 'verifies', to: req.id }, { type: 'verifies', to: req.id }],
+  });
+  const legacy = seed(store, {
+    type: 'test-result',
+    title: 'T2 legacy unknown',
+    links: [{ type: 'verifies', to: req.id }],
+  });
+  const result = await traceabilityChain(store, req.id);
+  assert.equal(result.coverage.verified, true);
+  // dedup by objectId (the double verifies link from `failed` counts once), UTF-8 sorted
+  assert.deepEqual(
+    result.verification.tests.map((e) => e.objectId).sort(),
+    [passed.id, failed.id, legacy.id].sort(),
+  );
+  const byId = new Map(result.verification.tests.map((e) => [e.objectId, e]));
+  assert.deepEqual(byId.get(passed.id), { objectId: passed.id, outcome: 'passed', acs: ['a:ac', 'b:ac'], rawEvidence: raw });
+  assert.deepEqual(byId.get(failed.id), { objectId: failed.id, outcome: 'failed', acs: [], rawEvidence: 'f'.repeat(64) });
+  assert.deepEqual(byId.get(legacy.id), {
+    objectId: legacy.id,
+    outcome: 'unknown',
+    acs: [],
+    rawEvidence: store.get(legacy.id)!.bodyHash,
+  });
+  assert.deepEqual(result.verification.outcomes, { passed: 1, failed: 1, skipped: 0, unknown: 1 });
+});
+
+void test('T2: verification is always present and empty for requirements without verifiers', async (t) => {
+  const store = fixtureStore(t);
+  const req = seed(store, { type: 'requirement', title: 'T2 no verifiers' });
+  const result = await traceabilityChain(store, req.id);
+  assert.deepEqual(result.verification, {
+    tests: [],
+    outcomes: { passed: 0, failed: 0, skipped: 0, unknown: 0 },
+  });
+});

@@ -516,6 +516,23 @@ void test('WI12 traceability tool schemas are derived from the openapi document'
     schemas.traceability_requirement.outputSchema.properties.chain.items,
     legSchema,
   );
+  // T2: the verification field is registered on the same single source — the derived
+  // output schema mirrors the TraceabilityResponse component additively
+  const verificationSchema =
+    doc.components.schemas.TraceabilityResponse.properties.verification;
+  assert.ok(
+    doc.components.schemas.TraceabilityResponse.required.includes('verification'),
+  );
+  assert.deepEqual(
+    schemas.traceability_requirement.outputSchema.properties.verification,
+    verificationSchema,
+  );
+  assert.deepEqual(verificationSchema.properties.outcomes.required, [
+    'passed',
+    'failed',
+    'skipped',
+    'unknown',
+  ]);
   // every tool accepts the optional @selection projection argument
   for (const name of ['traceability_requirement', 'traceability_gaps', 'symbol_trace']) {
     assert.equal(schemas[name].inputSchema.properties['@selection'].type, 'string');
