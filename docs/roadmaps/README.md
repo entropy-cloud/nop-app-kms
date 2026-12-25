@@ -25,5 +25,13 @@ A roadmap is a milestone index and a work-item status surface — the planning l
 | `erp-customization-qa-roadmap.md` | 让工具 + AI 能回答任何 nop-app-erp 定制性问题：定制面普查（config/delta/beans/action）、知识面摄入补齐（delta-override 图、config ingest）、定制点决策知识库与问答基准、跨模型数学校验（DAG/BOM/模板平衡/invariants）、定制问答 agent 技能；配套交付 erp-impl-guide / erp-dev-guide 目录 |
 | `erp-guide-authoring-roadmap.md` | 把 erp-dev-guide / erp-impl-guide 的拟制方法沉淀为两个可复用提示词（配 customization-qa/registry 工具取证），并用工具链对两个已交付 guide 做逐条证据化复核与增补收敛 |
 | `requirements-traceability-roadmap.md` | 落地 KMS 需求追溯设计增量 T1–T8：需求逻辑键与版本解析、链腿证据保留、资源路径锚点语义、测试结果归一化、验收声明、人类确认、derived-knowledge 引用连接、需求依赖与影响分析 |
+| `erp-practice-absorption-roadmap.md` | 吸收 nop-app-erp 实测有效的需求/测试追溯实践到 KMS（机器可读需求登记表源、覆盖三向对账、TC 标注惯例），端到端实测验证后反向应用到 nop-app-erp——132 条特性在新契约下获得真实 implemented/verified 覆盖真相 |
+| `audit-remediation-roadmap.md` | 关闭 2026-12-25 设计与实现深度审核发现：WI1 恢复测试/规范基线/文档门禁可信度，WI2 修复 egress 策略边界、计时器泄漏与发布并发竞态 |
+| `kms-async-safety-roadmap.md` | vHarness 启发的 KMS 运行期加固：统一效应授权关口与一次性凭证、世代/取消墓碑与清理排空、验证物摘要绑定与诚实标注、控制面静态检查与故障注入 |
+| `erp-analysis-convergence-roadmap.md` | 以 nop-app-kms 工具分析 nop-app-erp 并迭代工具链、把真实缺陷修在上游、支撑深度业务问答的收敛循环 |
+| `knowledge-surface-roadmap.md` | 派生知识的分类、呈现与消费口径（measurement / judgment / derived knowledge），设计权威 `docs/design/knowledge-surface-epistemics.md` |
+| `model-knowledge-ingestion-roadmap.md` | 结构化模型工件（ORM / xmeta / view / API / config / assembly）摄取为可检索、可校验的 `model-package-v1` 知识包 |
+| `nop-dsl-proof-check-roadmap.md` | Nop DSL 声明式证明校验早期草案（fsm/task/wf xdef 检查器），已由 `nop-platform-proof-completion-roadmap.md` 取代，待人工归档 |
+| `nop-platform-proof-completion-roadmap.md` | nop 声明式 DSL 证明校验工具链 v2：语义模型、普查、求值器、task/wf 检查器与 Bean 守卫对账，设计权威 `docs/design/fsm-proof-toolchain.md` |
 
 When adding a roadmap, create `docs/plans/<slug>/` in the same change and add the row here.
