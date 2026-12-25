@@ -555,6 +555,36 @@ void test('WI12 traceability tool schemas are derived from the openapi document'
     assert.equal(schemas[name].inputSchema.properties['@selection'].type, 'string');
     assert.ok(schemas[name].inputSchema.properties['@selection'].description.length > 0);
   }
+  // T5: derived_knowledge joins the single-source derivation — input schema from the
+  // /v1/knowledge/derived query path, output schema IS the DerivedKnowledgeResponse
+  // component, and the component registers items[].unresolvedRefs additively.
+  assert.deepEqual(schemas.derived_knowledge.outputSchema, doc.components.schemas.DerivedKnowledgeResponse);
+  const derivedParams = doc.paths['/v1/knowledge/derived'].get.parameters.map((p: any) => p.name);
+  assert.deepEqual(derivedParams, ['epistemic', 'channel', 'kind', 'subject', 'scope']);
+  assert.deepEqual(Object.keys(schemas.derived_knowledge.inputSchema.properties).sort(), [
+    '@selection',
+    'channel',
+    'epistemic',
+    'kind',
+    'scope',
+    'subject',
+  ]);
+  assert.equal(schemas.derived_knowledge.inputSchema.required, undefined);
+  const itemSchema = doc.components.schemas.DerivedKnowledgeResponse.properties.items.items;
+  assert.equal(itemSchema.required.includes('unresolvedRefs'), false);
+  assert.deepEqual(itemSchema.properties.unresolvedRefs.items.required, ['field', 'token', 'reason']);
+  assert.deepEqual(itemSchema.properties.unresolvedRefs.items.properties.field.enum, [
+    'subject',
+    'derivedFrom',
+    'inputs',
+    'suggests',
+  ]);
+  assert.deepEqual(itemSchema.properties.unresolvedRefs.items.properties.reason.enum, [
+    'not-found',
+    'no-accepted-version',
+    'logical-key-conflict',
+    'wrong-target-type',
+  ]);
 });
 
 void test('WI12 traceability_requirement returns the honest envelope and mirrors the canonical face', async (t) => {

@@ -291,27 +291,10 @@ const TOOL_DEFINITIONS = [
       'value is the honest empty answer (items: [], total: 0), never an error. Returns ' +
       '{filters, items, counts: {byEpistemic, byChannel}, malformed, skipped, total}. ' +
       'Optional @selection projects the envelope (unknown fields are a hard error).',
-    inputSchema: {
-      type: 'object',
-      properties: {
-        epistemic: {
-          type: 'string',
-          description: 'epistemic class filter: proved|measured|heuristic|judged',
-        },
-        channel: {
-          type: 'string',
-          description: 'report channel filter: checks|facts|signals|judgments',
-        },
-        kind: { type: 'string', description: 'entry kind filter (facts/signals)' },
-        subject: { type: 'string', description: 'entry subject filter' },
-        scope: { type: 'string', description: 'entry scope filter' },
-        '@selection': {
-          type: 'string',
-          description:
-            'optional nop-style field projection over the envelope, e.g. "items{epistemic,channel},total"; an unknown field is a hard -32602 error',
-        },
-      },
-    },
+    // T5: the input schema is DERIVED from the openapi document's /v1/knowledge/derived
+    // path (single source, same rule as the traceability tools) — the flat query
+    // parameters are already flat argument names.
+    inputSchema: TRACEABILITY_TOOL_SCHEMAS['derived_knowledge'].inputSchema,
   },
 ];
 

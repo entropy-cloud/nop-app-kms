@@ -60,6 +60,15 @@ CREATE TABLE IF NOT EXISTS knowledge_object_meta (
   key TEXT PRIMARY KEY,
   value TEXT
 );
+
+CREATE TABLE IF NOT EXISTS knowledge_object_unresolved_refs (
+  object_id TEXT NOT NULL REFERENCES knowledge_objects(id) ON DELETE CASCADE,
+  field TEXT NOT NULL,
+  token TEXT NOT NULL,
+  reason TEXT NOT NULL,
+  candidates TEXT,
+  PRIMARY KEY (object_id, field, token)
+);
 `;
 
 export const KNOWLEDGE_OBJECT_SCHEMA_VERSION = '1';

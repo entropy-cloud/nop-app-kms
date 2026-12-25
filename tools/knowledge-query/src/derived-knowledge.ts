@@ -29,6 +29,7 @@
 //    any string without a closed-enum gate (matching the `__modelChecks` precedent).
 
 import { compareUtf8 } from './knowledge-report.ts';
+import type { UnresolvedRefRecord } from './knowledge-objects.ts';
 import type { KnowledgeStore } from './knowledge-store.ts';
 
 /** Object type written by the M3-WI8 ingest projection. */
@@ -64,6 +65,10 @@ export interface DerivedKnowledgeItem {
   verdict?: string;
   actor?: string;
   rationale?: string;
+  /** T5 (requirements-traceability design §6.1): failed exact-reference tokens, read
+   *  from the `knowledge_object_unresolved_refs` table. Present ONLY when the object
+   *  carries at least one — absence is never faked with an empty array. */
+  unresolvedRefs?: UnresolvedRefRecord[];
 }
 
 export interface DerivedKnowledgeCounts {
@@ -196,6 +201,10 @@ export function derivedKnowledgeFor(
       continue;
     }
     const item = projectItem(obj.id, parsed.fields, epistemic, channel);
+    // T5: the unresolved exact-reference tokens ride on the item, read from the
+    // unresolved-refs table (attached metadata, sorted by (field, token, reason)).
+    const unresolvedRefs = store.getUnresolvedRefs(obj.id);
+    if (unresolvedRefs.length > 0) item.unresolvedRefs = unresolvedRefs;
     if (filters.epistemic !== undefined && item.epistemic !== filters.epistemic) continue;
     if (filters.channel !== undefined && item.channel !== filters.channel) continue;
     if (filters.kind !== undefined && item.kind !== filters.kind) continue;

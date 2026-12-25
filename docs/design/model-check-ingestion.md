@@ -159,9 +159,34 @@ projection lives in `tools/knowledge-query/src/knowledge-report.ts`.
   equal to the channel class). An invalid entry is reported in the envelope's `skipped`
   list with file/channel/id/reason and never aborts the run. The subset is not the full
   §4.4 validation owned by `tools/knowledge-report.mjs`.
-- **Object**: `type: derived-knowledge`, `status: accepted`, no anchors or links in this
-  slice. Title is `checks :: <id> :: <subject>`, `<channel> :: <kind> :: <subject>` for
-  facts/signals, or `judgments :: <question> :: <actor>`.
+- **Object**: `type: derived-knowledge`, `status: accepted`. Title is
+  `checks :: <id> :: <subject>`, `<channel> :: <kind> :: <subject>` for facts/signals,
+  or `judgments :: <question> :: <actor>`.
+- **Exact reference tokens (T5)** (contract authority:
+  `docs/design/requirements-traceability-design.md` §6.1): after every successful put —
+  on the created AND the deduped path — the ingest derives references from the entry's
+  reference fields (`check.subject`/`fact.subject`/`signal.subject`,
+  `fact.derivedFrom[]`, `judgment.inputs[]`, `signal.suggests[]`). A token is recognized
+  only when the WHOLE field string (or array element) exactly matches one of the closed
+  set `requirement:<logicalKey>`, `ko_<32hex>`, `nop-code:<symbolId>`, `vfs:<path>` — no
+  free-text parsing, no trim, no case folding; any other string (including other anchor
+  schemes such as `artifact:...`) is ordinary content and is ignored. Field → result
+  mapping: `subject`/`suggests` requirement tokens → `cites` links (`requirement:` reuses
+  the T1 version resolver); `derivedFrom`/`inputs` requirement tokens → `derived-from`
+  links; `ko_<32hex>` tokens of existing requirement objects → the same links by object
+  id; `nop-code:` tokens → anchors `kind=code-symbol, confidence=heuristic`; `vfs:`
+  tokens → anchors `kind=resource-path, confidence=heuristic`. A token that fails to
+  resolve writes NO link and NO anchor — it only records an `unresolvedRefs` entry
+  `{field, token, reason: not-found | no-accepted-version | logical-key-conflict |
+  wrong-target-type, candidates?}` (candidates = conflicting object ids, UTF-8 sorted;
+  rows sorted by `(field, token, reason)`), persisted in the
+  `knowledge_object_unresolved_refs` table (unique key `(object_id, field, token)`,
+  attached metadata outside `canonicalIdentity`); `unresolvedLinks` is never written for
+  a failed token and resolution failure never fails the ingest. Because derivation also
+  re-runs on the deduped path, re-ingesting a report after the referenced requirement
+  lands clears the stale unresolvedRefs rows and attaches the now-resolvable
+  links/anchors idempotently (links/anchors go through the `addLink`/`addAnchor`
+  attach paths and never change the object id).
 - **Body line convention** (stable, parsed by the query face):
 
   ```text

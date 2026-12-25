@@ -67,7 +67,7 @@ Alien to ad-hoc wrappers; match the nop-entropy `io.nop.api.core.beans.ApiRespon
 | `KnowledgeQueryApi__traceabilityGaps` | `GET /v1/traceability/gaps?kind=...` | WI8 per-requirement gap report; optional `kind` filter over the closed gap union; rows carry the T3-derived `reviewState`/`confirmationState` pair (field registration only — no new error codes) |
 | `KnowledgeQueryApi__symbolTrace` | `GET /v1/traceability/symbol/{ref}` | T8 reverse trace: objects anchoring or linking to a `nop-code:`/`vfs:` ref or ko id; stored-anchor legs carry `anchorKind`/`anchorStatus`/`reason` and the `<anchorKind>-anchor` leg name, resolved per scheme through the injected resolver seams; top-level `gaps[]` is always present (unresolved → `unresolved-link`, degraded → `degraded-anchor`) |
 | `KnowledgeQueryApi__modelChecks` | `GET /v1/model/checks?tool=&status=&model=` | M-K6 check-result retrieval over the knowledge-object store: optional flat `tool` / `status` / `model` filters; returns `{filters, checks[], counts, total}` |
-| `KnowledgeQueryApi__derivedKnowledge` | `GET /v1/knowledge/derived?epistemic=&channel=&kind=&subject=&scope=` | M3-WI9 derived-knowledge retrieval over the knowledge-object store: optional flat filters; judgment entries read-only with `actor` / `rationale` |
+| `KnowledgeQueryApi__derivedKnowledge` | `GET /v1/knowledge/derived?epistemic=&channel=&kind=&subject=&scope=` | M3-WI9 derived-knowledge retrieval over the knowledge-object store: optional flat filters; judgment entries read-only with `actor` / `rationale`; items carry the T5 `unresolvedRefs?` field (failed exact-reference tokens, field registration only — no new error codes) |
 
 `__libraries` is delivered: it returns the registry's `default` id and the visible library beans
 with read-only `indexReady` derived from the bound index file, requires the `search` scope, and
@@ -213,10 +213,16 @@ flat filters `epistemic` (the closed §2 class set), `channel`
 unknown value is the honest empty set, not an error. `counts` and `total` describe the
 filtered set (`total = items.length`), `malformed` counts unparseable body lines and
 `skipped` counts objects without a valid `epistemic`/`channel`. `items[]` is
-`{objectId, epistemic, channel, kind?, subject?, scope?, question?, verdict?, actor?, rationale?}`:
+`{objectId, epistemic, channel, kind?, subject?, scope?, question?, verdict?, actor?, rationale?, unresolvedRefs?}`:
 judgment rows carry `question`/`verdict`/`actor`/`rationale`, and no query path rewrites
-them (judgments are citable, never re-classified). An absent store is the honest empty
-envelope, never an error.
+them (judgments are citable, never re-classified). `unresolvedRefs` (T5,
+requirements-traceability design §6.1) is the additive field registration for failed
+exact-reference tokens — `[{field ∈ subject|derivedFrom|inputs|suggests, token, reason ∈
+not-found|no-accepted-version|logical-key-conflict|wrong-target-type, candidates?}]`,
+sorted by `(field, token, reason)` — read from the `knowledge_object_unresolved_refs`
+table and present only when non-empty; field registration only, no new error codes (a
+failed token is a data row, never an error: it produced no link and never fails the
+ingest). An absent store is the honest empty envelope, never an error.
 
 
 Adapters translate legacy parameter names into `SearchRequestBean` / etc. and project the result back to the legacy shape. A legacy client that sends no `@selection` keeps receiving the historical snippet-only payload; an opt-in client can request richer attributes without a version bump.

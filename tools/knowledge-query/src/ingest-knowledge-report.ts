@@ -23,6 +23,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { isEntrypoint, parseArgs, runMain } from './cli.ts';
+import { deriveDerivedKnowledgeRefs } from './derived-refs.ts';
 import { openKnowledgeStore } from './knowledge-store.ts';
 import { stderrLine, stdoutLine } from './log.ts';
 import {
@@ -197,9 +198,15 @@ function run(argv: string[]): number {
           });
           continue;
         }
-        const { created } = db.put(
+        const { object, created } = db.put(
           knowledgeEntryInput(entry.entry, entry.channel, { capturedAt, domain: report.domain }),
         );
+        // T5 (requirements-traceability design §6.1): exact-reference derivation runs on
+        // the created AND the deduped path — a re-ingest re-executes token resolution so
+        // late-arriving targets clear stale unresolvedRefs rows and gain the now-
+        // resolvable links/anchors. Resolution failures are data (unresolvedRefs rows),
+        // never a link and never an ingest failure.
+        deriveDerivedKnowledgeRefs(db, object.id, entry.entry, entry.channel);
         fileChannels[entry.channel].accepted++;
         channels[entry.channel].accepted++;
         fileAccepted++;

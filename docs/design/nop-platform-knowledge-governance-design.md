@@ -86,6 +86,8 @@ TypedLink { type: derived-from | implements | verifies | supersedes |
 
 `supersedes` 同时承载需求版本链：对同一 `logicalKey` 的多个 `accepted` 候选，唯一的版本解析器（查询与报告共用，见 requirements-traceability-design §2.2(4)）取 `supersedes` 传递闭包——无环且恰一个顶点即选中；有环（`supersedes-cycle`）或顶点数 ≠1（`multiple-accepted-vertices`）判定 `logical-key-conflict`，全部候选归入冲突，不按 `capturedAt` 或内容哈希择一；候选集为空时按是否存在非 accepted 版本区分 `no-accepted-version` 与 `not-found`。
 
+- **derived-knowledge 精确引用连接（T5，契约：requirements-traceability-design §6.1；字段映射与未解析规则登记于 docs/design/model-check-ingestion.md）**：`ingest-knowledge-report` 在每次成功 put 后（created 与 deduped 路径皆然）对报告条目的引用字段做精确记号派生：`subject`/`suggests` 的 `requirement:`/`ko_` 记号 → `cites` 链接（`requirement:` 复用 T1 版本解析器）、`derivedFrom`/`inputs` → `derived-from` 链接、`nop-code:` → `code-symbol` 启发锚点、`vfs:` → `resource-path` 启发锚点；整个字段字符串（或数组元素）精确匹配封闭记号全集，其余字符串作为普通内容忽略。解析失败的记号不写任何 link/anchor（不走 `addLink`/`addAnchor` 附加路径），只写对象附加元数据 `unresolvedRefs`（`{field, token, reason ∈ not-found | no-accepted-version | logical-key-conflict | wrong-target-type, candidates?}`，按 `(field, token, reason)` UTF-8 排序）到 `knowledge_object_unresolved_refs` 表（唯一键 `(object_id, field, token)`，不进入内容身份，经 seam 的 `replaceUnresolvedRefs`/`getUnresolvedRefs` 读写），不写 `unresolvedLinks`、不阻塞摄入。deduped 路径同样重新执行解析：迟到的 requirement 对象使过期 unresolvedRefs 行被清除、现已可解析的链接/锚点经幂等附加路径补挂，对象 id 不变。`KnowledgeQueryApi__derivedKnowledge` items 加法携带 `unresolvedRefs`（仅非空时出现）。
+
 ### 2.5 nop 资源感知索引（WI4）
 
 KMS 图中新增 nop 资源节点（与 Anchor 互补：Anchor 是弱引用，本节是 KMS 自己持有的可导航节点）：

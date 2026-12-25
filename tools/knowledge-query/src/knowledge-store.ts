@@ -62,6 +62,7 @@ import {
   type PutObjectResult,
   type ResolvedLink,
   type TypedLinkType,
+  type UnresolvedRefRecord,
 } from './knowledge-objects.ts';
 import type {
   CodeAnchorResult,
@@ -87,6 +88,12 @@ export interface KnowledgeStore {
   addAnchor(id: string, anchor: ObjectAnchor): { anchor: ObjectAnchor; created: boolean };
   /** T1 logical-key attach (requirements-traceability design §2.2(2)): set-once accessor. */
   attachLogicalKey(id: string, logicalKey: string): { logicalKey: string; created: boolean };
+
+  /** T5 unresolved-reference paths (requirements-traceability design §6.1): the
+   *  attached-metadata channel of `derived-knowledge` objects over the
+   *  `knowledge_object_unresolved_refs` table — replace-write + sorted read. */
+  replaceUnresolvedRefs(objectId: string, refs: UnresolvedRefRecord[]): void;
+  getUnresolvedRefs(objectId: string): UnresolvedRefRecord[];
 
   // ---- query ----
   list(filter?: ObjectListFilter): KnowledgeObject[];

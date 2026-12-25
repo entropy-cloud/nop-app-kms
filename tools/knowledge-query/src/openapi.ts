@@ -445,6 +445,95 @@ const symbolTraceResponse = {
   },
 };
 
+// T5 (requirements-traceability design §6.1): unresolved exact-reference tokens of a
+// derived-knowledge item, read from the knowledge_object_unresolved_refs table. A failed
+// token carries NO link/anchor — this table is the only failure channel.
+const unresolvedRefSchema = {
+  type: 'object',
+  required: ['field', 'token', 'reason'],
+  properties: {
+    field: {
+      type: 'string',
+      enum: ['subject', 'derivedFrom', 'inputs', 'suggests'],
+      description: 'the report field the failed token came from (the channel rides on the item)',
+    },
+    token: { type: 'string', description: 'the exact token verbatim (no trim, no case folding)' },
+    reason: {
+      type: 'string',
+      enum: ['not-found', 'no-accepted-version', 'logical-key-conflict', 'wrong-target-type'],
+    },
+    candidates: {
+      type: 'array',
+      items: { type: 'string' },
+      description: 'logical-key-conflict only: the conflicting candidate ids, UTF-8 sorted',
+    },
+  },
+};
+
+// M3-WI9 / T5 derived-knowledge retrieval response. The MCP derived_knowledge tool takes
+// its schemas from THIS component (single source), like the traceability tools.
+const derivedKnowledgeResponse = {
+  type: 'object',
+  required: ['filters', 'items', 'counts', 'malformed', 'skipped', 'total'],
+  properties: {
+    filters: {
+      type: 'object',
+      properties: {
+        epistemic: { type: 'string' },
+        channel: { type: 'string' },
+        kind: { type: 'string' },
+        subject: { type: 'string' },
+        scope: { type: 'string' },
+      },
+    },
+    items: {
+      type: 'array',
+      items: {
+        type: 'object',
+        required: ['objectId', 'epistemic', 'channel'],
+        properties: {
+          objectId: { type: 'string' },
+          epistemic: {
+            type: 'string',
+            enum: ['proved', 'measured', 'heuristic', 'judged'],
+          },
+          channel: {
+            type: 'string',
+            enum: ['checks', 'facts', 'signals', 'judgments'],
+          },
+          kind: { type: 'string', description: 'facts/signals only' },
+          subject: { type: 'string', description: 'checks/facts/signals only' },
+          scope: { type: 'string' },
+          question: { type: 'string', description: 'judgments only' },
+          verdict: { type: 'string', description: 'judgments only' },
+          actor: { type: 'string', description: 'judgments only, read-only' },
+          rationale: { type: 'string', description: 'judgments only, read-only' },
+          unresolvedRefs: {
+            type: 'array',
+            description:
+              'T5 failed exact-reference tokens (requirement:/ko_/nop-code:/vfs: whole-field match), sorted by (field, token, reason); present only when non-empty. A failed token never produced a link or anchor.',
+            items: unresolvedRefSchema,
+          },
+        },
+      },
+    },
+    counts: {
+      type: 'object',
+      required: ['byEpistemic', 'byChannel'],
+      properties: {
+        byEpistemic: { type: 'object', additionalProperties: { type: 'integer' } },
+        byChannel: { type: 'object', additionalProperties: { type: 'integer' } },
+      },
+    },
+    malformed: { type: 'integer', description: 'body lines that failed the key: JSON parse' },
+    skipped: {
+      type: 'integer',
+      description: 'objects dropped for a missing/invalid epistemic or channel',
+    },
+    total: { type: 'integer', description: 'always items.length (post-filter)' },
+  },
+};
+
 const err = (description: string) => ({
   description,
   content: { 'application/json': { schema: { $ref: '#/components/schemas/Error' } } },
@@ -785,6 +874,51 @@ export function buildOpenApiDocument(): Record<string, unknown> {
           },
         },
       },
+      '/v1/knowledge/derived': {
+        get: {
+          operationId: 'knowledgeDerived',
+          summary:
+            'M3-WI9/T5 derived-knowledge retrieval over the knowledge-object store (flat filters, honest empty answers)',
+          description:
+            'Thin adapter over /r/KnowledgeQueryApi__derivedKnowledge. Items are knowledge-report-v1 entries with their epistemic class; judgment rows are read-only. items[].unresolvedRefs (T5) carries failed exact-reference tokens; unknown filter values are the honest empty set, never errors.',
+          parameters: [
+            {
+              name: 'epistemic',
+              in: 'query',
+              schema: { type: 'string' },
+              description: 'epistemic class filter: proved|measured|heuristic|judged',
+            },
+            {
+              name: 'channel',
+              in: 'query',
+              schema: { type: 'string' },
+              description: 'report channel filter: checks|facts|signals|judgments',
+            },
+            {
+              name: 'kind',
+              in: 'query',
+              schema: { type: 'string' },
+              description: 'entry kind filter (facts/signals)',
+            },
+            {
+              name: 'subject',
+              in: 'query',
+              schema: { type: 'string' },
+              description: 'entry subject filter',
+            },
+            {
+              name: 'scope',
+              in: 'query',
+              schema: { type: 'string' },
+              description: 'entry scope filter',
+            },
+          ],
+          responses: {
+            200: ok({ $ref: '#/components/schemas/DerivedKnowledgeResponse' }),
+            400: err('invalid parameter'),
+          },
+        },
+      },
       '/v1/stats': {
         get: {
           operationId: 'stats',
@@ -816,6 +950,7 @@ export function buildOpenApiDocument(): Record<string, unknown> {
         TraceabilityResponse: traceabilityResponse,
         TraceabilityGapsResponse: traceabilityGapsResponse,
         SymbolTraceResponse: symbolTraceResponse,
+        DerivedKnowledgeResponse: derivedKnowledgeResponse,
       },
     },
   };
@@ -867,5 +1002,8 @@ export function traceabilityToolSchemas(): Record<
     traceability_requirement: derive('/v1/traceability/requirement', 'TraceabilityResponse'),
     traceability_gaps: derive('/v1/traceability/gaps', 'TraceabilityGapsResponse'),
     symbol_trace: derive('/v1/traceability/symbol/{ref}', 'SymbolTraceResponse'),
+    // T5/M3-WI9: derived_knowledge joins the single-source derivation (its flat query
+    // parameters are already flat argument names; output = DerivedKnowledgeResponse).
+    derived_knowledge: derive('/v1/knowledge/derived', 'DerivedKnowledgeResponse'),
   };
 }

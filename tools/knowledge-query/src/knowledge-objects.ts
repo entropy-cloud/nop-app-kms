@@ -130,6 +130,25 @@ export interface UnresolvedLink {
   reason: 'target-not-found' | 'self-link';
 }
 
+/**
+ * T5 (requirements-traceability design §6.1): one unresolved exact-reference token of a
+ * `derived-knowledge` object. Object metadata ONLY — persisted in the
+ * `knowledge_object_unresolved_refs` table (unique key `(object_id, field, token)`),
+ * never part of `canonicalIdentity`, and never accompanied by a link or anchor for the
+ * same token (a failed token writes NO link/anchor — the design forbids the fake
+ * resolved cites and the resolved=0 + unresolvedLinks entries the addLink path would
+ * produce).
+ */
+export interface UnresolvedRefRecord {
+  /** the report field the token came from: subject | derivedFrom | inputs | suggests */
+  field: string;
+  /** the exact token verbatim (whole-field match, no trim, no case folding) */
+  token: string;
+  reason: 'not-found' | 'no-accepted-version' | 'logical-key-conflict' | 'wrong-target-type';
+  /** logical-key-conflict only: the conflicting candidate ids, UTF-8 sorted */
+  candidates?: string[];
+}
+
 export interface KnowledgeObjectInput {
   type: ObjectType;
   title: string;
@@ -183,6 +202,19 @@ export function isWellFormedAnchorRef(ref: string): boolean {
 
 export function isKoId(ref: string): boolean {
   return typeof ref === 'string' && /^ko_[0-9a-f]{32}$/.test(ref);
+}
+
+const utf8RefEncoder = new TextEncoder();
+
+/** UTF-8 byte-order comparison for the unresolved-ref canonical sort (design §6.1:
+ *  string comparison is UTF-8 byte order, mirroring knowledge-report.ts's compareUtf8 —
+ *  kept local to avoid a runtime import cycle through the projection module). */
+function compareUtf8Strings(a: string, b: string): number {
+  const ab = utf8RefEncoder.encode(a);
+  const bb = utf8RefEncoder.encode(b);
+  const n = Math.min(ab.length, bb.length);
+  for (let i = 0; i < n; i++) if (ab[i] !== bb[i]) return ab[i] - bb[i];
+  return ab.length - bb.length;
 }
 
 function requireString(value: unknown, field: string): string {
@@ -740,6 +772,78 @@ export class KnowledgeObjectStore {
 
   close(): void {
     this.db.close();
+  }
+
+  /** T5 unresolved-reference write path (requirements-traceability design §6.1): the
+   *  attached-metadata path over `knowledge_object_unresolved_refs` — the incoming set
+   *  REPLACES the object's stored rows (delete-all + insert in one transaction), so a
+   *  re-derivation clears stale rows when a late-arriving target resolves a token.
+   *  Dedup is by the unique key `(object_id, field, token)`; persisted order is the
+   *  `(field, token, reason)` UTF-8 sort; never part of `canonicalIdentity`. */
+  replaceUnresolvedRefs(objectId: string, refs: UnresolvedRefRecord[]): void {
+    const obj = this.get(objectId);
+    if (!obj) throw new Error(`knowledge object not found: ${objectId}`);
+    const byKey = new Map<string, UnresolvedRefRecord>();
+    for (const ref of refs) {
+      const key = `${ref.field}\u0000${ref.token}`;
+      byKey.set(key, ref);
+    }
+    const sorted = [...byKey.values()].sort(
+      (a, b) =>
+        compareUtf8Strings(a.field, b.field) ||
+        compareUtf8Strings(a.token, b.token) ||
+        compareUtf8Strings(a.reason, b.reason),
+    );
+    this.db.exec('BEGIN');
+    try {
+      this.db
+        .prepare('DELETE FROM knowledge_object_unresolved_refs WHERE object_id = ?')
+        .run(objectId);
+      const stmt = this.db.prepare(
+        'INSERT INTO knowledge_object_unresolved_refs(object_id, field, token, reason, candidates) VALUES (?,?,?,?,?)',
+      );
+      for (const ref of sorted)
+        stmt.run(
+          objectId,
+          ref.field,
+          ref.token,
+          ref.reason,
+          ref.candidates !== undefined ? JSON.stringify(ref.candidates) : null,
+        );
+      this.db.exec('COMMIT');
+    } catch (e) {
+      try {
+        this.db.exec('ROLLBACK');
+      } catch {
+        /* keep the original error */
+      }
+      throw e;
+    }
+  }
+
+  /** T5 unresolved-reference read path: the object's stored rows in the canonical
+   *  `(field, token, reason)` UTF-8 sort (sorted here, not by SQLite collation, so the
+   *  order is the design's byte order regardless of database settings). `[]` when the
+   *  object has no unresolved refs — absence is never faked with placeholder rows. */
+  getUnresolvedRefs(objectId: string): UnresolvedRefRecord[] {
+    const rows = this.db
+      .prepare(
+        'SELECT field, token, reason, candidates FROM knowledge_object_unresolved_refs WHERE object_id = ?',
+      )
+      .all(objectId) as unknown as { field: string; token: string; reason: string; candidates: string | null }[];
+    return rows
+      .map((row) => ({
+        field: row.field,
+        token: row.token,
+        reason: row.reason as UnresolvedRefRecord['reason'],
+        ...(row.candidates != null ? { candidates: JSON.parse(row.candidates) as string[] } : {}),
+      }))
+      .sort(
+        (a, b) =>
+          compareUtf8Strings(a.field, b.field) ||
+          compareUtf8Strings(a.token, b.token) ||
+          compareUtf8Strings(a.reason, b.reason),
+      );
   }
 
   /** T1 attach accessor (requirements-traceability design §2.2(2)): sets the logical key

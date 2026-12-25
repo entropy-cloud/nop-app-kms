@@ -306,3 +306,60 @@ void test('--repo-root decides the default db location; --captured-at enters pro
   assert.equal(object.provenance.producer, 'kms:knowledge-report-ingest');
   store.close();
 });
+
+// T5 (requirements-traceability design §6.1): CLI-level proof — an unresolved exact
+// reference token never fails the ingest, and the deduped re-ingest path re-runs token
+// resolution so a late-arriving requirement clears the stale unresolvedRefs row and
+// gains the now-resolvable link.
+void test('T5: unresolved token exits 0; re-ingest after the target lands clears it and attaches the link', () => {
+  const dir = tempDir();
+  const fact = {
+    ...FACT,
+    id: 'fact-t5-late',
+    derivedFrom: ['requirement:acme:late'],
+  };
+  const file = writeReport(dir, 't5.json', { facts: [fact] });
+  const dbPath = path.join(dir, 'ko.sqlite');
+
+  // first ingest: the requirement does not exist yet — exit 0, unresolvedRefs row only
+  const first = runCli(['--report', file, ...dbArgs(dir)]);
+  assert.equal(first.totals.minted, 1);
+  const store = openKnowledgeStore(dbPath, path.join(dir, 'blobs'));
+  const [object] = store.list({ type: 'derived-knowledge' });
+  assert.deepEqual(object.links, []);
+  assert.deepEqual(object.unresolvedLinks, []);
+  assert.deepEqual(store.getUnresolvedRefs(object.id), [
+    { field: 'derivedFrom', token: 'requirement:acme:late', reason: 'not-found' },
+  ]);
+
+  // the requirement object arrives late
+  const requirementId = store
+    .put({
+      type: 'requirement',
+      title: 'requirement acme:late',
+      status: 'accepted',
+      provenance: {
+        sourcePath: 'docs/requirements/late.md',
+        contentHash: 'hash-t5-late',
+        capturedAt: '2026-12-25T00:00:00Z',
+        producer: 't5-cli-test',
+      },
+      body: 'requirement body',
+      logicalKey: 'acme:late',
+    })
+    .object.id;
+  store.close();
+
+  // re-ingest the SAME report: the entry dedupes (created=false) but the T5 derivation
+  // re-runs on the deduped path — stale row cleared, link attached, nothing doubled
+  const second = runCli(['--report', file, ...dbArgs(dir)]);
+  assert.equal(second.totals.minted, 0);
+  assert.equal(second.totals.deduped, 1);
+  const store2 = openKnowledgeStore(dbPath, path.join(dir, 'blobs'));
+  const [again] = store2.list({ type: 'derived-knowledge' });
+  assert.equal(again.id, object.id, 'content identity is unchanged');
+  assert.deepEqual(again.links, [{ type: 'derived-from', to: requirementId, resolved: true }]);
+  assert.deepEqual(again.unresolvedLinks, []);
+  assert.deepEqual(store2.getUnresolvedRefs(again.id), []);
+  store2.close();
+});
