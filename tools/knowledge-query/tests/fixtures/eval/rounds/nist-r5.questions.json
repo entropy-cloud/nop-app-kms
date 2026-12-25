@@ -1,0 +1,576 @@
+[
+  {
+    "qid": "R5-L001",
+    "kind": "local",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "Under what statutory authority was this publication developed?",
+    "answer_key": "Under the Federal Information Security Modernization Act (FISMA) of 2014, 44 U.S.C. § 3551 et seq., Public Law 113-283.",
+    "key_phrases": [
+      "Federal Information Security Modernization Act (FISMA) of 2014",
+      "44 U.S.C. § 3551 et seq.",
+      "Public Law (P.L.) 113-283"
+    ],
+    "evidence_pages": [
+      3
+    ],
+    "evidence_quotes": [
+      "Federal Information Security Modernization Act (FISMA) of 2014, 44 U.S.C. § 3551 et seq., Public Law (P.L.) 113-283"
+    ]
+  },
+  {
+    "qid": "R5-L002",
+    "kind": "local",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "What does the publication say about use by nongovernmental organizations and copyright in the United States?",
+    "answer_key": "It may be used by nongovernmental organizations on a voluntary basis and is not subject to copyright in the United States; attribution would be appreciated by NIST.",
+    "key_phrases": [
+      "may be used by nongovernmental organizations on a voluntary basis",
+      "is not subject to copyright in the United States"
+    ],
+    "evidence_pages": [
+      3
+    ],
+    "evidence_quotes": [
+      "This publication may be used by nongovernmental organizations on a voluntary basis and is not subject to copyright in the United States.",
+      "Attribution would, however, be appreciated by NIST."
+    ]
+  },
+  {
+    "qid": "R5-L003",
+    "kind": "local",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "What does this document define for each of the three authentication assurance levels?",
+    "answer_key": "Technical requirements for each of the three authentication assurance levels.",
+    "key_phrases": [
+      "defines technical requirements for each of the three authentication assurance levels"
+    ],
+    "evidence_pages": [
+      5
+    ],
+    "evidence_quotes": [
+      "This document defines technical requirements for each of the three authentication assurance levels."
+    ]
+  },
+  {
+    "qid": "R5-L004",
+    "kind": "local",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "Has ITL undertaken a patent search for this publication?",
+    "answer_key": "No. ITL has not undertaken a patent search in order to identify which, if any, patents may apply to this publication.",
+    "key_phrases": [
+      "ITL has not undertaken a patent search"
+    ],
+    "evidence_pages": [
+      6
+    ],
+    "evidence_quotes": [
+      "ITL has not undertaken a patent search in order to identify which, if any, patents may apply to this publication."
+    ]
+  },
+  {
+    "qid": "R5-L005",
+    "kind": "local",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "What were authenticators called in some earlier editions of SP 800-63?",
+    "answer_key": "Tokens.",
+    "key_phrases": [
+      "called tokens in some earlier editions of SP 800-63"
+    ],
+    "evidence_pages": [
+      12
+    ],
+    "evidence_quotes": [
+      "called tokens in some earlier editions of SP 800-63"
+    ]
+  },
+  {
+    "qid": "R5-L006",
+    "kind": "local",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "Do the protections at the various AALs intend to protect against willful disclosure of credential secrets by a subscriber?",
+    "answer_key": "No. The protections are intended to protect against credential theft and are not intended to protect against willful disclosure of credential secrets by a subscriber.",
+    "key_phrases": [
+      "not intended to protect against willful disclosure of credential secrets by a subscriber"
+    ],
+    "evidence_pages": [
+      12
+    ],
+    "evidence_quotes": [
+      "are not intended to protect against willful disclosure of credential secrets by a subscriber"
+    ]
+  },
+  {
+    "qid": "R5-L007",
+    "kind": "local",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "At AAL1, how must communication between the claimant and verifier occur?",
+    "answer_key": "Via one or more authenticated protected channels.",
+    "key_phrases": [
+      "Communication between the claimant and verifier SHALL occur via one or more authenticated protected channels"
+    ],
+    "evidence_pages": [
+      16
+    ],
+    "evidence_quotes": [
+      "Communication between the claimant and verifier SHALL occur via one or more authenticated protected channels."
+    ]
+  },
+  {
+    "qid": "R5-L008",
+    "kind": "local",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "What size should a password blocklist be?",
+    "answer_key": "It SHOULD be of sufficient size to prevent subscribers from choosing passwords that attackers are likely to guess before reaching the attempt limit.",
+    "key_phrases": [
+      "blocklist SHOULD be of sufficient size",
+      "before reaching the attempt limit"
+    ],
+    "evidence_pages": [
+      26
+    ],
+    "evidence_quotes": [
+      "the blocklist SHOULD be of sufficient size to prevent subscribers from choosing passwords that attackers are likely to guess before reaching the attempt limit"
+    ]
+  },
+  {
+    "qid": "R5-L009",
+    "kind": "local",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "If a subscriber needs to change the device on which a software-based OTP authenticator resides, what should they do?",
+    "answer_key": "They SHOULD bind the authenticator application on the new device to their subscriber account and invalidate the authenticator application that will no longer be used.",
+    "key_phrases": [
+      "SHOULD bind the authenticator application on the new device",
+      "invalidate the authenticator application that will no longer be used"
+    ],
+    "evidence_pages": [
+      35
+    ],
+    "evidence_quotes": [
+      "they SHOULD bind the authenticator application on the new device to their subscriber account, as described in Sec. 4.1.2, and invalidate the authenticator application that will no longer be used"
+    ]
+  },
+  {
+    "qid": "R5-L010",
+    "kind": "local",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "How do multi-factor OTP verifiers replicate OTP generation without requiring a second authentication factor?",
+    "answer_key": "They effectively duplicate the process of generating the OTP used by the authenticator without requiring a second authentication factor.",
+    "key_phrases": [
+      "duplicate the process of generating the OTP used by the authenticator without requiring a second authentication factor"
+    ],
+    "evidence_pages": [
+      37
+    ],
+    "evidence_quotes": [
+      "Multi-factor OTP verifiers effectively duplicate the process of generating the OTP used by the authenticator without requiring a second authentication factor."
+    ]
+  },
+  {
+    "qid": "R5-L011",
+    "kind": "local",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "How must biometric data be treated?",
+    "answer_key": "Biometric data SHALL be treated and secured as sensitive personal information.",
+    "key_phrases": [
+      "Biometric data SHALL be treated and secured as sensitive personal information"
+    ],
+    "evidence_pages": [
+      43
+    ],
+    "evidence_quotes": [
+      "Biometric data SHALL be treated and secured as sensitive personal information."
+    ]
+  },
+  {
+    "qid": "R5-L012",
+    "kind": "local",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "What must an authentication protocol with channel binding do with the channel identifier?",
+    "answer_key": "After establishing an authenticated protected channel with the verifier, it SHALL strongly and irreversibly bind a channel identifier negotiated in establishing that channel to the authenticator output (e.g., by signing the two values together with a private key controlled by the claimant).",
+    "key_phrases": [
+      "strongly and irreversibly bind a channel identifier",
+      "to the authenticator output"
+    ],
+    "evidence_pages": [
+      46
+    ],
+    "evidence_quotes": [
+      "The protocol SHALL then strongly and irreversibly bind a channel identifier negotiated in establishing the authenticated protected channel to the authenticator output"
+    ]
+  },
+  {
+    "qid": "R5-L013",
+    "kind": "local",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "What SHALL cookies used for session maintenance not contain?",
+    "answer_key": "Cleartext personal information; they SHOULD contain only an opaque string (e.g., a session identifier).",
+    "key_phrases": [
+      "SHALL NOT contain cleartext personal information",
+      "SHOULD contain only an opaque string"
+    ],
+    "evidence_pages": [
+      66
+    ],
+    "evidence_quotes": [
+      "SHOULD contain only an opaque string (e.g., a session identifier) and SHALL NOT contain cleartext personal information."
+    ]
+  },
+  {
+    "qid": "R5-L014",
+    "kind": "local",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "What does OTP stand for?",
+    "answer_key": "One-Time Password.",
+    "key_phrases": [
+      "OTP One-Time Password"
+    ],
+    "evidence_pages": [
+      111
+    ],
+    "evidence_quotes": [
+      "OTP One-Time Password"
+    ]
+  },
+  {
+    "qid": "R5-L015",
+    "kind": "local",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "What does XSS stand for?",
+    "answer_key": "Cross-Site Scripting.",
+    "key_phrases": [
+      "XSS Cross-Site Scripting"
+    ],
+    "evidence_pages": [
+      112
+    ],
+    "evidence_quotes": [
+      "XSS Cross-Site Scripting"
+    ]
+  },
+  {
+    "qid": "R5-L016",
+    "kind": "local",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "What is an 'activation factor' in the glossary?",
+    "answer_key": "An additional authentication factor that is used to enable successful authentication with a multi-factor authenticator.",
+    "key_phrases": [
+      "An additional authentication factor that is used to enable successful authentication with a multi-factor authenticator"
+    ],
+    "evidence_pages": [
+      113
+    ],
+    "evidence_quotes": [
+      "An additional authentication factor that is used to enable successful authentication with a multi-factor authenticator."
+    ]
+  },
+  {
+    "qid": "R5-L017",
+    "kind": "local",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "What is 'digital authentication' in the glossary?",
+    "answer_key": "The process of establishing confidence in user identities that are digitally presented to a system; previous editions of SP 800-63 called it “electronic authentication.”",
+    "key_phrases": [
+      "establishing confidence in user identities that are digitally presented to a system",
+      "electronic authentication"
+    ],
+    "evidence_pages": [
+      118
+    ],
+    "evidence_quotes": [
+      "The process of establishing confidence in user identities that are digitally presented to a system.",
+      "this was referred to as “electronic authentication.”"
+    ]
+  },
+  {
+    "qid": "R5-L018",
+    "kind": "local",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "What is 'identity proofing' in the glossary?",
+    "answer_key": "The processes used to collect, validate, and verify information about a subject to establish assurance in the subject’s claimed identity.",
+    "key_phrases": [
+      "collect, validate, and verify information about a subject",
+      "establish assurance in the subject’s claimed identity"
+    ],
+    "evidence_pages": [
+      119
+    ],
+    "evidence_quotes": [
+      "The processes used to collect, validate, and verify information about a subject to establish assurance in the subject’s claimed identity."
+    ]
+  },
+  {
+    "qid": "R5-L019",
+    "kind": "local",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "What is 'biometrics' in the glossary?",
+    "answer_key": "Automated recognition of individuals based on their biological or behavioral characteristics; biological examples include fingerprints, facial features, iris patterns and voice prints, and behavioral examples include keystroke cadence, typing speed, mouse movements and gyroscope position.",
+    "key_phrases": [
+      "Automated recognition of individuals based on their biological or behavioral characteristics",
+      "keystroke cadence"
+    ],
+    "evidence_pages": [
+      116
+    ],
+    "evidence_quotes": [
+      "Automated recognition of individuals based on their biological or behavioral characteristics.",
+      "Behavioral characteristics include keystroke cadence"
+    ]
+  },
+  {
+    "qid": "R5-L020",
+    "kind": "local",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "What is 'multi-factor authentication (MFA)' in the glossary?",
+    "answer_key": "An authentication system that requires more than one distinct type of authentication factor for successful authentication; MFA can be performed using a multi-factor authenticator or by combining single-factor authenticators that provide different types of factors.",
+    "key_phrases": [
+      "requires more than one distinct type of authentication factor",
+      "using a multi-factor authenticator or by combining single-factor authenticators"
+    ],
+    "evidence_pages": [
+      120
+    ],
+    "evidence_quotes": [
+      "An authentication system that requires more than one distinct type of authentication factor for successful authentication.",
+      "MFA can be performed using a multi-factor authenticator or by combining single-factor authenticators"
+    ]
+  },
+  {
+    "qid": "R5-S001",
+    "kind": "synthesis",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "What are the document’s title, publication date, DOI, and approval history?",
+    "answer_key": "The document is NIST SP 800-63B-4, “Digital Identity Guidelines: Authentication and Authenticator Management,” dated July 2025, with DOI 10.6028/NIST.SP.800-63B-4. It was approved by the NIST Editorial Review Board on 2025-05-30 and supersedes NIST SP 800-63B (June 2017; updated March 2, 2020).",
+    "key_phrases": [
+      "Digital Identity Guidelines",
+      "Authentication and Authenticator Management",
+      "July 2025",
+      "10.6028/NIST.SP.800-63B-4",
+      "Approved by the NIST Editorial Review Board on 2025-05-30"
+    ],
+    "evidence_pages": [
+      1,
+      2,
+      4
+    ],
+    "evidence_quotes": [
+      "Digital Identity Guidelines",
+      "Authentication and Authenticator Management",
+      "July 2025",
+      "10.6028/NIST.SP.800-63B-4",
+      "Approved by the NIST Editorial Review Board on 2025-05-30"
+    ]
+  },
+  {
+    "qid": "R5-S002",
+    "kind": "synthesis",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "What is “approved cryptography,” how are FIPS 140 requirements satisfied, and what FIPS validation is required at AAL1 vs AAL3?",
+    "answer_key": "Approved cryptography is a FIPS-approved or NIST-recommended algorithm, hash function, random bit generator, or similar technique. Throughout the document, FIPS 140 requirements are satisfied by technologies that use cryptography validated by the Cryptography Module Validation Program (CMVP). At AAL1, authenticators must use approved algorithms but need not be FIPS 140 validated, while verifiers operated by or on behalf of federal agencies SHALL be validated to Level 1. At AAL3, single- and multi-factor authenticators SHALL be validated to Level 1 or higher overall, and verifier cryptography SHALL be validated at Level 1 or higher.",
+    "key_phrases": [
+      "Federal Information Processing Standards (FIPS)-approved or NIST-recommended",
+      "Cryptography Module Validation Program",
+      "need not be validated under [FIPS140]",
+      "Level 1 or higher overall"
+    ],
+    "evidence_pages": [
+      15,
+      16,
+      19,
+      113
+    ],
+    "evidence_quotes": [
+      "Federal Information Processing Standards (FIPS)-approved or NIST-recommended",
+      "validated by the Cryptography Module Validation Program [CMVP]",
+      "need not be validated under [FIPS140]",
+      "Level 1 or higher overall"
+    ]
+  },
+  {
+    "qid": "R5-S003",
+    "kind": "synthesis",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "What is an authenticated protected channel, and where is one required for claimant–verifier and verifier–CSP/IdP communication?",
+    "answer_key": "An authenticated protected channel is an encrypted communication channel that uses approved cryptography in which the connection initiator (client) has authenticated the recipient (server). At AAL1, AAL2, and AAL3, communication between the claimant and verifier SHALL occur via one or more authenticated protected channels. If the verifier and CSP or IdP are separate entities, communications between them SHALL occur through a mutually authenticated protected channel using approved cryptography.",
+    "key_phrases": [
+      "encrypted communication channel that uses approved cryptography",
+      "initiator (client) has authenticated the recipient (server)",
+      "Communication between the claimant and verifier SHALL occur via one or more authenticated protected channels",
+      "mutually authenticated protected channel"
+    ],
+    "evidence_pages": [
+      16,
+      18,
+      19,
+      47,
+      114
+    ],
+    "evidence_quotes": [
+      "An encrypted communication channel that uses approved cryptography in which the connection initiator (client) has authenticated the recipient (server)",
+      "Communication between the claimant and verifier SHALL occur via one or more authenticated protected channels",
+      "mutually authenticated protected channel"
+    ]
+  },
+  {
+    "qid": "R5-S004",
+    "kind": "synthesis",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "What were authenticators formerly called, and how do the glossary terms claimant and subscriber differ?",
+    "answer_key": "Authenticators were called “tokens” in some earlier editions of SP 800-63. The glossary defines a claimant as a subject whose identity is to be verified using one or more authentication protocols, and a subscriber as an individual enrolled in the CSP identity service.",
+    "key_phrases": [
+      "called tokens in some earlier editions of SP 800-63",
+      "subject whose identity is to be verified using one or more authentication protocols",
+      "individual enrolled in the CSP identity service"
+    ],
+    "evidence_pages": [
+      12,
+      116,
+      126
+    ],
+    "evidence_quotes": [
+      "called tokens in some earlier editions of SP 800-63",
+      "A subject whose identity is to be verified using one or more authentication protocols.",
+      "An individual enrolled in the CSP identity service."
+    ]
+  },
+  {
+    "qid": "R5-S005",
+    "kind": "synthesis",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "How does Table 1 summarize replay resistance, authentication intent, and key exportability at AAL1, AAL2, and AAL3?",
+    "answer_key": "Table 1: replay resistance is not required at AAL1 and is required at AAL2 and AAL3; authentication intent is not required at AAL1, recommended at AAL2, and required at AAL3; key exportability is permitted at AAL1 and AAL2 and prohibited at AAL3. In the detailed text, at least one AAL2 authenticator SHALL be replay-resistant, AAL2 SHOULD demonstrate authentication intent, AAL3 SHALL demonstrate intent in all authentication and reauthentication, and the AAL3 cryptographic authenticator SHALL have a non-exportable private key.",
+    "key_phrases": [
+      "Replay Resistance",
+      "Authentication Intent",
+      "Key Exportability",
+      "Permitted",
+      "Prohibited",
+      "non-exportable private key"
+    ],
+    "evidence_pages": [
+      19,
+      20,
+      22,
+      47,
+      48
+    ],
+    "evidence_quotes": [
+      "Replay Resistance",
+      "Authentication Intent",
+      "Key Exportability",
+      "Prohibited",
+      "non-exportable private key"
+    ]
+  },
+  {
+    "qid": "R5-S006",
+    "kind": "synthesis",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "How do AAL2 and AAL3 differ in permitted cryptographic authenticator combinations and key requirements?",
+    "answer_key": "AAL2 permits a multi-factor cryptographic authenticator, or a physical single-factor authenticator (including single-factor cryptographic authentication) plus a password or biometric comparison. AAL3 permits multi-factor cryptographic authentication, or single-factor cryptographic authentication plus a password or biometric comparison; AAL3 cryptographic authenticators SHALL have a non-exportable private key, provide phishing resistance, use public-key cryptography to protect secrets from verifier compromise, and be validated to FIPS 140 Level 1 or higher overall.",
+    "key_phrases": [
+      "Multi-factor cryptographic authentication",
+      "Single-factor cryptographic authentication",
+      "non-exportable private key",
+      "public-key cryptography to protect the authentication secrets from compromise of the verifier",
+      "combination of two separate authentication factors"
+    ],
+    "evidence_pages": [
+      17,
+      19,
+      20
+    ],
+    "evidence_quotes": [
+      "Multi-factor cryptographic authentication",
+      "Single-factor cryptographic authentication",
+      "non-exportable private key",
+      "public-key cryptography to protect the authentication secrets from compromise of the verifier"
+    ]
+  },
+  {
+    "qid": "R5-S007",
+    "kind": "synthesis",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "What do AAL, IAL, and FAL mean in the glossary?",
+    "answer_key": "Authentication assurance level (AAL) is a category that describes the strength of the authentication process. Identity assurance level (IAL) is a category that conveys the degree of confidence that the subject’s claimed identity is their real identity. Federation assurance level (FAL) is a category that describes the process used in a federation transaction to communicate authentication events and subscriber attributes to an RP.",
+    "key_phrases": [
+      "strength of the authentication process",
+      "degree of confidence that the subject’s claimed identity is their real identity",
+      "process used in a federation transaction to communicate authentication events and subscriber attributes to an RP"
+    ],
+    "evidence_pages": [
+      114,
+      119
+    ],
+    "evidence_quotes": [
+      "category that describes the strength of the authentication process",
+      "degree of confidence that the subject’s claimed identity is their real identity",
+      "process used in a federation transaction to communicate authentication events and subscriber attributes to an RP"
+    ]
+  },
+  {
+    "qid": "R5-S008",
+    "kind": "synthesis",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "How do identity proofing and enrollment differ according to the glossary?",
+    "answer_key": "Identity proofing is the process used to collect, validate, and verify information about a subject to establish assurance in the subject’s claimed identity. Enrollment is the process through which a CSP/IdP provides a successfully identity-proofed applicant with a subscriber account and binds authenticators to grant persistent access.",
+    "key_phrases": [
+      "collect, validate, and verify information about a subject",
+      "provides a successfully identity-proofed applicant with a subscriber account and binds authenticators to grant persistent access"
+    ],
+    "evidence_pages": [
+      118,
+      119
+    ],
+    "evidence_quotes": [
+      "The processes used to collect, validate, and verify information about a subject",
+      "provides a successfully identity-proofed applicant with a subscriber account and binds authenticators to grant persistent access"
+    ]
+  },
+  {
+    "qid": "R5-S009",
+    "kind": "synthesis",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "According to the authority statement and Section 2, what role do FISMA and the Cryptography Module Validation Program play in this guideline?",
+    "answer_key": "The publication was developed by NIST under its statutory responsibilities under the Federal Information Security Modernization Act (FISMA) of 2014, 44 U.S.C. § 3551 et seq. Throughout the document, FIPS 140 requirements are satisfied by security technologies, products, and services that use cryptography validated by the Cryptography Module Validation Program (CMVP).",
+    "key_phrases": [
+      "Federal Information Security Modernization Act (FISMA) of 2014",
+      "[FIPS140] requirements are satisfied",
+      "Cryptography Module Validation Program [CMVP]"
+    ],
+    "evidence_pages": [
+      3,
+      15
+    ],
+    "evidence_quotes": [
+      "Federal Information Security Modernization Act (FISMA) of 2014",
+      "[FIPS140] requirements are satisfied",
+      "Cryptography Module Validation Program [CMVP]"
+    ]
+  },
+  {
+    "qid": "R5-S010",
+    "kind": "synthesis",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "What does Appendix E record about the revision’s changes to passwords, out-of-band comparison, biometrics, and syncable authenticators?",
+    "answer_key": "The change log says the name “memorized secrets” was changed to “passwords”; the comparison of secrets from primary and secondary channels for out-of-band authentication was disallowed; PAD is required for facial recognition and biometric comparison based on voice is prohibited; and requirements for syncable authenticators were added in Section 3.1.7.4 and Appendix B. It also establishes separate requirements for activation secrets.",
+    "key_phrases": [
+      "Changes the name of memorized secrets to passwords",
+      "Disallows the comparison of secrets from primary and secondary channel",
+      "Requires PAD for facial recognition",
+      "prohibits biometric comparison based on voice",
+      "Adds requirements for syncable authenticators",
+      "Establishes separate requirements for locally verified memorized secrets known as activation secrets"
+    ],
+    "evidence_pages": [
+      128,
+      129
+    ],
+    "evidence_quotes": [
+      "Changes the name of memorized secrets to passwords",
+      "Disallows the comparison of secrets from primary and secondary channel for out-of-band authentication",
+      "Requires PAD for facial recognition",
+      "prohibits biometric comparison based on voice",
+      "Adds requirements for syncable authenticators"
+    ]
+  }
+]

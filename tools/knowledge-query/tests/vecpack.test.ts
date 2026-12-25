@@ -115,7 +115,7 @@ void test('pack round-trip: header, entry offsets, and block payloads survive a 
         'max-chunk-chars': 4000,
         'chunk-overlap': 400,
         'embed-text': 'x',
-        'embed-text-recipe-version': 1,
+        'embed-text-recipe-version': 2,
       },
     });
     assert.equal(res.manifest.count, 2);

@@ -21,15 +21,17 @@ void test('hashVector: deterministic, normalized, non-degenerate', () => {
   assert.ok(Math.abs(dot) < 0.9, 'different texts are not identical vectors');
 });
 
-void test('embedTextFor: title + breadcrumb + summary + text prefix composition', () => {
+void test('embedTextFor: title + breadcrumb + summary + full default-sized body', () => {
+  const tail = 'END-OF-CHUNK';
   const t = embedTextFor(
     'Title',
     ['Title', 'image 3 (html-table)'],
     'the summary',
-    'x'.repeat(5000),
+    'x'.repeat(5000) + tail,
   );
   assert.ok(t.startsWith('Title\nTitle > image 3 (html-table)\nthe summary\n'));
-  assert.ok(t.length < 2200, 'body capped at prefix chars');
+  assert.ok(t.includes(tail), 'body past the old 2000-char cut is embedded');
+  assert.ok(t.length < 6200, 'body capped at the default chunk-size budget');
 });
 
 void test('openai-compat: batches requests, probes dimension, reports usage', async () => {

@@ -1,0 +1,571 @@
+[
+  {
+    "qid": "R2-L001",
+    "kind": "local",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "How may the authentication keys of a multi-factor cryptographic authenticator be accessed?",
+    "answer_key": "They SHALL only be accessible through the presentation and verification of an activation factor (i.e., a password or a biometric characteristic).",
+    "key_phrases": [
+      "SHALL only be accessible through the presentation and verification of an activation factor"
+    ],
+    "evidence_pages": [
+      39
+    ],
+    "evidence_quotes": [
+      "SHALL only be accessible through the presentation and verification of an activation factor"
+    ]
+  },
+  {
+    "qid": "R2-L002",
+    "kind": "local",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "What cryptography must multi-factor cryptographic authenticators used at AAL3 use, and why?",
+    "answer_key": "They SHALL use public-key cryptography to protect the authentication secrets from compromise of the verifier.",
+    "key_phrases": [
+      "SHALL use public-key cryptography to protect the authentication secrets from compromise of the verifier"
+    ],
+    "evidence_pages": [
+      39
+    ],
+    "evidence_quotes": [
+      "Multi-factor cryptographic authenticators used at AAL3 SHALL use public-key cryptography to protect the authentication secrets from compromise of the verifier."
+    ]
+  },
+  {
+    "qid": "R2-L003",
+    "kind": "local",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "What makes subscriber consent meaningful in the context of additional uses of attributes?",
+    "answer_key": "Subscriber consent must be meaningful: when CSPs use consent measures, the subscriber's acceptance of additional uses shall not be a condition of providing authentication services.",
+    "key_phrases": [
+      "consent must be meaningful",
+      "shall not be a condition of providing authentication services"
+    ],
+    "evidence_pages": [
+      78
+    ],
+    "evidence_quotes": [
+      "Subscriber consent must be meaningful.",
+      "the subscriber’s acceptance of additional uses shall not be a condition of providing authentication services"
+    ]
+  },
+  {
+    "qid": "R2-L004",
+    "kind": "local",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "How does Section 8.1 define usability (quoting ISO/IEC 9241-11)?",
+    "answer_key": "The extent to which a system, product, or service can be used by specified users to achieve specified goals with effectiveness, efficiency, and satisfaction in a specified context of use.",
+    "key_phrases": [
+      "extent to which a system, product, or service can be used by specified users to achieve specified goals",
+      "effectiveness, efficiency, and satisfaction in a specified context of use"
+    ],
+    "evidence_pages": [
+      79
+    ],
+    "evidence_quotes": [
+      "the “extent to which a system, product, or service can be used by specified users to achieve specified goals with effectiveness, efficiency, and satisfaction in a specified context of use.”"
+    ]
+  },
+  {
+    "qid": "R2-L005",
+    "kind": "local",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "What usability guidance is given for naming cryptographic keys?",
+    "answer_key": "Give cryptographic keys appropriately descriptive names that are meaningful to users so they can recognize and recall which cryptographic key to use for which authentication task.",
+    "key_phrases": [
+      "appropriately descriptive names that are meaningful to users",
+      "which cryptographic key to use for which authentication task"
+    ],
+    "evidence_pages": [
+      86
+    ],
+    "evidence_quotes": [
+      "Give cryptographic keys appropriately descriptive names that are meaningful to users so that they can recognize and recall which cryptographic key to use for which authentication task."
+    ]
+  },
+  {
+    "qid": "R2-L006",
+    "kind": "local",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "Should users be required to keep external multi-factor cryptographic authenticators connected after authentication?",
+    "answer_key": "Do not require users to keep external multi-factor cryptographic authenticators connected following authentication.",
+    "key_phrases": [
+      "Do not require users to keep external multi-factor cryptographic authenticators connected following authentication"
+    ],
+    "evidence_pages": [
+      86
+    ],
+    "evidence_quotes": [
+      "Do not require users to keep external multi-factor cryptographic authenticators connected following authentication."
+    ]
+  },
+  {
+    "qid": "R2-L007",
+    "kind": "local",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "What conclusion does Appendix A.5 reach about additional password length and complexity requirements?",
+    "answer_key": "No additional password requirements are imposed: requirements beyond those recommended increase user frustration and workarounds, while blocklists, secure hashed storage, machine-generated random passwords, and rate limiting are more effective mitigations.",
+    "key_phrases": [
+      "no additional password requirements are imposed",
+      "blocklists, secure hashed storage, machine-generated random passwords, rate limiting"
+    ],
+    "evidence_pages": [
+      101
+    ],
+    "evidence_quotes": [
+      "no additional password requirements are imposed",
+      "e.g., blocklists, secure hashed storage, machine-generated random passwords, rate limiting"
+    ]
+  },
+  {
+    "qid": "R2-L008",
+    "kind": "local",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "What does PAD stand for?",
+    "answer_key": "Presentation Attack Detection.",
+    "key_phrases": [
+      "Presentation Attack Detection"
+    ],
+    "evidence_pages": [
+      111
+    ],
+    "evidence_quotes": [
+      "Presentation Attack Detection"
+    ]
+  },
+  {
+    "qid": "R2-L009",
+    "kind": "local",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "What does SAOP stand for?",
+    "answer_key": "Senior Agency Official for Privacy.",
+    "key_phrases": [
+      "Senior Agency Official for Privacy"
+    ],
+    "evidence_pages": [
+      112
+    ],
+    "evidence_quotes": [
+      "Senior Agency Official for Privacy"
+    ]
+  },
+  {
+    "qid": "R2-L010",
+    "kind": "local",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "What is an 'assertion' in the glossary?",
+    "answer_key": "A statement from an IdP to an RP that contains information about an authentication event for a subscriber; assertions can also contain identity attributes for the subscriber in the form of attribute values, derived attribute values, and attribute bundles.",
+    "key_phrases": [
+      "A statement from an IdP to an RP that contains information about an authentication event for a subscriber"
+    ],
+    "evidence_pages": [
+      113
+    ],
+    "evidence_quotes": [
+      "A statement from an IdP to an RP that contains information about an authentication event for a subscriber."
+    ]
+  },
+  {
+    "qid": "R2-L011",
+    "kind": "local",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "What is a 'biometric sample'?",
+    "answer_key": "An analog or digital representation of biometric characteristics prior to biometric feature extraction, such as a record that contains a fingerprint image.",
+    "key_phrases": [
+      "analog or digital representation of biometric characteristics prior to biometric feature extraction"
+    ],
+    "evidence_pages": [
+      116
+    ],
+    "evidence_quotes": [
+      "An analog or digital representation of biometric characteristics prior to biometric feature extraction, such as a record that contains a fingerprint image."
+    ]
+  },
+  {
+    "qid": "R2-L012",
+    "kind": "local",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "What is a 'challenge-response protocol'?",
+    "answer_key": "An authentication protocol in which the verifier sends the claimant a challenge (e.g., a random value or nonce) that the claimant combines with a secret to generate a response sent to the verifier, who can independently verify the response and establish that the claimant possesses and controls the secret.",
+    "key_phrases": [
+      "the verifier sends the claimant a challenge",
+      "combines with a secret",
+      "independently verify the response"
+    ],
+    "evidence_pages": [
+      116
+    ],
+    "evidence_quotes": [
+      "An authentication protocol in which the verifier sends the claimant a challenge",
+      "combines with a secret"
+    ]
+  },
+  {
+    "qid": "R2-L013",
+    "kind": "local",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "What security properties do digital signatures provide, and which do they not?",
+    "answer_key": "Digital signatures provide authenticity protection, integrity protection, and non-repudiation support, but not confidentiality or replay attack protection.",
+    "key_phrases": [
+      "authenticity protection, integrity protection, and non-repudiation support",
+      "not confidentiality or replay attack protection"
+    ],
+    "evidence_pages": [
+      118
+    ],
+    "evidence_quotes": [
+      "Digital signatures provide authenticity protection, integrity protection, and non-repudiation support but not confidentiality or replay attack protection."
+    ]
+  },
+  {
+    "qid": "R2-L014",
+    "kind": "local",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "What is 'enrollment' in the glossary?",
+    "answer_key": "The process through which a CSP/IdP provides a successfully identity-proofed applicant with a subscriber account and binds authenticators to grant persistent access.",
+    "key_phrases": [
+      "provides a successfully identity-proofed applicant with a subscriber account and binds authenticators to grant persistent access"
+    ],
+    "evidence_pages": [
+      118
+    ],
+    "evidence_quotes": [
+      "The process through which a CSP/IdP provides a successfully identity-proofed applicant with a subscriber account and binds authenticators to grant persistent access."
+    ]
+  },
+  {
+    "qid": "R2-L015",
+    "kind": "local",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "What is 'entropy' in the glossary?",
+    "answer_key": "The amount of uncertainty that an attacker faces to determine the value of a secret, usually stated in bits; a value with n bits of entropy has the same degree of uncertainty as a uniformly distributed n-bit random value.",
+    "key_phrases": [
+      "amount of uncertainty that an attacker faces to determine the value of a secret",
+      "usually stated in bits"
+    ],
+    "evidence_pages": [
+      118
+    ],
+    "evidence_quotes": [
+      "The amount of uncertainty that an attacker faces to determine the value of a secret.",
+      "Entropy is usually stated in bits."
+    ]
+  },
+  {
+    "qid": "R2-L016",
+    "kind": "local",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "What two properties must approved hash functions satisfy?",
+    "answer_key": "They must be one-way (computationally infeasible to find any input mapping to a pre-specified output) and collision-resistant (computationally infeasible to find two distinct inputs that map to the same output).",
+    "key_phrases": [
+      "One-way",
+      "Collision-resistant"
+    ],
+    "evidence_pages": [
+      119
+    ],
+    "evidence_quotes": [
+      "One-way",
+      "Collision-resistant"
+    ]
+  },
+  {
+    "qid": "R2-L017",
+    "kind": "local",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "What is 'identity evidence'?",
+    "answer_key": "Information or documentation that supports the real-world existence of the claimed identity; it may be physical (e.g., a driver’s license) or digital (e.g., a mobile driver’s license or digital assertion), and must support both validation and verification.",
+    "key_phrases": [
+      "Information or documentation that supports the real-world existence of the claimed identity",
+      "may be physical",
+      "digital"
+    ],
+    "evidence_pages": [
+      119
+    ],
+    "evidence_quotes": [
+      "Information or documentation that supports the real-world existence of the claimed identity.",
+      "Identity evidence may be physical"
+    ]
+  },
+  {
+    "qid": "R2-L018",
+    "kind": "local",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "What is a 'private key' in the glossary?",
+    "answer_key": "A cryptographic key used with a public-key cryptographic algorithm that is uniquely associated with an entity and is not made public. In an asymmetric-key cryptosystem the private key has a corresponding public key; it may compute the public key, compute a digital signature, decrypt keys encrypted by the public key, or compute a shared secret in key agreement.",
+    "key_phrases": [
+      "uniquely associated with an entity and is not made public",
+      "has a corresponding public key"
+    ],
+    "evidence_pages": [
+      123
+    ],
+    "evidence_quotes": [
+      "A cryptographic key used with a public-key cryptographic algorithm that is uniquely associated with an entity and is not made public.",
+      "the private key has a corresponding public key"
+    ]
+  },
+  {
+    "qid": "R2-L019",
+    "kind": "local",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "What is a 'pseudonymous identifier'?",
+    "answer_key": "A meaningless but unique identifier that does not allow the RP to infer anything regarding the subscriber but does permit the RP to associate multiple interactions with a single subscriber.",
+    "key_phrases": [
+      "meaningless but unique identifier",
+      "does not allow the RP to infer anything regarding the subscriber"
+    ],
+    "evidence_pages": [
+      123
+    ],
+    "evidence_quotes": [
+      "A meaningless but unique identifier that does not allow the RP to infer anything regarding the subscriber but that does permit the RP to associate multiple interactions with a single subscriber."
+    ]
+  },
+  {
+    "qid": "R2-L020",
+    "kind": "local",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "What is a 'protected session'?",
+    "answer_key": "A session in which messages between two participants are encrypted and integrity is protected using a set of shared secrets called session keys. It is authenticated if one participant proves possession of one or more authenticators in addition to the session keys and the other party can verify the identity associated with the authenticators; if both are authenticated it is mutually authenticated.",
+    "key_phrases": [
+      "messages between two participants are encrypted and integrity is protected",
+      "session keys",
+      "mutually authenticated"
+    ],
+    "evidence_pages": [
+      123
+    ],
+    "evidence_quotes": [
+      "A session in which messages between two participants are encrypted and integrity is protected using a set of shared secrets called “session keys.”",
+      "If both participants are authenticated, the protected session is said to be mutually authenticated."
+    ]
+  },
+  {
+    "qid": "R2-S001",
+    "kind": "synthesis",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "What requirements apply to external (non-embedded) cryptographic authenticators, and what encryption requirements apply to their wireless connections?",
+    "answer_key": "External (non-embedded) cryptographic authenticators SHALL meet the requirements for connected authenticators in Section 3.2.11. For wireless connections the authentication process SHALL require physical proximity via a connection with a range of no more than 240 meters. For technologies with an effective range of 1 meter or more (e.g., BLE), an authenticated protected channel SHALL be used and the entire authentication transaction SHALL be encrypted; for ranges under 1 meter (e.g., NFC), any activation secret transmitted from the endpoint SHALL be encrypted using a key established between the devices.",
+    "key_phrases": [
+      "External (non-embedded) cryptographic authenticators SHALL meet the requirements for connected authenticators",
+      "no more than 240 meters",
+      "authenticated protected channel",
+      "entire authentication transaction SHALL be encrypted"
+    ],
+    "evidence_pages": [
+      39,
+      50,
+      51
+    ],
+    "evidence_quotes": [
+      "External (non-embedded) cryptographic authenticators SHALL meet the requirements for connected authenticators in Sec. 3.2.11.",
+      "no more than 240 meters",
+      "authenticated protected channel",
+      "entire authentication transaction SHALL be encrypted"
+    ]
+  },
+  {
+    "qid": "R2-S002",
+    "kind": "synthesis",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "What does the document say about using higher-AAL authenticators for lower-AAL applications and providing alternative authenticator types?",
+    "answer_key": "Authenticators with a higher AAL sometimes offer better usability and should be allowed for use with lower AAL applications. Whenever possible, provide alternative authenticator types and allow users to choose between them.",
+    "key_phrases": [
+      "Authenticators with a higher AAL sometimes offer better usability",
+      "should be allowed for use with lower AAL applications",
+      "provide alternative authenticator types"
+    ],
+    "evidence_pages": [
+      79,
+      87
+    ],
+    "evidence_quotes": [
+      "Authenticators with a higher AAL sometimes offer better usability and should be allowed for use with lower AAL applications.",
+      "provide alternative authenticator types"
+    ]
+  },
+  {
+    "qid": "R2-S003",
+    "kind": "synthesis",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "What do predictability and manageability mean, and what must CSPs or IdPs do when processing attributes for purposes other than identity services?",
+    "answer_key": "Predictability is enabling reliable assumptions by individuals, owners, and operators about personal information and its processing by an information system; manageability is the capability for granular administration of personal information, including alteration, deletion, and selective disclosure. If CSPs or IdPs process attributes for purposes other than identity services, related fraud mitigation, or legal compliance, they SHALL implement measures to maintain predictability and manageability commensurate with the privacy risks; examples include clear notice, subscriber consent, and enabling selective use or disclosure. Consent SHALL NOT be made a condition of the identity service.",
+    "key_phrases": [
+      "Predictability",
+      "manageability",
+      "SHALL implement measures to maintain predictability and manageability",
+      "SHALL NOT make consent for the additional processing a condition of the identity service"
+    ],
+    "evidence_pages": [
+      20,
+      21,
+      77
+    ],
+    "evidence_quotes": [
+      "Predictability",
+      "manageability",
+      "SHALL implement measures to maintain predictability and manageability",
+      "SHALL NOT make consent for the additional processing a condition of the identity service"
+    ]
+  },
+  {
+    "qid": "R2-S004",
+    "kind": "synthesis",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "What does Appendix A.5 say about requirements beyond its recommendations, and which mitigations does it call more effective?",
+    "answer_key": "Length and complexity requirements beyond those recommended significantly increase user frustration and the difficulty of using passwords, causing users to work around restrictions counterproductively. Other mitigations are more effective at preventing modern brute-force attacks: blocklists, secure hashed storage, machine-generated random passwords, and rate limiting. Therefore no additional password requirements are imposed.",
+    "key_phrases": [
+      "significantly increase user frustration",
+      "blocklists, secure hashed storage, machine-generated random passwords, rate limiting",
+      "no additional password requirements are imposed",
+      "users respond in very predictable ways to the requirements imposed by composition rules"
+    ],
+    "evidence_pages": [
+      99,
+      101
+    ],
+    "evidence_quotes": [
+      "significantly increase user frustration and the difficulty of using passwords",
+      "e.g., blocklists, secure hashed storage, machine-generated random passwords, rate limiting",
+      "no additional password requirements are imposed",
+      "users respond in very predictable ways to the requirements imposed by composition rules"
+    ]
+  },
+  {
+    "qid": "R2-S005",
+    "kind": "synthesis",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "What usability difficulties can physical input and limited computer interfaces pose for cryptographic authenticators?",
+    "answer_key": "Requiring a physical input (e.g., pressing a button) to operate a single-factor cryptographic authenticator could pose usability difficulties; for example, some USB ports are located on the back of computers, making them difficult to reach. For connected authenticators, limited availability of a direct computer interface (e.g., USB port) could pose usability difficulties; laptop computers often have a limited number of USB ports, which may force users to unplug other peripherals.",
+    "key_phrases": [
+      "Requiring a physical input",
+      "some USB ports are located on the back of computers",
+      "limited availability of a direct computer interface",
+      "Users need to be informed about whether the authenticator is required to stay connected or not"
+    ],
+    "evidence_pages": [
+      86,
+      87
+    ],
+    "evidence_quotes": [
+      "Requiring a physical input",
+      "some USB ports are located on the back of computers",
+      "limited availability of a direct computer interface"
+    ]
+  },
+  {
+    "qid": "R2-S006",
+    "kind": "synthesis",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "What is a biometric sample, and what limits apply to using biometric samples to update templates?",
+    "answer_key": "A biometric sample is an analog or digital representation of biometric characteristics prior to biometric feature extraction, such as a record containing a fingerprint image. Biometric samples collected in the authentication process MAY be used locally within the authenticator or verifier to update templates to compensate for changes in subscriber characteristics, or — with explicit subscriber consent — for other research purposes. The samples and derived data SHALL be erased immediately after adaptation or research data has been derived, and a limit on the allowable time for adaptation SHALL be established and enforced.",
+    "key_phrases": [
+      "analog or digital representation of biometric characteristics prior to biometric feature extraction",
+      "update the templates",
+      "with explicit subscriber consent",
+      "SHALL be erased immediately after"
+    ],
+    "evidence_pages": [
+      45,
+      116
+    ],
+    "evidence_quotes": [
+      "analog or digital representation of biometric characteristics prior to biometric feature extraction",
+      "update the templates",
+      "with explicit subscriber consent",
+      "SHALL be erased immediately after"
+    ]
+  },
+  {
+    "qid": "R2-S007",
+    "kind": "synthesis",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "What properties must approved hash functions satisfy, and how does the document apply them to password storage?",
+    "answer_key": "Approved hash functions must be one-way (computationally infeasible to find any input mapping to a pre-specified output) and collision-resistant (computationally infeasible to find two distinct inputs that map to the same output). Passwords SHALL be salted and hashed using a suitable password hashing scheme; the salt SHALL be at least 32 bits; verifiers SHOULD perform an additional keyed hashing or encryption iteration using a secret key known only to the verifier and stored separately.",
+    "key_phrases": [
+      "One-way",
+      "Collision-resistant",
+      "salted and hashed using a suitable password hashing scheme",
+      "additional iteration of a keyed hashing or encryption operation"
+    ],
+    "evidence_pages": [
+      27,
+      119
+    ],
+    "evidence_quotes": [
+      "One-way",
+      "Collision-resistant",
+      "salted and hashed using a suitable password hashing scheme",
+      "additional iteration of a keyed hashing or encryption operation"
+    ]
+  },
+  {
+    "qid": "R2-S008",
+    "kind": "synthesis",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "What does 'protected session' mean, and when is it authenticated or mutually authenticated?",
+    "answer_key": "A protected session is a session in which messages between two participants are encrypted and integrity is protected using a set of shared secrets called session keys. It is authenticated if one participant proves possession of one or more authenticators in addition to the session keys and the other party can verify the identity associated with the authenticators during the session; if both participants are authenticated it is mutually authenticated. The glossary redirects “authenticated session” to protected session.",
+    "key_phrases": [
+      "messages between two participants are encrypted and integrity is protected",
+      "one participant proves possession of one or more authenticators",
+      "mutually authenticated",
+      "authenticated session See protected session"
+    ],
+    "evidence_pages": [
+      114,
+      123
+    ],
+    "evidence_quotes": [
+      "messages between two participants are encrypted and integrity is protected",
+      "one participant proves possession of one or more authenticators",
+      "mutually authenticated",
+      "authenticated session See protected session"
+    ]
+  },
+  {
+    "qid": "R2-S009",
+    "kind": "synthesis",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "How does the glossary distinguish authentication assurance level from identity assurance level?",
+    "answer_key": "An authentication assurance level (AAL) is a category that describes the strength of the authentication process. An identity assurance level (IAL) is a category that conveys the degree of confidence that the subject’s claimed identity is their real identity.",
+    "key_phrases": [
+      "category that describes the strength of the authentication process",
+      "degree of confidence that the subject’s claimed identity is their real identity"
+    ],
+    "evidence_pages": [
+      114,
+      119
+    ],
+    "evidence_quotes": [
+      "category that describes the strength of the authentication process",
+      "degree of confidence that the subject’s claimed identity is their real identity"
+    ]
+  },
+  {
+    "qid": "R2-S010",
+    "kind": "synthesis",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "How do the CSP, identity provider, verifier, and relying party roles relate?",
+    "answer_key": "A credential service provider (CSP) is a trusted entity whose functions include identity proofing applicants and registering authenticators to subscriber accounts. An identity provider (IdP) is the party in a federation transaction that creates an assertion for the subscriber and transmits it to the RP. A verifier confirms the claimant’s identity by verifying possession and control of authenticators using an authentication protocol. A relying party (RP) relies on a verifier’s assertion of a subscriber’s identity, typically to process a transaction or grant access.",
+    "key_phrases": [
+      "trusted entity whose functions include identity proofing applicants",
+      "creates an assertion for the subscriber",
+      "confirms the claimant’s identity",
+      "relies on a verifier’s assertion of a subscriber’s identity"
+    ],
+    "evidence_pages": [
+      117,
+      119,
+      124,
+      127
+    ],
+    "evidence_quotes": [
+      "trusted entity whose functions include identity proofing applicants",
+      "creates an assertion for the subscriber",
+      "confirms the claimant’s identity",
+      "relies on a verifier’s assertion of a subscriber’s identity"
+    ]
+  }
+]

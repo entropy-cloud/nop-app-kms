@@ -14,7 +14,12 @@
 import { createHash } from 'node:crypto';
 import { resolveUpstreamApiKey } from './config.ts';
 
-const EMBED_TEXT_PREFIX_CHARS = 2000;
+// The chunker's default body budget is 6000 characters (config.index.max-chunk-chars).
+// Truncating the embedding input at 2000 left the last two thirds of long chunks out of
+// the vector representation (only FTS saw them). Keep the full default-sized chunk in the
+// embedding input; indexers that raise max-chunk-chars still cap the body at this budget.
+// Changing this string changes the embed-input cache key: bump EMBED_TEXT_RECIPE_VERSION.
+const EMBED_TEXT_PREFIX_CHARS = 6000;
 const MAX_RETRIES = 2;
 const RETRY_BACKOFF_MS = 500;
 

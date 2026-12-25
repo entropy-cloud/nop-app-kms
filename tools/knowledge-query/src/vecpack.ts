@@ -16,7 +16,7 @@
 //
 // Identity and validity (what makes reuse safe rather than merely optimistic):
 //   model + dim  — vectors from two models are not comparable even at equal dimension
-//   embed_key    — sha256 of the EMBED INPUT (title + breadcrumb + summary + text[:2000]),
+//   embed_key    — sha256 of the EMBED INPUT (title + breadcrumb + summary + text[:6000]),
 //                  NOT chunks.text_hash: two chapters with identical bodies but different
 //                  titles are different embeddings, so the key must cover what was embedded
 //   business key — (doc, chapter_file, kind, ord) locates the chunk row; the embed_key of
@@ -33,8 +33,8 @@ const INT8_MAX = 127;
 // The embed input recipe that produced the packed vectors (src/embed.ts embedTextFor). If
 // that function changes, bump this — otherwise a pack looks compatible while its vectors
 // describe a different string.
-export const EMBED_TEXT_RECIPE = 'title+breadcrumb+summary+text[:2000]';
-export const EMBED_TEXT_RECIPE_VERSION = 1;
+export const EMBED_TEXT_RECIPE = 'title+breadcrumb+summary+text[:6000]';
+export const EMBED_TEXT_RECIPE_VERSION = 2;
 
 export type PackQuant = 'int8' | 'float32';
 

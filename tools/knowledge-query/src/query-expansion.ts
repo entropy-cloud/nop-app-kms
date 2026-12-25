@@ -20,6 +20,16 @@ import type { QueryUnderstanding } from './glossary.ts';
 
 const CJK_QUERY_RE = /[\u4e00-\u9fff]/;
 
+// Function words contribute little BM25 signal but still fan out a trigram term branch and
+// count in rerank keyword coverage. The whole-query phrase branch below keeps exact recall;
+// these words are skipped only from the OR-ed per-term branches. Modality words (shall,
+// should, may, must, not) stay: NIST/规范 questions use them as meaning, not filler.
+const ENGLISH_STOPWORDS = new Set(
+  'a an the and or of to in on at by for with from as is are was were be been being it its this that these those which who whom whose what when where why how does do did there their but if then than so such also into about after before between during over under again further once here all any both each few more most other some only own same too very just now up out off'.split(
+    ' ',
+  ),
+);
+
 // ---- trigram query construction (open question #3 query-side rules) ----
 // (lives here so the expansion module owns the whole query-side text pipeline without a
 // circular import; search.ts re-exports it for its existing import surface)
@@ -31,8 +41,21 @@ export function buildFtsQuery(q: any): { match: string | null; terms: string[] }
   if (raw.length >= 3) branches.add(`"${raw.replace(/"/g, '""')}"`);
   // standalone terms under 3 chars cannot match a trigram index; the whole-query phrase
   // branch above is what preserves short code precision ("response code 05")
-  const terms = raw.split(/\s+/).filter((t) => t.length >= 3);
+  const terms = raw
+    .split(/\s+/)
+    .filter((t) => t.length >= 3 && !ENGLISH_STOPWORDS.has(t.toLowerCase()));
   for (const t of terms) branches.add(`"${t.replace(/"/g, '""')}"`);
+  // A CJK query usually has no whitespace, so the branch above is one exact phrase that
+  // only matches the full wording. FTS5's trigram tokenizer can match any 3-character
+  // window; add a bounded set of windows so a reworded Chinese question still recalls.
+  // (bisheng's group_keywordsOR pattern; the same idea, without the LLM keyword extractor.)
+  let cjkWindows = 0;
+  for (const run of raw.match(/[\u4e00-\u9fff]+/g) || []) {
+    for (let i = 0; i + 3 <= run.length && cjkWindows < 12; i++) {
+      branches.add(`"${run.slice(i, i + 3).replace(/"/g, '""')}"`);
+      cjkWindows += 1;
+    }
+  }
   const match = [...branches].join(' OR ');
   return { match: match || null, terms };
 }

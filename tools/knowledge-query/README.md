@@ -186,7 +186,7 @@ node server.ts serve
 
 **Reuse rules — enforced, never guessed.** A block applies only when the pack and the local
 index agree on model + dimension **and** the chunk's embed-input key (sha256 of
-title + breadcrumb + summary + text[:2000]) is identical. An edited chapter, a changed chunker
+title + breadcrumb + summary + text[:6000]) is identical. An edited chapter, a changed chunker
 or a different model ⇒ the block is skipped, the chunk stays `pending`, and `/stats` shows the
 coverage gap instead of the vector channel answering with the wrong neighbour.
 

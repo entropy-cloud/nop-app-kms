@@ -1,0 +1,563 @@
+[
+  {
+    "qid": "R6-L001",
+    "kind": "local",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "What do SHALL and SHALL NOT indicate in SP 800-63B-4?",
+    "answer_key": "Requirements to be followed strictly in order to conform to the publication, from which no deviation is permitted.",
+    "key_phrases": [
+      "requirements to be followed strictly in order to conform to the publication",
+      "no deviation is permitted"
+    ],
+    "evidence_pages": [
+      13
+    ],
+    "evidence_quotes": [
+      "The terms “ SHALL ” and “ SHALL NOT ” indicate requirements to be followed strictly in order to conform to the publication and from which no deviation is permitted."
+    ]
+  },
+  {
+    "qid": "R6-L002",
+    "kind": "local",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "Which numbered sections of SP 800-63B-4 are informative?",
+    "answer_key": "Sections 1, 6, 7, and 8 are informative (Sections 2–5 are normative).",
+    "key_phrases": [
+      "Section 1 introduces the document. This section is informative.",
+      "Section 6 provides security considerations. This section is informative.",
+      "Section 7 provides privacy considerations. This section is informative.",
+      "Section 8 provides customer experience considerations. This section is informative."
+    ],
+    "evidence_pages": [
+      14
+    ],
+    "evidence_quotes": [
+      "Section 1 introduces the document. This section is informative.",
+      "Section 6 provides security considerations. This section is informative.",
+      "Section 7 provides privacy considerations. This section is informative."
+    ]
+  },
+  {
+    "qid": "R6-L003",
+    "kind": "local",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "What SHOULD be stored with each password to allow migration to new algorithms and work factors?",
+    "answer_key": "A reference to the password hashing scheme used, including the cost factor.",
+    "key_phrases": [
+      "reference to the password hashing scheme used, including the cost factor",
+      "allow migration to new algorithms and work factors"
+    ],
+    "evidence_pages": [
+      27
+    ],
+    "evidence_quotes": [
+      "A reference to the password hashing scheme used, including the cost factor, SHOULD be stored for each password to allow migration to new algorithms and work factors."
+    ]
+  },
+  {
+    "qid": "R6-L004",
+    "kind": "local",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "What are examples of secure delivery channels for a look-up secret authenticator list?",
+    "answer_key": "An in-person session, an online session, or postal mail to a contact address; online delivery requires a session authenticated at AAL2 or higher and an authenticated protected channel.",
+    "key_phrases": [
+      "in an in-person session, via an online session, through the postal mail to a contact address",
+      "authenticated by the subscriber at AAL2 or higher"
+    ],
+    "evidence_pages": [
+      28
+    ],
+    "evidence_quotes": [
+      "in an in-person session, via an online session, through the postal mail to a contact address",
+      "the session SHALL be authenticated by the subscriber at AAL2 or higher"
+    ]
+  },
+  {
+    "qid": "R6-L005",
+    "kind": "local",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "What must assertions from a subscriber-controlled wallet include concerning activation?",
+    "answer_key": "They SHALL include sufficient information to determine the nature of the activation method used to activate the wallet.",
+    "key_phrases": [
+      "sufficient information to determine the nature of the activation method used to activate the wallet"
+    ],
+    "evidence_pages": [
+      40
+    ],
+    "evidence_quotes": [
+      "Assertions SHALL also include sufficient information to determine the nature of the activation method used to activate the wallet."
+    ]
+  },
+  {
+    "qid": "R6-L006",
+    "kind": "local",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "When a biometric comparison is performed centrally, what must happen to the sensor or endpoint before capturing the biometric sample?",
+    "answer_key": "The sensor or endpoint SHALL be authenticated before capturing the biometric sample from the claimant.",
+    "key_phrases": [
+      "sensor or endpoint SHALL be authenticated before capturing the biometric sample"
+    ],
+    "evidence_pages": [
+      44
+    ],
+    "evidence_quotes": [
+      "The sensor or endpoint SHALL be authenticated before capturing the biometric sample from the claimant."
+    ]
+  },
+  {
+    "qid": "R6-L007",
+    "kind": "local",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "What is 'Social Engineering' as described in Table 3?",
+    "answer_key": "An attacker establishes a level of trust with a subscriber to convince them to reveal their authenticator secret or authenticator output.",
+    "key_phrases": [
+      "establishes a level of trust with a subscriber to convince them to reveal their authenticator secret or authenticator output"
+    ],
+    "evidence_pages": [
+      71
+    ],
+    "evidence_quotes": [
+      "The attacker establishes a level of trust with a subscriber to convince them to reveal their authenticator secret or authenticator output."
+    ]
+  },
+  {
+    "qid": "R6-L008",
+    "kind": "local",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "What usability considerations do multi-factor authenticators inherit from their activation factor?",
+    "answer_key": "They inherit their activation factor’s usability considerations.",
+    "key_phrases": [
+      "Multi-factor authenticators",
+      "inherit their activation factor’s usability considerations"
+    ],
+    "evidence_pages": [
+      87
+    ],
+    "evidence_quotes": [
+      "Multi-factor authenticators (e.g., multi-factor OTPs) also inherit their activation factor’s usability considerations."
+    ]
+  },
+  {
+    "qid": "R6-L009",
+    "kind": "local",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "What does Appendix A say about the size of a password dictionary or blocklist?",
+    "answer_key": "Since a minimum length requirement also governs the user’s choice of passwords, the dictionary only needs to include entries that meet that requirement.",
+    "key_phrases": [
+      "dictionary only needs to include entries that meet that requirement"
+    ],
+    "evidence_pages": [
+      99
+    ],
+    "evidence_quotes": [
+      "Since a minimum length requirement will also govern the user’s choice of passwords, this dictionary only needs to include entries that meet that requirement."
+    ]
+  },
+  {
+    "qid": "R6-L010",
+    "kind": "local",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "What cryptography requirement applies to all syncable authentication keys?",
+    "answer_key": "All keys SHALL be generated using approved cryptography.",
+    "key_phrases": [
+      "All keys SHALL be generated using approved cryptography"
+    ],
+    "evidence_pages": [
+      102
+    ],
+    "evidence_quotes": [
+      "All keys SHALL be generated using approved cryptography."
+    ]
+  },
+  {
+    "qid": "R6-L011",
+    "kind": "local",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "Up to what AAL may syncable authenticators be offered as a new option?",
+    "answer_key": "Up to AAL2.",
+    "key_phrases": [
+      "may be offered as a new option for applications that seek to implement up to AAL2"
+    ],
+    "evidence_pages": [
+      106
+    ],
+    "evidence_quotes": [
+      "Syncable authenticators may be offered as a new option for applications that seek to implement up to AAL2."
+    ]
+  },
+  {
+    "qid": "R6-L012",
+    "kind": "local",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "What does CAC stand for?",
+    "answer_key": "Common Access Card.",
+    "key_phrases": [
+      "CAC Common Access Card"
+    ],
+    "evidence_pages": [
+      110
+    ],
+    "evidence_quotes": [
+      "CAC Common Access Card"
+    ]
+  },
+  {
+    "qid": "R6-L013",
+    "kind": "local",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "What is 'authorize' in the glossary?",
+    "answer_key": "A decision to grant access, typically automated by evaluating a subject’s attributes.",
+    "key_phrases": [
+      "A decision to grant access, typically automated by evaluating a subject’s attributes"
+    ],
+    "evidence_pages": [
+      116
+    ],
+    "evidence_quotes": [
+      "A decision to grant access, typically automated by evaluating a subject’s attributes."
+    ]
+  },
+  {
+    "qid": "R6-L014",
+    "kind": "local",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "What is 'digital identity' in the glossary?",
+    "answer_key": "An attribute or set of attributes that uniquely describes a subject within a given context.",
+    "key_phrases": [
+      "An attribute or set of attributes that uniquely describes a subject within a given context"
+    ],
+    "evidence_pages": [
+      118
+    ],
+    "evidence_quotes": [
+      "An attribute or set of attributes that uniquely describes a subject within a given context."
+    ]
+  },
+  {
+    "qid": "R6-L015",
+    "kind": "local",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "What is 'federation' in the glossary?",
+    "answer_key": "A process that allows for the conveyance of identity and authentication information across a set of networked systems.",
+    "key_phrases": [
+      "conveyance of identity and authentication information across a set of networked systems"
+    ],
+    "evidence_pages": [
+      119
+    ],
+    "evidence_quotes": [
+      "A process that allows for the conveyance of identity and authentication information across a set of networked systems."
+    ]
+  },
+  {
+    "qid": "R6-L016",
+    "kind": "local",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "What is a 'message authentication code (MAC)' in the glossary?",
+    "answer_key": "A cryptographic checksum on data that uses a symmetric key to detect both accidental and intentional modifications of the data; MACs provide authenticity and integrity protection but not non-repudiation protection.",
+    "key_phrases": [
+      "cryptographic checksum on data that uses a symmetric key",
+      "MACs provide authenticity and integrity protection but not non-repudiation protection"
+    ],
+    "evidence_pages": [
+      120
+    ],
+    "evidence_quotes": [
+      "A cryptographic checksum on data that uses a symmetric key to detect both accidental and intentional modifications of the data.",
+      "MACs provide authenticity and integrity protection but not non-repudiation protection."
+    ]
+  },
+  {
+    "qid": "R6-L017",
+    "kind": "local",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "What is an 'online attack' in the glossary?",
+    "answer_key": "An attack against an authentication protocol in which the attacker either assumes the role of a claimant with a genuine verifier or actively alters the authentication channel.",
+    "key_phrases": [
+      "attacker either assumes the role of a claimant with a genuine verifier or actively alters the authentication channel"
+    ],
+    "evidence_pages": [
+      121
+    ],
+    "evidence_quotes": [
+      "An attack against an authentication protocol in which the attacker either assumes the role of a claimant with a genuine verifier or actively alters the authentication channel."
+    ]
+  },
+  {
+    "qid": "R6-L018",
+    "kind": "local",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "What is a 'public key' in the glossary?",
+    "answer_key": "A cryptographic key used with a public-key cryptographic algorithm that is uniquely associated with an entity and may be made public; in an asymmetric-key cryptosystem it has a corresponding private key.",
+    "key_phrases": [
+      "uniquely associated with an entity and that may be made public",
+      "the public key has a corresponding private key"
+    ],
+    "evidence_pages": [
+      123
+    ],
+    "evidence_quotes": [
+      "A cryptographic key used with a public-key cryptographic algorithm that is uniquely associated with an entity and that may be made public.",
+      "the public key has a corresponding private key"
+    ]
+  },
+  {
+    "qid": "R6-L019",
+    "kind": "local",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "What is a 'subject' in the glossary?",
+    "answer_key": "A person, organization, device, hardware, network, software, or service; in these guidelines a subject is a natural person.",
+    "key_phrases": [
+      "A person, organization, device, hardware, network, software, or service",
+      "a subject is a natural person"
+    ],
+    "evidence_pages": [
+      126
+    ],
+    "evidence_quotes": [
+      "A person, organization, device, hardware, network, software, or service.",
+      "In these guidelines, a subject is a natural person."
+    ]
+  },
+  {
+    "qid": "R6-L020",
+    "kind": "local",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "What change does the change log record about VoIP phone numbers for out-of-band authentication?",
+    "answer_key": "It removes the prohibition on the use of VoIP phone numbers for out-of-band authentication.",
+    "key_phrases": [
+      "Removes the prohibition on the use of VoIP phone numbers for out-of-band authentication"
+    ],
+    "evidence_pages": [
+      128
+    ],
+    "evidence_quotes": [
+      "Removes the prohibition on the use of VoIP phone numbers for out-of-band authentication"
+    ]
+  },
+  {
+    "qid": "R6-S001",
+    "kind": "synthesis",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "What companion volumes accompany SP 800-63B, and how is SP 800-63B itself organized into normative and informative sections?",
+    "answer_key": "The companion volumes are SP 800-63, SP 800-63A, and SP 800-63C. Within SP 800-63B, Sections 2–5 are normative (and Appendix B is normative), while Sections 1, 6, 7, and 8 and the other appendices are informative.",
+    "key_phrases": [
+      "[SP800-63], [SP800-63A], and [SP800-63C]",
+      "Section 2 describes requirements for AALs. This section is normative.",
+      "Section 8 provides customer experience considerations. This section is informative.",
+      "Appendix B discusses syncable authenticators. This appendix is normative."
+    ],
+    "evidence_pages": [
+      11,
+      14
+    ],
+    "evidence_quotes": [
+      "[SP800-63], [SP800-63A], and [SP800-63C]",
+      "Section 2 describes requirements for AALs. This section is normative.",
+      "Section 8 provides customer experience considerations. This section is informative.",
+      "Appendix B discusses syncable authenticators. This appendix is normative."
+    ]
+  },
+  {
+    "qid": "R6-S002",
+    "kind": "synthesis",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "How are subscriber-controlled wallets treated for phishing resistance, and what must their assertions include?",
+    "answer_key": "Signed audience-restricted assertions generated by subscriber-controlled wallets are considered phishing-resistant because they prevent an assertion presented to an impostor RP from being used by the legitimate one. Assertions lacking a valid signature from the wallet or an audience restriction SHALL NOT be considered phishing-resistant. Assertions SHALL also include sufficient information to determine the nature of the activation method used to activate the wallet; authentication using subscriber-controlled wallets SHALL be used with a federation process.",
+    "key_phrases": [
+      "Signed audience-restricted assertions",
+      "Assertions that lack a valid signature from the wallet or an audience restriction SHALL NOT be considered phishing-resistant",
+      "sufficient information to determine the nature of the activation method",
+      "Phishing resistance requires single- or multi-factor cryptographic authentication"
+    ],
+    "evidence_pages": [
+      40,
+      46
+    ],
+    "evidence_quotes": [
+      "Signed audience-restricted assertions that are generated by subscriber-controlled wallets are considered phishing-resistant",
+      "Assertions that lack a valid signature from the wallet or an audience restriction SHALL NOT be considered phishing-resistant",
+      "sufficient information to determine the nature of the activation method"
+    ]
+  },
+  {
+    "qid": "R6-S003",
+    "kind": "synthesis",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "What accuracy and attempt limits apply to biometric comparison, and what additional requirement applies when comparison is central?",
+    "answer_key": "FMR of one in 10000 or better for all demographic groups and FNMR SHOULD be less than 5%; no more than 5 consecutive failed authentication attempts (10 with PAD), then a delay of at least 30 seconds, overall no more than 50 (100 with PAD). If comparison is performed centrally, the sensor or endpoint SHALL be authenticated before capturing the biometric sample, and centrally stored templates MAY be restricted to particular sensors or sensor classes.",
+    "key_phrases": [
+      "one in 10000 or better",
+      "five consecutive failed authentication attempts",
+      "sensor or endpoint SHALL be authenticated before capturing the biometric sample"
+    ],
+    "evidence_pages": [
+      43,
+      44
+    ],
+    "evidence_quotes": [
+      "one in 10000 or better",
+      "five consecutive failed authentication attempts",
+      "The sensor or endpoint SHALL be authenticated before capturing the biometric sample"
+    ]
+  },
+  {
+    "qid": "R6-S004",
+    "kind": "synthesis",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "What are the key-generation, storage-risk, and AAL rules for syncable authenticators?",
+    "answer_key": "All syncable authentication keys SHALL be generated using approved cryptography; keys cloned or exported to a sync fabric SHALL be stored encrypted at the minimum security strength (112 bits) and federal enterprise keys SHALL be stored in sync fabrics with FISMA moderate protections or equivalent. Syncable authenticators may be offered as an option for applications up to AAL2, and the risk of sharing applies to all authenticator types (any authenticator can be shared by a determined user).",
+    "key_phrases": [
+      "All keys SHALL be generated using approved cryptography",
+      "FISMA",
+      "moderate protections or equivalent",
+      "up to AAL2"
+    ],
+    "evidence_pages": [
+      102,
+      103,
+      106
+    ],
+    "evidence_quotes": [
+      "All keys SHALL be generated using approved cryptography",
+      "FISMA",
+      "moderate protections or equivalent",
+      "up to AAL2"
+    ]
+  },
+  {
+    "qid": "R6-S005",
+    "kind": "synthesis",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "What is the difference between a digital identity and an identifier, and what is digital authentication?",
+    "answer_key": "A digital identity is an attribute or set of attributes that uniquely describes a subject within a given context. An identifier is a data object associated with a single unique entity (individual, device, or session) within a given context and never assigned to another entity within that context. Digital authentication is the process of establishing confidence in user identities that are digitally presented to a system (formerly called electronic authentication).",
+    "key_phrases": [
+      "An attribute or set of attributes that uniquely describes a subject",
+      "data object that is associated with a single, unique entity",
+      "establishing confidence in user identities that are digitally presented to a system"
+    ],
+    "evidence_pages": [
+      118,
+      119
+    ],
+    "evidence_quotes": [
+      "An attribute or set of attributes that uniquely describes a subject within a given context.",
+      "A data object that is associated with a single, unique entity",
+      "The process of establishing confidence in user identities that are digitally presented to a system."
+    ]
+  },
+  {
+    "qid": "R6-S006",
+    "kind": "synthesis",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "How do online, online guessing, and offline attacks differ, and what does that imply for password complexity?",
+    "answer_key": "An online attack is against an authentication protocol in which the attacker assumes the role of a claimant with a genuine verifier or actively alters the authentication channel; an online guessing attack performs repeated logon trials guessing authenticator output. Offline attacks occur when the attacker obtains hashed passwords and can analyze them in a system of their own choosing. Since offline attacks are not rate-limited, passwords must be orders of magnitude more complex than needed for online attacks; salts and expensive hashing raise the attacker cost, and extremely long passwords are reasonable to limit for hashing-time reasons.",
+    "key_phrases": [
+      "online guessing attack",
+      "repeated logon trials by guessing possible values",
+      "analyze in a system of their own choosing",
+      "orders of magnitude more complex"
+    ],
+    "evidence_pages": [
+      99,
+      121
+    ],
+    "evidence_quotes": [
+      "An attack in which an attacker performs repeated logon trials by guessing possible values of the authenticator output.",
+      "analyze in a system of their own choosing",
+      "orders of magnitude more complex"
+    ]
+  },
+  {
+    "qid": "R6-S007",
+    "kind": "synthesis",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "What do the detailed requirements say about out-of-band secondary-channel encryption and activation secrets, and what related changes are recorded?",
+    "answer_key": "Out-of-band communication over the secondary channel SHALL use approved encryption unless sent via the PSTN. The change log records that the prohibition on VoIP phone numbers for out-of-band authentication was removed, that the comparison of secrets from the primary and secondary channels was disallowed, and that Section 3.2.10 (not in this excerpt) establishes separate requirements for locally verified activation secrets.",
+    "key_phrases": [
+      "secondary channel SHALL use approved encryption unless sent via the public switched telephone network",
+      "Removes the prohibition on the use of VoIP phone numbers",
+      "Establishes separate requirements for locally verified memorized secrets known as activation secrets"
+    ],
+    "evidence_pages": [
+      31,
+      128,
+      129
+    ],
+    "evidence_quotes": [
+      "Communication over the secondary channel SHALL use approved encryption unless sent via the public switched telephone network",
+      "Removes the prohibition on the use of VoIP phone numbers for out-of-band authentication",
+      "Establishes separate requirements for locally verified memorized secrets known as activation secrets"
+    ]
+  },
+  {
+    "qid": "R6-S008",
+    "kind": "synthesis",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "What is account recovery, what is identity proofing, and what recovery options exist for accounts that cannot complete identity proofing?",
+    "answer_key": "Account recovery is the ability to regain ownership of a subscriber account and its associated information and privileges. Identity proofing is the process used to collect, validate, and verify information about a subject to establish assurance in the claimed identity. Subscribers who have not been identity-proofed cannot use repeated identity proofing for recovery; recovery SHALL require the successful use of a saved recovery code, an issued recovery code, or a recovery contact.",
+    "key_phrases": [
+      "The ability to regain ownership of a subscriber account",
+      "collect, validate, and verify information about a subject",
+      "successful use of a saved recovery code, issued recovery code, or recovery contact"
+    ],
+    "evidence_pages": [
+      113,
+      119,
+      60
+    ],
+    "evidence_quotes": [
+      "The ability to regain ownership of a subscriber account and its associated information and privileges.",
+      "The processes used to collect, validate, and verify information about a subject",
+      "successful use of a saved recovery code, issued recovery code, or recovery contact"
+    ]
+  },
+  {
+    "qid": "R6-S009",
+    "kind": "synthesis",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "What is a password, a passphrase, and a memorized secret, and what are the minimum password lengths?",
+    "answer_key": "A password is a secret value intended to be chosen and either memorized or recorded by the subscriber; a passphrase is a password consisting of a sequence of words or other text, generally longer for added security; a memorized secret is another name for a password. Passwords used as a single-factor authentication mechanism SHALL be at least 15 characters; passwords used only as part of MFA SHALL be at least 8 characters.",
+    "key_phrases": [
+      "a secret value intended to be chosen and either memorized or recorded by the subscriber",
+      "password that consists of a sequence of words or other text",
+      "memorized secret See password",
+      "minimum of 15 characters in length"
+    ],
+    "evidence_pages": [
+      24,
+      25,
+      120,
+      121
+    ],
+    "evidence_quotes": [
+      "A password",
+      "password that consists of a sequence of words or other text that a claimant uses to authenticate their identity",
+      "memorized secret See password",
+      "minimum of 15 characters in length"
+    ]
+  },
+  {
+    "qid": "R6-S010",
+    "kind": "synthesis",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "What are the requirements for using biometrics as an authentication factor and for establishing authentication intent?",
+    "answer_key": "Biometrics SHALL only be used as part of multi-factor authentication with a physical authenticator; the biometric characteristic SHALL be presented and compared for each authentication operation, and an alternative non-biometric authentication option SHALL always be provided. Presentation of biometric characteristics does not always establish authentication intent; where it does not, the system SHALL provide an explicit mechanism (e.g., tapping a button) to establish intent.",
+    "key_phrases": [
+      "Biometrics SHALL only be used as part of multi-factor authentication with a physical authenticator",
+      "alternative non-biometric authentication option SHALL always be provided",
+      "does not always establish authentication intent",
+      "explicit mechanism"
+    ],
+    "evidence_pages": [
+      43,
+      48
+    ],
+    "evidence_quotes": [
+      "Biometrics SHALL only be used as part of multi-factor authentication with a physical authenticator",
+      "alternative non-biometric authentication option SHALL always be provided",
+      "does not always establish authentication intent",
+      "explicit mechanism"
+    ]
+  }
+]

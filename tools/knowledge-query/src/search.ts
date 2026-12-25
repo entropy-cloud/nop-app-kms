@@ -146,9 +146,21 @@ async function crossEncoderRerank(
     const json = await res.json();
     const results = Array.isArray(json.results) ? json.results : null;
     if (!results) throw new EmbedError('rerank response shape mismatch');
-    const scores: Map<number, number> = new Map(
-      results.map((r: any) => [Number(r.index), Number(r.relevance_score)]),
-    );
+    // A rerank response is a score list, not a partial sample: an endpoint that returns
+    // only a handful of rows must not silently demote every other candidate to 0 and
+    // let the surviving subset win by default. Fall back to the deterministic composite
+    // when fewer than half of the requested documents carry a finite score.
+    const scores = new Map<number, number>();
+    for (const r of results) {
+      const index = Number(r.index);
+      const score = Number(r.relevance_score);
+      if (Number.isInteger(index) && index >= 0 && index < items.length && Number.isFinite(score)) {
+        scores.set(index, score);
+      }
+    }
+    if (scores.size < Math.ceil(items.length / 2)) {
+      throw new EmbedError(`rerank response covered ${scores.size}/${items.length} candidates`);
+    }
     const vals = items.map((_: any, i: number) => scores.get(i) ?? 0);
     const lo = Math.min(...vals);
     const hi = Math.max(...vals);
@@ -197,7 +209,12 @@ function cosine(a: any, b: any): number {
 
 export function mmrSelect(
   candidates: any[],
-  { lambda, vectors, k }: { lambda: number; vectors: any; k: number },
+  {
+    lambda,
+    vectors,
+    k,
+    relevance = (c: any) => c.score,
+  }: { lambda: number; vectors: any; k: number; relevance?: (c: any) => number },
 ): any[] {
   const selected = [];
   const pools = candidates.map((c: any) => ({ ...c, tokens: tokenSet(c.text || '') }));
@@ -215,7 +232,10 @@ export function mmrSelect(
         else sim = jaccard(c.tokens, s.tokens);
         if (sim > maxSim) maxSim = sim;
       }
-      const val = lambda * c.score - (1 - lambda) * maxSim;
+      // MMR's relevance term is the score the caller actually ranks by. The search
+      // pipeline passes the reranked (cross-encoder / listwise / composite) score here,
+      // so de-duplication can no longer discard the reranker's preferred hit.
+      const val = lambda * relevance(c) - (1 - lambda) * maxSim;
       if (val > bestVal) {
         bestVal = val;
         bestIdx = i;
@@ -547,7 +567,12 @@ export async function search(
   // order (MMR decides WHO survives, not the presentation order)
   vectors = vectors || store.loadVectors();
   const mmrPool = ranked.slice(0, Math.max(limit * 3, limit));
-  const selected = mmrSelect(mmrPool, { lambda, vectors, k: limit });
+  const selected = mmrSelect(mmrPool, {
+    lambda,
+    vectors,
+    k: limit,
+    relevance: (it: any) => it.rerank ?? it.score,
+  });
   timings.rerankMs = Date.now() - tRerank0;
 
   // final post-processing: reading-order restore when all hits share one document

@@ -1,0 +1,554 @@
+[
+  {
+    "qid": "R7-L001",
+    "kind": "local",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "What do MAY and NEED NOT indicate in SP 800-63B-4?",
+    "answer_key": "A course of action permissible within the limits of the publication.",
+    "key_phrases": [
+      "MAY ” and “ NEED NOT ” indicate a course of action permissible within the limits of the publication"
+    ],
+    "evidence_pages": [
+      14
+    ],
+    "evidence_quotes": [
+      "The terms “ MAY ” and “ NEED NOT ” indicate a course of action permissible within the limits of the publication."
+    ]
+  },
+  {
+    "qid": "R7-L002",
+    "kind": "local",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "According to Table 1, may AAL1 use any AAL2 or AAL3 authenticator type?",
+    "answer_key": "Yes. Table 1 lists “Any AAL2 or AAL3 authenticator type” among the permitted authenticator types for AAL1.",
+    "key_phrases": [
+      "Any AAL2 or AAL3 authenticator type"
+    ],
+    "evidence_pages": [
+      22
+    ],
+    "evidence_quotes": [
+      "Any AAL2 or AAL3 authenticator type"
+    ]
+  },
+  {
+    "qid": "R7-L003",
+    "kind": "local",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "If a password is numeric, what is it sometimes called?",
+    "answer_key": "A personal identification number (PIN).",
+    "key_phrases": [
+      "if numeric, a personal identification number [PIN]"
+    ],
+    "evidence_pages": [
+      24
+    ],
+    "evidence_quotes": [
+      "if numeric, a personal identification number [PIN]"
+    ]
+  },
+  {
+    "qid": "R7-L004",
+    "kind": "local",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "What does the document say about whether an out-of-band device should be uniquely addressable?",
+    "answer_key": "The out-of-band device SHOULD be uniquely addressable by the verifier.",
+    "key_phrases": [
+      "The out-of-band device SHOULD be uniquely addressable by the verifier"
+    ],
+    "evidence_pages": [
+      31
+    ],
+    "evidence_quotes": [
+      "The out-of-band device SHOULD be uniquely addressable by the verifier."
+    ]
+  },
+  {
+    "qid": "R7-L005",
+    "kind": "local",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "If more than one authenticator is involved with excessive authentication attempts, what must happen?",
+    "answer_key": "Both authenticators SHALL be disabled.",
+    "key_phrases": [
+      "both authenticators SHALL be disabled"
+    ],
+    "evidence_pages": [
+      41
+    ],
+    "evidence_quotes": [
+      "both authenticators SHALL be disabled"
+    ]
+  },
+  {
+    "qid": "R7-L006",
+    "kind": "local",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "Where should biometric comparison be performed when local comparison is feasible?",
+    "answer_key": "It SHOULD be performed locally, because the potential for attacks on a larger scale is greater at central verifiers.",
+    "key_phrases": [
+      "comparison SHOULD be performed locally",
+      "potential for attacks on a larger scale is greater at central verifiers"
+    ],
+    "evidence_pages": [
+      44
+    ],
+    "evidence_quotes": [
+      "comparison SHOULD be performed locally",
+      "the potential for attacks on a larger scale is greater at central verifiers"
+    ]
+  },
+  {
+    "qid": "R7-L007",
+    "kind": "local",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "What did earlier editions of SP 800-63B call phishing attacks?",
+    "answer_key": "Verifier impersonation.",
+    "key_phrases": [
+      "verifier impersonation"
+    ],
+    "evidence_pages": [
+      46
+    ],
+    "evidence_quotes": [
+      "verifier impersonation"
+    ]
+  },
+  {
+    "qid": "R7-L008",
+    "kind": "local",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "What term did prior versions of SP 800-63 use for protocols resistant to phishing attacks?",
+    "answer_key": "Strongly MitM-resistant.",
+    "key_phrases": [
+      "also referred to as “strongly MitM-resistant.”"
+    ],
+    "evidence_pages": [
+      46
+    ],
+    "evidence_quotes": [
+      "also referred to as “strongly MitM-resistant.”"
+    ]
+  },
+  {
+    "qid": "R7-L009",
+    "kind": "local",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "To be considered non-exportable, what must an authenticator be?",
+    "answer_key": "It SHALL either be a separate piece of hardware or an embedded processor or execution environment (e.g., secure element, TEE, TPM).",
+    "key_phrases": [
+      "separate piece of hardware or an embedded processor or execution environment"
+    ],
+    "evidence_pages": [
+      53
+    ],
+    "evidence_quotes": [
+      "an authenticator SHALL either be a separate piece of hardware or an embedded processor or execution environment (e.g., secure element, TEE, TPM)"
+    ]
+  },
+  {
+    "qid": "R7-L010",
+    "kind": "local",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "How does the glossary describe a session secret?",
+    "answer_key": "A secret that the subscriber’s software (e.g., browser, application, OS) presents to the RP to prove association of the session with the authentication event.",
+    "key_phrases": [
+      "a session secret that the subscriber’s software",
+      "can present to the RP to prove association of the session with the authentication event"
+    ],
+    "evidence_pages": [
+      125
+    ],
+    "evidence_quotes": [
+      "a session secret that the subscriber’s software (e.g., browser, application, OS) can present to the RP to prove association of the session with the authentication event"
+    ]
+  },
+  {
+    "qid": "R7-L011",
+    "kind": "local",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "What may an RP do before a session timeout expires?",
+    "answer_key": "It MAY alert the subscriber that the session is about to be terminated and allow the subscriber to make the session active or reauthenticate before the session expires.",
+    "key_phrases": [
+      "MAY alert the subscriber that the session is about to be terminated"
+    ],
+    "evidence_pages": [
+      67
+    ],
+    "evidence_quotes": [
+      "the RP MAY alert the subscriber that the session is about to be terminated and allow the subscriber to make the session active or reauthenticate"
+    ]
+  },
+  {
+    "qid": "R7-L012",
+    "kind": "local",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "What is another name for session monitoring?",
+    "answer_key": "Continuous authentication.",
+    "key_phrases": [
+      "Session monitoring (sometimes called continuous authentication)"
+    ],
+    "evidence_pages": [
+      68
+    ],
+    "evidence_quotes": [
+      "Session monitoring (sometimes called continuous authentication)"
+    ]
+  },
+  {
+    "qid": "R7-L013",
+    "kind": "local",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "What is an 'online guessing attack' in the glossary?",
+    "answer_key": "An attack in which an attacker performs repeated logon trials by guessing possible values of the authenticator output.",
+    "key_phrases": [
+      "performs repeated logon trials by guessing possible values of the authenticator output"
+    ],
+    "evidence_pages": [
+      121
+    ],
+    "evidence_quotes": [
+      "An attack in which an attacker performs repeated logon trials by guessing possible values of the authenticator output."
+    ]
+  },
+  {
+    "qid": "R7-L014",
+    "kind": "local",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "Why can local verifier attacks be less of a concern than large-scale attacks on a central online verifier?",
+    "answer_key": "Because local verifier attacks depend on the physical security of the authenticator and the integrity of its associated endpoint.",
+    "key_phrases": [
+      "depend on the physical security of the authenticator and the integrity of its associated endpoint"
+    ],
+    "evidence_pages": [
+      100
+    ],
+    "evidence_quotes": [
+      "depend on the physical security of the authenticator and the integrity of its associated endpoint"
+    ]
+  },
+  {
+    "qid": "R7-L015",
+    "kind": "local",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "What is an 'identifier' in the glossary?",
+    "answer_key": "A data object that is associated with a single, unique entity (e.g., individual, device, or session) within a given context and is never assigned to any other entity within that context.",
+    "key_phrases": [
+      "associated with a single, unique entity",
+      "never assigned to any other entity within that context"
+    ],
+    "evidence_pages": [
+      119
+    ],
+    "evidence_quotes": [
+      "A data object that is associated with a single, unique entity (e.g., individual, device, or session) within a given context and is never assigned to any other entity within that context."
+    ]
+  },
+  {
+    "qid": "R7-L016",
+    "kind": "local",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "What is an 'injection attack' in the glossary?",
+    "answer_key": "An attack in which an attacker supplies untrusted biometric information or media into a program or process.",
+    "key_phrases": [
+      "supplies untrusted biometric information or media into a program or process"
+    ],
+    "evidence_pages": [
+      120
+    ],
+    "evidence_quotes": [
+      "An attack in which an attacker supplies untrusted biometric information or media into a program or process."
+    ]
+  },
+  {
+    "qid": "R7-L017",
+    "kind": "local",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "What is a 'replay attack' in the glossary?",
+    "answer_key": "An attack in which the attacker is able to replay previously captured messages between a legitimate claimant and a verifier to masquerade as that claimant to the verifier or vice versa.",
+    "key_phrases": [
+      "able to replay previously captured messages between a legitimate claimant and a verifier"
+    ],
+    "evidence_pages": [
+      124
+    ],
+    "evidence_quotes": [
+      "An attack in which the attacker is able to replay previously captured messages between a legitimate claimant and a verifier to masquerade as that claimant to the verifier or vice versa."
+    ]
+  },
+  {
+    "qid": "R7-L018",
+    "kind": "local",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "What change did this revision make to the minimum length of single-factor passwords?",
+    "answer_key": "It increased the minimum length of passwords used as a single authentication factor.",
+    "key_phrases": [
+      "Increases the minimum length of passwords used as a single authentication factor"
+    ],
+    "evidence_pages": [
+      128
+    ],
+    "evidence_quotes": [
+      "Section 3.1.1.2: Increases the minimum length of passwords used as a single authentication factor"
+    ]
+  },
+  {
+    "qid": "R7-L019",
+    "kind": "local",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "What change did this revision make at AAL3 regarding non-exportable cryptographic authenticators?",
+    "answer_key": "It requires a non-exportable cryptographic authenticator rather than a hardware-based authenticator at AAL3.",
+    "key_phrases": [
+      "Requires a non-exportable cryptographic authenticator rather than a hardware-based authenticator at AAL3"
+    ],
+    "evidence_pages": [
+      128
+    ],
+    "evidence_quotes": [
+      "Section 2.3.2: Requires a non-exportable cryptographic authenticator rather than a hardware-based authenticator at AAL3"
+    ]
+  },
+  {
+    "qid": "R7-L020",
+    "kind": "local",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "Why was verifier compromise resistance removed as a distinctly named requirement?",
+    "answer_key": "Because it is generally a characteristic of the chosen authenticator type.",
+    "key_phrases": [
+      "Removes verifier compromise resistance as a distinctly named requirement",
+      "generally a characteristic of the chosen authenticator type"
+    ],
+    "evidence_pages": [
+      129
+    ],
+    "evidence_quotes": [
+      "Removes verifier compromise resistance as a distinctly named requirement because it is generally a characteristic of the chosen authenticator type"
+    ]
+  },
+  {
+    "qid": "R7-S001",
+    "kind": "synthesis",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "How do online attack, online guessing attack, offline attack, and replay attack differ?",
+    "answer_key": "An online attack is against an authentication protocol and the attacker assumes the role of a claimant with a genuine verifier or alters the channel; an online guessing attack performs repeated logon trials by guessing authenticator output; an offline attack analyzes data (e.g., hashed passwords) in the attacker’s own system; a replay attack replays previously captured messages to masquerade as a claimant or verifier.",
+    "key_phrases": [
+      "assumes the role of a claimant with a genuine verifier",
+      "repeated logon trials by guessing possible values",
+      "analyze in a system of their own choosing",
+      "replay previously captured messages"
+    ],
+    "evidence_pages": [
+      121,
+      124
+    ],
+    "evidence_quotes": [
+      "assumes the role of a claimant with a genuine verifier",
+      "repeated logon trials by guessing possible values",
+      "analyze in a system of their own choosing",
+      "replay previously captured messages"
+    ]
+  },
+  {
+    "qid": "R7-S002",
+    "kind": "synthesis",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "How do the glossary definitions distinguish authentication, reauthentication, and an authentication protocol?",
+    "answer_key": "Authentication is the process by which a claimant proves possession and control of one or more authenticators bound to a subscriber account. Reauthentication is the process of confirming the subscriber’s continued presence and intent to be authenticated during an extended usage session. An authentication protocol is a defined sequence of messages between a claimant and a verifier that demonstrates the claimant has possession and control of valid authenticators and optionally that the claimant is communicating with the intended verifier.",
+    "key_phrases": [
+      "proves possession and control of one or more authenticators",
+      "confirming the subscriber’s continued presence and intent",
+      "defined sequence of messages between a claimant and a verifier"
+    ],
+    "evidence_pages": [
+      114,
+      115,
+      124
+    ],
+    "evidence_quotes": [
+      "proves possession and control of one or more authenticators",
+      "confirming the subscriber’s continued presence and intent",
+      "defined sequence of messages between a claimant and a verifier"
+    ]
+  },
+  {
+    "qid": "R7-S003",
+    "kind": "synthesis",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "How do session, protected session, and session secret relate?",
+    "answer_key": "A session is a persistent interaction between a subscriber and an endpoint, starting with an authentication event and ending with a session termination event; it is bound by a session secret that the subscriber’s software can present to the RP. A protected session is a session in which messages are encrypted and integrity-protected using session keys, and it is authenticated if one participant proves possession of authenticators; if both do, it is mutually authenticated.",
+    "key_phrases": [
+      "persistent interaction between a subscriber and an endpoint",
+      "session secret",
+      "messages between two participants are encrypted and integrity is protected",
+      "mutually authenticated"
+    ],
+    "evidence_pages": [
+      123,
+      125
+    ],
+    "evidence_quotes": [
+      "A persistent interaction between a subscriber and an endpoint",
+      "a session secret that the subscriber’s software",
+      "messages between two participants are encrypted and integrity is protected",
+      "mutually authenticated"
+    ]
+  },
+  {
+    "qid": "R7-S004",
+    "kind": "synthesis",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "What is the difference between an applicant, identity proofing, and identity assurance level (IAL)?",
+    "answer_key": "An applicant is a subject undergoing the processes of identity proofing and enrollment. Identity proofing is the process used to collect, validate, and verify information about a subject to establish assurance in the claimed identity. An IAL is a category that conveys the degree of confidence that the subject’s claimed identity is their real identity.",
+    "key_phrases": [
+      "subject undergoing the processes of identity proofing and enrollment",
+      "collect, validate, and verify information about a subject",
+      "degree of confidence that the subject’s claimed identity is their real identity"
+    ],
+    "evidence_pages": [
+      113,
+      119
+    ],
+    "evidence_quotes": [
+      "A subject undergoing the processes of identity proofing and enrollment.",
+      "The processes used to collect, validate, and verify information about a subject",
+      "degree of confidence that the subject’s claimed identity is their real identity"
+    ]
+  },
+  {
+    "qid": "R7-S005",
+    "kind": "synthesis",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "How do validation, verification, and identity proofing relate in the glossary?",
+    "answer_key": "Validation confirms that the evidence and attributes supplied by an applicant are authentic, accurate, and associated with a real-life identity; verification confirms that the applicant undergoing identity proofing holds the claimed real-life identity represented by the validated attributes and evidence; identity proofing is the process used to collect, validate, and verify information about a subject to establish assurance in the claimed identity.",
+    "key_phrases": [
+      "checking and confirming that the evidence and attributes supplied by an applicant",
+      "holds the claimed real-life identity represented by the validated",
+      "collect, validate, and verify information about a subject"
+    ],
+    "evidence_pages": [
+      119,
+      127
+    ],
+    "evidence_quotes": [
+      "checking and confirming that the evidence and attributes supplied by an applicant",
+      "holds the claimed real-life identity represented by the validated",
+      "collect, validate, and verify information about a subject"
+    ]
+  },
+  {
+    "qid": "R7-S006",
+    "kind": "synthesis",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "What is federation, and how do the companion volumes and federation assurance level (FAL) relate to it?",
+    "answer_key": "Federation is a process that allows the conveyance of identity and authentication information across a set of networked systems. The companion volumes SP 800-63, SP 800-63A, and SP 800-63C provide technical guidelines for digital identity services; FAL is a category that describes the process used in a federation transaction to communicate authentication events and subscriber attributes to an RP.",
+    "key_phrases": [
+      "conveyance of identity and authentication information across a set of networked systems",
+      "[SP800-63], [SP800-63A], and [SP800-63C]",
+      "communicate authentication events and subscriber attributes to an RP"
+    ],
+    "evidence_pages": [
+      11,
+      119
+    ],
+    "evidence_quotes": [
+      "conveyance of identity and authentication information across a set of networked systems",
+      "[SP800-63], [SP800-63A], and [SP800-63C]",
+      "communicate authentication events and subscriber attributes to an RP"
+    ]
+  },
+  {
+    "qid": "R7-S007",
+    "kind": "synthesis",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "Distinguish a credential, an identifier, and a digital identity.",
+    "answer_key": "A credential is an object or data structure that authoritatively binds an identity — via an identifier — and optionally additional attributes to at least one authenticator possessed and controlled by a subscriber; it is issued, stored, and maintained by the CSP. An identifier is a data object associated with a single unique entity within a context. A digital identity is an attribute or set of attributes that uniquely describes a subject within a given context.",
+    "key_phrases": [
+      "authoritatively binds an identity",
+      "associated with a single, unique entity",
+      "uniquely describes a subject within a given context"
+    ],
+    "evidence_pages": [
+      117,
+      118,
+      119
+    ],
+    "evidence_quotes": [
+      "authoritatively binds an identity",
+      "associated with a single, unique entity",
+      "uniquely describes a subject within a given context"
+    ]
+  },
+  {
+    "qid": "R7-S008",
+    "kind": "synthesis",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "How do expiration, invalidation, and temporary suspension of authenticators differ?",
+    "answer_key": "Expired authenticators SHALL NOT be usable; replacement SHALL conform to the binding process for an additional authenticator. Invalidation is the removal of the binding between an authenticator and a subscriber account; CSPs SHALL promptly invalidate in several cases (account ended, subscriber request, compromise, ineligibility). CSPs MAY support temporary suspension of authenticators suspected of compromise; it SHOULD be reversed after the subscriber authenticates with a valid authenticator and requests reactivation.",
+    "key_phrases": [
+      "SHALL NOT be usable for authentication",
+      "removal of the binding between the authenticator and a subscriber account",
+      "temporary suspension of authenticators",
+      "requests reactivation",
+      "replacement of expired authenticators SHALL conform to the binding process",
+      "new or updated authenticator before an existing authenticator’s expiration"
+    ],
+    "evidence_pages": [
+      57,
+      62
+    ],
+    "evidence_quotes": [
+      "SHALL NOT be usable for authentication",
+      "removal of the binding between the authenticator and a subscriber account",
+      "temporary suspension of authenticators",
+      "requests reactivation"
+    ]
+  },
+  {
+    "qid": "R7-S009",
+    "kind": "synthesis",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "What validity and single-use rules apply to out-of-band secrets, time-based OTPs, and issued recovery codes?",
+    "answer_key": "Out-of-band authentication SHALL be considered invalid unless completed within 10 minutes and a given secret SHALL be accepted only once during its validity period. A time-based OTP has a defined lifetime determined by expected clock drift, network delay, and claimant entry time, and its nonce SHALL change at least once every two minutes. Issued recovery codes are valid for 21 days via postal delivery inside the contiguous US, 30 days outside, 10 minutes by text or voice, and 24 hours by email.",
+    "key_phrases": [
+      "completed within 10 minutes",
+      "SHALL accept a given authentication secret as valid only once",
+      "expected clock drift",
+      "21 days when sent to a postal address"
+    ],
+    "evidence_pages": [
+      33,
+      35,
+      59
+    ],
+    "evidence_quotes": [
+      "completed within 10 minutes",
+      "SHALL accept a given authentication secret as valid only once",
+      "expected clock drift",
+      "21 days when sent to a postal address"
+    ]
+  },
+  {
+    "qid": "R7-S010",
+    "kind": "synthesis",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "How do the glossary terms memorized secret, password, passphrase, and activation secret differ?",
+    "answer_key": "A memorized secret is another name for a password. A password is a secret value intended to be chosen and either memorized or recorded by the subscriber; a passphrase is a password consisting of a sequence of words or other text, generally longer for added security. An activation secret is a password used locally as an activation factor for a multi-factor authenticator (e.g., an unlock PIN).",
+    "key_phrases": [
+      "memorized secret See password",
+      "secret value intended to be chosen",
+      "sequence of words or other text",
+      "password that is used locally as an activation factor"
+    ],
+    "evidence_pages": [
+      24,
+      113,
+      120,
+      121
+    ],
+    "evidence_quotes": [
+      "memorized secret See password",
+      "secret value intended to be chosen",
+      "sequence of words or other text",
+      "password that is used locally as an activation factor"
+    ]
+  }
+]

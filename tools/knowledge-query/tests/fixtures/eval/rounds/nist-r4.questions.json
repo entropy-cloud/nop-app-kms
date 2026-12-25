@@ -1,0 +1,561 @@
+[
+  {
+    "qid": "R4-L001",
+    "kind": "local",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "Which companion volumes does SP 800-63B pair with?",
+    "answer_key": "SP 800-63, SP 800-63A, and SP 800-63C.",
+    "key_phrases": [
+      "[SP800-63], [SP800-63A], and [SP800-63C]"
+    ],
+    "evidence_pages": [
+      11
+    ],
+    "evidence_quotes": [
+      "This publication and its companion volumes — [SP800-63], [SP800-63A], and [SP800-63C] — provide technical guidelines"
+    ]
+  },
+  {
+    "qid": "R4-L002",
+    "kind": "local",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "What assurance does successful authentication provide when return visits apply to a service?",
+    "answer_key": "Reasonable risk-based assurance that the subject accessing the service today is the same as the one who previously accessed the service.",
+    "key_phrases": [
+      "reasonable risk-based assurance that the subject accessing the service today is the same as the one who previously accessed the service"
+    ],
+    "evidence_pages": [
+      12
+    ],
+    "evidence_quotes": [
+      "successful authentication provides reasonable risk-based assurance that the subject accessing the service today is the same as the one who previously accessed the service"
+    ]
+  },
+  {
+    "qid": "R4-L003",
+    "kind": "local",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "Does this guideline address authentication of a person for physical access?",
+    "answer_key": "No. It does not address the authentication of a person for physical access (e.g., to a building).",
+    "key_phrases": [
+      "It does not address the authentication of a person for physical access"
+    ],
+    "evidence_pages": [
+      12
+    ],
+    "evidence_quotes": [
+      "It does not address the authentication of a person for physical access (e.g., to a building)."
+    ]
+  },
+  {
+    "qid": "R4-L004",
+    "kind": "local",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "What may the verifier assert to the relying party after successful authentication?",
+    "answer_key": "The identifier for the subscriber; optionally, additional attributes.",
+    "key_phrases": [
+      "asserts the identifier for the subscriber to the relying party (RP)",
+      "may assert additional attributes to the RP"
+    ],
+    "evidence_pages": [
+      12
+    ],
+    "evidence_quotes": [
+      "the verifier asserts the identifier for the subscriber to the relying party (RP)",
+      "Optionally, the verifier may assert additional attributes to the RP."
+    ]
+  },
+  {
+    "qid": "R4-L005",
+    "kind": "local",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "What do SHOULD and SHOULD NOT indicate in SP 800-63B-4?",
+    "answer_key": "They indicate that among several possibilities one is recommended as particularly suitable without mentioning or excluding others, that a course of action is preferred but not necessarily required, or (in the negative form) that a certain possibility or course of action is discouraged but not prohibited.",
+    "key_phrases": [
+      "one is recommended as particularly suitable",
+      "preferred but not necessarily required",
+      "discouraged but not prohibited"
+    ],
+    "evidence_pages": [
+      13
+    ],
+    "evidence_quotes": [
+      "one is recommended as particularly suitable without mentioning or excluding others",
+      "a certain course of action is preferred but not necessarily required",
+      "a certain possibility or course of action is discouraged but not prohibited"
+    ]
+  },
+  {
+    "qid": "R4-L006",
+    "kind": "local",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "At AAL1, need authenticators be validated under FIPS 140?",
+    "answer_key": "No. Authenticators used at AAL1 SHALL use approved cryptography, but the implementation need not be validated under FIPS 140.",
+    "key_phrases": [
+      "must use approved algorithms, but the implementation need not be validated under [FIPS140]"
+    ],
+    "evidence_pages": [
+      16
+    ],
+    "evidence_quotes": [
+      "they must use approved algorithms, but the implementation need not be validated under [FIPS140]"
+    ]
+  },
+  {
+    "qid": "R4-L007",
+    "kind": "local",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "How may passwords be chosen at AAL1?",
+    "answer_key": "Passwords SHALL either be chosen by the subscriber or assigned randomly by the CSP.",
+    "key_phrases": [
+      "Passwords SHALL either be chosen by the subscriber or assigned randomly by the CSP"
+    ],
+    "evidence_pages": [
+      25
+    ],
+    "evidence_quotes": [
+      "Passwords SHALL either be chosen by the subscriber or assigned randomly by the CSP."
+    ]
+  },
+  {
+    "qid": "R4-L008",
+    "kind": "local",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "If a look-up secret list is delivered via an online session, what authentication level must that session have?",
+    "answer_key": "The session SHALL be authenticated by the subscriber at AAL2 or higher.",
+    "key_phrases": [
+      "the session SHALL be authenticated by the subscriber at AAL2 or higher"
+    ],
+    "evidence_pages": [
+      28
+    ],
+    "evidence_quotes": [
+      "the session SHALL be authenticated by the subscriber at AAL2 or higher"
+    ]
+  },
+  {
+    "qid": "R4-L009",
+    "kind": "local",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "What encryption is required for communication over the out-of-band secondary channel, and what is the exception?",
+    "answer_key": "Communication over the secondary channel SHALL use approved encryption unless sent via the public switched telephone network (PSTN).",
+    "key_phrases": [
+      "Communication over the secondary channel SHALL use approved encryption unless sent via the public switched telephone network (PSTN)"
+    ],
+    "evidence_pages": [
+      31
+    ],
+    "evidence_quotes": [
+      "Communication over the secondary channel SHALL use approved encryption unless sent via the public switched telephone network (PSTN)."
+    ]
+  },
+  {
+    "qid": "R4-L010",
+    "kind": "local",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "How often must a multi-factor out-of-band authenticator require the activation factor?",
+    "answer_key": "Each use of the authenticator SHALL require the presentation of the activation factor.",
+    "key_phrases": [
+      "Each use of the authenticator SHALL require the presentation of the activation factor"
+    ],
+    "evidence_pages": [
+      34
+    ],
+    "evidence_quotes": [
+      "Each use of the authenticator SHALL require the presentation of the activation factor."
+    ]
+  },
+  {
+    "qid": "R4-L011",
+    "kind": "local",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "Why may wired authenticator connections be assumed trustworthy?",
+    "answer_key": "Because their attack surface is minimal; claimants SHOULD be advised to use trusted hardware (e.g., cables, adapters).",
+    "key_phrases": [
+      "MAY be assumed to be trustworthy because their attack surface is minimal",
+      "use trusted hardware"
+    ],
+    "evidence_pages": [
+      50
+    ],
+    "evidence_quotes": [
+      "MAY be assumed to be trustworthy because their attack surface is minimal",
+      "use trusted hardware"
+    ]
+  },
+  {
+    "qid": "R4-L012",
+    "kind": "local",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "Must CSPs permit binding multiple authenticators to a subscriber account?",
+    "answer_key": "Yes. CSPs SHALL permit the binding of multiple authenticators to a subscriber account.",
+    "key_phrases": [
+      "CSPs SHALL permit the binding of multiple authenticators to a subscriber account"
+    ],
+    "evidence_pages": [
+      55
+    ],
+    "evidence_quotes": [
+      "CSPs SHALL permit the binding of multiple authenticators to a subscriber account."
+    ]
+  },
+  {
+    "qid": "R4-L013",
+    "kind": "local",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "What throttling requirement applies to verification of saved recovery codes?",
+    "answer_key": "Verification of saved recovery codes SHALL be subject to the throttling requirements in Sec. 3.2.2.",
+    "key_phrases": [
+      "verification of saved recovery codes SHALL be subject to the throttling requirements"
+    ],
+    "evidence_pages": [
+      59
+    ],
+    "evidence_quotes": [
+      "The verification of saved recovery codes SHALL be subject to the throttling requirements in Sec. 3.2.2."
+    ]
+  },
+  {
+    "qid": "R4-L014",
+    "kind": "local",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "What three things is customer experience at the nexus of?",
+    "answer_key": "Usability, accessibility, and optionality.",
+    "key_phrases": [
+      "usability, accessibility, and optionality"
+    ],
+    "evidence_pages": [
+      79
+    ],
+    "evidence_quotes": [
+      "Customer experience sits at the nexus of usability, accessibility, and optionality."
+    ]
+  },
+  {
+    "qid": "R4-L015",
+    "kind": "local",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "What is a 'blocklist' in the glossary?",
+    "answer_key": "A documented list of specific elements that are blocked, per policy decision; this concept has historically been known as a “blacklist.”",
+    "key_phrases": [
+      "A documented list of specific elements that are blocked",
+      "blacklist"
+    ],
+    "evidence_pages": [
+      116
+    ],
+    "evidence_quotes": [
+      "A documented list of specific elements that are blocked, per policy decision.",
+      "historically been known as a “blacklist.”"
+    ]
+  },
+  {
+    "qid": "R4-L016",
+    "kind": "local",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "What is 'authenticity' in the glossary?",
+    "answer_key": "The property that data originated from its purported source.",
+    "key_phrases": [
+      "The property that data originated from its purported source"
+    ],
+    "evidence_pages": [
+      116
+    ],
+    "evidence_quotes": [
+      "The property that data originated from its purported source."
+    ]
+  },
+  {
+    "qid": "R4-L017",
+    "kind": "local",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "What is 'cross-site request forgery (CSRF)'?",
+    "answer_key": "An attack in which a subscriber who is currently authenticated to an RP and connected through a secure session browses an attacker’s website, causing the subscriber to unknowingly invoke unwanted actions at the RP.",
+    "key_phrases": [
+      "currently authenticated to an RP and connected through a secure session browses an attacker’s website",
+      "unknowingly invoke unwanted actions at the RP"
+    ],
+    "evidence_pages": [
+      117
+    ],
+    "evidence_quotes": [
+      "a subscriber who is currently authenticated to an RP and connected through a secure session browses an attacker’s website, causing the subscriber to unknowingly invoke unwanted actions at the RP"
+    ]
+  },
+  {
+    "qid": "R4-L018",
+    "kind": "local",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "What is an 'offline attack' in the glossary?",
+    "answer_key": "An attack in which the attacker obtains some data (e.g., by eavesdropping on an authentication transaction or penetrating a system and stealing security files) that the attacker can analyze in a system of their own choosing.",
+    "key_phrases": [
+      "the attacker obtains some data",
+      "analyze in a system of their own choosing"
+    ],
+    "evidence_pages": [
+      121
+    ],
+    "evidence_quotes": [
+      "An attack in which the attacker obtains some data",
+      "the attacker is able to analyze in a system of their own choosing"
+    ]
+  },
+  {
+    "qid": "R4-L019",
+    "kind": "local",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "What is 'Transport Layer Security (TLS)' in the glossary?",
+    "answer_key": "An authentication and security protocol widely implemented in browsers and web servers; TLS provides confidentiality, certificate-based authentication of the receiving (server) endpoint, and certificate-based authentication of the originating (client) endpoint.",
+    "key_phrases": [
+      "authentication and security protocol",
+      "confidentiality",
+      "certificate-based authentication of the receiving (server) endpoint"
+    ],
+    "evidence_pages": [
+      127
+    ],
+    "evidence_quotes": [
+      "An authentication and security protocol that is widely implemented in browsers and web servers.",
+      "TLS provides confidentiality, certificate-based authentication of the receiving (server) endpoint"
+    ]
+  },
+  {
+    "qid": "R4-L020",
+    "kind": "local",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "What change to FIPS 140 validation does the change log record for AAL3 authenticators?",
+    "answer_key": "It reduces the required FIPS 140 validation level for authenticators at AAL3.",
+    "key_phrases": [
+      "Reduces required FIPS 140 validation level for authenticators at AAL3"
+    ],
+    "evidence_pages": [
+      128
+    ],
+    "evidence_quotes": [
+      "Section 2.3.2: Reduces required FIPS 140 validation level for authenticators at AAL3"
+    ]
+  },
+  {
+    "qid": "R4-S001",
+    "kind": "synthesis",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "Compare the three authentication factor types and give an example of an authenticator for each.",
+    "answer_key": "The three types are something you know, something you have, and something you are. A password is “something you know”; look-up secrets, out-of-band devices, OTP authenticators and cryptographic authenticators are “something you have” (a password is something you know); biometrics are “something you are” but cannot be used as an authenticator by themselves and SHALL only be used with a multi-factor authentication with a physical authenticator.",
+    "key_phrases": [
+      "something you know, something you have, and something you are",
+      "something you know",
+      "something you have",
+      "something you are",
+      "A password is “something you know.”"
+    ],
+    "evidence_pages": [
+      24,
+      114,
+      115
+    ],
+    "evidence_quotes": [
+      "The three types of authentication factors are something you know, something you have, and something you are.",
+      "A password is “something you know.”",
+      "something you are"
+    ]
+  },
+  {
+    "qid": "R4-S002",
+    "kind": "synthesis",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "How do authentication, authorization, and identity proofing differ?",
+    "answer_key": "Authentication is the process by which a claimant proves possession and control of one or more authenticators bound to a subscriber account. Authorization is a decision to grant access, typically automated by evaluating a subject’s attributes. Identity proofing is the process used to collect, validate, and verify information about a subject to establish assurance in the subject’s claimed identity.",
+    "key_phrases": [
+      "authentication",
+      "A decision to grant access",
+      "identity proofing"
+    ],
+    "evidence_pages": [
+      114,
+      116,
+      119
+    ],
+    "evidence_quotes": [
+      "The process by which a claimant proves possession and control of one or more authenticators bound to a subscriber account",
+      "A decision to grant access, typically automated by evaluating a subject’s attributes.",
+      "The processes used to collect, validate, and verify information about a subject"
+    ]
+  },
+  {
+    "qid": "R4-S003",
+    "kind": "synthesis",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "What is the difference between an authenticator and a credential?",
+    "answer_key": "An authenticator is something that the subscriber possesses and controls (e.g., a cryptographic module or password) and that is used to authenticate a claimant’s identity. A credential is an object or data structure that authoritatively binds an identity — via an identifier — and (optionally) additional attributes to at least one authenticator that is possessed and controlled by a subscriber; it is issued, stored, and maintained by the CSP.",
+    "key_phrases": [
+      "Something that the subscriber possesses and controls",
+      "binds an identity",
+      "at least one authenticator that is possessed and controlled by a subscriber"
+    ],
+    "evidence_pages": [
+      115,
+      117
+    ],
+    "evidence_quotes": [
+      "Something that the subscriber possesses and controls",
+      "authoritatively binds an identity",
+      "at least one authenticator that is possessed and controlled by a subscriber"
+    ]
+  },
+  {
+    "qid": "R4-S004",
+    "kind": "synthesis",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "How do single-factor, multi-factor authentication, and a multi-factor authenticator differ?",
+    "answer_key": "Single-factor is a characteristic of an authentication system or authenticator that requires only one authentication factor for successful authentication. Multi-factor authentication (MFA) is an authentication system that requires more than one distinct type of factor; it can be performed using a multi-factor authenticator or by combining single-factor authenticators that provide different factor types. A multi-factor authenticator is an authenticator that provides more than one distinct authentication factor (e.g., a cryptographic authentication device with an integrated biometric sensor required to activate it).",
+    "key_phrases": [
+      "requires only one authentication factor",
+      "requires more than one distinct type of authentication factor",
+      "provides more than one distinct authentication factor"
+    ],
+    "evidence_pages": [
+      120,
+      125
+    ],
+    "evidence_quotes": [
+      "requires only one authentication factor",
+      "requires more than one distinct type of authentication factor",
+      "provides more than one distinct authentication factor"
+    ]
+  },
+  {
+    "qid": "R4-S005",
+    "kind": "synthesis",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "How does a message authentication code (MAC) differ from a digital signature in the protection it provides?",
+    "answer_key": "A MAC is a cryptographic checksum on data using a symmetric key that detects accidental and intentional modifications; MACs provide authenticity and integrity protection but not non-repudiation protection. A digital signature is an asymmetric-key operation (private key signs, public key verifies) that provides authenticity protection, integrity protection, and non-repudiation support but not confidentiality or replay attack protection.",
+    "key_phrases": [
+      "MACs provide authenticity and integrity protection but not non-repudiation protection",
+      "authenticity protection, integrity protection, and non-repudiation support",
+      "not confidentiality or replay attack protection"
+    ],
+    "evidence_pages": [
+      118,
+      120
+    ],
+    "evidence_quotes": [
+      "MACs provide authenticity and integrity protection but not non-repudiation protection",
+      "Digital signatures provide authenticity protection, integrity protection, and non-repudiation support but not confidentiality or replay attack protection"
+    ]
+  },
+  {
+    "qid": "R4-S006",
+    "kind": "synthesis",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "What protections do digital signatures not provide, and how is replay resistance described?",
+    "answer_key": "Digital signatures provide authenticity, integrity, and non-repudiation support but not confidentiality or replay attack protection. Replay resistance is the property of an authentication process to resist replay attacks, typically by using an authenticator output that is valid only for a specific authentication. Passwords are not replay-resistant because the same authenticator output is provided each time.",
+    "key_phrases": [
+      "not confidentiality or replay attack protection",
+      "Replay resistance",
+      "only valid for a specific authentication",
+      "passwords are not considered replay-resistant"
+    ],
+    "evidence_pages": [
+      47,
+      118,
+      124
+    ],
+    "evidence_quotes": [
+      "not confidentiality or replay attack protection",
+      "The property of an authentication process to resist replay attacks",
+      "only valid for a specific authentication",
+      "passwords are not considered replay-resistant"
+    ]
+  },
+  {
+    "qid": "R4-S007",
+    "kind": "synthesis",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "Distinguish subject, applicant, claimant, and subscriber in the glossary.",
+    "answer_key": "A subject is a person, organization, device, hardware, network, software, or service; in these guidelines a subject is a natural person. An applicant is a subject undergoing the processes of identity proofing and enrollment. A claimant is a subject whose identity is to be verified using one or more authentication protocols. A subscriber is an individual enrolled in the CSP identity service.",
+    "key_phrases": [
+      "A subject is a natural person",
+      "applicant",
+      "claimant",
+      "subscriber"
+    ],
+    "evidence_pages": [
+      113,
+      116,
+      126
+    ],
+    "evidence_quotes": [
+      "a subject is a natural person",
+      "A subject undergoing the processes of identity proofing and enrollment.",
+      "A subject whose identity is to be verified using one or more authentication protocols.",
+      "An individual enrolled in the CSP identity service."
+    ]
+  },
+  {
+    "qid": "R4-S008",
+    "kind": "synthesis",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "What is the difference between risk assessment and risk management?",
+    "answer_key": "Risk assessment is the process of identifying, estimating, and prioritizing risks to organizational operations, assets, individuals, and other organizations; it includes threat and vulnerability analyses and considers controls planned or in place. Risk management is the program and supporting processes that manage information security risk, including establishing context, assessing risk, responding to risk, and monitoring risk over time. Risk assessment is part of risk management.",
+    "key_phrases": [
+      "process of identifying, estimating, and prioritizing risks",
+      "program and supporting processes that manage information security risk",
+      "assessing risk",
+      "monitoring risk over time"
+    ],
+    "evidence_pages": [
+      124,
+      125
+    ],
+    "evidence_quotes": [
+      "The process of identifying, estimating, and prioritizing risks",
+      "The program and supporting processes that manage information security risk",
+      "assessing risk",
+      "monitoring risk over time"
+    ]
+  },
+  {
+    "qid": "R4-S009",
+    "kind": "synthesis",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "How do phishing and pharming differ, and how is phishing resistance defined?",
+    "answer_key": "Phishing is an attack in which the subscriber is lured (usually through an email) to interact with a counterfeit verifier/RP and tricked into revealing information that can be used to masquerade as that subscriber. Pharming is an attack in which an attacker causes the subscriber to be redirected to a fraudulent website, typically a fraudulent verifier/RP, by corrupting an infrastructure service (e.g., DNS) or the subscriber’s endpoint. Phishing resistance is the ability of the authentication protocol to prevent disclosure of authentication secrets and valid authenticator outputs to an impostor verifier without reliance on the vigilance of the claimant.",
+    "key_phrases": [
+      "lured (usually through an email) to interact with a counterfeit verifier/RP",
+      "redirected to a fraudulent website",
+      "prevent the disclosure of authentication secrets and valid authenticator outputs to an impostor verifier",
+      "Phishing resistance requires single- or multi-factor cryptographic authentication"
+    ],
+    "evidence_pages": [
+      46,
+      122
+    ],
+    "evidence_quotes": [
+      "lured (usually through an email) to interact with a counterfeit verifier/RP",
+      "redirected to a fraudulent website",
+      "prevent the disclosure of authentication secrets and valid authenticator outputs to an impostor verifier",
+      "Phishing resistance requires single- or multi-factor cryptographic authentication"
+    ]
+  },
+  {
+    "qid": "R4-S010",
+    "kind": "synthesis",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "How does an authentication protocol differ from a challenge-response protocol?",
+    "answer_key": "An authentication protocol is a defined sequence of messages between a claimant and a verifier that demonstrates possession and control of one or more valid authenticators, and optionally demonstrates that the claimant is communicating with the intended verifier. A challenge-response protocol is an authentication protocol in which the verifier sends the claimant a challenge (e.g., a random value or nonce) that the claimant combines with a secret to generate a response; the verifier can independently verify the response and establish that the claimant possesses and controls the secret.",
+    "key_phrases": [
+      "defined sequence of messages between a claimant and a verifier",
+      "verifier sends the claimant a challenge",
+      "independently verify the response"
+    ],
+    "evidence_pages": [
+      115,
+      116
+    ],
+    "evidence_quotes": [
+      "A defined sequence of messages between a claimant and a verifier",
+      "the verifier sends the claimant a challenge",
+      "independently verify the response"
+    ]
+  }
+]

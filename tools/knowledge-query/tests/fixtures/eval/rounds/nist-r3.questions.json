@@ -1,0 +1,579 @@
+[
+  {
+    "qid": "R3-L001",
+    "kind": "local",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "When was NIST SP 800-63B-4 approved by the NIST Editorial Review Board?",
+    "answer_key": "On 2025-05-30.",
+    "key_phrases": [
+      "Approved by the NIST Editorial Review Board on 2025-05-30"
+    ],
+    "evidence_pages": [
+      4
+    ],
+    "evidence_quotes": [
+      "Approved by the NIST Editorial Review Board on 2025-05-30."
+    ]
+  },
+  {
+    "qid": "R3-L002",
+    "kind": "local",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "What does SP 800-63B provide requirements to credential service providers for?",
+    "answer_key": "For remote user authentication at each of three authentication assurance levels (AALs).",
+    "key_phrases": [
+      "requirements to credential service providers (CSPs) for remote user authentication at each of three authentication assurance levels (AALs)"
+    ],
+    "evidence_pages": [
+      11
+    ],
+    "evidence_quotes": [
+      "provides requirements to credential service providers (CSPs) for remote user authentication at each of three authentication assurance levels (AALs)"
+    ]
+  },
+  {
+    "qid": "R3-L003",
+    "kind": "local",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "Do one-time services necessarily require persistent digital authentication or the issuance of authenticators?",
+    "answer_key": "No. One-time services (i.e., the subscriber will only ever access the service once) do not necessarily require persistent digital authentication nor the issuance of authenticators.",
+    "key_phrases": [
+      "One-time services",
+      "do not necessarily require persistent digital authentication nor the issuance of authenticators"
+    ],
+    "evidence_pages": [
+      12
+    ],
+    "evidence_quotes": [
+      "One-time services (i.e., the subscriber will only ever access the service once) do not necessarily require persistent digital authentication nor the issuance of authenticators."
+    ]
+  },
+  {
+    "qid": "R3-L004",
+    "kind": "local",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "What are three categories of passwords that a blocklist may include?",
+    "answer_key": "Passwords obtained from previous breach corpuses; dictionary words; context-specific words such as the name of the service, the username, and derivatives thereof.",
+    "key_phrases": [
+      "Passwords obtained from previous breach corpuses",
+      "Dictionary words",
+      "Context-specific words, such as the name of the service, the username, and derivatives thereof"
+    ],
+    "evidence_pages": [
+      26
+    ],
+    "evidence_quotes": [
+      "Passwords obtained from previous breach corpuses",
+      "Dictionary words",
+      "Context-specific words, such as the name of the service, the username, and derivatives thereof"
+    ]
+  },
+  {
+    "qid": "R3-L005",
+    "kind": "local",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "What inputs does a password hashing scheme take?",
+    "answer_key": "A password, a salt, and a cost factor, and it generates a password hash.",
+    "key_phrases": [
+      "Password hashing schemes take a password, a salt, and a cost factor as inputs and generate a password hash"
+    ],
+    "evidence_pages": [
+      27
+    ],
+    "evidence_quotes": [
+      "Password hashing schemes take a password, a salt, and a cost factor as inputs and generate a password hash."
+    ]
+  },
+  {
+    "qid": "R3-L006",
+    "kind": "local",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "What must CSPs use to generate the list of look-up secrets?",
+    "answer_key": "An approved random bit generator, as described in Sec. 3.2.12.",
+    "key_phrases": [
+      "SHALL use an approved random bit generator",
+      "generate the list of secrets"
+    ],
+    "evidence_pages": [
+      28
+    ],
+    "evidence_quotes": [
+      "CSPs that create look-up secret authenticators SHALL use an approved random bit generator, as described in Sec. 3.2.12, to generate the list of secrets"
+    ]
+  },
+  {
+    "qid": "R3-L007",
+    "kind": "local",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "What must a CSP do when notified that a physical authenticator may be lost, stolen, or compromised?",
+    "answer_key": "The CSP SHALL provide a mechanism to invalidate the authenticator immediately upon notification from a subscriber that loss, theft, or compromise is suspected. CSPs SHALL also provide subscriber instructions for appropriately protecting the authenticator against theft or loss.",
+    "key_phrases": [
+      "provide a mechanism to invalidate",
+      "immediately upon notification from a subscriber"
+    ],
+    "evidence_pages": [
+      41
+    ],
+    "evidence_quotes": [
+      "The CSP SHALL provide a mechanism to invalidate",
+      "immediately upon notification from a subscriber that the authenticator’s loss, theft, or compromise is suspected",
+      "CSPs SHALL provide subscriber instructions for appropriately protecting the authenticator against theft or loss"
+    ]
+  },
+  {
+    "qid": "R3-L008",
+    "kind": "local",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "Name three kinds of signals that may feed risk-based or adaptive authentication techniques.",
+    "answer_key": "Examples include the claimant’s IP address, geolocation, timing of request patterns, and browser metadata.",
+    "key_phrases": [
+      "IP address, geolocation, timing of request patterns, or browser metadata"
+    ],
+    "evidence_pages": [
+      42
+    ],
+    "evidence_quotes": [
+      "the use of the claimant’s IP address, geolocation, timing of request patterns, or browser metadata"
+    ]
+  },
+  {
+    "qid": "R3-L009",
+    "kind": "local",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "What must a biometric system do after the overall limit of consecutive failed authentication attempts is reached?",
+    "answer_key": "It SHALL disable biometric authentication and offer another factor (e.g., a different biometric modality or an activation secret) if such an alternative method is already available.",
+    "key_phrases": [
+      "SHALL disable biometric authentication and offer another factor",
+      "if such an alternative method is already available"
+    ],
+    "evidence_pages": [
+      44
+    ],
+    "evidence_quotes": [
+      "Once the overall limit is reached, the biometric system SHALL disable biometric authentication and offer another factor"
+    ]
+  },
+  {
+    "qid": "R3-L010",
+    "kind": "local",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "What kinds of information may attestation convey?",
+    "answer_key": "Examples include the provenance, health, and integrity of the authenticator and endpoint; security features of the authenticator; security and performance characteristics of biometric sensors; sensor modality; and properties of the authentication key.",
+    "key_phrases": [
+      "provenance",
+      "health, and integrity of the authenticator and endpoint",
+      "Security features of the authenticator",
+      "Sensor modality",
+      "properties of the authentication key"
+    ],
+    "evidence_pages": [
+      45
+    ],
+    "evidence_quotes": [
+      "The provenance (e.g., manufacturer or supplier certification), health, and integrity of the authenticator and endpoint",
+      "Security features of the authenticator",
+      "Sensor modality",
+      "Properties of the authentication key"
+    ]
+  },
+  {
+    "qid": "R3-L011",
+    "kind": "local",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "For DNS identifiers, what must the verifier identifier be under verifier name binding?",
+    "answer_key": "Either the authenticated hostname of the verifier or a parent domain that is at least one level below the public suffix associated with that hostname.",
+    "key_phrases": [
+      "authenticated hostname of the verifier",
+      "parent domain that is at least one level below the public suffix"
+    ],
+    "evidence_pages": [
+      47
+    ],
+    "evidence_quotes": [
+      "the verifier identifier SHALL be either the authenticated hostname of the verifier or a parent domain that is at least one level below the public suffix"
+    ]
+  },
+  {
+    "qid": "R3-L012",
+    "kind": "local",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "Who is responsible for determining the level of acceptable risk when a restricted authenticator is accepted?",
+    "answer_key": "The RP (relying party) is responsible for determining the level of acceptable risk for its systems and associated data, defining methods for mitigating excessive risks, and communicating those determinations to the verifier.",
+    "key_phrases": [
+      "It is the RP’s responsibility to determine the level of acceptable risk"
+    ],
+    "evidence_pages": [
+      48
+    ],
+    "evidence_quotes": [
+      "It is the RP’s responsibility to determine the level of acceptable risk for their systems and associated data"
+    ]
+  },
+  {
+    "qid": "R3-L013",
+    "kind": "local",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "At AAL3, where must verification of activation secrets be performed?",
+    "answer_key": "In a hardware-protected environment (e.g., a secure element, TPM, or TEE).",
+    "key_phrases": [
+      "verification of activation secrets SHALL be performed in a hardware-protected environment"
+    ],
+    "evidence_pages": [
+      49
+    ],
+    "evidence_quotes": [
+      "For authenticators that are usable at AAL3, verification of activation secrets SHALL be performed in a hardware-protected environment (e.g., a secure element, TPM, or TEE)."
+    ]
+  },
+  {
+    "qid": "R3-L014",
+    "kind": "local",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "When must CSPs promptly invalidate authenticators?",
+    "answer_key": "When a subscriber account ceases to exist (e.g., subscriber’s death, discovery of a fraudulent subscriber), when requested by the subscriber, when the authenticator is compromised, or when the CSP determines the subscriber no longer meets eligibility requirements.",
+    "key_phrases": [
+      "subscriber account ceases to exist",
+      "when requested by the subscriber",
+      "when the authenticator is compromised",
+      "no longer meets its eligibility requirements"
+    ],
+    "evidence_pages": [
+      62
+    ],
+    "evidence_quotes": [
+      "subscriber account ceases to exist",
+      "when requested by the subscriber",
+      "when the authenticator is compromised",
+      "when the CSP determines that the subscriber no longer meets its eligibility requirements"
+    ]
+  },
+  {
+    "qid": "R3-L015",
+    "kind": "local",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "What mitigation mechanism does Table 4 give for phishing or pharming?",
+    "answer_key": "Use authenticators that provide phishing resistance.",
+    "key_phrases": [
+      "Use authenticators that provide phishing resistance"
+    ],
+    "evidence_pages": [
+      74
+    ],
+    "evidence_quotes": [
+      "Use authenticators that provide phishing resistance."
+    ]
+  },
+  {
+    "qid": "R3-L016",
+    "kind": "local",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "What grace period does usability guidance recommend for time-based OTPs?",
+    "answer_key": "Provide a grace period in addition to the time during which the OTP is displayed.",
+    "key_phrases": [
+      "provide a grace period in addition to the time during which the OTP is displayed"
+    ],
+    "evidence_pages": [
+      85
+    ],
+    "evidence_quotes": [
+      "For time-based OTPs, provide a grace period in addition to the time during which the OTP is displayed."
+    ]
+  },
+  {
+    "qid": "R3-L017",
+    "kind": "local",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "What usability challenge can the small form factor of some authenticators pose, and what must CSPs provide?",
+    "answer_key": "It may pose challenges for certain users, such as senior citizens and individuals with dexterity challenges. CSPs need to provide mechanisms for subscribers to report challenges with authentication requirements and advise them on potential alternative authentication strategies.",
+    "key_phrases": [
+      "small form factor of some authenticators may pose challenges",
+      "report challenges with authentication requirements"
+    ],
+    "evidence_pages": [
+      91
+    ],
+    "evidence_quotes": [
+      "The small form factor of some authenticators may pose challenges for certain users, such as senior citizens and individuals with dexterity challenges.",
+      "CSPs need to provide mechanisms for subscribers to report challenges with authentication requirements and advise them on potential alternative authentication strategies."
+    ]
+  },
+  {
+    "qid": "R3-L018",
+    "kind": "local",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "What is a 'passphrase' in the glossary?",
+    "answer_key": "A password that consists of a sequence of words or other text that a claimant uses to authenticate their identity; it is similar to a password in usage but generally longer for added security.",
+    "key_phrases": [
+      "A password that consists of a sequence of words or other text",
+      "generally longer for added security"
+    ],
+    "evidence_pages": [
+      121
+    ],
+    "evidence_quotes": [
+      "A password that consists of a sequence of words or other text that a claimant uses to authenticate their identity.",
+      "A passphrase is similar to a password in usage but is generally longer for added security."
+    ]
+  },
+  {
+    "qid": "R3-L019",
+    "kind": "local",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "What is 'single sign-on (SSO)' in the glossary?",
+    "answer_key": "An authentication process by which one account and its authenticators are used to access multiple applications in a seamless manner, generally implemented with a federation protocol.",
+    "key_phrases": [
+      "one account and its authenticators are used to access multiple applications in a seamless manner"
+    ],
+    "evidence_pages": [
+      126
+    ],
+    "evidence_quotes": [
+      "An authentication process by which one account and its authenticators are used to access multiple applications in a seamless manner, generally implemented with a federation protocol."
+    ]
+  },
+  {
+    "qid": "R3-L020",
+    "kind": "local",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "What is an 'authentication factor' in the glossary?",
+    "answer_key": "The three types of authentication factors are something you know, something you have, and something you are. Every authenticator has one or more authentication factors.",
+    "key_phrases": [
+      "something you know, something you have, and something you are",
+      "Every authenticator has one or more authentication factors"
+    ],
+    "evidence_pages": [
+      114
+    ],
+    "evidence_quotes": [
+      "The three types of authentication factors are something you know, something you have, and something you are.",
+      "Every authenticator has one or more authentication factors."
+    ]
+  },
+  {
+    "qid": "R3-S001",
+    "kind": "synthesis",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "What signals may session monitoring evaluate, and what privacy obligation applies to them?",
+    "answer_key": "Session monitoring may evaluate usage patterns, velocity, and timing; behavioral biometric characteristics (e.g., typing cadence); device and browser characteristics; geolocation; and IP address characteristics. Most of these have privacy implications; collection, storage of expected subscriber characteristics, and processing of session characteristics SHALL be included in the privacy risk assessment described in Section 7, which evaluates the likelihood and impact of privacy problems.",
+    "key_phrases": [
+      "Usage patterns, velocity, and timing",
+      "Behavioral biometric characteristics",
+      "Geolocation",
+      "included in the privacy risk assessment described in Sec. 7",
+      "likelihood that the records retention could create a privacy problem for the subscriber"
+    ],
+    "evidence_pages": [
+      68,
+      77
+    ],
+    "evidence_quotes": [
+      "Usage patterns, velocity, and timing",
+      "Behavioral biometric characteristics",
+      "Geolocation",
+      "included in the privacy risk assessment described in Sec. 7",
+      "likelihood that the records retention could create a privacy problem for the subscriber"
+    ]
+  },
+  {
+    "qid": "R3-S002",
+    "kind": "synthesis",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "Why does the document support only a limited use of biometrics for authentication?",
+    "answer_key": "Reasons include: the biometric false match rate does not by itself provide sufficient confidence because it does not account for active impersonation attacks; biometric comparison is probabilistic whereas other factors are deterministic; biometric template protection schemes that provide revocable characteristics are limited; biometric characteristics are not secrets and can often be obtained without consent; and biometric storage, especially for central verification, raises privacy concerns.",
+    "key_phrases": [
+      "does not account for active impersonation attacks",
+      "Biometric comparison is probabilistic",
+      "Biometric characteristics do not constitute secrets",
+      "privacy concerns"
+    ],
+    "evidence_pages": [
+      42,
+      43
+    ],
+    "evidence_quotes": [
+      "does not account for active impersonation attacks",
+      "Biometric comparison is probabilistic, whereas the other authentication factors are deterministic.",
+      "Biometric characteristics do not constitute secrets.",
+      "introduces new privacy concerns"
+    ]
+  },
+  {
+    "qid": "R3-S003",
+    "kind": "synthesis",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "After the overall biometric failure limit is reached, what must the system do, and what alternative must always exist?",
+    "answer_key": "The biometric system SHALL disable biometric authentication and offer another factor (e.g., a different biometric modality or an activation secret) if such an alternative method is already available. An alternative authentication method must be readily available and clearly communicated; users should never be required to attempt biometric authentication and should be permitted to use a password as an alternative second factor.",
+    "key_phrases": [
+      "SHALL disable biometric authentication and offer another factor",
+      "alternative authentication method must be readily available",
+      "password as an alternative second factor"
+    ],
+    "evidence_pages": [
+      44,
+      90
+    ],
+    "evidence_quotes": [
+      "SHALL disable biometric authentication and offer another factor",
+      "An alternative authentication method must be readily available and clearly communicated.",
+      "password as an alternative second factor"
+    ]
+  },
+  {
+    "qid": "R3-S004",
+    "kind": "synthesis",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "What usability guidance does the document give for out-of-band authenticators?",
+    "answer_key": "Out-of-band authentication requires access to a primary and a secondary communication channel. Notify users of the receipt of a secret on a lockable device; if the device is locked, authentication to it should be required to access the secret. Consider form-factor constraints, offer features that avoid text entry on mobile devices (e.g., copy and paste), include contextual information such as the service being accessed in messages, and deliver messages consistently so subscribers can identify suspicious requests.",
+    "key_phrases": [
+      "receipt of a secret on a lockable device",
+      "features that do not require text entry on mobile devices",
+      "contextual information",
+      "delivered in a consistent manner and style"
+    ],
+    "evidence_pages": [
+      84,
+      85
+    ],
+    "evidence_quotes": [
+      "Notify users of the receipt of a secret on a lockable device.",
+      "features that do not require text entry on mobile devices",
+      "contextual information for the user, such as the name of the service being accessed",
+      "delivered in a consistent manner and style"
+    ]
+  },
+  {
+    "qid": "R3-S005",
+    "kind": "synthesis",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "What should password interfaces do when users create or change passwords, and what password rules should they communicate?",
+    "answer_key": "Clearly communicate how to create and change passwords and the password requirements. Allow at least 64 characters to support passphrases, encourage lengthy passwords and any characters including spaces, do not impose other composition rules, and do not require arbitrary (e.g., periodic) password changes unless requested or there is evidence of compromise. Provide clear, meaningful, actionable feedback when a chosen password is rejected (e.g., blocklist).",
+    "key_phrases": [
+      "Allow at least 64 characters in length",
+      "Do not impose other composition rules",
+      "Do not require that passwords be changed arbitrarily",
+      "clear, meaningful, and actionable feedback"
+    ],
+    "evidence_pages": [
+      83,
+      84
+    ],
+    "evidence_quotes": [
+      "Allow at least 64 characters in length",
+      "Do not impose other composition rules",
+      "Do not require that passwords be changed arbitrarily",
+      "Provide clear, meaningful, and actionable feedback when chosen passwords are rejected"
+    ]
+  },
+  {
+    "qid": "R3-S006",
+    "kind": "synthesis",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "What does the document say about password managers, password reuse, and distinct passwords for different services?",
+    "answer_key": "Verifiers SHALL allow the use of password managers and autofill functionality and SHOULD permit the paste function when autofill APIs are unavailable. Usability guidance says password managers can select a secure password and maintain distinct passwords for each authenticated service; distinct passwords are important to avoid “password stuffing” attacks. Agencies should carefully evaluate password managers before recommending or mandating them.",
+    "key_phrases": [
+      "Verifiers SHALL allow the use of password managers and autofill functionality",
+      "distinct passwords for each authenticated service",
+      "password stuffing"
+    ],
+    "evidence_pages": [
+      26,
+      83
+    ],
+    "evidence_quotes": [
+      "Verifiers SHALL allow the use of password managers and autofill functionality",
+      "maintain distinct passwords for each authenticated service",
+      "“password stuffing” attacks"
+    ]
+  },
+  {
+    "qid": "R3-S007",
+    "kind": "synthesis",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "What security-control baseline must a verifier employ, and what must it do if it retains records?",
+    "answer_key": "The verifier SHALL employ appropriately tailored security controls from the moderate baseline in SP 800-53 or an equivalent federal or industry standard. If it opts to retain records without mandatory requirements, the verifier or its CSP/IdP SHALL conduct a risk management process including privacy and security risk assessments to determine how long records should be retained, and SHALL inform the subscriber of that retention policy. Privacy risk assessment evaluates the likelihood that retention could create a privacy problem and the impact if it occurred.",
+    "key_phrases": [
+      "moderate baseline security controls",
+      "conduct a risk management process",
+      "inform the subscriber of that retention policy",
+      "likelihood that the records retention could create a privacy problem"
+    ],
+    "evidence_pages": [
+      20,
+      77
+    ],
+    "evidence_quotes": [
+      "moderate baseline security controls defined in [SP800-53]",
+      "SHALL conduct a risk management process",
+      "SHALL inform the subscriber of that retention policy",
+      "The likelihood that the records retention could create a privacy problem for the subscriber"
+    ]
+  },
+  {
+    "qid": "R3-S008",
+    "kind": "synthesis",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "What options should a verifier offer to help users enter passwords correctly, and what mistyping allowances are permitted?",
+    "answer_key": "The verifier SHOULD offer an option to display the password while it is entered and until it is submitted. It MAY permit the device to display individual entered characters briefly after each character is typed. The verifier MAY make limited allowances for mistyping (e.g., removing leading and trailing whitespace, allowing differing cases for the leading character) if the password remains at least the required minimum length after processing and its complexity is not significantly reduced. Verifiers SHALL allow the use of password managers and autofill functionality and SHOULD permit the paste function when autofill APIs are unavailable.",
+    "key_phrases": [
+      "option to display the password",
+      "display individual entered characters",
+      "limited allowances for mistyping",
+      "Verifiers SHALL allow the use of password managers and autofill functionality"
+    ],
+    "evidence_pages": [
+      26,
+      27
+    ],
+    "evidence_quotes": [
+      "offer an option to display the password",
+      "display individual entered characters for a short time after each character is typed",
+      "make limited allowances for mistyping"
+    ]
+  },
+  {
+    "qid": "R3-S009",
+    "kind": "synthesis",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "What is a 'nonce', and what random-bit-generator strength applies to random values that reference Section 3.2.12?",
+    "answer_key": "A nonce is a value used in security protocols that is never repeated with the same key; using a nonce as a challenge is different from a random challenge because a nonce is not necessarily unpredictable. Unless otherwise specified, random values that reference Section 3.2.12 SHALL be generated by an approved random bit generator providing at least 112 bits of security.",
+    "key_phrases": [
+      "never repeated with the same key",
+      "not necessarily unpredictable",
+      "approved random bit generator",
+      "112 bits"
+    ],
+    "evidence_pages": [
+      52,
+      121
+    ],
+    "evidence_quotes": [
+      "A value used in security protocols that is never repeated with the same key.",
+      "a nonce is not necessarily unpredictable",
+      "approved random bit generator",
+      "112 bits"
+    ]
+  },
+  {
+    "qid": "R3-S010",
+    "kind": "synthesis",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "What does Appendix B say about sharing syncable authenticators, and why is that risk not unique to them?",
+    "answer_key": "Cybersecurity guidelines have historically cautioned against sharing authenticators, yet sharing occurs in some user groups; some syncable implementations support sharing keys between users, and some encourage it. For enterprise use, device-management techniques can limit key movement; public-facing RPs have limited visibility and should assume all syncable authenticators may be subject to sharing. The risk is not unique: any authenticator can be shared by a determined user (passwords, OTPs, out-of-band authenticators, push events).",
+    "key_phrases": [
+      "sharing occurs within some user groups",
+      "should assume that all syncable authenticators may be subject to sharing",
+      "The risk of sharing",
+      "any authenticator can be shared"
+    ],
+    "evidence_pages": [
+      105,
+      106
+    ],
+    "evidence_quotes": [
+      "sharing occurs within some user groups and applications",
+      "should assume that all syncable authenticators may be subject to sharing",
+      "The risk of sharing",
+      "Any authenticator can be shared by a user who is determined to share it"
+    ]
+  }
+]

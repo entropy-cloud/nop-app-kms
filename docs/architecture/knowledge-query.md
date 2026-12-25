@@ -167,7 +167,7 @@ Each subdomain owns one SQLite index, a projection of that library's documents. 
 | `embed_cache` | content-hash embedding cache |
 | `index_meta` | tokenizer, chunker identity, embedding model/dimension, schema version, build state |
 
-Indexing walks each library through its provider and layout, applies the library's indexing options, and writes chunks in transactions. Incremental semantics stay hash-based: unchanged chunks cost zero; changed chunks are rewritten with embedding pending; vanished chunks are deleted. Full rebuilds build a temporary database and rename it into place.
+Indexing walks each library through its provider and layout, applies the library's indexing options, and writes chunks in transactions. Incremental semantics stay hash-based: unchanged chunks cost zero; changed chunks are rewritten with embedding pending; vanished chunks are deleted. Full rebuilds build a temporary database and rename it into place. Each chunk's embedding input is title + breadcrumb + summary + up to 6000 characters of body text (the default chunk-size budget); a body longer than that is still embedded only up to the 6000-character cap. The embed-input key is content-addressed, so changing this recipe (or the vector payload) requires re-embedding; vector-pack manifests carry `embed-text-recipe-version` and a newer recipe rejects old packs.
 
 **Upstream producer.** The PDF pipeline service (`tools/pdf-pipeline/`, owner doc `docs/architecture/pdf-pipeline-service.md`) can publish a finished workdir into the analyzed corpus and then hand off to this indexer for that single target: `node tools/knowledge-query/index.ts --target <target> --corpus <analyzedRoot> --root <repo>`. The service only hands off; the index stays owned here, and the handoff always names its corpus so a publication never walks or writes the production corpus by accident.
 
@@ -705,6 +705,8 @@ A query is executed as an ordered pipeline of replaceable stages:
 
 The Understand stage consumes the domain glossary ([extracted/domain/glossary.yaml](../../extracted/domain/glossary.yaml), schema `glossary.yaml v1`). The shipped glossary carries bilingual `en` + `zh-Hans` term entries in three categories: message (`0100`), IBM i CL commands (`cl-*`), and a nop-platform terminology pack (`nop-*` ids, category `nop-platform`) covering XDSL, Delta, BizModel, Flux, xmeta, orm, and VFS, each with raw-token variants (`view.xml`, `xbiz`, `flux.json`, `orm.xml`, ...). Matching is longest-surface-first over en/zh-Hans/variants under NFKC + lowercase normalization (module `tools/knowledge-query/src/glossary.ts`); a hit appends cross-language expansion branches to the FTS match and feeds the rerank keyword feature, gated by `domain.glossary.use-for` and capped by `search.queryUnderstanding.max-expansions`. A miss — any query matching no glossary surface, or the glossary disabled or missing — is a strict no-op that leaves the response byte-identical (design §7 risk 3: missing terms degrade to raw retrieval); retrieval-side semantics are unchanged by the nop pack.
 
+FTS query construction keeps the whole-query phrase branch, ORs whitespace-separated terms of at least three characters (dropping common English function words, but not normative words such as shall/should/may/not), and for CJK runs adds at most 12 overlapping three-character windows (the FTS5 trigram minimum). The phrase branch preserves exact-wording precision; the term/window branches keep a reworded query from missing entirely.
+
 Channel adapters:
 
 | Channel | What it returns |
@@ -715,7 +717,7 @@ Channel adapters:
 | `decision` | decision-model evidence judgments (for example Jev `/systemone` or `/decisions`) |
 | `llm-context` | LLM-assisted passage scoring where the provider supports it |
 
-Fusion strategies are pluggable; the default is weighted RRF normalized to `[0,1]`. Rerankers are pluggable; the default is the deterministic composite score, with cross-encoder, LLM listwise, and decision-model evidence scoring as opt-in adapters.
+Fusion strategies are pluggable; the default is weighted RRF normalized to `[0,1]`. Rerankers are pluggable; the default is the deterministic composite score, with cross-encoder, LLM listwise, and decision-model evidence scoring as opt-in adapters. MMR's relevance term is the score the caller ranks by: after a rerank stage it is the reranked score, not the earlier fusion score. A cross-encoder response that scores fewer than half of the requested candidates is rejected as a whole and falls back to the deterministic composite instead of treating missing scores as zero.
 
 Deterministic deep search remains the default deep path: seed pass, pseudo-relevant seed set, term expansion, follow-up passes, weighted RRF fusion, and neighbour repair. It never calls a model.
 

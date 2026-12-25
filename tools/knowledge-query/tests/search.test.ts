@@ -20,6 +20,26 @@ import { createEmbedder, hashVector } from '../src/embed.ts';
 
 // ---------- trigram query construction ----------
 
+void test('buildFtsQuery: English function words are not OR-ed as terms; the phrase branch stays', () => {
+  const { match, terms: filtered } = buildFtsQuery('what is the response code');
+  assert.ok(match!.includes('"what is the response code"'), 'whole phrase still present');
+  assert.deepEqual(filtered, ['response', 'code']);
+  assert.ok(
+    buildFtsQuery('what must a verifier do and which factors should it use?').terms.includes(
+      'must',
+    ),
+    'modality words are not treated as filler',
+  );
+});
+
+void test('buildFtsQuery: CJK queries also get bounded 3-character window branches', () => {
+  const { match, terms } = buildFtsQuery('密码长度要求');
+  assert.ok(match!.includes('"密码长"'), 'first trigram window is a branch');
+  assert.ok(match!.includes('"长度要"'), 'middle trigram window is a branch');
+  assert.ok(match!.includes('"密码长度要求"'), 'whole phrase is still a branch');
+  assert.ok(terms.includes('密码长度要求'), 'the run remains a rerank term');
+});
+
 void test('buildFtsQuery: whole-query phrase kept, short standalone terms dropped', () => {
   const { match, terms } = buildFtsQuery('response code 05 meaning');
   assert.ok(match!.includes('"response code 05 meaning"'), 'full phrase branch');
@@ -195,6 +215,23 @@ void test('mmrSelect: a dominant doc does not occupy every top slot', () => {
   const docs = sel.map((s) => s.doc);
   assert.ok(docs.includes('b'), 'diverse doc B survives MMR');
   assert.notEqual(docs.join(''), 'aaa');
+});
+
+void test('mmrSelect: relevance accessor lets the reranked score drive selection', () => {
+  const vectors = new Map();
+  const cands = [
+    { id: 1, doc: 'a', score: 0.9, rerank: 0.1, text: 'a' },
+    { id: 2, doc: 'b', score: 0.8, rerank: 0.9, text: 'b' },
+  ];
+  const byScore = mmrSelect(cands, { lambda: 1, vectors, k: 1 });
+  const byRerank = mmrSelect(cands, {
+    lambda: 1,
+    vectors,
+    k: 1,
+    relevance: (c: any) => c.rerank,
+  });
+  assert.equal(byScore[0].id, 1, 'default keeps the fusion-score winner');
+  assert.equal(byRerank[0].id, 2, 'reranked winner is not discarded by MMR');
 });
 
 // ---------- hit sentence ----------
@@ -442,6 +479,35 @@ void test('search: rerank graceful when the configured endpoint fails', async (t
   assert.equal((r as any).rerankMode, 'composite');
   assert.ok(logs.some((l) => l.includes('falling back to composite')));
   assert.ok(r.results.length >= 1);
+});
+
+void test('search: a partial rerank response falls back to composite instead of zeroing gaps', async (t) => {
+  const { store, cfg, embedder } = await fixtureStore(t);
+  const cfgWithRerank: any = structuredClone(cfg);
+  cfgWithRerank.search.rerank = {
+    adapter: 'openai-compat',
+    endpoint: 'http://mock:1',
+    model: 'x',
+    'class-boost': { D: 0.05 },
+  };
+  const fetchImpl = () =>
+    Promise.resolve({
+      ok: true,
+      json: () => Promise.resolve({ results: [{ index: 0, relevance_score: 0.9 }] }),
+    });
+  const logs: string[] = [];
+  const r = await search(
+    store,
+    embedder,
+    cfgWithRerank,
+    { q: 'sync window table', limit: 8 },
+    { fetchImpl, log: (m: string) => logs.push(m) },
+  );
+  assert.equal((r as any).rerankMode, 'composite');
+  assert.ok(
+    logs.some((l) => l.includes('covered')),
+    'low-coverage failure is surfaced',
+  );
 });
 
 void test('search: overrides apply per request only (weights/rrf-k/channels)', async (t) => {

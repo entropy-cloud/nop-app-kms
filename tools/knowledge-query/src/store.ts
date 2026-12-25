@@ -899,7 +899,7 @@ export class Store implements StorePort {
 // duplicated ~70 MB instead of leaving a dead column behind until the next --force.
 //
 // The key cannot be produced in SQL: it is sha256 over title + breadcrumb + summary +
-// text[:2000] joined by newlines, i.e. the exact string the model was asked to embed.
+// text[:6000] joined by newlines, i.e. the exact string the model was asked to embed.
 export function migrateVectorsSchema(db: DatabaseSync): 'current' | 'migrated' {
   const cols = (
     db.prepare('PRAGMA table_info(vectors)').all() as unknown as Array<{ name: string }>

@@ -1,0 +1,805 @@
+[
+  {
+    "qid": "R1-L001",
+    "kind": "local",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "In public-facing applications, may a CSP prevent a device from being registered as an authenticator by multiple subscribers?",
+    "answer_key": "CSPs SHOULD NOT prevent a device from being registered as an authenticator by multiple subscribers; however, they MAY establish restrictions to prevent large-scale fraud or misuse (e.g., limiting the total number of subscriber accounts a single device can be registered with).",
+    "key_phrases": [
+      "SHOULD NOT prevent a device from being registered as an authenticator by multiple subscribers",
+      "MAY establish restrictions to prevent large-scale fraud or misuse"
+    ],
+    "evidence_pages": [
+      23
+    ],
+    "evidence_quotes": [
+      "CSPs SHOULD NOT prevent a device from being registered as an authenticator by multiple subscribers.",
+      "MAY establish restrictions to prevent large-scale fraud or misuse"
+    ]
+  },
+  {
+    "qid": "R1-L002",
+    "kind": "local",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "In Table 2, how does the document describe the purpose of a look-up secret?",
+    "answer_key": "A secret issued by a verifier and used only once to prove possession of the secret.",
+    "key_phrases": [
+      "A secret issued by a verifier and used only once to prove possession of the secret"
+    ],
+    "evidence_pages": [
+      23
+    ],
+    "evidence_quotes": [
+      "A secret issued by a verifier and used only once to prove possession of the secret"
+    ]
+  },
+  {
+    "qid": "R1-L003",
+    "kind": "local",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "In Table 2, what is a recovery code for?",
+    "answer_key": "A secret issued to the subscriber to allow them to recover an account at which they are no longer able to authenticate.",
+    "key_phrases": [
+      "A secret issued to the subscriber to allow them to recover an account at which they are no longer able to authenticate"
+    ],
+    "evidence_pages": [
+      24
+    ],
+    "evidence_quotes": [
+      "A secret issued to the subscriber to allow them to recover an account at which they are no longer able to authenticate"
+    ]
+  },
+  {
+    "qid": "R1-L004",
+    "kind": "local",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "In Table 2, what is a session secret?",
+    "answer_key": "A secret issued by the verifier at authentication and used to establish the continuity of authenticated sessions.",
+    "key_phrases": [
+      "A secret issued by the verifier at authentication and used to establish the continuity of authenticated sessions"
+    ],
+    "evidence_pages": [
+      24
+    ],
+    "evidence_quotes": [
+      "A secret issued by the verifier at authentication and used to establish the continuity of authenticated sessions"
+    ]
+  },
+  {
+    "qid": "R1-L005",
+    "kind": "local",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "What should a single-factor out-of-band authenticator do when the device is locked and an authentication secret arrives?",
+    "answer_key": "The device SHOULD NOT display the authentication secret while it is locked by the owner. It SHOULD require the presentation and verification of a PIN, passcode, or biometric characteristic to view the secret, and it SHOULD indicate receipt of an authentication secret on a locked device.",
+    "key_phrases": [
+      "SHOULD NOT display the authentication secret while it is locked by the owner",
+      "SHOULD require the presentation and verification of a PIN, passcode, or biometric characteristic to view the secret",
+      "SHOULD indicate the receipt of an authentication secret on a locked device"
+    ],
+    "evidence_pages": [
+      32
+    ],
+    "evidence_quotes": [
+      "the device SHOULD NOT display the authentication secret while it is locked by the owner",
+      "the device SHOULD require the presentation and verification of a PIN, passcode, or biometric characteristic to view the secret",
+      "authenticators SHOULD indicate the receipt of an authentication secret on a locked device"
+    ]
+  },
+  {
+    "qid": "R1-L006",
+    "kind": "local",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "May an out-of-band verifier store the authenticator's identifying key?",
+    "answer_key": "No. The verifier SHALL NOT store the identifying key itself but SHALL use a verification method (e.g., an approved hash function or proof of possession of the identifying key) to uniquely identify the authenticator.",
+    "key_phrases": [
+      "The verifier SHALL NOT store the identifying key itself",
+      "use a verification method"
+    ],
+    "evidence_pages": [
+      32
+    ],
+    "evidence_quotes": [
+      "The verifier SHALL NOT store the identifying key itself but SHALL use a verification method"
+    ]
+  },
+  {
+    "qid": "R1-L007",
+    "kind": "local",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "When a subscriber successfully authenticates, what should the verifier do with previous failed attempts, and what limit applies when resetting retry counts?",
+    "answer_key": "The verifier SHOULD disregard any previous failed attempts for the authenticators used in the successful authentication, and SHOULD reset the retry count of those authenticators. If this is provided, the maximum AAL of the authenticator being reset SHALL not exceed the AAL of the session from which it is being reset.",
+    "key_phrases": [
+      "SHOULD disregard any previous failed attempts",
+      "reset the retry count",
+      "maximum AAL of the authenticator being reset SHALL not exceed the AAL of the session"
+    ],
+    "evidence_pages": [
+      42
+    ],
+    "evidence_quotes": [
+      "the verifier SHOULD disregard any previous failed attempts for the authenticators used in the successful authentication",
+      "the verifier SHOULD reset the retry count of the authenticators that were used",
+      "the maximum AAL of the authenticator being reset SHALL not exceed the AAL of the session from which it is being reset"
+    ]
+  },
+  {
+    "qid": "R1-L008",
+    "kind": "local",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "What is one example of an additional rate-limiting technique intended to reduce account lockout for the legitimate claimant?",
+    "answer_key": "Requiring the claimant to wait after a failed attempt for a period of time that increases as the subscriber account approaches its maximum allowance for consecutive failed attempts (e.g., 30 seconds up to an hour).",
+    "key_phrases": [
+      "Requiring the claimant to wait after a failed attempt for a period of time that increases",
+      "30 seconds up to an hour"
+    ],
+    "evidence_pages": [
+      42
+    ],
+    "evidence_quotes": [
+      "Requiring the claimant to wait after a failed attempt for a period of time that increases as the subscriber account approaches its maximum allowance for consecutive failed attempts (e.g., 30 seconds up to an hour)"
+    ]
+  },
+  {
+    "qid": "R1-L009",
+    "kind": "local",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "What is the 'Authentication Fatigue' threat described in Table 3?",
+    "answer_key": "An attacker causes repeated authentication requests to be sent to the subscriber in an effort to get them to approve. Example: a subscriber approves a fraudulent push-based authentication request to stop repeated requests.",
+    "key_phrases": [
+      "Authentication Fatigue",
+      "causes repeated authentication requests to be sent to the subscriber in an effort to get them to approve",
+      "approves a fraudulent push-based authentication request to stop repeated requests"
+    ],
+    "evidence_pages": [
+      71
+    ],
+    "evidence_quotes": [
+      "An attacker causes repeated authentication requests to be sent to the subscriber in an effort to get them to approve.",
+      "A subscriber approves a fraudulent push-based authentication request to stop repeated requests."
+    ]
+  },
+  {
+    "qid": "R1-L010",
+    "kind": "local",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "What is 'Unauthorized Binding' as a threat to authenticators?",
+    "answer_key": "An attacker causes an authenticator under their control to be bound to a subscriber account.",
+    "key_phrases": [
+      "Unauthorized Binding",
+      "An attacker causes an authenticator under their control to be bound to a subscriber account"
+    ],
+    "evidence_pages": [
+      72
+    ],
+    "evidence_quotes": [
+      "An attacker causes an authenticator under their control to be bound to a subscriber account"
+    ]
+  },
+  {
+    "qid": "R1-L011",
+    "kind": "local",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "What mitigation mechanism does Table 4 give for 'Eavesdropping'?",
+    "answer_key": "Authenticate over authenticated protected channels (e.g., observe the lock icon in the browser window), and ensure the endpoint is secure and avoid unauthenticated/unencrypted channels for out-of-band secrets.",
+    "key_phrases": [
+      "Authenticate over authenticated protected channels",
+      "Ensure the endpoint’s security before use",
+      "Avoid using unauthenticated and unencrypted communication channels"
+    ],
+    "evidence_pages": [
+      74
+    ],
+    "evidence_quotes": [
+      "Authenticate over authenticated protected channels",
+      "Ensure the endpoint’s security before use",
+      "Avoid using unauthenticated and unencrypted communication channels"
+    ]
+  },
+  {
+    "qid": "R1-L012",
+    "kind": "local",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "What mitigation does Table 4 give for 'Latent Keys'?",
+    "answer_key": "Ensure the secure disposal of equipment that contains device-based authentication keys.",
+    "key_phrases": [
+      "Ensure the secure disposal of equipment that contains device-based authentication keys"
+    ],
+    "evidence_pages": [
+      75
+    ],
+    "evidence_quotes": [
+      "Ensure the secure disposal of equipment that contains device-based authentication keys"
+    ]
+  },
+  {
+    "qid": "R1-L013",
+    "kind": "local",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "What principle does the document state about using one authentication factor to obtain a different factor during authenticator recovery?",
+    "answer_key": "It is essential that one authentication factor cannot be leveraged to obtain an authenticator of a different factor (for example, a password must not be usable to obtain a new list of look-up secrets).",
+    "key_phrases": [
+      "one authentication factor cannot be leveraged to obtain an authenticator of a different factor"
+    ],
+    "evidence_pages": [
+      76
+    ],
+    "evidence_quotes": [
+      "it is essential that one authentication factor cannot be leveraged to obtain an authenticator of a different factor"
+    ]
+  },
+  {
+    "qid": "R1-L014",
+    "kind": "local",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "What two things should a privacy risk assessment for records retention evaluate?",
+    "answer_key": "The likelihood that the records retention could create a privacy problem for the subscriber (such as loss of trust), and the impact if such a problem did occur.",
+    "key_phrases": [
+      "likelihood that the records retention could create a privacy problem for the subscriber",
+      "impact if such a problem did occur"
+    ],
+    "evidence_pages": [
+      77
+    ],
+    "evidence_quotes": [
+      "The likelihood that the records retention could create a privacy problem for the subscriber, such as loss of trust",
+      "The impact if such a problem did occur"
+    ]
+  },
+  {
+    "qid": "R1-L015",
+    "kind": "local",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "What should the user interface do just before an inactivity timeout would otherwise occur?",
+    "answer_key": "Prompt users to perform some activity just before (e.g., two minutes before) an inactivity timeout would otherwise occur.",
+    "key_phrases": [
+      "Prompt users to perform some activity just before",
+      "two minutes before",
+      "inactivity timeout would otherwise occur"
+    ],
+    "evidence_pages": [
+      82
+    ],
+    "evidence_quotes": [
+      "Prompt users to perform some activity just before (e.g., two minutes before) an inactivity timeout would otherwise occur."
+    ]
+  },
+  {
+    "qid": "R1-L016",
+    "kind": "local",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "Are users required to attempt biometric authentication, and what alternative must be permitted?",
+    "answer_key": "Users should never be required to attempt biometric authentication and should be permitted to use a password as an alternative second factor. An alternative authentication method must be readily available and clearly communicated.",
+    "key_phrases": [
+      "should never be required to attempt biometric authentication",
+      "password as an alternative second factor",
+      "alternative authentication method must be readily available"
+    ],
+    "evidence_pages": [
+      90
+    ],
+    "evidence_quotes": [
+      "Users should never be required to attempt biometric authentication and should be permitted to use a password as an alternative second factor.",
+      "An alternative authentication method must be readily available and clearly communicated."
+    ]
+  },
+  {
+    "qid": "R1-L017",
+    "kind": "local",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "Why does Appendix A say it is reasonable to impose some limit on extremely long passwords?",
+    "answer_key": "Because extremely long passwords (perhaps megabytes long) could require excessive processing time to hash, so it is reasonable to have some limit.",
+    "key_phrases": [
+      "extremely long passwords",
+      "could require excessive processing time to hash",
+      "reasonable to have some limit"
+    ],
+    "evidence_pages": [
+      99
+    ],
+    "evidence_quotes": [
+      "However, extremely long passwords (perhaps megabytes long) could require excessive processing time to hash, so it is reasonable to have some limit."
+    ]
+  },
+  {
+    "qid": "R1-L018",
+    "kind": "local",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "What does Appendix A say about an excessively large blocklist?",
+    "answer_key": "An excessively large blocklist will likely frustrate users who attempt to choose a memorable password; it has little incremental benefit because its primary purpose is to prevent common passwords that might be guessed in an online attack before throttling takes effect.",
+    "key_phrases": [
+      "An excessively large blocklist will likely frustrate users",
+      "blocklist to be excessively large or comprehensive",
+      "before throttling restrictions take effect"
+    ],
+    "evidence_pages": [
+      100
+    ],
+    "evidence_quotes": [
+      "An excessively large blocklist will likely frustrate users who attempt to choose a memorable password.",
+      "blocklist to be excessively large or comprehensive"
+    ]
+  },
+  {
+    "qid": "R1-L019",
+    "kind": "local",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "Where must federal enterprise authentication keys be stored when a sync fabric is used?",
+    "answer_key": "Federal enterprise authentication keys SHALL be stored in sync fabrics that have achieved Federal Information Security Modernization Act (FISMA) moderate protections or equivalent.",
+    "key_phrases": [
+      "Federal enterprise authentication keys SHALL be stored in sync fabrics",
+      "FISMA",
+      "moderate protections or equivalent"
+    ],
+    "evidence_pages": [
+      103
+    ],
+    "evidence_quotes": [
+      "Federal enterprise authentication keys SHALL be stored in sync fabrics that have achieved Federal Information Security Modernization Act (FISMA) [FISMA] moderate protections or equivalent."
+    ]
+  },
+  {
+    "qid": "R1-L020",
+    "kind": "local",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "What does the WebAuthn User Verified (UV) flag indicate, and how must agencies treat an authenticator when the user is not verified?",
+    "answer_key": "The UV flag indicates that the authenticator has locally authenticated the user using one of the available user verification methods. Verifiers SHALL indicate that UV is preferred and SHALL inspect responses to confirm the UV value. If the user is not verified, agencies SHALL treat the authenticator as a single-factor cryptographic authenticator.",
+    "key_phrases": [
+      "The User Verified flag indicates that the authenticator has locally authenticated the user",
+      "Verifiers SHALL indicate that UV is preferred",
+      "SHALL treat the authenticator as a single-factor cryptographic authenticator"
+    ],
+    "evidence_pages": [
+      104
+    ],
+    "evidence_quotes": [
+      "The User Verified flag indicates that the authenticator has locally authenticated the user using one of the available “user verification” methods.",
+      "Verifiers SHALL indicate that UV is preferred and SHALL inspect responses to confirm the value of the UV flag.",
+      "If the user is not verified, agencies SHALL treat the authenticator as a single-factor cryptographic authenticator."
+    ]
+  },
+  {
+    "qid": "R1-L021",
+    "kind": "local",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "What is a 'credential' as defined in the glossary?",
+    "answer_key": "An object or data structure that authoritatively binds an identity (via an identifier) and, optionally, additional attributes to at least one authenticator that is possessed and controlled by a subscriber; it is issued, stored, and maintained by the CSP.",
+    "key_phrases": [
+      "An object or data structure that authoritatively binds an identity",
+      "at least one authenticator that is possessed and controlled by a subscriber",
+      "issued, stored, and maintained by the CSP"
+    ],
+    "evidence_pages": [
+      117
+    ],
+    "evidence_quotes": [
+      "An object or data structure that authoritatively binds an identity — via an identifier — and (optionally) additional attributes to at least one authenticator that is possessed and controlled by a subscriber.",
+      "A credential is issued, stored, and maintained by the CSP."
+    ]
+  },
+  {
+    "qid": "R1-L022",
+    "kind": "local",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "What is a 'nonce' as defined in the glossary, and is it necessarily unpredictable?",
+    "answer_key": "A value used in security protocols that is never repeated with the same key; using a nonce as a challenge is different from a random challenge because a nonce is not necessarily unpredictable.",
+    "key_phrases": [
+      "A value used in security protocols that is never repeated with the same key",
+      "a nonce is not necessarily unpredictable"
+    ],
+    "evidence_pages": [
+      121
+    ],
+    "evidence_quotes": [
+      "A value used in security protocols that is never repeated with the same key.",
+      "Using a nonce as a challenge is a different requirement than a random challenge because a nonce is not necessarily unpredictable."
+    ]
+  },
+  {
+    "qid": "R1-L023",
+    "kind": "local",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "What is a 'salt' as defined in the glossary?",
+    "answer_key": "A non-secret value used in a cryptographic process, usually to ensure that the results of computations for one instance cannot be reused by an attacker.",
+    "key_phrases": [
+      "A non-secret value used in a cryptographic process",
+      "results of computations for one instance cannot be reused by an attacker"
+    ],
+    "evidence_pages": [
+      125
+    ],
+    "evidence_quotes": [
+      "A non-secret value used in a cryptographic process, usually to ensure that the results of computations for one instance cannot be reused by an attacker."
+    ]
+  },
+  {
+    "qid": "R1-L024",
+    "kind": "local",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "What is a 'side-channel attack' as defined in the glossary?",
+    "answer_key": "An attack enabled by the leakage of information from a physical cryptosystem. Characteristics that could be exploited include timing, power consumption, electromagnetic emissions, and acoustic emissions.",
+    "key_phrases": [
+      "leakage of information from a physical cryptosystem",
+      "timing, power consumption, electromagnetic emissions, and acoustic emissions"
+    ],
+    "evidence_pages": [
+      125
+    ],
+    "evidence_quotes": [
+      "An attack enabled by the leakage of information from a physical cryptosystem.",
+      "Characteristics that could be exploited in a side-channel attack include timing, power consumption, electromagnetic emissions, and acoustic emissions."
+    ]
+  },
+  {
+    "qid": "R1-S001",
+    "kind": "synthesis",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "What connection requirement must an out-of-band authenticator meet, and how may it uniquely authenticate itself to the verifier?",
+    "answer_key": "The out-of-band authenticator SHALL establish a separate channel with the verifier to retrieve the out-of-band secret or authentication request; the channel is out-of-band with respect to the primary channel (even if it terminates on the same device) provided the device does not leak information between channels without claimant participation. To uniquely authenticate itself it SHALL use one of: (1) approved cryptography to establish a mutually authenticated protected channel (e.g., client-authenticated TLS); (2) authenticate to a public mobile telephone network using a SIM card or equivalent secret unique to the subscriber, only if the secret is sent via PSTN or an encrypted instant messaging service; or (3) a wired connection to the PSTN that the verifier can call.",
+    "key_phrases": [
+      "SHALL establish a separate channel with the verifier",
+      "does not leak information from one channel to the other without the claimant’s participation",
+      "mutually authenticated protected channel",
+      "SIM card or equivalent secret"
+    ],
+    "evidence_pages": [
+      31,
+      32
+    ],
+    "evidence_quotes": [
+      "The out-of-band authenticator SHALL establish a separate channel with the verifier to retrieve the out-of-band secret or authentication request.",
+      "provided that the device does not leak information from one channel to the other without the claimant’s participation",
+      "establish a mutually authenticated protected channel",
+      "using a SIM card or equivalent secret that uniquely identifies the subscriber"
+    ]
+  },
+  {
+    "qid": "R1-S002",
+    "kind": "synthesis",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "What session-integrity attacks does the document discuss, and what mitigation requirements does it give for XSS and CSRF?",
+    "answer_key": "Session hijacking attacks after authentication can have similar security impacts. For XSS-related risks the document says to sanitize all information to be displayed to ensure it does not contain executable content, and it recommends making session secrets inaccessible to mobile code. For CSRF it says to embed and verify a session identifier for web requests; POST/PUT content SHALL contain a session identifier that the RP SHALL verify to protect against CSRF. Session secrets SHOULD NOT be stored in insecure locations such as HTML5 Local Storage.",
+    "key_phrases": [
+      "sanitize all information to be displayed",
+      "session secrets be made inaccessible to mobile code",
+      "session identifier",
+      "cross-site request forgery (CSRF)",
+      "HTML5 Local Storage"
+    ],
+    "evidence_pages": [
+      65,
+      66,
+      76
+    ],
+    "evidence_quotes": [
+      "sanitize all information to be displayed",
+      "session secrets be made inaccessible to mobile code",
+      "embed and verify a session identifier for web requests",
+      "POST/PUT content SHALL contain a session identifier that the RP SHALL verify to protect against cross-site request forgery (CSRF)",
+      "HTML5 Local Storage"
+    ]
+  },
+  {
+    "qid": "R1-S003",
+    "kind": "synthesis",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "What must a privacy risk assessment evaluate, and what agency-specific privacy compliance obligations may authenticator records trigger?",
+    "answer_key": "The privacy risk assessment should evaluate the likelihood that records retention could create a privacy problem for the subscriber (e.g., loss of trust) and the impact if such a problem did occur. For federal agencies, the agency SHALL consult its Senior Agency Official for Privacy (SAOP) and analyze whether collection of personal information to issue or maintain authenticators triggers the Privacy Act of 1974; it SHALL publish a SORN and a Privacy Impact Assessment (PIA) as applicable. It SHALL also consult the SAOP about the E-Government Act of 2002 and publish a PIA as applicable.",
+    "key_phrases": [
+      "likelihood that the records retention could create a privacy problem",
+      "impact if such a problem did occur",
+      "Senior Agency Official for Privacy",
+      "Privacy Impact Assessment",
+      "SORN"
+    ],
+    "evidence_pages": [
+      20,
+      21,
+      77
+    ],
+    "evidence_quotes": [
+      "The likelihood that the records retention could create a privacy problem for the subscriber",
+      "The impact if such a problem did occur",
+      "consult with their Senior Agency Official for Privacy (SAOP)",
+      "publish a Privacy Impact Assessment (PIA)",
+      "publish a System of Records Notice (SORN)"
+    ]
+  },
+  {
+    "qid": "R1-S004",
+    "kind": "synthesis",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "What usability problems does the document identify for fingerprint, facial, and iris biometrics, and what alternative must be available?",
+    "answer_key": "Fingerprint: users must remember which fingers they enrolled; moisture, age, sex, and occupation affect capture. Facial: artifacts such as glasses, lighting, facial expressions, and pose affect accuracy. Iris: colored contacts, eye surgery, and lighting (especially for certain iris colors) affect accuracy. Intermittent events include degraded fingerprints or injuries, dirty/dry/wet hands, gloves or masks, natural facial or weight changes, and eye surgery. An alternative authentication method must be readily available and clearly communicated; users should never be required to attempt biometric authentication and should be permitted to use a password as an alternative second factor.",
+    "key_phrases": [
+      "users have to remember which fingers",
+      "colored contacts",
+      "alternative authentication method must be readily available",
+      "password as an alternative second factor"
+    ],
+    "evidence_pages": [
+      89,
+      90
+    ],
+    "evidence_quotes": [
+      "Users have to remember which fingers they used for initial enrollment.",
+      "Wearing colored contacts may affect iris recognition accuracy.",
+      "An alternative authentication method must be readily available and clearly communicated.",
+      "permitted to use a password as an alternative second factor"
+    ]
+  },
+  {
+    "qid": "R1-S005",
+    "kind": "synthesis",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "What are the two ways to throttle local activation-factor attempts, and what is the maximum number of consecutive failed activation attempts?",
+    "answer_key": "Throttling local activation factors can be done by (1) the authenticator itself handling it by keeping count of invalid activation attempts, or (2) when activated incorrectly, the authenticator producing an invalid authenticator output that will be rejected and throttled by the verifier. The authenticator or verifier SHALL implement a retry-limiting mechanism limiting consecutive failed activation attempts to no more than 10; once reached, the authenticator SHALL be disabled and a different authenticator SHALL be required.",
+    "key_phrases": [
+      "keeping count of invalid activation attempts",
+      "produce an invalid authenticator output",
+      "no more than 10"
+    ],
+    "evidence_pages": [
+      49,
+      100
+    ],
+    "evidence_quotes": [
+      "the authenticator itself could handle the throttling by keeping count of invalid activation attempts",
+      "the authenticator could produce an invalid authenticator output that will be rejected and throttled by the verifier",
+      "to no more than 10"
+    ]
+  },
+  {
+    "qid": "R1-S006",
+    "kind": "synthesis",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "Why does Appendix A discourage composition rules, and what does Section 3.1.1 require instead?",
+    "answer_key": "Composition rules are discouraged because users respond in very predictable ways (e.g., choosing “Password1” when required to include an uppercase letter and a number); the benefit is less significant than initially thought and usability/memorability impacts are severe. Section 3.1.1 therefore says verifiers and CSPs SHALL NOT impose other composition rules; instead, a blocklist compares the entire password against commonly used, expected, or compromised values and requires a different secret with the reason for rejection.",
+    "key_phrases": [
+      "very predictable ways",
+      "SHALL NOT impose other composition rules",
+      "blocklist"
+    ],
+    "evidence_pages": [
+      25,
+      99
+    ],
+    "evidence_quotes": [
+      "users respond in very predictable ways to the requirements imposed by composition rules",
+      "Verifiers and CSPs SHALL NOT impose other composition rules",
+      "blocklist"
+    ]
+  },
+  {
+    "qid": "R1-S007",
+    "kind": "synthesis",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "Why does the document call authenticator recovery a weak point, and what account recovery methods does it recognize?",
+    "answer_key": "The weak point in many authentication mechanisms is the process followed when a subscriber loses control of one or more authenticators and needs to replace them; it is essential that one authentication factor cannot be leveraged to obtain an authenticator of a different factor. The document recognizes four classes of account recovery methods: saved recovery codes, issued recovery codes, use of recovery contacts, and repeated identity proofing. CSPs SHALL support one or more of these.",
+    "key_phrases": [
+      "weak point in many authentication mechanisms",
+      "one authentication factor cannot be leveraged",
+      "saved recovery codes",
+      "repeated identity proofing"
+    ],
+    "evidence_pages": [
+      58,
+      76
+    ],
+    "evidence_quotes": [
+      "The weak point in many authentication mechanisms is the process followed when a subscriber loses control of one or more authenticators and needs to replace them.",
+      "one authentication factor cannot be leveraged to obtain an authenticator of a different factor",
+      "Saved recovery codes",
+      "use of recovery contacts",
+      "repeated identity proofing"
+    ]
+  },
+  {
+    "qid": "R1-S008",
+    "kind": "synthesis",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "What are the threats and mitigations listed for syncable authenticators?",
+    "answer_key": "Table 5 lists: unauthorized key use or loss of control (mitigate with enterprise device management, mechanisms to view keys/status/sharing, and user education); sync fabric compromise (store only encrypted key material, access controls, evaluate cloud services for FISMA moderate or comparable protections, use hardware security modules); unauthorized access to sync fabric and recovery (recovery consistent with SP 800-63B, restrict recovery for federal enterprise keys, bind multiple authenticators, require AAL2 authentication to add authenticators, notify the user); and revocation (central identity management account, SSO/federation, policies/tools for periodic key review).",
+    "key_phrases": [
+      "Unauthorized key use or loss of control",
+      "Sync fabric compromise",
+      "Unauthorized access to sync fabric and recovery",
+      "Revocation"
+    ],
+    "evidence_pages": [
+      107,
+      108,
+      109
+    ],
+    "evidence_quotes": [
+      "Unauthorized key use or loss of control",
+      "Sync fabric compromise",
+      "Unauthorized access to sync fabric and recovery",
+      "Revocation"
+    ]
+  },
+  {
+    "qid": "R1-S009",
+    "kind": "synthesis",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "What encryption and federal-enterprise protections apply to authentication keys stored in a sync fabric?",
+    "answer_key": "Authentication keys cloned or exported to a sync fabric SHALL only be stored in an encrypted form using a key with at least 112 bits of security; they SHOULD be encrypted using a method that employs a user-controlled secret. All authentication transactions SHALL perform private-key operations on the local device using keys generated on-device or recovered from the sync fabric. Federal enterprise authentication keys SHALL be stored in sync fabrics with FISMA moderate protections or equivalent.",
+    "key_phrases": [
+      "encrypted form using a key with the minimum security strength",
+      "user-controlled secret",
+      "perform private-key operations on the local device",
+      "FISMA",
+      "moderate protections or equivalent"
+    ],
+    "evidence_pages": [
+      102,
+      103
+    ],
+    "evidence_quotes": [
+      "SHALL only be stored in an encrypted form using a key with the minimum security strength",
+      "user-controlled secret",
+      "perform private-key operations on the local device",
+      "FISMA",
+      "moderate protections or equivalent"
+    ]
+  },
+  {
+    "qid": "R1-S010",
+    "kind": "synthesis",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "What happens if a WebAuthn User Verified flag is not set when a syncable authenticator is used?",
+    "answer_key": "The User Verified flag indicates that the authenticator has locally authenticated the user; verifiers SHALL indicate that UV is preferred and SHALL inspect responses to confirm the UV value. If the user is not verified, agencies SHALL treat the authenticator as a single-factor cryptographic authenticator. For a syncable authenticator without user verification, the verifier prompts for an additional authentication factor as part of the transaction.",
+    "key_phrases": [
+      "User Verified flag",
+      "SHALL treat the authenticator as a single-factor cryptographic authenticator",
+      "prompts for an additional authentication factor"
+    ],
+    "evidence_pages": [
+      104,
+      106
+    ],
+    "evidence_quotes": [
+      "The User Verified flag indicates that the authenticator has locally authenticated the user",
+      "If the user is not verified, agencies SHALL treat the authenticator as a single-factor cryptographic authenticator",
+      "prompts for an additional authentication factor"
+    ]
+  },
+  {
+    "qid": "R1-S011",
+    "kind": "synthesis",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "How may fraud indicators and adaptive authentication techniques be used, and what must CSPs or verifiers do about their use?",
+    "answer_key": "At all AALs, indicators of potential fraud MAY be used to lower the risk of misauthentication; CSPs or verifiers SHALL assess their use for efficacy and include fraud indicators in the authentication privacy risk assessment; their use does not change the AAL. Additional techniques MAY reduce the chance of locking out the legitimate claimant, including requiring a wait after a failed attempt that increases toward the maximum allowance, and risk-based or adaptive techniques using IP address, geolocation, timing of request patterns, or browser metadata.",
+    "key_phrases": [
+      "indicators of potential fraud",
+      "SHALL assess their use of indicators of potential fraud for efficacy",
+      "wait after a failed attempt",
+      "risk-based or adaptive authentication techniques"
+    ],
+    "evidence_pages": [
+      15,
+      42
+    ],
+    "evidence_quotes": [
+      "indicators of potential fraud",
+      "SHALL assess their use of indicators of potential fraud for efficacy",
+      "Requiring the claimant to wait after a failed attempt",
+      "risk-based or adaptive authentication techniques"
+    ]
+  },
+  {
+    "qid": "R1-S012",
+    "kind": "synthesis",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "What accessibility and legibility guidance does the document give for authentication interfaces?",
+    "answer_key": "Section 508 requires federal agencies to make electronic and information technology accessible to people with disabilities, and identity service providers are expected to comply. Guidance includes writing user-facing text in plain language for the intended audience, legible fonts (high contrast; sans serif on electronic displays; a minimum font size of 12 points where it fits), avoiding icons that could be confused with security indicators in browsers, and providing alternative authentication options.",
+    "key_phrases": [
+      "Section 508",
+      "minimum font size of 12 points",
+      "alternative authentication options",
+      "plain language for the intended audience"
+    ],
+    "evidence_pages": [
+      80,
+      81,
+      90
+    ],
+    "evidence_quotes": [
+      "Section 508 of the Rehabilitation Act of 1973",
+      "a minimum font size of 12 points",
+      "Alternative authentication options",
+      "plain language for the intended audience"
+    ]
+  },
+  {
+    "qid": "R1-S013",
+    "kind": "synthesis",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "What mitigations does Table 4 give for theft and duplication of authenticators?",
+    "answer_key": "For theft: use multi-factor authenticators that must be activated through a password or biometric, or use a combination that includes a password or biometric. For duplication: use authenticators from which it is difficult to extract and duplicate long-term authentication secrets; enforce AAL2 requirements for access to sync fabrics that contain exported authentication keys, and only allow them to be imported into trusted devices.",
+    "key_phrases": [
+      "Use multi-factor authenticators that must be activated through a password or biometric",
+      "difficult to extract and duplicate long-term authentication secrets",
+      "Enforce AAL2 requirements for access to sync fabrics"
+    ],
+    "evidence_pages": [
+      69,
+      70,
+      73,
+      74
+    ],
+    "evidence_quotes": [
+      "Use multi-factor authenticators that must be activated through a password or biometric",
+      "difficult to extract and duplicate long-term authentication secrets",
+      "Enforce AAL2 requirements for access to sync fabrics that contain exported authentication keys",
+      "only allow them to be imported into trusted devices"
+    ]
+  },
+  {
+    "qid": "R1-S014",
+    "kind": "synthesis",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "How do online and offline password attacks differ, and what does that imply for password strength?",
+    "answer_key": "Online attacks, in which the attacker attempts to log in by guessing the password, can be mitigated by limiting the permitted login attempt rate. Offline attacks, where the attacker obtains hashed passwords through a database breach, are not subject to rate limiting and require passwords to be orders of magnitude more complex; salting and computationally expensive hashing raise the attacker’s cost. Password length is a primary factor in characterizing strength, though extremely long passwords may require excessive hashing time, so a reasonable limit is acceptable.",
+    "key_phrases": [
+      "Online attacks",
+      "Offline attacks",
+      "orders of magnitude more complex",
+      "extremely long passwords",
+      "minimum password length required depends on the threat model being addressed"
+    ],
+    "evidence_pages": [
+      98,
+      99
+    ],
+    "evidence_quotes": [
+      "Online attacks in which the attacker attempts to log in by guessing the password",
+      "Offline attacks are possible when the attacker obtains one or more hashed passwords",
+      "orders of magnitude more complex",
+      "extremely long passwords",
+      "minimum password length required depends on the threat model being addressed"
+    ]
+  },
+  {
+    "qid": "R1-S015",
+    "kind": "synthesis",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "How is a side-channel attack on an authenticator described, and what does Table 4 recommend as mitigation?",
+    "answer_key": "A side-channel attack exposes the authenticator’s secret using physical characteristics of the authenticator, such as differential power analysis or response-time analysis. Mitigation: use authenticator algorithms that maintain constant power consumption and timing regardless of secret values. Hardware-based authenticators and verifiers at AAL3 SHOULD resist relevant side-channel attacks (e.g., timing and power-consumption analysis).",
+    "key_phrases": [
+      "Side-Channel Attack",
+      "constant power consumption and timing",
+      "SHOULD resist relevant side-channel"
+    ],
+    "evidence_pages": [
+      20,
+      71,
+      74
+    ],
+    "evidence_quotes": [
+      "Side-Channel Attack",
+      "constant power consumption and timing",
+      "SHOULD resist relevant side-channel"
+    ]
+  },
+  {
+    "qid": "R1-S016",
+    "kind": "synthesis",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "How does the document treat biometric presentation for authentication intent, and what explicit mechanism is required?",
+    "answer_key": "The presentation of biometric characteristics does not always establish authentication intent; for example, a front-facing camera on a mobile phone capturing a face is not necessarily intent. In such scenarios, an explicit mechanism (e.g., tapping a software or physical button) SHALL be provided to establish authentication intent. Biometrics SHALL only be used as part of multi-factor authentication with a physical authenticator.",
+    "key_phrases": [
+      "does not always establish authentication intent",
+      "explicit mechanism",
+      "part of multi-factor authentication with a physical authenticator"
+    ],
+    "evidence_pages": [
+      43,
+      48
+    ],
+    "evidence_quotes": [
+      "does not always establish authentication intent",
+      "an explicit mechanism",
+      "Biometrics SHALL only be used as part of multi-factor authentication with a physical authenticator"
+    ]
+  }
+]

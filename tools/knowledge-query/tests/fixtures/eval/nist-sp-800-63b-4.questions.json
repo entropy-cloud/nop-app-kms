@@ -1,0 +1,2838 @@
+[
+  {
+    "qid": "L001",
+    "kind": "local",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "Which earlier NIST Special Publication does this document supersede?",
+    "answer_key": "NIST Special Publication (SP) 800-63B.",
+    "key_phrases": [
+      "supersedes NIST Special Publication",
+      "SP 800-63B"
+    ],
+    "evidence_pages": [
+      5
+    ],
+    "evidence_quotes": [
+      "This publication supersedes NIST Special Publication (SP) 800-63B."
+    ]
+  },
+  {
+    "qid": "L002",
+    "kind": "local",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "How do the three authentication assurance levels differ in the authentication factors they require?",
+    "answer_key": "AAL1 requires single-factor authentication (MFA is recommended); AAL2 requires proof of possession and control of two distinct authentication factors; AAL3 requires two distinct factors plus a phishing-resistant authenticator with a non-exportable key, based on a public-key cryptographic protocol.",
+    "key_phrases": [
+      "AAL1 requires only single-factor authentication",
+      "two distinct authentication factors",
+      "public-key cryptographic protocol"
+    ],
+    "evidence_pages": [
+      13
+    ],
+    "evidence_quotes": [
+      "AAL1 requires only single-factor authentication using a wide range of available authentication technologies.",
+      "Proof of the possession and control of two distinct authentication factors is required.",
+      "Authentication at AAL3 is based on the proof of possession of a key through the use of a public-key cryptographic protocol."
+    ]
+  },
+  {
+    "qid": "L003",
+    "kind": "local",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "Which numbered sections of SP 800-63B-4 are normative, and which appendix is normative?",
+    "answer_key": "Sections 2, 3, 4, and 5 are normative; Appendix B (Syncable Authenticators) is also normative. The other sections and appendices are informative.",
+    "key_phrases": [
+      "Section 2 describes requirements for AALs. This section is normative.",
+      "Appendix B discusses syncable authenticators. This appendix is normative."
+    ],
+    "evidence_pages": [
+      14
+    ],
+    "evidence_quotes": [
+      "Section 2 describes requirements for AALs. This section is normative.",
+      "Appendix B discusses syncable authenticators. This appendix is normative."
+    ]
+  },
+  {
+    "qid": "L004",
+    "kind": "local",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "What minimum AAL must federal agencies select when personal information is made available online?",
+    "answer_key": "A minimum of AAL2.",
+    "key_phrases": [
+      "minimum of AAL2",
+      "personal information is made available online"
+    ],
+    "evidence_pages": [
+      15
+    ],
+    "evidence_quotes": [
+      "Therefore, federal agencies SHALL select a minimum of AAL2 when personal information is made available online."
+    ]
+  },
+  {
+    "qid": "L005",
+    "kind": "local",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "Do fraud indicators used before or during authentication change a transaction's AAL or substitute for an authentication factor?",
+    "answer_key": "No. Their use does not impact or change the AAL of a transaction or substitute for an authentication factor.",
+    "key_phrases": [
+      "does not impact or change the AAL",
+      "substitute for an authentication factor"
+    ],
+    "evidence_pages": [
+      15
+    ],
+    "evidence_quotes": [
+      "The use of potential fraud indicators prior to or during the authentication process does not impact or change the AAL of a transaction or substitute for an authentication factor."
+    ]
+  },
+  {
+    "qid": "L006",
+    "kind": "local",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "At AAL1, what FIPS 140 validation is required for verifiers operated by or on behalf of federal agencies?",
+    "answer_key": "Their cryptography SHALL be validated to meet FIPS 140 Level 1.",
+    "key_phrases": [
+      "FIPS140",
+      "Level 1"
+    ],
+    "evidence_pages": [
+      16
+    ],
+    "evidence_quotes": [
+      "Cryptography used by verifiers operated by or on behalf of federal agencies at AAL1 SHALL be validated to meet the requirements of [FIPS140] Level 1."
+    ]
+  },
+  {
+    "qid": "L007",
+    "kind": "local",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "What is the recommended maximum overall reauthentication timeout at AAL1, and is an inactivity timeout required there?",
+    "answer_key": "The overall timeout SHOULD be no more than 30 days; an inactivity timeout MAY be applied but is not required at AAL1.",
+    "key_phrases": [
+      "no more than 30 days at AAL1",
+      "inactivity timeout MAY be applied but is not required at AAL1"
+    ],
+    "evidence_pages": [
+      17
+    ],
+    "evidence_quotes": [
+      "A definite reauthentication overall timeout SHALL be established, which SHOULD be no more than 30 days at AAL1.",
+      "An inactivity timeout MAY be applied but is not required at AAL1."
+    ]
+  },
+  {
+    "qid": "L008",
+    "kind": "local",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "Which multi-factor authenticator types may be used at AAL2?",
+    "answer_key": "A multi-factor out-of-band authenticator, a multi-factor OTP, or multi-factor cryptographic authentication.",
+    "key_phrases": [
+      "Multi-factor out-of-band authenticator",
+      "Multi-factor OTP",
+      "Multi-factor cryptographic authentication"
+    ],
+    "evidence_pages": [
+      17
+    ],
+    "evidence_quotes": [
+      "Multi-factor out-of-band authenticator (Sec. 3.1.3.4)",
+      "Multi-factor OTP (Sec. 3.1.5)",
+      "Multi-factor cryptographic authentication (Sec. 3.1.7)"
+    ]
+  },
+  {
+    "qid": "L009",
+    "kind": "local",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "When AAL2 uses two single-factor authenticators, what must the combination include?",
+    "answer_key": "One physical authenticator (something you have) chosen from look-up secret, out-of-band device, single-factor OTP, or single-factor cryptographic authentication, combined with either a password or a biometric comparison.",
+    "key_phrases": [
+      "one physical authenticator",
+      "in conjunction with either a password (Sec. 3.1.1) or a biometric comparison",
+      "Look-up secret (Sec. 3.1.2)",
+      "Single-factor cryptographic authentication (Sec. 3.1.6)"
+    ],
+    "evidence_pages": [
+      17
+    ],
+    "evidence_quotes": [
+      "the combination SHALL include one physical authenticator",
+      "in conjunction with either a password (Sec. 3.1.1) or a biometric comparison",
+      "Look-up secret (Sec. 3.1.2)",
+      "Single-factor cryptographic authentication (Sec. 3.1.6)"
+    ]
+  },
+  {
+    "qid": "L010",
+    "kind": "local",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "At AAL2, what do the rules require for replay resistance and recommend for authentication intent?",
+    "answer_key": "At least one authenticator SHALL be replay-resistant; authentication at AAL2 SHOULD demonstrate authentication intent from at least one authenticator.",
+    "key_phrases": [
+      "At least one authenticator used at AAL2 SHALL be replay-resistant",
+      "SHOULD demonstrate authentication intent from at least one authenticator"
+    ],
+    "evidence_pages": [
+      18
+    ],
+    "evidence_quotes": [
+      "At least one authenticator used at AAL2 SHALL be replay-resistant, as described in Sec. 3.2.7.",
+      "Authentication at AAL2 SHOULD demonstrate authentication intent from at least one authenticator, as discussed in Sec. 3.2.8."
+    ]
+  },
+  {
+    "qid": "L011",
+    "kind": "local",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "Must an AAL2 verifier offer a phishing-resistant authentication option?",
+    "answer_key": "Yes. Verifiers SHALL offer at least one phishing-resistant authentication option at AAL2.",
+    "key_phrases": [
+      "Verifiers SHALL offer at least one phishing-resistant authentication option at AAL2"
+    ],
+    "evidence_pages": [
+      18
+    ],
+    "evidence_quotes": [
+      "Verifiers SHALL offer at least one phishing-resistant authentication option at AAL2, as described in Sec. 3.2.5."
+    ]
+  },
+  {
+    "qid": "L012",
+    "kind": "local",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "At AAL2, what is the recommended inactivity timeout, and how may a subscriber reauthenticate after inactivity before the overall timeout expires?",
+    "answer_key": "The inactivity timeout SHOULD be no more than 1 hour. After it occurs but before the overall timeout, the verifier MAY allow reauthentication using only a successful password or biometric comparison together with the session secret.",
+    "key_phrases": [
+      "no more than 1 hour",
+      "successful password or biometric comparison in conjunction with the session secret"
+    ],
+    "evidence_pages": [
+      18
+    ],
+    "evidence_quotes": [
+      "The inactivity timeout SHOULD be no more than 1 hour.",
+      "When the inactivity timeout has occurred but the overall timeout has not yet occurred, the verifier MAY allow the subscriber to reauthenticate using only a successful password or biometric comparison in conjunction with the session secret, as described in Sec. 5.1."
+    ]
+  },
+  {
+    "qid": "L013",
+    "kind": "local",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "What two authenticator combinations are permitted at AAL3?",
+    "answer_key": "Multi-factor cryptographic authentication, or single-factor cryptographic authentication used in conjunction with either a password or a biometric comparison.",
+    "key_phrases": [
+      "Multi-factor cryptographic authentication",
+      "Single-factor cryptographic authentication",
+      "a password (Sec. 3.1.1) or a biometric comparison"
+    ],
+    "evidence_pages": [
+      19
+    ],
+    "evidence_quotes": [
+      "AAL3 authentication SHALL require one of the following authenticator combinations:",
+      "Multi-factor cryptographic authentication (Sec. 3.1.7)",
+      "Single-factor cryptographic authentication (Sec. 3.1.6) used in conjunction with either a password (Sec. 3.1.1) or a biometric comparison"
+    ]
+  },
+  {
+    "qid": "L014",
+    "kind": "local",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "What does AAL3 require for authentication intent and replay resistance?",
+    "answer_key": "All authentication and reauthentication processes at AAL3 SHALL demonstrate authentication intent from at least one authenticator, and the cryptographic authentication protocol SHALL be replay-resistant.",
+    "key_phrases": [
+      "All authentication and reauthentication processes at AAL3 SHALL demonstrate authentication intent",
+      "SHALL be replay-resistant"
+    ],
+    "evidence_pages": [
+      19
+    ],
+    "evidence_quotes": [
+      "The cryptographic authentication protocol SHALL be replay-resistant, as described in Sec. 3.2.7.",
+      "All authentication and reauthentication processes at AAL3 SHALL demonstrate authentication intent from at least one authenticator, as described in Sec. 3.2.8."
+    ]
+  },
+  {
+    "qid": "L015",
+    "kind": "local",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "What are AAL3's overall and inactivity timeout limits, and does AAL3 allow the AAL2-style reduced reauthentication?",
+    "answer_key": "Overall timeout SHALL be no more than 12 hours; inactivity timeout SHOULD be no more than 15 minutes. Unlike AAL2, AAL3 reauthentication requirements are the same as for initial authentication at AAL3.",
+    "key_phrases": [
+      "no more than 12 hours",
+      "no more than 15 minutes",
+      "same as for initial authentication at AAL3"
+    ],
+    "evidence_pages": [
+      20
+    ],
+    "evidence_quotes": [
+      "At AAL3, the overall timeout for reauthentication SHALL be no more than 12 hours.",
+      "The inactivity timeout SHOULD be no more than 15 minutes.",
+      "Unlike AAL2, AAL3 reauthentication requirements are the same as for initial authentication at AAL3."
+    ]
+  },
+  {
+    "qid": "L016",
+    "kind": "local",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "May syncable authenticators be used at AAL3?",
+    "answer_key": "No. Syncable authenticators SHALL NOT be used at AAL3.",
+    "key_phrases": [
+      "syncable authenticators SHALL NOT be used at AAL3"
+    ],
+    "evidence_pages": [
+      20
+    ],
+    "evidence_quotes": [
+      "Since syncable authenticators (described in Appendix B) require the private key to be exportable, syncable authenticators SHALL NOT be used at AAL3."
+    ]
+  },
+  {
+    "qid": "L017",
+    "kind": "local",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "At AAL3, to what FIPS 140 level must single-factor and multi-factor authenticators be validated?",
+    "answer_key": "They SHALL be validated to meet FIPS 140 Level 1 or higher overall.",
+    "key_phrases": [
+      "Level 1 or higher overall"
+    ],
+    "evidence_pages": [
+      19
+    ],
+    "evidence_quotes": [
+      "Single-factor and multi-factor authenticators used at AAL3 SHALL be validated to meet the requirements of [FIPS140] Level 1 or higher overall."
+    ]
+  },
+  {
+    "qid": "L018",
+    "kind": "local",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "What redress mechanisms must the verifier and associated CSP or IdP provide?",
+    "answer_key": "Mechanisms for redress of subscriber complaints and problems arising from subscriber authentication processes; they SHALL be easy for subscribers to find and use, and the CSP or IdP SHALL assess their efficacy.",
+    "key_phrases": [
+      "mechanisms for the redress of subscriber complaints",
+      "easy for subscribers to find and use",
+      "assess the mechanisms for efficacy"
+    ],
+    "evidence_pages": [
+      21
+    ],
+    "evidence_quotes": [
+      "The verifier and associated CSP or IdP SHALL provide mechanisms for the redress of subscriber complaints and problems that arise from subscriber authentication processes, as described in Sec. 5.6 of [SP800-63].",
+      "These mechanisms SHALL be easy for subscribers to find and use.",
+      "The CSP or IdP SHALL assess the mechanisms for efficacy in resolving complaints or problems."
+    ]
+  },
+  {
+    "qid": "L019",
+    "kind": "local",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "According to Table 1, what is the phishing-resistance status at each AAL?",
+    "answer_key": "AAL1: not required. AAL2: recommended and must be available. AAL3: required.",
+    "key_phrases": [
+      "Phishing Resistance",
+      "Not required",
+      "Recommended",
+      "Must be available",
+      "Required"
+    ],
+    "evidence_pages": [
+      22
+    ],
+    "evidence_quotes": [
+      "Phishing Resistance Not required Recommended; Must be available Required"
+    ]
+  },
+  {
+    "qid": "L020",
+    "kind": "local",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "What is the minimum password length for a password used as a single-factor authenticator versus one used only as part of multi-factor authentication?",
+    "answer_key": "At least 15 characters for single-factor use; at least 8 characters when used only as part of multi-factor authentication.",
+    "key_phrases": [
+      "minimum of 15 characters in length",
+      "minimum of eight characters in length"
+    ],
+    "evidence_pages": [
+      25
+    ],
+    "evidence_quotes": [
+      "Verifiers and CSPs SHALL require passwords that are used as a single-factor authentication mechanism to be a minimum of 15 characters in length.",
+      "Verifiers and CSPs MAY allow passwords that are only used as part of multi-factor authentication processes to be shorter but SHALL require them to be a minimum of eight characters in length."
+    ]
+  },
+  {
+    "qid": "L021",
+    "kind": "local",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "What maximum password length should verifiers and CSPs permit?",
+    "answer_key": "A maximum password length of at least 64 characters.",
+    "key_phrases": [
+      "maximum password length of at least 64 characters"
+    ],
+    "evidence_pages": [
+      25
+    ],
+    "evidence_quotes": [
+      "Verifiers and CSPs SHOULD permit a maximum password length of at least 64 characters."
+    ]
+  },
+  {
+    "qid": "L022",
+    "kind": "local",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "Does SP 800-63B-4 allow composition rules or periodic password changes?",
+    "answer_key": "No. Verifiers and CSPs SHALL NOT impose other composition rules and SHALL NOT require periodic password changes; they SHALL force a change if there is evidence the authenticator has been compromised.",
+    "key_phrases": [
+      "SHALL NOT impose other composition rules",
+      "SHALL NOT require subscribers to change passwords periodically",
+      "force a change if there is evidence"
+    ],
+    "evidence_pages": [
+      25
+    ],
+    "evidence_quotes": [
+      "Verifiers and CSPs SHALL NOT impose other composition rules (e.g., requiring mixtures of different character types) for passwords.",
+      "Verifiers and CSPs SHALL NOT require subscribers to change passwords periodically.",
+      "However, verifiers SHALL force a change if there is evidence that the authenticator has been compromised."
+    ]
+  },
+  {
+    "qid": "L023",
+    "kind": "local",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "What does the document prohibit concerning password hints and knowledge-based authentication?",
+    "answer_key": "Verifiers and CSPs SHALL NOT permit a subscriber to store a hint accessible to an unauthenticated claimant, and SHALL NOT prompt subscribers to use knowledge-based authentication or security questions when choosing passwords.",
+    "key_phrases": [
+      "store a hint",
+      "knowledge-based authentication",
+      "security questions"
+    ],
+    "evidence_pages": [
+      25
+    ],
+    "evidence_quotes": [
+      "Verifiers and CSPs SHALL NOT permit the subscriber to store a hint (e.g., a reminder of how the password was created) that is accessible to an unauthenticated claimant.",
+      "Verifiers and CSPs SHALL NOT prompt subscribers to use knowledge-based authentication (KBA) (e.g., “What was the name of your first pet?”) or security questions when choosing passwords."
+    ]
+  },
+  {
+    "qid": "L024",
+    "kind": "local",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "How must a verifier compare a prospective password against a blocklist?",
+    "answer_key": "The entire password SHALL be subject to comparison, not substrings or words that might be contained in it. If the password is found on the blocklist, the CSP SHALL require a different secret and SHALL provide the reason for rejection.",
+    "key_phrases": [
+      "entire password SHALL be subject to comparison",
+      "SHALL provide the reason for rejection"
+    ],
+    "evidence_pages": [
+      26
+    ],
+    "evidence_quotes": [
+      "The entire password SHALL be subject to comparison, not substrings or words that might be contained therein.",
+      "If the chosen password is found on the blocklist, the CSP SHALL require the subscriber to select a different secret and SHALL provide the reason for rejection."
+    ]
+  },
+  {
+    "qid": "L025",
+    "kind": "local",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "What are the salt requirements for stored passwords?",
+    "answer_key": "The salt SHALL be at least 32 bits in length and chosen to minimize salt value collisions among stored hashes; both the salt and the resulting hash SHALL be stored for each password.",
+    "key_phrases": [
+      "at least 32 bits in length",
+      "minimize salt value collisions"
+    ],
+    "evidence_pages": [
+      27
+    ],
+    "evidence_quotes": [
+      "The salt SHALL be at least 32 bits in length and chosen to minimize salt value collisions among stored hashes (i.e., to prevent multiple subscriber accounts from having the same hashed password).",
+      "Both the salt value and the resulting hash SHALL be stored for each password."
+    ]
+  },
+  {
+    "qid": "L026",
+    "kind": "local",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "What minimum length applies to look-up secrets?",
+    "answer_key": "At least six decimal digits (or equivalent).",
+    "key_phrases": [
+      "at least six decimal digits"
+    ],
+    "evidence_pages": [
+      28
+    ],
+    "evidence_quotes": [
+      "Look-up secrets SHALL be at least six decimal digits (or equivalent) in length."
+    ]
+  },
+  {
+    "qid": "L027",
+    "kind": "local",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "What additional verification requirements apply to look-up secrets shorter than 112 bits?",
+    "answer_key": "They SHALL be stored in a salted and hashed form using a suitable password hashing scheme, with a salt of at least 32 bits, and the verifier SHALL implement a rate-limiting mechanism.",
+    "key_phrases": [
+      "salted and hashed form using a suitable password hashing scheme",
+      "rate-limiting mechanism"
+    ],
+    "evidence_pages": [
+      29
+    ],
+    "evidence_quotes": [
+      "SHALL be stored in a salted and hashed form using a suitable password hashing scheme",
+      "The salt value SHALL be at least 32 bits in length and arbitrarily chosen to minimize salt value collisions among stored hashes.",
+      "The verifier SHALL implement a rate-limiting mechanism that effectively limits the number of failed authentication attempts that can be made on the subscriber account, as described in Sec. 3.2.2."
+    ]
+  },
+  {
+    "qid": "L028",
+    "kind": "local",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "May email be used for out-of-band authentication?",
+    "answer_key": "No. Email SHALL NOT be used for out-of-band authentication.",
+    "key_phrases": [
+      "Email SHALL NOT be used for out-of-band authentication"
+    ],
+    "evidence_pages": [
+      31
+    ],
+    "evidence_quotes": [
+      "Email SHALL NOT be used for out-of-band authentication because it may be vulnerable to:"
+    ]
+  },
+  {
+    "qid": "L029",
+    "kind": "local",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "Within what period must out-of-band authentication be completed, and how often may a given out-of-band secret be accepted?",
+    "answer_key": "It SHALL be considered invalid unless completed within 10 minutes, and the verifier SHALL accept a given authentication secret as valid only once during its validity period.",
+    "key_phrases": [
+      "completed within 10 minutes",
+      "valid only once during the validity period"
+    ],
+    "evidence_pages": [
+      33
+    ],
+    "evidence_quotes": [
+      "In all cases, the authentication SHALL be considered invalid unless completed within 10 minutes.",
+      "Verifiers SHALL accept a given authentication secret as valid only once during the validity period to provide replay resistance, as described in Sec. 3.2.7."
+    ]
+  },
+  {
+    "qid": "L030",
+    "kind": "local",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "What are the minimum length and rate-limiting trigger for an out-of-band authentication secret?",
+    "answer_key": "At least six decimal digits (or equivalent) generated with an approved random bit generator; if the secret is less than 64 bits long, the verifier SHALL implement rate limiting.",
+    "key_phrases": [
+      "at least six decimal digits",
+      "less than 64 bits long",
+      "rate-limiting mechanism"
+    ],
+    "evidence_pages": [
+      33
+    ],
+    "evidence_quotes": [
+      "The verifier SHALL generate random authentication secrets that are at least six decimal digits (or equivalent) in length using an approved random bit generator as described in Sec. 3.2.12.",
+      "If the authentication secret is less than 64 bits long, the verifier SHALL implement a rate-limiting mechanism that effectively limits the total number of consecutive failed authentication attempts that can be made on the subscriber account as described in Sec. 3.2.2."
+    ]
+  },
+  {
+    "qid": "L031",
+    "kind": "local",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "What key-strength, nonce-change, and output-truncation requirements apply to single-factor OTP authenticators?",
+    "answer_key": "The symmetric key and algorithm SHALL provide at least 112 bits of security; a time-based nonce SHALL change at least once every two minutes; output MAY be truncated to as few as six decimal digits.",
+    "key_phrases": [
+      "112 bits",
+      "at least once every two minutes",
+      "six decimal digits"
+    ],
+    "evidence_pages": [
+      35
+    ],
+    "evidence_quotes": [
+      "The secret key and its algorithm SHALL provide at least the minimum security strength specified in the latest revision of [SP800-131A] (i.e., 112 bits as of the date of this publication).",
+      "If the nonce used to generate the authenticator output is based on a real-time clock, the nonce SHALL be changed at least once every two minutes.",
+      "In coordination with the verifier, the authenticator MAY truncate its output to as few as six decimal digits (or an equivalent representation)."
+    ]
+  },
+  {
+    "qid": "L032",
+    "kind": "local",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "What determines the lifetime of a time-based OTP?",
+    "answer_key": "A defined lifetime determined by the expected clock drift in either direction of the authenticator over its lifetime plus an allowance for network delay and claimant entry of the OTP.",
+    "key_phrases": [
+      "expected clock drift",
+      "network delay and claimant entry"
+    ],
+    "evidence_pages": [
+      35
+    ],
+    "evidence_quotes": [
+      "Time-based OTPs [TOTP] SHALL have a defined lifetime that is determined by the expected clock drift in either direction of the authenticator over its lifetime plus an allowance for network delay and claimant entry of the OTP."
+    ]
+  },
+  {
+    "qid": "L033",
+    "kind": "local",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "What are the requirements for the challenge nonce used by a single-factor cryptographic verifier?",
+    "answer_key": "It SHALL be at least 64 bits in length and either unique over the authenticator's lifetime or statistically unique.",
+    "key_phrases": [
+      "at least 64 bits in length",
+      "statistically unique"
+    ],
+    "evidence_pages": [
+      38
+    ],
+    "evidence_quotes": [
+      "The challenge nonce SHALL be at least 64 bits in length and SHALL either be unique over the authenticator’s lifetime or statistically unique (i.e., generated using an approved random bit generator, as described in Sec. 3.2.12)."
+    ]
+  },
+  {
+    "qid": "L034",
+    "kind": "local",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "Are cloud-hosted wallets considered cryptographic multi-factor authenticators?",
+    "answer_key": "No. Access is maintained through authentication over the internet rather than locally; all authentication information from hosted wallets is treated as an assertion.",
+    "key_phrases": [
+      "Cloud-hosted wallets are not considered cryptographic multi-factor authenticators",
+      "treated as an assertion"
+    ],
+    "evidence_pages": [
+      40
+    ],
+    "evidence_quotes": [
+      "Cloud-hosted wallets are not considered cryptographic multi-factor authenticators because access is maintained through authentication over the internet rather than locally.",
+      "All authentication information from hosted wallets is treated as an assertion, as addressed in Sec. 5 of [SP800-63C]."
+    ]
+  },
+  {
+    "qid": "L035",
+    "kind": "local",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "What is the default upper bound on consecutive failed authentication attempts for one authenticator on a subscriber account, and what happens when it is exceeded?",
+    "answer_key": "No more than 100; the authenticator is disabled and must be rebound to the subscriber account to be usable again.",
+    "key_phrases": [
+      "no more than 100",
+      "disabling that authenticator",
+      "rebind to the subscriber account"
+    ],
+    "evidence_pages": [
+      41
+    ],
+    "evidence_quotes": [
+      "Unless otherwise specified in the description of a given authenticator, the verifier SHALL limit consecutive failed authentication attempts using a specific authenticator on a single subscriber account to no more than 100 by disabling that authenticator.",
+      "Authenticators that have been disabled SHALL be required to rebind to the subscriber account, as described in Sec. 4.1, to be usable in the future."
+    ]
+  },
+  {
+    "qid": "L036",
+    "kind": "local",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "What false match rate (FMR) and false non-match rate (FNMR) requirements apply to biometric systems?",
+    "answer_key": "FMR of one in 10000 or better for all demographic groups; FNMR SHOULD be less than 5%.",
+    "key_phrases": [
+      "one in 10000 or better",
+      "less than 5 %",
+      "false non-match rate"
+    ],
+    "evidence_pages": [
+      43
+    ],
+    "evidence_quotes": [
+      "The biometric system SHALL operate with an FMR [ISO/IEC2382-37] of one in 10000 or better for all demographic groups.",
+      "The biometric system SHOULD demonstrate a false non-match rate (FNMR) of less than 5 %."
+    ]
+  },
+  {
+    "qid": "L037",
+    "kind": "local",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "What are the presentation attack detection (PAD) and voice-biometric rules?",
+    "answer_key": "PAD SHOULD be implemented for iris and fingerprint modalities and SHALL for facial recognition; biometric comparison based on voice SHALL NOT be used.",
+    "key_phrases": [
+      "SHALL implement PAD for facial recognition",
+      "voice SHALL NOT be used"
+    ],
+    "evidence_pages": [
+      43
+    ],
+    "evidence_quotes": [
+      "The biometric system SHOULD implement PAD for iris and fingerprint modalities and SHALL implement PAD for facial recognition.",
+      "Biometric comparison based on voice SHALL NOT be used."
+    ]
+  },
+  {
+    "qid": "L038",
+    "kind": "local",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "What consecutive-failure limits apply to biometric authentication with and without PAD?",
+    "answer_key": "No more than 5 consecutive failed attempts, or 10 if PAD is implemented; after that, a delay of at least 30 seconds before each attempt; an overall limit of no more than 50, or 100 with PAD.",
+    "key_phrases": [
+      "five consecutive failed authentication attempts",
+      "10 consecutive failed attempts if PAD",
+      "delay of at least 30 seconds",
+      "no more than 50 consecutive failed authentication attempts"
+    ],
+    "evidence_pages": [
+      44
+    ],
+    "evidence_quotes": [
+      "The biometric system SHALL allow no more than five consecutive failed authentication attempts or 10 consecutive failed attempts if PAD is implemented and meets the above requirements.",
+      "Once that limit has been reached, the biometric authenticator SHALL impose a delay of at least 30 seconds before each subsequent attempt with an overall limit of no more than 50 consecutive failed authentication attempts or 100 if PAD is implemented due to the mitigation of presentation attacks."
+    ]
+  },
+  {
+    "qid": "L039",
+    "kind": "local",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "What signature strength is required for attestation?",
+    "answer_key": "Attestations SHALL be signed using a digital signature providing at least 112 bits of security.",
+    "key_phrases": [
+      "signed using a digital signature",
+      "112 bits"
+    ],
+    "evidence_pages": [
+      45
+    ],
+    "evidence_quotes": [
+      "Attestations SHALL be signed using a digital signature that provides at least the minimum security strength specified in the latest revision of [SP800-131A] (i.e., 112 bits as of the date of this publication)."
+    ]
+  },
+  {
+    "qid": "L040",
+    "kind": "local",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "Why are OTP and out-of-band authenticators not considered phishing-resistant?",
+    "answer_key": "They involve manual entry of an authenticator output, which does not bind the output to the specific session being authenticated; an impostor verifier could relay the output.",
+    "key_phrases": [
+      "manual entry of an authenticator output",
+      "does not bind the authenticator output to the specific session"
+    ],
+    "evidence_pages": [
+      46
+    ],
+    "evidence_quotes": [
+      "Authenticators that involve the manual entry of an authenticator output (e.g., out-of-band and OTP authenticators) SHALL NOT be considered phishing-resistant because the manual entry does not bind the authenticator output to the specific session being authenticated.",
+      "For example, an impostor verifier could relay an authenticator output to the verifier and successfully authenticate."
+    ]
+  },
+  {
+    "qid": "L041",
+    "kind": "local",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "What are the two recognized methods of phishing resistance, and which is considered more secure?",
+    "answer_key": "Channel binding and verifier name binding; channel binding is considered more secure because it is not vulnerable to verifier certificate misissuance or misappropriation.",
+    "key_phrases": [
+      "channel binding and verifier name binding",
+      "channel binding is considered more secure"
+    ],
+    "evidence_pages": [
+      46
+    ],
+    "evidence_quotes": [
+      "Two methods of phishing resistance are recognized: channel binding and verifier name binding.",
+      "Channel binding is considered more secure than verifier name binding because it is not vulnerable to the misissuance or misappropriation of verifier certificates, but both methods satisfy the requirements for phishing resistance."
+    ]
+  },
+  {
+    "qid": "L042",
+    "kind": "local",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "Are passwords considered replay-resistant?",
+    "answer_key": "No. The same authenticator output (the password itself) is provided for each authentication.",
+    "key_phrases": [
+      "passwords are not considered replay-resistant",
+      "same authenticator output"
+    ],
+    "evidence_pages": [
+      47
+    ],
+    "evidence_quotes": [
+      "In contrast, passwords are not considered replay-resistant because the same authenticator output (i.e., the password itself) is provided for each authentication."
+    ]
+  },
+  {
+    "qid": "L043",
+    "kind": "local",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "What does an authentication process have to do to demonstrate authentication intent?",
+    "answer_key": "It must require the claimant to respond explicitly to each authentication or reauthentication request; the authenticator itself SHALL establish authentication intent.",
+    "key_phrases": [
+      "respond explicitly to each authentication or reauthentication request",
+      "authenticator itself SHALL establish authentication intent"
+    ],
+    "evidence_pages": [
+      48
+    ],
+    "evidence_quotes": [
+      "An authentication process demonstrates intent if it requires the claimant to respond explicitly to each authentication or reauthentication request.",
+      "The authenticator itself SHALL establish authentication intent."
+    ]
+  },
+  {
+    "qid": "L044",
+    "kind": "local",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "Which authenticator type is restricted at the time of publication?",
+    "answer_key": "Use of the PSTN for out-of-band authentication.",
+    "key_phrases": [
+      "one restricted authenticator",
+      "use of the PSTN for out-of-band authentication"
+    ],
+    "evidence_pages": [
+      48
+    ],
+    "evidence_quotes": [
+      "At the time of publication of these guidelines, there is one restricted authenticator: the use of the PSTN for out-of-band authentication, as described in Sec. 3.1.3.3."
+    ]
+  },
+  {
+    "qid": "L045",
+    "kind": "local",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "What are the activation-secret length and retry-limit requirements?",
+    "answer_key": "At least four characters SHALL be required (six SHOULD); consecutive failed activation attempts SHALL be limited to no more than 10, after which the authenticator SHALL be disabled and a different authenticator required.",
+    "key_phrases": [
+      "at least four characters in length",
+      "at least six characters in length",
+      "no more than 10"
+    ],
+    "evidence_pages": [
+      49
+    ],
+    "evidence_quotes": [
+      "Authenticators that use activation secrets SHALL require the secrets to be at least four characters in length and SHOULD require the secrets to be at least six characters in length.",
+      "The authenticator or verifier SHALL implement a retry-limiting mechanism that limits the number of consecutive failed activation attempts using the authenticator to no more than 10.",
+      "Once the limit of attempts is reached, the authenticator SHALL be disabled, and a different authenticator SHALL be required for authentication."
+    ]
+  },
+  {
+    "qid": "L046",
+    "kind": "local",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "What maximum wireless range must the authentication process enforce between an authenticator and endpoint?",
+    "answer_key": "No more than 240 meters.",
+    "key_phrases": [
+      "no more than 240 meters"
+    ],
+    "evidence_pages": [
+      50
+    ],
+    "evidence_quotes": [
+      "To minimize the attack surface for threats to the authenticator-endpoint connection, the authentication process SHALL require physical proximity between the authenticator and endpoint by establishing a wireless connection with a range of no more than 240 meters."
+    ]
+  },
+  {
+    "qid": "L047",
+    "kind": "local",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "What are the pairing-code requirements for a wireless association?",
+    "answer_key": "A pairing code or other shared secret SHALL be employed; it SHALL be at least six decimal digits (or equivalent) and conveyed by manual entry or a QR code or similar optically communicated representation.",
+    "key_phrases": [
+      "pairing code",
+      "at least six decimal digits",
+      "manual entry or using a QR code"
+    ],
+    "evidence_pages": [
+      51
+    ],
+    "evidence_quotes": [
+      "The association process SHALL employ a pairing code",
+      "The pairing code SHALL be at least six decimal digits (or equivalent) in length.",
+      "It SHALL be conveyed between the devices by manual entry or using a QR code or similar representation that is optically communicated."
+    ]
+  },
+  {
+    "qid": "L048",
+    "kind": "local",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "What default security strength applies to random values that reference Section 3.2.12?",
+    "answer_key": "They SHALL be generated by an approved random bit generator providing at least 112 bits of security (unless otherwise specified).",
+    "key_phrases": [
+      "approved random bit generator",
+      "at least the minimum security strength",
+      "112 bits"
+    ],
+    "evidence_pages": [
+      52
+    ],
+    "evidence_quotes": [
+      "random values that reference this section SHALL be generated by an approved random bit generator"
+    ]
+  },
+  {
+    "qid": "L049",
+    "kind": "local",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "At what authentication strength must a new authenticator be bound to a subscriber account?",
+    "answer_key": "At either the maximum AAL currently available in the subscriber account or the maximum AAL at which the new authenticator will be used, whichever is lower.",
+    "key_phrases": [
+      "maximum AAL currently available in the subscriber account",
+      "whichever is lower"
+    ],
+    "evidence_pages": [
+      55
+    ],
+    "evidence_quotes": [
+      "When any new authenticator is bound to a subscriber account, the CSP SHALL ensure that the process requires authentication at either the maximum AAL currently available in the subscriber account or the maximum AAL at which the new authenticator will be used, whichever is lower."
+    ]
+  },
+  {
+    "qid": "L050",
+    "kind": "local",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "What are the length, lifetime, and reuse requirements for an authenticator binding code?",
+    "answer_key": "At least 40 bits if used with an identifier entered earlier, otherwise at least 112 bits; usable only once and valid for a maximum of 10 minutes.",
+    "key_phrases": [
+      "at least 40 bits in length",
+      "at least 112 bits in length",
+      "usable only once",
+      "maximum of 10 minutes"
+    ],
+    "evidence_pages": [
+      56
+    ],
+    "evidence_quotes": [
+      "The binding code SHALL be at least 40 bits in length if it is used with an identifier that was entered in the previous step.",
+      "Otherwise, a binding code of at least 112 bits in length SHALL be required.",
+      "The binding code SHALL be usable only once and SHALL be valid for a maximum of 10 minutes."
+    ]
+  },
+  {
+    "qid": "L051",
+    "kind": "local",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "How much entropy must a saved recovery code contain?",
+    "answer_key": "At least 64 bits from an approved random bit generator.",
+    "key_phrases": [
+      "at least 64 bits from an approved random bit generator"
+    ],
+    "evidence_pages": [
+      58
+    ],
+    "evidence_quotes": [
+      "The recovery code SHALL include at least 64 bits from an approved random bit generator."
+    ]
+  },
+  {
+    "qid": "L052",
+    "kind": "local",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "How long may an issued recovery code remain valid by delivery channel?",
+    "answer_key": "21 days for postal delivery within the contiguous United States; 30 days for postal delivery outside it; 10 minutes by text message or voice; 24 hours by email.",
+    "key_phrases": [
+      "21 days",
+      "30 days",
+      "10 minutes",
+      "24 hours"
+    ],
+    "evidence_pages": [
+      59
+    ],
+    "evidence_quotes": [
+      "21 days when sent to a postal address within the contiguous United States",
+      "30 days when sent to a postal address outside of the contiguous United States",
+      "10 minutes when sent via text message or voice",
+      "24 hours when sent to an email address"
+    ]
+  },
+  {
+    "qid": "L053",
+    "kind": "local",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "How many recovery addresses must CSPs allow, and how is a new recovery address verified?",
+    "answer_key": "At least two; the CSP SHALL verify the address by sending a confirmation code with the same characteristics as a recovery code, and establish it only after the subscriber returns the correct code.",
+    "key_phrases": [
+      "at least two recovery addresses",
+      "confirmation code with the same characteristics as a recovery code"
+    ],
+    "evidence_pages": [
+      59
+    ],
+    "evidence_quotes": [
+      "CSPs SHALL allow the subscriber to establish at least two recovery addresses.",
+      "To verify an address, the CSP SHALL send a confirmation code with the same characteristics as a recovery code to the newly established recovery address.",
+      "A recovery address SHALL be established only after the subscriber provides the correct confirmation code to the CSP."
+    ]
+  },
+  {
+    "qid": "L054",
+    "kind": "local",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "For an AAL3 account identity-proofed at IAL3, what is required for account recovery?",
+    "answer_key": "A successful biometric comparison against the biometric characteristic collected during an initial on-site attended identity proofing session; the CSP MAY also require the evidence used in the initial proofing.",
+    "key_phrases": [
+      "successful biometric comparison against the biometric characteristic collected during an initial on-site attended identity proofing session"
+    ],
+    "evidence_pages": [
+      61
+    ],
+    "evidence_quotes": [
+      "the CSP SHALL successfully perform a successful biometric comparison against the biometric characteristic collected during an initial on-site attended identity proofing session, as described in [SP800-63A].",
+      "The CSP MAY also require the presentation of the evidence used in the initial identity proofing process."
+    ]
+  },
+  {
+    "qid": "L055",
+    "kind": "local",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "How many notification addresses must CSPs support, and what validation is required for identity-proofed accounts?",
+    "answer_key": "At least two per subscriber account; for accounts that have undergone identity proofing, at least one address SHALL have been validated during identity proofing.",
+    "key_phrases": [
+      "at least two notification addresses",
+      "at least one address SHALL have been validated during the identity proofing process"
+    ],
+    "evidence_pages": [
+      63
+    ],
+    "evidence_quotes": [
+      "CSPs SHALL support at least two notification addresses per subscriber account.",
+      "For subscriber accounts that have undergone identity proofing, at least one address SHALL have been validated during the identity proofing process."
+    ]
+  },
+  {
+    "qid": "L056",
+    "kind": "local",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "When must a notification be sent to a postal address?",
+    "answer_key": "If no other form of notification address is stored, or the notification is for account recovery at AAL3; also if the only other notification address is the address to which an issued recovery code was sent.",
+    "key_phrases": [
+      "notifications SHALL be sent to postal addresses if no other form of notification address is stored",
+      "account recovery at AAL3"
+    ],
+    "evidence_pages": [
+      63
+    ],
+    "evidence_quotes": [
+      "However, notifications SHALL be sent to postal addresses if no other form of notification address is stored in the subscriber account or if the notification is for account recovery at AAL3.",
+      "Account recovery notifications SHALL also be sent to a postal address if the only other notification address in the subscriber account is the address to which an issued recovery code was sent."
+    ]
+  },
+  {
+    "qid": "L057",
+    "kind": "local",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "How long must session-binding secrets be, and when must they be established?",
+    "answer_key": "At least 64 bits, using input from an approved random bit generator; established during or immediately following authentication.",
+    "key_phrases": [
+      "at least 64 bits in length",
+      "during or immediately following authentication"
+    ],
+    "evidence_pages": [
+      65
+    ],
+    "evidence_quotes": [
+      "Secrets are established during or immediately following authentication.",
+      "Secrets are established using input from an approved random bit generator, as described in Sec. 3.2.12, and are at least 64 bits in length."
+    ]
+  },
+  {
+    "qid": "L058",
+    "kind": "local",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "Can a session be at a higher AAL than the authentication event that created it?",
+    "answer_key": "No. A session SHOULD inherit the AAL of the authentication event, MAY be considered at a lower AAL, but SHALL NOT be considered at a higher AAL.",
+    "key_phrases": [
+      "SHOULD inherit the AAL properties",
+      "SHALL NOT be considered at a higher AAL"
+    ],
+    "evidence_pages": [
+      65
+    ],
+    "evidence_quotes": [
+      "A session SHOULD inherit the AAL properties of the authentication event that triggered its creation.",
+      "A session MAY be considered at a lower AAL than the authentication event but SHALL NOT be considered at a higher AAL than the authentication event."
+    ]
+  },
+  {
+    "qid": "L059",
+    "kind": "local",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "What happens when either the overall or the inactivity timeout expires, and what resets each timeout?",
+    "answer_key": "The session SHALL be terminated. Session activity resets the inactivity timeout; successful reauthentication during a session resets both timeouts.",
+    "key_phrases": [
+      "When either timeout expires, the session SHALL be terminated",
+      "Session activity SHALL reset the inactivity timeout",
+      "SHALL reset both timeouts"
+    ],
+    "evidence_pages": [
+      67
+    ],
+    "evidence_quotes": [
+      "When either timeout expires, the session SHALL be terminated.",
+      "Session activity SHALL reset the inactivity timeout, and successful reauthentication during a session SHALL reset both timeouts."
+    ]
+  },
+  {
+    "qid": "L060",
+    "kind": "local",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "How many entry attempts should usability guidance allow for authenticators that require the user to enter the authenticator output?",
+    "answer_key": "At least 10 entry attempts.",
+    "key_phrases": [
+      "Allow at least 10 entry attempts"
+    ],
+    "evidence_pages": [
+      82
+    ],
+    "evidence_quotes": [
+      "Allow at least 10 entry attempts for authenticators that require the entry of the authenticator output by the user."
+    ]
+  },
+  {
+    "qid": "L061",
+    "kind": "local",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "What are the SHALL requirements for browser cookies used for session maintenance?",
+    "answer_key": "They SHALL be tagged to be accessible only on secure (HTTPS) sessions and SHALL be accessible to the minimum practical hostnames and paths.",
+    "key_phrases": [
+      "accessible only on secure (i.e., HTTPS) sessions",
+      "minimum practical hostnames and paths"
+    ],
+    "evidence_pages": [
+      66
+    ],
+    "evidence_quotes": [
+      "SHALL be tagged to be accessible only on secure (i.e., HTTPS) sessions.",
+      "SHALL be accessible to the minimum practical hostnames and paths."
+    ]
+  },
+  {
+    "qid": "L062",
+    "kind": "local",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "Name three session characteristics that may be evaluated by session monitoring.",
+    "answer_key": "Any three of: usage patterns, velocity and timing; behavioral biometric characteristics; device and browser characteristics; geolocation; IP address characteristics.",
+    "key_phrases": [
+      "Usage patterns, velocity, and timing",
+      "Behavioral biometric characteristics",
+      "Geolocation"
+    ],
+    "evidence_pages": [
+      68
+    ],
+    "evidence_quotes": [
+      "Usage patterns, velocity, and timing",
+      "Behavioral biometric characteristics (e.g., typing cadence)",
+      "Geolocation"
+    ]
+  },
+  {
+    "qid": "L063",
+    "kind": "local",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "At what AAL may syncable authenticators be used, and what is the AAL3 obstacle?",
+    "answer_key": "They may be used up to AAL2; syncing means the key is exportable, which violates AAL3's non-exportability requirement.",
+    "key_phrases": [
+      "Authentication at AAL2 may be supported",
+      "syncing violates the non-exportability requirements of AAL3"
+    ],
+    "evidence_pages": [
+      103
+    ],
+    "evidence_quotes": [
+      "Authentication at AAL2 may be supported subject to the above requirements.",
+      "However, syncing violates the non-exportability requirements of AAL3."
+    ]
+  },
+  {
+    "qid": "L064",
+    "kind": "local",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "What is the difference between the WebAuthn Backup Eligible and Backup State flags?",
+    "answer_key": "Backup Eligible indicates whether the authenticator can be synced to a different device; Backup State indicates whether it actually has been synced to a different device.",
+    "key_phrases": [
+      "Backup Eligible flag indicates whether the authenticator can be synced",
+      "Backup State flag indicates whether an authenticator has been synced"
+    ],
+    "evidence_pages": [
+      104
+    ],
+    "evidence_quotes": [
+      "The Backup Eligible flag indicates whether the authenticator can be synced to a different device (i.e., whether the key can be stored elsewhere).",
+      "The Backup State flag indicates whether an authenticator has been synced to a different device."
+    ]
+  },
+  {
+    "qid": "L065",
+    "kind": "local",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "What is 'authentication' as defined in the glossary?",
+    "answer_key": "The process by which a claimant proves possession and control of one or more authenticators bound to a subscriber account to demonstrate that they are the subscriber associated with that account.",
+    "key_phrases": [
+      "proves possession and control of one or more authenticators bound to a subscriber account"
+    ],
+    "evidence_pages": [
+      114
+    ],
+    "evidence_quotes": [
+      "The process by which a claimant proves possession and control of one or more authenticators bound to a subscriber account to demonstrate that they are the subscriber associated with that account."
+    ]
+  },
+  {
+    "qid": "L066",
+    "kind": "local",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "What is 'authentication intent' as defined in the glossary?",
+    "answer_key": "The process of confirming the claimant's intent to authenticate or reauthenticate by requiring user intervention in the authentication flow; a countermeasure against endpoint malware.",
+    "key_phrases": [
+      "confirming the claimant’s intent to authenticate or reauthenticate by requiring user intervention in the authentication flow"
+    ],
+    "evidence_pages": [
+      115
+    ],
+    "evidence_quotes": [
+      "The process of confirming the claimant’s intent to authenticate or reauthenticate by requiring user intervention in the authentication flow."
+    ]
+  },
+  {
+    "qid": "L067",
+    "kind": "local",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "What is 'phishing resistance' as defined in the glossary?",
+    "answer_key": "The ability of the authentication protocol to prevent the disclosure of authentication secrets and valid authenticator outputs to an impostor verifier without reliance on the vigilance of the claimant.",
+    "key_phrases": [
+      "prevent the disclosure of authentication secrets and valid authenticator outputs to an impostor verifier without reliance on the vigilance of the claimant"
+    ],
+    "evidence_pages": [
+      122
+    ],
+    "evidence_quotes": [
+      "The ability of the authentication protocol to prevent the disclosure of authentication secrets and valid authenticator outputs to an impostor verifier without reliance on the vigilance of the claimant."
+    ]
+  },
+  {
+    "qid": "L068",
+    "kind": "local",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "What are 'syncable authenticators' as defined in the glossary?",
+    "answer_key": "Software or hardware cryptographic authenticators that allow authentication keys to be cloned and exported to other storage to sync those keys to other authenticators (i.e., devices).",
+    "key_phrases": [
+      "allow authentication keys to be cloned and exported to other storage"
+    ],
+    "evidence_pages": [
+      126
+    ],
+    "evidence_quotes": [
+      "Software or hardware cryptographic authenticators that allow authentication keys to be cloned and exported to other storage to sync those keys to other authenticators (i.e., devices)."
+    ]
+  },
+  {
+    "qid": "L069",
+    "kind": "local",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "What is a 'restricted authenticator' as defined in the glossary?",
+    "answer_key": "An authenticator type, class, or instantiation that has additional risk of false acceptance associated with its use and is therefore subject to additional requirements.",
+    "key_phrases": [
+      "additional risk of false acceptance"
+    ],
+    "evidence_pages": [
+      124
+    ],
+    "evidence_quotes": [
+      "An authenticator type, class, or instantiation that has additional risk of false acceptance associated with its use and is therefore subject to additional requirements."
+    ]
+  },
+  {
+    "qid": "L070",
+    "kind": "local",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "What is the difference between validation and verification in the glossary?",
+    "answer_key": "Validation confirms that evidence and attributes supplied by an applicant are authentic, accurate, and associated with a real-life identity; verification confirms that the applicant holds the claimed real-life identity represented by the validated attributes and evidence.",
+    "key_phrases": [
+      "checking and confirming that the evidence and attributes supplied by an applicant are authentic, accurate, and associated with a real-life identity",
+      "confirming that the applicant undergoing identity proofing holds the claimed real-life identity represented by the validated identity attributes and associated evidence"
+    ],
+    "evidence_pages": [
+      127
+    ],
+    "evidence_quotes": [
+      "The process or act of checking and confirming that the evidence and attributes supplied by an applicant are authentic, accurate, and associated with a real-life identity.",
+      "The process or act of confirming that the applicant undergoing identity proofing holds the claimed real-life identity represented by the validated identity attributes and associated evidence."
+    ]
+  },
+  {
+    "qid": "L071",
+    "kind": "local",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "According to Appendix A, what is the primary factor characterizing password strength?",
+    "answer_key": "Password length.",
+    "key_phrases": [
+      "Password length is a primary factor in characterizing password strength"
+    ],
+    "evidence_pages": [
+      98
+    ],
+    "evidence_quotes": [
+      "Password length is a primary factor in characterizing password strength [Strength] [Composition]."
+    ]
+  },
+  {
+    "qid": "L072",
+    "kind": "local",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "What change did this revision make to out-of-band secret comparison?",
+    "answer_key": "It disallowed the comparison of secrets from the primary and secondary channel for out-of-band authentication.",
+    "key_phrases": [
+      "Disallows the comparison of secrets from primary and secondary channel for out-of-band authentication"
+    ],
+    "evidence_pages": [
+      128
+    ],
+    "evidence_quotes": [
+      "Section 3.1.3: Disallows the comparison of secrets from primary and secondary channel for out-of-band authentication"
+    ]
+  },
+  {
+    "qid": "S001",
+    "kind": "synthesis",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "Compare the overall and inactivity reauthentication timeout rules for AAL1, AAL2, and AAL3.",
+    "answer_key": "AAL1: a definite overall timeout SHALL be established and SHOULD be no more than 30 days; an inactivity timeout MAY be applied but is not required. AAL2: overall SHOULD be no more than 24 hours and inactivity SHOULD be no more than 1 hour. AAL3: overall SHALL be no more than 12 hours and inactivity SHOULD be no more than 15 minutes; AAL3 reauthentication requirements are the same as for initial authentication.",
+    "key_phrases": [
+      "no more than 30 days at AAL1",
+      "no more than 24 hours at AAL2",
+      "no more than 1 hour",
+      "no more than 12 hours",
+      "no more than 15 minutes"
+    ],
+    "evidence_pages": [
+      17,
+      18,
+      20
+    ],
+    "evidence_quotes": [
+      "which SHOULD be no more than 30 days at AAL1",
+      "which SHOULD be no more than 24 hours at AAL2",
+      "The inactivity timeout SHOULD be no more than 1 hour.",
+      "At AAL3, the overall timeout for reauthentication SHALL be no more than 12 hours.",
+      "The inactivity timeout SHOULD be no more than 15 minutes."
+    ]
+  },
+  {
+    "qid": "S002",
+    "kind": "synthesis",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "Compare the minimum length rules for a single-factor password, a password used as part of MFA, and a local activation secret.",
+    "answer_key": "Single-factor password: at least 15 characters. Password used only as part of MFA: at least 8 characters. Activation secret: at least 4 characters SHALL be required and 6 SHOULD be required.",
+    "key_phrases": [
+      "minimum of 15 characters",
+      "minimum of eight characters",
+      "at least four characters in length",
+      "at least six characters in length"
+    ],
+    "evidence_pages": [
+      25,
+      49
+    ],
+    "evidence_quotes": [
+      "minimum of 15 characters in length",
+      "minimum of eight characters in length",
+      "at least four characters in length",
+      "at least six characters in length"
+    ]
+  },
+  {
+    "qid": "S003",
+    "kind": "synthesis",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "Compare the consecutive-failure limits and consequences for general authenticators, activation secrets, and biometric authenticators.",
+    "answer_key": "General: no more than 100 consecutive failures, then the authenticator is disabled and must be rebound. Activation secrets: no more than 10, then the authenticator is disabled and a different authenticator is required. Biometrics: no more than 5 (10 with PAD), then a delay of at least 30 seconds before each attempt, with an overall limit of 50 (100 with PAD), after which biometric authentication is disabled.",
+    "key_phrases": [
+      "no more than 100",
+      "no more than 10",
+      "five consecutive failed authentication attempts",
+      "no more than 50 consecutive failed authentication attempts"
+    ],
+    "evidence_pages": [
+      41,
+      44,
+      49
+    ],
+    "evidence_quotes": [
+      "no more than 100 by disabling that authenticator",
+      "to no more than 10",
+      "five consecutive failed authentication attempts",
+      "no more than 50 consecutive failed authentication attempts"
+    ]
+  },
+  {
+    "qid": "S004",
+    "kind": "synthesis",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "What phishing-resistance obligations apply at AAL1, AAL2, and AAL3, and what technical property makes an authenticator phishing-resistant?",
+    "answer_key": "AAL1 does not require phishing resistance. At AAL2, verifiers SHALL offer at least one phishing-resistant authentication option and SHOULD encourage its use. At AAL3, the cryptographic authenticator SHALL provide phishing resistance. Phishing resistance is the ability of the authentication protocol to prevent disclosure of secrets and valid outputs to an impostor verifier without relying on claimant vigilance (channel binding or verifier name binding); OTP and out-of-band manual entry are not phishing-resistant.",
+    "key_phrases": [
+      "offer at least one phishing-resistant authentication option at AAL2",
+      "SHALL provide phishing resistance",
+      "channel binding and verifier name binding",
+      "manual entry of an authenticator output"
+    ],
+    "evidence_pages": [
+      18,
+      19,
+      46
+    ],
+    "evidence_quotes": [
+      "Verifiers SHALL offer at least one phishing-resistant authentication option at AAL2, as described in Sec. 3.2.5.",
+      "The cryptographic authenticator used at AAL3 SHALL have a non-exportable private key and SHALL provide phishing resistance, as described in Sec. 3.2.5.",
+      "manual entry of an authenticator output",
+      "channel binding and verifier name binding"
+    ]
+  },
+  {
+    "qid": "S005",
+    "kind": "synthesis",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "How do authentication-intent requirements differ across AAL1, AAL2, and AAL3, and what counts as demonstrating intent?",
+    "answer_key": "AAL1 does not require authentication intent. AAL2 SHOULD demonstrate intent from at least one authenticator. AAL3 SHALL demonstrate intent from at least one authenticator for all authentication and reauthentication. Demonstrating intent requires an explicit claimant response to each authentication or reauthentication request (e.g., entering an OTP, pressing a button, or reinsertion).",
+    "key_phrases": [
+      "Not required",
+      "Recommended",
+      "All authentication and reauthentication processes at AAL3 SHALL demonstrate authentication intent",
+      "respond explicitly to each authentication or reauthentication request"
+    ],
+    "evidence_pages": [
+      18,
+      19,
+      22,
+      48
+    ],
+    "evidence_quotes": [
+      "Authentication Intent Not required Recommended Required",
+      "Authentication at AAL2 SHOULD demonstrate authentication intent from at least one authenticator",
+      "All authentication and reauthentication processes at AAL3 SHALL demonstrate authentication intent",
+      "respond explicitly to each authentication or reauthentication request"
+    ]
+  },
+  {
+    "qid": "S006",
+    "kind": "synthesis",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "What replay-resistance obligations apply at AAL2 and AAL3, and which authenticator types are described as replay-resistant?",
+    "answer_key": "At AAL2, at least one authenticator SHALL be replay-resistant. At AAL3, the cryptographic authentication protocol SHALL be replay-resistant. OTP authenticators, cryptographic authenticators, and look-up secrets are described as replay-resistant; passwords are not.",
+    "key_phrases": [
+      "At least one authenticator used at AAL2 SHALL be replay-resistant",
+      "The cryptographic authentication protocol SHALL be replay-resistant",
+      "OTP authenticators, cryptographic authenticators, and look-up secrets",
+      "passwords are not considered replay-resistant"
+    ],
+    "evidence_pages": [
+      18,
+      19,
+      47
+    ],
+    "evidence_quotes": [
+      "At least one authenticator used at AAL2 SHALL be replay-resistant",
+      "The cryptographic authentication protocol SHALL be replay-resistant",
+      "OTP authenticators, cryptographic authenticators, and look-up secrets",
+      "passwords are not considered replay-resistant"
+    ]
+  },
+  {
+    "qid": "S007",
+    "kind": "synthesis",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "Compare the FIPS 140 validation obligations at AAL1, AAL2, and AAL3 for federal verifiers and authenticators.",
+    "answer_key": "AAL1: federal verifiers' cryptography SHALL be FIPS 140 Level 1 validated; authenticators must use approved cryptography but need not be FIPS 140 validated. AAL2: federal verifiers SHALL be validated to FIPS 140 Level 1 unless otherwise specified; cryptographic authenticators procured by federal agencies SHALL be validated to Level 1. AAL3: single-factor and multi-factor authenticators SHALL be validated to Level 1 or higher overall, and verifiers' cryptography SHALL be validated at Level 1 or higher.",
+    "key_phrases": [
+      "validated to meet the requirements of [FIPS140] Level 1",
+      "Cryptographic authenticators procured by federal agencies SHALL be validated",
+      "Level 1 or higher overall",
+      "Cryptography used by verifiers at AAL3 SHALL be validated"
+    ],
+    "evidence_pages": [
+      16,
+      18,
+      19,
+      20
+    ],
+    "evidence_quotes": [
+      "Cryptography used by verifiers operated by or on behalf of federal agencies at AAL1 SHALL be validated to meet the requirements of [FIPS140] Level 1.",
+      "Cryptographic authenticators procured by federal agencies SHALL be validated to meet the requirements of [FIPS140] Level 1.",
+      "Single-factor and multi-factor authenticators used at AAL3 SHALL be validated to meet the requirements of [FIPS140] Level 1 or higher overall.",
+      "Cryptography used by verifiers at AAL3 SHALL be validated at [FIPS140] Level 1 or higher."
+    ]
+  },
+  {
+    "qid": "S008",
+    "kind": "synthesis",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "List the authenticator types permitted at AAL1, and summarize the permitted combinations at AAL2 and AAL3.",
+    "answer_key": "AAL1 permits passwords, look-up secrets, out-of-band devices, single-factor OTP, multi-factor OTP, single-factor cryptographic authentication, and multi-factor cryptographic authentication. AAL2 uses a multi-factor authenticator (multi-factor out-of-band, multi-factor OTP, or multi-factor cryptographic) or two single-factor authenticators: a physical authenticator plus a password or biometric comparison. AAL3 uses multi-factor cryptographic authentication, or single-factor cryptographic authentication plus a password or biometric comparison.",
+    "key_phrases": [
+      "Password (Sec. 3.1.1)",
+      "Multi-factor out-of-band authenticator",
+      "one physical authenticator",
+      "Single-factor cryptographic authentication",
+      "AAL1 authentication SHALL use any of the following authentication types",
+      "AAL3 authentication SHALL require one of the following authenticator combinations"
+    ],
+    "evidence_pages": [
+      16,
+      17,
+      19
+    ],
+    "evidence_quotes": [
+      "Password (Sec. 3.1.1)",
+      "Multi-factor out-of-band authenticator",
+      "one physical authenticator",
+      "Single-factor cryptographic authentication"
+    ]
+  },
+  {
+    "qid": "S009",
+    "kind": "synthesis",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "Can a biometric comparison be used as a standalone authenticator at AAL2 or AAL3? What must accompany it?",
+    "answer_key": "No. Biometrics SHALL only be used as part of multi-factor authentication with a physical authenticator ('something you have'); the biometric characteristic SHALL be presented and compared for each authentication, and an alternative non-biometric authentication option SHALL always be provided. At AAL2 the other factor is a physical authenticator plus a password or biometric comparison; at AAL3 biometrics can activate a single-factor cryptographic authenticator combined with the factor, or a multi-factor cryptographic authenticator.",
+    "key_phrases": [
+      "Biometrics SHALL only be used as part of multi-factor authentication with a physical authenticator",
+      "An alternative non-biometric authentication option SHALL always be provided",
+      "biometric comparison",
+      "the combination SHALL include one physical authenticator",
+      "AAL3 authentication SHALL require one of the following authenticator combinations"
+    ],
+    "evidence_pages": [
+      17,
+      18,
+      19,
+      43
+    ],
+    "evidence_quotes": [
+      "Biometrics SHALL only be used as part of multi-factor authentication with a physical authenticator (i.e., “something you have”).",
+      "An alternative non-biometric authentication option SHALL always be provided to the subscriber.",
+      "a password (Sec. 3.1.1) or a biometric comparison"
+    ]
+  },
+  {
+    "qid": "S010",
+    "kind": "synthesis",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "What are the account recovery requirements at AAL2, and how do they differ for an AAL3 account identity-proofed at IAL3?",
+    "answer_key": "At AAL2 the CSP SHALL require one of: two recovery codes obtained using different methods (saved, issued, recovery contacts); one recovery code plus authentication with a single-factor authenticator bound to the account; or repeated identity proofing if the account has been identity-proofed. For AAL3 accounts identity-proofed at IAL1 or IAL2, the AAL2 requirements apply. If identity-proofed at IAL3, a successful biometric comparison against the biometric characteristic collected during an initial on-site attended identity proofing session is required.",
+    "key_phrases": [
+      "Two recovery codes obtained using different methods",
+      "One recovery code from the set",
+      "Repeated identity proofing",
+      "successful biometric comparison against the biometric characteristic collected during an initial on-site attended identity proofing session"
+    ],
+    "evidence_pages": [
+      60,
+      61
+    ],
+    "evidence_quotes": [
+      "Two recovery codes obtained using different methods from the set",
+      "One recovery code from the set (i.e., saved, issued, and recovery contacts) plus authentication with a single-factor authenticator that is bound to the subscriber account",
+      "Repeated identity proofing (provided that the subscriber account has been identity-proofed)",
+      "successful biometric comparison against the biometric characteristic collected during an initial on-site attended identity proofing session"
+    ]
+  },
+  {
+    "qid": "S011",
+    "kind": "synthesis",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "What validity periods apply to issued recovery codes by delivery channel, and how may recovery contacts change them?",
+    "answer_key": "Issued recovery codes: at most 21 days for postal delivery within the contiguous US, 30 days for postal delivery outside it, 10 minutes by text message or voice, and 24 hours by email. When sent to recovery contacts, validity MAY be extended by 24 hours (e.g., 24 hours and 10 minutes for text messaging), and confirmation of a recovery-contact address MAY also be extended by 24 hours.",
+    "key_phrases": [
+      "21 days when sent to a postal address within the contiguous United States",
+      "24 hours when sent to an email address",
+      "extended by 24 hours"
+    ],
+    "evidence_pages": [
+      59,
+      60
+    ],
+    "evidence_quotes": [
+      "21 days when sent to a postal address within the contiguous United States",
+      "24 hours when sent to an email address",
+      "The validity time for recovery codes sent to recovery contacts MAY be extended by 24 hours"
+    ]
+  },
+  {
+    "qid": "S012",
+    "kind": "synthesis",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "Compare the entropy/length requirements for a saved recovery code, an issued recovery code, and an authenticator binding code.",
+    "answer_key": "Saved recovery code: at least 64 bits from an approved random bit generator. Issued recovery code: at least six decimal digits (or equivalent). Binding code: at least 40 bits when used with an identifier entered earlier, otherwise at least 112 bits; single use and valid for at most 10 minutes.",
+    "key_phrases": [
+      "at least 64 bits from an approved random bit generator",
+      "at least six decimal digits",
+      "at least 40 bits in length",
+      "at least 112 bits in length"
+    ],
+    "evidence_pages": [
+      56,
+      58,
+      59
+    ],
+    "evidence_quotes": [
+      "at least 64 bits from an approved random bit generator",
+      "at least six decimal digits",
+      "at least 40 bits in length",
+      "at least 112 bits in length"
+    ]
+  },
+  {
+    "qid": "S013",
+    "kind": "synthesis",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "Which events require subscriber notifications, and to which addresses must notifications be sent?",
+    "answer_key": "Binding a new authenticator requires notification via a mechanism independent of the binding transaction, and account recovery SHALL cause a notification. CSPs SHALL support at least two notification addresses, at least one validated during identity proofing for proofed accounts. Notifications SHALL be sent to all notification addresses except postal addresses, but SHALL be sent to postal addresses if no other form is stored, if the notification is for account recovery at AAL3, or if the only other address is the address to which an issued recovery code was sent.",
+    "key_phrases": [
+      "notify the subscriber via a mechanism independent of the transaction",
+      "account recovery SHALL cause a notification",
+      "at least two notification addresses",
+      "notifications SHALL be sent to all notification addresses except postal addresses"
+    ],
+    "evidence_pages": [
+      55,
+      61,
+      63
+    ],
+    "evidence_quotes": [
+      "the CSP SHALL notify the subscriber via a mechanism independent of the transaction binding the new authenticator",
+      "In all cases, account recovery SHALL cause a notification to be sent to the subscriber or their designee",
+      "CSPs SHALL support at least two notification addresses per subscriber account.",
+      "Notifications SHALL be sent to all notification addresses except postal addresses."
+    ]
+  },
+  {
+    "qid": "S014",
+    "kind": "synthesis",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "How does SP 800-63B-4 treat email for out-of-band authentication versus for issued recovery codes?",
+    "answer_key": "Email SHALL NOT be used for out-of-band authentication because of vulnerabilities such as access using only a password, interception, and rerouting. In contrast, an issued recovery code may be sent to an email address, where it is valid for at most 24 hours.",
+    "key_phrases": [
+      "Email SHALL NOT be used for out-of-band authentication",
+      "24 hours when sent to an email address"
+    ],
+    "evidence_pages": [
+      31,
+      59
+    ],
+    "evidence_quotes": [
+      "Email SHALL NOT be used for out-of-band authentication",
+      "24 hours when sent to an email address"
+    ]
+  },
+  {
+    "qid": "S015",
+    "kind": "synthesis",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "What does the time-based OTP nonce rule require, and what lifetime does the usability guidance say users need?",
+    "answer_key": "A time-based nonce SHALL be changed at least once every two minutes. The usability guidance says the authenticator output should allow at least one minute between changes but ideally allows users two full minutes to enter it.",
+    "key_phrases": [
+      "changed at least once every two minutes",
+      "at least one minute between changes",
+      "ideally allows users two full minutes"
+    ],
+    "evidence_pages": [
+      35,
+      85
+    ],
+    "evidence_quotes": [
+      "the nonce SHALL be changed at least once every two minutes",
+      "at least one minute between changes",
+      "ideally allows users two full minutes"
+    ]
+  },
+  {
+    "qid": "S016",
+    "kind": "synthesis",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "How does the OTP verifier rate-limiting requirement differ between single-factor OTP and multi-factor OTP?",
+    "answer_key": "A single-factor OTP verifier SHOULD implement rate limiting and SHALL implement it if the authenticator output is less than 64 bits; a multi-factor OTP verifier SHALL implement a rate-limiting mechanism. Unless otherwise specified, the general limit is no more than 100 consecutive failed attempts, after which the authenticator is disabled.",
+    "key_phrases": [
+      "SHOULD implement or, if the authenticator output is less than 64 bits in length, SHALL implement a rate-limiting mechanism",
+      "The verifier SHALL implement a rate-limiting mechanism",
+      "no more than 100"
+    ],
+    "evidence_pages": [
+      35,
+      37,
+      41
+    ],
+    "evidence_quotes": [
+      "The verifier SHOULD implement or, if the authenticator output is less than 64 bits in length, SHALL implement a rate-limiting mechanism",
+      "The verifier SHALL implement a rate-limiting mechanism that effectively limits the number of consecutive failed authentication attempts",
+      "no more than 100"
+    ]
+  },
+  {
+    "qid": "S017",
+    "kind": "synthesis",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "What additional requirements apply to look-up secrets that are shorter than 112 bits?",
+    "answer_key": "They SHALL be stored in a salted and hashed form using a suitable password hashing scheme, with a salt of at least 32 bits chosen to minimize collisions; the verifier SHALL implement a rate-limiting mechanism. Look-up secrets must in any case be at least six decimal digits or equivalent.",
+    "key_phrases": [
+      "at least six decimal digits",
+      "shorter than the minimum security strength",
+      "salted and hashed form",
+      "salt value SHALL be at least 32 bits"
+    ],
+    "evidence_pages": [
+      28,
+      29
+    ],
+    "evidence_quotes": [
+      "at least six decimal digits",
+      "shorter than the minimum security strength",
+      "salted and hashed form",
+      "salt value SHALL be at least 32 bits"
+    ]
+  },
+  {
+    "qid": "S018",
+    "kind": "synthesis",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "What salt and additional protection requirements apply to centrally verified passwords, and how do they compare with look-up-secret storage?",
+    "answer_key": "Passwords SHALL be salted and hashed with a suitable password hashing scheme; the salt SHALL be at least 32 bits and minimize collisions; both salt and hash SHALL be stored. Verifiers SHOULD perform an additional keyed hash or encryption iteration with a verifier-only secret key generated by an approved RBG and stored separately (preferably hardware-protected). Look-up secrets SHALL be stored hashed; if shorter than 112 bits they need a salted password-hashing scheme with a salt of at least 32 bits and rate limiting.",
+    "key_phrases": [
+      "salt SHALL be at least 32 bits in length",
+      "additional iteration of a keyed hashing or encryption operation",
+      "stored separately from the hashed passwords",
+      "All look-up secrets SHALL be stored in a hashed form"
+    ],
+    "evidence_pages": [
+      27,
+      28,
+      29
+    ],
+    "evidence_quotes": [
+      "The salt SHALL be at least 32 bits in length",
+      "additional iteration of a keyed hashing or encryption operation",
+      "stored separately from the hashed passwords",
+      "All look-up secrets SHALL be stored in a hashed form"
+    ]
+  },
+  {
+    "qid": "S019",
+    "kind": "synthesis",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "Compare the bit-length requirements for a single-factor cryptographic challenge nonce, a session-binding secret, a saved recovery code, and a random value that references Section 3.2.12.",
+    "answer_key": "Challenge nonce: at least 64 bits. Session-binding secret: at least 64 bits. Saved recovery code: at least 64 bits. Random values referencing Section 3.2.12: at least 112 bits of security (unless otherwise specified).",
+    "key_phrases": [
+      "at least 64 bits in length",
+      "at least 64 bits from an approved random bit generator",
+      "112 bits"
+    ],
+    "evidence_pages": [
+      38,
+      52,
+      58,
+      65
+    ],
+    "evidence_quotes": [
+      "The challenge nonce SHALL be at least 64 bits in length",
+      "are at least 64 bits in length",
+      "at least 64 bits from an approved random bit generator",
+      "112 bits as of the date of this publication"
+    ]
+  },
+  {
+    "qid": "S020",
+    "kind": "synthesis",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "What does SP 800-63B-4 require about periodic password changes, and when must a change be forced?",
+    "answer_key": "Verifiers and CSPs SHALL NOT require subscribers to change passwords periodically, but SHALL force a change if there is evidence the authenticator has been compromised. Usability guidance likewise says not to require arbitrary (e.g., periodic) changes unless the user requests one or there is evidence of compromise.",
+    "key_phrases": [
+      "SHALL NOT require subscribers to change passwords periodically",
+      "force a change if there is evidence",
+      "Do not require that passwords be changed arbitrarily"
+    ],
+    "evidence_pages": [
+      25,
+      84
+    ],
+    "evidence_quotes": [
+      "SHALL NOT require subscribers to change passwords periodically",
+      "force a change if there is evidence",
+      "Do not require that passwords be changed arbitrarily"
+    ]
+  },
+  {
+    "qid": "S021",
+    "kind": "synthesis",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "What must verifiers do to support password managers and autofill, and what usability guidance accompanies that?",
+    "answer_key": "Verifiers SHALL allow the use of password managers and autofill functionality, and SHOULD permit the paste function when autofill APIs are unavailable. Usability guidance says to support autofill and copy/paste in password fields.",
+    "key_phrases": [
+      "Verifiers SHALL allow the use of password managers and autofill functionality",
+      "permit claimants to use the “paste” function",
+      "Support autofill functionality",
+      "Support copy and paste functionality"
+    ],
+    "evidence_pages": [
+      26,
+      83
+    ],
+    "evidence_quotes": [
+      "Verifiers SHALL allow the use of password managers and autofill functionality.",
+      "permit claimants to use the “paste” function",
+      "Support autofill functionality",
+      "Support copy and paste functionality"
+    ]
+  },
+  {
+    "qid": "S022",
+    "kind": "synthesis",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "How do centrally verified passwords differ from activation secrets in how they are used and protected?",
+    "answer_key": "Centrally verified passwords are sent over an authenticated protected channel to the verifier and verified there; activation secrets are used locally to gain access to the authentication key and are never sent to the verifier. Activation secrets have relaxed length requirements (at least 4, SHOULD 6), a retry limit of 10, and must remain within the authenticator and its endpoint; at AAL3 their verification SHALL be in a hardware-protected environment. At AAL2, if no hardware-protected environment is used, the activation secret SHALL derive a key used to decrypt the authentication key.",
+    "key_phrases": [
+      "centrally verified passwords",
+      "used locally",
+      "SHALL remain within the authenticator and its associated user endpoint",
+      "hardware-protected environment"
+    ],
+    "evidence_pages": [
+      24,
+      25,
+      49
+    ],
+    "evidence_quotes": [
+      "centrally verified passwords",
+      "used locally",
+      "SHALL remain within the authenticator and its associated user endpoint",
+      "hardware-protected environment"
+    ]
+  },
+  {
+    "qid": "S023",
+    "kind": "synthesis",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "What must a CSP do when it accepts a restricted authenticator, and which authenticator is restricted at publication?",
+    "answer_key": "At publication the only restricted authenticator is PSTN out-of-band authentication. The CSP SHALL: offer subscribers at least one unrestricted alternative usable at the required AAL; give meaningful notice of the restricted authenticator's risks and the alternative; address additional subscriber/RP risks in its risk assessment; and develop a migration plan included in its Digital Identity Acceptance Statement. Verifiers SHALL ensure alternative authenticator types are available and SHOULD remind subscribers of the PSTN limitation.",
+    "key_phrases": [
+      "one restricted authenticator: the use of the PSTN for out-of-band authentication",
+      "Offer subscribers at least one alternative authenticator that is not restricted",
+      "migration plan",
+      "ensure that alternative authenticator types are available"
+    ],
+    "evidence_pages": [
+      33,
+      48,
+      49
+    ],
+    "evidence_quotes": [
+      "one restricted authenticator: the use of the PSTN for out-of-band authentication",
+      "Offer subscribers at least one alternative authenticator that is not restricted",
+      "Develop a migration plan",
+      "ensure that alternative authenticator types are available"
+    ]
+  },
+  {
+    "qid": "S024",
+    "kind": "synthesis",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "A subscriber wants to change the pre-registered telephone number used for PSTN out-of-band authentication. How is that treated, and what are the binding-code requirements?",
+    "answer_key": "Setting or changing the pre-registered telephone number is treated as binding a new authenticator and SHALL only occur as described in Section 4.1.2. The binding code SHALL be generated with an approved random bit generator, be at least 40 bits if used with a previously entered identifier (otherwise at least 112 bits), be usable only once and valid for at most 10 minutes, and SHALL NOT be communicated over an insecure channel such as email. The subscriber must authenticate at the lower of the account's maximum available AAL and the new authenticator's maximum AAL.",
+    "key_phrases": [
+      "binding of a new authenticator",
+      "at least 40 bits in length",
+      "at least 112 bits in length",
+      "maximum of 10 minutes"
+    ],
+    "evidence_pages": [
+      33,
+      55,
+      56
+    ],
+    "evidence_quotes": [
+      "Setting or changing the pre-registered telephone number is considered to be the binding of a new authenticator",
+      "at least 40 bits in length",
+      "at least 112 bits in length",
+      "maximum of 10 minutes"
+    ]
+  },
+  {
+    "qid": "S025",
+    "kind": "synthesis",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "Compare a binding code with a saved recovery code and an issued recovery code in purpose, entropy, and validity.",
+    "answer_key": "A binding code authorizes binding an additional authenticator; it is single-use, valid at most 10 minutes, at least 40 bits when used with an identifier entered earlier, otherwise at least 112 bits. A saved recovery code is issued at enrollment for account recovery; it contains at least 64 bits, is stored offline by the subscriber, hashed in the account, and invalidated after use. An issued recovery code is sent to a chosen recovery address; it has at least six decimal digits and its validity depends on the channel (10 minutes text/voice, 24 hours email, 21/30 days postal).",
+    "key_phrases": [
+      "binding code SHALL be usable only once",
+      "at least 64 bits from an approved random bit generator",
+      "at least six decimal digits",
+      "21 days when sent to a postal address"
+    ],
+    "evidence_pages": [
+      56,
+      58,
+      59
+    ],
+    "evidence_quotes": [
+      "The binding code SHALL be usable only once",
+      "at least 64 bits from an approved random bit generator",
+      "at least six decimal digits",
+      "21 days when sent to a postal address"
+    ]
+  },
+  {
+    "qid": "S026",
+    "kind": "synthesis",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "What range and encryption requirements apply to wireless authenticator-endpoint connections, distinguishing NFC (<1 m) from connections of 1 m or more such as BLE?",
+    "answer_key": "The authentication process SHALL require physical proximity by establishing a wireless connection with a range of no more than 240 meters. For a technology with an effective range of less than 1 meter (e.g., NFC), any activation secret transmitted from the endpoint SHALL be encrypted with a key established between the devices, and an authenticated connection SHOULD be used. For network connections and wireless technologies with an effective range of 1 meter or more (e.g., BLE), an authenticated protected channel SHALL be used and the entire authentication transaction SHALL be encrypted.",
+    "key_phrases": [
+      "no more than 240 meters",
+      "effective range of less than 1 meter",
+      "authenticated protected channel",
+      "entire authentication transaction SHALL be encrypted"
+    ],
+    "evidence_pages": [
+      50,
+      51
+    ],
+    "evidence_quotes": [
+      "no more than 240 meters",
+      "effective range of less than 1 meter",
+      "authenticated protected channel",
+      "entire authentication transaction SHALL be encrypted"
+    ]
+  },
+  {
+    "qid": "S027",
+    "kind": "synthesis",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "What are the pairing-code and proximity requirements for wireless association and for hybrid connections?",
+    "answer_key": "A wireless association SHALL use a pairing code or other shared secret between the devices; the pairing code SHALL be at least six decimal digits (or equivalent) and conveyed by manual entry or a QR code or similar optical representation. Hybrid connections use a visual representation (e.g., QR code) to establish keys, supplemented by a wireless technology that requires physical proximity; the wireless data SHALL be conveyed over a technology with a maximum effective range of no more than 240 meters.",
+    "key_phrases": [
+      "pairing code SHALL be at least six decimal digits",
+      "maximum effective range of no more than 240 meters",
+      "visual representation"
+    ],
+    "evidence_pages": [
+      51,
+      52
+    ],
+    "evidence_quotes": [
+      "The pairing code SHALL be at least six decimal digits (or equivalent) in length.",
+      "maximum effective range of no more than 240 meters",
+      "visual representation"
+    ]
+  },
+  {
+    "qid": "S028",
+    "kind": "synthesis",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "What are the two recognized phishing-resistance methods, which is more secure, and what protocol examples does the document give for each?",
+    "answer_key": "Channel binding and verifier name binding; channel binding is considered more secure because it is not vulnerable to misissuance or misappropriation of verifier certificates. A channel-binding example is client-authenticated TLS (PIV and CAC cards). A verifier-name-binding example is WebAuthn/FIDO2, which chooses an authenticator secret based on the authenticated domain name of the verifier.",
+    "key_phrases": [
+      "channel binding",
+      "verifier name binding",
+      "client-authenticated TLS",
+      "WebAuthn",
+      "Channel binding is considered more secure"
+    ],
+    "evidence_pages": [
+      46,
+      47
+    ],
+    "evidence_quotes": [
+      "channel binding",
+      "verifier name binding",
+      "client-authenticated TLS",
+      "WebAuthn"
+    ]
+  },
+  {
+    "qid": "S029",
+    "kind": "synthesis",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "Which authenticator types does the document say are not phishing-resistant, and what must be true for cryptographic authentication to be phishing-resistant?",
+    "answer_key": "Passwords, look-up secrets, out-of-band authenticators, and OTP authenticators are not phishing-resistant (OTP and out-of-band because of manual entry). Phishing resistance requires single- or multi-factor cryptographic authentication that meets Section 3.2.5, using approved cryptography with at least 112-bit keys and channel binding or verifier name binding.",
+    "key_phrases": [
+      "Passwords are not phishing-resistant",
+      "Look-up secrets are not phishing-resistant",
+      "OTP authentication is not phishing-resistant",
+      "Phishing resistance requires single- or multi-factor cryptographic authentication"
+    ],
+    "evidence_pages": [
+      25,
+      28,
+      29,
+      34,
+      46
+    ],
+    "evidence_quotes": [
+      "Passwords are not phishing-resistant",
+      "Look-up secrets are not phishing-resistant",
+      "OTP authentication is not phishing-resistant",
+      "Phishing resistance requires single- or multi-factor cryptographic authentication"
+    ]
+  },
+  {
+    "qid": "S030",
+    "kind": "synthesis",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "Which authenticator types are cited as replay-resistant, which is not, and what does AAL2 require?",
+    "answer_key": "OTP authenticators, cryptographic authenticators, and look-up secrets are cited as replay-resistant; passwords are not. At AAL2, at least one authenticator SHALL be replay-resistant.",
+    "key_phrases": [
+      "OTP authenticators, cryptographic authenticators, and look-up secrets",
+      "passwords are not considered replay-resistant",
+      "At least one authenticator used at AAL2 SHALL be replay-resistant"
+    ],
+    "evidence_pages": [
+      18,
+      47
+    ],
+    "evidence_quotes": [
+      "OTP authenticators, cryptographic authenticators, and look-up secrets",
+      "passwords are not considered replay-resistant",
+      "At least one authenticator used at AAL2 SHALL be replay-resistant"
+    ]
+  },
+  {
+    "qid": "S031",
+    "kind": "synthesis",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "What two out-of-band authentication operating modes are acceptable, and why is the third (compare-and-approve) mode no longer acceptable?",
+    "answer_key": "Acceptable: (1) the claimant transfers a secret received by the out-of-band device via the secondary channel to the verifier using the primary channel; (2) the claimant transfers a secret received via the primary channel to the out-of-band device for transmission to the verifier via the secondary channel. The third method - comparing secrets received from the primary and secondary channels and requesting approval on the secondary channel - is no longer considered acceptable because it increases the likelihood that the subscriber approves without actually comparing the secrets, as observed with authentication fatigue attacks. The guidelines therefore require transfer of the secret between the out-of-band device and the primary channel.",
+    "key_phrases": [
+      "claimant transfers a secret received by the out-of-band device via the secondary channel",
+      "claimant transfers a secret received via the primary channel",
+      "no longer considered acceptable",
+      "authentication fatigue"
+    ],
+    "evidence_pages": [
+      29,
+      31
+    ],
+    "evidence_quotes": [
+      "The claimant transfers a secret received by the out-of-band device via the secondary channel to the verifier using the primary channel.",
+      "The claimant transfers a secret received via the primary channel to the out-of-band device for transmission to the verifier via the secondary channel.",
+      "A third method of out-of-band authentication compares the secrets received from the primary and secondary channels and requests approval on the secondary channel.",
+      "no longer considered acceptable",
+      "authentication fatigue"
+    ]
+  },
+  {
+    "qid": "S032",
+    "kind": "synthesis",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "How does a session's AAL relate to the authentication event's AAL, and how can a session reach a higher AAL?",
+    "answer_key": "A session SHOULD inherit the AAL properties of the authentication event that triggered it; it MAY be considered at a lower AAL but SHALL NOT be considered at a higher AAL than the authentication event. When a higher AAL is required, step-up authentication may raise the session's AAL.",
+    "key_phrases": [
+      "SHOULD inherit the AAL properties",
+      "SHALL NOT be considered at a higher AAL",
+      "step-up authentication"
+    ],
+    "evidence_pages": [
+      13,
+      65
+    ],
+    "evidence_quotes": [
+      "SHOULD inherit the AAL properties",
+      "SHALL NOT be considered at a higher AAL",
+      "step-up authentication"
+    ]
+  },
+  {
+    "qid": "S033",
+    "kind": "synthesis",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "When may session secrets persist, and when should they not?",
+    "answer_key": "Session secrets used as bearer tokens for session management SHOULD NOT be persistent (retained across an application restart or host reboot). Session secrets used with proof-of-possession techniques MAY persist, but RPs and CSPs SHALL enforce the session lifetime limits. They SHOULD be erased at logout or expiry and SHOULD NOT be placed in insecure locations such as HTML5 Local Storage.",
+    "key_phrases": [
+      "SHOULD NOT be persistent",
+      "proof of possession techniques MAY persist",
+      "SHALL ensure that the session lifetime limits",
+      "HTML5 Local Storage"
+    ],
+    "evidence_pages": [
+      64,
+      65
+    ],
+    "evidence_quotes": [
+      "SHOULD NOT be persistent",
+      "proof of possession techniques MAY persist",
+      "SHALL ensure that the session lifetime limits",
+      "HTML5 Local Storage"
+    ]
+  },
+  {
+    "qid": "S034",
+    "kind": "synthesis",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "How do browser cookies relate to authenticators, and what exception allows cookie-based reauthentication at AAL2?",
+    "answer_key": "Cookies are not authenticators but are suitable as short-term secrets for the duration of a session. Cookies and similar 'remember my browser' features SHALL NOT be used instead of authentication, except as provided for reauthentication at AAL2 in Section 2.2.3 when the inactivity limit has been exceeded but the overall time limit has not. Cookie requirements include secure (HTTPS) sessions and minimum practical hostnames and paths.",
+    "key_phrases": [
+      "Cookies are not authenticators",
+      "SHALL NOT be used instead of authentication",
+      "inactivity limit has been exceeded but the time limit has not",
+      "secure (i.e., HTTPS) sessions"
+    ],
+    "evidence_pages": [
+      41,
+      64,
+      66
+    ],
+    "evidence_quotes": [
+      "Cookies are not authenticators",
+      "SHALL NOT be used instead of authentication",
+      "inactivity limit has been exceeded but the time limit has not",
+      "secure (i.e., HTTPS) sessions"
+    ]
+  },
+  {
+    "qid": "S035",
+    "kind": "synthesis",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "Compare the activation and handling requirements for a multi-factor out-of-band authenticator and a multi-factor OTP authenticator.",
+    "answer_key": "Both require presentation and verification of the activation factor for each use. A multi-factor out-of-band authenticator requires the activation factor before the claimant may complete the authentication transaction; a multi-factor OTP authenticator requires the activation factor to obtain the OTP from the authenticator. For both, activation secrets SHALL meet Section 3.2.10 and a biometric activation factor SHALL meet Section 3.2.3 (including consecutive-failure limits), and the activation secret or biometric sample and derived data SHALL be erased immediately after the authentication operation or OTP generation. Multi-factor OTP authenticators also hold a symmetric key providing at least 112 bits; with a time-based nonce, it SHALL change at least once every two minutes.",
+    "key_phrases": [
+      "Each use of the authenticator SHALL require the presentation of the activation factor",
+      "Each use of the authenticator SHALL require the input of the activation factor",
+      "erased immediately after an authentication operation",
+      "erased immediately after an OTP has been generated",
+      "at least once every two minutes"
+    ],
+    "evidence_pages": [
+      34,
+      36,
+      37
+    ],
+    "evidence_quotes": [
+      "Each use of the authenticator SHALL require the presentation of the activation factor.",
+      "Each use of the authenticator SHALL require the input of the activation factor.",
+      "SHALL be erased immediately after an authentication operation",
+      "SHALL be erased immediately after an OTP has been generated",
+      "changed at least once every two minutes"
+    ]
+  },
+  {
+    "qid": "S036",
+    "kind": "synthesis",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "A subscriber forgot their password but can still authenticate with an OTP authenticator. Is replacing the password account recovery, and what does the process require?",
+    "answer_key": "No. Replacement of a forgotten password where the subscriber can authenticate with one or more other authenticators is considered binding a new authenticator (Section 4.1.2.1), not account recovery. Binding a new authenticator requires authentication at the lower of the account's maximum available AAL or the maximum AAL at which the new authenticator will be used, and notification via a mechanism independent of the binding transaction.",
+    "key_phrases": [
+      "Replacement of a forgotten password",
+      "considered to be the binding of a new authenticator",
+      "maximum AAL currently available in the subscriber account",
+      "mechanism independent of the transaction"
+    ],
+    "evidence_pages": [
+      55,
+      58
+    ],
+    "evidence_quotes": [
+      "Replacement of a forgotten password",
+      "considered to be the binding of a new authenticator",
+      "maximum AAL currently available in the subscriber account",
+      "mechanism independent of the transaction"
+    ]
+  },
+  {
+    "qid": "S037",
+    "kind": "synthesis",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "What recovery methods are available at AAL2, and must account recovery always produce a notification?",
+    "answer_key": "At AAL2 the CSP SHALL require one of: two recovery codes obtained using different methods (saved, issued, recovery contacts); one recovery code plus authentication with a single-factor authenticator bound to the account; or repeated identity proofing if the account has been identity-proofed. In all cases, account recovery SHALL cause a notification to be sent to the subscriber or their designee.",
+    "key_phrases": [
+      "Two recovery codes obtained using different methods",
+      "one recovery code from the set",
+      "Repeated identity proofing",
+      "account recovery SHALL cause a notification"
+    ],
+    "evidence_pages": [
+      60,
+      61
+    ],
+    "evidence_quotes": [
+      "Two recovery codes obtained using different methods",
+      "one recovery code from the set",
+      "Repeated identity proofing",
+      "account recovery SHALL cause a notification"
+    ]
+  },
+  {
+    "qid": "S038",
+    "kind": "synthesis",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "What must a CSP do when it detects that an authenticator is lost, stolen, damaged, or compromised, and what may it do with a suspected compromise?",
+    "answer_key": "The CSP SHALL suspend, invalidate, or destroy compromised authenticators from the subscriber's account promptly after compromise detection, and organizations SHOULD set time limits. It SHOULD provide a method to report using a backup or alternate authenticator: a password or a physical authenticator (only one factor is required for the report). CSPs MAY support temporary suspension; if supported, it SHOULD be reversed after the subscriber authenticates with a valid authenticator and requests reactivation.",
+    "key_phrases": [
+      "SHALL suspend, invalidate, or destroy compromised authenticators",
+      "SHOULD establish time limits",
+      "password or a physical authenticator",
+      "temporary suspension"
+    ],
+    "evidence_pages": [
+      41,
+      61,
+      62
+    ],
+    "evidence_quotes": [
+      "The CSP SHALL suspend, invalidate, or destroy compromised authenticators",
+      "Organizations SHOULD establish time limits",
+      "This backup authenticator SHALL be a password or a physical authenticator.",
+      "temporary suspension"
+    ]
+  },
+  {
+    "qid": "S039",
+    "kind": "synthesis",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "How is password length counted for Unicode passwords, and what normalization should be applied before hashing?",
+    "answer_key": "Each Unicode code point SHALL be counted as a single character when evaluating password length. If Unicode characters are accepted, the verifier SHOULD apply Normalization Form Canonical Composition (NFC) before hashing the byte string.",
+    "key_phrases": [
+      "Each Unicode code point SHALL be counted as a single character",
+      "Normalization Form Canonical Composition (NFC)"
+    ],
+    "evidence_pages": [
+      25,
+      26
+    ],
+    "evidence_quotes": [
+      "Each Unicode code point SHALL be counted as a single character when evaluating password length.",
+      "Normalization Form Canonical Composition (NFC)"
+    ]
+  },
+  {
+    "qid": "S040",
+    "kind": "synthesis",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "Compare saved recovery codes with issued recovery codes: how each is delivered, its entropy, how it is stored, and what validity limits apply.",
+    "answer_key": "Saved recovery codes are issued at enrollment (SHOULD), contain at least 64 bits from an approved random bit generator, are intended to be maintained offline and stored securely by the subscriber, and are stored in the subscriber account in hashed form using an approved one-way function; following use the CSP SHALL invalidate that code and issue a new saved recovery code. Issued recovery codes are sent to a subscriber-chosen recovery address, contain at least six decimal digits (or equivalent) from an approved random bit generator, and are valid for at most 21 days for postal delivery within the contiguous US, 30 days for postal outside it, 10 minutes by text message or voice, and 24 hours by email.",
+    "key_phrases": [
+      "at least 64 bits from an approved random bit generator",
+      "at least six decimal digits",
+      "intended to be maintained offline",
+      "invalidate that recovery code",
+      "21 days when sent to a postal address"
+    ],
+    "evidence_pages": [
+      58,
+      59
+    ],
+    "evidence_quotes": [
+      "at least 64 bits from an approved random bit generator",
+      "at least six decimal digits",
+      "intended to be maintained offline",
+      "invalidate that recovery code",
+      "21 days when sent to a postal address"
+    ]
+  },
+  {
+    "qid": "S041",
+    "kind": "synthesis",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "What must happen to activation factors and biometric samples after an authentication operation?",
+    "answer_key": "Activation factors and any derived biometric data SHALL be erased immediately after an authentication operation. Biometric samples collected during authentication MAY be used locally to update templates or, with explicit subscriber consent, for research; the samples and derived data SHALL be erased immediately after the adaptation or research data has been derived, and a limit on the allowable time for adaptation SHALL be established and enforced.",
+    "key_phrases": [
+      "SHALL be erased immediately after an authentication operation",
+      "SHALL be erased immediately after any adaptation or research data has been derived",
+      "A limit on the allowable time for adaptation"
+    ],
+    "evidence_pages": [
+      34,
+      45
+    ],
+    "evidence_quotes": [
+      "SHALL be erased immediately after an authentication operation",
+      "SHALL be erased immediately after any adaptation or research data has been derived",
+      "A limit on the allowable time for adaptation"
+    ]
+  },
+  {
+    "qid": "S042",
+    "kind": "synthesis",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "What biometric alternatives and comparison-location guidance does the document require or recommend?",
+    "answer_key": "An alternative non-biometric authentication option SHALL always be provided to the subscriber, and users should be permitted to use a password as an alternative second factor. Biometric comparison SHOULD be performed locally on the device rather than at a central verifier, because the potential for attacks on a larger scale is greater at central verifiers.",
+    "key_phrases": [
+      "An alternative non-biometric authentication option SHALL always be provided",
+      "comparison SHOULD be performed locally",
+      "alternative authentication method must be readily available"
+    ],
+    "evidence_pages": [
+      43,
+      44,
+      90
+    ],
+    "evidence_quotes": [
+      "An alternative non-biometric authentication option SHALL always be provided",
+      "comparison SHOULD be performed locally",
+      "An alternative authentication method must be readily available"
+    ]
+  },
+  {
+    "qid": "S043",
+    "kind": "synthesis",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "What are attestation's signature requirement, federal-enterprise use, and role for syncable authenticators?",
+    "answer_key": "Attestations SHALL be signed using a digital signature providing at least 112 bits of security. Verifiers in federal enterprise systems SHOULD use attestation features to verify authenticator capabilities and sources; in other applications attestation MAY be used in risk-based decisions. For syncable authenticators, unavailability of attestations SHOULD NOT block use for broad public-facing applications.",
+    "key_phrases": [
+      "signed using a digital signature",
+      "Verifiers in federal enterprise systems",
+      "SHOULD NOT block the use of syncable authenticators"
+    ],
+    "evidence_pages": [
+      45,
+      103,
+      105
+    ],
+    "evidence_quotes": [
+      "signed using a digital signature",
+      "Verifiers in federal enterprise systems",
+      "SHOULD NOT block the use of syncable authenticators"
+    ]
+  },
+  {
+    "qid": "S044",
+    "kind": "synthesis",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "What side-channel and hardware-protection requirements apply to AAL3 authenticators, and what makes a key non-exportable?",
+    "answer_key": "Hardware-based authenticators and verifiers at AAL3 SHOULD resist relevant side-channel attacks (e.g., timing and power-consumption analysis). Non-exportable authentication keys are stored in an isolated execution environment protected by hardware or a separate processor with a controlled interface; to be non-exportable the authenticator SHALL be separate hardware or an embedded processor/execution environment and SHALL prohibit export of the secret to the host processor and SHALL NOT be reprogrammable by the host to allow extraction.",
+    "key_phrases": [
+      "SHOULD resist relevant side-channel",
+      "isolated execution environment that is protected by hardware",
+      "SHALL be designed to prohibit the export of the authentication secret to the host processor"
+    ],
+    "evidence_pages": [
+      20,
+      38,
+      53
+    ],
+    "evidence_quotes": [
+      "SHOULD resist relevant side-channel",
+      "isolated execution environment that is protected by hardware",
+      "SHALL be designed to prohibit the export of the authentication secret to the host processor"
+    ]
+  },
+  {
+    "qid": "S045",
+    "kind": "synthesis",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "What is required for communication between a verifier and a separate CSP or IdP, and what is an authenticated protected channel?",
+    "answer_key": "If the verifier and CSP or IdP are separate entities, communications between them SHALL occur through a mutually authenticated protected channel using approved cryptography. An authenticated protected channel is an encrypted channel using approved cryptography in which the initiator has authenticated the recipient; unless otherwise specified it does not require the server to authenticate the client.",
+    "key_phrases": [
+      "mutually authenticated protected channel",
+      "encrypted communication channel that uses approved cryptography",
+      "do not require the server to authenticate the client"
+    ],
+    "evidence_pages": [
+      47,
+      114
+    ],
+    "evidence_quotes": [
+      "mutually authenticated protected channel",
+      "encrypted communication channel that uses approved cryptography",
+      "do not require the server to authenticate the client"
+    ]
+  },
+  {
+    "qid": "S046",
+    "kind": "synthesis",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "How do AAL1's MFA recommendation and AAL2's phishing-resistance requirement differ?",
+    "answer_key": "At AAL1, verifiers SHOULD make multi-factor authentication options available and encourage their use. At AAL2, verifiers SHALL offer at least one phishing-resistant authentication option, and federal agencies SHALL require their staff, contractors, and partners to use phishing-resistant authentication to access federal information systems.",
+    "key_phrases": [
+      "Verifiers SHOULD make multi-factor authentication options available at AAL1",
+      "Verifiers SHALL offer at least one phishing-resistant authentication option at AAL2",
+      "Federal agencies SHALL require their staff, contractors, and partners"
+    ],
+    "evidence_pages": [
+      15,
+      18
+    ],
+    "evidence_quotes": [
+      "Verifiers SHOULD make multi-factor authentication options available at AAL1",
+      "Verifiers SHALL offer at least one phishing-resistant authentication option at AAL2",
+      "Federal agencies SHALL require their staff, contractors, and partners"
+    ]
+  },
+  {
+    "qid": "S047",
+    "kind": "synthesis",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "What privacy-related obligations apply to verifiers and to federal agencies using authentication services?",
+    "answer_key": "The verifier SHALL employ appropriately tailored privacy controls from SP 800-53 or an equivalent industry standard. Federal agencies SHALL consult their Senior Agency Official for Privacy and analyze whether collections trigger the Privacy Act of 1974 and the E-Government Act of 2002, publish a SORN and a Privacy Impact Assessment as applicable, and conduct privacy risk assessments for records retention.",
+    "key_phrases": [
+      "employ appropriately tailored privacy controls",
+      "Senior Agency Official for Privacy",
+      "Privacy Impact Assessment"
+    ],
+    "evidence_pages": [
+      20,
+      21,
+      77
+    ],
+    "evidence_quotes": [
+      "employ appropriately tailored privacy controls",
+      "Senior Agency Official for Privacy",
+      "Privacy Impact Assessment"
+    ]
+  },
+  {
+    "qid": "S048",
+    "kind": "synthesis",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "Can a subscriber's consent to additional processing be made a condition of the identity service?",
+    "answer_key": "No. When CSPs or IdPs use consent measures, they SHALL NOT make consent for additional processing a condition of the identity service. They must maintain predictability and manageability commensurate with the privacy risks of that processing.",
+    "key_phrases": [
+      "SHALL NOT make consent for the additional processing a condition of the identity service",
+      "predictability",
+      "manageability"
+    ],
+    "evidence_pages": [
+      21,
+      77
+    ],
+    "evidence_quotes": [
+      "SHALL NOT make consent for the additional processing a condition of the identity service",
+      "predictability",
+      "manageability"
+    ]
+  },
+  {
+    "qid": "S049",
+    "kind": "synthesis",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "Can a password plus a single-factor OTP authenticator satisfy AAL2? What else must the verifier offer?",
+    "answer_key": "Yes, provided the combination is one physical authenticator (the single-factor OTP) plus a password or biometric comparison, and at least one authenticator is replay-resistant. The verifier SHALL still offer at least one phishing-resistant authentication option at AAL2.",
+    "key_phrases": [
+      "single-factor OTP",
+      "one physical authenticator",
+      "At least one authenticator used at AAL2 SHALL be replay-resistant",
+      "SHALL offer at least one phishing-resistant authentication option"
+    ],
+    "evidence_pages": [
+      17,
+      18
+    ],
+    "evidence_quotes": [
+      "single-factor OTP",
+      "one physical authenticator",
+      "At least one authenticator used at AAL2 SHALL be replay-resistant",
+      "SHALL offer at least one phishing-resistant authentication option"
+    ]
+  },
+  {
+    "qid": "S050",
+    "kind": "synthesis",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "Can a syncable passkey be used to authenticate at AAL3?",
+    "answer_key": "No. Syncable authenticators require an exportable key and SHALL NOT be used at AAL3. Authentication at AAL2 may be supported subject to Appendix B. Syncing violates AAL3's non-exportability requirement.",
+    "key_phrases": [
+      "syncable authenticators SHALL NOT be used at AAL3",
+      "Authentication at AAL2 may be supported",
+      "non-exportability requirements of AAL3"
+    ],
+    "evidence_pages": [
+      20,
+      103
+    ],
+    "evidence_quotes": [
+      "syncable authenticators SHALL NOT be used at AAL3",
+      "Authentication at AAL2 may be supported",
+      "non-exportability requirements of AAL3"
+    ]
+  },
+  {
+    "qid": "S051",
+    "kind": "synthesis",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "Can an authenticator with an exportable key be used at AAL3? What does 'non-exportable' require?",
+    "answer_key": "No. AAL3 requires the cryptographic authenticator to have a non-exportable private key. To be non-exportable, an authenticator SHALL be a separate piece of hardware or an embedded processor or execution environment, designed to prohibit export of the authentication secret to the host processor and not capable of being reprogrammed by the host processor to allow extraction.",
+    "key_phrases": [
+      "non-exportable private key",
+      "separate piece of hardware or an embedded processor or execution environment",
+      "prohibit the export of the authentication secret to the host processor"
+    ],
+    "evidence_pages": [
+      19,
+      52,
+      53
+    ],
+    "evidence_quotes": [
+      "non-exportable private key",
+      "separate piece of hardware or an embedded processor or execution environment",
+      "prohibit the export of the authentication secret to the host processor"
+    ]
+  },
+  {
+    "qid": "S052",
+    "kind": "synthesis",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "Compare password storage requirements with how activation secrets must be protected.",
+    "answer_key": "Passwords SHALL be stored salted and hashed using a suitable password hashing scheme with a salt of at least 32 bits; verifiers SHOULD add a keyed-hash or encryption iteration with a secret key stored separately (preferably hardware-protected). Activation secrets SHALL remain within the authenticator and its endpoint; at AAL3 their verification SHALL occur in a hardware-protected environment, and at AAL2 without such an environment the activation secret SHALL derive a key used to decrypt the authentication key.",
+    "key_phrases": [
+      "salted and hashed using a suitable password hashing scheme",
+      "SHALL remain within the authenticator and its associated user endpoint",
+      "hardware-protected environment"
+    ],
+    "evidence_pages": [
+      27,
+      49
+    ],
+    "evidence_quotes": [
+      "salted and hashed using a suitable password hashing scheme",
+      "SHALL remain within the authenticator and its associated user endpoint",
+      "hardware-protected environment"
+    ]
+  },
+  {
+    "qid": "S053",
+    "kind": "synthesis",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "How does the maximum lifetime of an out-of-band secret compare with how a time-based OTP's lifetime is set?",
+    "answer_key": "An out-of-band authentication must be completed within 10 minutes; the verifier accepts the secret only once during its validity period. A time-based OTP's lifetime is determined by expected clock drift in either direction over the authenticator's lifetime plus allowances for network delay and claimant entry, and the nonce SHALL be changed at least once every two minutes.",
+    "key_phrases": [
+      "completed within 10 minutes",
+      "expected clock drift",
+      "changed at least once every two minutes"
+    ],
+    "evidence_pages": [
+      33,
+      35
+    ],
+    "evidence_quotes": [
+      "completed within 10 minutes",
+      "expected clock drift",
+      "changed at least once every two minutes"
+    ]
+  },
+  {
+    "qid": "S054",
+    "kind": "synthesis",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "What is the difference between a multi-factor authenticator and combining two single-factor authenticators?",
+    "answer_key": "A multi-factor authenticator provides more than one distinct authentication factor in one authenticator (e.g., a cryptographic device with an integrated biometric sensor that activates it). Alternatively, two separate single-factor authenticators providing different factor types can be combined. At AAL2, a multi-factor authenticator must be a multi-factor out-of-band, multi-factor OTP, or multi-factor cryptographic authenticator; a two-single-factor combination SHALL include one physical authenticator plus a password or biometric comparison.",
+    "key_phrases": [
+      "authenticator that provides more than one distinct authentication factor",
+      "combining single-factor authenticators that provide different types of factors",
+      "one physical authenticator"
+    ],
+    "evidence_pages": [
+      17,
+      120
+    ],
+    "evidence_quotes": [
+      "authenticator that provides more than one distinct authentication factor",
+      "combining single-factor authenticators that provide different types of factors",
+      "one physical authenticator"
+    ]
+  },
+  {
+    "qid": "S055",
+    "kind": "synthesis",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "Which AAL3 requirements are stricter than their AAL2 counterparts?",
+    "answer_key": "AAL2: intent is SHOULD, at least one authenticator must be replay-resistant, phishing resistance must be offered, overall timeout SHOULD be <=24h and inactivity <=1h, and exportable keys are permitted. AAL3: intent is SHALL for all authentication and reauthentication, the cryptographic protocol SHALL be replay-resistant, the authenticator SHALL provide phishing resistance with a non-exportable key, overall timeout SHALL be <=12h, inactivity SHOULD be <=15min, and reauthentication is the same as initial authentication.",
+    "key_phrases": [
+      "SHOULD demonstrate authentication intent",
+      "SHALL demonstrate authentication intent",
+      "non-exportable private key",
+      "no more than 12 hours",
+      "same as for initial authentication"
+    ],
+    "evidence_pages": [
+      18,
+      19,
+      20
+    ],
+    "evidence_quotes": [
+      "SHOULD demonstrate authentication intent",
+      "SHALL demonstrate authentication intent",
+      "non-exportable private key",
+      "no more than 12 hours",
+      "same as for initial authentication"
+    ]
+  },
+  {
+    "qid": "S056",
+    "kind": "synthesis",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "What does the document require or recommend for accepting subscriber-provided authenticators, including the role of attestation?",
+    "answer_key": "CSPs SHOULD, where practical, accommodate subscriber-provided authenticators; binding SHALL be done as described in Section 4.1.2. CSPs must establish the capabilities and characteristics of the subscriber-provided authenticator; attestation metadata may inform this, and CSPs SHOULD consider it. The types of authenticators accepted by the CSP SHALL be documented in the CSP practice statement. Lack of attestation support SHOULD NOT block the use of authenticators for broad public-facing applications.",
+    "key_phrases": [
+      "CSPs SHOULD , where practical, accommodate subscriber-provided authenticators",
+      "SHALL be documented in the CSP practice statement",
+      "SHOULD NOT block the use of authenticators for broad public-facing applications",
+      "Verifiers in federal enterprise systems"
+    ],
+    "evidence_pages": [
+      45,
+      57
+    ],
+    "evidence_quotes": [
+      "CSPs SHOULD , where practical, accommodate subscriber-provided authenticators",
+      "SHALL be documented in the CSP practice statement",
+      "SHOULD NOT block the use of authenticators for broad public-facing applications",
+      "Verifiers in federal enterprise systems"
+    ]
+  },
+  {
+    "qid": "S057",
+    "kind": "synthesis",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "What does the change log say replaced pre-authentication checks, and how does the text describe their use?",
+    "answer_key": "The change log says Section 2 describes the use of fraud indicators rather than pre-authentication checks. The text says that at all AALs indicators of potential fraud MAY be used to lower the risk of misauthentication; CSPs or verifiers SHALL assess their use for efficacy and include them in the authentication privacy risk assessment. Their use does not change the AAL or substitute for an authentication factor.",
+    "key_phrases": [
+      "Describes the use of fraud indicators rather than pre-authentication checks",
+      "indicators of potential fraud",
+      "does not impact or change the AAL"
+    ],
+    "evidence_pages": [
+      15,
+      128
+    ],
+    "evidence_quotes": [
+      "Describes the use of fraud indicators rather than pre-authentication checks",
+      "indicators of potential fraud",
+      "does not impact or change the AAL"
+    ]
+  },
+  {
+    "qid": "S058",
+    "kind": "synthesis",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "What does the change log say changed in this revision for out-of-band authentication, wallets, syncable authenticators, biometrics, and connected authenticators?",
+    "answer_key": "It disallows comparison of secrets from the primary and secondary channels for out-of-band authentication and removes the prohibition on VoIP phone numbers; adds requirements for subscriber-controlled wallets and syncable authenticators; requires PAD for facial recognition and prohibits biometric comparison based on voice; establishes separate requirements for activation secrets; adds requirements for wireless connected authenticators and recognizes hybrid connections.",
+    "key_phrases": [
+      "Disallows the comparison of secrets from primary and secondary channel",
+      "Adds requirements for authentication using subscriber-controlled wallets",
+      "Adds requirements for syncable authenticators",
+      "prohibits biometric comparison based on voice",
+      "Recognizes hybrid connections"
+    ],
+    "evidence_pages": [
+      128,
+      129
+    ],
+    "evidence_quotes": [
+      "Disallows the comparison of secrets from primary and secondary channel",
+      "Adds requirements for authentication using subscriber-controlled wallets",
+      "Adds requirements for syncable authenticators",
+      "prohibits biometric comparison based on voice",
+      "Recognizes hybrid connections"
+    ]
+  },
+  {
+    "qid": "S059",
+    "kind": "synthesis",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "Usability guidance says to allow at least 10 entry attempts, but the biometric rules set lower consecutive-failure limits. How do the two interact?",
+    "answer_key": "The usability guidance recommends allowing at least 10 entry attempts for authenticators that require the user to enter the authenticator output. The biometric-specific limits are stricter: no more than 5 consecutive failed attempts (10 if PAD is implemented), then a delay of at least 30 seconds before each attempt, with an overall limit of 50 (100 with PAD), after which biometric authentication SHALL be disabled. The 10-attempt usability guideline is a general recommendation, not an override of the biometric SHALL limits.",
+    "key_phrases": [
+      "Allow at least 10 entry attempts",
+      "five consecutive failed authentication attempts",
+      "overall limit of no more than 50"
+    ],
+    "evidence_pages": [
+      44,
+      82
+    ],
+    "evidence_quotes": [
+      "Allow at least 10 entry attempts",
+      "five consecutive failed authentication attempts",
+      "overall limit of no more than 50"
+    ]
+  },
+  {
+    "qid": "S060",
+    "kind": "synthesis",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "For subscribers who have not been identity-proofed, what recovery methods are available and what validity limits apply to issued recovery codes?",
+    "answer_key": "Recovery of such accounts SHALL require successful use of a saved recovery code, an issued recovery code, or a recovery contact; repeated identity proofing is not available. Issued recovery codes are valid for at most 21 days via postal address within the contiguous US, 30 days outside it, 10 minutes by text or voice, and 24 hours by email.",
+    "key_phrases": [
+      "successful use of a saved recovery code, issued recovery code, or recovery contact",
+      "21 days when sent to a postal address within the contiguous United States",
+      "24 hours when sent to an email address"
+    ],
+    "evidence_pages": [
+      59,
+      60
+    ],
+    "evidence_quotes": [
+      "successful use of a saved recovery code, issued recovery code, or recovery contact",
+      "21 days when sent to a postal address within the contiguous United States",
+      "24 hours when sent to an email address"
+    ]
+  },
+  {
+    "qid": "S061",
+    "kind": "synthesis",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "What is the normative status of Appendix B, and what does it say about syncable authenticators at AAL2 and AAL3?",
+    "answer_key": "Appendix B (Syncable Authenticators) is normative. Authentication at AAL2 may be supported subject to its requirements, but syncing violates the non-exportability requirements of AAL3; therefore syncable authenticators SHALL NOT be used at AAL3.",
+    "key_phrases": [
+      "Appendix B discusses syncable authenticators. This appendix is normative.",
+      "Authentication at AAL2 may be supported",
+      "non-exportability requirements of AAL3"
+    ],
+    "evidence_pages": [
+      14,
+      102,
+      103
+    ],
+    "evidence_quotes": [
+      "Appendix B discusses syncable authenticators. This appendix is normative.",
+      "Authentication at AAL2 may be supported",
+      "non-exportability requirements of AAL3"
+    ]
+  },
+  {
+    "qid": "S062",
+    "kind": "synthesis",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "How does the glossary distinguish authentication from reauthentication?",
+    "answer_key": "Authentication is the process by which a claimant proves possession and control of one or more authenticators bound to a subscriber account to demonstrate that they are the subscriber associated with that account. Reauthentication is the process of confirming the subscriber's continued presence and intent to be authenticated during an extended usage session.",
+    "key_phrases": [
+      "proves possession and control of one or more authenticators bound to a subscriber account",
+      "confirming the subscriber’s continued presence and intent to be authenticated during an extended usage session"
+    ],
+    "evidence_pages": [
+      114,
+      124
+    ],
+    "evidence_quotes": [
+      "proves possession and control of one or more authenticators bound to a subscriber account",
+      "confirming the subscriber’s continued presence and intent to be authenticated during an extended usage session"
+    ]
+  },
+  {
+    "qid": "S063",
+    "kind": "synthesis",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "What is a restricted authenticator by definition, and which one exists at publication?",
+    "answer_key": "A restricted authenticator is an authenticator type, class, or instantiation that has additional risk of false acceptance associated with its use and is therefore subject to additional requirements. At publication there is one: use of the PSTN for out-of-band authentication.",
+    "key_phrases": [
+      "additional risk of false acceptance",
+      "one restricted authenticator: the use of the PSTN for out-of-band authentication"
+    ],
+    "evidence_pages": [
+      48,
+      124
+    ],
+    "evidence_quotes": [
+      "additional risk of false acceptance",
+      "one restricted authenticator: the use of the PSTN for out-of-band authentication"
+    ]
+  },
+  {
+    "qid": "S064",
+    "kind": "synthesis",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "What is authenticator binding by definition, and what must the CSP record about bound authenticators?",
+    "answer_key": "Authenticator binding is the establishment of an association between a specific authenticator and a subscriber account that allows the authenticator to authenticate the subscriber associated with the account, possibly in conjunction with other authenticators. The CSP SHALL maintain a record of all authenticators bound to each subscriber account, containing the date and time of significant lifecycle events; the record SHOULD include the source of the binding (e.g., IP address, device identifier).",
+    "key_phrases": [
+      "establishment of an association between a specific authenticator and a subscriber account",
+      "maintain a record of all authenticators that are bound to each subscriber account",
+      "date and time of significant authenticator life cycle events"
+    ],
+    "evidence_pages": [
+      54,
+      115
+    ],
+    "evidence_quotes": [
+      "establishment of an association between a specific authenticator and a subscriber account",
+      "maintain a record of all authenticators that are bound to each subscriber account",
+      "date and time of significant authenticator life cycle events"
+    ]
+  },
+  {
+    "qid": "S065",
+    "kind": "synthesis",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "What are the two allowed flows for binding an authenticator across endpoints, and what requirements apply to the binding code?",
+    "answer_key": "The binding process SHALL proceed in one of two ways: (1) an endpoint that has authenticated to the CSP requests a binding code from the CSP; the binding code is input into the endpoint associated with the new authenticator and sent to the CSP. (2) the endpoint associated with the new authenticator obtains a binding code from the CSP; the binding code is input to an authenticated endpoint and sent to the CSP. The binding code SHALL be generated with an approved random bit generator, be at least 40 bits when used with an identifier entered earlier (otherwise at least 112 bits), be transferred manually or via a local out-of-band method (e.g., QR code), SHALL NOT be communicated over an insecure channel, and SHALL be usable only once and valid for at most 10 minutes.",
+    "key_phrases": [
+      "requests a binding code from the CSP",
+      "obtains a binding code from the CSP",
+      "at least 40 bits in length",
+      "maximum of 10 minutes"
+    ],
+    "evidence_pages": [
+      55,
+      56
+    ],
+    "evidence_quotes": [
+      "requests a binding code from the CSP",
+      "obtains a binding code from the CSP",
+      "at least 40 bits in length",
+      "maximum of 10 minutes"
+    ]
+  },
+  {
+    "qid": "S066",
+    "kind": "synthesis",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "Compare recovery addresses and notification addresses: how many must CSPs allow or support, and what verification applies?",
+    "answer_key": "Recovery addresses: CSPs SHALL allow subscribers to establish at least two recovery addresses. A new recovery address other than one validated during identity proofing SHALL be verified by sending a confirmation code with the same characteristics as a recovery code and accepting it only after the subscriber returns the correct code. Notification addresses: CSPs SHALL support at least two per subscriber account; for identity-proofed accounts at least one SHALL have been validated during identity proofing.",
+    "key_phrases": [
+      "at least two recovery addresses",
+      "at least two notification addresses",
+      "confirmation code with the same characteristics as a recovery code"
+    ],
+    "evidence_pages": [
+      59,
+      63
+    ],
+    "evidence_quotes": [
+      "at least two recovery addresses",
+      "at least two notification addresses",
+      "confirmation code with the same characteristics as a recovery code"
+    ]
+  },
+  {
+    "qid": "S067",
+    "kind": "synthesis",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "Why did this revision disallow comparing secrets received on the primary and secondary channels, and what push-notification limit applies to out-of-band verifiers?",
+    "answer_key": "The comparison-only method is no longer acceptable because it increases the likelihood that the subscriber approves an authentication request without actually comparing the secrets; this has been observed with authentication fatigue attacks. The guidelines therefore require transferring the secret between the out-of-band device and the primary channel. Out-of-band verifiers that send push notifications SHOULD implement a reasonable limit on the rate or total number of push notifications since the last successful authentication.",
+    "key_phrases": [
+      "authentication fatigue",
+      "require the transfer of the secret between the out-of-band device and the primary channel",
+      "reasonable limit on the rate or total number of push notifications"
+    ],
+    "evidence_pages": [
+      31,
+      33
+    ],
+    "evidence_quotes": [
+      "authentication fatigue",
+      "require the transfer of the secret between the out-of-band device and the primary channel",
+      "reasonable limit on the rate or total number of push notifications"
+    ]
+  },
+  {
+    "qid": "S068",
+    "kind": "synthesis",
+    "doc_id": "nist__sp800-63b-4__digital-identity-guidelines-authentication-and-authenticator-management",
+    "question": "What does the document recommend for renewing an authenticator before it expires, and what happens to an authenticator after it expires?",
+    "answer_key": "The subscriber SHOULD bind a new or updated authenticator before an existing authenticator's expiration; the process SHOULD conform closely to binding an additional authenticator (Section 4.1.2), and following successful use of the replacement the CSP SHOULD invalidate the expiring authenticator. When an authenticator expires it SHALL NOT be usable for authentication; the CSP SHOULD indicate the failure is due to expiration and SHOULD retrieve or erase an authenticator that contains personal information. Replacement of expired authenticators SHALL conform to the binding process for an additional authenticator.",
+    "key_phrases": [
+      "subscriber SHOULD bind a new or updated authenticator before an existing authenticator’s expiration",
+      "SHALL NOT be usable for authentication",
+      "replacement of expired authenticators SHALL conform to the binding process",
+      "invalidate the expiring authenticator"
+    ],
+    "evidence_pages": [
+      57,
+      62
+    ],
+    "evidence_quotes": [
+      "The subscriber SHOULD bind a new or updated authenticator before an existing authenticator’s expiration.",
+      "Following the successful use of the replacement authenticator, the CSP SHOULD invalidate the expiring authenticator.",
+      "When an authenticator expires, it SHALL NOT be usable for authentication.",
+      "The replacement of expired authenticators SHALL conform to the binding process for an additional authenticator"
+    ]
+  }
+]
