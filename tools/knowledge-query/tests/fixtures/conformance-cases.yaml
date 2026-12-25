@@ -391,7 +391,7 @@ cases:
     expectStatus: 0
     expectCode: null
     expectHttpStatus: 200
-    expectKeys: [ref, objects, total, fingerprintState]
+    expectKeys: [ref, objects, total, fingerprintState, gaps]
     expectShape:
       - path: data.objects
         keys: []

@@ -68,8 +68,17 @@ import { buildGuidance, sendV1Error, classifyThrown, codeForStatus } from './v1.
 import { synthesizeMessages } from './deepsearch/prompts.ts';
 import { evaluateRanking, answerAnchorCoverage, type RankedItem } from './metrics.ts';
 import { buildOpenApiDocument } from './openapi.ts';
-import { validateLogicalKey, type KnowledgeObject } from './knowledge-objects.ts';
+import {
+  validateLogicalKey,
+  type AnchorKind,
+  type KnowledgeObject,
+} from './knowledge-objects.ts';
 import { openKnowledgeStore, type KnowledgeStore } from './knowledge-store.ts';
+import {
+  aggregateFingerprintState,
+  type NopCodeResolver,
+  type ResourcePathResolver,
+} from './code-anchor.ts';
 import {
   TRACEABILITY_GAP_KINDS,
   traceabilityChain,
@@ -1892,7 +1901,7 @@ async function serveRpc(state: any, req: any, res: any, url: URL): Promise<void>
       const ref = String(body.ref ?? query.ref ?? '').trim();
       if (!ref)
         throw new RpcError(RPC_ERRORS.invalidParameter, 'ref is required', { field: 'ref' });
-      ok(project(symbolTraceData(state, ref)));
+      ok(project(await symbolTraceData(state, ref)));
       return;
     }
     if (operation === 'KnowledgeQueryApi__modelChecks') {
@@ -4094,12 +4103,26 @@ export async function traceabilityGapsData(
   };
 }
 
-export function symbolTraceData(
+export async function symbolTraceData(
   state: any,
   ref: string,
-): { ref: string; objects: unknown[]; total: number; fingerprintState: string } {
+  opts: {
+    nopCodeResolver?: NopCodeResolver | null;
+    resourcePathResolver?: ResourcePathResolver | null;
+  } = {},
+): Promise<{
+  ref: string;
+  objects: unknown[];
+  total: number;
+  fingerprintState: string;
+  gaps: TraceabilityGapType[];
+}> {
   const ko = state.koStoreFor();
+  const resolver = opts.nopCodeResolver ?? null;
+  const resourcePathResolver = opts.resourcePathResolver ?? null;
   const objects: Record<string, unknown>[] = [];
+  const gaps: TraceabilityGapType[] = [];
+  const storedAnchorStates: string[] = [];
   if (ko) {
     // incoming typed links that point at the ref (resolved or not — both are facts)
     for (const src of ko.list({ linkTarget: ref })) {
@@ -4116,22 +4139,57 @@ export function symbolTraceData(
         });
       }
     }
-    // stored anchors carrying the ref (the anchor-side reverse lookup)
+    // stored anchors carrying the ref (the anchor-side reverse lookup). T8: resolved
+    // through the same pair of seams as traceabilityChain — a stored anchor is never
+    // unconditionally `resolved: true` anymore; `vfs:` anchors are no longer silently
+    // mapped onto the nop-code leg.
     for (const src of ko.listByAnchorRef(ref)) {
+      const anchorResult = await ko.resolveAnchors(src.id, { resolver, resourcePathResolver });
+      const resolution = anchorResult.resolutions.find((r: { ref: string }) => r.ref === ref);
+      if (!resolution) continue;
+      const anchorLeg = `${resolution.kind}-anchor` as `${AnchorKind}-anchor`;
       objects.push({
         id: src.id,
         type: src.type,
         title: src.title,
-        leg: 'code-symbol-anchor',
+        leg: anchorLeg,
         direction: 'stored-anchor',
-        resolved: true,
+        resolved: resolution.status !== 'unresolved',
+        anchorKind: resolution.kind,
+        anchorStatus: resolution.status,
+        reason: resolution.reason,
       });
+      storedAnchorStates.push(resolution.fingerprintState);
+      if (resolution.status === 'unresolved') {
+        gaps.push({
+          kind: 'unresolved-link',
+          leg: anchorLeg,
+          expectedTarget: anchorLeg,
+          reason: resolution.reason,
+          ref,
+        });
+      } else if (resolution.status === 'degraded') {
+        gaps.push({
+          kind: 'degraded-anchor',
+          leg: anchorLeg,
+          expectedTarget: anchorLeg,
+          reason: resolution.reason,
+          ref,
+        });
+      }
+      // stale produces no gap, but anchorStatus + the aggregated fingerprintState
+      // report it honestly.
     }
   }
-  // Shipped fingerprint mode (WI6 absent semantics, same rule as traceability.ts): with
-  // the external resolver absent every anchor leg is degraded-absent, so the aggregate
-  // is 'absent'; 'matched'/'stale' become reachable only through the live WI10 seam.
-  return { ref, objects, total: objects.length, fingerprintState: 'absent' };
+  // Aggregate over the REAL stored-anchor resolutions (`stale > matched > absent`,
+  // WI6/T8 semantics); no stored anchor for this ref → the honest `absent`.
+  return {
+    ref,
+    objects,
+    total: objects.length,
+    fingerprintState: aggregateFingerprintState(storedAnchorStates as any),
+    gaps,
+  };
 }
 
 function sendTraceabilityV1Error(res: any, e: unknown): void {
@@ -4218,7 +4276,9 @@ function serveTraceabilitySymbolAdapter(state: any, ref: string, res: any): void
     sendV1Error(res, 400, 'invalid-parameter', 'ref path parameter is required', { field: 'ref' });
     return;
   }
-  send(res, 200, { usage: USAGE.traceability, ...symbolTraceData(state, ref.trim()) });
+  symbolTraceData(state, ref.trim()).then((data) => {
+    send(res, 200, { usage: USAGE.traceability, ...data });
+  });
 }
 
 // ---- M-K6 model checks (canonical + /v1 adapter internals) ----

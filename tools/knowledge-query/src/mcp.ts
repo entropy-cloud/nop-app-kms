@@ -610,10 +610,10 @@ async function callTraceabilityGaps(state: any, args: any) {
   return mcpProjection(await traceabilityGapsData(state, kind as any), args['@selection']);
 }
 
-function callSymbolTrace(state: any, args: any) {
+async function callSymbolTrace(state: any, args: any) {
   const ref = String(args.ref ?? '').trim();
   if (!ref) throw new FilterError('ref is required');
-  return mcpProjection(symbolTraceData(state, ref), args['@selection']);
+  return mcpProjection(await symbolTraceData(state, ref), args['@selection']);
 }
 
 // M-K6: forward to the shared check-results helper (same zero-logic-here rule); filters
@@ -721,7 +721,7 @@ export function createMcpHandler({
             case 'traceability_gaps':
               return textResult(id, await callTraceabilityGaps(state, args));
             case 'symbol_trace':
-              return textResult(id, callSymbolTrace(state, args));
+              return textResult(id, await callSymbolTrace(state, args));
             case 'model_checks':
               return textResult(id, callModelChecks(state, args));
             case 'derived_knowledge':

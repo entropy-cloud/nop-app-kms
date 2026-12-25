@@ -317,6 +317,7 @@ void test('symbolTrace reverse-reports linking and anchoring objects; empty is a
   assert.equal(res.status, 200);
   assert.deepEqual(Object.keys(res.body.data).sort(), [
     'fingerprintState',
+    'gaps',
     'objects',
     'ref',
     'total',
@@ -328,16 +329,30 @@ void test('symbolTrace reverse-reports linking and anchoring objects; empty is a
   const linkHit = res.body.data.objects.find((o: any) => o.leg === 'implements');
   assert.ok(anchorHit && linkHit);
   assert.deepEqual(Object.keys(anchorHit).sort(), [
+    'anchorKind',
+    'anchorStatus',
     'direction',
     'id',
     'leg',
+    'reason',
     'resolved',
     'title',
     'type',
   ]);
+  // T8: the stored anchor is resolved through the NopCodeResolver seam — shipped
+  // absent mode reports degraded truthfully (not an unconditional resolved:true)
   assert.equal(anchorHit.id, req1.id);
   assert.equal(anchorHit.direction, 'stored-anchor');
   assert.equal(anchorHit.type, 'requirement');
+  assert.equal(anchorHit.resolved, true); // degraded ≠ unresolved
+  assert.equal(anchorHit.anchorKind, 'code-symbol');
+  assert.equal(anchorHit.anchorStatus, 'degraded');
+  assert.ok(anchorHit.reason.length > 0);
+  // T8: gaps is ALWAYS present — the degraded stored anchor reports a degraded-anchor gap
+  assert.equal(res.body.data.gaps.length, 1);
+  assert.equal(res.body.data.gaps[0].kind, 'degraded-anchor');
+  assert.equal(res.body.data.gaps[0].leg, 'code-symbol-anchor');
+  assert.equal(res.body.data.gaps[0].ref, ref);
   assert.equal(res.body.data.fingerprintState, 'absent');
   // a ko id as ref: the verifies link points at it (reverse direction, no fabrication)
   const byId = await rpc(base, 'KnowledgeQueryApi__symbolTrace', { ref: req1.id });
@@ -349,9 +364,34 @@ void test('symbolTrace reverse-reports linking and anchoring objects; empty is a
   assert.equal(none.status, 200);
   assert.deepEqual(none.body.data.objects, []);
   assert.equal(none.body.data.total, 0);
+  // T8: gaps is present even on the honest-empty answer
+  assert.deepEqual(none.body.data.gaps, []);
   const missing = await rpc(base, 'KnowledgeQueryApi__symbolTrace', {});
   assert.equal(missing.status, 400);
   assert.equal(missing.body.code, 'nop.err.kq.search.invalid-parameter');
+});
+
+void test('T8 symbolTrace: stored vfs anchor reports unresolved honestly with an unresolved-link gap', async (t) => {
+  const { base, state } = await startSeededService(t);
+  const ko = state.koStoreFor()!;
+  seed(ko as KnowledgeObjectStore, {
+    type: 'requirement',
+    title: 'R4 vfs anchored',
+    anchors: [{ kind: 'resource-path', ref: 'vfs:/a/b/view.xml', confidence: 'heuristic' }],
+  });
+  const res = await rpc(base, 'KnowledgeQueryApi__symbolTrace', { ref: 'vfs:/a/b/view.xml' });
+  assert.equal(res.status, 200);
+  const anchorHit = res.body.data.objects.find((o: any) => o.leg === 'resource-path-anchor');
+  assert.ok(anchorHit, 'the vfs anchor is no longer silently skipped or nop-code-mapped');
+  assert.equal(anchorHit.resolved, false); // no resolver configured → honest unresolved
+  assert.equal(anchorHit.anchorKind, 'resource-path');
+  assert.equal(anchorHit.anchorStatus, 'unresolved');
+  assert.equal(res.body.data.fingerprintState, 'absent');
+  assert.equal(res.body.data.gaps.length, 1);
+  assert.equal(res.body.data.gaps[0].kind, 'unresolved-link');
+  assert.equal(res.body.data.gaps[0].leg, 'resource-path-anchor');
+  assert.equal(res.body.data.gaps[0].expectedTarget, 'resource-path-anchor');
+  assert.equal(res.body.data.gaps[0].ref, 'vfs:/a/b/view.xml');
 });
 
 void test('no-scope token gets nop.err.kq.auth.no-permission on the /r/ face', async (t) => {

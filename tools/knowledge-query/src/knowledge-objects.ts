@@ -42,6 +42,7 @@ import {
   resolveObjectAnchors,
   type CodeAnchorResult,
   type NopCodeResolver,
+  type ResourcePathResolver,
 } from './code-anchor.ts';
 import { ensureKnowledgeObjectTables } from './tables.ts';
 import type { ChunkInput } from './types.ts';
@@ -636,9 +637,16 @@ export class KnowledgeObjectStore {
    *  existing UnresolvedEvidence channel). Delegation only — no resolution logic here. */
   resolveAnchors(
     id: string,
-    opts: { resolver?: NopCodeResolver | null } = {},
+    opts: {
+      resolver?: NopCodeResolver | null;
+      resourcePathResolver?: ResourcePathResolver | null;
+    } = {},
   ): Promise<CodeAnchorResult> {
-    return resolveObjectAnchors(id, { objectStore: this, resolver: opts.resolver ?? null });
+    return resolveObjectAnchors(id, {
+      objectStore: this,
+      resolver: opts.resolver ?? null,
+      resourcePathResolver: opts.resourcePathResolver ?? null,
+    });
   }
 
   close(): void {

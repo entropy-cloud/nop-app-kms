@@ -63,7 +63,11 @@ import {
   type ResolvedLink,
   type TypedLinkType,
 } from './knowledge-objects.ts';
-import type { CodeAnchorResult, NopCodeResolver } from './code-anchor.ts';
+import type {
+  CodeAnchorResult,
+  NopCodeResolver,
+  ResourcePathResolver,
+} from './code-anchor.ts';
 
 export interface KnowledgeStore {
   /** shared content-addressed blob channel (live consumed by traceability.ts) */
@@ -91,7 +95,10 @@ export interface KnowledgeStore {
   // ---- graph ----
   resolveAnchors(
     id: string,
-    opts?: { resolver?: NopCodeResolver | null },
+    opts?: {
+      resolver?: NopCodeResolver | null;
+      resourcePathResolver?: ResourcePathResolver | null;
+    },
   ): Promise<CodeAnchorResult>;
 
   // ---- lifecycle ----

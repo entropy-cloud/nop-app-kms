@@ -57,6 +57,33 @@ export interface NopCodeResolver {
   lookupSymbol(ref: string): Promise<NopCodeLookup>;
 }
 
+/**
+ * T8 (requirements-traceability-design §4.2): the resource-path seam for `vfs:` refs.
+ * Same seam shape as {@link NopCodeResolver}: option-injected, shipped default `null`,
+ * tests inject a stub ONLY at this boundary — no fake default success.
+ */
+export interface ResourcePathHit {
+  found: true;
+  path: string;
+  /** the resource content hash at lookup time (the fingerprint comparison input) */
+  resourceHash?: string;
+}
+
+export interface ResourcePathMiss {
+  found: false;
+}
+
+export type ResourcePathLookup = ResourcePathHit | ResourcePathMiss;
+
+export interface ResourcePathResolver {
+  lookupResource(ref: string): Promise<ResourcePathLookup>;
+}
+
+/** Truthful reason naming the absent resource-path surface; T8 unresolved mode. */
+export const ABSENT_RESOURCE_PATH_RESOLVER_REASON =
+  'resource-path resolver absent: no ResourcePathResolver is configured for vfs: refs; ' +
+  'anchor resolution runs in unresolved mode (never claimed as matched)';
+
 // ---- resolution surface ---------------------------------------------------------
 
 export type AnchorResolutionStatus = 'matched' | 'stale' | 'degraded' | 'unresolved';
@@ -94,10 +121,16 @@ export interface CodeAnchorDeps {
   objectStore?: { get(id: string): KnowledgeObject | null } | null;
   /** injected ONLY at the seam boundary; null/absent = degraded absent mode */
   resolver?: NopCodeResolver | null;
+  /** injected ONLY at the seam boundary; null/absent = unresolved mode for `vfs:` refs */
+  resourcePathResolver?: ResourcePathResolver | null;
 }
 
 function isNopCodeRef(ref: string): boolean {
   return typeof ref === 'string' && ref.startsWith('nop-code:');
+}
+
+function isVfsRef(ref: string): boolean {
+  return typeof ref === 'string' && ref.startsWith('vfs:');
 }
 
 async function resolveNopCodeAnchor(
@@ -172,10 +205,89 @@ async function resolveNopCodeAnchor(
   };
 }
 
-function resolveNonNopCodeAnchor(anchor: ObjectAnchor): AnchorResolution {
-  // `vfs:` anchors are resource-path weak references; their lookup surface is external
-  // scope (nop-entropy WI8) and is NOT resolved here — same behavior as before WI6,
-  // now reported honestly instead of silently skipped.
+async function resolveResourcePathAnchor(
+  anchor: ObjectAnchor,
+  resourcePathResolver: ResourcePathResolver | null,
+): Promise<AnchorResolution> {
+  const base = { ref: anchor.ref, kind: anchor.kind };
+  if (!resourcePathResolver) {
+    // T8 unresolved mode: a missing resource-path resolver is reported honestly —
+    // never silently skipped, never claimed as matched.
+    return {
+      ...base,
+      status: 'unresolved',
+      fingerprintState: 'absent',
+      confidence: anchor.confidence,
+      reason: ABSENT_RESOURCE_PATH_RESOLVER_REASON,
+    };
+  }
+  let hit: ResourcePathLookup;
+  try {
+    hit = await resourcePathResolver.lookupResource(anchor.ref);
+  } catch (error) {
+    const reason = `resource-path resolver failed for ${anchor.ref}: ${String((error as Error).message || error).slice(0, 200)}`;
+    return {
+      ...base,
+      status: 'unresolved',
+      fingerprintState: 'absent',
+      confidence: anchor.confidence,
+      reason,
+    };
+  }
+  if (!hit.found) {
+    return {
+      ...base,
+      status: 'unresolved',
+      fingerprintState: 'absent',
+      confidence: anchor.confidence,
+      reason: `resource path not found by the injected resolver: ${anchor.ref}`,
+    };
+  }
+  if (anchor.graphFingerprint === undefined || hit.resourceHash === undefined) {
+    // nothing comparable on one side: degraded absent comparison, heuristic confidence
+    // (never matched) — same rule as fingerprint-less nop-code anchors.
+    const reason =
+      anchor.graphFingerprint === undefined
+        ? 'anchor carries no stored resource fingerprint to compare against the resolved resource'
+        : 'resolved resource carries no resourceHash to compare against the stored fingerprint';
+    return {
+      ...base,
+      status: 'degraded',
+      fingerprintState: 'absent',
+      confidence: 'heuristic',
+      symbolPath: hit.path,
+      reason,
+    };
+  }
+  if (anchor.graphFingerprint !== hit.resourceHash) {
+    return {
+      ...base,
+      status: 'stale',
+      fingerprintState: 'stale',
+      confidence: 'exact',
+      symbolPath: hit.path,
+      reason: `resourceHash mismatch: anchor ${anchor.graphFingerprint.slice(0, 12)}… vs live ${hit.resourceHash.slice(0, 12)}… (stale anchor, T8)`,
+    };
+  }
+  return {
+    ...base,
+    status: 'matched',
+    fingerprintState: 'matched',
+    confidence: 'exact',
+    symbolPath: hit.path,
+    reason: `resourceHash matched: ${hit.resourceHash.slice(0, 12)}…`,
+  };
+}
+
+async function resolveNonNopCodeAnchor(
+  anchor: ObjectAnchor,
+  resourcePathResolver: ResourcePathResolver | null,
+): Promise<AnchorResolution> {
+  if (isVfsRef(anchor.ref)) {
+    // T8: `vfs:` anchors resolve through the injected ResourcePathResolver seam.
+    return resolveResourcePathAnchor(anchor, resourcePathResolver);
+  }
+  // Any other scheme has no seam in this checkout and stays an honest unresolved fact.
   return {
     ref: anchor.ref,
     kind: anchor.kind,
@@ -186,7 +298,10 @@ function resolveNonNopCodeAnchor(anchor: ObjectAnchor): AnchorResolution {
   };
 }
 
-function aggregate(states: GraphFingerprintState[]): GraphFingerprintState {
+/** Aggregate per-anchor fingerprint states: `stale > matched > absent`. */
+export function aggregateFingerprintState(
+  states: GraphFingerprintState[],
+): GraphFingerprintState {
   if (states.includes('stale')) return 'stale';
   if (states.length > 0 && states.every((s) => s === 'matched')) return 'matched';
   return 'absent';
@@ -203,6 +318,7 @@ export async function resolveObjectAnchors(
 ): Promise<CodeAnchorResult> {
   const objectStore = deps.objectStore ?? null;
   const resolver = deps.resolver ?? null;
+  const resourcePathResolver = deps.resourcePathResolver ?? null;
   const obj = objectStore ? objectStore.get(koId) : null;
   if (!obj) {
     return {
@@ -224,7 +340,7 @@ export async function resolveObjectAnchors(
   for (const anchor of obj.anchors) {
     const resolution = isNopCodeRef(anchor.ref)
       ? await resolveNopCodeAnchor(anchor, resolver)
-      : resolveNonNopCodeAnchor(anchor);
+      : await resolveNonNopCodeAnchor(anchor, resourcePathResolver);
     if (resolution.status === 'unresolved') {
       unresolved.push({ status: 'unresolved', reason: resolution.reason });
     }
@@ -232,7 +348,7 @@ export async function resolveObjectAnchors(
   }
   return {
     koId,
-    fingerprintState: aggregate(resolutions.map((r) => r.fingerprintState)),
+    fingerprintState: aggregateFingerprintState(resolutions.map((r) => r.fingerprintState)),
     resolutions,
     unresolved,
   };

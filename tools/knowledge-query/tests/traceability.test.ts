@@ -16,7 +16,11 @@ import {
   type KnowledgeObject,
   type ObjectAnchor,
 } from '../src/knowledge-objects.ts';
-import { ABSENT_RESOLVER_REASON, type NopCodeResolver } from '../src/code-anchor.ts';
+import {
+  ABSENT_RESOLVER_REASON,
+  ABSENT_RESOURCE_PATH_RESOLVER_REASON,
+  type NopCodeResolver,
+} from '../src/code-anchor.ts';
 import {
   TRACEABILITY_GAP_KINDS,
   resolveRequirementVersion,
@@ -568,4 +572,118 @@ void test('T7: mixed resolved/unresolved links on ONE logical leg merge to resol
     (g) => g.kind === 'unresolved-link' && g.ref === missingId,
   );
   assert.ok(unresolvedGap, 'the unresolved write still reaches the gap channel');
+});
+
+// ---- T8: resource-path (`vfs:`) anchors resolve per scheme (design §4.2) --------
+
+const stubResourceResolver = (
+  hit: boolean,
+  resourceHash?: string,
+): import('../src/code-anchor.ts').ResourcePathResolver => ({
+  lookupResource: () =>
+    Promise.resolve(
+      hit
+        ? {
+            found: true as const,
+            path: '/a/b/view.xml',
+            ...(resourceHash !== undefined ? { resourceHash } : {}),
+          }
+        : { found: false as const },
+    ),
+});
+
+const VFS_ANCHOR: ObjectAnchor = {
+  kind: 'resource-path',
+  ref: 'vfs:/a/b/view.xml',
+  confidence: 'heuristic',
+};
+
+void test('T8: stored vfs anchor without a resolver is a real chain leg + unresolved-link gap', async (t) => {
+  const store = fixtureStore(t);
+  const req = seed(store, { type: 'requirement', title: 'R9 vfs anchored', anchors: [VFS_ANCHOR] });
+  const result = await traceabilityChain(store, req.id);
+  // no longer silently skipped: the leg exists with the generic <anchorKind>-anchor name
+  const leg = result.chain.find((l) => l.leg === 'resource-path-anchor');
+  assert.ok(leg, 'resource-path stored anchor produces a chain leg');
+  assert.equal(leg.direction, 'stored-anchor');
+  assert.equal(leg.resolved, false);
+  assert.equal(leg.anchor?.status, 'unresolved');
+  assert.equal(leg.anchor?.reason, ABSENT_RESOURCE_PATH_RESOLVER_REASON);
+  const gap = result.gaps.find(
+    (g) => g.kind === 'unresolved-link' && g.ref === VFS_ANCHOR.ref,
+  );
+  assert.ok(gap, 'resolver absence produces an unresolved-link gap');
+  assert.equal(gap.leg, 'resource-path-anchor');
+  assert.equal(gap.expectedTarget, 'resource-path-anchor');
+  assert.equal(result.coverage.implemented, false);
+  assert.equal(result.fingerprintState, 'absent');
+});
+
+void test('T8: stored vfs anchor resolves matched through the injected resource-path seam', async (t) => {
+  const store = fixtureStore(t);
+  const req = seed(store, {
+    type: 'requirement',
+    title: 'R10 vfs matched',
+    anchors: [{ ...VFS_ANCHOR, graphFingerprint: STUB_FINGERPRINT }],
+  });
+  const result = await traceabilityChain(store, req.id, {
+    resourcePathResolver: stubResourceResolver(true, STUB_FINGERPRINT),
+  });
+  const leg = result.chain.find((l) => l.leg === 'resource-path-anchor')!;
+  assert.equal(leg.resolved, true);
+  assert.equal(leg.anchor?.status, 'matched');
+  assert.equal(leg.anchor?.fingerprintState, 'matched');
+  assert.ok(!result.gaps.some((g) => g.ref === VFS_ANCHOR.ref));
+  assert.equal(result.fingerprintState, 'matched');
+});
+
+void test('T8: link-level vfs implements ref without a resolver is unresolved, not implemented', async (t) => {
+  const store = fixtureStore(t);
+  const req = seed(store, {
+    type: 'requirement',
+    title: 'R11 vfs implements unresolved',
+    links: [{ type: 'implements', to: 'vfs:/a/b/view.xml' }],
+  });
+  const result = await traceabilityChain(store, req.id);
+  assert.equal(result.coverage.implemented, false);
+  const gap = result.gaps.find(
+    (g) => g.kind === 'unresolved-link' && g.ref === 'vfs:/a/b/view.xml',
+  );
+  assert.ok(gap, 'unresolved vfs implements ref reaches the gap channel');
+  assert.equal(gap.expectedTarget, 'resource-path-anchor');
+  assert.equal(result.fingerprintState, 'absent');
+});
+
+void test('T8: link-level vfs implements ref with a hash-less hit degrades but stays implemented', async (t) => {
+  const store = fixtureStore(t);
+  const req = seed(store, {
+    type: 'requirement',
+    title: 'R12 vfs implements degraded',
+    links: [{ type: 'implements', to: 'vfs:/a/b/view.xml' }],
+  });
+  const result = await traceabilityChain(store, req.id, {
+    resourcePathResolver: stubResourceResolver(true), // no resourceHash
+  });
+  assert.equal(result.coverage.implemented, true); // degraded ≠ dropped (nop-code parity)
+  const leg = result.chain.find((l) => l.leg === 'implements')!;
+  assert.equal(leg.anchor?.status, 'degraded');
+  assert.equal(leg.anchor?.kind, 'resource-path');
+  const gap = result.gaps.find(
+    (g) => g.kind === 'degraded-anchor' && g.ref === 'vfs:/a/b/view.xml',
+  );
+  assert.ok(gap, 'the incomparable hit is reported as degraded-anchor');
+});
+
+void test('T8: nop-code stored-anchor regression — degraded leg + code-symbol-anchor naming unchanged', async (t) => {
+  const store = fixtureStore(t);
+  const req = seed(store, {
+    type: 'requirement',
+    title: 'R13 nop-code regression',
+    anchors: [CODE_ANCHOR],
+  });
+  const result = await traceabilityChain(store, req.id);
+  const leg = result.chain.find((l) => l.leg === 'code-symbol-anchor')!;
+  assert.equal(leg.resolved, true); // degraded ≠ unresolved
+  assert.equal(leg.anchor?.status, 'degraded');
+  assert.ok(result.gaps.some((g) => g.kind === 'degraded-anchor'));
 });

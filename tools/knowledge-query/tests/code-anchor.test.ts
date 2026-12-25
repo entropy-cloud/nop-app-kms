@@ -11,9 +11,11 @@ import { KnowledgeObjectStore } from '../src/knowledge-objects.ts';
 import {
   FINGERPRINT_STATES,
   ABSENT_RESOLVER_REASON,
+  ABSENT_RESOURCE_PATH_RESOLVER_REASON,
   resolveObjectAnchors,
   unresolvedNopCodeEvidence,
   type NopCodeResolver,
+  type ResourcePathResolver,
 } from '../src/code-anchor.ts';
 
 function fixtureStore(t: { after: (fn: () => void) => void }): KnowledgeObjectStore {
@@ -52,6 +54,13 @@ const stubResolver = (hit: boolean, fingerprint = 'f'.repeat(64)): NopCodeResolv
             graphFingerprint: fingerprint,
           }
         : { found: false },
+    ),
+});
+
+const stubResourceResolver = (hit: boolean, resourceHash?: string): ResourcePathResolver => ({
+  lookupResource: () =>
+    Promise.resolve(
+      hit ? { found: true as const, path: '/a/b/view.xml', ...(resourceHash !== undefined ? { resourceHash } : {}) } : { found: false as const },
     ),
 });
 
@@ -143,7 +152,7 @@ void test('live-seam miss and unknown ko surface through the unresolved channel'
   assert.match(ghost.unresolved[0].reason, /knowledge object not found/);
 });
 
-void test('vfs anchors stay outside the seam and are reported unresolved, behavior unchanged', async (t) => {
+void test('vfs anchors with no resource-path resolver are honestly unresolved (T8)', async (t) => {
   const store = fixtureStore(t);
   const id = putKo(store, [
     { kind: 'resource-path', ref: 'vfs:/a/b/view.xml', confidence: 'heuristic' },
@@ -154,8 +163,105 @@ void test('vfs anchors stay outside the seam and are reported unresolved, behavi
   });
   const r = result.resolutions[0];
   assert.equal(r.status, 'unresolved');
-  assert.match(r.reason, /outside the nop-code GraphQL seam/);
+  assert.equal(r.reason, ABSENT_RESOURCE_PATH_RESOLVER_REASON);
   assert.equal(result.unresolved.length, 1);
+});
+
+void test('T8 resource-path resolver: found:false resolves unresolved, not degraded', async (t) => {
+  const store = fixtureStore(t);
+  const id = putKo(store, [
+    {
+      kind: 'resource-path',
+      ref: 'vfs:/a/b/view.xml',
+      graphFingerprint: 'c'.repeat(64),
+      confidence: 'exact',
+    },
+  ]);
+  const result = await resolveObjectAnchors(id, {
+    objectStore: store,
+    resourcePathResolver: stubResourceResolver(false),
+  });
+  const r = result.resolutions[0];
+  assert.equal(r.status, 'unresolved');
+  assert.match(r.reason, /resource path not found/);
+  assert.equal(result.fingerprintState, 'absent');
+});
+
+void test('T8 resource-path resolver: hit without resourceHash is degraded absent', async (t) => {
+  const store = fixtureStore(t);
+  const id = putKo(store, [
+    {
+      kind: 'resource-path',
+      ref: 'vfs:/a/b/view.xml',
+      graphFingerprint: 'c'.repeat(64),
+      confidence: 'exact',
+    },
+  ]);
+  const result = await resolveObjectAnchors(id, {
+    objectStore: store,
+    resourcePathResolver: stubResourceResolver(true),
+  });
+  const r = result.resolutions[0];
+  assert.equal(r.status, 'degraded');
+  assert.equal(r.fingerprintState, 'absent');
+  assert.equal(r.confidence, 'heuristic');
+  assert.match(r.reason, /no resourceHash/);
+});
+
+void test('T8 resource-path resolver: stored fingerprint vs resourceHash -> matched / stale', async (t) => {
+  const store = fixtureStore(t);
+  const id = putKo(store, [
+    {
+      kind: 'resource-path',
+      ref: 'vfs:/a/b/view.xml',
+      graphFingerprint: 'c'.repeat(64),
+      confidence: 'exact',
+    },
+  ]);
+  const matched = await resolveObjectAnchors(id, {
+    objectStore: store,
+    resourcePathResolver: stubResourceResolver(true, 'c'.repeat(64)),
+  });
+  assert.equal(matched.resolutions[0].status, 'matched');
+  assert.equal(matched.resolutions[0].fingerprintState, 'matched');
+  assert.equal(matched.resolutions[0].confidence, 'exact');
+  assert.equal(matched.fingerprintState, 'matched');
+  const stale = await resolveObjectAnchors(id, {
+    objectStore: store,
+    resourcePathResolver: stubResourceResolver(true, 'd'.repeat(64)),
+  });
+  assert.equal(stale.resolutions[0].status, 'stale');
+  assert.equal(stale.resolutions[0].fingerprintState, 'stale');
+  assert.match(stale.resolutions[0].reason, /resourceHash mismatch/);
+  assert.equal(stale.fingerprintState, 'stale');
+});
+
+void test('T8: fingerprintState aggregate over mixed nop-code + vfs anchors (stale > matched > absent)', async (t) => {
+  const store = fixtureStore(t);
+  const id = putKo(store, [
+    {
+      kind: 'code-symbol',
+      ref: 'nop-code:nop.NabcService.findPage',
+      graphFingerprint: 'a'.repeat(64),
+      confidence: 'exact',
+    },
+    {
+      kind: 'resource-path',
+      ref: 'vfs:/a/b/view.xml',
+      graphFingerprint: 'c'.repeat(64),
+      confidence: 'exact',
+    },
+  ]);
+  // stale resource-path beats the matched nop-code anchor
+  const stale = await resolveObjectAnchors(id, {
+    objectStore: store,
+    resolver: stubResolver(true, 'a'.repeat(64)),
+    resourcePathResolver: stubResourceResolver(true, 'd'.repeat(64)),
+  });
+  assert.equal(stale.fingerprintState, 'stale');
+  // no resolvers at all: nop-code degrades (absent), vfs stays unresolved — aggregate absent
+  const absent = await resolveObjectAnchors(id, { objectStore: store });
+  assert.equal(absent.fingerprintState, 'absent');
 });
 
 void test('no object store configured: honest unresolved, never a fake result', async () => {

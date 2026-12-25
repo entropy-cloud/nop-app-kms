@@ -39,6 +39,7 @@
 import {
   isKoId,
   isWellFormedAnchorRef,
+  type AnchorKind,
   type KnowledgeObject,
   type ResolvedLink,
   type TypedLinkType,
@@ -46,9 +47,11 @@ import {
 import type { KnowledgeStore } from './knowledge-store.ts';
 import {
   ABSENT_RESOLVER_REASON,
+  ABSENT_RESOURCE_PATH_RESOLVER_REASON,
   type AnchorResolution,
   type GraphFingerprintState,
   type NopCodeResolver,
+  type ResourcePathResolver,
 } from './code-anchor.ts';
 import type { BlobPutResult } from './blobs.ts';
 
@@ -63,14 +66,19 @@ export const TRACEABILITY_GAP_KINDS = [
 
 export type TraceabilityGapKind = (typeof TRACEABILITY_GAP_KINDS)[number];
 
-/** Expected target class of a chain leg (what the missing/degraded leg should point at). */
+/** Expected target class of a chain leg (what the missing/degraded leg should point at).
+ *  T8: anchor legs are named `<anchorKind>-anchor` (additive extension beyond
+ *  `code-symbol-anchor`, including `resource-path-anchor`). */
 export type TraceabilityLegTarget =
-  'code-symbol-anchor' | 'ko-id' | 'test-result-object' | 'source-object';
+  | `${AnchorKind}-anchor`
+  | 'ko-id'
+  | 'test-result-object'
+  | 'source-object';
 
 export interface TraceabilityGap {
   kind: TraceabilityGapKind;
   /** the missing/degraded leg: the typed link type, or the anchor leg itself */
-  leg: TypedLinkType | 'code-symbol-anchor';
+  leg: TypedLinkType | `${AnchorKind}-anchor`;
   expectedTarget: TraceabilityLegTarget;
   /** truthful reason; never a fabricated resolution */
   reason: string;
@@ -80,7 +88,10 @@ export interface TraceabilityGap {
 
 // ---- chain envelope ------------------------------------------------------------
 
-export type ChainLegName = 'implements' | 'verifies' | 'derived-from' | 'code-symbol-anchor';
+/** T8: stored-anchor legs are `<anchorKind>-anchor` — generic over every anchor kind. */
+export type AnchorLegName = `${AnchorKind}-anchor`;
+
+export type ChainLegName = 'implements' | 'verifies' | 'derived-from' | AnchorLegName;
 
 export interface TraceabilityChainLeg {
   leg: ChainLegName;
@@ -125,7 +136,15 @@ const CHAIN_LINK_TYPES: ReadonlySet<TypedLinkType> = new Set([
 
 // ---- anchor-ref composition ----------------------------------------------------
 
-async function resolveAnchorRef(
+function isNopCodeRef(ref: string): boolean {
+  return typeof ref === 'string' && ref.startsWith('nop-code:');
+}
+
+function isVfsRef(ref: string): boolean {
+  return typeof ref === 'string' && ref.startsWith('vfs:');
+}
+
+async function resolveNopCodeRef(
   ref: string,
   resolver: NopCodeResolver | null,
 ): Promise<AnchorResolution> {
@@ -171,8 +190,84 @@ async function resolveAnchorRef(
     fingerprintState: 'absent',
     confidence: 'heuristic',
     symbolPath: found.path,
+  reason:
+    'link-level anchor ref carries no stored graphFingerprint to compare against the live graph',
+  };
+}
+
+async function resolveVfsRef(
+  ref: string,
+  resourcePathResolver: ResourcePathResolver | null,
+): Promise<AnchorResolution> {
+  const base = { ref, kind: 'resource-path' as AnchorKind };
+  if (!resourcePathResolver) {
+    // T8 unresolved mode: a missing resource-path resolver is reported honestly —
+    // the ref is never claimed resolved and never silently skipped.
+    return {
+      ...base,
+      status: 'unresolved',
+      fingerprintState: 'absent',
+      confidence: 'heuristic',
+      reason: ABSENT_RESOURCE_PATH_RESOLVER_REASON,
+    };
+  }
+  let found: Awaited<ReturnType<ResourcePathResolver['lookupResource']>>;
+  try {
+    found = await resourcePathResolver.lookupResource(ref);
+  } catch (error) {
+    return {
+      ...base,
+      status: 'unresolved',
+      fingerprintState: 'absent',
+      confidence: 'heuristic',
+      reason: `resource-path resolver failed for ${ref}: ${String((error as Error).message || error).slice(0, 200)}`,
+    };
+  }
+  if (!found.found) {
+    return {
+      ...base,
+      status: 'unresolved',
+      fingerprintState: 'absent',
+      confidence: 'heuristic',
+      reason: `resource path not found by the injected resolver: ${ref}`,
+    };
+  }
+  // a link-level vfs ref carries no stored fingerprint to compare, and a hit without
+  // a resourceHash is equally incomparable — degraded heuristic, never matched.
+  return {
+    ...base,
+    status: 'degraded',
+    fingerprintState: 'absent',
+    confidence: 'heuristic',
+    symbolPath: found.path,
     reason:
-      'link-level anchor ref carries no stored graphFingerprint to compare against the live graph',
+      found.resourceHash === undefined
+        ? 'resolved resource carries no resourceHash to compare against the stored fingerprint'
+        : 'link-level anchor ref carries no stored resource fingerprint to compare against the resolved resource',
+  };
+}
+
+/**
+ * T8 scheme dispatch for link-level (and reverse-lookup) anchor refs: `nop-code:` goes
+ * through {@link NopCodeResolver}, `vfs:` through {@link ResourcePathResolver}; any
+ * other scheme stays an honest unresolved fact.
+ */
+async function resolveAnchorRef(
+  ref: string,
+  resolvers: {
+    resolver: NopCodeResolver | null;
+    resourcePathResolver: ResourcePathResolver | null;
+  },
+): Promise<AnchorResolution> {
+  if (isVfsRef(ref)) return resolveVfsRef(ref, resolvers.resourcePathResolver);
+  if (isNopCodeRef(ref)) return resolveNopCodeRef(ref, resolvers.resolver);
+  return {
+    ref,
+    kind: 'code-symbol',
+    status: 'unresolved',
+    fingerprintState: 'absent',
+    confidence: 'heuristic',
+    reason: `anchor ref scheme has no resolver seam in this checkout; kept unresolved: ${ref}`,
   };
 }
 
@@ -220,12 +315,16 @@ function legKey(
 export async function traceabilityChain(
   store: KnowledgeStore,
   requirementId: string,
-  opts: { resolver?: NopCodeResolver | null } = {},
+  opts: {
+    resolver?: NopCodeResolver | null;
+    resourcePathResolver?: ResourcePathResolver | null;
+  } = {},
 ): Promise<TraceabilityChainResult> {
   const requirement = store.get(requirementId);
   if (!requirement)
     throw new Error(`traceabilityChain: requirement object not found: ${requirementId}`);
   const resolver = opts.resolver ?? null;
+  const resourcePathResolver = opts.resourcePathResolver ?? null;
   const legs = new Map<string, LegAccumulator>();
   const pushLeg = (
     leg: ChainLegName,
@@ -267,29 +366,35 @@ export async function traceabilityChain(
     });
   const gaps: TraceabilityGap[] = [];
 
-  // Stored code-symbol anchors, resolved through the WI6 surface (absent-mode default).
-  const anchorResult = await store.resolveAnchors(requirementId, { resolver });
+  // Stored anchors of every kind (T8: `resource-path` no longer silently skipped),
+  // resolved through the WI6 surface + the T8 resource-path seam (absent-mode default).
+  const anchorResult = await store.resolveAnchors(requirementId, {
+    resolver,
+    resourcePathResolver,
+  });
   const resolutionByRef = new Map<string, AnchorResolution>();
   for (const resolution of anchorResult.resolutions) {
-    if (resolution.kind !== 'code-symbol') continue;
+    // generic `<anchorKind>-anchor` leg mapping (review decision: not hardcoded to two
+    // kinds — biz-method/orm-field have no resolver and present as unresolved)
+    const anchorLeg = `${resolution.kind}-anchor` as AnchorLegName;
     resolutionByRef.set(resolution.ref, resolution);
-    pushLeg('code-symbol-anchor', 'stored-anchor', resolution.ref, {
+    pushLeg(anchorLeg, 'stored-anchor', resolution.ref, {
       resolved: resolution.status !== 'unresolved',
       anchor: resolution,
     });
     if (resolution.status === 'unresolved') {
       gaps.push({
         kind: 'unresolved-link',
-        leg: 'code-symbol-anchor',
-        expectedTarget: 'code-symbol-anchor',
+        leg: anchorLeg,
+        expectedTarget: anchorLeg,
         reason: resolution.reason,
         ref: resolution.ref,
       });
     } else if (resolution.status === 'degraded' || resolution.fingerprintState === 'absent') {
       gaps.push({
         kind: 'degraded-anchor',
-        leg: 'code-symbol-anchor',
-        expectedTarget: 'code-symbol-anchor',
+        leg: anchorLeg,
+        expectedTarget: anchorLeg,
         reason: resolution.reason,
         ref: resolution.ref,
       });
@@ -321,7 +426,8 @@ export async function traceabilityChain(
         }
       } else if (isWellFormedAnchorRef(link.to)) {
         const resolution =
-          resolutionByRef.get(link.to) ?? (await resolveAnchorRef(link.to, resolver));
+          resolutionByRef.get(link.to) ??
+          (await resolveAnchorRef(link.to, { resolver, resourcePathResolver }));
         pushLeg('implements', 'outgoing', link.to, {
           resolved: resolution.status !== 'unresolved',
           anchor: resolution,
@@ -331,7 +437,7 @@ export async function traceabilityChain(
           gaps.push({
             kind: 'unresolved-link',
             leg: 'implements',
-            expectedTarget: 'code-symbol-anchor',
+            expectedTarget: `${resolution.kind}-anchor`,
             reason: resolution.reason,
             ref: link.to,
           });
@@ -342,7 +448,7 @@ export async function traceabilityChain(
             gaps.push({
               kind: 'degraded-anchor',
               leg: 'implements',
-              expectedTarget: 'code-symbol-anchor',
+              expectedTarget: `${resolution.kind}-anchor`,
               reason: resolution.reason,
               ref: link.to,
             });
@@ -417,7 +523,7 @@ export async function traceabilityChain(
       kind: 'unimplemented',
       leg: 'implements',
       expectedTarget: 'code-symbol-anchor',
-      reason: `requirement ${requirementId} has no resolved implements leg (no implements link targeting an existing ko id or a resolvable code-symbol anchor)`,
+      reason: `requirement ${requirementId} has no resolved implements leg (no implements link targeting an existing ko id or a resolvable anchor ref)`,
     });
   if (!verified)
     gaps.push({

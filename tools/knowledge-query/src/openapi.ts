@@ -260,7 +260,7 @@ const traceabilityGapsResponse = {
 
 const symbolTraceResponse = {
   type: 'object',
-  required: ['ref', 'objects', 'total', 'fingerprintState'],
+  required: ['ref', 'objects', 'total', 'fingerprintState', 'gaps'],
   properties: {
     ref: { type: 'string' },
     objects: {
@@ -275,12 +275,31 @@ const symbolTraceResponse = {
           leg: { type: 'string' },
           direction: { type: 'string' },
           resolved: { type: 'boolean' },
+          anchorKind: {
+            type: 'string',
+            description: 'stored-anchor legs only: the anchor kind (code-symbol | resource-path | biz-method | orm-field)',
+          },
+          anchorStatus: {
+            type: 'string',
+            enum: ['matched', 'degraded', 'stale', 'unresolved'],
+            description: 'stored-anchor legs only: the T8 resolution status',
+          },
+          reason: {
+            type: 'string',
+            description: 'stored-anchor legs only: the truthful resolution reason',
+          },
           evidence: { type: 'string' },
         },
       },
     },
     total: { type: 'integer' },
     fingerprintState: { type: 'string' },
+    gaps: {
+      type: 'array',
+      description:
+        'ALWAYS present (T8): unresolved stored anchors produce unresolved-link gaps, degraded anchors produce degraded-anchor gaps; stale produces no gap; [] when none',
+      items: gapSchema,
+    },
   },
 };
 

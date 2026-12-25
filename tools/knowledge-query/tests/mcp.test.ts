@@ -619,7 +619,9 @@ void test('WI12 symbol_trace: hits, honest empty, and missing ref', async (t) =>
   const fx = await buildTraceabilityFixture(t, true);
 
   // anchored ref: incoming implements link + stored code-symbol anchor
-  const canonicalHit = JSON.parse(JSON.stringify(symbolTraceData(fx.state, 'nop-code:svc:order')));
+  const canonicalHit = JSON.parse(
+    JSON.stringify(await symbolTraceData(fx.state, 'nop-code:svc:order')),
+  );
   const hit = await fx.ok('symbol_trace', { ref: 'nop-code:svc:order' });
   assert.deepEqual(hit, canonicalHit);
   assert.equal(hit.total, 2);
@@ -630,7 +632,7 @@ void test('WI12 symbol_trace: hits, honest empty, and missing ref', async (t) =>
 
   // honest empty: a ref nothing references is total: 0, never an error
   const canonicalEmpty = JSON.parse(
-    JSON.stringify(symbolTraceData(fx.state, 'nop-code:svc:nothing')),
+    JSON.stringify(await symbolTraceData(fx.state, 'nop-code:svc:nothing')),
   );
   const empty = await fx.ok('symbol_trace', { ref: 'nop-code:svc:nothing' });
   assert.deepEqual(empty, canonicalEmpty);
@@ -639,6 +641,7 @@ void test('WI12 symbol_trace: hits, honest empty, and missing ref', async (t) =>
     objects: [],
     total: 0,
     fingerprintState: 'absent',
+    gaps: [],
   });
 
   // missing required argument: schema-gate protocol error
@@ -664,6 +667,7 @@ void test('WI12 absent-store honesty: empty envelopes, never errors', async (t) 
     objects: [],
     total: 0,
     fingerprintState: 'absent',
+    gaps: [], // T8: gaps is ALWAYS present, [] when none
   });
   // the ONE error case: unknown id over an absent store
   const unknownId = await fx.call('traceability_requirement', {
