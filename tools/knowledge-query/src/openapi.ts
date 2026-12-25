@@ -445,6 +445,117 @@ const symbolTraceResponse = {
   },
 };
 
+// T4 (requirements-traceability design §5.5): impact analysis response. Warnings always
+// name code-graph incompleteness; `truncated` adds the depth warning — the surface never
+// claims a complete impact set.
+const impactAnalysisResponse = {
+  type: 'object',
+  required: [
+    'refs',
+    'affectedRequirements',
+    'dependentRequirements',
+    'regressionTests',
+    'gaps',
+    'dependencyCycles',
+    'fingerprintState',
+    'truncated',
+    'warnings',
+  ],
+  properties: {
+    refs: {
+      type: 'array',
+      description: 'the input refs, deduped and UTF-8 sorted',
+      items: { type: 'string' },
+    },
+    affectedRequirements: {
+      type: 'array',
+      description:
+        'requirements reached by the five traversal rules (stored anchor / implements → ref / implements → ko with anchor / affects via anchored object), deduped, UTF-8 sorted by requirementId; via entries sorted and deduped by (kind, ref, sourceObjectId)',
+      items: {
+        type: 'object',
+        required: ['requirementId', 'via'],
+        properties: {
+          requirementId: { type: 'string' },
+          requirementKey: { type: 'string', description: 'the requirement logical key (T1)' },
+          via: {
+            type: 'array',
+            items: {
+              type: 'object',
+              required: ['kind', 'ref'],
+              properties: {
+                kind: { type: 'string', enum: ['anchor', 'implements', 'affects'] },
+                ref: { type: 'string' },
+                sourceObjectId: {
+                  type: 'string',
+                  description: 'the intermediate ko object (implements-to-ko and affects rules)',
+                },
+              },
+            },
+          },
+        },
+      },
+    },
+    dependentRequirements: {
+      type: 'array',
+      description:
+        'reverse resolved depends-on expansion from the affected set, to `depth` layers (affected = depth 0); minimal depth per node, viaRequirementId = the UTF-8-smallest parent at that depth',
+      items: {
+        type: 'object',
+        required: ['requirementId', 'viaRequirementId', 'depth'],
+        properties: {
+          requirementId: { type: 'string' },
+          requirementKey: { type: 'string', description: 'the requirement logical key (T1)' },
+          viaRequirementId: { type: 'string' },
+          depth: { type: 'integer', minimum: 1, maximum: 3 },
+        },
+      },
+    },
+    regressionTests: {
+      type: 'array',
+      description:
+        'T2-normalized test-results covering affected ∪ dependent requirements, deduped per objectId (a test covering several requirements names the UTF-8-smallest one), UTF-8 sorted',
+      items: {
+        type: 'object',
+        required: ['objectId', 'requirementId', 'outcome', 'acs', 'rawEvidence'],
+        properties: {
+          objectId: { type: 'string' },
+          requirementId: { type: 'string' },
+          outcome: { type: 'string', enum: ['passed', 'failed', 'skipped', 'unknown'] },
+          acs: { type: 'array', items: { type: 'string' } },
+          rawEvidence: { type: 'string' },
+        },
+      },
+    },
+    gaps: {
+      type: 'array',
+      description:
+        'TraceabilityGap rows: format-legal refs with no match / unresolved or degraded anchors land here, never as parameter errors',
+      items: gapSchema,
+    },
+    dependencyCycles: {
+      type: 'array',
+      description:
+        'elementary depends-on cycles over the visited subgraph; ids UTF-8 sorted with the smallest first; the list is sorted by first element',
+      items: { type: 'array', items: { type: 'string' } },
+    },
+    fingerprintState: {
+      type: 'string',
+      enum: ['absent', 'matched', 'stale'],
+      description: 'aggregate over every anchor resolution consulted (stale > matched > absent)',
+    },
+    truncated: {
+      type: 'boolean',
+      description: 'true when dependents remained unexpanded at the depth limit',
+    },
+    warnings: {
+      type: 'array',
+      description:
+        'always contains code-graph-edges-may-be-incomplete; dependency-depth-truncated is added when truncated=true',
+      items: { type: 'string' },
+    },
+  },
+};
+
 // T5 (requirements-traceability design §6.1): unresolved exact-reference tokens of a
 // derived-knowledge item, read from the knowledge_object_unresolved_refs table. A failed
 // token carries NO link/anchor — this table is the only failure channel.
@@ -874,6 +985,42 @@ export function buildOpenApiDocument(): Record<string, unknown> {
           },
         },
       },
+      '/v1/traceability/impact': {
+        get: {
+          operationId: 'traceabilityImpact',
+          summary: 'T4 impact analysis: affected + dependent requirements, cycles, regression tests',
+          description:
+            'Thin adapter over /r/KnowledgeQueryApi__impactAnalysis. refs are repeated query ' +
+            'parameters (style form, explode true): refs=<percent-encoded ref>&refs=<...>, each ' +
+            'ref independently percent-encoded (nop-code:<symbolId> or vfs:<path> may contain ' +
+            '/, :, ,). The array is passed through verbatim — no comma splitting. depth is an ' +
+            'integer 1..3 (default 1). Format-legal refs that match nothing resolve into gaps[] ' +
+            'with HTTP 200, not a parameter error; the warnings[] always name ' +
+            'code-graph-edges-may-be-incomplete.',
+          parameters: [
+            {
+              name: 'refs',
+              in: 'query',
+              required: true,
+              schema: { type: 'array', items: { type: 'string' }, minItems: 1 },
+              style: 'form',
+              explode: true,
+              description:
+                'anchor refs to analyze, each nop-code:<symbolId> or vfs:<path>, repeated query parameters, percent-encoded per ref',
+            },
+            {
+              name: 'depth',
+              in: 'query',
+              schema: { type: 'integer', minimum: 1, maximum: 3 },
+              description: 'reverse depends-on expansion depth, default 1',
+            },
+          ],
+          responses: {
+            200: ok({ $ref: '#/components/schemas/ImpactAnalysisResponse' }),
+            400: err('invalid parameter (empty/illegal refs, depth outside 1..3)'),
+          },
+        },
+      },
       '/v1/knowledge/derived': {
         get: {
           operationId: 'knowledgeDerived',
@@ -950,6 +1097,7 @@ export function buildOpenApiDocument(): Record<string, unknown> {
         TraceabilityResponse: traceabilityResponse,
         TraceabilityGapsResponse: traceabilityGapsResponse,
         SymbolTraceResponse: symbolTraceResponse,
+        ImpactAnalysisResponse: impactAnalysisResponse,
         DerivedKnowledgeResponse: derivedKnowledgeResponse,
       },
     },
@@ -1002,6 +1150,10 @@ export function traceabilityToolSchemas(): Record<
     traceability_requirement: derive('/v1/traceability/requirement', 'TraceabilityResponse'),
     traceability_gaps: derive('/v1/traceability/gaps', 'TraceabilityGapsResponse'),
     symbol_trace: derive('/v1/traceability/symbol/{ref}', 'SymbolTraceResponse'),
+    // T4: impact_analysis joins the single-source derivation (refs derives as the flat
+    // string[] argument from the explode-form query parameter; output = the
+    // ImpactAnalysisResponse component).
+    impact_analysis: derive('/v1/traceability/impact', 'ImpactAnalysisResponse'),
     // T5/M3-WI9: derived_knowledge joins the single-source derivation (its flat query
     // parameters are already flat argument names; output = DerivedKnowledgeResponse).
     derived_knowledge: derive('/v1/knowledge/derived', 'DerivedKnowledgeResponse'),

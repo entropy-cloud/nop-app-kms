@@ -21,6 +21,7 @@ import {
   traceabilityRequirementQueryData,
   traceabilityGapsData,
   symbolTraceData,
+  impactAnalysisData,
   TraceabilityRequirementNotFound,
   RpcError,
 } from './http.ts';
@@ -246,6 +247,18 @@ const TOOL_DEFINITIONS = [
       'total: 0, never an error. ref is required (nop-code:/vfs: ref or ko id). Optional ' +
       '@selection projects the report (unknown fields are a hard error).',
     inputSchema: TRACEABILITY_TOOL_SCHEMAS['symbol_trace'].inputSchema,
+  },
+  {
+    name: 'impact_analysis',
+    description:
+      'READ-ONLY T4 impact analysis over the knowledge-object store: requirements affected ' +
+      'by the given nop-code:/vfs: refs (via stored anchors, implements links, or affects ' +
+      'links), their dependents along reverse resolved depends-on links to `depth` (1-3), ' +
+      'regression tests (T2 mapping), dependency cycles and honest gaps. warnings[] always ' +
+      'include code-graph-edges-may-be-incomplete — the answer never claims a complete ' +
+      'impact set. A ref nothing references is a gaps[] entry, never an error. Optional ' +
+      '@selection projects the envelope (unknown fields are a hard error).',
+    inputSchema: TRACEABILITY_TOOL_SCHEMAS['impact_analysis'].inputSchema,
   },
   {
     name: 'model_checks',
@@ -599,6 +612,21 @@ async function callSymbolTrace(state: any, args: any) {
   return mcpProjection(await symbolTraceData(state, ref), args['@selection']);
 }
 
+// T4: forward to the shared impact helper (same zero-logic-here rule). refs arrives as
+// the flat string[] argument derived from the OpenAPI explode-form parameter; the array
+// is passed through verbatim, no comma splitting.
+async function callImpactAnalysis(state: any, args: any) {
+  if (!Array.isArray(args.refs))
+    throw new FilterError('refs must be a non-empty array of nop-code:/vfs: refs');
+  return mcpProjection(
+    await impactAnalysisData(state, {
+      refs: args.refs.map((r: unknown) => String(r)),
+      depth: args.depth,
+    }),
+    args['@selection'],
+  );
+}
+
 // M-K6: forward to the shared check-results helper (same zero-logic-here rule); filters
 // are plain strings — an unknown status just filters to the honest empty set.
 function callModelChecks(state: any, args: any) {
@@ -705,6 +733,8 @@ export function createMcpHandler({
               return textResult(id, await callTraceabilityGaps(state, args));
             case 'symbol_trace':
               return textResult(id, await callSymbolTrace(state, args));
+            case 'impact_analysis':
+              return textResult(id, await callImpactAnalysis(state, args));
             case 'model_checks':
               return textResult(id, callModelChecks(state, args));
             case 'derived_knowledge':

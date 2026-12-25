@@ -66,6 +66,7 @@ Alien to ad-hoc wrappers; match the nop-entropy `io.nop.api.core.beans.ApiRespon
 | `KnowledgeQueryApi__traceability` | `GET /v1/traceability/requirement` (`?requirementId=` or `?requirementKey=`, exactly one; frozen by-id `GET /v1/traceability/requirement/{id}` kept) | chain query for one requirement — by version id or by T1 logical key resolved to its accepted version: legs + typed gaps + real-leg coverage + `requirementKey?`/`versionState` + T2 `verification` (`tests[]` deduped by objectId with the v1/legacy `rawEvidence` rules, `outcomes` histogram; field registration only — no new error codes; `coverage.verified` semantics unchanged, `verified=true` never means tests passed) + optional T6 `acceptanceRefs` (the declared acceptance denominator echoed verbatim from the requirement object's metadata, UTF-8 sorted; field registration only — no new error codes; absent when the requirement declares no sidecar, never faked with an empty array) + T3 `confirmation` (`{targetRequirementId, requirementKey?, state ∈ confirmed|partial|unconfirmed|conflict, confirmedRefs, unconfirmedRefs, conflicts[], latest[]}` derived at query time from stored `confirmation-v1` objects; field registration only — no new error codes) + T3 `reviewState ∈ current|pending-review|unconfirmed|conflict` |
 | `KnowledgeQueryApi__traceabilityGaps` | `GET /v1/traceability/gaps?kind=...` | WI8 per-requirement gap report; optional `kind` filter over the closed gap union; rows carry the T3-derived `reviewState`/`confirmationState` pair (field registration only — no new error codes) |
 | `KnowledgeQueryApi__symbolTrace` | `GET /v1/traceability/symbol/{ref}` | T8 reverse trace: objects anchoring or linking to a `nop-code:`/`vfs:` ref or ko id; stored-anchor legs carry `anchorKind`/`anchorStatus`/`reason` and the `<anchorKind>-anchor` leg name, resolved per scheme through the injected resolver seams; top-level `gaps[]` is always present (unresolved → `unresolved-link`, degraded → `degraded-anchor`) |
+| `KnowledgeQueryApi__impactAnalysis` | `GET /v1/traceability/impact` (`refs=<percent-encoded>` repeated query parameters, `style: form, explode: true`, each ref encoded individually; optional `depth=` integer 1..3) | T4 impact analysis (requirements-traceability design §5.5): request `{refs: string[], depth?: integer}` — `refs` entries must be `nop-code:<symbolId>` or `vfs:<path>`, deduped and UTF-8 sorted, echoed as `refs`; empty array / foreign scheme (incl. `ko_`/`requirement:`) / non-integer or out-of-range `depth` → `nop.err.kq.search.invalid-parameter` with `errors.field`; format-legal refs with no match or unresolved anchors land in `gaps[]` with HTTP 200. Response `{refs, affectedRequirements[{requirementId, requirementKey?, via[{kind ∈ anchor\|implements\|affects, ref, sourceObjectId?}]}], dependentRequirements[{requirementId, requirementKey?, viaRequirementId, depth}], regressionTests[{objectId, requirementId, outcome, acs[], rawEvidence}], gaps[], dependencyCycles[][], fingerprintState ∈ absent\|matched\|stale, truncated, warnings[]}` (field registration only — no new error codes); `warnings` always contains `code-graph-edges-may-be-incomplete` and adds `dependency-depth-truncated` when `truncated=true` |
 | `KnowledgeQueryApi__modelChecks` | `GET /v1/model/checks?tool=&status=&model=` | M-K6 check-result retrieval over the knowledge-object store: optional flat `tool` / `status` / `model` filters; returns `{filters, checks[], counts, total}` |
 | `KnowledgeQueryApi__derivedKnowledge` | `GET /v1/knowledge/derived?epistemic=&channel=&kind=&subject=&scope=` | M3-WI9 derived-knowledge retrieval over the knowledge-object store: optional flat filters; judgment entries read-only with `actor` / `rationale`; items carry the T5 `unresolvedRefs?` field (failed exact-reference tokens, field registration only — no new error codes) |
 
@@ -176,6 +177,17 @@ references returns an empty `objects` array with HTTP 200. The `/v1/traceability
 are forward-only adapters: they translate path/query parameters and map the canonical codes
 onto the `/v1` taxonomy (400 `invalid-parameter` with `detail.field`/`detail.allowed`, 404
 `not-found`) and carry no derivation logic of their own.
+
+`KnowledgeQueryApi__impactAnalysis` (T4) is delivered on the same terms: read-only,
+`search` scope, `@selection` supported, derivation in
+`tools/knowledge-query/src/impact.ts` with the canonical `/r/` operation, the
+`/v1/traceability/impact` adapter and the MCP `impact_analysis` tool wrapping it
+(parameter parsing and error translation only; the `/v1` adapter reads the repeated
+`refs` query parameters with `params.getAll`, each ref decoded exactly once). Parameter
+errors reuse `nop.err.kq.search.invalid-parameter` (HTTP 400) carrying
+`errors.field: "refs" | "depth"`; an absent store answers the honest empty envelope
+(`refs` echoed, all arrays empty, `fingerprintState: "absent"`, `truncated: false`,
+`warnings: ["code-graph-edges-may-be-incomplete"]`), never an error.
 
 Every operation in this registry is delivered, including the three read-only wiki operations
 and the three WI8 traceability operations; the planned-operation count is **zero**.

@@ -286,8 +286,10 @@ async function resolveVfsRef(
  * T8 scheme dispatch for link-level (and reverse-lookup) anchor refs: `nop-code:` goes
  * through {@link NopCodeResolver}, `vfs:` through {@link ResourcePathResolver}; any
  * other scheme stays an honest unresolved fact.
+ * T4: exported for `impact.ts` (the impact traversal reuses the same resolution seam;
+ * no logic duplicated).
  */
-async function resolveAnchorRef(
+export async function resolveAnchorRef(
   ref: string,
   resolvers: {
     resolver: NopCodeResolver | null;

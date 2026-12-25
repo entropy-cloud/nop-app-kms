@@ -76,6 +76,9 @@ export const TYPED_LINK_TYPES = [
   'supersedes',
   'affects',
   'cites',
+  // T4 (requirements-traceability design §5.5): requirement → requirement dependency;
+  // the write rules below enforce the direction, target syntax and unresolved reasons.
+  'depends-on',
 ] as const;
 
 export const KNOWLEDGE_ANCHOR_KINDS = [
@@ -127,7 +130,7 @@ export interface ResolvedLink {
 export interface UnresolvedLink {
   type: TypedLinkType;
   to: string;
-  reason: 'target-not-found' | 'self-link';
+  reason: 'target-not-found' | 'self-link' | 'wrong-target-type';
 }
 
 /**
@@ -383,6 +386,13 @@ function validateInput(input: KnowledgeObjectInput): void {
     if (typeof link.to !== 'string' || link.to === '')
       throw new Error('invalid knowledge object: link target must be a non-empty string');
     if (isKoId(link.to)) continue; // existence checked against the table at write time
+    // T4: a depends-on target must be a ko_ id — anchor refs and every other syntax are
+    // a rejected write, not an honest-envelope unresolved entry.
+    if (link.type === 'depends-on')
+      throw new Error(
+        `invalid knowledge object: depends-on link target '${link.to}' must be a ko_ id ` +
+          '(requirement → requirement; anchor refs and other schemes are rejected)',
+      );
     if (!isWellFormedAnchorRef(link.to))
       throw new Error(
         `invalid knowledge object: link target '${link.to}' must be a ko_ id or a nop-code:/vfs: anchor ref`,
@@ -390,6 +400,27 @@ function validateInput(input: KnowledgeObjectInput): void {
     if (link.evidence !== undefined && typeof link.evidence !== 'string')
       throw new Error('invalid knowledge object: link evidence must be a sha256 string');
   }
+  // T4: depends-on is directional requirement → requirement — a source object of any
+  // other type is a rejected write (checked after the per-link syntax above so the
+  // more specific target message still wins on doubly invalid input).
+  if (input.type !== 'requirement' && (input.links ?? []).some((l) => l.type === 'depends-on'))
+    throw new Error(
+      `invalid knowledge object: depends-on links are only allowed on requirement objects ` +
+        `(source type was '${input.type}')`,
+    );
+}
+
+/** T4 depends-on unresolved-reason classification over an existing target: self-link,
+ *  target-not-found, or the target existing but not being a requirement
+ *  (`wrong-target-type`). Returns null when the link resolves. */
+function dependsOnUnresolvedReason(
+  selfId: string,
+  target: string,
+  get: (id: string) => KnowledgeObject | null,
+): UnresolvedLink['reason'] | null {
+  if (target === selfId) return 'self-link';
+  if (!get(target)) return 'target-not-found';
+  return get(target)!.type === 'requirement' ? null : 'wrong-target-type';
 }
 
 // ---- store --------------------------------------------------------------------
@@ -442,6 +473,16 @@ export class KnowledgeObjectStore {
     const unresolved: UnresolvedLink[] = [];
     for (const link of input.links ?? []) {
       const common = { type: link.type, to: link.to, evidence: link.evidence };
+      if (link.type === 'depends-on') {
+        const reason = dependsOnUnresolvedReason(id, link.to, (t) => this.get(t));
+        if (reason) {
+          unresolved.push({ type: link.type, to: link.to, reason });
+          resolved.push({ ...common, resolved: false });
+          continue;
+        }
+        resolved.push({ ...common, resolved: true });
+        continue;
+      }
       if (link.to === id) {
         unresolved.push({ type: link.type, to: link.to, reason: 'self-link' });
         resolved.push({ ...common, resolved: false });
@@ -664,12 +705,24 @@ export class KnowledgeObjectStore {
       );
     if (typeof link.to !== 'string' || link.to === '')
       throw new Error('invalid knowledge object link: target must be a non-empty string');
+    // T4: depends-on targets must be ko_ ids (anchor refs and other schemes are a
+    // rejected write), and the source object must be a requirement.
+    if (link.type === 'depends-on' && !isKoId(link.to))
+      throw new Error(
+        `invalid knowledge object link: depends-on target '${link.to}' must be a ko_ id ` +
+          '(requirement → requirement; anchor refs and other schemes are rejected)',
+      );
     if (!isKoId(link.to) && !isWellFormedAnchorRef(link.to))
       throw new Error(
         `invalid knowledge object link: target '${link.to}' must be a ko_ id or a nop-code:/vfs: anchor ref`,
       );
     const obj = this.get(fromId);
     if (!obj) throw new Error(`knowledge object not found: ${fromId}`);
+    if (link.type === 'depends-on' && obj.type !== 'requirement')
+      throw new Error(
+        `invalid knowledge object link: depends-on links are only allowed on requirement ` +
+          `objects (source ${obj.id} is a ${obj.type})`,
+      );
     const existing = obj.links.find(
       (l) =>
         l.type === link.type &&
@@ -678,7 +731,15 @@ export class KnowledgeObjectStore {
     );
     if (existing) return { link: existing, created: false };
     let resolved: ResolvedLink;
-    if (link.to === obj.id) {
+    if (link.type === 'depends-on') {
+      const reason = dependsOnUnresolvedReason(obj.id, link.to, (t) => this.get(t));
+      if (reason) {
+        resolved = { type: link.type, to: link.to, evidence: link.evidence, resolved: false };
+        obj.unresolvedLinks.push({ type: link.type, to: link.to, reason });
+      } else {
+        resolved = { type: link.type, to: link.to, evidence: link.evidence, resolved: true };
+      }
+    } else if (link.to === obj.id) {
       resolved = { type: link.type, to: link.to, evidence: link.evidence, resolved: false };
       obj.unresolvedLinks.push({ type: link.type, to: link.to, reason: 'self-link' });
     } else if (isKoId(link.to) && !this.has(link.to)) {

@@ -148,6 +148,18 @@ export function apiCatalog(): ApiCatalog {
       },
       {
         m: 'GET',
+        p: '/v1/traceability/impact',
+        d: 'T4 impact analysis: requirements affected by nop-code:/vfs: refs, dependents along reverse depends-on to depth (1-3), regression tests, dependency cycles, honest gaps + warnings; thin adapter over KnowledgeQueryApi__impactAnalysis',
+        params: {
+          refs: 'repeated query parameter, one percent-encoded nop-code:/vfs: ref each (required, array)',
+          depth: 'reverse depends-on expansion depth 1-3 (int, default 1)',
+        },
+        returns:
+          '{refs,affectedRequirements:[{requirementId,requirementKey?,via:[{kind,ref,sourceObjectId?}]}],dependentRequirements:[{requirementId,requirementKey?,viaRequirementId,depth}],regressionTests,gaps,dependencyCycles,fingerprintState,truncated,warnings}',
+        ex: '/v1/traceability/impact?refs=nop-code%3Asvc%3Aorder&refs=vfs%3A%2Fapp%2Fmeta&depth=2',
+      },
+      {
+        m: 'GET',
         p: '/v1/model/checks',
         d: 'M-K6 model-check-result retrieval over the knowledge-object store: state-machine proof checks (four-state) + consistency findings (error|warn), honest FAIL/error results included as-is; thin adapter over KnowledgeQueryApi__modelChecks; empty answers are answers, never errors',
         params: {
@@ -307,6 +319,17 @@ export function apiCatalog(): ApiCatalog {
       },
       {
         m: 'GET,POST',
+        p: '/r/KnowledgeQueryApi__impactAnalysis',
+        d: 'T4 canonical impact analysis over the knowledge-object store (requirements-traceability §5.5): refs passed through verbatim (no comma splitting), the five affected-requirement traversal rules, reverse resolved depends-on dependents to depth, T2 regression tests, cycles, honest warnings; requires the search scope; supports @selection',
+        params: {
+          refs: 'array of nop-code:/vfs: refs (required; on GET, repeated refs= parameters)',
+          depth: 'integer 1-3, default 1 (optional)',
+        },
+        returns:
+          '{refs,affectedRequirements,dependentRequirements,regressionTests,gaps,dependencyCycles,fingerprintState,truncated,warnings}',
+      },
+      {
+        m: 'GET,POST',
         p: '/r/KnowledgeQueryApi__modelChecks',
         d: 'M-K6 canonical check-result retrieval over the knowledge-object store: §8 four-state proof verdicts and native error|warn finding severities, never folded into each other; an un-ingested tool or unknown status is an honest empty envelope, not an error; requires the search scope; supports @selection',
         params: {
@@ -347,7 +370,7 @@ export const USAGE = {
   graph:
     'Deterministic structure graph over glossary terms and extracted structures. Node ids are graph node ids (term:<id> or <org>/<system>/structure/<type>/<fileId>); structure targets double as search docs. Next: /v1/search?q= for content, /v1/chapter for text.',
   traceability:
-    'WI8 coverage questions over the knowledge-object store (absent store = honest empty answer). requirement?requirementId=|requirementKey= = one chain by version or resolved logical key (T1; ambiguous keys 409); requirement/{id} = the frozen by-id chain; gaps?kind= = per-requirement gap report (key rowset with conflicts/unresolvedKeys); symbol/{ref} = reverse trace from an anchor ref. Canonical forms: /r/KnowledgeQueryApi__traceability(-Gaps), /r/KnowledgeQueryApi__symbolTrace.',
+    'WI8 coverage questions over the knowledge-object store (absent store = honest empty answer). requirement?requirementId=|requirementKey= = one chain by version or resolved logical key (T1; ambiguous keys 409); requirement/{id} = the frozen by-id chain; gaps?kind= = per-requirement gap report (key rowset with conflicts/unresolvedKeys); symbol/{ref} = reverse trace from an anchor ref; impact?refs=&depth= = T4 impact analysis (repeated percent-encoded refs params). Canonical forms: /r/KnowledgeQueryApi__traceability(-Gaps), /r/KnowledgeQueryApi__symbolTrace, /r/KnowledgeQueryApi__impactAnalysis.',
   modelChecks:
     'M-K6 check-result retrieval over the knowledge-object store (absent store / un-ingested tool / unknown status = honest empty answer): proof four-state + consistency error|warn results with tool provenance and model anchors. Filters: tool, status, model. Canonical form: /r/KnowledgeQueryApi__modelChecks.',
   derivedKnowledge:

@@ -136,6 +136,7 @@ void test('MCP handshake: initialize -> tools/list -> tools/call runs a real sea
       'traceability_requirement',
       'traceability_gaps',
       'symbol_trace',
+      'impact_analysis',
       'model_checks',
       'derived_knowledge',
     ],
@@ -344,6 +345,7 @@ import {
   traceabilityRequirementQueryData,
   traceabilityGapsData,
   symbolTraceData,
+  impactAnalysisData,
   derivedKnowledgeData,
   parseSelection,
   applySelection,
@@ -712,6 +714,44 @@ void test('WI12 symbol_trace: hits, honest empty, and missing ref', async (t) =>
   const missing = await fx.call('symbol_trace', {});
   assert.equal(missing.error.code, -32602);
   assert.match(missing.error.message, /ref/);
+});
+
+void test('T4 impact_analysis: mirror parity, honest gaps, parameter errors', async (t) => {
+  const fx = await buildTraceabilityFixture(t, true);
+
+  // mirror parity with the canonical face
+  const canonical = JSON.parse(
+    JSON.stringify(await impactAnalysisData(fx.state, { refs: ['nop-code:svc:order'] })),
+  );
+  const hit = await fx.ok('impact_analysis', { refs: ['nop-code:svc:order'] });
+  assert.deepEqual(hit, canonical);
+  assert.equal(hit.affectedRequirements.length >= 1, true);
+  assert.deepEqual(hit.warnings, ['code-graph-edges-may-be-incomplete']);
+
+  // depth rides through the derived schema as a flat integer argument
+  const depth2 = await fx.ok('impact_analysis', {
+    refs: ['nop-code:svc:order'],
+    depth: 2,
+  });
+  assert.deepEqual(depth2, await impactAnalysisData(fx.state, { refs: ['nop-code:svc:order'], depth: 2 }));
+
+  // @selection projects the envelope like every canonical face
+  const projected = await fx.ok('impact_analysis', {
+    refs: ['nop-code:svc:order'],
+    '@selection': 'refs,truncated,warnings',
+  });
+  assert.deepEqual(projected, {
+    refs: ['nop-code:svc:order'],
+    truncated: false,
+    warnings: ['code-graph-edges-may-be-incomplete'],
+  });
+
+  // parameter errors: non-array refs and foreign schemes are -32602
+  const notArray = await fx.call('impact_analysis', { refs: 'nop-code:svc:order' });
+  assert.equal(notArray.error.code, -32602);
+  const badScheme = await fx.call('impact_analysis', { refs: ['ko_' + 'a'.repeat(32)] });
+  assert.equal(badScheme.error.code, -32602);
+  assert.match(badScheme.error.message, /nop-code:<symbolId> or vfs:<path>/);
 });
 
 void test('WI12 absent-store honesty: empty envelopes, never errors', async (t) => {

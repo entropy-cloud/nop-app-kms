@@ -191,7 +191,7 @@ Beyond PDF-derived chunks, the service carries typed **knowledge objects** for t
 
 - **Identity and bodies**: object ids are content-addressed (`ko_` + 32-hex sha256 over the canonical identity: type, title, sourcePath, producer, contentHash, body hash); duplicate puts of identical content are no-ops with the identical id. Bodies live in the content-addressed blob store (`tools/knowledge-query/src/blobs.ts`) under the shared gitignored `blobs/<2-hex>/<sha256>` tree with the library registry's raw PDFs; writes are idempotent (same content = same path, no rewrite).
 - **Persistence**: `tools/knowledge-query/src/knowledge-objects.ts` stores objects in their own SQLite tables (`knowledge_objects`, `knowledge_object_links`, `knowledge_object_anchors`, `knowledge_object_meta`, `knowledge_object_unresolved_refs`, DDL in `tools/knowledge-query/src/tables.ts`) with indexes for type/status/link-target lookups. `knowledge_object_unresolved_refs` (T5, requirements-traceability design §6.1) holds the failed exact-reference tokens of `derived-knowledge` objects under the unique key `(object_id, field, token)` — attached object metadata outside `canonicalIdentity`, written through the seam's `replaceUnresolvedRefs` (replace-write per object) and read sorted by `(field, token, reason)` through `getUnresolvedRefs`. These tables are independent of the disposable chunk index: a corpus rebuild rebuilds chunks, never objects.
-- **Typed links and anchors**: links are typed `derived-from | implements | verifies | supersedes | affects | cites` and point at ko ids or external anchor refs. Anchors are weak references to an external authority graph (`kind: code-symbol | resource-path | biz-method | orm-field`, `ref: nop-code:<symbolId> | vfs:<path>`, optional three-state `graphFingerprint`, `confidence: exact | heuristic`); WI1 stores anchors — resolution and navigation are later work items. The envelope is honest: a link whose ko target does not exist (or links the object to itself) is recorded in the object's `unresolvedLinks` and persisted with `resolved=0`; it is never silently dropped and missing links are query results, not write failures. Malformed input (unknown type/status/link type, unknown anchor kind or URI scheme, missing provenance) is a rejected write.
+- **Typed links and anchors**: links are typed `derived-from | implements | verifies | supersedes | affects | cites | depends-on` and point at ko ids or external anchor refs. Anchors are weak references to an external authority graph (`kind: code-symbol | resource-path | biz-method | orm-field`, `ref: nop-code:<symbolId> | vfs:<path>`, optional three-state `graphFingerprint`, `confidence: exact | heuristic`); WI1 stores anchors — resolution and navigation are later work items. The envelope is honest: a link whose ko target does not exist (or links the object to itself) is recorded in the object's `unresolvedLinks` and persisted with `resolved=0`; it is never silently dropped and missing links are query results, not write failures. Malformed input (unknown type/status/link type, unknown anchor kind or URI scheme, missing provenance) is a rejected write. `depends-on` (T4, requirements-traceability design §5.5) is directional requirement → requirement and only accepts a `ko_` target: a source object of any other type or a non-`ko_` target (anchor refs, `requirement:` tokens, other schemes) is a rejected write; a missing `ko_` target, a self-link, or an existing non-requirement target is stored unresolved with `reason: target-not-found | self-link | wrong-target-type`.
 - **Retrieval plumbing**: object text flows into the existing FTS index build through the dedicated adapter `objectChunk()`/`indexObject()` (one synthetic text doc per object under the target `ko/<type>/<id>`), so `type` acts as a filter dimension through the existing whitelisted `org`/`system` filter fields (`org=ko`, `system=<type>`). The PDF chunk rebuild path is unchanged; object rows enter only when a caller indexes them explicitly. List/query helpers select objects by type, status, or link target for later traceability consumers.
 
 ## Nop Resource Index (WI4)
@@ -310,6 +310,37 @@ forward-only compatibility adapters (the wire contract lives in
   HTTP 200 and `gaps: []` — the negative answer to "which code has no requirement" stays
   queryable, never a 404.
 
+*Impact analysis (T4, requirements-traceability design §5.5).*
+
+- **`KnowledgeQueryApi__impactAnalysis`** (`GET /v1/traceability/impact?refs=<percent-encoded>&refs=<...>&depth=`):
+  canonical request `{ refs: string[], depth?: integer }` — `refs` entries must each be a
+  non-empty `nop-code:<symbolId>` or `vfs:<path>` string; the accepted set is deduped and
+  UTF-8 sorted and echoed as `refs`. An empty array, a foreign scheme (including
+  `ko_`/`requirement:`) or a non-string entry is `nop.err.kq.search.invalid-parameter`
+  with `errors.field`; `depth` is an integer 1..3, default 1, with the same error code
+  outside the range. Format-legal refs that match nothing or resolve unresolved land in
+  `gaps[]` with HTTP 200, never as parameter errors. Affected requirements follow the
+  five traversal rules (stored anchor non-unresolved → `via.kind: anchor`; `implements`
+  targeting exactly the ref → `via.kind: implements`; `implements` targeting a ko object
+  carrying the stored anchor → `via.kind: implements` + `sourceObjectId`; an object
+  carrying the stored anchor with an `affects` link to a requirement → `via.kind:
+  affects` + `sourceObjectId`; unsuccessful resolutions go to `gaps[]`). Dependents
+  expand along reverse resolved `depends-on` links to `depth` layers: minimal depth per
+  node, `viaRequirementId` = the UTF-8-smallest parent id at that depth, and
+  `truncated=true` plus the `dependency-depth-truncated` warning when dependents remain
+  unexpanded at the limit. The response is
+  `{refs, affectedRequirements[], dependentRequirements[], regressionTests[], gaps[],
+  dependencyCycles[][], fingerprintState, truncated, warnings[]}`: `regressionTests`
+  maps every `test-result` covering affected ∪ dependent requirements through the T2
+  rules (v1 fields verbatim; legacy → `{outcome: "unknown", acs: [], rawEvidence:
+  bodyHash}`), deduped per objectId and UTF-8 sorted; `dependencyCycles` lists each
+  elementary cycle UTF-8 sorted with the smallest id first, the list sorted by first
+  element; `fingerprintState` aggregates every consulted anchor resolution
+  (`stale > matched > absent`); `warnings` always contains
+  `code-graph-edges-may-be-incomplete` — the surface never claims a complete impact
+  set. Derivation lives in `tools/knowledge-query/src/impact.ts`; the canonical
+  operation, the `/v1` adapter and the MCP tool wrap it with transport parsing only.
+
 All three require the `search` scope, accept flat request bodies, project the `ApiResponse`
 envelope with `@selection` (unknown fields hard-fail with
 `nop.err.kq.search.invalid-selection`), and wrap the `traceability.ts` exports without logic
@@ -348,6 +379,9 @@ the MCP face through the same single schema source (design §5 "MCP mirrors REST
 `/v1/knowledge/derived` query parameters and its output schema is the
 `DerivedKnowledgeResponse` component, whose `items[]` carry the additive
 `unresolvedRefs` field (failed exact-reference tokens, present only when non-empty).
+The `impact_analysis` tool (T4) joins the same derivation: its `refs` argument derives
+as a flat `string[]` from the `/v1/traceability/impact` explode-form query parameter and
+its output schema is the `ImpactAnalysisResponse` component.
 
 The tool bodies forward to the same shared helpers behind the canonical operations
 (shared T1 query core `traceabilityRequirementQueryData` / `traceabilityGapsData` /

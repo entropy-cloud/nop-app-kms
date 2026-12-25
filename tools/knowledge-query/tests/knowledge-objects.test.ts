@@ -17,6 +17,7 @@ import {
   isWellFormedAnchorRef,
   objectChunk,
   objectDocTarget,
+  TYPED_LINK_TYPES,
   type KnowledgeObjectInput,
 } from '../src/knowledge-objects.ts';
 import { openStore, rebuildAtomically, type Store } from '../src/store.ts';
@@ -399,6 +400,120 @@ void test('put enforces the T1 key rules: idempotent, one-time attach, immutable
   // invalid syntax is rejected on both the new and the existing-id path
   assert.throws(() => kos.put(baseInput({ title: '新需求', provenance: { ...baseInput().provenance, contentHash: 'other' }, logicalKey: 'BAD:x' })), LogicalKeyError);
   assert.throws(() => kos.put(baseInput({ logicalKey: 'BAD:x' })), LogicalKeyError);
+});
+
+// ---- T4 depends-on link (requirements-traceability design §5.5) ----------------
+
+void test('depends-on writes: legal resolution and the three unresolved reasons', (t) => {
+  const kos = tmpKoStore(t);
+  const target = kos.put(baseInput({ title: 'R-B 依赖目标' })).object;
+  // legal write: requirement → existing requirement resolves
+  const src = kos.put(
+    baseInput({ title: 'R-A 依赖方', links: [{ type: 'depends-on', to: target.id }] }),
+  ).object;
+  assert.deepEqual(src.unresolvedLinks, []);
+  assert.equal(src.links[0].resolved, true);
+  // missing ko target → target-not-found, stored honestly
+  const missing = kos.put(
+    baseInput({
+      title: 'R-C 缺失目标',
+      links: [{ type: 'depends-on', to: 'ko_' + 'a'.repeat(32) }],
+    }),
+  ).object;
+  assert.deepEqual(missing.unresolvedLinks, [
+    { type: 'depends-on', to: 'ko_' + 'a'.repeat(32), reason: 'target-not-found' },
+  ]);
+  // existing but non-requirement target → wrong-target-type (new closed-set reason)
+  const decision = kos.put(
+    baseInput({ type: 'decision', title: '决策对象', status: 'accepted' }),
+  ).object;
+  const wrongType = kos.put(
+    baseInput({ title: 'R-D 类型错误', links: [{ type: 'depends-on', to: decision.id }] }),
+  ).object;
+  assert.deepEqual(wrongType.unresolvedLinks, [
+    { type: 'depends-on', to: decision.id, reason: 'wrong-target-type' },
+  ]);
+  // self-link → self-link
+  const selfInput = baseInput({ title: 'R-E 自链' });
+  selfInput.links = [{ type: 'depends-on', to: '' }];
+  selfInput.links![0].to = deriveObjectId(selfInput, sha256Hex(selfInput.body));
+  const self = kos.put(selfInput).object;
+  assert.deepEqual(self.unresolvedLinks, [
+    { type: 'depends-on', to: self.id, reason: 'self-link' },
+  ]);
+  // addLink path mirrors the same rules
+  const late = kos.put(baseInput({ title: 'R-F 后挂链接' })).object;
+  const added = kos.addLink(late.id, { type: 'depends-on', to: target.id });
+  assert.equal(added.link.resolved, true);
+  assert.equal(added.created, true);
+  const wrongLate = kos.addLink(late.id, { type: 'depends-on', to: decision.id });
+  assert.equal(wrongLate.link.resolved, false);
+  assert.deepEqual(kos.get(late.id)!.unresolvedLinks, [
+    { type: 'depends-on', to: decision.id, reason: 'wrong-target-type' },
+  ]);
+});
+
+void test('depends-on write rejections: non-requirement source, anchor ref, illegal type', (t) => {
+  const kos = tmpKoStore(t);
+  const target = kos.put(baseInput({ title: 'R-B 依赖目标' })).object;
+  // source not a requirement → rejected at put
+  assert.throws(
+    () =>
+      kos.put(
+        baseInput({
+          type: 'design',
+          title: '设计对象带依赖',
+          links: [{ type: 'depends-on', to: target.id }],
+        }),
+      ),
+    /depends-on links are only allowed on requirement objects/,
+  );
+  // source not a requirement → rejected at addLink
+  const design = kos.put(baseInput({ type: 'design', title: '纯设计对象' })).object;
+  assert.throws(
+    () => kos.addLink(design.id, { type: 'depends-on', to: target.id }),
+    /depends-on links are only allowed on requirement objects/,
+  );
+  // anchor-ref target → rejected (not stored unresolved)
+  assert.throws(
+    () =>
+      kos.put(
+        baseInput({ title: 'R-G 锚点目标', links: [{ type: 'depends-on', to: 'nop-code:svc:x' }] }),
+      ),
+    /depends-on link target 'nop-code:svc:x' must be a ko_ id/,
+  );
+  assert.throws(
+    () => kos.addLink(target.id, { type: 'depends-on', to: 'vfs:/a/b' }),
+    /depends-on target 'vfs:\/a\/b' must be a ko_ id/,
+  );
+  // illegal (non-ko, non-anchor) type → rejected
+  assert.throws(
+    () => kos.put(baseInput({ title: 'R-H 非法目标', links: [{ type: 'depends-on', to: 'ko_abc' }] })),
+    /must be a ko_ id/,
+  );
+  assert.equal(kos.get(target.id)!.unresolvedLinks.length, 0, 'rejected writes store nothing');
+});
+
+void test('existing link types regress nothing under the extended closed set', (t) => {
+  const kos = tmpKoStore(t);
+  const req = kos.put(baseInput({ status: 'accepted' })).object;
+  const tr = kos.put(
+    baseInput({ type: 'test-result', title: 'TR 回归', links: [{ type: 'verifies', to: req.id }] }),
+  ).object;
+  assert.deepEqual(tr.unresolvedLinks, []);
+  const anchored = kos.put(
+    baseInput({ type: 'design', title: '锚点实现', links: [{ type: 'implements', to: 'nop-code:Foo.bar' }] }),
+  ).object;
+  assert.equal(anchored.links[0].resolved, true);
+  assert.deepEqual([...(TYPED_LINK_TYPES as readonly string[])].sort(), [
+    'affects',
+    'cites',
+    'depends-on',
+    'derived-from',
+    'implements',
+    'supersedes',
+    'verifies',
+  ]);
 });
 
 void test('attachLogicalKey covers the three branches', (t) => {

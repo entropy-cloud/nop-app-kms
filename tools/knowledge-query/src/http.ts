@@ -87,6 +87,9 @@ import {
   type TraceabilityChainResult,
   type TraceabilityGapKind,
 } from './traceability.ts';
+// T4 impact analysis (requirements-traceability design §5.5): derivation lives in
+// impact.ts; this module owns only transport parsing + error translation.
+import { impactAnalysisFor, ImpactParameterError } from './impact.ts';
 import { modelChecksFor, type ModelCheckFilters } from './check-results.ts';
 import { derivedKnowledgeFor, type DerivedKnowledgeFilters } from './derived-knowledge.ts';
 import { bearerFrom, corsHeadersFor, RateLimiter } from './auth.ts';
@@ -1904,6 +1907,16 @@ async function serveRpc(state: any, req: any, res: any, url: URL): Promise<void>
       ok(project(await symbolTraceData(state, ref)));
       return;
     }
+    if (operation === 'KnowledgeQueryApi__impactAnalysis') {
+      // T4: canonical request { refs: string[], depth?: integer }. The array is passed
+      // through verbatim — no comma splitting. On the GET face the repeated
+      // `refs=<percent-encoded ref>` query parameters carry the array (design §5.5
+      // wire protocol), which Object.fromEntries would collapse; getAll reads them all.
+      const refs = body.refs ?? url.searchParams.getAll('refs');
+      const depth = body.depth ?? query.depth;
+      ok(project(await impactAnalysisData(state, { refs, depth })));
+      return;
+    }
     if (operation === 'KnowledgeQueryApi__modelChecks') {
       // M-K6: check-result retrieval over the knowledge-object store — by tool, by
       // result status (§8 four-state or MC severity, verbatim), and/or by anchored
@@ -2876,6 +2889,7 @@ function requiredRpcScope(operation: string): string | null {
     operation.endsWith('__traceability') ||
     operation.endsWith('__traceabilityGaps') ||
     operation.endsWith('__symbolTrace') ||
+    operation.endsWith('__impactAnalysis') ||
     operation.endsWith('__modelChecks') ||
     operation.endsWith('__derivedKnowledge')
   )
@@ -3670,6 +3684,13 @@ async function serveV1(
       );
       return;
     }
+    // T4 impact adapter (design §5.5 wire protocol): repeated `refs=<percent-encoded
+    // ref>` query parameters (URLSearchParams decodes each ref exactly once) + optional
+    // `depth`; parameter errors 400, everything else the honest envelope.
+    if (sub === '/traceability/impact' && req.method === 'GET') {
+      serveTraceabilityImpactAdapter(state, url.searchParams, res);
+      return;
+    }
     // M-K6 compatibility adapter over the same internals as the canonical
     // KnowledgeQueryApi__modelChecks operation (flat query args).
     if (sub === '/model/checks' && req.method === 'GET') {
@@ -4280,6 +4301,52 @@ function serveTraceabilitySymbolAdapter(state: any, ref: string, res: any): void
   symbolTraceData(state, ref.trim()).then((data) => {
     send(res, 200, { usage: USAGE.traceability, ...data });
   });
+}
+
+// ---- T4 impact analysis (requirements-traceability design §5.5) -----------------
+//
+// Thin wrapper over `impactAnalysisFor` shared by the canonical /r/ operation, the
+// /v1/traceability/impact adapter and the MCP tool — the derivation never moves into a
+// transport face. Parameter errors translate to the registered
+// `nop.err.kq.search.invalid-parameter` code with the offending `field`.
+
+export interface ImpactAnalysisRequest {
+  refs: unknown;
+  depth?: unknown;
+}
+
+export async function impactAnalysisData(
+  state: any,
+  params: ImpactAnalysisRequest,
+  opts: {
+    nopCodeResolver?: NopCodeResolver | null;
+    resourcePathResolver?: ResourcePathResolver | null;
+  } = {},
+) {
+  try {
+    return await impactAnalysisFor(state.koStoreFor(), params, {
+      resolver: opts.nopCodeResolver ?? null,
+      resourcePathResolver: opts.resourcePathResolver ?? null,
+    });
+  } catch (e) {
+    if (e instanceof ImpactParameterError)
+      throw new RpcError(RPC_ERRORS.invalidParameter, e.message, { field: e.field });
+    throw e;
+  }
+}
+
+/** T4 `/v1/traceability/impact` GET adapter: repeated `refs` query params (explode
+ *  form — each ref independently percent-encoded, decoded exactly once by
+ *  URLSearchParams) + optional `depth`. Parameter errors → 400, honest envelope → 200. */
+function serveTraceabilityImpactAdapter(state: any, params: URLSearchParams, res: any): void {
+  impactAnalysisData(state, { refs: params.getAll('refs'), depth: params.get('depth') ?? undefined }).then(
+    (data) => {
+      send(res, 200, { usage: USAGE.traceability, ...data });
+    },
+    (e: unknown) => {
+      sendTraceabilityV1Error(res, e);
+    },
+  );
 }
 
 // ---- M-K6 model checks (canonical + /v1 adapter internals) ----
