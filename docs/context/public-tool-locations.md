@@ -24,14 +24,15 @@ under `versions/`; each tool starts/stops itself (no unified supervisor).
 | nop-git | `~/nop-dist/nop-git/` | `~/nop-git` → `~/nop-dist/nop-git` |
 | kms service packages | `~/nop-dist/nop-app-kms/` | — (per-package deploy contract, see its `MANIFEST.md`) |
 
-`~/nop-dist/nop-app-kms/` stages the repo's service packages: `pdf-pipeline` is a package
-symlink to `/Volumes/data2/app/nop-app-kms/packages/kms-ingest` (the repo root is part of the
-REPO_ROOT contract), and `knowledge-query` is a pnpm-packed artifact produced by
-`pnpm pack:dist` (source staged clean, then `pnpm install --prod --frozen-lockfile` in the
-staging dir — node_modules is pnpm-resolved, not copied) whose control scripts take the repo
-root explicitly. The pdf-pipeline symlink contract is unchanged. Wrapper scripts live in
-`~/nop-dist/nop-app-kms/bin/` and never start a
-service without `--confirm`.
+`~/nop-dist/nop-app-kms/` hosts the SINGLE-APP deployment product (M2-WI3 swap of the
+workspace `pnpm pack:dist` artifact): one directory, one start/stop (`bin/kms serve
+start|stop|status --confirm`), one port (8130), one token (`env.kms`, mode 600, outside
+the repo). Its `MANIFEST.md` records provenance (pack source, per-package lockfile
+sha256s), the deployed layout, and the rollback pointer
+(`~/nop-dist/.backup-2026-12-27/nop-app-kms-prev/` — the pre-swap two-service deployment,
+kept while the single-app form is active). The retired form — symlink-deployed
+pdf-pipeline plus the packed knowledge-query on 8120, with `bin/pdf-pipeline` /
+`bin/knowledge-query` wrappers — is no longer present and port 8120 is not restarted.
 
 ## Service control scripts
 

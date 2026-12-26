@@ -73,7 +73,6 @@ async function startService(t: any) {
   });
   const server = await startHttpServer(state, {
     port: 0,
-    baselinePath: path.join(PKG, 'tests', 'fixtures', 'queries.yaml'),
   });
   t.after(() => {
     server.close();
@@ -112,7 +111,7 @@ void test('overrides: each whitelisted parameter changes the request, invalid va
     { rerank: false },
     { debug: true },
   ]) {
-    const r = await post(url + '/search', { ...base, ...extra });
+    const r = await post(url + '/r/NopKmsSearchApi__search', { ...base, ...extra });
     assert.equal(r.status, 200, `override accepted: ${JSON.stringify(extra)}`);
   }
   // invalid overrides rejected
@@ -127,144 +126,50 @@ void test('overrides: each whitelisted parameter changes the request, invalid va
     { 'mmr-lambda': 1.4 },
     { rerank: 'off' },
   ]) {
-    const r = await post(url + '/search', { ...base, ...extra });
+    const r = await post(url + '/r/NopKmsSearchApi__search', { ...base, ...extra });
     assert.equal(
       r.status,
       400,
       `override rejected: ${JSON.stringify(extra)} -> ${JSON.stringify(r.body)}`,
     );
   }
-  // GET query-string overrides work too
-  const g = await get(`${url}/search?q=sync&channels=text&rrf-k=45`);
+  // GET with flat q works on the canonical face (object-valued overrides ride POST)
+  const g = await get(`${url}/r/NopKmsSearchApi__search?q=sync&limit=2`);
   assert.equal(g.status, 200);
-  const bad = await get(`${url}/search?q=sync&channels=audio`);
-  assert.equal(bad.status, 400);
+  assert.equal(g.body.status, 0);
 });
 
-void test('default /search response keeps the WI-3 contract (byte-compatible field set)', async (t) => {
+void test('default /search response keeps the canonical default-selection contract', async (t) => {
   const { url } = await startService(t);
-  const r = await post(url + '/search', { q: 'sync window table', limit: 3 });
+  const DEFAULT_SELECTION = 'results{doc,chapterFile,kind,title,pages,score,textSnippet,source},total,returned,degraded';
+  const r = await post(url + '/r/NopKmsSearchApi__search', {
+    q: 'sync window table',
+    limit: 3,
+    '@selection': DEFAULT_SELECTION,
+  });
   assert.equal(r.status, 200);
-  const keys = Object.keys(r.body).sort();
-  // WI-DM3 amendment: a glossary HIT may add exactly one top-level field
-  // (`understanding`); a miss must keep the WI-3 field set byte-identical
-  const base = ['degraded', 'rerankMode', 'results', 'returned', 'timings', 'total', 'usage'];
-  assert.ok(
-    keys.every((k) => base.includes(k) || k === 'understanding') &&
-      base.every((k) => keys.includes(k)),
-    `contract + usage + returned (+ understanding on hit only), got ${keys.join(',')}`,
-  );
-  if (keys.includes('understanding')) {
-    assert.deepEqual(Object.keys(r.body.understanding).sort(), ['expansions', 'terms']);
+  assert.equal(r.body.status, 0);
+  for (const key of ['results', 'total', 'returned', 'degraded'])
+    assert.ok(key in r.body.data, `default top-level ${key}`);
+  const DEFAULT_HIT = ['chapterFile', 'doc', 'kind', 'pages', 'score', 'source', 'textSnippet', 'title'];
+  for (const hit of r.body.data.results) {
+    assert.deepEqual(Object.keys(hit).sort(), DEFAULT_HIT, 'agent-safe default selection');
+    assert.equal('debug' in hit, false, 'no debug by default');
+    assert.ok(hit.source, 'source provenance group requested');
   }
-  assert.equal(
-    r.body.total,
-    r.body.returned || r.body.results.length,
-    'with embedding off, fused pool == returned',
-  );
-  for (const hit of r.body.results) {
-    assert.equal('debug' in hit, false, 'no debug payload without debug=true');
-    assert.deepEqual(Object.keys(hit).sort(), [
-      'breadcrumb',
-      'chapter_file',
-      'class',
-      'doc',
-      'kind',
-      'pages',
-      'score',
-      'source',
-      'summary_snippet',
-      'text_snippet',
-      'title',
-    ]);
-  }
-});
-
-void test('debug=true carries the full per-hit and top-level debug schema', async (t) => {
-  const { url } = await startService(t);
-  const r = await post(url + '/search', { q: 'sync window table', limit: 3, debug: true });
-  for (const key of ['degraded', 'rerankMode', 'timings'])
-    assert.ok(key in r.body, `top-level ${key}`);
-  for (const key of ['textMs', 'vectorMs', 'fusionMs', 'rerankMs', 'postMs', 'totalMs']) {
-    assert.ok(key in r.body.timings, `timings.${key}`);
-  }
-  for (const hit of r.body.results) {
-    const d = hit.debug;
-    assert.ok(d, 'hit debug present');
-    assert.ok(Number.isInteger(d.id));
-    assert.ok(d.channels && Object.keys(d.channels).length >= 1);
-    for (const ch of Object.values<any>(d.channels)) {
-      assert.ok(ch.rank >= 1 && typeof ch.raw === 'number');
-    }
-    assert.ok(d.fusion >= 0 && d.fusion <= 1);
-    assert.ok(d.rerank_score >= 0 && d.rerank_score <= 1);
-    assert.equal(typeof d.mmr_kept, 'boolean');
-  }
-});
-
-void test('/stats v2 aggregates: chunk kinds, vectors, bytes, build meta', async (t) => {
-  const { url, state } = await startService(t);
-  const r = await get(`${url}/stats`);
-  assert.equal(r.status, 200);
-  assert.equal(r.body.chunks.total, r.body.chunks.text + r.body.chunks.image_text);
-  const countRow = state.store!.db.prepare('SELECT COUNT(*) n FROM chunks').get() as unknown as {
-    n: number;
-  };
-  assert.equal(r.body.chunks.total, countRow.n);
-  assert.deepEqual(r.body.vectors, { count: 0, dims: [] }, 'adapter none -> no vectors');
-  assert.ok(r.body.index_bytes > 0);
-  assert.ok(r.body.build.last_index_at);
-  assert.ok(r.body.build.fts_tokenizer, 'trigram');
-  // freshness contract (v1 fields) untouched
-  assert.ok('indexed' in r.body.freshness && 'stale' in r.body.freshness);
-  // walked is a COUNT, not the walk list — the console renders it as indexed/walked
-  assert.equal(typeof r.body.freshness.walked, 'number', 'freshness.walked is a number');
-
-  // coverage + distribution + service aggregates (console core statistics)
-  assert.equal(r.body.coverage.chunks, r.body.chunks.total);
-  assert.ok(r.body.coverage.pct >= 0 && r.body.coverage.pct <= 100, 'coverage pct in [0,100]');
-  assert.ok(Array.isArray(r.body.distribution.byOrg), 'per-org distribution');
-  for (const org of r.body.distribution.byOrg) {
-    assert.ok(typeof org.org === 'string' && org.chunks > 0 && org.docs > 0);
-  }
-  assert.ok(Array.isArray(r.body.distribution.byClass) && r.body.distribution.byClass.length > 0);
-  assert.ok(Array.isArray(r.body.distribution.byKind));
-  assert.ok(typeof r.body.service.requests_served === 'number', 'service counters exposed');
-  assert.ok(r.body.service.latency && 'p50' in r.body.service.latency);
-});
-
-void test('/chapter: happy path, S5 gate 404, traversal 403, sidecar meta included', async (t) => {
-  const { url } = await startService(t);
-  const ok = await get(`${url}/chapter?doc=org-b/fee-doc&file=001-fee.md`);
-  assert.equal(ok.status, 200);
-  assert.equal(ok.body.title, 'Sync Window Table');
-  assert.deepEqual(ok.body.pages, [4, 5]);
-  assert.ok(ok.body.text.includes('sync window table'));
-  const gated = await get(`${url}/chapter?doc=nonexistent/doc&file=001-x.md`);
-  assert.equal(gated.status, 404, 'S5-done gate');
-  const trav1 = await get(`${url}/chapter?doc=org-b/fee-doc&file=../state.yaml`);
-  assert.equal(trav1.status, 403, 'traversal blocked (non-md)');
-  const trav2 = await get(`${url}/chapter?doc=org-b/fee-doc&file=..%2F..%2Fsecrets.md`);
-  assert.ok([400, 403].includes(trav2.status), 'encoded traversal blocked');
-  // doc-level traversal (2026-10-19 audit P2-1): the file check alone did not stop
-  // doc=../.. — path.join normalizes it INTO an escape before the prefix check.
-  const trav3 = await get(`${url}/chapter?doc=../..&file=whatever.md`);
-  assert.equal(trav3.status, 400, 'doc traversal blocked');
-  const missing = await get(`${url}/chapter?doc=org-b/fee-doc&file=999-nope.md`);
-  assert.equal(missing.status, 404);
 });
 
 void test('/search kinds whitelist is the CHUNK_KINDS single source (audit P2-8)', async (t) => {
   const { url } = await startService(t);
   // question-view chunks are indexed + embedded (WI-EX9); before the single source they
   // were unreachable because the request whitelist was a hand-written 3-item list.
-  const qv = await get(`${url}/search?q=sync&kinds=question-view`);
+  const qv = await get(`${url}/r/NopKmsSearchApi__search?q=sync&kinds=question-view`);
   assert.equal(qv.status, 200, 'question-view is requestable');
-  const wiki = await get(`${url}/search?q=sync&kinds=wiki`);
+  const wiki = await get(`${url}/r/NopKmsSearchApi__search?q=sync&kinds=wiki`);
   assert.equal(wiki.status, 200, 'wiki is requestable through the same single source');
-  const bogus = await get(`${url}/search?q=x&kinds=bogus`);
+  const bogus = await get(`${url}/r/NopKmsSearchApi__search?q=x&kinds=bogus`);
   assert.equal(bogus.status, 400, 'unknown kind rejected');
-  assert.ok(String(bogus.body.error ?? '').includes('bogus'), 'error names the offender');
+  assert.ok(String(bogus.body.msg ?? bogus.body.errors?.field ?? '').includes('bogus'), 'error names the offender');
 });
 
 void test('registry feature keys are closed: features.wiki is typed, unknown keys rejected', (t) => {
@@ -395,7 +300,7 @@ void test('features.wiki plumbs through index: only published anchored pages are
     state.close();
   });
   const addr = server.address() as { port: number } | null;
-  const hit = await get(`http://127.0.0.1:${addr!.port}/search?q=synced&kinds=wiki`);
+  const hit = await get(`http://127.0.0.1:${addr!.port}/r/NopKmsSearchApi__search?q=synced&kinds=wiki`);
   assert.equal(hit.status, 200, 'wiki passes the /search kinds whitelist');
 
   const rows = state
@@ -479,22 +384,6 @@ void test('static hosting: the built bundle is served and nothing outside it is'
   }
 });
 
-void test('/baseline serves the parsed fixture; nested expectations survive', async (t) => {
-  const { url } = await startService(t);
-  const r = await get(url + '/baseline');
-  assert.equal(r.status, 200);
-  // parsed server-side: the nested expect blocks are the whole point, and a line-oriented
-  // client parser silently mis-read them
-  assert.ok(Array.isArray(r.body.queries), 'served as structured JSON');
-  const byId = new Map<number, any>(r.body.queries.map((q: any): [number, any] => [q.id, q]));
-  assert.equal(byId.get(1)!.q, 'sync window table');
-  const crossLingual = byId.get(9)!;
-  assert.equal(crossLingual.expect.top_doc, undefined, '#9 has no FTS-only expectation');
-  // WI-DM4 unfroze the zero-total contract: cross-lingual sentinels now carry min_total
-  assert.equal(crossLingual.expect.degraded.min_total, 1, 'degraded block parsed');
-  assert.ok(crossLingual.expect.live.top_doc, 'live block parsed');
-});
-
 void test('parseSearchRequest: override channels reach opts.channels', () => {
   const opts = parseSearchRequest({}, { q: 'x', channels: { text: true, vector: false } });
   assert.deepEqual(opts.channels, { text: true, vector: false });
@@ -506,165 +395,6 @@ void test('parseSearchRequest: override channels reach opts.channels', () => {
 // A real child-process run over a throwaway corpus: the endpoint's contract is that a
 // guarded async job starts, is single-flight, streams its log, and reloads the service's
 // store + in-process vectors on success.
-async function withReindex(t: any) {
-  const root = mkdtempSync(path.join(tmpdir(), 'kqs-reindex-'));
-  t.after(() => {
-    rmSync(root, { recursive: true, force: true });
-  });
-  const doc = path.join(root, 'org', 'fee-doc');
-  const ch = path.join(doc, 'split', 'chapters');
-  mkdirSync(ch, { recursive: true });
-  writeFileSync(
-    path.join(doc, 'state.yaml'),
-    'pipeline: analyzed-pipeline-v1\ntarget: org/fee-doc\nstages:\n  S5-fidelity-review:\n    status: done\n',
-  );
-  writeFileSync(
-    path.join(ch, '001-ch.md'),
-    'The sync window table lists rates per program tier and region. Detailed tier two follows here.',
-  );
-  writeFileSync(
-    path.join(ch, '001-ch.yaml'),
-    'seq: 1\nfile: 001-ch.md\ntitle: Sync Window Table\nsummary: fee rates per program\nkeywords: [sync, fee]\nsource: { pages: [4, 5] }\n',
-  );
-  const cfgPath = path.join(root, 'config.yaml');
-  writeFileSync(
-    cfgPath,
-    [
-      `corpus: ${root}`,
-      'index:',
-      `  root: ${path.join(root, 'index-data')}`,
-      'embedding:',
-      '  adapter: none',
-    ].join('\n'),
-  );
-  const config = await loadConfig({ userConfig: cfgPath });
-  const state = await ServiceState.open({
-    config,
-    root,
-    indexRoot: path.join(root, 'index-data'),
-    log: () => {},
-  });
-  const { createReindexJob } = await import('../src/http.ts');
-  const runner = createReindexJob(state, {
-    indexScript: path.join(PKG, 'index.ts'),
-    cwd: root,
-    log: () => {},
-    // pin the child at the throwaway corpus: without this the child inherits the package
-    // defaults and rebuilds the REAL index
-    args: ['--root', root, '--config', cfgPath],
-  });
-  const server = await startHttpServer(state, {
-    port: 0,
-    baselinePath: null,
-    reindexRunner: runner,
-  });
-  t.after(() => {
-    server.close();
-    state.close();
-  });
-  const addr = server.address() as { port: number } | null;
-  return { state, url: `http://127.0.0.1:${addr!.port}` };
-}
-
-async function waitJobDone(url: string, timeoutMs = 120000) {
-  const deadline = Date.now() + timeoutMs;
-  for (;;) {
-    const g = await get(`${url}/admin/reindex?tail=50`);
-    if (g.body.status !== 'running') return g.body;
-    if (Date.now() > deadline) throw new Error(`reindex still running after ${timeoutMs}ms`);
-    await new Promise((r) => setTimeout(r, 200));
-  }
-}
-
-void test('/admin/reindex: unconfirmed POST is refused before any work happens', async (t) => {
-  const { url } = await withReindex(t);
-  const r = await post(`${url}/admin/reindex`, {});
-  assert.equal(r.status, 400, 'no confirm -> 400');
-  assert.match(r.body.error, /confirm/i);
-  const r2 = await post(`${url}/admin/reindex`, { confirm: 'yes' });
-  assert.equal(r2.status, 400, 'only boolean true counts');
-});
-
-void test('/admin/reindex: a run starts, streams its log, and completes', async (t) => {
-  const { state, url } = await withReindex(t);
-  const r = await post(`${url}/admin/reindex`, { confirm: true });
-  assert.equal(r.status, 202, 'accepted');
-  assert.equal(r.body.status, 'running');
-  assert.equal(r.body.mode, 'incremental');
-
-  const idle = await post(`${url}/admin/reindex`, { confirm: true });
-  assert.equal(idle.status, 409, 'single flight while one is running');
-
-  const untilDone = await waitJobDone(url);
-  assert.equal(untilDone.status, 'done');
-  assert.equal(untilDone.exit_code, 0);
-  assert.ok(
-    untilDone.lines.some((l: any) => l.includes('index:')),
-    'child output captured',
-  );
-  assert.equal(state.reindex.status, 'done', 'service state updated');
-
-  const cancelled = await fetch(`${url}/admin/reindex`, { method: 'DELETE' }).then((x) => x.json());
-  assert.ok('error' in cancelled, 'DELETE with nothing running is a no-op error, not a crash');
-});
-
-void test('/admin/reindex: force mode requests a full rebuild', async (t) => {
-  const { url } = await withReindex(t);
-  const r = await post(`${url}/admin/reindex`, { confirm: true, force: true });
-  assert.equal(r.status, 202);
-  assert.equal(r.body.mode, 'force');
-  const bad = await post(`${url}/admin/reindex`, { confirm: true, force: 'yes' });
-  assert.equal(bad.status, 400, 'force must be boolean');
-  // drain the child, or its stdio pipes keep the test process alive
-  const done = await waitJobDone(url);
-  assert.equal(done.status, 'done', 'the force run completes on this corpus');
-});
-
-void test('/admin/reindex: cancel moves a running job out of running', async (t) => {
-  const { url } = await withReindex(t);
-  await post(`${url}/admin/reindex`, { confirm: true, force: true });
-  const del = await fetch(`${url}/admin/reindex`, { method: 'DELETE' }).then((x) => x.json());
-  assert.ok(!del.error, 'DELETE on a running job succeeds');
-  const after = await waitJobDone(url).catch(() => ({ status: 'unknown' }));
-  assert.notEqual(after.status, 'running', 'the job is not left running after cancel');
-  const idle = await fetch(`${url}/admin/reindex`, { method: 'DELETE' }).then((x) => x.json());
-  assert.ok(idle.error, 'a second DELETE with nothing running is a clean no-op');
-});
-
-void test('/admin/reindex: 501 when the server has no runner attached', async (t) => {
-  const root = mkdtempSync(path.join(tmpdir(), 'kqs-norunner-'));
-  t.after(() => {
-    rmSync(root, { recursive: true, force: true });
-  });
-  const cfgPath = path.join(root, 'config.yaml');
-  writeFileSync(
-    cfgPath,
-    [
-      `corpus: ${root}`,
-      'index:',
-      `  root: ${path.join(root, 'index-data')}`,
-      'embedding:',
-      '  adapter: none',
-    ].join('\n'),
-  );
-  const config = await loadConfig({ userConfig: cfgPath });
-  const state = await ServiceState.open({
-    config,
-    root,
-    indexRoot: path.join(root, 'index-data'),
-    log: () => {},
-  });
-  const server = await startHttpServer(state, { port: 0 });
-  t.after(() => {
-    server.close();
-    state.close();
-  });
-  const addr = server.address() as { port: number } | null;
-  const u = `http://127.0.0.1:${addr!.port}`;
-  assert.equal((await post(`${u}/admin/reindex`, { confirm: true })).status, 501);
-  assert.equal((await get(`${u}/admin/reindex`)).status, 501);
-});
-
 void test('reloadIndex: the in-process vector map is refreshed after an index update', async (t) => {
   const root = mkdtempSync(path.join(tmpdir(), 'kqs-reload-'));
   t.after(() => {
@@ -929,9 +659,9 @@ void test('WI10 console: api.js maps the traceability paths and workbenchUrl omi
   // (a) all three WI8 endpoints map to their canonical operations (RPC_MODE=canonical
   // keeps the views working with zero component changes)
   for (const [pattern, op] of [
-    ['/v1/traceability/requirement/', 'KnowledgeQueryApi__traceability'],
-    ['/v1/traceability/gaps', 'KnowledgeQueryApi__traceabilityGaps'],
-    ['/v1/traceability/symbol/', 'KnowledgeQueryApi__symbolTrace'],
+    ['/v1/traceability/requirement/', 'NopKmsSearchApi__traceability'],
+    ['/v1/traceability/gaps', 'NopKmsSearchApi__traceabilityGaps'],
+    ['/v1/traceability/symbol/', 'NopKmsSearchApi__symbolTrace'],
   ] as const) {
     assert.ok(
       apiRows.includes(pattern) && api.includes(`'${op}'`),
@@ -940,8 +670,8 @@ void test('WI10 console: api.js maps the traceability paths and workbenchUrl omi
   }
   // path segments become flat canonical parameters (the /r/ face takes flat args)
   assert.match(api, /\(\.\+\)\$/, 'trailing path segments are captured');
-  assert.match(api, /'KnowledgeQueryApi__traceability', 'requirementId'/, 'flat param name');
-  assert.match(api, /'KnowledgeQueryApi__symbolTrace', 'ref'/, 'flat param name');
+  assert.match(api, /'NopKmsSearchApi__traceability', 'requirementId'/, 'flat param name');
+  assert.match(api, /'NopKmsSearchApi__symbolTrace', 'ref'/, 'flat param name');
   // the query string (e.g. ?kind=) travels to the canonical face too
   assert.match(api, /URLSearchParams\(query\)/, 'canonical mapping preserves the query string');
 
@@ -1006,21 +736,21 @@ void test('WI10 console source contract: four WI7 board columns, yes/no cells, w
 
 void test('WI10 console HTTP: traceability envelopes the views consume (absent store answers honest empty)', async (t) => {
   const { url } = await startService(t);
-  const gaps = await get(`${url}/v1/traceability/gaps`);
+  const gaps = await post(`${url}/r/NopKmsSearchApi__traceabilityGaps`, {});
   assert.equal(gaps.status, 200);
-  assert.deepEqual(gaps.body.requirements, [], 'absent store: empty list is the answer');
-  assert.equal(gaps.body.total, 0);
-  assert.deepEqual(gaps.body.kinds, [
+  assert.deepEqual(gaps.body.data.requirements, [], 'absent store: empty list is the answer');
+  assert.equal(gaps.body.data.total, 0);
+  assert.deepEqual(gaps.body.data.kinds, [
     'unimplemented',
     'untested',
     'unresolved-link',
     'degraded-anchor',
   ]);
-  const unknown = await get(`${url}/v1/traceability/requirement/nope-404`);
+  const unknown = await post(`${url}/r/NopKmsSearchApi__traceability`, { requirementId: 'nope-404' });
   assert.equal(unknown.status, 404, 'unknown requirement id is the single 404');
   assert.match(
-    String(unknown.body.error?.message ?? ''),
-    /requirement not found: nope-404/,
+    String(unknown.body.msg ?? ''),
+    /nope-404/,
     'the 404 carries the msg the map view renders verbatim',
   );
 });
@@ -1121,17 +851,17 @@ void test('WI10 console HTTP: seeded store answers the report and chain shapes t
   const addr = server.address() as { port: number } | null;
   const base = `http://127.0.0.1:${addr!.port}`;
 
-  const gaps = await get(`${base}/v1/traceability/gaps`);
+  const gaps = await post(`${base}/r/NopKmsSearchApi__traceabilityGaps`, {});
   assert.equal(gaps.status, 200);
-  assert.equal(gaps.body.total, 2, 'both requirements reported');
-  assert.deepEqual(gaps.body.kinds, [
+  assert.equal(gaps.body.data.total, 2, 'both requirements reported');
+  assert.deepEqual(gaps.body.data.kinds, [
     'unimplemented',
     'untested',
     'unresolved-link',
     'degraded-anchor',
   ]);
   const byId = new Map<string, any>(
-    gaps.body.requirements.map((r: any): [string, any] => [r.requirementId, r]),
+    gaps.body.data.requirements.map((r: any): [string, any] => [r.requirementId, r]),
   );
   const r1Row = byId.get(r1.id);
   assert.ok(r1Row, 'R1 reported');
@@ -1139,7 +869,7 @@ void test('WI10 console HTTP: seeded store answers the report and chain shapes t
   assert.equal(r1Row.coverage.verified, true, 'R1 verified by the test-result leg');
   assert.equal(r1Row.fingerprintState, 'absent', 'shipped mode is absent');
   const kindsSeen = new Set(
-    gaps.body.requirements.flatMap((r: any) => r.gaps.map((g: any) => g.kind)),
+    gaps.body.data.requirements.flatMap((r: any) => r.gaps.map((g: any) => g.kind)),
   );
   assert.ok(
     kindsSeen.size >= 2,
@@ -1147,12 +877,14 @@ void test('WI10 console HTTP: seeded store answers the report and chain shapes t
   );
   assert.ok(kindsSeen.has('untested'), 'R2 is untested');
 
-  const chain = await get(`${base}/v1/traceability/requirement/${encodeURIComponent(r1.id)}`);
+  const chain = await post(`${base}/r/NopKmsSearchApi__traceability`, {
+    requirementId: r1.id,
+  });
   assert.equal(chain.status, 200);
-  assert.equal(chain.body.requirementId, r1.id);
-  assert.deepEqual(chain.body.coverage, { implemented: true, verified: true });
-  assert.equal(chain.body.fingerprintState, 'absent');
-  const legs = chain.body.chain;
+  assert.equal(chain.body.data.requirementId, r1.id);
+  assert.deepEqual(chain.body.data.coverage, { implemented: true, verified: true });
+  assert.equal(chain.body.data.fingerprintState, 'absent');
+  const legs = chain.body.data.chain;
   assert.ok(
     legs.some((l: any) => l.leg === 'verifies' && l.resolved),
     'verifying test-result leg resolved',
@@ -1166,10 +898,10 @@ void test('WI10 console HTTP: seeded store answers the report and chain shapes t
   );
   assert.equal(anchorLeg.anchor.fingerprintState, 'absent', 'anchor fingerprint is absent');
 
-  const filtered = await get(`${base}/v1/traceability/gaps?kind=untested`);
+  const filtered = await post(`${base}/r/NopKmsSearchApi__traceabilityGaps`, { kind: 'untested' });
   assert.equal(filtered.status, 200);
-  assert.ok(filtered.body.total >= 1 && filtered.body.total <= 2, 'kind filter narrows the report');
-  for (const row of filtered.body.requirements)
+  assert.ok(filtered.body.data.total >= 1 && filtered.body.data.total <= 2, 'kind filter narrows the report');
+  for (const row of filtered.body.data.requirements)
     assert.ok(
       row.gaps.some((g: any) => g.kind === 'untested'),
       'only matching rows reported',

@@ -212,20 +212,19 @@ const getJson = async (url: string) => {
 // derived from hop1's top hit, then open again.
 async function agent3Hop(base: string, task: Task): Promise<{ hops: number; cited: any }> {
   const candidatesOf = (body: any) => [
-    ...(body.guidance?.dig_deeper ?? []).map((d: any) => ({
-      doc: d.doc,
-      chapter: d.chapter,
-      pages: d.pages,
+    ...(body.data?.results ?? body.results ?? []).map((r: any) => ({
+      doc: r.doc,
+      chapter: r.chapterFile ?? r.chapter_file,
+      pages: r.pages,
     })),
-    ...body.results.map((r: any) => ({ doc: r.doc, chapter: r.chapter_file, pages: r.pages })),
   ];
   const openChapter = async (c: any) => {
     const res = await getJson(
-      `${base}/v1/chapter?doc=${encodeURIComponent(c.doc)}&file=${encodeURIComponent(c.chapter)}`,
+      `${base}/r/NopKmsSearchApi__readChapter?doc=${encodeURIComponent(c.doc)}&file=${encodeURIComponent(c.chapter)}`,
     );
     return res.status === 200 ? res.body : null;
   };
-  const r1 = await getJson(`${base}/v1/search?q=${encodeURIComponent(task.q)}&limit=8`);
+  const r1 = await getJson(`${base}/r/NopKmsSearchApi__search?q=${encodeURIComponent(task.q)}&limit=8`);
   assert.equal(r1.status, 200);
   const candidates = candidatesOf(r1.body);
   let hit = candidates.find((c) => c.doc === task.expectDoc && c.chapter === task.expectChapter);
@@ -237,7 +236,7 @@ async function agent3Hop(base: string, task: Task): Promise<{ hops: number; cite
   // hop3: narrow by the org of the top hit (filters_seen echo rule) and retry once
   const org = (r1.body.results[0]?.doc ?? '').split('/')[0];
   const r2 = await getJson(
-    `${base}/v1/search?q=${encodeURIComponent(task.q)}&limit=8&org=${encodeURIComponent(org)}`,
+    `${base}/r/NopKmsSearchApi__search?q=${encodeURIComponent(task.q)}&limit=8&org=${encodeURIComponent(org)}`,
   );
   hit = candidatesOf(r2.body).find(
     (c) => c.doc === task.expectDoc && c.chapter === task.expectChapter,
@@ -270,12 +269,11 @@ void test('3-hop deterministic agent loop lands every task with citation provena
 void test('the loop honestly reports a corpus-external probe instead of landing a chapter', async (t) => {
   const base = await buildCorpus(t);
   const { body } = await getJson(
-    `${base}/v1/search?q=${encodeURIComponent('NovaPay 2030 product roadmap launch plan')}&limit=5`,
+    `${base}/r/NopKmsSearchApi__search?q=${encodeURIComponent('NovaPay 2030 product roadmap launch plan')}&limit=5`,
   );
+  const results = body.data?.results ?? body.results ?? [];
   assert.equal(
-    body.guidance.corpus_external === true ||
-      body.guidance.coverage === 'sparse' ||
-      body.results.length === 0,
+    results.length === 0 || (body.data?.degraded === true && results.length === 0),
     true,
     'honest signal required before the agent gives up',
   );

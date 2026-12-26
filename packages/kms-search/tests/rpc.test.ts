@@ -68,7 +68,7 @@ async function rpc(base: string, op: string, payload: any) {
 
 void test('canonical search returns ApiResponse with selected structural attributes', async (t) => {
   const { base } = await fixture(t);
-  const res = await rpc(base, 'KnowledgeQueryApi__search', {
+  const res = await rpc(base, 'NopKmsSearchApi__search', {
     q: 'JSON-CODE',
     limit: 2,
     '@selection':
@@ -103,7 +103,7 @@ void test('canonical search returns ApiResponse with selected structural attribu
 
 void test('unknown @selection field is a nop-style hard failure', async (t) => {
   const { base } = await fixture(t);
-  const res = await rpc(base, 'KnowledgeQueryApi__search', {
+  const res = await rpc(base, 'NopKmsSearchApi__search', {
     q: 'JSON-CODE',
     '@selection': 'results{bogus}',
   });
@@ -116,7 +116,7 @@ void test('unknown @selection field is a nop-style hard failure', async (t) => {
 void test('readChapter returns full chapter Markdown through the canonical operation', async (t) => {
   const { base } = await fixture(t);
   const r = await fetch(
-    `${base}/r/KnowledgeQueryApi__readChapter?doc=org-b/fee-doc&file=001-fee.md&@selection=doc,chapterFile,text`,
+    `${base}/r/NopKmsSearchApi__readChapter?doc=org-b/fee-doc&file=001-fee.md&@selection=doc,chapterFile,text`,
   );
   const body = await r.json();
   assert.equal(body.status, 0);
@@ -124,22 +124,13 @@ void test('readChapter returns full chapter Markdown through the canonical opera
   assert.match(body.data.text, /01 JSON-CODE PICTURE S9\(9\)/);
 });
 
-void test('legacy /search stays byte-compatible (no ApiResponse envelope)', async (t) => {
-  const { base } = await fixture(t);
-  const body = await (await fetch(`${base}/search?q=JSON-CODE&limit=2`)).json();
-  assert.equal(body.status, undefined);
-  assert.ok(Array.isArray(body.results));
-  assert.equal(typeof body.results[0].text_snippet, 'string');
-  assert.equal(body.results[0].text, undefined);
-});
-
 void test('synthesize validates mode and reports an unavailable LLM with nop error codes', async (t) => {
   const { base } = await fixture(t);
-  const bad = await rpc(base, 'KnowledgeQueryApi__synthesize', { q: 'JSON-CODE', mode: 'bogus' });
+  const bad = await rpc(base, 'NopKmsSearchApi__synthesize', { q: 'JSON-CODE', mode: 'bogus' });
   assert.equal(bad.status, 400);
   assert.equal(bad.body.status, -1);
   assert.equal(bad.body.code, 'nop.err.kq.search.invalid-parameter');
-  const noLlm = await rpc(base, 'KnowledgeQueryApi__synthesize', {
+  const noLlm = await rpc(base, 'NopKmsSearchApi__synthesize', {
     q: 'JSON-CODE',
     mode: 'compact',
   });
@@ -149,7 +140,7 @@ void test('synthesize validates mode and reports an unavailable LLM with nop err
 
 void test('evaluate returns nop-style metrics for gold pages and answer anchors', async (t) => {
   const { base } = await fixture(t);
-  const res = await rpc(base, 'KnowledgeQueryApi__evaluate', {
+  const res = await rpc(base, 'NopKmsSearchApi__evaluate', {
     cases: [
       { q: 'JSON-CODE', gold: [47], anchors: ['01 JSON-CODE PICTURE S9(9) USAGE BINARY VALUE 0'] },
     ],
@@ -180,14 +171,14 @@ void test('evaluate returns nop-style metrics for gold pages and answer anchors'
 
 void test('canonical traceability reports an unknown requirement id as ApiResponse not-found', async (t) => {
   const { base } = await fixture(t);
-  const res = await rpc(base, 'KnowledgeQueryApi__traceability', {
+  const res = await rpc(base, 'NopKmsSearchApi__traceability', {
     requirementId: 'ko_' + '0'.repeat(32),
   });
   assert.equal(res.status, 404);
   assert.equal(res.body.status, -1);
   assert.equal(res.body.code, 'nop.err.kq.doc.not-found');
   assert.equal(res.body.data, undefined);
-  const missing = await rpc(base, 'KnowledgeQueryApi__traceability', {});
+  const missing = await rpc(base, 'NopKmsSearchApi__traceability', {});
   assert.equal(missing.status, 400);
   assert.equal(missing.body.code, 'nop.err.kq.search.invalid-parameter');
   assert.match(missing.body.msg, /requirementId or requirementKey is required/);
@@ -195,7 +186,7 @@ void test('canonical traceability reports an unknown requirement id as ApiRespon
 
 void test('canonical traceabilityGaps rejects an unknown kind with the allowed closed union', async (t) => {
   const { base } = await fixture(t);
-  const res = await rpc(base, 'KnowledgeQueryApi__traceabilityGaps', { kind: 'stale-anchor' });
+  const res = await rpc(base, 'NopKmsSearchApi__traceabilityGaps', { kind: 'stale-anchor' });
   assert.equal(res.status, 400);
   assert.equal(res.body.status, -1);
   assert.equal(res.body.code, 'nop.err.kq.search.invalid-parameter');

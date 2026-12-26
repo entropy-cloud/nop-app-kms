@@ -49,3 +49,11 @@ export function errorFor(code, message, details, headers) {
 export function isKnownCode(code) {
   return Object.hasOwn(ERROR_STATUS, String(code));
 }
+
+// Canonical error-code namespace: every registry code projects as
+// `nop.err.kms.ingest.<code>` on the wire (docs/analysis/2026-12-26-unified-canonical-map.md §2).
+export function apiCodeFor(code) {
+  const raw = String(code ?? 'internal-error');
+  if (raw.startsWith('nop.err.')) return raw;
+  return `nop.err.kms.ingest.${raw}`;
+}

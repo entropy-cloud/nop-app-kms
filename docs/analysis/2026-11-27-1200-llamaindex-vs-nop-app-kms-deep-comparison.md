@@ -538,7 +538,7 @@ S4  11 image reference(s) → oMLX vision 分类（img-001: diagram, conf 0.90 �
 
 ---
 
-### 10.2 `KnowledgeQueryApi__synthesize` 实现
+### 10.2 `NopKmsSearchApi__synthesize` 实现
 
 按“只需 3 种实用模式”的结论，已在 `src/http.ts` 增加 canonical synthesize 操作（通过 `@selection` 投影）：
 
@@ -566,7 +566,7 @@ S4  11 image reference(s) → oMLX vision 分类（img-001: diagram, conf 0.90 �
 | 召回 | VectorIndexRetriever、`BM25Retriever`(bm25s)、KeywordTable、Tree、AutoMerging、Recursive、Router、QueryFusion(RRF)、HyDE、AutoRetriever | FTS5 + 向量双通道 RRF(60) + 邻居修复 + deterministic deep（伪相关反馈）+ LLM deepsearch（预算/引用校验） | llamaIndex 可组合性高；kms 的开箱检索链更完整、且有治理化深检索 |
 | 重排 | 26 个 postprocessor 集成（其中 **22** 个命名 rerank：Cohere/flashrank/bge/Jina/Voyage/TEI/LLM 等）+ `SimilarityPostprocessor`/`MetadataReplacement`/`PrevNext` | cross-encoder / LLM listwise / 确定性复合分 + MMR(λ=0.7) | 数量上 llamaIndex 胜；kms 自带复合回退与降级诚实标记 |
 | 查询引擎 | Retriever/Router/SubQuestion/MultiStep/Citation/Chat/Pandas/SQL/Graph/FLARE/Retry 等 | canonical `/r/` 8 个操作 + `/search`、`/v1/*`、MCP 5 工具 + console；deepsearch 含流式/作业 | llamaIndex 引擎种类多；kms 对外接口统一、面向 Java 迁移 |
-| 响应合成 | Refine / Compact / TreeSummarize / Accumulate / NO_TEXT / CONTEXT_ONLY，流式 | `KnowledgeQueryApi__synthesize` 已实现 compact / refine / tree（§10.2）+ deepsearch 的 LLM 合成与引用验证（`unsupported[]`） | kms 已补 3 种实用模式；未实现流式拼装与 9 种全模式（deepsearch 有 SSE） |
+| 响应合成 | Refine / Compact / TreeSummarize / Accumulate / NO_TEXT / CONTEXT_ONLY，流式 | `NopKmsSearchApi__synthesize` 已实现 compact / refine / tree（§10.2）+ deepsearch 的 LLM 合成与引用验证（`unsupported[]`） | kms 已补 3 种实用模式；未实现流式拼装与 9 种全模式（deepsearch 有 SSE） |
 | 评估 | `core/evaluation/`：LLM judge 有 AnswerRelevancy/ContextRelevancy/Correctness/Faithfulness/Guideline/Pairwise/Relevancy/MultiModal 两 judge；**无 `GeneratorEvaluator` 类**（走 `BaseEvaluator.evaluate_response`）；检索指标 **7** 个（hit_rate/mrr/precision/recall/ap/ndcg/cohere_rerank_relevancy，`evaluation/retrieval/metrics.py`）；`BatchEvalRunner`、BEIR/HotpotQA；`DatasetGenerator` 已废弃且替代 `RagDatasetGenerator` 不在仓库 | golden/legacy 基线、ablation/capacity 脚本、retrieval gate、quality-gate 测试；hit/mrr 等价 `RetrieverEvaluator`+HitRate/MRR | **kms 缺**：可插拔指标注册与 10 个 judge；只有固定基线回归。最值得移植的是纯函数检索指标注册 + 我们的 answer-anchor coverage 自定义指标 |
 | 可观测性 | `llama-index-instrumentation`、callbacks/dispatcher、tracing 集成 | 结构化日志、`timings`、`degraded`、`rerankMode`、debug 字段、scenario 标注 | 各有：llamaIndex 偏框架级埋点，kms 偏请求级诚实状态 |
 | Agent / Workflow | `core/workflow/**` 只是**外部包 `llama-index-workflows` 2.23.3 的 shim**（真实引擎不在本仓库）；agent 实现 `FunctionAgent`/`CodeActAgent`/`ReActAgent`/`AgentWorkflow`，67 个 tools 集成，HITL 用 `InputRequiredEvent`/`HumanResponseEvent` | 无内置 agent 框架；agent 通过 MCP/REST 作为外部消费者；kms 的 exit 2 + workitems + acceptance.yaml 是设计等价的人机门（但非事件驱动状态机） | **kms 缺**：进程内 agent/workflow（但 MCP 已覆盖主要外部消费用例） |
@@ -577,7 +577,7 @@ S4  11 image reference(s) → oMLX vision 分类（img-001: diagram, conf 0.90 �
 
 ### 11.2 kms 应补的功能（按性价比）
 
-1. **响应合成模式**（已落地，见 §10.2）：canonical `KnowledgeQueryApi__synthesize` 提供 `compact/refine/tree`，复用 deepsearch 的引用校验；流式输出仍由 `/v1/deepsearch/stream` 承担，synthesize 目前一次性返回。
+1. **响应合成模式**（已落地，见 §10.2）：canonical `NopKmsSearchApi__synthesize` 提供 `compact/refine/tree`，复用 deepsearch 的引用校验；流式输出仍由 `/v1/deepsearch/stream` 承担，synthesize 目前一次性返回。
 2. **评估框架**：把本报告的 18 问 + 答案锚点固化为 `tests/fixtures/queries.yaml` 风格的 golden QA，并提供 hit@k / answer-anchor coverage / citation-accuracy 指标，而不是只看 MRR。
 3. **小节标题/heading path**：本次已把 heading 写入 breadcrumb 并重排使用；还应在摄取阶段保存完整 heading path（章→节→小节），供过滤与 MMR 使用。
 4. **有限的 Agent/Workflow 适配**：MCP 工具已足够外部 agent 使用；若需进程内编排，可复用 langgraph（摄取端已引入依赖）。
@@ -620,8 +620,8 @@ Java 版必须实现的功能集合 = canonical 8 操作 + DTO 可选结构属�
 
 1. **句子边界切分**：`src/chunk.ts` 的 `SEPARATORS` 扩展为零宽正则句边界（英文 `.!?` 后接空白、CJK `。！？；;` 后直接接非空白），在章/段/行之后、词/字符硬切之前优先使用。零宽保证 `pieces.join('')` 与原文逐字节一致；`tests/chunk.test.ts` 新用例验证每个切块以句末标点结束且无字符丢失。
 2. **Markdown 感知**：新增 `markdownSections()`，按 `#{1,6}` 标题栈切节并保存完整 heading path 到 `breadcrumb`（章根标题去重）；节内再用句子优先切分，跨节 `ord` 连续，邻居修复仍有效。无标题的章退化为原来的单节行为。测试验证 `['Chapter 6. Reference format','Level indicators or level-numbers (01 and 77)']`。
-3. **指标框架**：新增 `src/metrics.ts`（纯函数、零依赖），实现 `hit_rate/mrr/precision/recall/ap/ndcg` 与 kms 独有的 `answer_anchor_coverage`；canonical `KnowledgeQueryApi__evaluate` 接受 `cases[{q,gold,anchors}]` 并返回逐例与聚合指标，通过 `@selection` 投影。`tests/metrics.test.ts` 6 项断言通过；本机实测两问聚合 `answer_anchor_coverage=1`。
-4. **可观测性**：canonical RPC 生成 W3C 兼容 `traceId`/`spanId`/`traceparent`，在可选 `debug` DTO 与结构化日志中输出（start/done/500 三类日志带同一 trace id）；实测 `debug={traceId:...,spanId:...,traceparent:'00-...-01',operation:'KnowledgeQueryApi__search',durationMs:23}`。Java 重实现可用同一格式对齐 trace。
+3. **指标框架**：新增 `src/metrics.ts`（纯函数、零依赖），实现 `hit_rate/mrr/precision/recall/ap/ndcg` 与 kms 独有的 `answer_anchor_coverage`；canonical `NopKmsSearchApi__evaluate` 接受 `cases[{q,gold,anchors}]` 并返回逐例与聚合指标，通过 `@selection` 投影。`tests/metrics.test.ts` 6 项断言通过；本机实测两问聚合 `answer_anchor_coverage=1`。
+4. **可观测性**：canonical RPC 生成 W3C 兼容 `traceId`/`spanId`/`traceparent`，在可选 `debug` DTO 与结构化日志中输出（start/done/500 三类日志带同一 trace id）；实测 `debug={traceId:...,spanId:...,traceparent:'00-...-01',operation:'NopKmsSearchApi__search',durationMs:23}`。Java 重实现可用同一格式对齐 trace。
 
 设计文档同步：`api-response-conventions.md`（evaluate 操作、debug 字段、指标注册）、`knowledge-query.md`（切分策略与可观测性）、`requirements/knowledge-query-platform.md`、`docs/analysis` 报告。验证：`tsc --noEmit` 通过，新增/相关测试全通过。
 

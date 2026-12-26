@@ -5,20 +5,20 @@
 
 ## Overview
 
-One LAN host runs the pipeline service; clients upload PDFs and download finished workdirs, so no client needs MinerU or a model endpoint. The query service is a separate process over the same corpus.
+One LAN host runs the unified KMS app; clients upload PDFs and download finished workdirs and run retrieval against the same corpus, so no client needs MinerU or a model endpoint.
 
 ```text
-agent / CLI / curl ──HTTP──► pdf-pipeline service (:8130)
+agent / CLI / curl ──HTTP──► kms-app unified service (:8130)
                                │ spawns
                                ▼
-                        tools/ingest-pipeline/cli.mjs ──► workdir + ZIP
+                        tools/ingest-pipeline/cli.mjs ──► workdir + ZIP      (ingest face)
                                │
                                ▼
-                        analyzed/ corpus ──► knowledge-query service (separate)
+                        analyzed/ corpus ──► SQLite FTS5 + vector retrieval  (search face, same process)
 ```
 
-- The pipeline service owns intake, the durable job queue, workers, packaging and delivery. Its data root is `pipeline-data/` (gitignored) and is separate from the knowledge corpus.
-- The query service indexes `analyzed/` for retrieval; it is deployed and operated on its own (`packages/kms-search`).
+- The ingest face owns intake, the durable job queue, workers, packaging and delivery. Its data root is `doc-data/` (gitignored; renamed from `pipeline-data/`, M2-WI3 方案 B) and is separate from the knowledge corpus.
+- The search face indexes `analyzed/` for retrieval and runs in the SAME process/port (`packages/kms-search`), so ingest and search share one token and one control face.
 - MinerU, the decision model and the generation models are machine-level services; the pipeline only needs their configuration and the ingest CLI.
 
 ## Prerequisites
@@ -31,7 +31,7 @@ agent / CLI / curl ──HTTP──► pdf-pipeline service (:8130)
 | The ingest CLI | `tools/ingest-pipeline/cli.mjs` exists |
 | MinerU venv | `tools/ingest-pipeline/vendor/mineru-venv/bin/mineru` exists (and `MINERU_HOME` is set, see `docs/context/public-tool-locations.md`) |
 | Model endpoints | the local model services are running (`docs/handbook/local-model-deployment.md`) |
-| A writable data root | `mkdir -p pipeline-data` (or an absolute path in the env file) |
+| A writable data root | `mkdir -p doc-data` (or an absolute path in the env file) |
 | A writable corpus root | `analyzed/` (only needed when publication is enabled) |
 | A service manager | launchd on macOS, systemd on Linux |
 | Zero npm dependencies | nothing to install for `packages/kms-ingest` |
@@ -83,7 +83,7 @@ Paste the result into `PDF_PIPELINE_TOKEN` in the env file. A token is required 
 ### 4. Create the data root
 
 ```bash
-mkdir -p pipeline-data
+mkdir -p doc-data
 ```
 
 A relative data root resolves against the repository root, which the wrapper and the service use as their working directory.
@@ -182,6 +182,104 @@ packages/kms-ingest/deploy/offline-install.sh --jar /media/usb/nop-cli.jar --sto
 
 The script fails fast when the store is missing or empty, runs `pnpm -C tools/ingest-pipeline install --offline --frozen-lockfile --store-dir <store>` (the only `pnpm-lock.yaml` is there), installs the pinned jar with `install-nop-cli.mjs`, verifies it and runs the dependency probe. `--dry-run` prints the exact commands. MinerU is provisioned per machine by its own guide (`docs/handbook/local-model-deployment.md`, paths in `docs/context/public-tool-locations.md`).
 
+## Unified control face (M2-WI2)
+
+The deployment is served by the unified app (`packages/kms-app`): one process, one
+port (`KMS_PORT`, default 8130), one token (`KMS_TOKEN`). `/health`, `/metrics` and
+`/openapi.json` are public; every canonical operation — ingest `/r/NopKmsIngestApi__*`,
+search `/r/NopKmsSearchApi__*`, wiki `/r/NopKmsWikiApi__*`, the preserved
+LoginApi/NopAuth*/NopKmsLibrary*/NopKmsApiToken families, and the `/f/upload` +
+`/f/download/{fileId}` binary pair — requires `Authorization: Bearer $KMS_TOKEN`.
+The legacy `/v1/*` REST surface is removed with no aliases.
+
+The control face is the workspace launcher:
+
+```bash
+bin/kms serve start --confirm    # detached; ready = /health ok
+bin/kms serve status --confirm   # exit 0 ready | 1 not ready | 3 not running
+bin/kms serve stop --confirm     # SIGTERM, graceful drain, exit; then it PROVES the
+                                 # stop: pid exited, port freed, data-root lock released
+```
+
+In the DEPLOYED product the launcher resolves the deployed layout itself and loads
+`<deploy-root>/env.kms` (mode 600) into unset vars — token rotation there means: edit
+`KMS_TOKEN` in `env.kms`, `bin/kms serve stop --confirm` && `bin/kms serve start
+--confirm`, and verify old-401/new-200 (the `PDF_PIPELINE_TOKEN` rotation recipe below
+applies to the standalone package serve mode, whose env semantics are unchanged).
+
+`stop` closes ISS-0001: the launcher waits for the process itself to exit and then
+re-acquires the data-root lock through a fresh `JobStore.open` as direct evidence the
+single-writer lock is released. The same launcher hosts the local CLI (`kms ingest`,
+`kms search`, `kms index`) — the same core functions the canonical HTTP operations
+serve, with no server start (requirement AC8).
+
+## Deployed product: workspace pack:dist + the nop-dist swap (M2-WI3)
+
+The production deployment at `~/nop-dist/nop-app-kms/` is the SINGLE-APP pack product
+(the old two-service form — symlink-deployed pdf-pipeline on 8130 + packed knowledge-query
+on 8120 — is retired; 8120 is never restarted, and the `bin/pdf-pipeline` /
+`bin/knowledge-query` wrappers are gone):
+
+```text
+~/nop-dist/nop-app-kms/
+  bin/            kms (only control face), kq, client.mjs, ingest-pipeline, nop-cli
+  env.kms         credentials, mode 600: KMS_TOKEN, KMS_HOST=0.0.0.0, KMS_PORT, MINERU_CLI
+  MANIFEST.md     provenance + rollback pointer
+  kms-app/        app tree in workspace-relative shape:
+    packages/kms-app/            unified entry (server.mjs) + local CLI (cli.mjs)
+    packages/kms-ingest/         ingest service + client + deploy chain
+    packages/kms-search/         search service; index-data/ = migrated built index
+    tools/ingest-pipeline/       ingest pipeline (prompts/, config.batch.yaml, prod deps)
+    doc-data/                    ingest data root (migrated; renamed from pipeline-data/)
+    analyzed/                    corpus clone (product runs with the repo tree absent)
+```
+
+Build and install (from the source repo):
+
+```bash
+pnpm pack:dist --out /tmp/nop-app-kms          # self-contained artifact; MANIFEST records
+                                               # per-package lockfile sha256 provenance
+node --test packages/kms-app/scripts/pack-dist-drill.test.mjs   # structure assertions
+node --test packages/kms-app/tests/deploy.drill.test.mjs        # full install→serve→ops→stop drill
+```
+
+Deploy / upgrade with data preservation (lesson 11 corollary: inventory + backup FIRST):
+
+```bash
+# 1. inventory the running data roots (old deploy index-data, ingest doc-data/pipeline-data):
+#    du -sh + file counts + job counts; the legacy 8130 service's REAL root was the repo's
+#    pipeline-data/ (symlink deploy resolved REPO_ROOT to the repo).
+# 2. backup (clonefile) BEFORE any replacement:
+cp -Rc ~/nop-dist/nop-app-kms ~/nop-dist/.backup-<date>/nop-app-kms-prev
+cp -Rc <ingest-data-root>     ~/nop-dist/.backup-<date>/pipeline-data-repo
+# 3. stop old services (bin/knowledge-query stop --confirm, or SIGTERM the pid), then swap:
+rm -rf ~/nop-dist/nop-app-kms && cp -R /tmp/nop-app-kms/ ~/nop-dist/nop-app-kms/
+# 4. migrate data into the product defaults:
+#      old index-data            → kms-app/packages/kms-search/index-data/
+#      old ingest data root      → kms-app/doc-data/        (delete server.lock — runtime artifact)
+#      analyzed corpus (clone)   → kms-app/analyzed/
+# 5. credentials: write KMS_TOKEN (+ KMS_HOST=0.0.0.0) into ~/nop-dist/nop-app-kms/env.kms
+#    (mode 600, outside the repo; bin/kms loads it in the deployed layout only)
+# 6. start + verify:
+cd ~/nop-dist/nop-app-kms && bin/kms serve start --confirm
+curl -fsS http://127.0.0.1:8130/health   # then the LAN boundary checks (401 without token)
+```
+
+### Rollback (to the pre-swap two-service form)
+
+```bash
+cd ~/nop-dist/nop-app-kms && bin/kms serve stop --confirm
+rm -rf ~/nop-dist/nop-app-kms
+cp -R ~/nop-dist/.backup-<date>/nop-app-kms-prev/ ~/nop-dist/nop-app-kms/
+# restart the old pair per the backup's MANIFEST: symlink pdf-pipeline (needs the repo
+# tree) and bin/knowledge-query start --confirm; restore the ingest data root from
+# .backup-<date>/pipeline-data-repo if it was migrated away.
+```
+
+The swap backup is NEVER deleted while the single-app deployment is the active form:
+`~/nop-dist/.backup-2026-12-27/` holds the pre-swap deploy (incl. the 155M index) and
+the legacy ingest data root.
+
 ## Start, stop and status
 
 ### launchd (macOS user service)
@@ -234,7 +332,7 @@ A foreground run stops with `Ctrl-C` (SIGINT) or SIGTERM and exits 0 after a cle
 ```bash
 BASE=http://127.0.0.1:8130
 curl -fsS "$BASE/health" | jq .
-curl -fsS "$BASE/v1/capabilities" | jq '{service: .data.service, endpoints: (.data.endpoints | length)}'
+curl -fsS -H "Authorization: Bearer $PDF_PIPELINE_TOKEN" "$BASE/r/NopKmsIngestApi__capabilities" | jq '{service: .data.service, endpoints: (.data.endpoints | length)}'
 ```
 
 `jq` is optional; drop the pipe to see the raw envelope. `/health` returns 503 with reasons when the data root, disk floor or ingest CLI is not ready.
@@ -246,7 +344,7 @@ export PDF_PIPELINE_TOKEN='<token>'
 node packages/kms-ingest/client.mjs doctor
 ```
 
-`doctor` probes `/health`, `/v1/capabilities` and the scoped `/v1/queue`, and reports `service`, `version`, `health`, `auth`, `ingestCli` and `dataRoot`. It exits non-zero unless health is ok and auth is `not-required` or `ok`.
+`doctor` probes `/health`, the canonical `NopKmsIngestApi__capabilities` and `NopKmsIngestApi__queue` operations, and reports `service`, `version`, `health`, `auth`, `ingestCli` and `dataRoot`. It exits non-zero unless health is ok and auth is `not-required` or `ok`.
 
 One small round trip (`--until S0` needs no MinerU or model call):
 
@@ -260,7 +358,7 @@ A succeeded job writes a workdir ZIP with a manifest; `unzip -t` must report no 
 
 ## Dependency probe
 
-`/health` and `/v1/capabilities` carry a path-free `dependencies` summary: `status` (`ok` or `degraded`), `counts` over the closed vocabulary `ok`, `missing`, `version-mismatch`, `checksum-mismatch`, and per-dependency items (capabilities adds a `probe` flag). It checks Node, Java, nop-cli (launcher version and jar hash), MinerU and the ingest package's JS dependencies. It never carries command output, a path or a secret, and it never changes readiness or the HTTP status.
+`/health` and `NopKmsIngestApi__capabilities` carry a path-free `dependencies` summary: `status` (`ok` or `degraded`), `counts` over the closed vocabulary `ok`, `missing`, `version-mismatch`, `checksum-mismatch`, and per-dependency items (capabilities adds a `probe` flag). It checks Node, Java, nop-cli (launcher version and jar hash), MinerU and the ingest package's JS dependencies. It never carries command output, a path or a secret, and it never changes readiness or the HTTP status.
 
 The probe is off in the shipped service defaults and enabled in `deploy/env.example`; set `PDF_PIPELINE_DEPENDENCIES_PROBE=true` to turn it on. `PDF_PIPELINE_DEPENDENCIES_TIMEOUT_MS` bounds one probe (default 10000; the child gets SIGKILL on expiry). The service spawns `node <ingestCli> --doctor --json` once at startup, so the summary can be stale until the service restarts. The probe reads the same reviewed `packages/kms-ingest/deploy/pins.json` as the installer.
 
@@ -293,8 +391,8 @@ The service resolves tokens once at process start: an env change takes effect on
 
    ```bash
    BASE=http://127.0.0.1:8130
-   curl -s -o /dev/null -w 'new %{http_code}\n' -H "Authorization: Bearer $NEW" "$BASE/v1/queue"   # 200
-   curl -s -o /dev/null -w 'old %{http_code}\n' -H "Authorization: Bearer $OLD" "$BASE/v1/queue"   # 200
+   curl -s -o /dev/null -w 'new %{http_code}\n' -H "Authorization: Bearer $NEW" "$BASE/r/NopKmsIngestApi__queue"   # 200
+   curl -s -o /dev/null -w 'old %{http_code}\n' -H "Authorization: Bearer $OLD" "$BASE/r/NopKmsIngestApi__queue"   # 200
    ```
 
 4. Remove `PDF_PIPELINE_TOKEN_PREVIOUS` from the env file.
@@ -309,7 +407,7 @@ Clients must be switched to the new token between steps 2 and 5.
 | --- | --- |
 | Service log (JSON per line) | stderr → launchd `StandardErrorPath` file or the systemd journal |
 | Rotating file log | `PDF_PIPELINE_LOG_DIR`, daily file `pdf-pipeline.log-<YYYY-MM-DD>` |
-| Per-job worker log | `<data-root>/jobs/<jobId>/worker.log`, also `GET /v1/jobs/<id>/log?tail=50` |
+| Per-job worker log | `<data-root>/jobs/<jobId>/worker.log`; the canonical face serves it via the `/f/download/{fileId}` link minted by `GET /r/NopKmsIngestApi__jobFiles?jobId=<id>` (the legacy `?tail=` route was removed with M2-WI2 zero-compat) |
 | Access log | one `http.request` line per request in the service log |
 
 ```bash
@@ -350,26 +448,33 @@ Purge old results deliberately:
 
 ```bash
 node packages/kms-ingest/client.mjs purge
-# or: curl -X POST -H "Authorization: Bearer $PDF_PIPELINE_TOKEN" http://127.0.0.1:8130/v1/admin/purge
+# or: curl -X POST -H "Authorization: Bearer $KMS_TOKEN" http://127.0.0.1:8130/r/NopKmsIngestApi__purgeJobs
 ```
 
 The sweep deletes artifacts first and then writes an `expired` tombstone, so an interrupted purge retries on the next sweep. A published corpus workdir lives outside the job directory and is never deleted by retention.
 
 ## Upgrade
 
+On the deployed product (`~/nop-dist/nop-app-kms/`), upgrade = re-run `pnpm pack:dist`
+from the updated checkout and follow "Deployed product" above (backup → swap → migrate
+data → `bin/kms serve start --confirm`); the data roots live inside the product dir, so
+the migration step only refreshes them from the backup/old deployment when the swap
+replaces the whole tree.
+
 ```bash
-# 1. stop: launchctl bootout ... | sudo systemctl stop pdf-pipeline
+# 1. stop: bin/kms serve stop --confirm (deployed product)
+#    (repo-level dev alternative: launchctl bootout ... | sudo systemctl stop pdf-pipeline)
 # 2. update the checkout
 git pull --ff-only
 # 3. run the package suite
 node --test 'packages/kms-ingest/tests/**/*.test.mjs'
 # 4. re-render the unit if deploy assets changed
 node packages/kms-ingest/deploy/render.mjs --platform launchd --out "$UNITS/launchd"
-# 5. start: launchctl bootstrap ... | sudo systemctl start pdf-pipeline
-# 6. verify: curl -fsS http://127.0.0.1:8130/health && node packages/kms-ingest/client.mjs doctor
+# 5. start: bin/kms serve start --confirm (deployed product)
+# 6. verify: curl -fsS http://127.0.0.1:8130/health && bin/client.mjs doctor
 ```
 
-Rollback is by commit: `git checkout <previous-commit>`, restart, verify. The data root stays in place; the service has no data migration step.
+Rollback is by commit in the repo and by the backup dir on the deployment host (see "Rollback" above). The data root stays in place for in-place upgrades; a full-directory swap re-migrates the data roots from the backup.
 
 ## Retention and capacity
 

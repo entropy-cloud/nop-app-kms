@@ -181,7 +181,15 @@ test('registry content-type declarations are exactly what capabilities advertise
   const registry = buildRegistry(config);
   const capabilities = buildCapabilities({ registry, config, version: VERSION });
 
-  const requests = [...new Set(registry.flatMap((route) => route.requestContentTypes ?? []))];
+  // The advertised upload surface is the /f/upload intake only (canonical JSON
+  // mutations are application/json bodies, not uploads).
+  const requests = [
+    ...new Set(
+      registry
+        .filter((route) => route.path === '/f/upload')
+        .flatMap((route) => route.requestContentTypes ?? []),
+    ),
+  ];
   const responses = [
     ...new Set(
       registry.flatMap((route) =>
@@ -205,7 +213,7 @@ test('batch limits and the multipart/batch operations are discoverable', (t) => 
   assert.equal(capabilities.limits.maxBatchFiles, config.limits.maxBatchFiles);
   assert.equal(capabilities.limits.maxBatchBytes, config.limits.maxBatchBytes);
 
-  const upload = openapi.paths['/v1/jobs'].post;
+  const upload = openapi.paths['/f/upload'].post;
   assert.deepEqual(upload.requestBody.content['application/pdf'].schema, {
     type: 'string',
     format: 'binary',
@@ -216,22 +224,24 @@ test('batch limits and the multipart/batch operations are discoverable', (t) => 
   });
 
   const expected = [
-    ['/v1/batches/{id}', 'getBatch'],
-    ['/v1/batches/{id}/wait', 'waitBatch'],
-    ['/v1/batches/{id}/result', 'getBatchResult'],
+    ['/r/NopKmsIngestApi__batch', 'batch'],
+    ['/r/NopKmsIngestApi__waitBatch', 'waitBatch'],
+    ['/f/download/{fileId}', 'downloadDocument'],
   ];
   for (const [routePath, operationId] of expected) {
     const operation = openapi.paths[routePath].get;
     assert.equal(operation.operationId, operationId);
     assert.ok(operation.summary);
     assert.ok(operation.responses['200'], `${operationId} 200`);
-    assert.ok(operation.responses['400'], `${operationId} 400`);
-    assert.ok(operation.responses['404'], `${operationId} 404`);
-    assert.ok(operation.responses['409'], `${operationId} 409`);
   }
   assert.ok(
-    openapi.paths['/v1/batches/{id}/result'].get.responses['200'].content['application/zip'],
+    openapi.paths['/f/download/{fileId}'].get.responses['404'],
+    'downloadDocument 404',
   );
+  const batchOp = openapi.paths['/r/NopKmsIngestApi__batch'].get;
+  assert.ok(batchOp.responses['400']);
+  assert.ok(batchOp.responses['404']);
+  assert.ok(batchOp.responses['409']);
 });
 
 test('closed sets match the owner doc', () => {
@@ -318,7 +328,7 @@ test('all four discovery endpoints are live and /health is ready with a stub CLI
   assert.deepEqual(healthBody.data.reasons, []);
   assert.equal(healthBody.data.service, 'pdf-pipeline');
 
-  const capabilities = await fetch(`${url}/v1/capabilities`);
+  const capabilities = await fetch(`${url}/r/NopKmsIngestApi__capabilities`);
   assert.equal(capabilities.status, 200);
   const capabilitiesBody = await capabilities.json();
   assert.equal(capabilitiesBody.data.service, 'pdf-pipeline');
@@ -392,11 +402,11 @@ test('a missing ingest CLI is a 503 with the full health object in details', (t)
 
   assert.equal(res.status, 503);
   const body = JSON.parse(res.body);
-  assert.equal(body.ok, false);
-  assert.equal(body.error.code, 'service-unavailable');
-  assert.equal(body.error.message, 'Service is not ready');
-  assert.deepEqual(body.error.details.reasons, ['pipeline-unavailable']);
-  assert.deepEqual(body.error.details.health, probe);
+  assert.equal(body.status, -1);
+  assert.equal(body.code, 'nop.err.kms.ingest.service-unavailable');
+  assert.equal(body.msg, 'Service is not ready');
+  assert.deepEqual(body.errors.reasons, ['pipeline-unavailable']);
+  assert.deepEqual(body.errors.health, probe);
 });
 
 test('deleting the ingest CLI after start turns the next /health into 503', async (t) => {
@@ -410,9 +420,9 @@ test('deleting the ingest CLI after start turns the next /health into 503', asyn
   const response = await fetch(`${url}/health`);
   assert.equal(response.status, 503);
   const body = await response.json();
-  assert.equal(body.ok, false);
-  assert.ok(body.error.details.reasons.includes('pipeline-unavailable'));
-  assert.equal(body.error.details.health.ok, false);
+  assert.equal(body.status, -1);
+  assert.ok(body.errors.reasons.includes('pipeline-unavailable'));
+  assert.equal(body.errors.health.ok, false);
 });
 
 test('an unknown query parameter on /health is 400 invalid-parameter', async (t) => {
@@ -421,8 +431,8 @@ test('an unknown query parameter on /health is 400 invalid-parameter', async (t)
   const response = await fetch(`${url}/health?x=1`);
   assert.equal(response.status, 400);
   const body = await response.json();
-  assert.equal(body.error.code, 'invalid-parameter');
-  assert.deepEqual(body.error.details, { field: 'x', allowed: [] });
+  assert.equal(body.code, 'nop.err.kms.ingest.invalid-parameter');
+  assert.deepEqual(body.errors, { field: 'x', allowed: [] });
 });
 
 test('the publication route is admin-scoped and discoverable', (t) => {
@@ -431,13 +441,13 @@ test('the publication route is admin-scoped and discoverable', (t) => {
   const capabilities = buildCapabilities({ registry, config, version: VERSION });
   const openapi = buildOpenApi({ registry, config, version: VERSION });
 
-  const route = registry.find((entry) => entry.path === '/v1/jobs/{id}/publish');
+  const route = registry.find((entry) => entry.path === '/r/NopKmsIngestApi__publishJob');
   assert.equal(route.method, 'POST');
   assert.equal(route.scope, 'queue:admin');
 
-  const endpoint = capabilities.endpoints.find((entry) => entry.path === '/v1/jobs/{id}/publish');
+  const endpoint = capabilities.endpoints.find((entry) => entry.path === '/r/NopKmsIngestApi__publishJob');
   assert.equal(endpoint.scope, 'queue:admin');
-  assert.equal(openapi.paths['/v1/jobs/{id}/publish'].post.operationId, 'publishJob');
+  assert.equal(openapi.paths['/r/NopKmsIngestApi__publishJob'].post.operationId, 'publishJob');
 });
 
 test('capabilities formats and the OpenAPI upload content map derive from the registry', (t) => {
@@ -458,10 +468,10 @@ test('capabilities formats and the OpenAPI upload content map derive from the re
 
   const expectedUpload = [...uploadContentTypes(), 'multipart/form-data'];
   assert.deepEqual(capabilities.contentTypes.upload, expectedUpload);
-  const uploadRoute = registry.find((route) => route.method === 'POST' && route.path === '/v1/jobs');
+  const uploadRoute = registry.find((route) => route.method === 'POST' && route.path === '/f/upload');
   assert.deepEqual(uploadRoute.requestContentTypes, expectedUpload);
 
-  const content = openapi.paths['/v1/jobs'].post.requestBody.content;
+  const content = openapi.paths['/f/upload'].post.requestBody.content;
   assert.deepEqual(Object.keys(content), expectedUpload);
   for (const type of uploadContentTypes()) {
     assert.deepEqual(content[type].schema, { type: 'string', format: 'binary' }, type);

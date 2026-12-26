@@ -44,14 +44,15 @@ function jsonResponse(value, { status = 200, headers = {} } = {}) {
 }
 
 function envelope(data) {
-  return { ok: true, data, requestId: 'req_test_0001' };
+  return { status: 0, data };
 }
 
 function errorEnvelope(code, message, details) {
   return {
-    ok: false,
-    error: { code, message, ...(details === undefined ? {} : { details }) },
-    requestId: 'req_test_0001',
+    status: -1,
+    code,
+    msg: message,
+    ...(details === undefined ? {} : { errors: details }),
   };
 }
 
@@ -75,9 +76,9 @@ function jobResource(overrides = {}) {
     cancelRequested: false,
     expiresAt: '2026-12-28T13:55:00.123Z',
     links: {
-      self: `/v1/jobs/${id}`,
-      wait: `/v1/jobs/${id}/wait`,
-      cancel: `/v1/jobs/${id}`,
+      self: `/r/NopKmsIngestApi__job?jobId=${id}`,
+      wait: `/r/NopKmsIngestApi__waitJob?jobId=${id}`,
+      cancel: `/r/NopKmsIngestApi__cancelJob`,
     },
     ...overrides,
   };
@@ -126,43 +127,46 @@ function stubFetch(handler) {
 
 function defaultHandler(call) {
   const { pathname } = new URL(call.url);
-  if (pathname === '/v1/jobs' && call.method === 'POST') {
+  if (pathname === '/f/upload' && call.method === 'POST') {
     const contentType = String(call.headers['Content-Type'] ?? call.headers['content-type'] ?? '');
     if (contentType.startsWith('multipart/form-data')) {
       return jsonResponse(
         envelope({
+          value: null,
+          filename: null,
+          batchId: BATCH_ID,
           batch: {
             id: BATCH_ID,
             jobIds: [JOB_ID, SECOND_JOB_ID],
             createdAt: '2026-12-21T13:55:00.123Z',
             batchSize: 2,
           },
+          jobIds: [JOB_ID, SECOND_JOB_ID],
           jobs: [jobResource(), jobResource({ id: SECOND_JOB_ID, options: { until: 'S6', profile: 'default', target: 'b', priority: 0 } })],
         }),
-        { status: 202 },
       );
     }
-    return jsonResponse(envelope({ job: jobResource() }), { status: 202 });
+    return jsonResponse(envelope({ value: '/f/download/00000000-0000-0000-0000-00000000000a', filename: 'manual.pdf', jobId: JOB_ID, job: jobResource() }));
   }
-  if (pathname === '/v1/jobs') {
+  if (pathname === '/r/NopKmsIngestApi__findJobs') {
     return jsonResponse(envelope({ items: [jobResource()], nextCursor: null, total: 1 }));
   }
-  if (pathname === `/v1/jobs/${JOB_ID}` && call.method === 'GET') {
+  if (pathname === '/r/NopKmsIngestApi__job' && call.method === 'GET') {
     return jsonResponse(envelope({ job: jobResource() }));
   }
-  if (pathname === `/v1/jobs/${JOB_ID}` && call.method === 'DELETE') {
-    return jsonResponse(envelope({ job: jobResource({ status: 'cancelled' }) }), { status: 202 });
+  if (pathname === '/r/NopKmsIngestApi__cancelJob' && call.method === 'POST') {
+    return jsonResponse(envelope({ job: jobResource({ status: 'cancelled' }) }));
   }
-  if (pathname === `/v1/jobs/${JOB_ID}/wait`) {
+  if (pathname === '/r/NopKmsIngestApi__waitJob') {
     return jsonResponse(envelope({ job: jobResource(), timedOut: false }));
   }
-  if (pathname === `/v1/jobs/${JOB_ID}/retry`) {
-    return jsonResponse(envelope({ job: jobResource() }), { status: 202 });
+  if (pathname === '/r/NopKmsIngestApi__retryJob') {
+    return jsonResponse(envelope({ job: jobResource() }));
   }
-  if (pathname === `/v1/jobs/${JOB_ID}/publish` && call.method === 'POST') {
+  if (pathname === '/r/NopKmsIngestApi__publishJob' && call.method === 'POST') {
     return jsonResponse(envelope({ job: jobResource({ status: 'succeeded' }) }));
   }
-  if (pathname === '/v1/queue' && call.method === 'GET') {
+  if (pathname === '/r/NopKmsIngestApi__queue' && call.method === 'GET') {
     return jsonResponse(
       envelope({
         paused: false,
@@ -173,22 +177,39 @@ function defaultHandler(call) {
       }),
     );
   }
-  if (pathname === '/v1/queue/pause' || pathname === '/v1/queue/resume') {
+  if (pathname === '/r/NopKmsIngestApi__pauseQueue' || pathname === '/r/NopKmsIngestApi__resumeQueue') {
     return jsonResponse(envelope({ paused: pathname.endsWith('pause') }));
   }
-  if (pathname === '/v1/admin/purge') {
+  if (pathname === '/r/NopKmsIngestApi__purgeJobs') {
     return jsonResponse(envelope({ purged: [], failed: [] }));
   }
   if (pathname === '/metrics') {
     return jsonResponse(envelope({ uptimeMs: 1, http: { requests: 0 } }));
   }
-  if (pathname === `/v1/batches/${BATCH_ID}`) {
-    return jsonResponse(envelope({ batch: batchAggregate() }));
+  if (pathname === '/r/NopKmsIngestApi__batch') {
+    return jsonResponse(envelope({ batch: batchAggregate(), result: { value: '/f/download/00000000-0000-0000-0000-00000000000b', filename: 'batch.zip' } }));
   }
-  if (pathname === `/v1/batches/${BATCH_ID}/wait`) {
+  if (pathname === '/r/NopKmsIngestApi__waitBatch') {
     return jsonResponse(envelope({ batch: batchAggregate(), timedOut: false }));
   }
-  if (pathname === `/v1/batches/${BATCH_ID}/result`) {
+  if (pathname === '/f/download/00000000-0000-0000-0000-00000000000b') {
+    return new Response(Buffer.from([0x50, 0x4b, 0x03, 0x04, 0x00]), { status: 200 });
+  }
+  if (pathname === '/f/download/00000000-0000-0000-0000-00000000000a') {
+    return new Response(Buffer.from([0x50, 0x4b, 0x03, 0x04, 0x00]), { status: 200 });
+  }
+  if (pathname === '/r/NopKmsIngestApi__jobFiles') {
+    return jsonResponse(envelope({
+      jobId: JOB_ID,
+      input: { value: '/f/download/00000000-0000-0000-0000-00000000000a', filename: 'manual.pdf' },
+      log: { value: '/f/download/00000000-0000-0000-0000-00000000000c', filename: `${JOB_ID}.log` },
+      result: { value: '/f/download/00000000-0000-0000-0000-00000000000d', filename: 'manual-result.zip' },
+      files: [{ path: 'chapter 1/报告.md', size: 6, sha256: 'c'.repeat(64), value: '/f/download/00000000-0000-0000-0000-00000000000e', filename: '报告.md' }],
+      total: 1,
+      manifest: { createdAt: '2026-12-21T13:56:00.000Z', generator: 'test', zip: {}, input: {}, converter: null, assets: {} },
+    }));
+  }
+  if (pathname === '/f/download/00000000-0000-0000-0000-00000000000d' || pathname === '/f/download/00000000-0000-0000-0000-00000000000e') {
     return new Response(Buffer.from([0x50, 0x4b, 0x03, 0x04, 0x00]), { status: 200 });
   }
   throw new Error(`unexpected request: ${call.method} ${call.url}`);
@@ -254,7 +275,7 @@ function multipartParts(body, boundary) {
 test('verbs send the pinned method, path, query and headers', async (t) => {
   const { dir, file } = await withPdf(t);
   const cases = [
-    { argv: ['upload', file], method: 'POST', pathname: '/v1/jobs' },
+    { argv: ['upload', file], method: 'POST', pathname: '/f/upload' },
     {
       argv: [
         'upload',
@@ -273,37 +294,37 @@ test('verbs send the pinned method, path, query and headers', async (t) => {
         'abcdefgh',
       ],
       method: 'POST',
-      pathname: '/v1/jobs',
+      pathname: '/f/upload',
       query: { until: 'S2', profile: 'alt', target: 't1', priority: '3', filename: 'x.pdf' },
       idempotencyKey: 'abcdefgh',
     },
-    { argv: ['status', JOB_ID], method: 'GET', pathname: `/v1/jobs/${JOB_ID}` },
+    { argv: ['status', JOB_ID], method: 'GET', pathname: '/r/NopKmsIngestApi__job' },
     {
       argv: ['wait', JOB_ID],
       method: 'GET',
-      pathname: `/v1/jobs/${JOB_ID}/wait`,
-      query: { timeout: '120' },
+      pathname: '/r/NopKmsIngestApi__waitJob',
+      query: { jobId: JOB_ID, timeout: '120' },
     },
     {
       argv: ['wait', JOB_ID, '--wait-timeout', '5'],
       method: 'GET',
-      pathname: `/v1/jobs/${JOB_ID}/wait`,
-      query: { timeout: '5' },
+      pathname: '/r/NopKmsIngestApi__waitJob',
+      query: { jobId: JOB_ID, timeout: '5' },
     },
-    { argv: ['list'], method: 'GET', pathname: '/v1/jobs' },
+    { argv: ['list'], method: 'GET', pathname: '/r/NopKmsIngestApi__findJobs' },
     {
       argv: ['list', '--status', 'queued', '--limit', '5', '--cursor', 'abc'],
       method: 'GET',
-      pathname: '/v1/jobs',
+      pathname: '/r/NopKmsIngestApi__findJobs',
       query: { status: 'queued', limit: '5', cursor: 'abc' },
     },
-    { argv: ['cancel', JOB_ID], method: 'DELETE', pathname: `/v1/jobs/${JOB_ID}` },
-    { argv: ['retry', JOB_ID], method: 'POST', pathname: `/v1/jobs/${JOB_ID}/retry` },
-    { argv: ['publish', JOB_ID], method: 'POST', pathname: `/v1/jobs/${JOB_ID}/publish` },
-    { argv: ['queue'], method: 'GET', pathname: '/v1/queue' },
-    { argv: ['pause'], method: 'POST', pathname: '/v1/queue/pause' },
-    { argv: ['resume'], method: 'POST', pathname: '/v1/queue/resume' },
-    { argv: ['purge'], method: 'POST', pathname: '/v1/admin/purge' },
+    { argv: ['cancel', JOB_ID], method: 'POST', pathname: '/r/NopKmsIngestApi__cancelJob' },
+    { argv: ['retry', JOB_ID], method: 'POST', pathname: '/r/NopKmsIngestApi__retryJob' },
+    { argv: ['publish', JOB_ID], method: 'POST', pathname: '/r/NopKmsIngestApi__publishJob' },
+    { argv: ['queue'], method: 'GET', pathname: '/r/NopKmsIngestApi__queue' },
+    { argv: ['pause'], method: 'POST', pathname: '/r/NopKmsIngestApi__pauseQueue' },
+    { argv: ['resume'], method: 'POST', pathname: '/r/NopKmsIngestApi__resumeQueue' },
+    { argv: ['purge'], method: 'POST', pathname: '/r/NopKmsIngestApi__purgeJobs' },
     { argv: ['metrics'], method: 'GET', pathname: '/metrics' },
   ];
 
@@ -328,9 +349,16 @@ test('verbs send the pinned method, path, query and headers', async (t) => {
     assert.equal(call.headers.Authorization, undefined);
     assert.equal(call.headers['Idempotency-Key'], entry.idempotencyKey);
     assert.ok(call.signal instanceof AbortSignal, 'every request carries an abort signal');
-    if (entry.method === 'POST' && entry.pathname === '/v1/jobs') {
+    if (entry.method === 'POST' && entry.pathname === '/f/upload') {
       assert.equal(call.headers['Content-Type'], 'application/pdf');
       assert.deepEqual(Buffer.from(call.body), PDF);
+    } else if (
+      entry.method === 'POST' &&
+      ['/r/NopKmsIngestApi__cancelJob', '/r/NopKmsIngestApi__retryJob', '/r/NopKmsIngestApi__publishJob'].includes(entry.pathname)
+    ) {
+      // cancel/retry/publish carry a flat {jobId} body.
+      assert.deepEqual(JSON.parse(String(call.body ?? '{}')), { jobId: JOB_ID });
+      assert.equal(call.headers['Content-Type'], 'application/json');
     } else {
       assert.equal(call.body, undefined);
       assert.equal(call.headers['Content-Type'], undefined);
@@ -382,7 +410,7 @@ test('human output is a job block, a list table and a queue table', async (t) =>
   assert.match(status.stdout, /^stage: -$/m);
   assert.match(status.stdout, /^attempts: 0$/m);
   assert.match(status.stdout, /^createdAt: 2026-12-21T13:55:00\.123Z$/m);
-  assert.match(status.stdout, /^links: self=\/v1\/jobs\//m);
+  assert.match(status.stdout, /links: self=\/r\/NopKmsIngestApi__job\?jobId=/);
 
   const list = await invoke(['list'], { cwd: dir });
   assert.equal(list.code, 0);
@@ -515,11 +543,28 @@ test('--request-timeout aborts a stub fetch that observes its signal', { timeout
   }
 });
 
+function manifestResponse() {
+  return {
+    jobId: JOB_ID,
+    input: { value: '/f/download/00000000-0000-0000-0000-00000000000a', filename: 'manual.pdf' },
+    log: { value: '/f/download/00000000-0000-0000-0000-00000000000c', filename: `${JOB_ID}.log` },
+    result: { value: '/f/download/00000000-0000-0000-0000-00000000000d', filename: 'manual-result.zip' },
+    files: [{ path: 'chapter 1/报告.md', size: 6, sha256: 'c'.repeat(64), value: '/f/download/00000000-0000-0000-0000-00000000000e', filename: '报告.md' }],
+    total: 1,
+    manifest: { createdAt: '2026-12-21T13:55:00.000Z', generator: 'test', zip: {}, input: {}, converter: null, assets: {} },
+  };
+}
+
 test('download streams to a temp file, renames atomically and reports sha256', async (t) => {
   const dir = await withTempDir(t);
   const zipBytes = Buffer.from([0x50, 0x4b, 0x03, 0x04, 0x14, 0x00, 0xff]);
   const out = path.join(dir, 'result.zip');
-  const handler = () => new Response(zipBytes, { status: 200 });
+  const zipResponse = () => new Response(zipBytes, { status: 200 });
+  const handler = (call) => {
+    const { pathname } = new URL(call.url);
+    if (pathname === '/r/NopKmsIngestApi__jobFiles') return jsonResponse(envelope(manifestResponse()));
+    return zipResponse();
+  };
 
   const result = await invoke(['download', JOB_ID, '--out', out, '--json'], { cwd: dir, handler });
   assert.equal(result.code, 0, result.stderr);
@@ -533,7 +578,8 @@ test('download streams to a temp file, renames atomically and reports sha256', a
     (await readdir(dir)).filter((name) => name.includes('.tmp.')),
     [],
   );
-  assert.equal(new URL(result.calls[0].url).pathname, `/v1/jobs/${JOB_ID}/result`);
+  assert.equal(new URL(result.calls[0].url).pathname, '/r/NopKmsIngestApi__jobFiles');
+  assert.equal(new URL(result.calls[1].url).pathname, '/f/download/00000000-0000-0000-0000-00000000000d');
 
   const refused = await invoke(['download', JOB_ID, '--out', out], { cwd: dir, handler });
   assert.equal(refused.code, 2);
@@ -542,14 +588,25 @@ test('download streams to a temp file, renames atomically and reports sha256', a
 
   const forced = await invoke(['download', JOB_ID, '--out', out, '--force', '--json'], {
     cwd: dir,
-    handler,
+    handler: (call) => {
+      const { pathname } = new URL(call.url);
+      if (pathname === '/r/NopKmsIngestApi__jobFiles') return jsonResponse(envelope(manifestResponse()));
+      return zipResponse();
+    },
   });
   assert.equal(forced.code, 0, forced.stderr);
   assert.deepEqual(await readFile(out), zipBytes);
 
   const missingParent = await invoke(
     ['download', JOB_ID, '--out', path.join(dir, 'missing', 'x.zip')],
-    { cwd: dir, handler },
+    {
+      cwd: dir,
+      handler: (call) => {
+        const { pathname } = new URL(call.url);
+        if (pathname === '/r/NopKmsIngestApi__jobFiles') return jsonResponse(envelope(manifestResponse()));
+        return zipResponse();
+      },
+    },
   );
   assert.equal(missingParent.code, 2);
   assert.equal(missingParent.calls.length, 0);
@@ -566,7 +623,11 @@ test('a failed download leaves no partial file', async (t) => {
   });
   const result = await invoke(['download', JOB_ID, '--out', out], {
     cwd: dir,
-    handler: () => new Response(stream),
+    handler: (call) => {
+      const { pathname } = new URL(call.url);
+      if (pathname === '/r/NopKmsIngestApi__jobFiles') return jsonResponse(envelope(manifestResponse()));
+      return new Response(stream);
+    },
   });
   assert.equal(result.code, 1);
   assert.match(result.stderr, /stream boom/);
@@ -588,25 +649,47 @@ test('files prints the manifest, fetches one file and enforces --json with --out
   });
   assert.equal(listed.code, 0, listed.stderr);
   assert.deepEqual(JSON.parse(listed.stdout), envelope(manifest));
-  assert.equal(new URL(listed.calls[0].url).pathname, `/v1/jobs/${JOB_ID}/files`);
+  assert.equal(new URL(listed.calls[0].url).pathname, '/r/NopKmsIngestApi__jobFiles');
 
   const content = Buffer.from([0, 1, 2, 255]);
   const out = path.join(dir, 'one-file.bin');
   const fetched = await invoke(['files', JOB_ID, 'chapter 1/报告.md', '--out', out, '--json'], {
     cwd: dir,
-    handler: () => new Response(content),
+    handler: (call) => {
+      const { pathname } = new URL(call.url);
+      if (pathname === '/r/NopKmsIngestApi__jobFiles') {
+        return jsonResponse(envelope({
+          jobId: JOB_ID,
+          files: [{ path: 'chapter 1/报告.md', size: 4, sha256: 'b'.repeat(64), value: '/f/download/00000000-0000-0000-0000-00000000000e', filename: '报告.md' }],
+          total: 1,
+          manifest: {},
+        }));
+      }
+      return new Response(content);
+    },
   });
   assert.equal(fetched.code, 0, fetched.stderr);
   assert.deepEqual(JSON.parse(fetched.stdout), { path: out, bytes: content.length });
   assert.deepEqual(await readFile(out), content);
   assert.equal(
-    new URL(fetched.calls[0].url).pathname,
-    `/v1/jobs/${JOB_ID}/files/chapter%201/%E6%8A%A5%E5%91%8A.md`,
+    new URL(fetched.calls[1].url).pathname,
+    '/f/download/00000000-0000-0000-0000-00000000000e',
   );
 
   const raw = await invoke(['files', JOB_ID, 'chapter 1/报告.md'], {
     cwd: dir,
-    handler: () => new Response(content),
+    handler: (call) => {
+      const { pathname } = new URL(call.url);
+      if (pathname === '/r/NopKmsIngestApi__jobFiles') {
+        return jsonResponse(envelope({
+          jobId: JOB_ID,
+          files: [{ path: 'chapter 1/报告.md', size: 4, sha256: 'b'.repeat(64), value: '/f/download/00000000-0000-0000-0000-00000000000e', filename: '报告.md' }],
+          total: 1,
+          manifest: {},
+        }));
+      }
+      return new Response(content);
+    },
   });
   assert.equal(raw.code, 0, raw.stderr);
   assert.deepEqual(raw.stdoutBuffer, content);
@@ -636,24 +719,21 @@ function doctorHandler({ authRequired = true, queueStatus = 200, healthOk = true
   return (call) => {
     const { pathname } = new URL(call.url);
     if (pathname === '/health') {
-      if (healthOk) return jsonResponse(envelope(health));
+      if (healthOk) return jsonResponse({ ok: true, data: health, requestId: 'req_test_0001' });
       return jsonResponse(
         {
-          ok: false,
-          error: {
-            code: 'service-unavailable',
-            message: 'Service is not ready',
-            details: { reasons: health.reasons, health },
-          },
-          requestId: 'req_test_0001',
+          status: -1,
+          code: 'nop.err.kms.ingest.service-unavailable',
+          msg: 'Service is not ready',
+          errors: { reasons: health.reasons, health },
         },
         { status: 503 },
       );
     }
-    if (pathname === '/v1/capabilities') {
+    if (pathname === '/r/NopKmsIngestApi__capabilities') {
       return jsonResponse(envelope({ service: 'pdf-pipeline', version: '0.1.0' }));
     }
-    if (pathname === '/v1/queue') {
+    if (pathname === '/r/NopKmsIngestApi__queue') {
       if (queueStatus === 200) {
         return jsonResponse(envelope({ paused: false, counts: {}, workers: {} }));
       }
@@ -739,13 +819,22 @@ test('upload --wait --download is the one-command agent loop', async (t) => {
   });
   const handler = (call) => {
     const { pathname } = new URL(call.url);
-    if (pathname === '/v1/jobs' && call.method === 'POST') {
+    if (pathname === '/f/upload' && call.method === 'POST') {
       return jsonResponse(envelope({ job: jobResource() }), { status: 202 });
     }
-    if (pathname === `/v1/jobs/${JOB_ID}/wait`) {
+    if (pathname === '/r/NopKmsIngestApi__waitJob') {
       return jsonResponse(envelope({ job: succeeded, timedOut: false }));
     }
-    if (pathname === `/v1/jobs/${JOB_ID}/result`) return new Response(zip, { status: 200 });
+    if (pathname === '/r/NopKmsIngestApi__jobFiles') {
+      return jsonResponse(envelope({
+        jobId: JOB_ID,
+        input: { value: '/f/download/00000000-0000-0000-0000-00000000000a', filename: 'x.pdf' },
+        log: { value: '/f/download/00000000-0000-0000-0000-00000000000c', filename: 'x.log' },
+        result: { value: '/f/download/00000000-0000-0000-0000-00000000000d', filename: 'result.zip' },
+        files: [], total: 0, manifest: {},
+      }));
+    }
+    if (pathname === '/f/download/00000000-0000-0000-0000-00000000000d') return new Response(zip, { status: 200 });
     throw new Error(`unexpected request: ${call.method} ${call.url}`);
   };
 
@@ -772,10 +861,10 @@ test('upload --wait --download does not download a failed job and exits 1', asyn
   });
   const handler = (call) => {
     const { pathname } = new URL(call.url);
-    if (pathname === '/v1/jobs' && call.method === 'POST') {
+    if (pathname === '/f/upload' && call.method === 'POST') {
       return jsonResponse(envelope({ job: jobResource() }), { status: 202 });
     }
-    if (pathname === `/v1/jobs/${JOB_ID}/wait`) {
+    if (pathname === '/r/NopKmsIngestApi__waitJob') {
       return jsonResponse(envelope({ job: failed, timedOut: false }));
     }
     throw new Error(`unexpected request: ${call.method} ${call.url}`);
@@ -795,10 +884,10 @@ test('upload --wait without --download prints the wait envelope', async (t) => {
   const waited = envelope({ job: jobResource({ status: 'succeeded' }), timedOut: false });
   const handler = (call) => {
     const { pathname } = new URL(call.url);
-    if (pathname === '/v1/jobs' && call.method === 'POST') {
+    if (pathname === '/f/upload' && call.method === 'POST') {
       return jsonResponse(envelope({ job: jobResource() }), { status: 202 });
     }
-    if (pathname === `/v1/jobs/${JOB_ID}/wait`) return jsonResponse(waited);
+    if (pathname === '/r/NopKmsIngestApi__waitJob') return jsonResponse(waited);
     throw new Error(`unexpected request: ${call.method} ${call.url}`);
   };
 
@@ -1024,7 +1113,7 @@ test('a mixed docx+pdf batch is one grouped multipart upload', async (t) => {
   const parts = [];
   const handler = (call) => {
     const { pathname } = new URL(call.url);
-    if (pathname === '/v1/jobs' && call.method === 'POST') {
+    if (pathname === '/f/upload' && call.method === 'POST') {
       const boundary = /boundary=(.+)$/.exec(String(call.headers['Content-Type']))[1];
       parts.push(...multipartParts(call.body, boundary));
       return jsonResponse(
@@ -1057,7 +1146,7 @@ test('a mixed docx+pdf batch is one grouped multipart upload', async (t) => {
         { status: 202 },
       );
     }
-    if (pathname === `/v1/batches/${BATCH_ID}/wait`) {
+    if (pathname === '/r/NopKmsIngestApi__waitBatch') {
       return jsonResponse(envelope({ batch: aggregate, timedOut: false }));
     }
     throw new Error(`unexpected request: ${call.method} ${call.url}`);
@@ -1114,13 +1203,13 @@ test('batch status, wait and download print their pinned payloads', async (t) =>
 
   const status = await invoke(['batch', 'status', BATCH_ID, '--json']);
   assert.equal(status.code, 0, status.stderr);
-  assert.deepEqual(JSON.parse(status.stdout), envelope({ batch: batchAggregate() }));
-  assert.equal(new URL(status.calls[0].url).pathname, `/v1/batches/${BATCH_ID}`);
+  assert.deepEqual(JSON.parse(status.stdout), envelope({ batch: batchAggregate(), result: { value: '/f/download/00000000-0000-0000-0000-00000000000b', filename: 'batch.zip' } }));
+  assert.equal(new URL(status.calls[0].url).pathname, '/r/NopKmsIngestApi__batch');
 
   const wait = await invoke(['batch', 'wait', BATCH_ID, '--json']);
   assert.equal(wait.code, 0, wait.stderr);
   assert.deepEqual(JSON.parse(wait.stdout), envelope({ batch: batchAggregate(), timedOut: false }));
-  assert.equal(new URL(wait.calls[0].url).pathname, `/v1/batches/${BATCH_ID}/wait`);
+  assert.equal(new URL(wait.calls[0].url).pathname, '/r/NopKmsIngestApi__waitBatch');
 
   const download = await invoke(['batch', 'download', BATCH_ID, '--out', out, '--json'], { cwd: dir });
   assert.equal(download.code, 0, download.stderr);
@@ -1147,19 +1236,25 @@ test('upload --wait --download chains a batch and prints {batch, download}', asy
     cwd: dir,
     handler: (call) => {
       const { pathname } = new URL(call.url);
-      if (pathname === '/v1/jobs' && call.method === 'POST') {
+      if (pathname === '/f/upload' && call.method === 'POST') {
         return jsonResponse(
           envelope({
+            value: null,
+            filename: null,
+            batchId: BATCH_ID,
             batch: { id: BATCH_ID, jobIds: [JOB_ID, SECOND_JOB_ID], createdAt: aggregate.createdAt, batchSize: 2 },
+            jobIds: [JOB_ID, SECOND_JOB_ID],
             jobs: [jobResource(), jobResource({ id: SECOND_JOB_ID })],
           }),
-          { status: 202 },
         );
       }
-      if (pathname === `/v1/batches/${BATCH_ID}/wait`) {
+      if (pathname === '/r/NopKmsIngestApi__waitBatch') {
         return jsonResponse(envelope({ batch: aggregate, timedOut: false }));
       }
-      if (pathname === `/v1/batches/${BATCH_ID}/result`) {
+      if (pathname === '/r/NopKmsIngestApi__batch') {
+        return jsonResponse(envelope({ batch: aggregate, result: { value: '/f/download/00000000-0000-0000-0000-00000000000b', filename: 'batch.zip' } }));
+      }
+      if (pathname === '/f/download/00000000-0000-0000-0000-00000000000b') {
         return new Response(Buffer.from([0x50, 0x4b, 0x03, 0x04, 0x09]), { status: 200 });
       }
       throw new Error(`unexpected request: ${call.method} ${call.url}`);
@@ -1186,15 +1281,17 @@ test('upload --callback-url carries the callback in the upload query', async (t)
   const out = await invoke(['upload', file, '--callback-url', 'http://127.0.0.1:9/hook']);
   assert.equal(out.code, 0, out.stderr);
   const url = new URL(out.calls[0].url);
-  assert.equal(url.pathname, '/v1/jobs');
+  assert.equal(url.pathname, '/f/upload');
   assert.equal(url.searchParams.get('callbackUrl'), 'http://127.0.0.1:9/hook');
 });
 
 test('events writes the raw NDJSON stream with no abort by default', async () => {
   const handler = (call) => {
     const url = new URL(call.url);
-    assert.equal(url.pathname, `/v1/jobs/${JOB_ID}/events`);
+    assert.equal(url.pathname, '/r/NopKmsIngestApi__jobEvents');
+    assert.equal(url.searchParams.get('jobId'), JOB_ID);
     assert.equal(url.searchParams.get('since'), '-1');
+    assert.equal(url.searchParams.get('jobId'), JOB_ID);
     assert.equal(url.searchParams.get('follow'), null);
     assert.equal(call.headers.Accept, 'application/x-ndjson');
     assert.equal(call.signal, undefined);
@@ -1245,7 +1342,7 @@ test('events surfaces a server error envelope', async () => {
 test('deadletter prints the envelope with --json and a compact table by default', async () => {
   const handler = (call) => {
     const url = new URL(call.url);
-    assert.equal(url.pathname, '/v1/deadletter');
+    assert.equal(url.pathname, '/r/NopKmsIngestApi__deadLetter');
     assert.equal(url.searchParams.get('limit'), '5');
     assert.equal(url.searchParams.get('cursor'), 'abc');
     return jsonResponse(

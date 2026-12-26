@@ -54,8 +54,10 @@ again.
 `http://127.0.0.1:<port>/` serves the console — a thin client over the REST surface
 (no framework, no build step). The console is strictly read-only: it exposes no cache
 refresh, rebuild, or any other mutation action. Index maintenance is a CLI concern
-(`index.ts` / `scripts/kqs-ctl.mjs`); the `POST/DELETE /admin/reindex` endpoints exist
-for that path, not for the page.
+(`index.ts`; the canonical `NopKmsSearchApi__reindex` operation covers the same
+maintenance path — the legacy `POST/DELETE /admin/reindex` routes were removed with
+the M2-WI2 zero-compat cleanup). Control-face retirement: `scripts/kqs-ctl.mjs` is
+gone; the workspace `bin/kms` launcher (M2-WI2 Phase 6) is the only control face.
 
 **Statistics** — Index health (documents / chunks / vectors / index size), vector
 coverage with a meter, freshness (stale + orphan docs, last indexed), corpus distribution
@@ -222,30 +224,17 @@ CPU (roughly 50–100 minutes), versus zero for an imported pack. A modest CPU-o
 
 ## Start / stop (LAN service)
 
-`scripts/kqs-ctl.mjs` starts and stops the service with **no flags** — bind, port and token
-are built in:
+`kqs-ctl` is retired (M2-WI2): the unified app is controlled through the workspace
+`bin/kms serve start|stop|status --confirm` launcher (real SIGTERM-graceful stop,
+port and data-root lock release — closes ISS-0001). One token (`KMS_TOKEN`) guards
+the whole app; `/health`, `/metrics` and `/openapi.json` stay public.
 
-```bash
-pnpm kqs start      # bind 0.0.0.0, port 8120, auth-token nop123; detached, ready-gated
-pnpm kqs status     # exit 0 ready | 1 running but not ready (or unmanaged) | 3 not running
-pnpm kqs logs       # last 80 lines of _tmp/kqs/serve.log
-pnpm kqs stop       # SIGTERM, drain up to 15s (runbook §4), then SIGKILL
-pnpm kqs restart
-```
-
-- **Ready = `/health` `ok && index.present`** (runbook §3). A missing `index-data/kb.sqlite`
-  is refused before the service is spawned; a start that never becomes ready prints the log
-  tail. `start` is idempotent and refuses a port held by something else.
-- **Everything lives in the script**: `bind 0.0.0.0`, `port 8120`, `auth-token nop123`, config
-  = `config.default.yaml` + that LAN profile written to `_tmp/kqs/config.yaml`, state/pid in
-  `_tmp/kqs/state.json`. `KQS_CTL_{BIND,PORT,TOKEN,ROOT,CONFIG,STATE,WAIT_MS}` are test/ops
-  overrides, not a command-line interface.
-- **LAN access** (WI-O2 refuses a non-loopback bind without a token, so one is always set):
-  - console: `http://<lan-ip>:8120/?token=nop123` — the page remembers the token for the tab
-    session, re-forwards it as an `Authorization` header on every call and strips it from the
-    address bar;
-  - API: `Authorization: Bearer nop123` or the same `?token=nop123` query parameter
-    (the header wins when both are present; `/health` and `/assets/*` are always open).
+- **LAN access**:
+  - console: `http://<lan-ip>:8130/?token=<KMS_TOKEN>` — the page remembers the token for the
+    tab session, re-forwards it as an `Authorization` header on every call and strips it from
+    the address bar;
+  - API: `Authorization: Bearer <KMS_TOKEN>` or the same `?token=` query parameter (the header
+    wins when both are present; `/health`, `/metrics` and `/openapi.json` are always open).
     A URL carrying the token is a credential — it lands in browser history and in anyone you
     share the link with. The service's request log records `url.pathname` only, so tokens never
     reach it.

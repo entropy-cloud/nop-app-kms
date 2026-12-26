@@ -98,6 +98,9 @@ Exit criteria:
 
 ## Closure
 
+- dispatch audit #audit-r1-2026-12-27-0720-wi3-config-surface-fixes-plan-1-9c41bd7e to audit-wi3
+- accepted #audit-r1-2026-12-27-0720-wi3-config-surface-fixes-plan-1-9c41bd7e: closure audit PASS (audit-wi3, independent of exec-wi3/exec-wi3b/review-wi3) — verify keys re-run live: config-tests 24/0 绿；config-no-consumer-report exit 0，56 零消费键全部三分类（dead-key=46 inline-read=9 non-java-consumer=1，报告落 `_tmp/wi3-audit-no-consumer.json`，schema=check-report-v1），3 个抽验键均为 dead-key 候选；config-yaml-defaults exit 0（`--output _tmp/wi3-audit-config --verify`，未写 `analyzed/`）；doc-checks exit 0。行为抽验：`--report` 拒绝 `analyzed/`（exit 2）；工具仅输出候选不判死（CLASSIFICATIONS + candidate:* reason）；yaml 分流与 method/role/roleBasis:heuristic 由 `tools/tests/ingest-config.test.mjs` 夹具证明；`git status -- analyzed/` 干净（数据面未动）。owner-doc `knowledge-query.md` :143-145 与实现对齐（yaml main 源域限定 + testOverrides、consumer method/role heuristic、check-config-keys 零消费三分类检查面，current-tense）；Deferred owner-doc 条目 adjudicated landed、Phase 3 owner-doc 项已勾选；全计划无未勾选在scope项；log 条目在 `docs/logs/2026/12-27.md`；`plan-status --check` receipt integrity PASS。
+
 ## Deferred But Adjudicated
 
 - 56 键的逐条最终裁定（dead vs 口径）归 convergence attributed 流程——reopening event: 本 WI 报告落地后人裁。

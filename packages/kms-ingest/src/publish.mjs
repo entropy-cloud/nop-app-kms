@@ -21,6 +21,26 @@ import { TARGET_RE } from './job.mjs';
 const INDEX_TAIL_BYTES = 4096;
 const TARGET_MAX = 64;
 
+// Module-level per-job publication mutex. The service path serializes through
+// createPublisher's own per-job lock; raw publishJob callers (tests, the
+// CLI seam) get the same guarantee here so a loser that loses the copy race
+// can never CAS-write `failed` over a winner's `succeeded` record.
+const publishLocks = new Map();
+
+async function withPublishLock(id, fn) {
+  const previous = publishLocks.get(id) ?? Promise.resolve();
+  const run = previous.then(fn, fn);
+  const tail = run.then(
+    () => {},
+    () => {},
+  );
+  publishLocks.set(id, tail);
+  void tail.finally(() => {
+    if (publishLocks.get(id) === tail) publishLocks.delete(id);
+  });
+  return run;
+}
+
 // Service credentials are never inherited by a child the service spawns.
 const SECRET_ENV_NAMES = Object.freeze([
   'PDF_PIPELINE_TOKEN',
@@ -293,69 +313,71 @@ export async function publishJob({
   const at = new Date(clock()).toISOString();
   const format = job.input.format ?? 'pdf';
 
-  const copied = await copyToCorpus({
-    source,
-    analyzedRoot,
-    target: job.options.target,
-    onConflict: publish.onConflict,
-    id8,
-  });
-
-  if (!copied.ok) {
-    log?.warn?.({
-      event: 'publish.copy-failed',
-      id: job.id,
-      target: copied.target,
-      error: copied.error,
-      message: copied.cause?.message ?? null,
-      code: copied.cause?.code ?? null,
+  return withPublishLock(job.id, async () => {
+    const copied = await copyToCorpus({
+      source,
+      analyzedRoot,
+      target: job.options.target,
+      onConflict: publish.onConflict,
+      id8,
     });
+
+    if (!copied.ok) {
+      log?.warn?.({
+        event: 'publish.copy-failed',
+        id: job.id,
+        target: copied.target,
+        error: copied.error,
+        message: copied.cause?.message ?? null,
+        code: copied.cause?.code ?? null,
+      });
+      return writePublished({
+        store,
+        jobId: job.id,
+        observed,
+        published: publicationResult({
+          status: 'failed',
+          target: copied.target,
+          at,
+          format,
+          index: skippedIndex(),
+          error: copied.error,
+        }),
+      });
+    }
+
+    let index = skippedIndex();
+    if (publish.index?.enabled) {
+      const timeoutMs = Math.min(
+        publish.index.timeoutMs,
+        indexTimeoutMs === null ? publish.index.timeoutMs : indexTimeoutMs,
+      );
+      index = await runIndexHandoff({
+        config,
+        target: copied.target,
+        analyzedRoot,
+        analyzedPath: copied.destination,
+        timeoutMs,
+        spawnImpl,
+        log,
+        jobId: job.id,
+        clock,
+      });
+    }
+
     return writePublished({
       store,
       jobId: job.id,
       observed,
       published: publicationResult({
-        status: 'failed',
+        status: 'succeeded',
         target: copied.target,
         at,
         format,
-        index: skippedIndex(),
-        error: copied.error,
+        index,
+        error: null,
       }),
     });
-  }
-
-  let index = skippedIndex();
-  if (publish.index?.enabled) {
-    const timeoutMs = Math.min(
-      publish.index.timeoutMs,
-      indexTimeoutMs === null ? publish.index.timeoutMs : indexTimeoutMs,
-    );
-    index = await runIndexHandoff({
-      config,
-      target: copied.target,
-      analyzedRoot,
-      analyzedPath: copied.destination,
-      timeoutMs,
-      spawnImpl,
-      log,
-      jobId: job.id,
-      clock,
-    });
-  }
-
-  return writePublished({
-    store,
-    jobId: job.id,
-    observed,
-    published: publicationResult({
-      status: 'succeeded',
-      target: copied.target,
-      at,
-      format,
-      index,
-      error: null,
-    }),
   });
 }
 

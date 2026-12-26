@@ -9,9 +9,8 @@ import { DatabaseSync } from 'node:sqlite';
 import { randomBytes, timingSafeEqual } from 'node:crypto';
 import { createServer } from 'node:http';
 import { spawn } from 'node:child_process';
-import { existsSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { readFile as readFsFile } from 'node:fs/promises';
-import { createRequire } from 'node:module';
 import path from 'node:path';
 import { stderrLine } from './log.ts';
 import {
@@ -29,20 +28,17 @@ import {
   loadBilingual,
   loadConceptMap,
   resolveGlossaryPath,
-  normalizeKey,
 } from './glossary.ts';
 import {
   graphNeighbors,
   graphPath,
   loadConfigGraph,
   loadLibraryGraph,
-  resolveNodeId,
-  EDGE_KINDS,
   type LoadedGraph,
 } from './graph.ts';
 import { createEmbedder, probeEmbedder } from './embed.ts';
 import { CHUNK_KINDS } from './kinds.ts';
-import { walkDocs, readState, isS5Done } from './walk.ts';
+import { walkDocs } from './walk.ts';
 import {
   chapterHashDiff,
   compileStatus,
@@ -50,12 +46,12 @@ import {
   INPUT_NAMES,
   type CompileInputs,
 } from './fingerprint.ts';
-import { OPERATIONS, USAGE } from './api-catalog.ts';
+import { OPERATIONS } from './api-catalog.ts';
 import { createLlmClient, probeLlm, type LlmClient } from './deepsearch/llm.ts';
 import { runDeepsearch as runDeepsearchEngine } from './deepsearch/engine.ts';
 import { JobGate, Semaphore } from './deepsearch/concurrency.ts';
 import { JobManager } from './deepsearch/jobs.ts';
-import { JobDb, deriveIndexBuildId } from './deepsearch/jobdb.ts';
+import { JobDb } from './deepsearch/jobdb.ts';
 import { assertEgressPolicy } from './deepsearch/netgate.ts';
 import { startLanggraphRun } from './deepsearch/graph.ts';
 import { stateProjection } from './deepsearch/state.ts';
@@ -64,12 +60,10 @@ import {
   withDeepsearchPreset,
   type DeepsearchRequestOptions,
 } from './deepsearch/presets.ts';
-import { buildGuidance, sendV1Error, classifyThrown, codeForStatus } from './v1.ts';
 import { synthesizeMessages } from './deepsearch/prompts.ts';
 import { evaluateRanking, answerAnchorCoverage, type RankedItem } from './metrics.ts';
 // service-discovery convention: capabilities + successor openapi.json are pure
 // projections of the same operation registry (api-catalog.ts).
-import { buildCapabilities } from './capabilities.ts';
 import { buildProjectedOpenApi } from './openapi-projected.ts';
 import {
   validateLogicalKey,
@@ -95,7 +89,7 @@ import {
 import { impactAnalysisFor, ImpactParameterError } from './impact.ts';
 import { modelChecksFor, type ModelCheckFilters } from './check-results.ts';
 import { derivedKnowledgeFor, type DerivedKnowledgeFilters } from './derived-knowledge.ts';
-import { bearerFrom, corsHeadersFor, RateLimiter } from './auth.ts';
+import { bearerFrom, corsHeadersFor } from './auth.ts';
 import type { RegistryDb } from './registry-db.ts';
 import { RegistryError } from './registry-db.ts';
 import { createMcpHandler } from './mcp.ts';
@@ -144,7 +138,7 @@ const PUBLIC_RPC_OPERATIONS = new Set([
 // Service-discovery endpoints are always public, read-only and unauthenticated
 // (convention §Required Discovery Endpoints); /health stays open as before.
 function isPublicDiscoveryPath(pathname: string): boolean {
-  return pathname === '/openapi.json' || pathname === '/v1/capabilities';
+  return pathname === '/openapi.json';
 }
 
 /** Project-level allowlist check (inlined from the deleted access.ts adapter). */
@@ -587,77 +581,7 @@ function resolveCorpus(config: any, root: string): string {
 
 // Aggregate shape the console renders as CSS bars — computed here so the page stays a thin
 // client with no query language of its own. Bounded (top 12 orgs) to keep the payload small.
-function buildDistribution(store: any) {
-  const byOrg = store.db
-    .prepare(
-      `SELECT CASE WHEN instr(doc,'/')>0 THEN substr(doc,1,instr(doc,'/')-1) ELSE doc END AS org,
-            COUNT(DISTINCT doc) AS docs, COUNT(*) AS chunks
-     FROM chunks GROUP BY org ORDER BY chunks DESC LIMIT 12`,
-    )
-    .all();
-  const byClass = store.db
-    .prepare(
-      `SELECT class, COUNT(*) AS chunks, COUNT(DISTINCT doc) AS docs FROM chunks GROUP BY class ORDER BY class`,
-    )
-    .all();
-  const byKind = store.db
-    .prepare('SELECT kind, COUNT(*) AS chunks FROM chunks GROUP BY kind ORDER BY kind')
-    .all();
-  return {
-    byOrg,
-    byClass: byClass.map((r: any) => ({
-      class: r.class ?? 'unclassified',
-      docs: r.docs,
-      chunks: r.chunks,
-    })),
-    byKind: byKind.map((r: any) => ({ kind: r.kind, chunks: r.chunks })),
-  };
-}
 
-// In-process request counters (ServiceState already tracks these; previously nothing
-// exposed them, so latency regressions were invisible from the console).
-function serviceStats(state: any) {
-  const lat = [...state.recentLatencies].sort((a, b) => a - b);
-  const pct = (p: number) =>
-    lat.length ? lat[Math.min(lat.length - 1, Math.floor(p * lat.length))] : null;
-  const endpoints: Record<string, { count: number; p50: number | null; p95: number | null }> = {};
-  for (const [route, samples] of state.endpointLatencies ?? []) {
-    const sorted = [...samples].sort((a: number, b: number) => a - b);
-    endpoints[route] = {
-      count: sorted.length,
-      p50: sorted.length ? sorted[Math.floor(0.5 * sorted.length)] : null,
-      p95: sorted.length
-        ? sorted[Math.min(sorted.length - 1, Math.floor(0.95 * sorted.length))]
-        : null,
-    };
-  }
-  const scenarioIds = state.scenarioHits ? [...state.scenarioHits.keys()] : [];
-  const scenarioTotal = scenarioIds.reduce(
-    (sum: number, id: string) => sum + (state.scenarioHits.get(id) ?? 0),
-    0,
-  );
-  return {
-    uptime_s: Math.round((Date.now() - state.startedAt) / 1000),
-    requests_served: state.requestsServed,
-    latency: {
-      samples: lat.length,
-      p50: pct(0.5),
-      p95: pct(0.95),
-      last: lat.length ? lat[lat.length - 1] : null,
-    },
-    // per-endpoint rings (WI-O3): route-level p50/p95 for the capacity bar
-    endpoints,
-    // scenario observability summary (WI-S1 hook + WI-O3): the runner tags requests
-    // with X-KQS-Scenario; per-id counts live in state.scenarioHits
-    scenarios: {
-      tagged_requests: scenarioTotal,
-      distinct_ids: scenarioIds.length,
-      last_id: state.lastScenarioId ?? null,
-    },
-    rss_mb: Math.round((process.memoryUsage().rss / (1024 * 1024)) * 10) / 10,
-    reindex: state.reindex ? state.reindex.summary() : null,
-  };
-}
 
 // ---- reindex job (console write surface) ----
 //
@@ -1642,7 +1566,7 @@ async function serveRpc(state: any, req: any, res: any, url: URL): Promise<void>
       }
       throw new RpcError(RPC_ERRORS.invalidParameter, `unknown operation: ${operation}`);
     }
-    if (operation === 'KnowledgeQueryApi__libraries') {
+    if (operation === 'NopKmsSearchApi__libraries') {
       const reg = state.registry;
       // Effective access: a NopKmsLibrary row owns the default verdict; the YAML
       // readers/departments keep applying until the migration retires them.
@@ -1671,7 +1595,7 @@ async function serveRpc(state: any, req: any, res: any, url: URL): Promise<void>
       ok(project(data));
       return;
     }
-    if (operation === 'KnowledgeQueryApi__route') {
+    if (operation === 'NopKmsSearchApi__route') {
       // Library-exempt by contract: `library` is never read, accepted or required here.
       // Multi-subdomain refusal comes only from the question text via the router verdict.
       const question = String(body.q ?? body.question ?? query.q ?? query.question ?? '').trim();
@@ -1718,7 +1642,7 @@ async function serveRpc(state: any, req: any, res: any, url: URL): Promise<void>
       ok(projected);
       return;
     }
-    if (operation === 'KnowledgeQueryApi__search') {
+    if (operation === 'NopKmsSearchApi__search') {
       const lib = libFor(query, body);
       const store = requireStore(state, lib.id);
       const opts = parseSearchRequest(query, body, state.config);
@@ -1746,7 +1670,7 @@ async function serveRpc(state: any, req: any, res: any, url: URL): Promise<void>
       ok(project(data));
       return;
     }
-    if (operation === 'KnowledgeQueryApi__readChapter') {
+    if (operation === 'NopKmsSearchApi__readChapter') {
       const lib = libFor(query, body);
       const doc = String(query.doc ?? body.doc ?? '');
       const file = String(query.file ?? body.file ?? '');
@@ -1757,7 +1681,7 @@ async function serveRpc(state: any, req: any, res: any, url: URL): Promise<void>
       ok(project({ doc, chapterFile: file, title: null, summary: null, pages: null, text }));
       return;
     }
-    if (operation === 'KnowledgeQueryApi__stats') {
+    if (operation === 'NopKmsSearchApi__stats') {
       const lib = libFor(query, body);
       const store = requireStore(state, lib.id);
       const chunks = store.chunkCount();
@@ -1765,7 +1689,7 @@ async function serveRpc(state: any, req: any, res: any, url: URL): Promise<void>
       ok(project({ chunks, docs, indexReady: true, health: { ok: true } }));
       return;
     }
-    if (operation === 'KnowledgeQueryApi__compileStatus') {
+    if (operation === 'NopKmsSearchApi__compileStatus') {
       const lib = libFor(query, body);
       const store = requireStore(state, lib.id);
       const corpus = corpusPathFor(lib, state.root);
@@ -1786,7 +1710,7 @@ async function serveRpc(state: any, req: any, res: any, url: URL): Promise<void>
       ok(project(data));
       return;
     }
-    if (operation === 'KnowledgeQueryApi__claims') {
+    if (operation === 'NopKmsSearchApi__claims') {
       // Library-scoped like every other data operation: claims.yaml lives at the library
       // corpus root, never at the repo root or another library's workdir. A missing file
       // is an empty list, not an error (same rule as telemetry ledgers).
@@ -1812,7 +1736,7 @@ async function serveRpc(state: any, req: any, res: any, url: URL): Promise<void>
       );
       return;
     }
-    if (operation === 'KnowledgeQueryApi__lineage') {
+    if (operation === 'NopKmsSearchApi__lineage') {
       // Library-scoped like __claims: spans come from that library's analyzed corpus
       // root, so an index is not required. A required claimKey OR uri selects the chain;
       // answerId is deliberately absent (no standalone answer store in v1).
@@ -1829,9 +1753,9 @@ async function serveRpc(state: any, req: any, res: any, url: URL): Promise<void>
       return;
     }
     if (
-      operation === 'KnowledgeWikiApi__pages' ||
-      operation === 'KnowledgeWikiApi__page' ||
-      operation === 'KnowledgeWikiApi__wikiStatus'
+      operation === 'NopKmsWikiApi__pages' ||
+      operation === 'NopKmsWikiApi__page' ||
+      operation === 'NopKmsWikiApi__wikiStatus'
     ) {
       // Wiki artifacts are corpus files, not index rows. Like __claims they need no
       // ready index, but they are library-scoped and visibility-enforced like every
@@ -1840,13 +1764,13 @@ async function serveRpc(state: any, req: any, res: any, url: URL): Promise<void>
       enforceVisibility(lib);
       selectedLibrary = lib.id;
       const corpus = corpusPathFor(lib, state.root);
-      if (operation === 'KnowledgeWikiApi__pages') {
+      if (operation === 'NopKmsWikiApi__pages') {
         const target = String(body.target ?? query.target ?? '') || undefined;
         const pages = loadWikiPages(corpus, { target });
         ok(project({ library: lib.id, pages, total: pages.length }));
         return;
       }
-      if (operation === 'KnowledgeWikiApi__wikiStatus') {
+      if (operation === 'NopKmsWikiApi__wikiStatus') {
         ok(project({ library: lib.id, ...wikiStatus(corpus, state.storeFor(lib.id)) }));
         return;
       }
@@ -1870,15 +1794,15 @@ async function serveRpc(state: any, req: any, res: any, url: URL): Promise<void>
       return;
     }
     if (
-      operation === 'KnowledgeQueryApi__traceability' ||
-      operation === 'KnowledgeQueryApi__traceabilityGaps' ||
-      operation === 'KnowledgeQueryApi__symbolTrace'
+      operation === 'NopKmsSearchApi__traceability' ||
+      operation === 'NopKmsSearchApi__traceabilityGaps' ||
+      operation === 'NopKmsSearchApi__symbolTrace'
     ) {
       // WI8 coverage questions over the knowledge-object store. These read the ko store,
       // NOT the FTS index, so like __claims they need no ready index; an absent store is
       // the honest-empty case, never a 503. Flat args only; @selection projects the
       // envelope like every other operation.
-      if (operation === 'KnowledgeQueryApi__traceability') {
+      if (operation === 'NopKmsSearchApi__traceability') {
         // T1: exactly one of requirementId / requirementKey (validation inside the
         // shared query core); the frozen by-id lookup stays the requirementId path.
         const requirementId = body.requirementId ?? query.requirementId;
@@ -1910,7 +1834,7 @@ async function serveRpc(state: any, req: any, res: any, url: URL): Promise<void>
         }
         return;
       }
-      if (operation === 'KnowledgeQueryApi__traceabilityGaps') {
+      if (operation === 'NopKmsSearchApi__traceabilityGaps') {
         const kind = validateGapKind(body.kind ?? query.kind);
         ok(project(await traceabilityGapsData(state, kind)));
         return;
@@ -1921,7 +1845,7 @@ async function serveRpc(state: any, req: any, res: any, url: URL): Promise<void>
       ok(project(await symbolTraceData(state, ref)));
       return;
     }
-    if (operation === 'KnowledgeQueryApi__impactAnalysis') {
+    if (operation === 'NopKmsSearchApi__impactAnalysis') {
       // T4: canonical request { refs: string[], depth?: integer }. The array is passed
       // through verbatim — no comma splitting. On the GET face the repeated
       // `refs=<percent-encoded ref>` query parameters carry the array (design §5.5
@@ -1931,7 +1855,7 @@ async function serveRpc(state: any, req: any, res: any, url: URL): Promise<void>
       ok(project(await impactAnalysisData(state, { refs, depth })));
       return;
     }
-    if (operation === 'KnowledgeQueryApi__modelChecks') {
+    if (operation === 'NopKmsSearchApi__modelChecks') {
       // M-K6: check-result retrieval over the knowledge-object store — by tool, by
       // result status (§8 four-state or MC severity, verbatim), and/or by anchored
       // model. Reads the ko store, not the FTS index, so like __traceability it needs
@@ -1940,7 +1864,7 @@ async function serveRpc(state: any, req: any, res: any, url: URL): Promise<void>
       ok(project(modelChecksData(state, parseModelCheckArgs(query, body))));
       return;
     }
-    if (operation === 'KnowledgeQueryApi__derivedKnowledge') {
+    if (operation === 'NopKmsSearchApi__derivedKnowledge') {
       // M3-WI9: read-only retrieval over `derived-knowledge` objects, filtered by
       // epistemic class, channel, kind, subject and/or scope. Same store-backed
       // contract as __modelChecks: no ready index needed, an absent store is the
@@ -1949,20 +1873,25 @@ async function serveRpc(state: any, req: any, res: any, url: URL): Promise<void>
       ok(project(derivedKnowledgeData(state, parseDerivedKnowledgeArgs(query, body))));
       return;
     }
-    if (operation === 'KnowledgeQueryApi__graphNeighbors') {
+    if (operation === 'NopKmsSearchApi__graphNeighbors') {
       namedLibrary(query, body);
       const g = rpcGraph(state, query, body);
       const id = String(query.id ?? body.id ?? '');
       if (!g) throw new RpcError(RPC_ERRORS.notFound, 'concept map not available');
+      // Flat-argument contract: `kinds` is a comma-separated string, the engine
+      // takes a Set (the deleted /v1 adapter did the same conversion).
+      const kindsRaw = query.kinds ?? body.kinds;
       const found = graphNeighbors(g, id, {
-        depth: Number(query.depth ?? 1),
-        limit: Number(query.limit ?? 20),
-        kinds: query.kinds ? String(query.kinds).split(',') : undefined,
+        depth: Number(query.depth ?? body.depth ?? 1),
+        limit: Number(query.limit ?? body.limit ?? 20),
+        kinds: kindsRaw
+          ? new Set(String(kindsRaw).split(',').map((k: string) => k.trim()))
+          : undefined,
       } as any);
       ok(project(found ?? { nodes: [], edges: [], truncated: false }));
       return;
     }
-    if (operation === 'KnowledgeQueryApi__graphPath') {
+    if (operation === 'NopKmsSearchApi__graphPath') {
       namedLibrary(query, body);
       const g = rpcGraph(state, query, body);
       if (!g) throw new RpcError(RPC_ERRORS.notFound, 'concept map not available');
@@ -1979,7 +1908,7 @@ async function serveRpc(state: any, req: any, res: any, url: URL): Promise<void>
       );
       return;
     }
-    if (operation === 'KnowledgeQueryApi__domain') {
+    if (operation === 'NopKmsSearchApi__domain') {
       const kind = String(query.kind ?? body.kind ?? 'glossary');
       const domain = state.config.domain ?? {};
       let data: any = null;
@@ -2000,7 +1929,7 @@ async function serveRpc(state: any, req: any, res: any, url: URL): Promise<void>
       ok(project(data));
       return;
     }
-    if (operation === 'KnowledgeQueryApi__synthesize') {
+    if (operation === 'NopKmsSearchApi__synthesize') {
       const lib = libFor(query, body);
       const store = requireStore(state, lib.id);
       const question = String(query.q ?? body.q ?? '');
@@ -2205,7 +2134,7 @@ async function serveRpc(state: any, req: any, res: any, url: URL): Promise<void>
       );
       return;
     }
-    if (operation === 'KnowledgeQueryApi__evaluate') {
+    if (operation === 'NopKmsSearchApi__evaluate') {
       const lib = libFor(query, body);
       const store = requireStore(state, lib.id);
       const casesIn = Array.isArray(body.cases) ? body.cases : null;
@@ -2286,7 +2215,7 @@ async function serveRpc(state: any, req: any, res: any, url: URL): Promise<void>
       ok(project({ cases: casesOut, aggregate, k }));
       return;
     }
-    if (operation === 'KnowledgeQueryApi__deepsearch') {
+    if (operation === 'NopKmsSearchApi__deepsearch') {
       const lib = libFor(query, body);
       const store = requireStore(state, lib.id);
       const parsed = parseDeepsearchRequest(body);
@@ -2328,7 +2257,7 @@ async function serveRpc(state: any, req: any, res: any, url: URL): Promise<void>
       ok(project(result));
       return;
     }
-    if (operation === 'KnowledgeQueryApi__events' || operation === 'KnowledgeQueryApi__cost') {
+    if (operation === 'NopKmsSearchApi__events' || operation === 'NopKmsSearchApi__cost') {
       const lib = resolveLibraryArg(state.registry, query.library ?? body.library);
       enforceVisibility(lib);
       selectedLibrary = lib.id;
@@ -2350,7 +2279,7 @@ async function serveRpc(state: any, req: any, res: any, url: URL): Promise<void>
       ok(project({ library: lib.id, records: ledger.records, total: ledger.total }));
       return;
     }
-    if (operation === 'KnowledgeQueryApi__reindex') {
+    if (operation === 'NopKmsSearchApi__reindex') {
       throw new RpcError(RPC_ERRORS.notFound, 'use POST /admin/reindex for index mutation');
     }
     throw new RpcError(RPC_ERRORS.invalidParameter, `unknown operation: ${operation}`);
@@ -2632,234 +2561,6 @@ export function parseDeepsearchRequest(body: any): {
   return { question, filter, options, preset };
 }
 
-async function serveDeepsearch(state: any, req: any, res: any, url: any, v1 = false) {
-  if (!state.deepsearch.available) {
-    send(res, 404, { error: 'deepsearch not available', reason: state.deepsearch.reason });
-    return;
-  }
-  if (url.pathname === '/deepsearch/jobs' && req.method === 'POST') {
-    if (!state.store) {
-      send(res, 503, { error: 'index not built; run index.ts first' });
-      return;
-    }
-    const body = await readJsonBody(req);
-    const parsed = parseDeepsearchRequest(body);
-    const out = await state.jobManager.admit(
-      { q: parsed.question, filter: parsed.filter, options: parsed.options, preset: parsed.preset },
-      () => ({
-        store: state.store,
-        embedder: state.embedder,
-        config: state.config,
-        llm: state.deepsearch.llm,
-        vectors: state.vectors,
-        llmGate: {
-          acquire: (opts: { signal?: AbortSignal; timeoutMs?: number }) =>
-            state.llmSemaphore.acquire(opts),
-          release: () => {
-            state.llmSemaphore.release();
-          },
-        },
-      }),
-    );
-    if ('retryAfter' in out) {
-      send(
-        res,
-        429,
-        { error: 'deepsearch slot overflow', retryAfter: out.retryAfter },
-        { 'retry-after': String(out.retryAfter) },
-      );
-      return;
-    }
-    // the literal admission status: 202 Accepted means queued
-    send(
-      res,
-      202,
-      { id: out.job.id, status: 'queued' },
-      { location: `/deepsearch/jobs/${out.job.id}` },
-    );
-    return;
-  }
-  if (url.pathname.startsWith('/deepsearch/jobs/')) {
-    const parts = url.pathname.split('/').filter(Boolean); // [deepsearch, jobs, id, sub?]
-    const job = state.jobManager.get(decodeURIComponent(parts[2] || ''));
-    if (!job) {
-      send(res, 404, { error: 'no such job' });
-      return;
-    }
-    const sub = parts[3];
-    if (!sub && req.method === 'GET') {
-      send(res, 200, jobSummary(job));
-      return;
-    }
-    if (sub === 'events' && req.method === 'GET') {
-      send(res, 200, { id: job.id, count: job.events.length, events: job.events });
-      return;
-    }
-    if (!sub && req.method === 'DELETE') {
-      const out = state.jobManager.cancel(job.id);
-      send(res, 200, { id: job.id, status: out.status, error: out.error ?? null });
-      return;
-    }
-    if (sub === 'resume' && req.method === 'POST') {
-      const body = await readJsonBody(req);
-      const clarification = String(body.clarification ?? '').trim();
-      if (!clarification) {
-        send(res, 400, { error: 'clarification is required: {clarification: string}' });
-        return;
-      }
-      if (job.status === 'clarify') {
-        const out = state.jobManager.resumeClarify(job.id, clarification);
-        if (!out.ok) {
-          send(res, 409, { error: out.error, status: out.status });
-          return;
-        }
-        send(res, 202, { id: job.id, status: out.status });
-        return;
-      }
-      // interrupted job: replay from START against the SAME index snapshot (design §8)
-      const jobRow = state.jobDb ? state.jobDb.getJob(job.id) : null;
-      const buildId = jobRow ? jobRow.index_build_id : null;
-      if (buildId) {
-        const current = deriveIndexBuildId(state.store);
-        if (current !== buildId) {
-          send(res, 409, {
-            error: `index snapshot changed since this job ran (${buildId} -> ${current}); re-ask instead`,
-          });
-          return;
-        }
-      }
-      const out = state.jobManager.resumeInterrupted(job.id);
-      if (!out.ok) {
-        send(res, 409, { error: out.error, status: out.status });
-        return;
-      }
-      send(res, 202, { id: job.id, status: out.status });
-      return;
-    }
-    send(res, 404, { error: `no route: ${req.method} ${url.pathname}` });
-    return;
-  }
-  if (url.pathname === '/deepsearch/jobs' && req.method === 'GET') {
-    send(res, 200, {
-      usage: 'POST /deepsearch/jobs to enqueue; GET /deepsearch/jobs/{id} to poll.',
-      jobs: state.jobManager.stats,
-    });
-    return;
-  }
-  if (url.pathname !== '/deepsearch' || req.method !== 'POST') {
-    send(res, 404, { error: `no route: ${req.method} ${url.pathname}` });
-    return;
-  }
-  if (!state.store) {
-    send(res, 503, { error: 'index not built; run index.ts first' });
-    return;
-  }
-  const body = await readJsonBody(req);
-  const parsed = parseDeepsearchRequest(body);
-  if (parsed.options.clarify === true) {
-    // decision ledger #2: clarification interrupts need the job surface (suspend/resume);
-    // the synchronous endpoint cannot park a request mid-graph
-    send(res, 400, { error: 'options.clarify requires job mode (POST /deepsearch/jobs)' });
-    return;
-  }
-  // sync runs pass the same slot gate as jobs; overflow is a 429, never a queue wait
-  const entry = await state.deepsearchGate.acquire();
-  if (!entry.ok) {
-    const retryAfter = entry.retryAfter ?? 5;
-    send(res, 429, { error: 'deepsearch slot overflow' }, { 'retry-after': String(retryAfter) });
-    return;
-  }
-  const controller = new AbortController();
-  res.on('close', () => {
-    controller.abort(); // a gone client stops paying for LLM calls
-  });
-  try {
-    const result = await runDeepsearch(state, parsed, controller.signal, v1);
-    send(res, 200, {
-      usage:
-        'Deep retrieval answer with per-claim citation verification. unsupported[] lists assertions the evidence could not back.',
-      ...result,
-    });
-  } catch (e) {
-    if (e instanceof FilterError) {
-      send(res, 400, { error: e.message });
-      return;
-    }
-    if ((e as any)?.kind === 'aborted' || controller.signal.aborted) {
-      send(res, 499, { error: 'client closed the request' });
-      return;
-    }
-    throw e;
-  } finally {
-    entry.release?.();
-  }
-}
-
-function jobSummary(job: {
-  id: string;
-  status: string;
-  q: string;
-  createdAt: number;
-  startedAt: number | null;
-  finishedAt: number | null;
-  events: { at: number; event: string; payload: Record<string, unknown> }[];
-  result: Record<string, unknown> | null;
-  error: string | null;
-}) {
-  const result = job.result as { round?: number; aspects?: unknown[]; stats?: unknown } | null;
-  return {
-    id: job.id,
-    status: job.status,
-    q: job.q,
-    created_at: job.createdAt,
-    started_at: job.startedAt,
-    finished_at: job.finishedAt,
-    round: result?.round ?? null,
-    aspects: result?.aspects ?? [],
-    stats: result?.stats ?? null,
-    eventCount: job.events.length,
-    events: job.events,
-    result: job.result,
-    error: job.error,
-  };
-}
-
-// Engine dispatch (WI-DS3): runDeepsearch picks the configured engine and names the one
-// that actually ran. Langgraph wiring failures fall back to sequential inside the engine.
-export async function runDeepsearch(
-  state: any,
-  parsed: any,
-  signal: AbortSignal,
-  includeCoverage = false,
-  store: Store | null = null,
-  llmOverride: LlmClient | null = null,
-) {
-  const { state: result, engine } = await runDeepsearchEngine(
-    { question: parsed.question, filter: parsed.filter, options: parsed.options },
-    {
-      store: store ?? state.store,
-      embedder: state.embedder,
-      // preset dial (deployment design §2.4): materialized per request into a config
-      // clone — explicit options already won inside withDeepsearchPreset
-      config: withDeepsearchPreset(state.config, parsed.preset ?? null, parsed.options ?? null),
-      llm: llmOverride ?? state.deepsearch.llm,
-      vectors: state.vectors || undefined,
-      signal,
-      log: state.log,
-    },
-  );
-  state.suspiciousEvidence += result.flags.filter(
-    (f: { kind: string }) => f.kind === 'suspicious-evidence',
-  ).length;
-  const projection = stateProjection(
-    result,
-    // legacy POST /deepsearch stays byte-frozen (roadmap invariant 1): the new field is
-    // a /v1-face addition, so the route decides, the config switch only narrows /v1
-    includeCoverage && state.config.deepsearch?.['coverage-ledger'] !== false,
-  );
-  return { ...projection, deepsearch: { engine } };
-}
-
 // WI-E1: /v1 path prefix -> required token scope. Unlisted /v1 paths (openapi.json)
 // need only a valid token; the legacy tree keeps token-only semantics (compat).
 function requiredRpcScope(operation: string): string | null {
@@ -2915,27 +2616,49 @@ function requiredRpcScope(operation: string): string | null {
   return null;
 }
 
-function requiredScope(pathname: string): string | null {
-  if (pathname.startsWith('/v1/search')) return 'search';
-  if (pathname.startsWith('/v1/deepsearch')) return 'deepsearch';
-  if (pathname.startsWith('/v1/graph')) return 'graph';
-  if (pathname.startsWith('/v1/traceability/')) return 'search';
-  if (pathname.startsWith('/v1/model/')) return 'search';
-  if (pathname.startsWith('/v1/knowledge/')) return 'search';
-  if (pathname.startsWith('/v1/domain')) return 'domain';
-  if (pathname === '/v1/stats' || pathname === '/v1/chapter') return 'search';
-  return null;
+// Engine dispatch (WI-DS3): runDeepsearch picks the configured engine and names the one
+// that actually ran. Langgraph wiring failures fall back to sequential inside the engine.
+export async function runDeepsearch(
+  state: any,
+  parsed: any,
+  signal: AbortSignal,
+  includeCoverage = false,
+  store: Store | null = null,
+  llmOverride: LlmClient | null = null,
+) {
+  const { state: result, engine } = await runDeepsearchEngine(
+    { question: parsed.question, filter: parsed.filter, options: parsed.options },
+    {
+      store: store ?? state.store,
+      embedder: state.embedder,
+      // preset dial (deployment design §2.4): materialized per request into a config
+      // clone — explicit options already won inside withDeepsearchPreset
+      config: withDeepsearchPreset(state.config, parsed.preset ?? null, parsed.options ?? null),
+      llm: llmOverride ?? state.deepsearch.llm,
+      vectors: state.vectors || undefined,
+      signal,
+      log: state.log,
+    },
+  );
+  state.suspiciousEvidence += result.flags.filter(
+    (f: { kind: string }) => f.kind === 'suspicious-evidence',
+  ).length;
+  const projection = stateProjection(
+    result,
+    // legacy POST /deepsearch stays byte-frozen (roadmap invariant 1): the new field is
+    // a /v1-face addition, so the route decides, the config switch only narrows /v1
+    includeCoverage && state.config.deepsearch?.['coverage-ledger'] !== false,
+  );
+  return { ...projection, deepsearch: { engine } };
 }
+
 
 export function createRequestHandler(
   state: any,
-  {
-    baselinePath = null,
-    reindexRunner = null,
-  }: { baselinePath?: string | null; reindexRunner?: any } = {},
+  { reindexRunner = null }: { reindexRunner?: any } = {},
 ) {
   if (reindexRunner) state.reindexRunner = reindexRunner;
-  async function handleLegacy(req: any, res: any, url: any, t0: number, scenarioId = '') {
+  async function handleCore(req: any, res: any, url: any, t0: number, scenarioId = '') {
     try {
       if (req.method === 'GET' && (url.pathname === '/' || url.pathname.startsWith('/assets/'))) {
         const rel = url.pathname === '/' ? 'index.html' : url.pathname.slice(1);
@@ -2999,283 +2722,15 @@ export function createRequestHandler(
         });
         return;
       }
-      if (url.pathname === '/stats') {
-        if (!state.store) {
-          send(res, 503, { error: 'index not built; run index.ts first' });
-          return;
-        }
-        const freshness = await state.freshness();
-        const store = state.store;
-        const byKind = store.db.prepare('SELECT kind, COUNT(*) n FROM chunks GROUP BY kind').all();
-        const kindMap = Object.fromEntries(byKind.map((r: any) => [r.kind, r.n]));
-        const chunkTotal = store.db.prepare('SELECT COUNT(*) AS n FROM chunks').get().n;
-        const vectorTotal = store.vectorCount();
-        const pending = store.pendingEmbedCount();
-        let bytes = null;
-        try {
-          bytes = statSync(state.dbPath).size;
-        } catch {
-          /* index file vanished */
-        }
-        send(res, 200, {
-          index: { path: state.dbPath, docs: freshness.indexed, chunk_count: chunkTotal },
-          chunks: {
-            text: kindMap.text || 0,
-            image_text: kindMap['image-text'] || 0,
-            structure: kindMap.structure || 0,
-            total: chunkTotal,
-          },
-          // domain layer artifact counts (design §7 兼容性; read-only, zero LLM)
-          domain: {
-            glossary_terms: (() => {
-              const c = state.config?.domain?.glossary;
-              if (!c?.enabled) return 0;
-              return loadGlossary(resolveGlossaryPath(String(c.path || '')))?.terms.length ?? 0;
-            })(),
-          },
-          // coverage is the number that decides whether the vector channel can answer at
-          // all: a chunk without a vector is invisible to it (silently, not as an error)
-          coverage: {
-            chunks: chunkTotal,
-            vectors: vectorTotal,
-            pending,
-            pct: chunkTotal ? Math.round((vectorTotal / chunkTotal) * 1000) / 10 : 0,
-          },
-          vectors: { count: vectorTotal, dims: store.distinctDims() },
-          // Vectors can be present and still unusable: with the query-side endpoint down the
-          // channel is off. Coverage alone would look healthy, so report both.
-          embedding: state.embedding,
-          deepsearch: state.deepsearch.enabled
-            ? {
-                enabled: true,
-                engine: state.deepsearch.engine,
-                jobs: state.jobManager?.stats ?? null,
-                llm: {
-                  capacity: state.llmSemaphore.capacity,
-                  inFlight: state.llmSemaphore.inFlight,
-                  pending: state.llmSemaphore.pending,
-                  peak: state.llmSemaphore.peak,
-                },
-                gate: state.deepsearchGate.stats,
-                suspicious_evidence:
-                  state.suspiciousEvidence + (state.jobManager?.stats.suspiciousEvidence ?? 0),
-              }
-            : { enabled: false },
-          distribution: buildDistribution(store),
-          service: serviceStats(state),
-          index_bytes: bytes,
-          build: {
-            last_index_at: store.getMeta('last_index_at'),
-            last_build_ms: store.getMeta('last_build_ms')
-              ? Number(store.getMeta('last_build_ms'))
-              : null,
-            fts_tokenizer: store.getMeta('fts_tokenizer'),
-            embed_model: store.getMeta('embed_model') || null,
-            embed_dim: store.getMeta('embed_dim') ? Number(store.getMeta('embed_dim')) : null,
-            last_embed_at: store.getMeta('last_embed_at') || null,
-          },
-          freshness,
-        });
-        return;
-      }
-      if (url.pathname === '/search' && (req.method === 'GET' || req.method === 'POST')) {
-        if (!state.store) {
-          send(res, 503, { error: 'index not built; run index.ts first' });
-          return;
-        }
-        let body: any = {};
-        if (req.method === 'POST') {
-          body = await readJsonBody(req);
-        }
-        const query = Object.fromEntries(url.searchParams.entries());
-        const opts = parseSearchRequest(query, body, state.config);
-        const result = await search(state.store, state.embedder, state.config, opts, {
-          vectors: state.vectors || undefined,
-          log: state.log,
-          llm: state.deepsearch?.llm || null,
-        });
-        state.requestsServed += 1;
-        state.recentLatencies.push(Date.now() - t0);
-        if (state.recentLatencies.length > 50) state.recentLatencies.shift();
-        send(res, 200, { usage: USAGE.search, ...result });
-        return;
-      }
-      if (url.pathname === '/chapter' && req.method === 'GET') {
-        await serveChapter(state, url.searchParams, res);
-        return;
-      }
-      if (url.pathname === '/doc-structure' && req.method === 'GET') {
-        await serveDocStructure(state, url.searchParams, res);
-        return;
-      }
       if (url.pathname === '/openapi.json' && req.method === 'GET') {
         // Service discovery (convention): OpenAPI 3.1 projected from the operation
         // registry; always public and read-only, served even without an index.
         send(res, 200, buildProjectedOpenApi(OPERATIONS));
         return;
       }
-      if (url.pathname === '/docs' && req.method === 'GET') {
-        send(res, 200, serveDocList(state, url.searchParams));
-        return;
-      }
-      // bilingual terms (WI-DM4): read-only, zero-LLM; region/kind whitelisted filters
-      if (url.pathname === '/domain/terms' && req.method === 'GET') {
-        const bCfg = state.config?.domain?.bilingual;
-        const enabled = Boolean(bCfg?.enabled);
-        const bl = enabled ? loadBilingual(resolveGlossaryPath(String(bCfg.path || ''))) : null;
-        const region = url.searchParams.get('region');
-        const kind = url.searchParams.get('kind');
-        const q = url.searchParams.get('q');
-        const limit = Math.max(1, Math.min(200, Number(url.searchParams.get('limit') || 50)));
-        const offset = Math.max(0, Number(url.searchParams.get('offset') || 0));
-        let pairs = bl?.pairs ?? [];
-        const total = pairs.length;
-        if (region) pairs = pairs.filter((p) => p.region === region);
-        if (kind) pairs = pairs.filter((p) => p.kind === kind);
-        if (q) {
-          const needle = normalizeKey(q);
-          pairs = pairs.filter(
-            (p) =>
-              normalizeKey(p.en).includes(needle) || normalizeKey(p['zh-Hans']).includes(needle),
-          );
-        }
-        const page = pairs.slice(offset, offset + limit);
-        send(res, 200, {
-          enabled,
-          total,
-          filtered: pairs.length,
-          offset,
-          returned: page.length,
-          pairs: page,
-        });
-        return;
-      }
-      // concept map (WI-DM5): term lookup + 1-hop adjacency, read-only, zero-LLM
-      if (url.pathname === '/domain/concepts' && req.method === 'GET') {
-        const cCfg = state.config?.domain?.conceptMap;
-        const enabled = Boolean(cCfg?.enabled);
-        const cm = enabled ? loadConceptMap(resolveGlossaryPath(String(cCfg.path || ''))) : null;
-        const term = url.searchParams.get('term');
-        const limit = Math.max(1, Math.min(100, Number(url.searchParams.get('limit') || 20)));
-        const ids = cm ? [...cm.neighbors.keys()].sort() : [];
-        if (!term) {
-          send(res, 200, {
-            enabled,
-            terms: ids.length,
-            sample: ids.slice(0, limit),
-            note: 'pass ?term=<glossary-id> for the 1-hop adjacency of one term',
-          });
-          return;
-        }
-        const key = term.replace(/^term:/, '');
-        const neighbors = cm?.neighbors.get(key) ?? [];
-        send(res, 200, {
-          enabled,
-          term: key,
-          degree: neighbors.length,
-          neighbors: neighbors.slice(0, limit),
-        });
-        return;
-      }
-      // domain glossary (WI-DM3): read-only, zero-LLM, whitelisted params (design §7);
-      // a missing/disabled artifact is 200 with enabled=false + empty list, not an error
-      if (url.pathname === '/domain/glossary' && req.method === 'GET') {
-        const glCfg = state.config?.domain?.glossary;
-        const enabled = Boolean(glCfg?.enabled);
-        const g = enabled ? loadGlossary(resolveGlossaryPath(String(glCfg.path || ''))) : null;
-        const category = url.searchParams.get('category');
-        const q = url.searchParams.get('q');
-        const limit = Math.max(1, Math.min(200, Number(url.searchParams.get('limit') || 50)));
-        const offset = Math.max(0, Number(url.searchParams.get('offset') || 0));
-        let terms = g?.terms ?? [];
-        const total = terms.length;
-        if (category) terms = terms.filter((t) => t.category === category);
-        if (q) {
-          const needle = normalizeKey(q);
-          terms = terms.filter((t) =>
-            [t.en, t['zh-Hans'], ...t.variants].some((s) => normalizeKey(s).includes(needle)),
-          );
-        }
-        const page = terms.slice(offset, offset + limit);
-        send(res, 200, {
-          enabled,
-          total,
-          filtered: terms.length,
-          offset,
-          returned: page.length,
-          terms: page,
-        });
-        return;
-      }
-      if (url.pathname.startsWith('/docs/') && req.method === 'GET') {
-        const target = decodeURIComponent(url.pathname.slice('/docs/'.length)).replace(/^\/+/, '');
-        const params = new URLSearchParams(url.searchParams);
-        if (!params.get('doc')) params.set('doc', target);
-        await serveDocStructure(state, params, res);
-        return;
-      }
-      if (url.pathname === '/baseline' && req.method === 'GET') {
-        if (!baselinePath || !existsSync(baselinePath)) {
-          send(res, 503, {
-            error: 'baseline fixture not available outside the repository checkout',
-          });
-          return;
-        }
-        // Parsed here, not in the page. The fixture carries nested expectation blocks
-        // (expect.top_doc / expect.live / expect.degraded) which a line-oriented client
-        // parser silently mis-reads — it reported "(未冻结)" for the cross-lingual
-        // sentinels and marked them FAIL while the server-side run passed them.
-        const raw = await readFsFile(baselinePath, 'utf8');
-        const parsed = createRequire(import.meta.url)('js-yaml').load(raw);
-        send(res, 200, { queries: parsed?.queries || [] });
-        return;
-      }
-      if (url.pathname === '/admin/reindex' && (req.method === 'POST' || req.method === 'DELETE')) {
-        if (!state.reindexRunner) {
-          send(res, 501, { error: 'reindex is not available on this server' });
-          return;
-        }
-        if (req.method === 'DELETE') {
-          const out = state.reindexRunner.cancel();
-          if (!out.ok) {
-            send(res, 409, { error: out.error });
-            return;
-          }
-          send(res, 200, out.job);
-          return;
-        }
-        const body = await readJsonBody(req);
-        if (body.confirm !== true) {
-          send(res, 400, {
-            error:
-              'set {confirm:true} to start a reindex (an incremental run; add force:true for a full rebuild)',
-          });
-          return;
-        }
-        if (body.force !== undefined && typeof body.force !== 'boolean') {
-          send(res, 400, { error: 'force must be a boolean' });
-          return;
-        }
-        const out = state.reindexRunner.start({ force: body.force === true });
-        if (!out.ok) {
-          send(res, out.status, { error: out.error });
-          return;
-        }
-        send(res, 202, out.job);
-        return;
-      }
-      if (url.pathname === '/admin/reindex' && req.method === 'GET') {
-        if (!state.reindexRunner) {
-          send(res, 501, { error: 'reindex is not available on this server' });
-          return;
-        }
-        send(res, 200, state.reindexRunner.tail(Number(url.searchParams.get('tail')) || 200));
-        return;
-      }
-      if (url.pathname.startsWith('/deepsearch')) {
-        await serveDeepsearch(state, req, res, url);
-        return;
-      }
+      // M2-WI2 zero-compat: every legacy unversioned route (/stats /search /chapter
+      // /doc-structure /docs* /domain/* /baseline /admin/reindex /deepsearch*) is
+      // removed with no alias; the canonical /r/ surface is the only surface.
       send(res, 404, { error: `no route: ${req.method} ${url.pathname}` });
       return;
     } catch (e) {
@@ -3407,11 +2862,7 @@ export function createRequestHandler(
           rpcError(res, RPC_ERRORS.sessionExpired, 'missing or invalid bearer token');
         } else {
           emitAuthCompletion(RPC_ERRORS.authRequired);
-          if (url.pathname.startsWith('/v1/')) {
-            sendV1Error(res, 401, 'auth-required', 'missing or invalid bearer token');
-          } else {
-            send(res, 401, { error: 'missing or invalid bearer token' });
-          }
+          send(res, 401, { error: 'missing or invalid bearer token' });
         }
         return;
       }
@@ -3422,25 +2873,13 @@ export function createRequestHandler(
           : entry
             ? ((entry.scopes as string[] | undefined) ?? [])
             : [];
-      if (
-        (entry || sessionAuth || machineAuth) &&
-        (url.pathname.startsWith('/v1/') || url.pathname.startsWith('/r/'))
-      ) {
-        const required = url.pathname.startsWith('/r/')
-          ? requiredRpcScope(rpcOperation)
-          : requiredScope(url.pathname);
+      if ((entry || sessionAuth || machineAuth) && url.pathname.startsWith('/r/')) {
+        const required = requiredRpcScope(rpcOperation);
         if (required && !scopes.map(String).includes(required)) {
-          if (url.pathname.startsWith('/r/')) {
-            emitAuthCompletion(RPC_ERRORS.noPermission);
-            rpcError(res, RPC_ERRORS.noPermission, `token lacks the '${required}' scope`, {
-              scope: required,
-            });
-          } else {
-            emitAuthCompletion(RPC_ERRORS.permissionDenied);
-            sendV1Error(res, 403, 'permission-denied', `token lacks the '${required}' scope`, {
-              scope: required,
-            });
-          }
+          emitAuthCompletion(RPC_ERRORS.noPermission);
+          rpcError(res, RPC_ERRORS.noPermission, `token lacks the '${required}' scope`, {
+            scope: required,
+          });
           return;
         }
       }
@@ -3470,32 +2909,6 @@ export function createRequestHandler(
         : [];
       state.authedSessionId = sessionAuth?.sessionId ?? null;
       state.authedUserId = sessionAuth?.userId ?? machineAuth?.userId ?? null;
-    }
-    if (
-      url.pathname === '/search' ||
-      url.pathname === '/v1/search' ||
-      url.pathname.startsWith('/deepsearch') ||
-      url.pathname.startsWith('/v1/deepsearch')
-    ) {
-      if (!state.rateLimiter) {
-        const rl = state.config.server['rate-limit'] ?? {};
-        state.rateLimiter = new RateLimiter(
-          Number(rl['search-per-minute']) || 60,
-          Number(rl['deepsearch-per-minute']) || 10,
-        );
-      }
-      const kind = url.pathname.includes('deepsearch') ? 'deepsearch' : 'search';
-
-      const verdict = state.rateLimiter.take(kind, identity);
-      if (!verdict.ok) {
-        const headers = { 'retry-after': String(verdict.retryAfterSeconds) };
-        if (url.pathname.startsWith('/v1')) {
-          sendV1Error(res, 429, 'rate-limited', 'rate limit exceeded', undefined, headers);
-        } else {
-          send(res, 429, { error: 'rate limit exceeded' }, headers);
-        }
-        return;
-      }
     }
     // WI-E2: HTTP MCP (JSON-RPC over POST) — same handler as stdio, opt-in via
     // server.mcp-http; a notification gets 204, a parse error the -32700 reply.
@@ -3549,399 +2962,16 @@ export function createRequestHandler(
       return;
     }
     // Canonical operation surface (Java-compatible). /r/ routes share the auth gate above
-    // and return the ApiResponse envelope; legacy and /v1 remain byte-frozen adapters.
+    // and return the ApiResponse envelope. M2-WI2 zero-compat: the /v1 and legacy
+    // unversioned trees are removed — anything else is a plain 404.
     if (url.pathname.startsWith('/r/')) {
       await serveRpc(state, req, res, url);
       return;
     }
-    // /v1 is the additive deployment contract (design §2): new fields, error taxonomy,
-    // guidance. The legacy tree below it stays byte-frozen (roadmap invariant 1).
-    if (url.pathname.startsWith('/v1/')) {
-      await serveV1(state, { legacy: handleLegacy }, req, res, url, t0, scenarioId);
-      return;
-    }
-    await handleLegacy(req, res, url, t0, scenarioId);
+    await handleCore(req, res, url, t0, scenarioId);
   };
 }
 
-// ---- /v1 dispatch (deployment design §2.1) ----
-//
-// /v1/search is bespoke (it augments results with the deterministic guidance block).
-// Everything else delegates to the legacy handler through an error-envelope proxy, so
-// the response contract differs only where the design says it must. /v1/deepsearch calls
-// serveDeepsearch DIRECTLY (not through the legacy handler): a thrown LlmError must reach
-// classifyThrown and surface as 503 llm-unavailable instead of the legacy 500 — the
-// fix for the ledger #11-#15 reds.
-
-function makeV1ErrorProxy(res: any) {
-  let pending: { status: number; headers: any } | null = null;
-  return {
-    on: res.on.bind(res),
-    writeHead(status: number, headers: any) {
-      pending = { status, headers };
-      return res;
-    },
-    end(body?: any) {
-      if (!pending) {
-        res.end(body);
-        return;
-      }
-      let out = body;
-      const headers = { ...pending.headers };
-      if (pending.status >= 400 && typeof body === 'string') {
-        try {
-          const parsed = JSON.parse(body);
-          if (parsed && typeof parsed.error === 'string') {
-            const code =
-              pending.status === 429 ? 'capacity' : codeForStatus(pending.status, 'internal-error');
-            const envelope = {
-              error: {
-                code,
-                message: parsed.error,
-                ...(parsed.reason !== undefined ? { detail: { reason: parsed.reason } } : {}),
-              },
-            };
-            out = JSON.stringify(envelope);
-            headers['content-length'] = String(Buffer.byteLength(out));
-          }
-        } catch {
-          /* non-JSON error body: pass through untouched */
-        }
-      }
-      res.writeHead(pending.status, headers);
-      res.end(out);
-    },
-  };
-}
-
-async function serveV1(
-  state: any,
-  handlers: {
-    legacy: (req: any, res: any, url: any, t0: number, scenarioId?: string) => Promise<void>;
-  },
-  req: any,
-  res: any,
-  url: any,
-  t0: number,
-  scenarioId = '',
-) {
-  const sub = url.pathname.slice('/v1'.length) || '/';
-  try {
-    if (sub === '/capabilities' && req.method === 'GET') {
-      // Service discovery (convention): pure registry projection; must serve even
-      // when the index is missing, so no store access here.
-      send(res, 200, buildCapabilities(OPERATIONS, state));
-      return;
-    }
-    if (sub === '/search' && (req.method === 'GET' || req.method === 'POST')) {
-      if (!state.store) {
-        sendV1Error(res, 503, 'index-not-ready', 'index not built; run index.ts first');
-        return;
-      }
-      let body: any = {};
-      if (req.method === 'POST') body = await readJsonBody(req);
-      const query = Object.fromEntries(url.searchParams.entries());
-      const opts = parseSearchRequest(query, body, state.config);
-      const result = await search(state.store, state.embedder, state.config, opts, {
-        vectors: state.vectors || undefined,
-        log: state.log,
-        llm: state.deepsearch?.llm || null,
-      });
-      state.requestsServed += 1;
-      state.recentLatencies.push(Date.now() - t0);
-      if (state.recentLatencies.length > 50) state.recentLatencies.shift();
-      // corpus-external honesty (deployment design §3, WI-S2) rides inside guidance via
-      // buildGuidance: a corpus_external flag + honest note, never result suppression —
-      // weak-scored hits are often the right document on this corpus (category-code lookup case).
-      const guidance = buildGuidance(opts.q, result.results, query, state.config);
-      send(res, 200, { usage: USAGE.search, ...result, guidance });
-      return;
-    }
-    if (sub === '/deepsearch/stream' && req.method === 'POST') {
-      await serveDeepsearchStream(state, req, res);
-      return;
-    }
-    if (sub === '/deepsearch' || sub.startsWith('/deepsearch/')) {
-      const subUrl = new URL(`${sub}${url.search}`, 'http://localhost');
-      await serveDeepsearch(state, req, makeV1ErrorProxy(res), subUrl, true);
-      return;
-    }
-    if (sub === '/graph/neighbors' && req.method === 'GET') {
-      serveGraphNeighbors(state, url.searchParams, res);
-      return;
-    }
-    if (sub === '/graph/path' && req.method === 'GET') {
-      serveGraphPath(state, url.searchParams, res);
-      return;
-    }
-    // WI8 compatibility adapters: forward-only over the same internals the canonical
-    // /r/ operations call (design §3). A vfs: anchor ref may contain '/', so the path
-    // parameters stay percent-encoded end to end and are decoded exactly once here.
-    if (sub === '/traceability/gaps' && req.method === 'GET') {
-      serveTraceabilityGapsAdapter(state, url.searchParams, res);
-      return;
-    }
-    // T1 requirementKey query path (design §2.2(5)): exactly one of requirementId /
-    // requirementKey; 409 on an ambiguous key, 400 parameter errors, 404 unknown.
-    if (sub === '/traceability/requirement' && req.method === 'GET') {
-      serveTraceabilityRequirementQueryAdapter(state, url.searchParams, res);
-      return;
-    }
-    if (sub.startsWith('/traceability/requirement/') && req.method === 'GET') {
-      serveTraceabilityRequirementAdapter(
-        state,
-        decodeURIComponent(sub.slice('/traceability/requirement/'.length)),
-        res,
-      );
-      return;
-    }
-    if (sub.startsWith('/traceability/symbol/') && req.method === 'GET') {
-      serveTraceabilitySymbolAdapter(
-        state,
-        decodeURIComponent(sub.slice('/traceability/symbol/'.length)),
-        res,
-      );
-      return;
-    }
-    // T4 impact adapter (design §5.5 wire protocol): repeated `refs=<percent-encoded
-    // ref>` query parameters (URLSearchParams decodes each ref exactly once) + optional
-    // `depth`; parameter errors 400, everything else the honest envelope.
-    if (sub === '/traceability/impact' && req.method === 'GET') {
-      serveTraceabilityImpactAdapter(state, url.searchParams, res);
-      return;
-    }
-    // M-K6 compatibility adapter over the same internals as the canonical
-    // KnowledgeQueryApi__modelChecks operation (flat query args).
-    if (sub === '/model/checks' && req.method === 'GET') {
-      serveModelChecksAdapter(state, url.searchParams, res);
-      return;
-    }
-    // M3-WI9 compatibility adapter over the same internals as the canonical
-    // KnowledgeQueryApi__derivedKnowledge operation (flat query args).
-    if (sub === '/knowledge/derived' && req.method === 'GET') {
-      serveDerivedKnowledgeAdapter(state, url.searchParams, res);
-      return;
-    }
-    const legacyGet = sub === '/stats' || sub === '/chapter' || sub.startsWith('/domain/');
-    if (legacyGet && req.method !== 'GET') {
-      sendV1Error(res, 404, 'not-found', `no route: ${req.method} ${url.pathname}`);
-      return;
-    }
-    if (legacyGet) {
-      const subUrl = new URL(`${sub}${url.search}`, 'http://localhost');
-      await handlers.legacy(req, makeV1ErrorProxy(res), subUrl, t0, scenarioId);
-      return;
-    }
-    sendV1Error(res, 404, 'not-found', `no route: ${req.method} ${url.pathname}`);
-  } catch (e) {
-    const c = classifyThrown(e);
-    if (c.status === 500) {
-      state.log(`http: 500 on ${req.method} ${url.pathname}: ${(e as Error).stack || String(e)}`);
-    }
-    sendV1Error(res, c.status, c.code, c.message);
-  }
-}
-
-// ---- /v1/deepsearch/stream (improvement design §4; WI-S1) ----
-// SSE over the job pipeline: same admission gate + redaction + audit as POST /deepsearch,
-// but events stream as they happen and the terminal `done` carries the full projection.
-// Client disconnect cancels the job (soft budget stop, same semantics as sync 499).
-async function serveDeepsearchStream(state: any, req: any, res: any) {
-  if (!state.deepsearch.available) {
-    sendV1Error(res, 503, 'llm-unavailable', state.deepsearch.reason || 'deepsearch not available');
-    return;
-  }
-  if (!state.store) {
-    sendV1Error(res, 503, 'index-not-ready', 'index not built; run index.ts first');
-    return;
-  }
-  const body = await readJsonBody(req);
-  const parsed = parseDeepsearchRequest(body);
-  if (parsed.options.clarify === true) {
-    sendV1Error(
-      res,
-      400,
-      'invalid-parameter',
-      'options.clarify requires job mode (POST /deepsearch/jobs)',
-    );
-    return;
-  }
-  const out = await state.jobManager.admit(
-    { q: parsed.question, filter: parsed.filter, options: parsed.options, preset: parsed.preset },
-    () => ({
-      store: state.store,
-      embedder: state.embedder,
-      config: state.config,
-      llm: state.deepsearch.llm,
-      vectors: state.vectors,
-    }),
-  );
-  if ('retryAfter' in out) {
-    sendV1Error(res, 429, 'capacity', 'deepsearch slot overflow', undefined, {
-      'retry-after': String(out.retryAfter),
-    });
-    return;
-  }
-  const job = out.job;
-  res.writeHead(200, {
-    'content-type': 'text/event-stream; charset=utf-8',
-    'cache-control': 'no-cache',
-    connection: 'keep-alive',
-  });
-  const write = (event: string, data: unknown) => {
-    res.write(`event: ${event}\ndata: ${JSON.stringify(data ?? {})}\n\n`);
-  };
-  write('status', { id: job.id, status: 'queued' });
-  let closed = false;
-  const heartbeat = setInterval(() => {
-    if (!closed) res.write(': keep-alive\n\n');
-  }, 15_000);
-  const finish = () => {
-    if (closed) return;
-    closed = true;
-    clearInterval(heartbeat);
-    res.end();
-  };
-  // client disconnect: res `close` is the reliable signal (req `close` does not fire on
-  // undici aborts — verified by probe); this is the soft-budget-stop path
-  res.on('close', () => {
-    if (!closed) {
-      // soft budget stop: a gone client must not keep paying for LLM calls
-      state.jobManager.cancel(job.id);
-      finish();
-    }
-  });
-  const unsubscribe = state.jobManager.subscribe(
-    job.id,
-    (e: { event: string; payload: Record<string, unknown>; at: number }) => {
-      if (closed) return;
-      if (e.event === 'settled') {
-        // authoritative terminal: status + result are projected by the time this fires
-        const current = state.jobManager.get(job.id);
-        const status = current?.status ?? 'done';
-        write('synthesis', {
-          round: (current?.result as { round?: number } | null)?.round ?? null,
-        });
-        if (status === 'error') {
-          write('error', { id: job.id, status, error: current?.error ?? null });
-        } else {
-          write('done', { id: job.id, status, ...(current?.result ?? {}) });
-        }
-        unsubscribe();
-        finish();
-        return;
-      }
-      // the kernel's own done event is progress-only;  owns the terminal frame
-      if (e.event === 'done') return;
-      write(e.event, e.payload);
-    },
-  );
-}
-
-// ---- /v1/graph (improvement design §2; WI-G1) ----
-// Deterministic, zero-LLM graph queries over the domain concept map. A missing or
-// disabled artifact is 503 index-not-ready (domain-layer degradation, deepsearch §9).
-
-function loadStateGraph(state: any): LoadedGraph | null {
-  return loadConfigGraph(state.config);
-}
-
-function serveGraphNeighbors(state: any, params: URLSearchParams, res: any) {
-  const loaded = loadStateGraph(state);
-  if (!loaded) {
-    sendV1Error(res, 503, 'index-not-ready', 'concept map not available');
-    return;
-  }
-  const rawId = params.get('id');
-  if (!rawId) {
-    sendV1Error(res, 400, 'invalid-parameter', 'id query parameter is required');
-    return;
-  }
-  const depth = params.has('depth') ? Number(params.get('depth')) : 1;
-  if (!Number.isInteger(depth) || depth < 1 || depth > 3) {
-    sendV1Error(res, 400, 'invalid-parameter', 'depth must be an integer 1-3', {
-      field: 'depth',
-    });
-    return;
-  }
-  let kinds: Set<string> | null = null;
-  const kindsRaw = params.get('kinds');
-  if (kindsRaw) {
-    kinds = new Set(
-      kindsRaw
-        .split(',')
-        .map((k) => k.trim())
-        .filter(Boolean),
-    );
-    const unknown = [...kinds].filter((k) => !(EDGE_KINDS as readonly string[]).includes(k));
-    if (unknown.length) {
-      sendV1Error(res, 400, 'invalid-parameter', `unknown edge kinds: ${unknown.join(',')}`, {
-        field: 'kinds',
-        allowed: [...EDGE_KINDS],
-      });
-      return;
-    }
-  }
-  const limit = params.has('limit') ? Number(params.get('limit')) : 20;
-  if (!Number.isInteger(limit) || limit < 1 || limit > 100) {
-    sendV1Error(res, 400, 'invalid-parameter', 'limit must be an integer 1-100', {
-      field: 'limit',
-    });
-    return;
-  }
-  const id = resolveNodeId(loaded, rawId);
-  if (!id) {
-    sendV1Error(res, 404, 'not-found', `node not found: ${rawId}`);
-    return;
-  }
-  const result = graphNeighbors(loaded, id, { depth, kinds, limit });
-  send(res, 200, { usage: USAGE.graph, ...result });
-}
-
-function serveGraphPath(state: any, params: URLSearchParams, res: any) {
-  const loaded = loadStateGraph(state);
-  if (!loaded) {
-    sendV1Error(res, 503, 'index-not-ready', 'concept map not available');
-    return;
-  }
-  const fromRaw = params.get('from');
-  const toRaw = params.get('to');
-  if (!fromRaw || !toRaw) {
-    sendV1Error(res, 400, 'invalid-parameter', 'from and to query parameters are required');
-    return;
-  }
-  const maxHops = params.has('max-hops') ? Number(params.get('max-hops')) : 3;
-  if (!Number.isInteger(maxHops) || maxHops < 1 || maxHops > 4) {
-    sendV1Error(res, 400, 'invalid-parameter', 'max-hops must be an integer 1-4', {
-      field: 'max-hops',
-    });
-    return;
-  }
-  const limit = params.has('limit') ? Number(params.get('limit')) : 1;
-  if (!Number.isInteger(limit) || limit < 1 || limit > 5) {
-    sendV1Error(res, 400, 'invalid-parameter', 'limit must be an integer 1-5', { field: 'limit' });
-    return;
-  }
-  const from = resolveNodeId(loaded, fromRaw);
-  const to = resolveNodeId(loaded, toRaw);
-  if (!from || !to) {
-    sendV1Error(res, 404, 'not-found', `node not found: ${!from ? fromRaw : toRaw}`);
-    return;
-  }
-  const result = graphPath(loaded, from, to, maxHops, limit);
-  send(res, 200, { usage: USAGE.graph, ...result });
-}
-
-// ---- WI8 traceability query internals (design §3) ----
-//
-// The canonical /r/ operations and the /v1/traceability/* adapters call THESE helpers —
-// the adapters own only path/query parsing and error translation, never derivation
-// logic (plan invariant: "no independent derivation logic"). All of them wrap the WI7
-// `traceabilityChain` exports; no logic moves into or out of `traceability.ts`.
-
-/** Unknown requirement id — traceabilityChain's single error case, translated once at
- *  the transport boundary: /r/ → RpcError(notFound), /v1 → 404 not-found, MCP (WI12) →
- *  tool error. Exported so every transport face catches the same class. */
 export class TraceabilityRequirementNotFound extends Error {}
 
 export async function traceabilityRequirementData(
@@ -3957,7 +2987,7 @@ export async function traceabilityRequirementData(
 
 // ---- T1 requirementKey query core (requirements-traceability design §2.2(5)) ----
 //
-// `KnowledgeQueryApi__traceability` accepts EXACTLY ONE of requirementId (the frozen
+// `NopKmsSearchApi__traceability` accepts EXACTLY ONE of requirementId (the frozen
 // by-version lookup above) or requirementKey (resolved through the shared T1 resolver in
 // traceability.ts). Errors are canonical: invalid-parameter (both/neither, or a
 // syntactically invalid key), doc.not-found (no candidate; a non-accepted record adds
@@ -4233,101 +3263,33 @@ export async function symbolTraceData(
   };
 }
 
-function sendTraceabilityV1Error(res: any, e: unknown): void {
-  // Thin translation of the canonical error onto the /v1 taxonomy — same mapping rule
-  // as serveGraphNeighbors (400 invalid-parameter with {field,allowed}, 404 not-found).
-  // T1: the ambiguous-key conflict maps to HTTP 409 with the full registered nop code.
-  if (e instanceof TraceabilityRequirementNotFound) {
-    sendV1Error(res, 404, 'not-found', `requirement not found: ${e.message}`);
-    return;
-  }
-  if (e instanceof RpcError && e.code === RPC_ERRORS.ambiguousKey) {
-    sendV1Error(res, 409, RPC_ERRORS.ambiguousKey, e.message, e.detail);
-    return;
-  }
-  if (e instanceof RpcError) {
-    sendV1Error(
-      res,
-      rpcHttpStatus(e.code),
-      e.code === RPC_ERRORS.notFound ? 'not-found' : 'invalid-parameter',
-      e.message,
-      e.detail,
-    );
-    return;
-  }
-  sendV1Error(res, 500, 'internal-error', 'internal error');
-}
-
-/** T1 `/v1/traceability/requirement` GET query adapter (design §2.2(5)): query params
- *  `requirementId?`/`requirementKey?`, exactly one; conflict → 409, parameter errors →
- *  400, unknown/no-accepted → 404. The frozen `/{id}` adapter above stays untouched. */
-function serveTraceabilityRequirementQueryAdapter(
-  state: any,
-  params: URLSearchParams,
-  res: any,
-): void {
-  traceabilityRequirementQueryData(state, {
-    ...(params.get('requirementId') !== null ? { requirementId: params.get('requirementId')! } : {}),
-    ...(params.get('requirementKey') !== null ? { requirementKey: params.get('requirementKey')! } : {}),
-  }).then(
-    (data) => {
-      send(res, 200, { usage: USAGE.traceability, ...data });
-    },
-    (e: unknown) => {
-      sendTraceabilityV1Error(res, e);
-    },
-  );
-}
-
-function serveTraceabilityRequirementAdapter(state: any, id: string, res: any): void {
-  if (!id.trim()) {
-    sendV1Error(res, 400, 'invalid-parameter', 'requirement id path parameter is required', {
-      field: 'requirementId',
+function readJsonBody(req: any): Promise<any> {
+  return new Promise((resolve, reject) => {
+    let size = 0;
+    const chunks: any[] = [];
+    req.on('data', (c: any) => {
+      size += c.length;
+      if (size > MAX_BODY_BYTES) {
+        reject(new FilterError('request body exceeds 1MB'));
+        req.destroy();
+        return;
+      }
+      chunks.push(c);
     });
-    return;
-  }
-  traceabilityRequirementData(state, id.trim()).then(
-    (data) => {
-      send(res, 200, { usage: USAGE.traceability, ...data });
-    },
-    (e: unknown) => {
-      sendTraceabilityV1Error(res, e);
-    },
-  );
-}
-
-function serveTraceabilityGapsAdapter(state: any, params: URLSearchParams, res: any): void {
-  try {
-    const kind = validateGapKind(params.get('kind'));
-    traceabilityGapsData(state, kind).then(
-      (data) => {
-        send(res, 200, { usage: USAGE.traceability, ...data });
-      },
-      (e: unknown) => {
-        sendTraceabilityV1Error(res, e);
-      },
-    );
-  } catch (e) {
-    sendTraceabilityV1Error(res, e);
-  }
-}
-
-function serveTraceabilitySymbolAdapter(state: any, ref: string, res: any): void {
-  if (!ref.trim()) {
-    sendV1Error(res, 400, 'invalid-parameter', 'ref path parameter is required', { field: 'ref' });
-    return;
-  }
-  symbolTraceData(state, ref.trim()).then((data) => {
-    send(res, 200, { usage: USAGE.traceability, ...data });
+    req.on('end', () => {
+      if (!chunks.length) {
+        resolve({});
+        return;
+      }
+      try {
+        resolve(JSON.parse(Buffer.concat(chunks).toString('utf8')));
+      } catch {
+        reject(new FilterError('request body must be valid JSON'));
+      }
+    });
+    req.on('error', reject);
   });
 }
-
-// ---- T4 impact analysis (requirements-traceability design §5.5) -----------------
-//
-// Thin wrapper over `impactAnalysisFor` shared by the canonical /r/ operation, the
-// /v1/traceability/impact adapter and the MCP tool — the derivation never moves into a
-// transport face. Parameter errors translate to the registered
-// `nop.err.kq.search.invalid-parameter` code with the offending `field`.
 
 export interface ImpactAnalysisRequest {
   refs: unknown;
@@ -4352,20 +3314,6 @@ export async function impactAnalysisData(
       throw new RpcError(RPC_ERRORS.invalidParameter, e.message, { field: e.field });
     throw e;
   }
-}
-
-/** T4 `/v1/traceability/impact` GET adapter: repeated `refs` query params (explode
- *  form — each ref independently percent-encoded, decoded exactly once by
- *  URLSearchParams) + optional `depth`. Parameter errors → 400, honest envelope → 200. */
-function serveTraceabilityImpactAdapter(state: any, params: URLSearchParams, res: any): void {
-  impactAnalysisData(state, { refs: params.getAll('refs'), depth: params.get('depth') ?? undefined }).then(
-    (data) => {
-      send(res, 200, { usage: USAGE.traceability, ...data });
-    },
-    (e: unknown) => {
-      sendTraceabilityV1Error(res, e);
-    },
-  );
 }
 
 // ---- M-K6 model checks (canonical + /v1 adapter internals) ----
@@ -4395,14 +3343,6 @@ export function modelChecksData(state: any, filters: ModelCheckFilters = {}) {
   return modelChecksFor(state.koStoreFor(), filters);
 }
 
-function serveModelChecksAdapter(state: any, params: URLSearchParams, res: any): void {
-  const q: Record<string, string> = {};
-  for (const [k, v] of params) q[k] = v;
-  send(res, 200, {
-    usage: USAGE.modelChecks,
-    ...modelChecksData(state, parseModelCheckArgs(q, null)),
-  });
-}
 
 // ---- M3-WI9 derived knowledge (canonical + /v1 adapter internals) ----
 //
@@ -4434,17 +3374,7 @@ export function derivedKnowledgeData(state: any, filters: DerivedKnowledgeFilter
   return derivedKnowledgeFor(state.koStoreFor(), filters);
 }
 
-function serveDerivedKnowledgeAdapter(state: any, params: URLSearchParams, res: any): void {
-  const q: Record<string, string> = {};
-  for (const [k, v] of params) q[k] = v;
-  send(res, 200, {
-    usage: USAGE.derivedKnowledge,
-    ...derivedKnowledgeData(state, parseDerivedKnowledgeArgs(q, null)),
-  });
-}
 
-// sanitized effective-config summary for the console service card (§9.2): adapter/model
-// and tuning parameters only — endpoints are never echoed.
 function sanitizedConfig(config: any) {
   return {
     corpus: config.corpus,
@@ -4461,238 +3391,11 @@ function sanitizedConfig(config: any) {
   };
 }
 
-// read-only chapter text (§9.4): walk-contract gate (S5 done) + the file must live in
-// the doc's split/chapters/ (no traversal).
-async function serveChapter(state: any, params: any, res: any) {
-  const doc = String(params.get('doc') || '');
-  const file = String(params.get('file') || '');
-  if (!doc || !file) {
-    send(res, 400, { error: 'doc and file query parameters are required' });
-    return;
-  }
-  // doc-level traversal guard, same contract as serveDocStructure: the file-level check
-  // alone is defense-in-depth theater — path.join normalizes '..' by APPLYING it, so
-  // doc='../..' escapes the corpus before the startsWith check runs (2026-10-19 audit P2-1).
-  if (doc.includes('..')) {
-    send(res, 400, { error: 'doc must not contain ..' });
-    return;
-  }
-  if (file.includes('/') || file.includes('..') || !file.endsWith('.md')) {
-    send(res, 403, { error: 'file must be a chapter file name' });
-    return;
-  }
-  const corpus = resolveCorpus(state.config, state.root);
-  const docDir = path.join(corpus, ...doc.split('/'));
-  const stateYaml = await readState(docDir);
-  if (!stateYaml || !isS5Done(stateYaml)) {
-    send(res, 404, { error: `doc not found or not ready: ${doc}` });
-    return;
-  }
-  const filePath = path.join(docDir, 'split', 'chapters', file);
-  if (
-    !filePath.startsWith(path.join(docDir, 'split', 'chapters') + path.sep) ||
-    !existsSync(filePath)
-  ) {
-    send(res, 404, { error: `chapter not found: ${file}` });
-    return;
-  }
-  const text = await readFsFile(filePath, 'utf8');
-  let title = null;
-  let summary = null;
-  let pages = null;
-  try {
-    const yamlText = await readFsFile(filePath.replace(/\.md$/, '.yaml'), 'utf8');
-    const yaml = createRequire(import.meta.url)('js-yaml');
-    const side = yaml.load(yamlText);
-    title = side?.title ?? null;
-    summary = side?.summary ?? null;
-    pages = side?.source?.pages ?? null;
-  } catch {
-    /* sidecar optional */
-  }
-  send(res, 200, {
-    usage: USAGE.chapter,
-    doc,
-    chapter_file: file,
-    title,
-    summary,
-    pages,
-    chars: text.length,
-    text,
-  });
-}
-
-// read-only document structure (breadcrumb navigation): S5-done gate, then the chapter
-// list from the analyzed/ sidecars (source of truth, same contract face as /chapter)
-// joined with per-chapter index coverage from the store.
-async function serveDocStructure(state: any, params: any, res: any) {
-  const doc = String(params.get('doc') || '');
-  if (!doc || doc.includes('..')) {
-    send(res, 400, { error: 'doc query parameter is required' });
-    return;
-  }
-  const corpus = resolveCorpus(state.config, state.root);
-  const docDir = path.join(corpus, ...doc.split('/'));
-  const stateYaml = await readState(docDir);
-  if (!stateYaml || !isS5Done(stateYaml)) {
-    send(res, 404, { error: `doc not found or not ready: ${doc}` });
-    return;
-  }
-
-  const chDir = path.join(docDir, 'split', 'chapters');
-  const yaml = createRequire(import.meta.url)('js-yaml');
-  const chapters: any[] = [];
-  if (existsSync(chDir)) {
-    const { readdir } = await import('node:fs/promises');
-    const files = (await readdir(chDir)).filter((f) => f.endsWith('.yaml')).sort();
-    for (const sidecarFile of files) {
-      try {
-        const side = yaml.load(await readFsFile(path.join(chDir, sidecarFile), 'utf8'));
-        if (!side) continue;
-        const images = Array.isArray(side.images) ? side.images : [];
-        chapters.push({
-          file: String(side.file || sidecarFile.replace(/\.yaml$/, '.md')),
-          seq: Number(side.seq) || null,
-          title: String(side.title || ''),
-          summary: String(side.summary || ''),
-          pages: side.source?.pages ?? null,
-          keywords: Array.isArray(side.keywords) ? side.keywords.map(String) : [],
-          converted_images: images.filter((i: any) => i?.action === 'converted').length,
-          truncated: Boolean(side.truncated),
-        });
-      } catch {
-        /* unreadable sidecar: skip chapter */
-      }
-    }
-  }
-
-  // index coverage side (store is opened read-only by the service)
-  const indexed = state.store ? Boolean(state.store.getDoc(doc)) : false;
-  const byChapter = new Map();
-  if (indexed) {
-    for (const row of state.store.db
-      .prepare(
-        'SELECT chapter_file, kind, COUNT(*) n FROM chunks WHERE doc = ? GROUP BY chapter_file, kind',
-      )
-      .all(doc)) {
-      const cur = byChapter.get(row.chapter_file) || { chunks: 0, image_text: 0 };
-      cur.chunks += row.n;
-      if (row.kind === 'image-text') cur.image_text += row.n;
-      byChapter.set(row.chapter_file, cur);
-    }
-  }
-  for (const ch of chapters) {
-    const cov = byChapter.get(ch.file);
-    ch.chunks = cov ? cov.chunks : indexed ? 0 : null;
-    ch.image_text_chunks = cov ? cov.image_text : indexed ? 0 : null;
-  }
-
-  let docClass = null;
-  try {
-    const c = yaml.load(await readFsFile(path.join(docDir, 'classify.yaml'), 'utf8'));
-    docClass = c?.['doc-class'] ?? null;
-  } catch {
-    /* classify optional */
-  }
-
-  send(res, 200, {
-    usage: USAGE.docStructure,
-    doc,
-    class: docClass,
-    indexed,
-    chapter_count: chapters.length,
-    chapters,
-  });
-}
-
-// GET /docs — list indexed documents with light filters (org/system/class/q + paging).
-// Source of truth is the docs table (what is searchable); org/system are the 1st/2nd
-// target path segments. Bounded response: summaries are NOT included here — the chapter
-// map endpoint (/docs/{target}) is where per-chapter summaries live.
-function serveDocList(state: any, params: URLSearchParams) {
-  if (!state.store) throw new FilterError('index not built; run index.ts first');
-  const limitRaw = Number(params.get('limit') ?? 100);
-  const limit = Number.isFinite(limitRaw) ? Math.max(1, Math.min(500, Math.trunc(limitRaw))) : 100;
-  const offsetRaw = Number(params.get('offset') ?? 0);
-  const offset = Number.isFinite(offsetRaw) && offsetRaw > 0 ? Math.trunc(offsetRaw) : 0;
-  const org = params.get('org');
-  const system = params.get('system');
-  const cls = params.get('class');
-  if (cls && !['A', 'B', 'C', 'D', 'E'].includes(cls)) {
-    throw new FilterError(`class must be A|B|C|D|E, got ${cls}`);
-  }
-  const q = params.get('q');
-
-  let rows = state.store.listDocs() as Array<{
-    target: string;
-    class: string | null;
-    chunk_count: number | null;
-    indexed_at: number | null;
-  }>;
-  const match = (t: string, clsVal: string | null): boolean => {
-    if (org && !(t === org || t.startsWith(`${org}/`))) return false;
-    if (system) {
-      const segs = t.split('/');
-      if (!(segs[1] === system || t.includes(`/${system}/`))) return false;
-    }
-    if (cls && clsVal !== cls) return false;
-    if (q && !t.toLowerCase().includes(q.toLowerCase())) return false;
-    return true;
-  };
-  rows = rows.filter((r) => match(r.target, r.class));
-  const total = rows.length;
-  const docs = rows.slice(offset, offset + limit).map((r) => {
-    const segs = r.target.split('/');
-    return {
-      target: r.target,
-      org: segs[0] ?? null,
-      system: segs[1] ?? null,
-      class: r.class,
-      chunks: r.chunk_count,
-      indexed_at: r.indexed_at,
-    };
-  });
-  return { usage: USAGE.docs, total, limit, offset, docs };
-}
-
-function readJsonBody(req: any): Promise<any> {
-  return new Promise((resolve, reject) => {
-    let size = 0;
-    const chunks: any[] = [];
-    req.on('data', (c: any) => {
-      size += c.length;
-      if (size > MAX_BODY_BYTES) {
-        reject(new FilterError('request body exceeds 1MB'));
-        req.destroy();
-        return;
-      }
-      chunks.push(c);
-    });
-    req.on('end', () => {
-      if (!chunks.length) {
-        resolve({});
-        return;
-      }
-      try {
-        resolve(JSON.parse(Buffer.concat(chunks).toString('utf8')));
-      } catch {
-        reject(new FilterError('request body must be valid JSON'));
-      }
-    });
-    req.on('error', reject);
-  });
-}
-
 export async function startHttpServer(
   state: any,
-  {
-    port,
-    host = '127.0.0.1',
-    baselinePath = null,
-    reindexRunner = null,
-  }: { port: number; host?: string; baselinePath?: string | null; reindexRunner?: any },
+  { port, host = '127.0.0.1', reindexRunner = null }: { port: number; host?: string; reindexRunner?: any },
 ) {
-  const handler = createRequestHandler(state, { baselinePath, reindexRunner });
+  const handler = createRequestHandler(state, { reindexRunner });
   const server = createServer((req, res) => {
     // handler covers its routes' own try/catch, but any escape (e.g. the /mcp body-read
     // promise rejecting when a client aborts mid-upload) must not become an

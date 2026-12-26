@@ -1,6 +1,7 @@
 // src/cli.ts — shared CLI plumbing: argument parsing and the entrypoint bootstrap that
 // every knowledge-query tool repeats (help passthrough, exit-code mapping, error printing).
 import path from 'node:path';
+import { realpathSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { ConfigError } from './config.ts';
 import { stderrLine } from './log.ts';
@@ -22,7 +23,14 @@ export function parseArgs(argv: string[], flagNames: string[] = []): CliArgs {
 }
 
 export function isEntrypoint(importMetaUrl: string): boolean {
-  return Boolean(process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(importMetaUrl));
+  // realpath comparison: symlinked path components (/tmp → /private/tmp, …) must
+  // not silently skip main in a copied/deployed tree (M2-WI3 deploy drill).
+  if (!process.argv[1]) return false;
+  try {
+    return realpathSync(process.argv[1]) === realpathSync(fileURLToPath(importMetaUrl));
+  } catch {
+    return path.resolve(process.argv[1]) === fileURLToPath(importMetaUrl);
+  }
 }
 
 // Runs `main` only when the module is the process entrypoint: its numeric return value

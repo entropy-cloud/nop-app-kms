@@ -9,7 +9,6 @@
     "typecheck": "tsc --noEmit",
     "pack:dist": "node scripts/pack-dist.mjs",
     "serve": "node server.ts serve",
-    "kqs": "node scripts/kqs-ctl.mjs",
     "index": "node index.ts",
     "lint": "eslint . --max-warnings=0",
     "lint:fix": "eslint . --fix",

@@ -92,7 +92,7 @@ export const DRILL_ROWS = Object.freeze([
   { key: 'odp/test-presentation', format: 'odp', id: 'test-presentation', file: 'fixtures/odp/test-presentation.odp', outcome: 'converted', until: 'S5' },
   { key: 'rtf/tracked-changes', format: 'rtf', id: 'tracked-changes', file: 'fixtures/rtf/tracked-changes.rtf', outcome: 'converted', until: 'S5' },
   { key: 'md/custom-dsl', format: 'md', id: 'custom-dsl', file: 'fixtures/md/custom-dsl.md', outcome: 'converted', until: 'S5' },
-  { key: 'html/flex-layout', format: 'html', id: 'flex-layout', file: 'fixtures/html/flex-layout.html', outcome: 'refused', httpStatus: 415, code: 'invalid-content-type', contentType: 'text/html' },
+  { key: 'html/flex-layout', format: 'html', id: 'flex-layout', file: 'fixtures/html/flex-layout.html', outcome: 'refused', httpStatus: 415, code: 'nop.err.kms.ingest.invalid-content-type', contentType: 'text/html' },
 ]);
 
 // The PDF row is not a drill row: it is recorded as skipped with its citation.
@@ -214,7 +214,7 @@ export function assertRowShape(row) {
   assert(typeof row.evidencePath === 'string' && row.evidencePath !== '', 'row.evidencePath is non-empty');
   if (row.outcome === 'refused') {
     assert(row.httpStatus === 415, `refused row httpStatus 415 (got ${row.httpStatus})`);
-    assert(row.code === 'invalid-content-type', `refused row code invalid-content-type (got ${row.code})`);
+    assert(row.code === 'nop.err.kms.ingest.invalid-content-type', `refused row code invalid-content-type (got ${row.code})`);
     assert(row.artifacts === null, 'refused row has no artifacts');
     assert(row.mermaid === null, 'refused row has no mermaid column');
     return true;
@@ -229,7 +229,7 @@ export function assertRowShape(row) {
 export function assertRowPredicate(row) {
   assertRowShape(row);
   if (row.outcome === 'refused') return true;
-  assert(row.httpStatus === 202, `converted row upload 202 (got ${row.httpStatus})`);
+  assert(row.httpStatus === 200, `converted row upload accepted (got ${row.httpStatus})`);
   assert(row.code === null, `converted row has no error code (got ${row.code})`);
   const { artifacts, mermaid } = row;
   for (const key of ['fullMdSha256', 'outlineSha256', 'manifestSha256']) {
@@ -406,7 +406,7 @@ async function uploadRow(base, row) {
   const query = new URLSearchParams({ profile: PROFILE_NAME });
   if (row.outcome === 'converted') query.set('until', row.until ?? 'S5');
   if (row.target) query.set('target', row.target);
-  const { response, body, text } = await requestJson(`${base}/v1/jobs?${query.toString()}`, {
+  const { response, body, text } = await requestJson(`${base}/f/upload?${query.toString()}`, {
     method: 'POST',
     headers: { 'content-type': contentType, 'x-filename': path.basename(file) },
     body: bytes,
@@ -418,7 +418,9 @@ async function waitForJob(base, id, { deadlineMs = JOB_DEADLINE_MS } = {}) {
   const deadline = Date.now() + deadlineMs;
   let job = null;
   while (Date.now() < deadline) {
-    const { response, body } = await requestJson(`${base}/v1/jobs/${id}/wait?timeout=${WAIT_TIMEOUT_SEC}`);
+    const { response, body } = await requestJson(
+      `${base}/r/NopKmsIngestApi__waitJob?jobId=${encodeURIComponent(id)}&timeout=${WAIT_TIMEOUT_SEC}`,
+    );
     assert(response.status === 200, `wait route 200 for ${id} (got ${response.status})`);
     job = body?.data?.job ?? null;
     if (job && TERMINAL_JOB_STATES.includes(job.status)) return job;
@@ -427,7 +429,8 @@ async function waitForJob(base, id, { deadlineMs = JOB_DEADLINE_MS } = {}) {
 }
 
 async function downloadResult(base, job, zipPath) {
-  const response = await fetch(`${base}/v1/jobs/${job.id}/result`);
+  const manifest = (await (await fetch(`${base}/r/NopKmsIngestApi__jobFiles?jobId=${encodeURIComponent(job.id)}`)).json()).data;
+  const response = await fetch(`${base}${manifest.result.value}`);
   assert(response.status === 200, `result download 200 for ${job.id} (got ${response.status})`);
   const buffer = Buffer.from(await response.arrayBuffer());
   await writeFile(zipPath, buffer);
@@ -484,7 +487,7 @@ async function runConvertedRow({ row, base, root, evidenceDir, fake }) {
 
   const uploaded = await uploadRow(base, row);
   assert(
-    uploaded.status === 202,
+    uploaded.status === 200,
     `${row.key}: upload accepted (got ${uploaded.status}: ${uploaded.text})`,
     { artifactsPath: artifactsDir },
   );
@@ -681,7 +684,7 @@ async function runConvertedRow({ row, base, root, evidenceDir, fake }) {
 // One extra `--until <stage>` job for the same fixture (the pptx S2 text proof).
 async function runUntilJob({ row, until, base, root, artifactsDir, goldenFullMd }) {
   const uploaded = await uploadRow(base, { ...row, until });
-  assert(uploaded.status === 202, `${row.key}: --until ${until} upload accepted (got ${uploaded.status}: ${uploaded.text})`, { artifactsPath: artifactsDir });
+  assert(uploaded.status === 200, `${row.key}: --until ${until} upload accepted (got ${uploaded.status}: ${uploaded.text})`, { artifactsPath: artifactsDir });
   const job = uploaded.body.data.job;
   const waited = await waitForJob(base, job.id);
   assert(
@@ -709,7 +712,7 @@ async function runRefusedRow({ row, base, evidenceDir }) {
     uploaded.status === row.httpStatus,
     `${row.key}: upload refused ${row.httpStatus} (got ${uploaded.status}: ${uploaded.text})`,
   );
-  const code = uploaded.body?.error?.code ?? null;
+  const code = uploaded.body?.code ?? null;
   assert(code === row.code, `${row.key}: refusal code ${row.code} (got ${code})`);
   const record = {
     format: row.format,

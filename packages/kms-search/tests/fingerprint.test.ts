@@ -1,5 +1,5 @@
 // tests/fingerprint.test.ts — WI3/WI4: compile fingerprint recording, named-input drift
-// verdicts through KnowledgeQueryApi__compileStatus, and chapter sidecar hash diff.
+// verdicts through NopKmsSearchApi__compileStatus, and chapter sidecar hash diff.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -98,7 +98,7 @@ async function fixture(t: any) {
 }
 
 async function rpc(base: string, payload: any) {
-  const r = await fetch(`${base}/r/KnowledgeQueryApi__compileStatus`, {
+  const r = await fetch(`${base}/r/NopKmsSearchApi__compileStatus`, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify(payload),

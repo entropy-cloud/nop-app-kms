@@ -99,57 +99,21 @@ void test('non-loopback bind without a token is refused at startup (fail fast)',
 
 void test('bearer auth: no/missing/wrong token -> 401 in the right shape; /health stays open', async (t) => {
   const { url } = await buildFixture(t, { 'auth-token': '"test-token-123"' });
-  const noToken = await get(`${url}/v1/search?q=fee`);
+  const noToken = await get(`${url}/r/NopKmsSearchApi__search?q=fee`);
   assert.equal(noToken.status, 401);
-  assert.equal(noToken.body.error.code, 'auth-required');
-  const wrong = await get(`${url}/v1/search?q=fee`, { authorization: 'Bearer wrong-token-xxx' });
+  assert.equal(noToken.body.code, 'nop.err.auth.session-expired');
+  const wrong = await get(`${url}/r/NopKmsSearchApi__search?q=fee`, {
+    authorization: 'Bearer wrong-token-xxx',
+  });
   assert.equal(wrong.status, 401);
-  assert.equal(wrong.body.error.code, 'auth-required');
-  const ok = await get(`${url}/v1/search?q=sync window`, {
+  assert.equal(wrong.body.code, 'nop.err.auth.session-expired');
+  const ok = await get(`${url}/r/NopKmsSearchApi__search?q=sync window`, {
     authorization: 'Bearer test-token-123',
   });
   assert.equal(ok.status, 200);
-  // legacy route: 401 keeps the bare-string error shape
-  const legacy = await get(`${url}/search?q=fee`);
-  assert.equal(legacy.status, 401);
-  assert.equal(typeof legacy.body.error, 'string');
-  // admin write surface is protected too
-  const admin = await get(`${url}/admin/reindex`);
-  assert.equal(admin.status, 401);
   // liveness is never authenticated
   const health = await get(`${url}/health`);
   assert.equal(health.status, 200);
-  // deepsearch jobs surface protected as well
-  const jobs = await fetch(`${url}/v1/deepsearch/jobs`, { method: 'POST' });
-  assert.equal(jobs.status, 401);
-});
-
-void test('rate limit: search bucket 429s with Retry-After; deepsearch bucket is separate', async (t) => {
-  const { url } = await buildFixture(t, {
-    'auth-token': '"test-token-123"',
-    'rate-limit': '{ search-per-minute: 2, deepsearch-per-minute: 99 }',
-  });
-  const auth = { authorization: 'Bearer test-token-123' };
-  const first = await get(`${url}/v1/search?q=fee`, auth);
-  const second = await get(`${url}/v1/search?q=fee`, auth);
-  assert.equal(first.status, 200);
-  assert.equal(second.status, 200);
-  const third = await get(`${url}/v1/search?q=fee`, auth);
-  assert.equal(third.status, 429);
-  assert.equal(third.body.error.code, 'rate-limited');
-  const retryAfter = Number(third.headers.get('retry-after'));
-  assert.ok(
-    Number.isInteger(retryAfter) && retryAfter >= 1 && retryAfter <= 60,
-    `retry-after: ${retryAfter}`,
-  );
-  // the deepsearch bucket has its own budget: a POST that would 401/404 on content must
-  // NOT be rate-limited by the search bucket
-  const ds = await fetch(`${url}/v1/deepsearch`, {
-    method: 'POST',
-    headers: { ...auth, 'content-type': 'application/json' },
-    body: JSON.stringify({ q: 'x' }),
-  });
-  assert.notEqual(ds.status, 429);
 });
 
 void test('rate limit unit: window resets and per-identity isolation', () => {
@@ -202,13 +166,11 @@ void test('corsHeadersFor unit: no origin / empty allowlist -> no headers', () =
 
 void test('?token= query parameter authenticates on every route (browser page access)', async (t) => {
   const { url } = await buildFixture(t, { 'auth-token': '"test-token-123"' });
-  const viaQuery = await get(`${url}/v1/search?q=sync window&token=test-token-123`);
-  assert.equal(viaQuery.status, 200, '/v1 accepts ?token=');
-  const legacy = await get(`${url}/search?q=sync window&token=test-token-123`);
-  assert.equal(legacy.status, 200, 'legacy route accepts ?token= too');
-  const wrong = await get(`${url}/v1/search?q=fee&token=nope`);
+  const viaQuery = await get(`${url}/r/NopKmsSearchApi__search?q=sync window&token=test-token-123`);
+  assert.equal(viaQuery.status, 200, 'the canonical face accepts ?token=');
+  const wrong = await get(`${url}/r/NopKmsSearchApi__search?q=fee&token=nope`);
   assert.equal(wrong.status, 401, 'a wrong query token is rejected');
-  const both = await get(`${url}/v1/search?q=sync window&token=nope`, {
+  const both = await get(`${url}/r/NopKmsSearchApi__search?q=sync window&token=nope`, {
     authorization: 'Bearer test-token-123',
   });
   assert.equal(both.status, 200, 'the header wins when both credentials are present');

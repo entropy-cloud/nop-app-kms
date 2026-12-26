@@ -346,7 +346,7 @@ epistemic := 不赋值                      // legacy 不是 v1，不断言类�
 | S6 stale claim halt | `tools/ingest-pipeline/src/core/stages/s6-gate.mjs` | stale 证据（`measured`）+ accepted/rejected ruling（`judged`） | 合法例外：裁决缺失即阻塞（judged 门） | 人类 / acceptance agent（复审入口：claim ruling 文件） |
 | ingest state 写入拒绝 | `tools/ingest-pipeline/src/core/state.mjs` | 非法 stage 顺序（`proved`） | 合规 | 工具 owner |
 | MC severity 展示（非门） | `tools/check-model-consistency.mjs` | severity 字段值（`judged`） | 非门：展示策略，不参与退出码 | 工具 owner（策略登记见 §6 `MC severity 等级`） |
-| golden 契约测试 | `packages/kms-search/tests/golden.test.ts` | 比较（`measured`）+ fixture/normalizer（`judged`） | 当前红（漂移）；修复归具名 successor，登记于 `docs/plans/knowledge-surface/2026-12-21-1236-wi2-classification-audit-plan.md` | knowledge-query owner |
+| golden 契约测试 | ~~`packages/kms-search/tests/conformance.test.ts`~~ | 比较（`measured`）+ fixture/normalizer（`judged`） | 已随 M2-WI2 零兼容清理删除（legacy 面即其锁定对象）；线协议契约现由 conformance + canonical-parity 锁定 | knowledge-query owner |
 | model-check-result KMS 摄取 | `docs/design/model-check-ingestion.md` | 四类原样摄取（`proved`/`measured`/`judged`） | 非门禁：不改类、不丢弃 | KMS |
 
 ## 6. 现有产物的归类
@@ -389,8 +389,8 @@ epistemic := 不赋值                      // legacy 不是 v1，不断言类�
 | gap-registry gap 行 | JSON 记录 | `measured` | 覆盖缺口 | 审计 F7.5；`docs/reports/model-knowledge-ingestion/gap-registry.json` |
 | gap-registry status / resolvedBy | 字段值 | `judged` | 裁决 | 审计 F7.6 |
 | consistency-report / check-results-report 快照 | JSON | `measured` | 派生快照 | 审计 F7.7–F7.8；`docs/reports/model-knowledge-ingestion/` |
-| golden fixture 冻结内容 | JSON | `judged` | 被接受的契约 | 审计 F8.1；`packages/kms-search/tests/fixtures/golden-legacy.json`；`docs/context/ai-autonomy-policy.md` 的 plan-first 保护面 |
-| golden 比较结果 | 断言 | `measured` | 归一化后比较 | 审计 F8.2；`packages/kms-search/tests/golden.test.ts` |
+| golden fixture 冻结内容 | JSON | `judged` | 被接受的契约 | 审计 F8.1；`packages/kms-search/tests/fixtures/conformance-cases.yaml`（已随 M2-WI2 零兼容删除）；`docs/context/ai-autonomy-policy.md` 的 plan-first 保护面 |
+| golden 比较结果 | 断言 | `measured` | 归一化后比较 | 审计 F8.2；`packages/kms-search/tests/conformance.test.ts`（已随 M2-WI2 零兼容删除） |
 | golden normalizer 掩蔽表 | 代码列表 | `judged` | 契约决定 | 审计 F8.3 |
 | `KQS_GOLDEN_UPDATE=1` 重生成开关 | 环境变量分支 | `judged` | 有意重生成 | 审计 F8.4 |
 | vecpack identity：model + dim | 注释声称 | `proved` | 向量包导入（`--force` 为显式逃逸口） | 审计 F9.1；`packages/kms-search/src/vecpack.ts`、`packages/kms-search/tests/vecpack.test.ts` |

@@ -13,7 +13,7 @@ audit-rounds: 3
 
 ### M0 — Subdomain Foundation
 
-- [x] WI1 library registry + per-library index binding (Owner: `docs/architecture/knowledge-query.md`; Deliverable: versioned YAML registry with `id/name/storage/layout/profile/access/index`, `index-data/<library>/kb.sqlite` binding, `KnowledgeQueryApi__libraries`)
+- [x] WI1 library registry + per-library index binding (Owner: `docs/architecture/knowledge-query.md`; Deliverable: versioned YAML registry with `id/name/storage/layout/profile/access/index`, `index-data/<library>/kb.sqlite` binding, `NopKmsSearchApi__libraries`)
 - [x] WI2 library-scoped canonical operations (Owner: `docs/architecture/api-response-conventions.md`; Deliverable: all operations except `__libraries`/`__route` accept `library`; golden isolation fixture proves omitted/forged library cannot widen scope; deps: WI1)
 - [x] WI3 config fingerprint + `__compileStatus` (Owner: `docs/design/kms-improvement-design.md`; Deliverable: `index_meta` fingerprint over source/pipeline/split/prompt/config plus build/generation id, named drift inputs, drift matrix fixture; deps: WI2)
 - [x] WI4 changed-chapter hash diff (Owner: `docs/design/kms-improvement-design.md`; Deliverable: per-library report using existing sidecar `sha256` values, no new artifact; deps: WI1)

@@ -1,7 +1,7 @@
 // tests/derived-knowledge-cli.test.ts — M3-WI9 Phase 2: the transport-facing pieces of
 // the derived-knowledge query face: flat argument parsing, function-level filtering over
 // data ingested by the REAL M3-WI8 CLI, and the `search`-scope gate on both the canonical
-// `/r/KnowledgeQueryApi__derivedKnowledge` face and the `GET /v1/knowledge/derived`
+// `/r/NopKmsSearchApi__derivedKnowledge` face and the `GET /v1/knowledge/derived`
 // adapter (same gate precedent as `__modelChecks` / `/v1/model/`).
 
 import { test } from 'node:test';
@@ -230,7 +230,7 @@ void test('missing search scope: canonical and /v1 adapter both deny (403), sear
   const auth = (tok: string) => ({ authorization: `Bearer ${tok}` });
 
   // canonical /r/ face: nop-auth no-permission envelope
-  const canonicalDenied = await fetch(`${base}/r/KnowledgeQueryApi__derivedKnowledge`, {
+  const canonicalDenied = await fetch(`${base}/r/NopKmsSearchApi__derivedKnowledge`, {
     headers: auth('wi9-graph-tok'),
   });
   assert.equal(canonicalDenied.status, 403);
@@ -239,28 +239,12 @@ void test('missing search scope: canonical and /v1 adapter both deny (403), sear
   assert.equal(canonicalBody.code, 'nop.err.auth.no-permission');
   assert.deepEqual(canonicalBody.errors, { scope: 'search' });
 
-  // /v1 adapter face: the /v1 taxonomy envelope
-  const adapterDenied = await fetch(`${base}/v1/knowledge/derived`, {
-    headers: auth('wi9-graph-tok'),
-  });
-  assert.equal(adapterDenied.status, 403);
-  const adapterBody = await adapterDenied.json();
-  assert.equal(adapterBody.error.code, 'permission-denied');
-  assert.equal(adapterBody.error.detail?.scope, 'search');
-
   // a search-scoped token passes both faces with the same data
   const canonicalOk = await fetch(
-    `${base}/r/KnowledgeQueryApi__derivedKnowledge?epistemic=proved`,
+    `${base}/r/NopKmsSearchApi__derivedKnowledge?epistemic=proved`,
     { headers: auth('wi9-search-tok') },
   );
   assert.equal(canonicalOk.status, 200);
   const canonicalData = (await canonicalOk.json()).data;
   assert.equal(canonicalData.total, 1);
-  const adapterOk = await fetch(`${base}/v1/knowledge/derived?epistemic=proved`, {
-    headers: auth('wi9-search-tok'),
-  });
-  assert.equal(adapterOk.status, 200);
-  const adapterData = await adapterOk.json();
-  assert.deepEqual(adapterData.items, canonicalData.items);
-  assert.match(adapterData.usage, /READ-ONLY/);
 });

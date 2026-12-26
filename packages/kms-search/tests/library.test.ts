@@ -215,7 +215,7 @@ void test('registry module binds default paths, resolves args, and validates ids
 
 void test('default __libraries returns exactly one ready default library', async (t) => {
   const { base } = await defaultFixture(t);
-  const res = await rpc(base, 'KnowledgeQueryApi__libraries', {});
+  const res = await rpc(base, 'NopKmsSearchApi__libraries', {});
   assert.equal(res.status, 200);
   assert.equal(res.body.status, 0);
   assert.equal(res.body.data.default, 'default');
@@ -232,13 +232,13 @@ void test('default __libraries returns exactly one ready default library', async
 
 void test('__libraries supports @selection projection and rejects unknown fields', async (t) => {
   const { base } = await defaultFixture(t);
-  const ok = await rpc(base, 'KnowledgeQueryApi__libraries', {
+  const ok = await rpc(base, 'NopKmsSearchApi__libraries', {
     '@selection': 'default,libraries{id,name}',
   });
   assert.equal(ok.status, 200);
   assert.deepEqual(Object.keys(ok.body.data).sort(), ['default', 'libraries']);
   assert.deepEqual(Object.keys(ok.body.data.libraries[0]).sort(), ['id', 'name']);
-  const bad = await rpc(base, 'KnowledgeQueryApi__libraries', {
+  const bad = await rpc(base, 'NopKmsSearchApi__libraries', {
     '@selection': 'default,libraries{bogus}',
   });
   assert.equal(bad.status, 400);
@@ -248,7 +248,7 @@ void test('__libraries supports @selection projection and rejects unknown fields
 
 void test('__libraries reports index readiness for each registered library', async (t) => {
   const { base } = await registryFixture(t);
-  const res = await rpc(base, 'KnowledgeQueryApi__libraries', {
+  const res = await rpc(base, 'NopKmsSearchApi__libraries', {
     '@selection': 'default,libraries{id,indexReady}',
   });
   assert.equal(res.status, 200);
@@ -262,7 +262,7 @@ void test('__libraries reports index readiness for each registered library', asy
 
 void test('unknown library id maps to nop invalid-parameter with param=library', async (t) => {
   const { base } = await registryFixture(t);
-  const res = await rpc(base, 'KnowledgeQueryApi__search', {
+  const res = await rpc(base, 'NopKmsSearchApi__search', {
     q: 'JSON-CODE',
     library: 'does-not-exist',
   });
@@ -275,7 +275,7 @@ void test('unknown library id maps to nop invalid-parameter with param=library',
 
 void test('registered library with missing index maps to 503 index-not-ready', async (t) => {
   const { base } = await registryFixture(t);
-  for (const op of ['KnowledgeQueryApi__search', 'KnowledgeQueryApi__stats']) {
+  for (const op of ['NopKmsSearchApi__search', 'NopKmsSearchApi__stats']) {
     const res = await rpc(base, op, { q: 'JSON-CODE', library: 'lib-missing' });
     assert.equal(res.status, 503, op);
     assert.equal(res.body.status, -1, op);
@@ -286,17 +286,17 @@ void test('registered library with missing index maps to 503 index-not-ready', a
 void test('library argument cannot widen into another library index', async (t) => {
   const { base } = await registryFixture(t);
   const selection = 'results{doc,summary,chapterText,source},total';
-  const a = await rpc(base, 'KnowledgeQueryApi__search', {
+  const a = await rpc(base, 'NopKmsSearchApi__search', {
     q: 'JSON-CODE',
     library: 'lib-a',
     '@selection': selection,
   });
-  const b = await rpc(base, 'KnowledgeQueryApi__search', {
+  const b = await rpc(base, 'NopKmsSearchApi__search', {
     q: 'JSON-CODE',
     library: 'lib-b',
     '@selection': selection,
   });
-  const d = await rpc(base, 'KnowledgeQueryApi__search', {
+  const d = await rpc(base, 'NopKmsSearchApi__search', {
     q: 'JSON-CODE',
     '@selection': selection,
   });
@@ -318,14 +318,14 @@ void test('library argument cannot widen into another library index', async (t) 
   assert.match(hb.chapterText, /CORPUS-B-MARKER/);
 
   // a query unique to one library never crosses into the other
-  const uniqueInB = await rpc(base, 'KnowledgeQueryApi__search', {
+  const uniqueInB = await rpc(base, 'NopKmsSearchApi__search', {
     q: 'ALPHAUNIQUE',
     library: 'lib-b',
     '@selection': 'total,results{doc}',
   });
   assert.equal(uniqueInB.status, 200);
   assert.equal(uniqueInB.body.data.total, 0);
-  const uniqueInA = await rpc(base, 'KnowledgeQueryApi__search', {
+  const uniqueInA = await rpc(base, 'NopKmsSearchApi__search', {
     q: 'BETAUNIQUE',
     library: 'lib-a',
     '@selection': 'total,results{doc}',
@@ -338,7 +338,7 @@ void test('readChapter scopes the authoritative workdir to the selected library'
   const { base } = await registryFixture(t);
   const get = async (library: string) => {
     const r = await fetch(
-      `${base}/r/KnowledgeQueryApi__readChapter?doc=shared%2Fdoc&file=001-fee.md&library=${library}&@selection=doc,chapterFile,text`,
+      `${base}/r/NopKmsSearchApi__readChapter?doc=shared%2Fdoc&file=001-fee.md&library=${library}&@selection=doc,chapterFile,text`,
     );
     return await r.json();
   };

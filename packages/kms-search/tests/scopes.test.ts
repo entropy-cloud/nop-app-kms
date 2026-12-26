@@ -94,23 +94,23 @@ void test('scoped token: allowed scope passes, missing scope 403s with the taxon
   const url = await startService(t, root, cfgPath);
   const auth = (tok: string) => ({ authorization: `Bearer ${tok}` });
 
-  const ok = await fetch(`${url}/v1/search?q=sync&limit=2`, {
+  const ok = await fetch(`${url}/r/NopKmsSearchApi__search?q=sync&limit=2`, {
     headers: auth('search-only-tok'),
   });
   assert.equal(ok.status, 200);
 
-  const denied = await fetch(`${url}/v1/deepsearch`, {
+  const denied = await fetch(`${url}/r/NopKmsSearchApi__deepsearch`, {
     method: 'POST',
     headers: { 'content-type': 'application/json', ...auth('search-only-tok') },
     body: JSON.stringify({ q: 'x' }),
   });
   assert.equal(denied.status, 403);
   const body = await denied.json();
-  assert.equal(body.error.code, 'permission-denied');
-  assert.equal(body.error.detail?.scope, 'deepsearch');
+  assert.equal(body.code, 'nop.err.auth.no-permission');
+  assert.equal(body.errors?.scope, 'deepsearch');
 
   // deepsearch-scoped token passes where the search-only one was denied
-  const okDs = await fetch(`${url}/v1/deepsearch`, {
+  const okDs = await fetch(`${url}/r/NopKmsSearchApi__deepsearch`, {
     method: 'POST',
     headers: { 'content-type': 'application/json', ...auth('ds-tok') },
     body: JSON.stringify({ q: 'x' }),
@@ -119,8 +119,8 @@ void test('scoped token: allowed scope passes, missing scope 403s with the taxon
   // envelope, NOT a scope denial; the point is it got past 403
   assert.notEqual(okDs.status, 403);
 
-  // graph scope: a scoped entry without graph 403s on /v1/graph
-  const g = await fetch(`${url}/v1/graph/neighbors?id=term%3A0100`, {
+  // graph scope: a scoped entry without graph 403s on the canonical graph op
+  const g = await fetch(`${url}/r/NopKmsSearchApi__graphNeighbors?id=term%3A0100`, {
     headers: auth('search-only-tok'),
   });
   assert.equal(g.status, 403);
@@ -139,12 +139,12 @@ void test('env single token keeps full access; unknown token still 401s', async 
   assert.notEqual(ok.status, 401);
   assert.notEqual(ok.status, 403);
 
-  const bad = await fetch(`${url}/v1/search?q=x`, { headers: auth('nope') });
+  const bad = await fetch(`${url}/r/NopKmsSearchApi__search?q=x`, { headers: auth('nope') });
   assert.equal(bad.status, 401);
-  assert.equal((await bad.json()).error.code, 'auth-required');
+  assert.equal((await bad.json()).code, 'nop.err.auth.session-expired');
 
   // no token at all -> 401 on the /v1 face
-  const none = await fetch(`${url}/v1/search?q=x`);
+  const none = await fetch(`${url}/r/NopKmsSearchApi__search?q=x`);
   assert.equal(none.status, 401);
 });
 
@@ -249,27 +249,27 @@ const policyRegistry = (): LibraryRegistry =>
 
 void test('checkVisibility honours default allow, deny, approval, readers, departments and admin', () => {
   const reg = policyRegistry();
-  assert.equal(checkVisibility(reg, 'open', 'KnowledgeQueryApi__search'), 'allow');
-  assert.equal(checkVisibility(reg, 'closed', 'KnowledgeQueryApi__search'), 'deny');
+  assert.equal(checkVisibility(reg, 'open', 'NopKmsSearchApi__search'), 'allow');
+  assert.equal(checkVisibility(reg, 'closed', 'NopKmsSearchApi__search'), 'deny');
   // legacy boolean "not the default library" is not a deny policy
   const legacy = policyRegistry();
   legacy.libraries[0].access.default = false;
-  assert.equal(checkVisibility(legacy, 'open', 'KnowledgeQueryApi__search'), 'allow');
+  assert.equal(checkVisibility(legacy, 'open', 'NopKmsSearchApi__search'), 'allow');
 
-  assert.equal(checkVisibility(reg, 'gated', 'KnowledgeQueryApi__search'), 'require-approval');
+  assert.equal(checkVisibility(reg, 'gated', 'NopKmsSearchApi__search'), 'require-approval');
   assert.equal(
-    checkVisibility(reg, 'gated', 'KnowledgeQueryApi__search', { user: 'alice' }),
+    checkVisibility(reg, 'gated', 'NopKmsSearchApi__search', { user: 'alice' }),
     'allow',
   );
   assert.equal(
-    checkVisibility(reg, 'gated', 'KnowledgeQueryApi__search', { department: 'finance' }),
+    checkVisibility(reg, 'gated', 'NopKmsSearchApi__search', { department: 'finance' }),
     'allow',
   );
   assert.equal(
-    checkVisibility(reg, 'gated', 'KnowledgeQueryApi__search', null, ['admin']),
+    checkVisibility(reg, 'gated', 'NopKmsSearchApi__search', null, ['admin']),
     'allow',
   );
-  assert.equal(checkVisibility(reg, 'unknown', 'KnowledgeQueryApi__search'), 'deny');
+  assert.equal(checkVisibility(reg, 'unknown', 'NopKmsSearchApi__search'), 'deny');
 });
 
 async function visibilityFixture(t: any) {
@@ -332,18 +332,18 @@ void test('library-scoped canonical ops map deny and require-approval to stable 
     return { status: r.status, body: await r.json() };
   };
 
-  const ok = await rpc('KnowledgeQueryApi__search', {
+  const ok = await rpc('NopKmsSearchApi__search', {
     q: 'sync',
     library: 'open',
     '@selection': 'total',
   });
   assert.equal(ok.status, 200, 'default policy still allows the open library');
 
-  const denied = await rpc('KnowledgeQueryApi__search', { q: 'sync', library: 'closed' });
+  const denied = await rpc('NopKmsSearchApi__search', { q: 'sync', library: 'closed' });
   assert.equal(denied.status, 403);
   assert.equal(denied.body.code, 'nop.err.kq.policy.denied');
 
-  const approval = await rpc('KnowledgeQueryApi__search', { q: 'sync', library: 'gated' });
+  const approval = await rpc('NopKmsSearchApi__search', { q: 'sync', library: 'gated' });
   assert.equal(approval.status, 403);
   assert.equal(approval.body.code, 'nop.err.kq.policy.approval-required');
   const key = approval.body.errors?.workitemKey;
@@ -357,12 +357,12 @@ void test('library-scoped canonical ops map deny and require-approval to stable 
   assert.match(yamlText, /library: "gated"/);
 
   // A repeated request reuses the same stable key — no duplicate workitem.
-  const again = await rpc('KnowledgeQueryApi__search', { q: 'sync', library: 'gated' });
+  const again = await rpc('NopKmsSearchApi__search', { q: 'sync', library: 'gated' });
   assert.equal(again.body.errors?.workitemKey, key);
   assert.equal(readdirSync(workdir).filter((f) => f.endsWith('.yaml')).length, 1);
 
   // Selection operations filter by the same verdict.
-  const libs = await rpc('KnowledgeQueryApi__libraries', {
+  const libs = await rpc('NopKmsSearchApi__libraries', {
     '@selection': 'default,libraries{id}',
   });
   assert.equal(libs.status, 200);
@@ -473,11 +473,11 @@ void test('wiki canonical ops: omitted/forged library cannot widen scope; frozen
     return { status: r.status, body: await r.json() };
   };
 
-  const omitted = await rpc('KnowledgeWikiApi__pages', {});
+  const omitted = await rpc('NopKmsWikiApi__pages', {});
   assert.equal(omitted.status, 200);
   assert.equal(omitted.body.data.library, 'alpha');
   assert.match(omitted.body.data.pages[0].text, /alpha-only-marker/);
-  const forged = await rpc('KnowledgeWikiApi__pages', { library: 'beta' });
+  const forged = await rpc('NopKmsWikiApi__pages', { library: 'beta' });
   assert.equal(forged.body.data.library, 'beta');
   assert.match(forged.body.data.pages[0].text, /beta-only-marker/);
   assert.equal(
@@ -486,40 +486,38 @@ void test('wiki canonical ops: omitted/forged library cannot widen scope; frozen
     'no cross-library widening',
   );
   for (const bad of ['not-registered', '../../etc']) {
-    const unknown = await rpc('KnowledgeWikiApi__pages', { library: bad });
+    const unknown = await rpc('NopKmsWikiApi__pages', { library: bad });
     assert.equal(unknown.status, 400);
     assert.equal(unknown.body.code, 'nop.err.kq.search.invalid-parameter');
     assert.equal(unknown.body.errors?.param, 'library');
   }
   for (const op of [
-    'KnowledgeWikiApi__pages',
-    'KnowledgeWikiApi__page',
-    'KnowledgeWikiApi__wikiStatus',
+    'NopKmsWikiApi__pages',
+    'NopKmsWikiApi__page',
+    'NopKmsWikiApi__wikiStatus',
   ]) {
     const denied = await rpc(op, { library: 'alpha' }, 'scope-graph');
     assert.equal(denied.status, 403, `${op} needs search scope`);
   }
 
-  // Frozen routes stay additive: legacy /search shape, canonical search, catalog.
-  const legacy = await fetch(`${base}/search?q=sync&limit=2`, {
-    headers: { authorization: 'Bearer scope-search' },
-  });
-  assert.equal(legacy.status, 200);
-  const legacyBody = await legacy.json();
-  for (const key of ['results', 'total', 'returned', 'degraded', 'usage'])
-    assert.ok(key in legacyBody, `legacy /search field preserved: ${key}`);
-  const canonical = await rpc('KnowledgeQueryApi__search', {
+  const canonical = await rpc('NopKmsSearchApi__search', {
     q: 'sync',
     library: 'alpha',
     '@selection': 'total',
   });
   assert.equal(canonical.status, 200);
   assert.equal(canonical.body.status, 0);
-  const unknownOp = await rpc('KnowledgeWikiApi__publish', { library: 'alpha' });
+  const unknownOp = await rpc('NopKmsWikiApi__publish', { library: 'alpha' });
   assert.equal(unknownOp.status, 400, 'no generation/publish canonical op was added');
-  const catalog = await fetch(`${base}/v1/capabilities`, { headers: { authorization: 'Bearer scope-search' } });
-  const catalogBody = await catalog.json();
-  const paths = catalogBody.endpoints.map((entry: any) => entry.path);
-  for (const op of ['__pages', '__page', '__wikiStatus'])
-    assert.ok(paths.includes(`/r/KnowledgeWikiApi${op}`), `catalog describes ${op}`);
+  // The canonical registry (src/openapi-canonical.ts, the merged-openapi source)
+  // describes all three wiki read-only ops and nothing wiki-generative.
+  const { ALL_CANONICAL_OPERATIONS } = await import('../src/openapi-canonical.ts');
+  const names = ALL_CANONICAL_OPERATIONS.map((op: any) => op.name);
+  for (const op of ['NopKmsWikiApi__pages', 'NopKmsWikiApi__page', 'NopKmsWikiApi__wikiStatus'])
+    assert.ok(names.includes(op), `canonical registry describes ${op}`);
+  assert.equal(
+    names.some((n: string) => n.startsWith('NopKmsWikiApi__') && !['pages', 'page', 'wikiStatus'].includes(n.slice('NopKmsWikiApi__'.length))),
+    false,
+    'no wiki generation/publish op was added',
+  );
 });

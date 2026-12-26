@@ -104,6 +104,9 @@ Exit criteria:
 
 ## Closure
 
+- dispatch audit #audit-r1-2026-12-27-0710-wi2-registry-source-drift-plan-1-e3a7c4d1 to audit-wi2
+- accepted #audit-r1-2026-12-27-0710-wi2-registry-source-drift-plan-1-e3a7c4d1: 独立复验全绿——registry-tests 12/12、rerun-clean exit 0（87 entries, measured 73 / heuristic 14，`analyzed/` 未触碰，mtime 仍 2026-12-25）、verify-mode `[verify] ok`、baseline-check `--field sources --json` exit 1（新旧路径 added/removed 逐一可见，漂移信号成立）；夹具缺源 gate 实测 exit 1 且零写盘（输出目录未创建）；sourceManifest 20/20 sha256 在位；SOURCE_DOCS 20 路径对 erp HEAD 全部可解析，`docs/architecture/customization-capabilities.md` 在位（23,856 字节，决策 (a) 前提成立）；evidenceByResolution {file:38,dir:2,unresolved:107}；epistemic 类 before/after 均 73/14 未降级；三项执行偏差均已记录在计划正文。
+
 ## Deferred But Adjudicated
 
 - 87 条现行包以新来源重校（内容级重生成）移入 roadmap K-4/E-6 相关 WI 承接——reopening event: 本 WI 落地后由人裁决是否立即重校。

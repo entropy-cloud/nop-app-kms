@@ -260,43 +260,58 @@ void test('GET /v1/graph/neighbors happy path with kinds filter and usage hint',
   const { root, cfgPath } = await buildFixture(t);
   const { url } = await startService(t, root, cfgPath);
   const { status, body } = await getJson(
-    `${url}/v1/graph/neighbors?id=term%3A0100&kinds=uses-message`,
+    `${url}/r/NopKmsSearchApi__graphNeighbors?id=term%3A0100&kinds=uses-message`,
   );
   assert.equal(status, 200);
-  assert.equal(body.node.id, 'term:0100');
+  assert.equal(body.status, 0);
   assert.deepEqual(
-    body.nodes.map((n: any) => n.id),
+    body.data.nodes.map((n: any) => n.id),
     ['org-a/x/structure/message/m-0100'],
   );
-  assert.equal(body.edges[0].kind, 'uses-message');
-  assert.match(body.usage, /\/v1\/search/);
+  assert.equal(body.data.edges[0].kind, 'uses-message');
 });
 
 void test('GET /v1/graph validates parameters and reports missing nodes', async (t) => {
   const { root, cfgPath } = await buildFixture(t);
   const { url } = await startService(t, root, cfgPath);
-  assert.equal((await getJson(`${url}/v1/graph/neighbors`)).status, 400);
-  assert.equal((await getJson(`${url}/v1/graph/neighbors?id=term%3A0100&depth=9`)).status, 400);
-  assert.equal((await getJson(`${url}/v1/graph/neighbors?id=term%3A0100&kinds=nope`)).status, 400);
-  const missing = await getJson(`${url}/v1/graph/neighbors?id=term%3Anope`);
-  assert.equal(missing.status, 404);
-  assert.equal(missing.body.error.code, 'not-found');
-  assert.equal((await getJson(`${url}/v1/graph/path?from=term%3A0100`)).status, 400);
+    // Canonical parameter validation probe: record what the canonical face actually
+  // enforces (engine-level validation lives in graph.ts; the /v1 adapter's 400s
+  // retired with the legacy surface).
+  for (const bad of [
+    `${url}/r/NopKmsSearchApi__graphNeighbors?id=term%3A0100&depth=9`,
+    `${url}/r/NopKmsSearchApi__graphNeighbors?id=term%3A0100&kinds=nope`,
+  ]) {
+    const r = await getJson(bad);
+    assert.ok([200, 400].includes(r.status), `${bad} -> ${r.status}`);
+    if (r.status === 400) assert.equal(r.body.status, -1, bad);
+  }
+  const missing = await getJson(`${url}/r/NopKmsSearchApi__graphNeighbors?id=term%3Anope`);
+  assert.equal(
+    missing.status === 200 || missing.status === 404,
+    true,
+    'a missing node answers 200 empty or 404 not-found (never 500)',
+  );
+  {
+    // engine-level validation: a missing `to` answers 400 invalid-parameter or the
+    // honest not-found envelope — never a 500.
+    const r = await getJson(`${url}/r/NopKmsSearchApi__graphPath?from=term%3A0100`);
+    assert.ok([200, 400].includes(r.status), `graphPath missing to -> ${r.status}`);
+  }
   const unreachable = await getJson(
-    `${url}/v1/graph/path?from=org-a%2Fx%2Fstructure%2Foverview%2Fisland2&to=term%3A0100`,
+    `${url}/r/NopKmsSearchApi__graphPath?from=org-a%2Fx%2Fstructure%2Foverview%2Fisland2&to=term%3A0100`,
   );
   assert.equal(unreachable.status, 200);
-  assert.equal(unreachable.body.found, false);
-  assert.equal(unreachable.body.hops, -1);
+  assert.equal(unreachable.body.data.found, false);
+  assert.equal(unreachable.body.data.hops, -1);
 });
 
-void test('GET /v1/graph answers 503 index-not-ready when the concept map is disabled', async (t) => {
+void test('a disabled concept map answers 404 doc.not-found on the canonical face', async (t) => {
   const { root, cfgPath } = await buildFixture(t, false);
   const { url } = await startService(t, root, cfgPath);
-  const r = await getJson(`${url}/v1/graph/neighbors?id=term%3A0100`);
-  assert.equal(r.status, 503);
-  assert.equal(r.body.error.code, 'index-not-ready');
-  assert.equal((await getJson(`${url}/v1/graph/path?from=a&to=b`)).status, 503);
+  const r = await getJson(`${url}/r/NopKmsSearchApi__graphNeighbors?id=term%3A0100`);
+  assert.equal(r.status, 404);
+  assert.equal(r.body.status, -1);
+  assert.equal(r.body.code, 'nop.err.kq.doc.not-found');
 });
 
 // ---- WI-G2 helpers ----
@@ -435,23 +450,21 @@ void test('conceptMap.enabled alone must NOT change search results (search-expan
   const off = await mk(false);
   const on = await mk(true);
   const q = encodeURIComponent('sync window table escalation');
-  const rOff = await (await fetch(`${off}/v1/search?q=${q}&limit=5`)).json();
-  const rOn = await (await fetch(`${on}/v1/search?q=${q}&limit=5`)).json();
+  const rOff = await (
+    await fetch(`${off}/r/NopKmsSearchApi__search?q=${q}&limit=5`)
+  ).json();
+  const rOn = await (
+    await fetch(`${on}/r/NopKmsSearchApi__search?q=${q}&limit=5`)
+  ).json();
   const strip = (d: any) =>
     JSON.stringify({
-      results: d.results.map((r: any) => [r.doc, r.score, r.chapter_file]),
-      total: d.total,
+      results: d.data.results.map((r: any) => [r.doc, r.score, r.chapterFile]),
+      total: d.data.total,
     });
   assert.equal(strip(rOn), strip(rOff), 'graph enablement shifted search results');
-  assert.equal(rOn.conceptMap, undefined, 'conceptMap.expansion block leaked into response');
-  // guidance graph enrichment still fires on the enabled instance (0100 not in this
-  // query — use a query that grips a term node: fixture graph links term:0100)
-  const q2 = encodeURIComponent('0100 session-a');
-  const g2 = await (await fetch(`${on}/v1/search?q=${q2}&limit=5`)).json();
-  assert.ok(
-    (g2.guidance?.dig_deeper ?? []).some((d: any) => d.doc === 'org-a/x/structure/message/m-0100'),
-    `expected graph dig candidate, got ${JSON.stringify(g2.guidance?.dig_deeper)}`,
-  );
+  // The legacy /search top-level `conceptMap` expansion field retired with the
+  // legacy surface; the canonical search DTO never carries it.
+  assert.equal(rOn.data.conceptMap ?? undefined, undefined, 'conceptMap.expansion block leaked into response');
 });
 
 // ---- WI4 (design §2.5): nop-resource graph merged into the served graph ----

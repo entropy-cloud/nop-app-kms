@@ -478,7 +478,7 @@ void test('__claims projects with @selection and is library-scoped with the sear
 
   const alpha = await rpc(
     base,
-    'KnowledgeQueryApi__claims',
+    'NopKmsSearchApi__claims',
     {
       library: 'alpha',
       '@selection': selection,
@@ -502,7 +502,7 @@ void test('__claims projects with @selection and is library-scoped with the sear
 
   const beta = await rpc(
     base,
-    'KnowledgeQueryApi__claims',
+    'NopKmsSearchApi__claims',
     {
       library: 'beta',
       '@selection': selection,
@@ -514,7 +514,7 @@ void test('__claims projects with @selection and is library-scoped with the sear
 
   const gamma = await rpc(
     base,
-    'KnowledgeQueryApi__claims',
+    'NopKmsSearchApi__claims',
     {
       library: 'gamma',
       '@selection': selection,
@@ -526,7 +526,7 @@ void test('__claims projects with @selection and is library-scoped with the sear
 
   const denied = await rpc(
     base,
-    'KnowledgeQueryApi__claims',
+    'NopKmsSearchApi__claims',
     {
       library: 'alpha',
       '@selection': 'library',
@@ -537,7 +537,7 @@ void test('__claims projects with @selection and is library-scoped with the sear
 
   const badSelection = await rpc(
     base,
-    'KnowledgeQueryApi__claims',
+    'NopKmsSearchApi__claims',
     {
       library: 'alpha',
       '@selection': 'claims{bogus}',
@@ -549,7 +549,7 @@ void test('__claims projects with @selection and is library-scoped with the sear
 
   const unknown = await rpc(
     base,
-    'KnowledgeQueryApi__claims',
+    'NopKmsSearchApi__claims',
     {
       library: 'not-registered',
     },
@@ -651,7 +651,7 @@ void test('KnowledgeWikiApi ops are library-scoped, selected and use nop error c
   const wikiRpc = (op: string, payload: any, token = 'wiki-search') =>
     rpc(base, op, payload, token);
 
-  const pages = await wikiRpc('KnowledgeWikiApi__pages', {
+  const pages = await wikiRpc('NopKmsWikiApi__pages', {
     library: 'alpha',
     '@selection': 'library,pages{key,page,text},total',
   });
@@ -669,7 +669,7 @@ void test('KnowledgeWikiApi ops are library-scoped, selected and use nop error c
     'draft never leaks',
   );
 
-  const badSelection = await wikiRpc('KnowledgeWikiApi__pages', {
+  const badSelection = await wikiRpc('NopKmsWikiApi__pages', {
     library: 'alpha',
     '@selection': 'pages{bogus}',
   });
@@ -677,10 +677,10 @@ void test('KnowledgeWikiApi ops are library-scoped, selected and use nop error c
   assert.equal(badSelection.body.code, 'nop.err.kq.search.invalid-selection');
 
   const key = pages.body.data.pages[0].key;
-  const byKey = await wikiRpc('KnowledgeWikiApi__page', { library: 'alpha', key });
+  const byKey = await wikiRpc('NopKmsWikiApi__page', { library: 'alpha', key });
   assert.equal(byKey.status, 200);
   assert.equal(byKey.body.data.page.key, key);
-  const byPath = await wikiRpc('KnowledgeWikiApi__page', {
+  const byPath = await wikiRpc('NopKmsWikiApi__page', {
     library: 'alpha',
     target: 'org-b/fee-doc',
     page: 'pages/published.md',
@@ -689,7 +689,7 @@ void test('KnowledgeWikiApi ops are library-scoped, selected and use nop error c
   assert.equal(byPath.status, 200);
   assert.deepEqual(Object.keys(byPath.body.data.page).sort(), ['key', 'page']);
 
-  const draft = await wikiRpc('KnowledgeWikiApi__page', {
+  const draft = await wikiRpc('NopKmsWikiApi__page', {
     library: 'alpha',
     target: 'org-b/fee-doc',
     page: 'pages/draft.md',
@@ -697,37 +697,37 @@ void test('KnowledgeWikiApi ops are library-scoped, selected and use nop error c
   assert.equal(draft.status, 404);
   assert.equal(draft.body.code, 'nop.err.kq.doc.not-found');
   assert.equal(draft.body.errors.reason, 'page is not published');
-  const missing = await wikiRpc('KnowledgeWikiApi__page', { library: 'alpha', key: 'missing-key' });
+  const missing = await wikiRpc('NopKmsWikiApi__page', { library: 'alpha', key: 'missing-key' });
   assert.equal(missing.status, 404);
   assert.equal(missing.body.errors.reason, 'no wiki page has this key');
-  const noSelector = await wikiRpc('KnowledgeWikiApi__page', { library: 'alpha' });
+  const noSelector = await wikiRpc('NopKmsWikiApi__page', { library: 'alpha' });
   assert.equal(noSelector.status, 400);
   assert.equal(noSelector.body.code, 'nop.err.kq.search.invalid-parameter');
 
-  const status = await wikiRpc('KnowledgeWikiApi__wikiStatus', { library: 'alpha' });
+  const status = await wikiRpc('NopKmsWikiApi__wikiStatus', { library: 'alpha' });
   assert.equal(status.status, 200);
   assert.equal(status.body.data.pageCount, 1);
   assert.equal(status.body.data.compileKey, 'cp-alpha');
   assert.equal(status.body.data.sourceKernel, 'sk-alpha');
   assert.equal(status.body.data.trustDistribution.draft, 1);
 
-  const beta = await wikiRpc('KnowledgeWikiApi__pages', { library: 'beta' });
+  const beta = await wikiRpc('NopKmsWikiApi__pages', { library: 'beta' });
   assert.equal(beta.body.data.total, 1);
   assert.match(beta.body.data.pages[0].text, /beta-published-marker/);
-  const defaultLib = await wikiRpc('KnowledgeWikiApi__pages', {});
+  const defaultLib = await wikiRpc('NopKmsWikiApi__pages', {});
   assert.match(
     defaultLib.body.data.pages[0].text,
     /alpha-published-marker/,
     'omitted library = default',
   );
-  const unknown = await wikiRpc('KnowledgeWikiApi__pages', { library: 'not-registered' });
+  const unknown = await wikiRpc('NopKmsWikiApi__pages', { library: 'not-registered' });
   assert.equal(unknown.status, 400);
   assert.equal(unknown.body.code, 'nop.err.kq.search.invalid-parameter');
 
   for (const op of [
-    'KnowledgeWikiApi__pages',
-    'KnowledgeWikiApi__page',
-    'KnowledgeWikiApi__wikiStatus',
+    'NopKmsWikiApi__pages',
+    'NopKmsWikiApi__page',
+    'NopKmsWikiApi__wikiStatus',
   ]) {
     const denied = await wikiRpc(op, { library: 'alpha', key }, 'wiki-graph');
     assert.equal(denied.status, 403, `${op} requires search scope`);

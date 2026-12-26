@@ -101,7 +101,9 @@ void test('SIGTERM drains and exits 0; KQS_LOG_DIR gets the daily rotating file'
 void test('drain: an in-flight request finishes before the process exits', async (t) => {
   const { proc, url } = await startServe(t);
   // fire a search and IMMEDIATELY signal: the drain cap must let the response land
-  const response = fetch(`${url}/search?q=${encodeURIComponent('sync window')}&limit=1`);
+  const response = fetch(
+    `${url}/r/NopKmsSearchApi__search?q=${encodeURIComponent('sync window')}&limit=1`,
+  );
   await new Promise((r) => setTimeout(r, 50));
   const done = new Promise<number>((resolve) =>
     proc.on('exit', (code) => {

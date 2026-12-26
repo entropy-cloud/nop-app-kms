@@ -1,18 +1,20 @@
 // src/api.js — single AJAX adapter for the console.
 //
 // Every component calls `jfetch(...)`; no call site knows about the response envelope,
-// the token header, error codes, or the /r/{BizObj}__{method} operation surface. When the
-// server moves from the TypeScript adapters to the Java implementation, switch RPC_MODE to
-// 'canonical' (window.KQ_RPC_MODE or VITE_KQ_RPC_MODE) — no component changes are needed.
+// the token header, or the /r/{BizObj}__{method} operation surface. M2-WI2: the legacy
+// TypeScript adapter routes are gone server-side, so the canonical face is the only
+// surface and RPC_MODE is canonical by default (window.KQ_RPC_MODE or
+// VITE_KQ_RPC_MODE can still override).
 
 export const $ = (id) => document.getElementById(id);
 
-// RPC_MODE=legacy keeps today's TypeScript routes; RPC_MODE=canonical calls the same
-// operations through /r/{operationName}. Both are unwrapped identically below.
+// RPC_MODE=canonical calls every operation through /r/{operationName} — the only
+// surface the server serves since the M2-WI2 legacy removal. 'legacy' remains
+// overridable for pre-M2-WI2 server compat, but is no longer the default.
 const RPC_MODE =
   (typeof window !== 'undefined' && window.KQ_RPC_MODE) ||
   (typeof import.meta !== 'undefined' && import.meta.env?.VITE_KQ_RPC_MODE) ||
-  'legacy';
+  'canonical';
 
 // nop-style error codes: nop.err.[module].[subdomain].[error], English messages.
 export const KQ_ERRORS = Object.freeze({
@@ -42,28 +44,28 @@ export class KqsError extends Error {
 
 // Legacy path -> canonical operation. One table, not per-component edits.
 const OPERATION_BY_PATH = [
-  [/^\/search$/, 'KnowledgeQueryApi__search'],
-  [/^\/v1\/search$/, 'KnowledgeQueryApi__search'],
-  [/^\/deepsearch(?:\/jobs.*)?$/, 'KnowledgeQueryApi__deepsearch'],
-  [/^\/v1\/deepsearch(?:\/.*)?$/, 'KnowledgeQueryApi__deepsearch'],
-  [/^\/chapter$/, 'KnowledgeQueryApi__readChapter'],
-  [/^\/v1\/chapter$/, 'KnowledgeQueryApi__readChapter'],
-  [/^\/doc-structure$/, 'KnowledgeQueryApi__readChapter'],
-  [/^\/v1\/graph\/neighbors$/, 'KnowledgeQueryApi__graphNeighbors'],
-  [/^\/v1\/graph\/path$/, 'KnowledgeQueryApi__graphPath'],
-  [/^\/stats$/, 'KnowledgeQueryApi__stats'],
-  [/^\/v1\/stats$/, 'KnowledgeQueryApi__stats'],
-  [/^\/health$/, 'KnowledgeQueryApi__stats'],
-  [/^\/baseline$/, 'KnowledgeQueryApi__stats'],
-  [/^\/domain\//, 'KnowledgeQueryApi__domain'],
-  [/^\/v1\/domain\//, 'KnowledgeQueryApi__domain'],
-  [/^\/admin\/reindex$/, 'KnowledgeQueryApi__reindex'],
+  [/^\/search$/, 'NopKmsSearchApi__search'],
+  [/^\/v1\/search$/, 'NopKmsSearchApi__search'],
+  [/^\/deepsearch(?:\/jobs.*)?$/, 'NopKmsSearchApi__deepsearch'],
+  [/^\/v1\/deepsearch(?:\/.*)?$/, 'NopKmsSearchApi__deepsearch'],
+  [/^\/chapter$/, 'NopKmsSearchApi__readChapter'],
+  [/^\/v1\/chapter$/, 'NopKmsSearchApi__readChapter'],
+  [/^\/doc-structure$/, 'NopKmsSearchApi__readChapter'],
+  [/^\/v1\/graph\/neighbors$/, 'NopKmsSearchApi__graphNeighbors'],
+  [/^\/v1\/graph\/path$/, 'NopKmsSearchApi__graphPath'],
+  [/^\/stats$/, 'NopKmsSearchApi__stats'],
+  [/^\/v1\/stats$/, 'NopKmsSearchApi__stats'],
+  [/^\/health$/, 'NopKmsSearchApi__stats'],
+  [/^\/baseline$/, 'NopKmsSearchApi__stats'],
+  [/^\/domain\//, 'NopKmsSearchApi__domain'],
+  [/^\/v1\/domain\//, 'NopKmsSearchApi__domain'],
+  [/^\/admin\/reindex$/, 'NopKmsSearchApi__reindex'],
   // WI8 traceability (WI10 console views). Rows with a third element carry the flat
   // canonical parameter a trailing path segment maps to (the /r/ face takes flat args,
   // not path parameters).
-  [/^\/v1\/traceability\/requirement\/(.+)$/, 'KnowledgeQueryApi__traceability', 'requirementId'],
-  [/^\/v1\/traceability\/gaps$/, 'KnowledgeQueryApi__traceabilityGaps'],
-  [/^\/v1\/traceability\/symbol\/(.+)$/, 'KnowledgeQueryApi__symbolTrace', 'ref'],
+  [/^\/v1\/traceability\/requirement\/(.+)$/, 'NopKmsSearchApi__traceability', 'requirementId'],
+  [/^\/v1\/traceability\/gaps$/, 'NopKmsSearchApi__traceabilityGaps'],
+  [/^\/v1\/traceability\/symbol\/(.+)$/, 'NopKmsSearchApi__symbolTrace', 'ref'],
 ];
 
 function operationFor(path) {
@@ -89,8 +91,8 @@ function authToken() {
 }
 
 // ApiResponse envelope (nop platform): success = {status:0,data}; failure =
-// {status:-1,code,msg}. A legacy body without `status` passes through unchanged so the
-// console keeps working against the TypeScript adapters during the migration.
+// {status:-1,code,msg}. A bare body without `status` passes through unchanged (e.g.
+// the console page itself).
 function unwrap(body, response) {
   if (!body || typeof body !== 'object') return body;
   if ('status' in body && ('data' in body || 'code' in body || 'msg' in body)) {
@@ -105,7 +107,7 @@ function unwrap(body, response) {
 }
 
 /**
- * Canonical entry point. `operationName` is e.g. KnowledgeQueryApi__search.
+ * Canonical entry point. `operationName` is e.g. NopKmsSearchApi__search.
  * `selection` is a nop-style @selection string; it is sent in the body (POST) or as a
  * query parameter (GET) and is interpreted by the server, never by call sites.
  */

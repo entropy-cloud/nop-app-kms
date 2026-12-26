@@ -6,7 +6,7 @@
 // PDF_PIPELINE_TOKEN_FILE. The token is never printed, echoed or put in an error.
 
 import { createHash, randomBytes } from 'node:crypto';
-import { existsSync } from 'node:fs';
+import { existsSync, realpathSync } from 'node:fs';
 import { open, readFile, rename, stat, unlink } from 'node:fs/promises';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -320,12 +320,12 @@ async function envelopeError(response) {
   }
   try {
     const envelope = JSON.parse(text);
-    if (envelope?.error) {
+    if (envelope?.status === -1) {
       return new ClientError(
-        envelope.error.code ?? 'bad-response',
-        envelope.error.message ?? 'request failed',
+        envelope.code ?? 'bad-response',
+        envelope.msg ?? 'request failed',
         response.status,
-        envelope.error.details ?? null,
+        envelope.errors ?? null,
       );
     }
   } catch {
@@ -463,12 +463,12 @@ export async function main(
         response.status,
       );
     }
-    if (envelope && envelope.ok === false && envelope.error) {
+    if (envelope && envelope.status === -1) {
       throw new ClientError(
-        envelope.error.code ?? 'bad-response',
-        envelope.error.message ?? 'request failed',
+        envelope.code ?? 'bad-response',
+        envelope.msg ?? 'request failed',
         response.status,
-        envelope.error.details ?? null,
+        envelope.errors ?? null,
       );
     }
     if (!response.ok) {
@@ -548,15 +548,21 @@ export async function main(
   }
 
   async function waitRequest(id) {
-    return request(`/v1/jobs/${encodeURIComponent(id)}/wait?timeout=${waitTimeoutSec}`, {
-      timeoutMs: waitTimeoutSec * 1000 + WAIT_REQUEST_MARGIN_MS,
-    });
+    return request(
+      `/r/NopKmsIngestApi__waitJob?jobId=${encodeURIComponent(id)}&timeout=${waitTimeoutSec}`,
+      {
+        timeoutMs: waitTimeoutSec * 1000 + WAIT_REQUEST_MARGIN_MS,
+      },
+    );
   }
 
   async function waitBatchRequest(id) {
-    return request(`/v1/batches/${encodeURIComponent(id)}/wait?timeout=${waitTimeoutSec}`, {
-      timeoutMs: waitTimeoutSec * 1000 + WAIT_REQUEST_MARGIN_MS,
-    });
+    return request(
+      `/r/NopKmsIngestApi__waitBatch?batchId=${encodeURIComponent(id)}&timeout=${waitTimeoutSec}`,
+      {
+        timeoutMs: waitTimeoutSec * 1000 + WAIT_REQUEST_MARGIN_MS,
+      },
+    );
   }
 
   function oneFileEncodedPath(rawPath) {
@@ -605,20 +611,34 @@ export async function main(
     }
   }
 
+  // Resolve one {value:"/f/download/{fileId}"} link into a written file.
+  async function downloadValue(value, destination, { force }) {
+    await checkDestination(destination, { overwrite: force });
+    if (typeof value !== 'string' || !value.startsWith('/f/download/')) {
+      throw new ClientError('bad-response', `no download link for ${destination}`);
+    }
+    const response = await request(value, { expectBinary: true });
+    return writeStreamToFile(response, destination, { overwrite: force });
+  }
+
   async function downloadResult(id, destination, { force }) {
     await checkDestination(destination, { overwrite: force });
-    const response = await request(`/v1/jobs/${encodeURIComponent(id)}/result`, {
-      expectBinary: true,
-    });
-    return writeStreamToFile(response, destination, { overwrite: force });
+    const manifest = (await request(`/r/NopKmsIngestApi__jobFiles?jobId=${encodeURIComponent(id)}`))
+      .data;
+    if (!manifest?.result?.value) {
+      throw new ClientError('result-unavailable', 'Result is not available', 409);
+    }
+    return downloadValue(manifest.result.value, destination, { force });
   }
 
   async function downloadBatchResult(id, destination, { force }) {
     await checkDestination(destination, { overwrite: force });
-    const response = await request(`/v1/batches/${encodeURIComponent(id)}/result`, {
-      expectBinary: true,
-    });
-    return writeStreamToFile(response, destination, { overwrite: force });
+    const aggregate = (await request(`/r/NopKmsIngestApi__batch?batchId=${encodeURIComponent(id)}`))
+      .data;
+    if (!aggregate?.result?.value) {
+      throw new ClientError('result-unavailable', 'Batch result is not available', 409);
+    }
+    return downloadValue(aggregate.result.value, destination, { force });
   }
 
   async function runDoctor() {
@@ -643,7 +663,7 @@ export async function main(
 
     let capabilities = null;
     try {
-      capabilities = (await request('/v1/capabilities')).data;
+      capabilities = (await request('/r/NopKmsIngestApi__capabilities')).data;
     } catch {
       capabilities = null;
     }
@@ -658,7 +678,7 @@ export async function main(
       authOk = false;
     } else {
       try {
-        await request('/v1/queue');
+        await request('/r/NopKmsIngestApi__queue');
         auth = 'ok';
         authOk = true;
       } catch (error) {
@@ -752,7 +772,7 @@ export async function main(
           contentType = `multipart/form-data; boundary=${boundary}`;
         }
         const suffix = query.size > 0 ? `?${query.toString()}` : '';
-        const envelope = await request(`/v1/jobs${suffix}`, {
+        const envelope = await request(`/f/upload${suffix}`, {
           method: 'POST',
           body,
           contentType,
@@ -871,7 +891,7 @@ export async function main(
         const action = requirePositional(1, 'batch command');
         const id = requirePositional(2, 'batch id');
         if (action === 'status') {
-          const envelope = await request(`/v1/batches/${encodeURIComponent(id)}`);
+          const envelope = await request(`/r/NopKmsIngestApi__batch?batchId=${encodeURIComponent(id)}`);
           if (json) printJson(envelope);
           else writeOut(batchBlock(envelope.data.batch));
           return 0;
@@ -898,7 +918,7 @@ export async function main(
 
       case 'status': {
         const id = requirePositional(1, 'id');
-        const envelope = await request(`/v1/jobs/${encodeURIComponent(id)}`);
+        const envelope = await request(`/r/NopKmsIngestApi__job?jobId=${encodeURIComponent(id)}`);
         if (json) printJson(envelope);
         else writeOut(jobBlock(envelope.data.job));
         return 0;
@@ -921,7 +941,7 @@ export async function main(
         }
         if (values.cursor !== undefined) query.set('cursor', values.cursor);
         const suffix = query.size > 0 ? `?${query.toString()}` : '';
-        const envelope = await request(`/v1/jobs${suffix}`);
+        const envelope = await request(`/r/NopKmsIngestApi__findJobs${suffix}`);
         if (json) {
           printJson(envelope);
         } else {
@@ -944,7 +964,11 @@ export async function main(
 
       case 'cancel': {
         const id = requirePositional(1, 'id');
-        const envelope = await request(`/v1/jobs/${encodeURIComponent(id)}`, { method: 'DELETE' });
+        const envelope = await request('/r/NopKmsIngestApi__cancelJob', {
+          method: 'POST',
+          body: JSON.stringify({ jobId: id }),
+          contentType: 'application/json',
+        });
         if (json) printJson(envelope);
         else writeOut(jobBlock(envelope.data.job));
         return 0;
@@ -952,8 +976,10 @@ export async function main(
 
       case 'retry': {
         const id = requirePositional(1, 'id');
-        const envelope = await request(`/v1/jobs/${encodeURIComponent(id)}/retry`, {
+        const envelope = await request('/r/NopKmsIngestApi__retryJob', {
           method: 'POST',
+          body: JSON.stringify({ jobId: id }),
+          contentType: 'application/json',
         });
         if (json) printJson(envelope);
         else writeOut(jobBlock(envelope.data.job));
@@ -964,8 +990,10 @@ export async function main(
         const id = requirePositional(1, 'id');
         // The handoff is bounded by publish.index.routeTimeoutMs on the
         // server; --request-timeout raises the client's own deadline if needed.
-        const envelope = await request(`/v1/jobs/${encodeURIComponent(id)}/publish`, {
+        const envelope = await request('/r/NopKmsIngestApi__publishJob', {
           method: 'POST',
+          body: JSON.stringify({ jobId: id }),
+          contentType: 'application/json',
         });
         if (json) printJson(envelope);
         else writeOut(jobBlock(envelope.data.job));
@@ -973,7 +1001,7 @@ export async function main(
       }
 
       case 'queue': {
-        const envelope = await request('/v1/queue');
+        const envelope = await request('/r/NopKmsIngestApi__queue');
         if (json) printJson(envelope);
         else writeOut(keyValueTable(envelope.data));
         return 0;
@@ -981,14 +1009,14 @@ export async function main(
 
       case 'pause':
       case 'resume': {
-        const envelope = await request(`/v1/queue/${verb}`, { method: 'POST' });
+        const envelope = await request(`/r/NopKmsIngestApi__${verb === 'pause' ? 'pauseQueue' : 'resumeQueue'}`, { method: 'POST' });
         if (json) printJson(envelope);
         else writeOut(`paused: ${envelope.data.paused}\n`);
         return 0;
       }
 
       case 'purge': {
-        const envelope = await request('/v1/admin/purge', { method: 'POST' });
+        const envelope = await request('/r/NopKmsIngestApi__purgeJobs', { method: 'POST' });
         if (json) printJson(envelope);
         else {
           writeOut(`purged: ${envelope.data.purged?.length ?? 0}\n`);
@@ -1021,7 +1049,7 @@ export async function main(
         const id = requirePositional(1, 'id');
         const requested = positionals[2];
         if (requested === undefined) {
-          const envelope = await request(`/v1/jobs/${encodeURIComponent(id)}/files`);
+          const envelope = await request(`/r/NopKmsIngestApi__jobFiles?jobId=${encodeURIComponent(id)}`);
           if (json) {
             printJson(envelope);
           } else {
@@ -1037,10 +1065,17 @@ export async function main(
           return 0;
         }
 
-        const response = await request(
-          `/v1/jobs/${encodeURIComponent(id)}/files/${oneFileEncodedPath(requested)}`,
-          { expectBinary: true },
-        );
+        if (json && values.out === undefined) {
+          throw new UsageError('--json requires --out for a single file');
+        }
+        const manifest = (
+          await request(`/r/NopKmsIngestApi__jobFiles?jobId=${encodeURIComponent(id)}`)
+        ).data;
+        const entry = manifest.files.find((file) => file.path === requested);
+        if (!entry?.value) {
+          throw new ClientError('not-found', `File not found: ${requested}`, 404);
+        }
+        const response = await request(entry.value, { expectBinary: true });
         if (values.out !== undefined) {
           const result = await writeStreamToFile(response, values.out, { overwrite: true });
           if (json) printJson({ path: result.path, bytes: result.bytes });
@@ -1050,7 +1085,7 @@ export async function main(
           }
           return 0;
         }
-        if (json) throw new UsageError('--json requires --out for a single file');
+
         for await (const chunk of response.body) {
           stdout.write(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
         }
@@ -1069,7 +1104,9 @@ export async function main(
         if (values.follow === true) query.set('follow', '1');
         const suffix = query.size > 0 ? `?${query.toString()}` : '';
         const response = await streamRequest(
-          `/v1/jobs/${encodeURIComponent(id)}/events${suffix}`,
+          `/r/NopKmsIngestApi__jobEvents?jobId=${encodeURIComponent(id)}${
+            suffix ? `&${suffix.replace(/^\?/, '')}` : ''
+          }`,
           {
             headers: { Accept: values.follow === true ? 'text/event-stream' : 'application/x-ndjson' },
             timeoutMs:
@@ -1088,7 +1125,7 @@ export async function main(
         }
         if (values.cursor !== undefined) query.set('cursor', values.cursor);
         const suffix = query.size > 0 ? `?${query.toString()}` : '';
-        const envelope = await request(`/v1/deadletter${suffix}`);
+        const envelope = await request(`/r/NopKmsIngestApi__deadLetter${suffix}`);
         if (json) {
           printJson(envelope);
         } else {
@@ -1133,7 +1170,18 @@ export async function main(
   }
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+
+function isMainModule() {
+  if (!process.argv[1]) return false;
+  try {
+    return realpathSync(fileURLToPath(import.meta.url)) === realpathSync(process.argv[1]);
+  } catch {
+    return import.meta.url === pathToFileURL(process.argv[1]).href;
+  }
+}
+// realpath comparison: symlinked path components (/tmp -> /private/tmp) must
+// not silently skip main in a copied/deployed tree (M2-WI3 deploy drill).
+if (isMainModule()) {
   const code = await main();
   if (Number.isInteger(code)) process.exitCode = code;
 }

@@ -35,7 +35,7 @@ kms 的对外形态从"两个独立服务（pdf-pipeline :8130、knowledge-query
 
 ## Main User Flows
 
-1. **LAN 客户端查询**：`POST http://<host>:8130/r/KnowledgeQueryApi__search`（Bearer 统一 token）→ `ApiResponse` 信封。
+1. **LAN 客户端查询**：`POST http://<host>:8130/r/NopKmsSearchApi__search`（Bearer 统一 token）→ `ApiResponse` 信封。
 2. **LAN 客户端提交 PDF 任务**：canonical `POST /r/PdfPipelineApi__submitJob`（文件载荷方式见 §9 OQ-1）→ `ApiResponse{data:{jobId}}`；轮询 `/r/PdfPipelineApi__job` → 状态/结果。
 3. **运维**：`~/nop-dist/nop-app-kms/bin/kms {start|stop|status} --confirm` 单命令控制整个应用；`curl /health` 免鉴权探活。
 

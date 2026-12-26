@@ -162,34 +162,28 @@ async function startService(t: any, { withAuthToken = false } = {}) {
 void test('discovery endpoints serve over HTTP: public, projected, wire-frozen surfaces intact', async (t) => {
   const { url } = await startService(t);
 
-  // capabilities: 200 anonymous, projected from the registry
-  const caps = await fetch(`${url}/v1/capabilities`);
-  assert.equal(caps.status, 200);
-  // the route's state has no token sources and no registry db in this fixture,
-  // so the served document must equal the pure no-state projection
-  const capsBody = await caps.json();
-  assert.deepEqual(capsBody, buildCapabilities(OPERATIONS, null));
 
-  // openapi.json: 200 anonymous, equals the projection, OpenAPI 3.1
-  const openapi = await fetch(`${url}/openapi.json`);
-  assert.equal(openapi.status, 200);
-  assert.deepEqual(await openapi.json(), buildProjectedOpenApi(OPERATIONS));
 
   // GET /api is removed (WI4): the endpoint answers 404
   const removed = await fetch(`${url}/api`);
   assert.equal(removed.status, 404, 'GET /api is removed and returns 404');
 
-  // /v1/openapi.json is removed (2026-12-26 owner ruling): the endpoint answers 404
-  const removedLegacyOpenapi = await fetch(`${url}/v1/openapi.json`);
-  assert.equal(removedLegacyOpenapi.status, 404, 'GET /v1/openapi.json is removed and returns 404');
+  // /openapi.json.json is removed (2026-12-26 owner ruling): the endpoint answers 404
+  const removedLegacyOpenapi = await fetch(`${url}/openapi.json.json`);
+  assert.equal(removedLegacyOpenapi.status, 404, 'GET /openapi.json.json is removed and returns 404');
 });
 
 void test('discovery endpoints stay public when auth is enforced', async (t) => {
   const { url } = await startService(t, { withAuthToken: true });
   const anon = async (p: string) => await fetch(`${url}${p}`);
-  for (const p of ['/v1/capabilities', '/openapi.json']) {
+  for (const p of ['/openapi.json']) {
     const r = await anon(p);
     assert.equal(r.status, 200, `${p} is anonymous-accessible with auth on`);
     assert.ok(await r.json(), `${p} serves a document`);
+  }
+  {
+    // the canonical operation face is NOT anonymous when auth is enforced
+    const r = await anon('/r/NopKmsSearchApi__libraries');
+    assert.equal(r.status, 401, 'canonical ops require the token with auth on');
   }
 });

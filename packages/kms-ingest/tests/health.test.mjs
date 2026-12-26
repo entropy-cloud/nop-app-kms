@@ -165,7 +165,7 @@ test('capabilities carries the probe flag, status and counts', (t) => {
   });
 
   // The route handler projects the same summary.
-  const route = registry.find((entry) => entry.path === '/v1/capabilities');
+  const route = registry.find((entry) => entry.path === '/r/NopKmsIngestApi__capabilities');
   const state = { status: null, body: '' };
   const res = {
     setHeader() {},
@@ -176,7 +176,7 @@ test('capabilities carries the probe flag, status and counts', (t) => {
       if (chunk !== undefined) state.body += String(chunk);
     },
   };
-  route.handler({ res, requestId: 'req_test', url: new URL('http://localhost/v1/capabilities') });
+  route.handler({ res, requestId: 'req_test', url: new URL('http://localhost/r/NopKmsIngestApi__capabilities') });
   assert.equal(state.status, 200);
   assert.deepEqual(JSON.parse(state.body).data.dependencies, capabilities.dependencies);
 

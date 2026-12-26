@@ -29,7 +29,7 @@ Source docs:
 ### M3 — 影响分析与引用连接
 
 - [x] WI7 derived-knowledge 精确引用连接（T5）：精确引用记号 → links/anchors 派生、`unresolvedRefs` 独立存储与查询字段（Owner: `docs/design/model-check-ingestion.md`、`docs/architecture/knowledge-query.md`、`docs/design/nop-platform-knowledge-governance-design.md`、`docs/architecture/api-response-conventions.md`; deps: WI1)
-- [x] WI8 需求依赖与影响分析（T4）：`depends-on` 链接类型与写入校验、`KnowledgeQueryApi__impactAnalysis` + `/v1/traceability/impact` + 派生 MCP `impact_analysis`、遍历/环/回归测试/警示契约（Owner: `docs/design/nop-platform-knowledge-governance-design.md`、`docs/architecture/knowledge-query.md`、`docs/architecture/api-response-conventions.md`; deps: WI3, WI4)
+- [x] WI8 需求依赖与影响分析（T4）：`depends-on` 链接类型与写入校验、`NopKmsSearchApi__impactAnalysis` + `/v1/traceability/impact` + 派生 MCP `impact_analysis`、遍历/环/回归测试/警示契约（Owner: `docs/design/nop-platform-knowledge-governance-design.md`、`docs/architecture/knowledge-query.md`、`docs/architecture/api-response-conventions.md`; deps: WI3, WI4)
 
 ## Framework / Platform Reuse
 

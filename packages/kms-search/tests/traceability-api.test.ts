@@ -140,11 +140,6 @@ async function startSeededService(t: any) {
   return { root, ...svc };
 }
 
-const getJson = async (url: string): Promise<{ status: number; body: any }> => {
-  const r = await fetch(url);
-  return { status: r.status, body: await r.json() };
-};
-
 const rpc = async (base: string, op: string, payload: any, token?: string) => {
   const r = await fetch(`${base}/r/${op}`, {
     method: 'POST',
@@ -162,7 +157,7 @@ void test('traceability returns the WI7 honest envelope through the canonical op
   const ko = state.koStoreFor();
   assert.ok(ko, 'service opened its own ko store handle');
   const req1 = ko.list({ type: 'requirement' }).find((o) => o.title === 'R1 order flow')!;
-  const res = await rpc(base, 'KnowledgeQueryApi__traceability', { requirementId: req1.id });
+  const res = await rpc(base, 'NopKmsSearchApi__traceability', { requirementId: req1.id });
   assert.equal(res.status, 200);
   // exact ApiResponse shape: status + data only on success
   assert.deepEqual(Object.keys(res.body).sort(), ['data', 'status']);
@@ -218,14 +213,14 @@ void test('@selection projects the envelope and unknown fields hard-fail per ope
   const ko = state.koStoreFor()!;
   const req1 = ko.list({ type: 'requirement' }).find((o) => o.title === 'R1 order flow')!;
   const sel = await fetch(
-    `${base}/r/KnowledgeQueryApi__traceability?requirementId=${req1.id}&@selection=requirementId,coverage{implemented,verified}`,
+    `${base}/r/NopKmsSearchApi__traceability?requirementId=${req1.id}&@selection=requirementId,coverage{implemented,verified}`,
     { method: 'POST' },
   );
   const selBody = await sel.json();
   assert.equal(selBody.status, 0);
   assert.deepEqual(Object.keys(selBody.data).sort(), ['coverage', 'requirementId']);
   assert.deepEqual(Object.keys(selBody.data.coverage).sort(), ['implemented', 'verified']);
-  const bad = await rpc(base, 'KnowledgeQueryApi__traceability', {
+  const bad = await rpc(base, 'NopKmsSearchApi__traceability', {
     requirementId: req1.id,
     '@selection': 'bogus',
   });
@@ -237,21 +232,21 @@ void test('@selection projects the envelope and unknown fields hard-fail per ope
 
 void test('traceability failure modes are typed: missing arg and unknown requirement id', async (t) => {
   const { base } = await startSeededService(t);
-  const missing = await rpc(base, 'KnowledgeQueryApi__traceability', {});
+  const missing = await rpc(base, 'NopKmsSearchApi__traceability', {});
   assert.equal(missing.status, 400);
   assert.equal(missing.body.status, -1);
   assert.equal(missing.body.code, 'nop.err.kq.search.invalid-parameter');
   assert.match(missing.body.msg, /requirementId or requirementKey is required/);
   assert.equal(missing.body.errors.field, 'requirementId/requirementKey');
   // both together is the same exclusive-or parameter error
-  const both = await rpc(base, 'KnowledgeQueryApi__traceability', {
+  const both = await rpc(base, 'NopKmsSearchApi__traceability', {
     requirementId: 'ko_' + '0'.repeat(32),
     requirementKey: 'acme:x',
   });
   assert.equal(both.status, 400);
   assert.equal(both.body.code, 'nop.err.kq.search.invalid-parameter');
   assert.equal(both.body.errors.field, 'requirementId/requirementKey');
-  const unknown = await rpc(base, 'KnowledgeQueryApi__traceability', {
+  const unknown = await rpc(base, 'NopKmsSearchApi__traceability', {
     requirementId: 'ko_' + '0'.repeat(32),
   });
   assert.equal(unknown.status, 404);
@@ -277,7 +272,7 @@ void test('acceptanceRefs echo: declared denominator surfaces, absence stays abs
       { ref: 'acme:ac-1', verification: 'automated' },
     ],
   });
-  const res = await rpc(base, 'KnowledgeQueryApi__traceability', { requirementId: declared.id });
+  const res = await rpc(base, 'NopKmsSearchApi__traceability', { requirementId: declared.id });
   assert.equal(res.status, 200);
   const d = res.body.data;
   assert.deepEqual(d.acceptanceRefs, [
@@ -297,13 +292,13 @@ void test('acceptanceRefs echo: declared denominator surfaces, absence stays abs
     'versionState',
   ]);
   const bare = ko.list({ type: 'requirement' }).find((o) => o.title === 'R1 order flow')!;
-  const bareRes = await rpc(base, 'KnowledgeQueryApi__traceability', { requirementId: bare.id });
+  const bareRes = await rpc(base, 'NopKmsSearchApi__traceability', { requirementId: bare.id });
   assert.equal('acceptanceRefs' in bareRes.body.data, false);
 });
 
 void test('traceabilityGaps reports every requirement and filters by the closed kind union', async (t) => {
   const { base } = await startSeededService(t);
-  const all = await rpc(base, 'KnowledgeQueryApi__traceabilityGaps', {});
+  const all = await rpc(base, 'NopKmsSearchApi__traceabilityGaps', {});
   assert.equal(all.status, 200);
   assert.equal(all.body.status, 0);
   assert.deepEqual(Object.keys(all.body.data).sort(), [
@@ -336,14 +331,14 @@ void test('traceabilityGaps reports every requirement and filters by the closed 
   const r2 = all.body.data.requirements.find((r: any) => r.coverage.verified === false);
   assert.ok(r2, 'the untested requirement is visible via coverage.verified=false');
   assert.ok(r2.gaps.some((g: any) => g.kind === 'untested'));
-  const untested = await rpc(base, 'KnowledgeQueryApi__traceabilityGaps', { kind: 'untested' });
+  const untested = await rpc(base, 'NopKmsSearchApi__traceabilityGaps', { kind: 'untested' });
   assert.equal(untested.body.data.total, 2); // R2 + R3 (R3's broken link leaves it untested too)
   assert.ok(
     untested.body.data.requirements.every((r: any) =>
       r.gaps.every((g: any) => g.kind === 'untested'),
     ),
   );
-  const unimplemented = await rpc(base, 'KnowledgeQueryApi__traceabilityGaps', {
+  const unimplemented = await rpc(base, 'NopKmsSearchApi__traceabilityGaps', {
     kind: 'unimplemented',
   });
   assert.equal(unimplemented.body.data.total, 1); // R3's unresolved implements leg
@@ -351,7 +346,7 @@ void test('traceabilityGaps reports every requirement and filters by the closed 
 
 void test('unknown gap kind is invalidParameter carrying the allowed closed union', async (t) => {
   const { base } = await startSeededService(t);
-  const res = await rpc(base, 'KnowledgeQueryApi__traceabilityGaps', { kind: 'stale-anchor' });
+  const res = await rpc(base, 'NopKmsSearchApi__traceabilityGaps', { kind: 'stale-anchor' });
   assert.equal(res.status, 400);
   assert.equal(res.body.status, -1);
   assert.equal(res.body.code, 'nop.err.kq.search.invalid-parameter');
@@ -366,7 +361,7 @@ void test('symbolTrace reverse-reports linking and anchoring objects; empty is a
   const ko = state.koStoreFor()!;
   const req1 = ko.list({ type: 'requirement' }).find((o) => o.title === 'R1 order flow')!;
   const ref = 'nop-code:svc:order';
-  const res = await rpc(base, 'KnowledgeQueryApi__symbolTrace', { ref });
+  const res = await rpc(base, 'NopKmsSearchApi__symbolTrace', { ref });
   assert.equal(res.status, 200);
   assert.deepEqual(Object.keys(res.body.data).sort(), [
     'fingerprintState',
@@ -408,18 +403,18 @@ void test('symbolTrace reverse-reports linking and anchoring objects; empty is a
   assert.equal(res.body.data.gaps[0].ref, ref);
   assert.equal(res.body.data.fingerprintState, 'absent');
   // a ko id as ref: the verifies link points at it (reverse direction, no fabrication)
-  const byId = await rpc(base, 'KnowledgeQueryApi__symbolTrace', { ref: req1.id });
+  const byId = await rpc(base, 'NopKmsSearchApi__symbolTrace', { ref: req1.id });
   assert.equal(byId.body.data.total, 1);
   assert.equal(byId.body.data.objects[0].leg, 'verifies');
   assert.equal(byId.body.data.objects[0].type, 'test-result');
   // a ref nothing references: empty objects array, HTTP-successful — never a 404
-  const none = await rpc(base, 'KnowledgeQueryApi__symbolTrace', { ref: 'nop-code:never-stored' });
+  const none = await rpc(base, 'NopKmsSearchApi__symbolTrace', { ref: 'nop-code:never-stored' });
   assert.equal(none.status, 200);
   assert.deepEqual(none.body.data.objects, []);
   assert.equal(none.body.data.total, 0);
   // T8: gaps is present even on the honest-empty answer
   assert.deepEqual(none.body.data.gaps, []);
-  const missing = await rpc(base, 'KnowledgeQueryApi__symbolTrace', {});
+  const missing = await rpc(base, 'NopKmsSearchApi__symbolTrace', {});
   assert.equal(missing.status, 400);
   assert.equal(missing.body.code, 'nop.err.kq.search.invalid-parameter');
 });
@@ -432,7 +427,7 @@ void test('T8 symbolTrace: stored vfs anchor reports unresolved honestly with an
     title: 'R4 vfs anchored',
     anchors: [{ kind: 'resource-path', ref: 'vfs:/a/b/view.xml', confidence: 'heuristic' }],
   });
-  const res = await rpc(base, 'KnowledgeQueryApi__symbolTrace', { ref: 'vfs:/a/b/view.xml' });
+  const res = await rpc(base, 'NopKmsSearchApi__symbolTrace', { ref: 'vfs:/a/b/view.xml' });
   assert.equal(res.status, 200);
   const anchorHit = res.body.data.objects.find((o: any) => o.leg === 'resource-path-anchor');
   assert.ok(anchorHit, 'the vfs anchor is no longer silently skipped or nop-code-mapped');
@@ -466,7 +461,7 @@ void test('no-scope token gets nop.err.kq.auth.no-permission on the /r/ face', a
   });
   const addr = server.address() as { port: number };
   const base = `http://127.0.0.1:${addr.port}`;
-  const res = await rpc(base, 'KnowledgeQueryApi__traceabilityGaps', {}, 'graph-only-tok');
+  const res = await rpc(base, 'NopKmsSearchApi__traceabilityGaps', {}, 'graph-only-tok');
   assert.equal(res.status, 403);
   assert.equal(res.body.status, -1);
   assert.equal(res.body.code, 'nop.err.auth.no-permission');
@@ -493,7 +488,7 @@ void test('absent ko store answers honest empty envelopes, never a 500', async (
   const base = `http://127.0.0.1:${addr.port}`;
   const health = await (await fetch(`${base}/health`)).json();
   assert.deepEqual(health.knowledgeObjects, { configured: false, present: false });
-  const gaps = await rpc(base, 'KnowledgeQueryApi__traceabilityGaps', {});
+  const gaps = await rpc(base, 'NopKmsSearchApi__traceabilityGaps', {});
   assert.equal(gaps.status, 200);
   assert.deepEqual(gaps.body.data, {
     requirements: [],
@@ -502,11 +497,11 @@ void test('absent ko store answers honest empty envelopes, never a 500', async (
     conflicts: [],
     unresolvedKeys: [],
   });
-  const symbols = await rpc(base, 'KnowledgeQueryApi__symbolTrace', { ref: 'nop-code:x' });
+  const symbols = await rpc(base, 'NopKmsSearchApi__symbolTrace', { ref: 'nop-code:x' });
   assert.equal(symbols.status, 200);
   assert.deepEqual(symbols.body.data.objects, []);
   // a truly unknown id stays the one error case even without a store
-  const chain = await rpc(base, 'KnowledgeQueryApi__traceability', {
+  const chain = await rpc(base, 'NopKmsSearchApi__traceability', {
     requirementId: 'ko_' + '0'.repeat(32),
   });
   assert.equal(chain.status, 404);
@@ -570,7 +565,7 @@ async function startKeyedService(t: any) {
 
 void test('requirementKey resolves to the accepted version and echoes the key', async (t) => {
   const { base, current } = await startKeyedService(t);
-  const res = await rpc(base, 'KnowledgeQueryApi__traceability', { requirementKey: 'acme:one' });
+  const res = await rpc(base, 'NopKmsSearchApi__traceability', { requirementKey: 'acme:one' });
   assert.equal(res.status, 200);
   assert.equal(res.body.data.requirementId, current.id);
   assert.equal(res.body.data.requirementKey, 'acme:one');
@@ -579,64 +574,31 @@ void test('requirementKey resolves to the accepted version and echoes the key', 
 
 void test('draft-only key is a 404 with errors.state no-accepted-version; unknown key is a plain 404', async (t) => {
   const { base } = await startKeyedService(t);
-  const draft = await rpc(base, 'KnowledgeQueryApi__traceability', { requirementKey: 'acme:draft' });
+  const draft = await rpc(base, 'NopKmsSearchApi__traceability', { requirementKey: 'acme:draft' });
   assert.equal(draft.status, 404);
   assert.equal(draft.body.code, 'nop.err.kq.doc.not-found');
   assert.equal(draft.body.errors.state, 'no-accepted-version');
-  const unknown = await rpc(base, 'KnowledgeQueryApi__traceability', { requirementKey: 'acme:never' });
+  const unknown = await rpc(base, 'NopKmsSearchApi__traceability', { requirementKey: 'acme:never' });
   assert.equal(unknown.status, 404);
   assert.equal(unknown.body.code, 'nop.err.kq.doc.not-found');
   assert.equal(unknown.body.errors, undefined);
   // vfs: path#section is never accepted as a logical key — no candidates, plain 404
-  const vfs = await rpc(base, 'KnowledgeQueryApi__traceability', {
+  const vfs = await rpc(base, 'NopKmsSearchApi__traceability', {
     requirementKey: 'vfs:/docs/r.md#sec',
   });
   assert.equal(vfs.status, 404);
   assert.equal(vfs.body.errors, undefined);
   // a syntactically invalid key is a parameter error
-  const bad = await rpc(base, 'KnowledgeQueryApi__traceability', { requirementKey: 'BAD:x y' });
+  const bad = await rpc(base, 'NopKmsSearchApi__traceability', { requirementKey: 'BAD:x y' });
   assert.equal(bad.status, 400);
   assert.equal(bad.body.errors.field, 'requirementKey');
 });
 
 void test('ambiguous key is nop.err.kq.traceability.ambiguous-key with sorted candidates and reason', async (t) => {
   const { base, ambA, ambB } = await startKeyedService(t);
-  const canonical = await rpc(base, 'KnowledgeQueryApi__traceability', { requirementKey: 'acme:amb' });
+  const canonical = await rpc(base, 'NopKmsSearchApi__traceability', { requirementKey: 'acme:amb' });
   assert.equal(canonical.status, 409);
   assert.equal(canonical.body.code, 'nop.err.kq.traceability.ambiguous-key');
   assert.deepEqual(canonical.body.errors.candidates, [ambA.id, ambB.id].sort());
   assert.equal(canonical.body.errors.reason, 'multiple-accepted-vertices');
-  // the /v1 query adapter maps the same conflict to HTTP 409 + the full registered code
-  const v1 = await getJson(
-    `${base}/v1/traceability/requirement?requirementKey=${encodeURIComponent('acme:amb')}`,
-  );
-  assert.equal(v1.status, 409);
-  assert.equal(v1.body.error.code, 'nop.err.kq.traceability.ambiguous-key');
-  assert.deepEqual(v1.body.error.detail.candidates, [ambA.id, ambB.id].sort());
-  assert.equal(v1.body.error.detail.reason, 'multiple-accepted-vertices');
-  // /v1 happy path and draft-only path
-  const ok1 = await getJson(
-    `${base}/v1/traceability/requirement?requirementKey=${encodeURIComponent('acme:one')}`,
-  );
-  assert.equal(ok1.status, 200);
-  assert.equal(ok1.body.requirementKey, 'acme:one');
-  assert.equal(ok1.body.versionState, 'current');
-  const draftV1 = await getJson(
-    `${base}/v1/traceability/requirement?requirementKey=${encodeURIComponent('acme:draft')}`,
-  );
-  assert.equal(draftV1.status, 404);
-  assert.equal(draftV1.body.error.code, 'not-found');
-  // both/neither parameters are a 400 on /v1
-  const both = await getJson(
-    `${base}/v1/traceability/requirement?requirementKey=acme%3Aone&requirementId=${ambA.id}`,
-  );
-  assert.equal(both.status, 400);
-  assert.equal(both.body.error.code, 'invalid-parameter');
-  const neither = await getJson(`${base}/v1/traceability/requirement`);
-  assert.equal(neither.status, 400);
-  // the frozen /{id} adapter keeps working unchanged
-  const frozen = await getJson(`${base}/v1/traceability/requirement/${ambA.id}`);
-  assert.equal(frozen.status, 200);
-  assert.equal(frozen.body.requirementId, ambA.id);
-  assert.equal(frozen.body.versionState, 'conflict');
 });

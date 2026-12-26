@@ -3,7 +3,7 @@
 // docs/plans/knowledge-surface/2026-12-21-1845-wi9-query-face-plan.md).
 //
 // What this module is: the ONE derivation point shared by the canonical
-// `KnowledgeQueryApi__derivedKnowledge` operation, the `GET /v1/knowledge/derived`
+// `NopKmsSearchApi__derivedKnowledge` operation, the `GET /v1/knowledge/derived`
 // adapter and the `derived_knowledge` MCP tool. Transport faces only parse flat
 // filters and project the envelope; they own no derivation logic.
 //

@@ -168,7 +168,7 @@ async function serve(t: any): Promise<string> {
 }
 
 async function rpc(base: string, payload: any, token = 'lineage-search') {
-  const r = await fetch(`${base}/r/KnowledgeQueryApi__lineage`, {
+  const r = await fetch(`${base}/r/NopKmsSearchApi__lineage`, {
     method: 'POST',
     headers: {
       'content-type': 'application/json',

@@ -6,7 +6,7 @@
     "bodyLimitBytes": 1048576
   },
   "storage": {
-    "dataRoot": "pipeline-data"
+    "dataRoot": "doc-data"
   },
   "limits": {
     "maxUploadBytes": 268435456,

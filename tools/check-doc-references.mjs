@@ -81,7 +81,7 @@ export async function checkReferences(root, options = {}) {
     for (const target of DOC_ROOTS) for (const file of await collect(root, `template/${target}`, true)) files.add(file);
   }
   if (!files.size) throw Error('No active docs: zero reference coverage');
-  const failures = [], classified = { local: 0, external: 0, example: 0, source: 0, engine: 0, 'optional-engine': 0, 'optional-source': 0 };
+  const failures = [], classified = { local: 0, external: 0, example: 0, source: 0, engine: 0, 'optional-engine': 0, 'optional-source': 0, 'runtime-data': 0 };
   for (const file of [...files].sort()) {
     const timeliness = TIMELINESS_ROOTS.some((target) => file.startsWith(`${target}/`));
     const text = await readFile(path.join(root, file), 'utf8');
@@ -127,6 +127,12 @@ export async function checkReferences(root, options = {}) {
         }
         const rootRelative = kind === 'source' || target === 'AGENTS.md' || /^(?:docs|tools|template|src|lib|tests|packages|apps|plugin|missions|\.agents|\.github|\.githooks)\//.test(target);
         const relative = target.startsWith('/') ? target.slice(1) : rootRelative ? target : path.join(path.dirname(file), target);
+        // Runtime-data paths are disposable generated state (gitignored:
+        // analyzed/, index-data/, pipeline-data/, telemetry/). Docs name them
+        // as location facts; the file itself may legitimately be absent.
+        if (/(?:^|\/)(?:analyzed|index-data|pipeline-data|telemetry)\//.test(relative)) {
+          classified['runtime-data']++; continue;
+        }
         const candidates = [relative];
         if (file.startsWith('template/') && rootRelative) candidates.unshift(`template/${relative}`);
         if (!(await Promise.all(candidates.map((p) => exists(path.resolve(root, p))))).some(Boolean)) {

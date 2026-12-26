@@ -192,7 +192,7 @@ void test('a throwing injected decision falls back deterministically with method
 void test('__route makes zero storeFor calls while a real __search makes at least one', async (t) => {
   const { base, calls } = await fixture(t);
 
-  const route = await rpc(base, 'KnowledgeQueryApi__route', {
+  const route = await rpc(base, 'NopKmsSearchApi__route', {
     q: 'What is the refund policy for expenses?',
     '@selection': 'library,scope,method,reason,latencyMs,indexCallsSaved',
   });
@@ -204,7 +204,7 @@ void test('__route makes zero storeFor calls while a real __search makes at leas
   assert.equal(route.body.data.indexCallsSaved, 0);
   assert.equal(calls.storeFor, 0, 'routing touched no index');
 
-  const withLibraryArg = await rpc(base, 'KnowledgeQueryApi__route', {
+  const withLibraryArg = await rpc(base, 'NopKmsSearchApi__route', {
     q: 'What is the refund policy for expenses?',
     library: 'hr', // must be ignored: this operation is library-exempt
   });
@@ -212,7 +212,7 @@ void test('__route makes zero storeFor calls while a real __search makes at leas
   assert.equal(withLibraryArg.body.data.library, 'finance');
   assert.equal(calls.storeFor, 0);
 
-  const out = await rpc(base, 'KnowledgeQueryApi__route', {
+  const out = await rpc(base, 'NopKmsSearchApi__route', {
     q: 'What is the weather in Paris tomorrow?',
   });
   assert.equal(out.status, 200);
@@ -221,14 +221,14 @@ void test('__route makes zero storeFor calls while a real __search makes at leas
   assert.equal(out.body.data.indexCallsSaved, 1);
   assert.equal(calls.storeFor, 0, 'out-of-scope routing touched no index');
 
-  const multi = await rpc(base, 'KnowledgeQueryApi__route', {
+  const multi = await rpc(base, 'NopKmsSearchApi__route', {
     q: 'Compare the refund policy and the employee leave rules',
   });
   assert.equal(multi.status, 400);
   assert.equal(multi.body.code, 'nop.err.kq.route.multi-library');
   assert.equal(calls.storeFor, 0, 'a multi-library refusal touched no index');
 
-  const search = await rpc(base, 'KnowledgeQueryApi__search', {
+  const search = await rpc(base, 'NopKmsSearchApi__search', {
     q: 'refund',
     library: 'finance',
     '@selection': 'total,results{doc}',
@@ -239,7 +239,7 @@ void test('__route makes zero storeFor calls while a real __search makes at leas
 
 void test('__route emits exactly one stage=route event and never records query text', async (t) => {
   const { base, root } = await fixture(t);
-  await rpc(base, 'KnowledgeQueryApi__route', {
+  await rpc(base, 'NopKmsSearchApi__route', {
     q: 'What is the refund policy for expenses?',
   });
   const events = eventLines(root, 'finance').filter((row) => row.operation.endsWith('__route'));
@@ -252,7 +252,7 @@ void test('__route emits exactly one stage=route event and never records query t
   assert.equal(events[0].detail.indexCallsSaved, 0);
   assert.ok(!JSON.stringify(events[0]).includes('refund'), 'no question text in telemetry');
 
-  await rpc(base, 'KnowledgeQueryApi__route', { q: 'What is the weather in Paris tomorrow?' });
+  await rpc(base, 'NopKmsSearchApi__route', { q: 'What is the weather in Paris tomorrow?' });
   const all = eventLines(root, 'finance').filter((row) => row.operation.endsWith('__route'));
   assert.equal(all.length, 2);
   const outEvent = all[1];

@@ -11,7 +11,7 @@ import path from 'node:path';
 import { Writable } from 'node:stream';
 
 import { errorFor } from '../src/errors.mjs';
-import { sendFile, sendJson } from '../src/envelope.mjs';
+import { sendApi, sendFile } from '../src/envelope.mjs';
 import { createRequestHandler } from '../src/router.mjs';
 
 function route(overrides) {
@@ -31,35 +31,35 @@ const routes = [
     path: '/ping',
     operationId: 'ping',
     summary: 'Ping',
-    handler: ({ res, requestId }) => sendJson(res, 200, { pong: true }, requestId),
+    handler: ({ res, requestId }) => sendApi(res, 200, { pong: true }, requestId),
   }),
   route({
     method: 'GET',
     path: '/mixed',
     operationId: 'mixedGet',
     summary: 'Mixed GET',
-    handler: ({ res, requestId }) => sendJson(res, 200, { mixed: 'get' }, requestId),
+    handler: ({ res, requestId }) => sendApi(res, 200, { mixed: 'get' }, requestId),
   }),
   route({
     method: 'POST',
     path: '/mixed',
     operationId: 'mixedPost',
     summary: 'Mixed POST',
-    handler: ({ res, requestId }) => sendJson(res, 200, { mixed: 'post' }, requestId),
+    handler: ({ res, requestId }) => sendApi(res, 200, { mixed: 'post' }, requestId),
   }),
   route({
     method: 'POST',
     path: '/only-post',
     operationId: 'onlyPost',
     summary: 'Only post',
-    handler: ({ res, requestId }) => sendJson(res, 200, { posted: true }, requestId),
+    handler: ({ res, requestId }) => sendApi(res, 200, { posted: true }, requestId),
   }),
   route({
     method: 'GET',
     path: '/items/{id}',
     operationId: 'getItem',
     summary: 'Get item',
-    handler: ({ res, params, requestId }) => sendJson(res, 200, { id: params.id }, requestId),
+    handler: ({ res, params, requestId }) => sendApi(res, 200, { id: params.id }, requestId),
   }),
   route({
     method: 'GET',
@@ -67,7 +67,7 @@ const routes = [
     catchAll: true,
     operationId: 'getAsset',
     summary: 'Get asset',
-    handler: ({ res, params, requestId }) => sendJson(res, 200, { path: params.path }, requestId),
+    handler: ({ res, params, requestId }) => sendApi(res, 200, { path: params.path }, requestId),
   }),
   route({
     method: 'GET',
@@ -75,7 +75,7 @@ const routes = [
     operationId: 'search',
     summary: 'Search',
     query: ['q'],
-    handler: ({ res, query, requestId }) => sendJson(res, 200, { q: query.q }, requestId),
+    handler: ({ res, query, requestId }) => sendApi(res, 200, { q: query.q }, requestId),
   }),
   route({
     method: 'GET',
@@ -102,7 +102,7 @@ const routes = [
     summary: 'Scoped read',
     scope: 'jobs:read',
     handler: ({ res, principal, requestId }) =>
-      sendJson(res, 200, { principal }, requestId),
+      sendApi(res, 200, { principal }, requestId),
   }),
   route({
     method: 'POST',
@@ -110,7 +110,7 @@ const routes = [
     operationId: 'postAdmin',
     summary: 'Scoped admin',
     scope: 'queue:admin',
-    handler: ({ res, requestId }) => sendJson(res, 200, { admin: true }, requestId),
+    handler: ({ res, requestId }) => sendApi(res, 200, { admin: true }, requestId),
   }),
 ];
 
@@ -135,10 +135,9 @@ test('happy GET returns the success envelope and matching request id header', as
   const response = await fetch(`${url}/ping`, { headers: { 'X-Request-Id': 'client-req-1' } });
   assert.equal(response.status, 200);
   const body = await response.json();
-  assert.deepEqual(Object.keys(body).sort(), ['data', 'ok', 'requestId']);
-  assert.equal(body.ok, true);
+  assert.deepEqual(Object.keys(body).sort(), ['data', 'status']);
+  assert.equal(body.status, 0);
   assert.deepEqual(body.data, { pong: true });
-  assert.equal(body.requestId, 'client-req-1');
   assert.equal(response.headers.get('x-request-id'), 'client-req-1');
 });
 
@@ -153,10 +152,9 @@ test('unknown path is 404 not-found with the exact error envelope keys', async (
   const response = await fetch(`${url}/nope`);
   assert.equal(response.status, 404);
   const body = await response.json();
-  assert.deepEqual(Object.keys(body).sort(), ['error', 'ok', 'requestId']);
-  assert.equal(body.ok, false);
-  assert.deepEqual(Object.keys(body.error).sort(), ['code', 'message']);
-  assert.equal(body.error.code, 'not-found');
+  assert.deepEqual(Object.keys(body).sort(), ['code', 'msg', 'status']);
+  assert.equal(body.status, -1);
+  assert.equal(body.code, 'nop.err.kms.ingest.not-found');
 });
 
 test('wrong method is 405 with the exact Allow list including HEAD', async (t) => {
@@ -164,7 +162,7 @@ test('wrong method is 405 with the exact Allow list including HEAD', async (t) =
   const ping = await fetch(`${url}/ping`, { method: 'POST' });
   assert.equal(ping.status, 405);
   assert.equal(ping.headers.get('allow'), 'GET, HEAD');
-  assert.equal((await ping.json()).error.code, 'method-not-allowed');
+  assert.equal((await ping.json()).code, 'nop.err.kms.ingest.method-not-allowed');
 
   const mixed = await fetch(`${url}/mixed`, { method: 'DELETE' });
   assert.equal(mixed.headers.get('allow'), 'GET, HEAD, POST');
@@ -203,8 +201,8 @@ test('unknown query parameter is rejected on a route with no query declaration',
   const response = await fetch(`${url}/ping?x=1`);
   assert.equal(response.status, 400);
   const body = await response.json();
-  assert.equal(body.error.code, 'invalid-parameter');
-  assert.deepEqual(body.error.details, { field: 'x', allowed: [] });
+  assert.equal(body.code, 'nop.err.kms.ingest.invalid-parameter');
+  assert.deepEqual(body.errors, { field: 'x', allowed: [] });
 });
 
 test('unknown query parameter is rejected on a route with a query declaration', async (t) => {
@@ -212,7 +210,7 @@ test('unknown query parameter is rejected on a route with a query declaration', 
   const bad = await fetch(`${url}/search?q=hi&z=1`);
   assert.equal(bad.status, 400);
   const badBody = await bad.json();
-  assert.deepEqual(badBody.error.details, { field: 'z', allowed: ['q'] });
+  assert.deepEqual(badBody.errors, { field: 'z', allowed: ['q'] });
 
   const good = await fetch(`${url}/search?q=hi`);
   assert.equal(good.status, 200);
@@ -224,9 +222,9 @@ test('a thrown HttpError keeps its code, status and details', async (t) => {
   const response = await fetch(`${url}/boom-http`);
   assert.equal(response.status, 409);
   const body = await response.json();
-  assert.equal(body.error.code, 'conflict');
-  assert.equal(body.error.message, 'already here');
-  assert.deepEqual(body.error.details, { why: 'test' });
+  assert.equal(body.code, 'nop.err.kms.ingest.conflict');
+  assert.equal(body.msg, 'already here');
+  assert.deepEqual(body.errors, { why: 'test' });
 });
 
 test('a plain thrown Error maps to 500 internal-error without leaking its message', async (t) => {
@@ -234,8 +232,8 @@ test('a plain thrown Error maps to 500 internal-error without leaking its messag
   const response = await fetch(`${url}/boom-plain`);
   assert.equal(response.status, 500);
   const body = await response.json();
-  assert.equal(body.error.code, 'internal-error');
-  assert.equal(body.error.message, 'Internal server error');
+  assert.equal(body.code, 'nop.err.kms.ingest.internal-error');
+  assert.equal(body.msg, 'Internal server error');
   assert.ok(!JSON.stringify(body).includes('secret'));
 });
 
@@ -245,8 +243,8 @@ test('router gate: a scoped route with no gate fails closed with a 401 challenge
   assert.equal(response.status, 401);
   assert.equal(response.headers.get('www-authenticate'), 'Bearer realm="pdf-pipeline"');
   const body = await response.json();
-  assert.equal(body.error.code, 'unauthorized');
-  assert.equal(body.ok, false);
+  assert.equal(body.code, 'nop.err.kms.ingest.unauthorized');
+  assert.equal(body.status, -1);
 });
 
 test('router gate: a gate result that is not {id, scopes} is a 401', { timeout: 20000 }, async (t) => {
@@ -264,8 +262,8 @@ test('router gate: wrong scope is 403 with requiredScope and tokenId', { timeout
   const response = await fetch(`${url}/admin`, { method: 'POST' });
   assert.equal(response.status, 403);
   const body = await response.json();
-  assert.equal(body.error.code, 'forbidden');
-  assert.deepEqual(body.error.details, { requiredScope: 'queue:admin', tokenId: 'reader' });
+  assert.equal(body.code, 'nop.err.kms.ingest.forbidden');
+  assert.deepEqual(body.errors, { requiredScope: 'queue:admin', tokenId: 'reader' });
 });
 
 test('router gate: a sufficient scope passes and the handler sees the principal', { timeout: 20000 }, async (t) => {
@@ -291,7 +289,7 @@ test('router gate: auth runs before unknown-query rejection', { timeout: 20000 }
   });
   const rejected = await fetch(`${authorized}/private?x=1`);
   assert.equal(rejected.status, 400);
-  assert.equal((await rejected.json()).error.code, 'invalid-parameter');
+  assert.equal((await rejected.json()).code, 'nop.err.kms.ingest.invalid-parameter');
 });
 
 

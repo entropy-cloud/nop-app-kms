@@ -35,7 +35,7 @@ Library Registry ────────→ Storage Providers (filesystem / vir
 - Deterministic judgment stays in the retrieval service; LLM and decision-model calls are explicit, budgeted, and degradable.
 - Versioning: the first server version is TypeScript; a later version uses Java. REST/MCP wire contracts, configuration schemas, and provider seams are language-neutral so the server can be replaced without changing clients.
 - Chunking: oversized chapters split preferentially on markdown headings, then blank lines, then sentences (zero-width boundary regexes preserve source bytes), then words/spaces, with a 10% overlap hard-split only as the last resort. Sub-section heading paths are carried in `breadcrumb` for reranking and embeddings. The chunk-kind inventory lives in `packages/kms-search/src/kinds.ts`: `text`, `image-text`, `structure`, `table-row`, `question-view`, `claim`, and the opt-in `wiki` kind for published wiki pages.
-- Evaluation and observability: `packages/kms-search/src/metrics.ts` is a dependency-free metric registry (`hit_rate`/`mrr`/`precision`/`recall`/`ap`/`ndcg` + `answer_anchor_coverage`) exposed through `KnowledgeQueryApi__evaluate`. Canonical RPC emits W3C-compatible `traceId`/`spanId`/`traceparent` in the optional `debug` DTO and in structured logs, so a future Java implementation can emit the same trace context.
+- Evaluation and observability: `packages/kms-search/src/metrics.ts` is a dependency-free metric registry (`hit_rate`/`mrr`/`precision`/`recall`/`ap`/`ndcg` + `answer_anchor_coverage`) exposed through `NopKmsSearchApi__evaluate`. Canonical RPC emits W3C-compatible `traceId`/`spanId`/`traceparent` in the optional `debug` DTO and in structured logs, so a future Java implementation can emit the same trace context.
 - Extensions (owned by `docs/design/kms-improvement-design.md`): the opt-in `claim` chunk kind, the library-scoped `__claims` operation and the library-scoped `__lineage` operation are delivered. The opt-in `wiki` chunk kind is delivered for published wiki pages: a library enabling `features.wiki` indexes only pages whose trust is `published` and whose `chapterFile` resolves through a genuine evidence anchor; drafts never enter the index. Graph proposals are published into the existing curated concept map with `graph.ts`-compatible DTOs; runtime telemetry outside the disposable index root is delivered. The thin `StorePort` seam described in Index Projection is in place.
 
 ### Outbound Egress Policy
@@ -46,9 +46,9 @@ The decision is static — a hostname stays off-policy even while `deepsearch.en
 
 ### Telemetry
 
-Runtime events and cost rows live outside the disposable index root: `telemetry/<library>/events.jsonl` and `telemetry/<library>/cost.jsonl` carry the durable `TelemetryEvent` / `TelemetryCost` shapes, with tokens derived as `ceil(chars/4)`, JSON-aware redaction, and `cost:<digest>` replay dedupe re-checked against active and rotated files before every append. `KnowledgeQueryApi__events` / `__cost` expose only these query-ledger streams.
+Runtime events and cost rows live outside the disposable index root: `telemetry/<library>/events.jsonl` and `telemetry/<library>/cost.jsonl` carry the durable `TelemetryEvent` / `TelemetryCost` shapes, with tokens derived as `ceil(chars/4)`, JSON-aware redaction, and `cost:<digest>` replay dedupe re-checked against active and rotated files before every append. `NopKmsSearchApi__events` / `__cost` expose only these query-ledger streams.
 
-Wiki generation writes a separate cost stream, `telemetry/<library>/wiki-cost.jsonl`, from `tools/wiki-gen/lib/telemetry.mjs` on operator `generate` and `publish` runs. Its rows use the same `TelemetryCost` shape (no `id`), the same `ceil(chars/4)` derivation, the same redaction gate and the same `cost:<digest>` replay rule; the contract is implemented locally with Node builtins because cross-package source imports are forbidden. The generator stream never writes the query ledger and does not change the CLI output contract. The read-only wiki surface (`KnowledgeWikiApi__pages` / `__page` / `__wikiStatus` and MCP `wiki_page` / `wiki_claims` / `wiki_status`) is described in `docs/design/wiki-generation-design.md` §Interfaces.
+Wiki generation writes a separate cost stream, `telemetry/<library>/wiki-cost.jsonl`, from `tools/wiki-gen/lib/telemetry.mjs` on operator `generate` and `publish` runs. Its rows use the same `TelemetryCost` shape (no `id`), the same `ceil(chars/4)` derivation, the same redaction gate and the same `cost:<digest>` replay rule; the contract is implemented locally with Node builtins because cross-package source imports are forbidden. The generator stream never writes the query ledger and does not change the CLI output contract. The read-only wiki surface (`NopKmsWikiApi__pages` / `__page` / `__wikiStatus` and MCP `wiki_page` / `wiki_claims` / `wiki_status`) is described in `docs/design/wiki-generation-design.md` §Interfaces.
 
 ## Library Registry
 
@@ -278,7 +278,7 @@ The WI7 chain API is exposed as three canonical operations on the `/r/` surface 
 forward-only compatibility adapters (the wire contract lives in
 [api-response-conventions.md](api-response-conventions.md) §3):
 
-- **`KnowledgeQueryApi__traceability`** (`GET /v1/traceability/requirement`, with the frozen
+- **`NopKmsSearchApi__traceability`** (`GET /v1/traceability/requirement`, with the frozen
   by-id `GET /v1/traceability/requirement/{id}` kept for version-id lookups): flat arguments
   accept EXACTLY ONE of `requirementId` (a ko_ version id) or `requirementKey` (a logical
   key resolved through the shared version resolver) — both present or both absent is
@@ -291,7 +291,7 @@ forward-only compatibility adapters (the wire contract lives in
   `nop.err.kq.traceability.ambiguous-key` with `errors.candidates[]` (UTF-8 sorted) and
   `errors.reason` (`multiple-accepted-vertices | supersedes-cycle`). The `/v1` query adapter
   maps the conflict to HTTP 409, parameter errors to 400, unknown/no-accepted to 404.
-- **`KnowledgeQueryApi__traceabilityGaps`** (`GET /v1/traceability/gaps?kind=...`): builds
+- **`NopKmsSearchApi__traceabilityGaps`** (`GET /v1/traceability/gaps?kind=...`): builds
   the T1 keyed rowset (design §2.2(6)) and reports
   `{requirements, total, kinds, conflicts, unresolvedKeys}`. Keyed groups collapse to one
   row for their uniquely resolved accepted vertex; key-less requirements keep the baseline
@@ -309,7 +309,7 @@ forward-only compatibility adapters (the wire contract lives in
   `requirements.length` and `kinds` is unchanged. The optional flat `kind` filter binds to
   the WI7 closed union (`unimplemented | untested | unresolved-link | degraded-anchor`);
   "which requirements lack tests" reads `coverage.verified=false` or `kind=untested`.
-- **`KnowledgeQueryApi__symbolTrace`** (`GET /v1/traceability/symbol/{ref}`): flat required
+- **`NopKmsSearchApi__symbolTrace`** (`GET /v1/traceability/symbol/{ref}`): flat required
   `ref` (`nop-code:`/`vfs:` anchor ref or ko id) → reverse report
   `{ref, objects[], total, fingerprintState, gaps[]}` over typed links pointing at the ref
   and stored anchors carrying it. Stored-anchor legs resolve through the same
@@ -327,7 +327,7 @@ forward-only compatibility adapters (the wire contract lives in
 
 *Impact analysis (T4, requirements-traceability design §5.5).*
 
-- **`KnowledgeQueryApi__impactAnalysis`** (`GET /v1/traceability/impact?refs=<percent-encoded>&refs=<...>&depth=`):
+- **`NopKmsSearchApi__impactAnalysis`** (`GET /v1/traceability/impact?refs=<percent-encoded>&refs=<...>&depth=`):
   canonical request `{ refs: string[], depth?: integer }` — `refs` entries must each be a
   non-empty `nop-code:<symbolId>` or `vfs:<path>` string; the accepted set is deduped and
   UTF-8 sorted and echoed as `refs`. An empty array, a foreign scheme (including
@@ -524,7 +524,7 @@ The React console renders the WI8 traceability envelopes as one tabbed section
 query column in `main.jsx`; stable DOM id `traceability`). All data flows through the
 single `api.js` adapter: the `OPERATION_BY_PATH` table maps `/v1/traceability/requirement/…`,
 `/v1/traceability/gaps`, and `/v1/traceability/symbol/…` to the canonical
-`KnowledgeQueryApi__traceability` / `__traceabilityGaps` / `__symbolTrace` operations, so
+`NopKmsSearchApi__traceability` / `__traceabilityGaps` / `__symbolTrace` operations, so
 `RPC_MODE=canonical` works without component changes (a trailing path segment becomes the
 flat canonical parameter, and query strings such as `?kind=` travel to the `/r/` face).
 
@@ -781,12 +781,12 @@ Analysis jobs use a separate job database, journaling, replay safety, streaming,
 - **Canonical RPC**: `/r/{BizObj}__{method}` with an `ApiResponse` envelope and `@selection` field projection, defined in `docs/architecture/api-response-conventions.md`. This is the contract a future Java implementation must satisfy; no Java server exists in this repository. `__graphNeighbors`/`__graphPath` accept an optional `library`; when present the curated map is merged with `<libraryCorpusRoot>/graph-published.yaml` and filtered to `edge.library === library || edge.library == null`, so no cross-library edges leak.
 - **REST `/v1`**: search, deep search, graph, chapter, document map, libraries, option bundles, explanation, and citation resolution. Old unversioned routes stay frozen byte-compatible; new fields live only under `/v1`. Both are adapters over the canonical operations.
 - **MCP**: `search`, `deepsearch`, `domain`, `chapter`, `stats`, plus library, explanation, wiki, and traceability tools. Each tool maps to a fixed `@selection` over a canonical operation; the traceability tools are described in [Traceability MCP Tools (WI12)](#traceability-mcp-tools-wi12).
-- **Answer synthesis**: `KnowledgeQueryApi__synthesize` turns retrieved evidence into one answer with `compact` / `refine` / `tree` modes, validates `[n]` citations against the evidence actually used, and exposes the evidence ledger through `@selection`. It is an opt-in LLM operation; deterministic search stays the default.
+- **Answer synthesis**: `NopKmsSearchApi__synthesize` turns retrieved evidence into one answer with `compact` / `refine` / `tree` modes, validates `[n]` citations against the evidence actually used, and exposes the evidence ledger through `@selection`. It is an opt-in LLM operation; deterministic search stays the default.
 - **Console**: faceted search, library and profile pickers, document reader, citation navigation, and explanation trace. Index mutation stays a CLI/admin concern. All console AJAX goes through the single `packages/kms-search/web/src/api.js` adapter (`jfetch` / `rpc`), which unwraps `ApiResponse`, attaches `@selection` and auth, and throws nop-style `KqsError`; no component calls `fetch` directly, so the Java cutover changes one adapter switch (`RPC_MODE=canonical`), not each component.
 
 `SearchHitBean` carries optional structural attributes selected by `@selection`: identity/location, `textSnippet`, full `text`, full `chapterText`, AI metadata (`summary`, `keywords`), `neighbors`, image refs, typed graph, deepsearch evidence, and explanation fields. Downstream analysis requests `text` or `chapterText` explicitly; snippet-only clients keep the legacy payload. `@selection` never changes the search space, only the returned DTO graph.
 
-The golden wire contract is pinned by `packages/kms-search/tests/golden.test.ts` and `packages/kms-search/tests/fixtures/golden-legacy.json`; regenerate only deliberately with `KQS_GOLDEN_UPDATE=1`. The `/health` and `/stats` shots include live domain counts from the loaded glossary (`domain.glossary.terms`, `domain.glossary_terms`), so glossary data changes require a deliberate regeneration rather than signalling wire drift. Conformance for the Java migration compares `ApiResponse.data` of each canonical operation after applying `@selection`.
+The legacy wire contract (golden.test.ts + fixtures/golden-legacy.json) was removed with the M2-WI2 zero-compat cleanup — the canonical face's wire contract is locked by `packages/kms-search/tests/conformance.test.ts` (+ `packages/kms-search/tests/fixtures/conformance-cases.yaml`) and the pre-rename parity lock (`packages/kms-search/tests/canonical-parity.test.ts` + `packages/kms-search/tests/fixtures/canonical-parity.json`). Conformance for the Java migration compares `ApiResponse.data` of each canonical operation after applying `@selection`.
 
 ## Customization Q&A Evidence Surface (C4-WI11)
 

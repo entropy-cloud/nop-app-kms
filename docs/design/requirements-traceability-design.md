@@ -57,7 +57,7 @@ KMS 在需求追溯中承担**知识图与诚实查询层**的角色：把需求
   - 缺口封闭集 `unimplemented | untested | unresolved-link | degraded-anchor`；`requirementId` 是版本对象 `ko_` id。
   - 链推导对入向链腿按 `(source.id, link.type, link.to)` 去重，`TraceabilityChainLeg` 只携带单个 `evidence?: string`，同一来源多条不同证据链会被合并为一条。
 - 反向查询 `symbolTraceData`：入向链接按链接自身 `resolved` 返回；已存锚点反向命中的对象一律返回 `resolved: true` 且 `fingerprintState` 恒为 `'absent'`（当前未调用锚点解析器）。
-- 查询面：`KnowledgeQueryApi__traceability`、`__traceabilityGaps`、`__symbolTrace`、`__derivedKnowledge`、`__modelChecks` 及对应 `/v1` 适配器与 MCP 工具。三个追溯 MCP 工具的出入参 schema 由 `openapi.ts` 从 `/v1` OpenAPI 路径/查询参数与响应组件派生（`id` 重命名为 `requirementId`），不存在手写平行 schema。`traceabilityGaps` 与治理报告当前遍历每一个 `type=requirement` 对象。
+- 查询面：`NopKmsSearchApi__traceability`、`__traceabilityGaps`、`__symbolTrace`、`__derivedKnowledge`、`__modelChecks` 及对应 `/v1` 适配器与 MCP 工具。三个追溯 MCP 工具的出入参 schema 由 `openapi.ts` 从 `/v1` OpenAPI 路径/查询参数与响应组件派生（`id` 重命名为 `requirementId`），不存在手写平行 schema。`traceabilityGaps` 与治理报告当前遍历每一个 `type=requirement` 对象。
 - 报告与门禁：
   - `knowledge-report-v1` 的 check 字段是独立 `verdict`（`PASS | FAIL | NOT-APPLICABLE | VACUOUS-BY-CONSTRUCTION`）与独立 `reason`（后两者必填）；`knowledge-report-v1` 支持 `approx ∈ exact | over | under`，`exact` 必填 `assumptions[]`。
   - `check-report-v1` 的评测 schema 是 `verdict` + 独立 `reason`；erp 工具的 `--report` 投影与 KMS `model-check-result` 对象实际字段是 `status` + `detail`，投影不保留 NOT-APPLICABLE 的 reason（已登记为投影损失）；MC findings 使用 `severity ∈ error | warn | info`。三者不可互相冒充。
@@ -72,7 +72,7 @@ KMS 在需求追溯中承担**知识图与诚实查询层**的角色：把需求
 | T1 需求逻辑键与版本 | `logicalKey` 单值不可变元数据、版本解析、冲突/未接受事实、`requirementKey` 查询与 `/v1`+MCP schema、gaps/报告行集 | `docs/design/nop-platform-knowledge-governance-design.md`、`docs/architecture/knowledge-query.md`、`docs/architecture/api-response-conventions.md` |
 | T2 测试结果归一化 | `test-result-v1` 归一化对象（原始文件入 blob 证据）、`verification` 查询字段、verifies 来源一致性修复、legacy 行映射 | `docs/design/nop-platform-knowledge-governance-design.md`、`docs/architecture/knowledge-query.md`、`docs/architecture/api-response-conventions.md` |
 | T3 人类确认 | `confirmation-v1` 决策对象、受限摄入 CLI、`confirmation`/`reviewState` 查询字段与报告字段 | `docs/design/nop-platform-knowledge-governance-design.md`、`docs/design/knowledge-surface-epistemics.md`、`docs/architecture/knowledge-query.md`、`docs/architecture/api-response-conventions.md` |
-| T4 需求依赖与影响分析 | `depends-on` 链接、`KnowledgeQueryApi__impactAnalysis` 操作、`/v1/traceability/impact` 与派生 MCP 工具 | `docs/design/nop-platform-knowledge-governance-design.md`、`docs/architecture/knowledge-query.md`、`docs/architecture/api-response-conventions.md` |
+| T4 需求依赖与影响分析 | `depends-on` 链接、`NopKmsSearchApi__impactAnalysis` 操作、`/v1/traceability/impact` 与派生 MCP 工具 | `docs/design/nop-platform-knowledge-governance-design.md`、`docs/architecture/knowledge-query.md`、`docs/architecture/api-response-conventions.md` |
 | T5 报告条目的引用连接 | `derived-knowledge` 从精确引用记号派生 links/anchors 与 `unresolvedRefs` 存储 | `docs/design/model-check-ingestion.md`、`docs/architecture/knowledge-query.md`、`docs/design/nop-platform-knowledge-governance-design.md`、`docs/architecture/api-response-conventions.md` |
 | T6 需求验收声明 | `requirement` 对象可选 `acceptanceRefs` 元数据与 sidecar 声明来源 | `docs/design/nop-platform-knowledge-governance-design.md`、`docs/architecture/knowledge-query.md`、`docs/architecture/api-response-conventions.md` |
 | T7 链腿证据保留 | 链腿新增 `evidenceRefs[]`，保留同一链腿全部不同证据 | `docs/architecture/knowledge-query.md`、`docs/architecture/api-response-conventions.md` |
@@ -123,9 +123,9 @@ KMS 在需求追溯中承担**知识图与诚实查询层**的角色：把需求
    - 候选集为空时：若该 key 存在任何非 `accepted` 版本，返回 `no-accepted-version`；否则返回 `not-found`。
    - **接受路径**：基线需求适配器写入的对象为 `draft`。`accepted` 状态只能由人类批准后通过既有治理状态转换工具（`governance`/`record-decision` 生命周期转换，记录 actor/rationale，或 CI 在人工批准后调用同一转换工具）设置；适配器不得自动把新需求写成 `accepted`。没有 accepted 版本时 `requirementKey` 查询返回 `not-found` + `errors.state: "no-accepted-version"`，不猜测草稿。
 5. **查询与适配器契约**：
-   - `KnowledgeQueryApi__traceability` 接受且只接受 `requirementId` 或 `requirementKey` 之一；两者同时存在或都缺失 → `nop.err.kq.search.invalid-parameter`，`errors.field: "requirementId/requirementKey"`；其他参数错误沿用既有约定。
+   - `NopKmsSearchApi__traceability` 接受且只接受 `requirementId` 或 `requirementKey` 之一；两者同时存在或都缺失 → `nop.err.kq.search.invalid-parameter`，`errors.field: "requirementId/requirementKey"`；其他参数错误沿用既有约定。
    - `requirementKey` 解析成功时，响应 `requirementId` 为所选版本 `ko_` id，并回显 `requirementKey`；无候选时 `nop.err.kq.doc.not-found`（有非 accepted 记录时附加 `errors.state: "no-accepted-version"`）；`logical-key-conflict` 返回新登记错误码 `nop.err.kq.traceability.ambiguous-key`，`errors.candidates[]` 按 UTF-8 排序列出该 key 全部 accepted 候选对象 id，`errors.reason` 取值 `multiple-accepted-vertices | supersedes-cycle`。错误码与 `errors.field`/`errors.candidates[]`/`errors.reason`/`errors.state` 随实现登记到 `docs/architecture/api-response-conventions.md`；`/v1/traceability/requirement` 对其映射 HTTP 409 + `code: "nop.err.kq.traceability.ambiguous-key"`（其余参数错误沿用 400 `invalid-parameter`，未知/无 accepted 沿用 404 `not-found`）。
-   - **单一 schema 来源**：T1 新增 `/v1/traceability/requirement` GET 查询路径（查询参数 `requirementId?`、`requirementKey?`，恰好一个）；`KnowledgeQueryApi__traceability` 与 MCP `traceability_requirement` 的输入 schema 均从该 OpenAPI 路径参数派生（复用 `buildOpenApiDocument`/`traceabilityToolSchemas`），不手写平行 schema。既有 `/v1/traceability/requirement/{id}` 适配器保持冻结，继续只接受 `requirementId`。
+   - **单一 schema 来源**：T1 新增 `/v1/traceability/requirement` GET 查询路径（查询参数 `requirementId?`、`requirementKey?`，恰好一个）；`NopKmsSearchApi__traceability` 与 MCP `traceability_requirement` 的输入 schema 均从该 OpenAPI 路径参数派生（复用 `buildOpenApiDocument`/`traceabilityToolSchemas`），不手写平行 schema。既有 `/v1/traceability/requirement/{id}` 适配器保持冻结，继续只接受 `requirementId`。
    - 响应新增 `requirementKey?: string` 与 `versionState`，封闭取值 `current | historical | unaccepted | conflict | unversioned`，按对象穷尽映射：无 `logicalKey` 为 `unversioned`；有 key 且该 key 解析为 `logical-key-conflict` 且本对象属于其 accepted 候选集为 `conflict`；本对象是该 key 唯一无环 accepted 顶点为 `current`；本对象属于该 key 且 `status` 为 `accepted` 或 `superseded`（非 current/conflict）为 `historical`；其余任何对象（`draft`/`deprecated` 等）为 `unaccepted`。
 6. **gaps/报告的按 key 行集**：
    - `traceabilityGaps` 的行集：对存在逻辑键且可唯一解析 accepted 顶点的组取该顶点一行；对所有无 `logicalKey` 的 requirement 对象保留基线逐对象一行。已存在但非 current 的 accepted 历史版本不进入覆盖度行集（可通过 `requirementId` 单独查询，响应标 `versionState=historical`）。
@@ -275,7 +275,7 @@ KMS 在需求追溯中承担**知识图与诚实查询层**的角色：把需求
 2. **身份与重复**：`confirmation-v1` 对象 id 由既有内容身份派生（列出的 title/status/provenance/body 均确定）；同一内容重复摄入是 dedupe 无操作；不同 `rationale`/`observedAt` 产生不同对象，不覆盖历史确认。再次确认同一目标/验收标准通过追加新确认记录并写 `supersedes` 链接指向被取代旧确认记录。
 3. **有效裁决与 scope 计算**：scope 集合 = 确认记录 `acRefs` 中的 `*` 或各 AC ref。规则：
    - 取目标版本（`targetObjectId` 且 `targetContentHash` 匹配）的 accepted 确认。对每个 scope，候选记录 = 覆盖该 scope 的记录（`*` 覆盖全部 scope；具体 ref 只覆盖自身）。若候选记录 A 被同目标版本的记录 B 经已解析 `supersedes` 链取代且 B 也覆盖该 scope，则排除 A。剩余记录按 `(observedAt, objectId)` 升序取最后一条作为该 scope 的有效裁决；`revoke` 与 `reject` 同样参与排序（`revoke` 撤销此前确认，`reject` 否决）。若同一 scope 存在多条未被取代且 `observedAt` 相同而 `verdict` 不同的记录，该 scope 为冲突。
-   - `latest` 列出目标版本所有 accepted 且未被同一 scope 的后续确认取代的记录（含冲突记录），按 `(observedAt, objectId)` 升序；被取代记录通过 `KnowledgeQueryApi__symbolTrace` 以旧确认 ko id 为 `ref` 查询入向 `supersedes` 链获得。
+   - `latest` 列出目标版本所有 accepted 且未被同一 scope 的后续确认取代的记录（含冲突记录），按 `(observedAt, objectId)` 升序；被取代记录通过 `NopKmsSearchApi__symbolTrace` 以旧确认 ko id 为 `ref` 查询入向 `supersedes` 链获得。
 4. **覆盖推导**：`acceptanceRefs`（T6）声明的 AC 集合为 scope 分母；`acRefs=["*"]` 或缺省覆盖全部已声明 AC；无 `acceptanceRefs` 时仅需求级 scope `*`。当目标对象声明了 `acceptanceRefs` 时，确认的 `acRefs` 除 `*` 外必须是其子集，含未声明 ref 的确认摄入拒绝（`reason: "unknown-acceptance-ref"`）；`acRefs=["*"]` 允许覆盖全部声明 ref。
    - `confirmation.state`：`confirmed` = 所有分母 scope 均有效 `confirm`；`partial` = 部分 scope 确认且无冲突；`unconfirmed` = 无有效确认或全部被 reject/revoke；`conflict` = 任一 scope 冲突（冲突优先于其他状态，即使部分 scope 已确认）。
    - `confirmedRefs` = 有效确认的 AC ref 列表（需求级 `*` 确认且无 `acceptanceRefs` 时为 `["*"]`；有 `acceptanceRefs` 时展开为全部已声明 ref，按 UTF-8 排序）；`unconfirmedRefs` = 分母中未被确认的 ref（无 `acceptanceRefs` 且未确认时为 `["*"]`，按 UTF-8 排序）；冲突 scope 同时列入 `unconfirmedRefs` 并在 `conflicts[]` 给出。
@@ -308,7 +308,7 @@ KMS 在需求追溯中承担**知识图与诚实查询层**的角色：把需求
 ### 5.5 `depends-on` 与影响分析（T4）
 
 - T4 将 `depends-on` 加入 `TypedLink` 封闭集：方向为起点需求依赖终点需求；仅允许 `requirement → requirement`，目标必须为 `ko_` id。源对象非 requirement 或目标不是 `ko_` id（含锚点 ref 或非法类型）的写入直接拒绝并报参数/校验错误；目标为 `ko_` 但不存在/自链/存在但非 requirement 时分别存为未解析链接 `reason: "target-not-found" | "self-link" | "wrong-target-type"`（`UnresolvedLink.reason` 封闭集随 T4 加 `wrong-target-type`）。该新增须更新 `knowledge-objects.ts` 与 owner 设计/架构文档。
-- 新增只读操作 `KnowledgeQueryApi__impactAnalysis`（`search` scope）与 `/v1/traceability/impact` GET 适配器；MCP 工具 `impact_analysis` 的输入/输出 schema 由 `traceabilityToolSchemas()` 从该 OpenAPI 路径参数与 `ImpactAnalysisResponse` 组件派生。
+- 新增只读操作 `NopKmsSearchApi__impactAnalysis`（`search` scope）与 `/v1/traceability/impact` GET 适配器；MCP 工具 `impact_analysis` 的输入/输出 schema 由 `traceabilityToolSchemas()` 从该 OpenAPI 路径参数与 `ImpactAnalysisResponse` 组件派生。
   - **refs 线协议**：canonical 请求 `{ refs: string[], depth?: integer }`；`/v1` 与 MCP 使用重复查询参数 `refs=<percent-encoded ref>&refs=<...>`（OpenAPI `type: array, items: string, style: form, explode: true`），每个 ref 独立 percent-encode（因此可包含 `/`、`:`、`,` 等字符），MCP schema 为 `refs: string[]`；canonical adapter 将数组原样传给内部实现，不做逗号拆分。`refs` 必须是 `nop-code:<symbolId>` 或 `vfs:<path>` 非空字符串，去重后按 UTF-8 排序；空数组、语法非法、其他 scheme（含 `ko_`/`requirement:`）返回 `nop.err.kq.search.invalid-parameter`。格式合法但无匹配对象/锚点未解析的 ref 不报参数错误，进入 `gaps[]`（`ref` 为该输入 ref）。`depth` 为整数 1..3，缺省 1，非法值 `nop.err.kq.search.invalid-parameter`。
   ```text
   response: {
@@ -370,7 +370,7 @@ KMS 在需求追溯中承担**知识图与诚实查询层**的角色：把需求
 | 上述所有相关字段 | `nop-code:<symbolId>` | 锚点 `kind=code-symbol`、`confidence=heuristic` |
 | 上述所有相关字段 | `vfs:<path>` | 锚点 `kind=resource-path`、`confidence=heuristic` |
 
-- 解析失败表示：新增对象元数据 `unresolvedRefs: [{ field: "subject"|"derivedFrom"|"inputs"|"suggests", token: string, reason: "not-found"|"no-accepted-version"|"logical-key-conflict"|"wrong-target-type", candidates?: string[] }]`，按 `(field, token, reason)` UTF-8 排序输出；独立持久化于 `knowledge_object_unresolved_refs` 表，唯一键 `(object_id, field, token)`（不改变 `canonicalIdentity`，由 T5 附加元数据路径幂等写入）；`KnowledgeQueryApi__derivedKnowledge` 的 items 增加 `unresolvedRefs` 字段（加法）。记号解析失败保存到该表，不写入 `unresolvedLinks`（其目标校验不接受 `requirement:` 记号，冲突也没有单一 ko 目标），不导致报告摄入失败。`ko_` 记号存在但对象类型不是 requirement 时 `reason="wrong-target-type"`；`logical-key-conflict` 的 `candidates` 填冲突对象 id（按 UTF-8 排序）；非 `nop-code:`/`vfs:` 的其他锚点 scheme 不在精确记号全集内，作为普通自由文本忽略，不产生 `unresolvedRefs`。`field` 只需报告字段名，所属通道可由对象 body 的 `channel` 读取。
+- 解析失败表示：新增对象元数据 `unresolvedRefs: [{ field: "subject"|"derivedFrom"|"inputs"|"suggests", token: string, reason: "not-found"|"no-accepted-version"|"logical-key-conflict"|"wrong-target-type", candidates?: string[] }]`，按 `(field, token, reason)` UTF-8 排序输出；独立持久化于 `knowledge_object_unresolved_refs` 表，唯一键 `(object_id, field, token)`（不改变 `canonicalIdentity`，由 T5 附加元数据路径幂等写入）；`NopKmsSearchApi__derivedKnowledge` 的 items 增加 `unresolvedRefs` 字段（加法）。记号解析失败保存到该表，不写入 `unresolvedLinks`（其目标校验不接受 `requirement:` 记号，冲突也没有单一 ko 目标），不导致报告摄入失败。`ko_` 记号存在但对象类型不是 requirement 时 `reason="wrong-target-type"`；`logical-key-conflict` 的 `candidates` 填冲突对象 id（按 UTF-8 排序）；非 `nop-code:`/`vfs:` 的其他锚点 scheme 不在精确记号全集内，作为普通自由文本忽略，不产生 `unresolvedRefs`。`field` 只需报告字段名，所属通道可由对象 body 的 `channel` 读取。
 - 同一报告重复摄入幂等；派生 links/anchors 走既有 `addLink`/`addAnchor` 附加路径，不改变 `derived-knowledge` 对象内容 id。`model-check-ingestion.md` 同步更新字段映射与未解析规则。`knowledge-report-v1` 的 `judgment` 保持一般判断记录；需求确认使用 `confirmation-v1`，两者不互相冒充。
 
 ### 6.2 检查判定与门禁语义
@@ -381,14 +381,14 @@ KMS 在需求追溯中承担**知识图与诚实查询层**的角色：把需求
 
 ### 6.3 操作与响应契约
 
-- 既有操作：`KnowledgeQueryApi__traceability`、`__traceabilityGaps`、`__symbolTrace`、`__derivedKnowledge`、`__modelChecks` 及其 `/v1` 适配器与 MCP 工具；既有 `/v1/traceability/*` 适配器只做参数/错误码转译并转发 canonical 操作。MCP 出入参只从 OpenAPI 单一来源派生，不手写平行 schema。
+- 既有操作：`NopKmsSearchApi__traceability`、`__traceabilityGaps`、`__symbolTrace`、`__derivedKnowledge`、`__modelChecks` 及其 `/v1` 适配器与 MCP 工具；既有 `/v1/traceability/*` 适配器只做参数/错误码转译并转发 canonical 操作。MCP 出入参只从 OpenAPI 单一来源派生，不手写平行 schema。
 - 加法响应字段：
   - `TraceabilityChainBean`：`requirementKey?`、`versionState`（T1）；`verification`（T2）；`confirmation`、`reviewState`（T3）；链腿 `evidenceRefs[]`（T7）；`acceptanceRefs?`（T6）。
   - `TraceabilityGapsBean`：顶层 `conflicts[]`、`unresolvedKeys[]`（T1）；`requirements[]` 行按 §2.2 唯一权威定义携带 `requirementKey?`、`versionState`、`reviewState`、`confirmationState`。
   - `SymbolTraceResponse`：`objects[]` 增加 `anchorKind?`/`anchorStatus?`/`reason?`，存储锚点 `leg` 使用 `<anchorKind>-anchor`；顶层增加 `gaps: TraceabilityGap[]`（T8）。
-  - `KnowledgeQueryApi__derivedKnowledge` items：`unresolvedRefs[]`（T5）。
+  - `NopKmsSearchApi__derivedKnowledge` items：`unresolvedRefs[]`（T5）。
   - 治理报告按 §2.2/§5.3 目标形状增加 `conflicts[]`、`unresolvedKeys[]` 与行字段。
-- 新增路径/操作仅：`/v1/traceability/requirement`（T1，同时作为 `traceability_requirement` MCP schema 来源）、`KnowledgeQueryApi__impactAnalysis` + `/v1/traceability/impact` + MCP `impact_analysis`（T4）。不新建 `/trace` 命名空间，不新增第二套 MCP 工具族，不新建追溯索引库或查询/推导 CLI；唯一新增命令行是 T3 的写专用受限摄入 CLI `ingest-confirmations`（在 owner 文档登记，不提供查询/推导）。
+- 新增路径/操作仅：`/v1/traceability/requirement`（T1，同时作为 `traceability_requirement` MCP schema 来源）、`NopKmsSearchApi__impactAnalysis` + `/v1/traceability/impact` + MCP `impact_analysis`（T4）。不新建 `/trace` 命名空间，不新增第二套 MCP 工具族，不新建追溯索引库或查询/推导 CLI；唯一新增命令行是 T3 的写专用受限摄入 CLI `ingest-confirmations`（在 owner 文档登记，不提供查询/推导）。
 - 线协议：`ApiResponse` 成功仅 `data`、失败 `status=-1` + `code`/`msg`；请求体扁平；`@selection` 支持字段投影且未知字段硬失败；错误消息英文并使用已登记 `nop.err.*` 码。T1 错误码 `nop.err.kq.traceability.ambiguous-key`、`errors.field`、`errors.candidates[]`、`errors.state` 与 T4 操作/字段、T3 CLI 登记须在实现时写入 `docs/architecture/api-response-conventions.md` 与治理设计的操作注册表。
 - 存储与错误边界：知识对象、链接、锚点与 blob 为持久权威，索引可重建；查询直接读知识对象库。缺失需求版本是 `not-found`；缺失链腿、未解析链接、退化/未解析锚点是缺口/事实，不是 500 或 404。
 
