@@ -64,7 +64,7 @@ kms 的对外形态从"两个独立服务（pdf-pipeline :8130、knowledge-query
 
 ## Additional Rulings（用户裁定，随 OQ 答复落档）
 
-- **BizObj 命名统一 Nop 前缀**：对外 canonical 对象一律 `Nop` 前缀（对齐 `NopAuthUser` / `NopKmsLibrary` 风格），防止与其他应用层命名冲突。pipeline 面即 `NopPdfPipelineApi__*`；knowledge-query 现有 `KnowledgeQueryApi__*` 按"所有对象"口径应更名为 `NopKnowledgeQueryApi__*`，旧名保留为兼容别名（M2 plan 落实改名与 alias 策略）。
+- **BizObj 命名统一 `NopKms` 前缀**：对外 canonical 对象一律以 `NopKms` 开头，统一归到 kms 项目命名空间、防止与其他应用层命名冲突（对齐平台既有风格 `NopAuthUser` / `NopKmsLibrary`）。pipeline 面即 `NopKmsPdfPipelineApi__*`；knowledge-query 现有 `KnowledgeQueryApi__*` 更名为 `NopKmsKnowledgeQueryApi__*`，旧名保留为兼容别名（M2 plan 落实改名与 alias 策略）。
 - **上传/下载参考 nop 平台 nop-file 模块**：M2 plan 必须先从 nop-entropy 源码/模型研究 nop-file 的上传下载契约（file service 的 URL 形态、参数、返回），pipeline 的文件载荷面按其规范镜像，而不是自造 multipart/base64 方案。此项取代原 OQ-1 的候选方案列表。
 - **统一端口 8130**（env 可覆盖），8120 退役。
 
