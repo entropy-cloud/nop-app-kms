@@ -1,5 +1,9 @@
 // src/openapi.ts — machine-readable contract for the /v1 surface (deployment design
-// §2), served at GET /v1/openapi.json. Hand-built object rather than a schema-parsing
+// §2), served at GET /v1/openapi.json. FROZEN LEGACY SURFACE: this hand-built
+// OpenAPI 3.0 document is served byte-stable and must not grow new operations; the
+// successor discovery contract is GET /openapi.json (src/openapi-projected.ts,
+// OpenAPI 3.1 projected from the operation registry in src/api-catalog.ts).
+// Hand-built object rather than a schema-parsing
 // dependency: the surface is small and fixed, and the zero-heavy-deps red line (S0)
 // forbids pulling a swagger toolkit into the runtime. tests/v1.test.ts asserts the
 // structural invariants a Swagger UI render needs (3.x doc, per-operation responses,

@@ -50,7 +50,7 @@ import {
   INPUT_NAMES,
   type CompileInputs,
 } from './fingerprint.ts';
-import { apiCatalog, USAGE } from './api-catalog.ts';
+import { apiCatalog, OPERATIONS, USAGE } from './api-catalog.ts';
 import { createLlmClient, probeLlm, type LlmClient } from './deepsearch/llm.ts';
 import { runDeepsearch as runDeepsearchEngine } from './deepsearch/engine.ts';
 import { JobGate, Semaphore } from './deepsearch/concurrency.ts';
@@ -68,6 +68,10 @@ import { buildGuidance, sendV1Error, classifyThrown, codeForStatus } from './v1.
 import { synthesizeMessages } from './deepsearch/prompts.ts';
 import { evaluateRanking, answerAnchorCoverage, type RankedItem } from './metrics.ts';
 import { buildOpenApiDocument } from './openapi.ts';
+// service-discovery convention: capabilities + successor openapi.json are pure
+// projections of the same operation registry that serves GET /api.
+import { buildCapabilities } from './capabilities.ts';
+import { buildProjectedOpenApi } from './openapi-projected.ts';
 import {
   validateLogicalKey,
   type AnchorKind,
@@ -137,6 +141,12 @@ const PUBLIC_RPC_OPERATIONS = new Set([
   'LoginApi__refreshToken',
   'LoginApi__getLoginUserInfo',
 ]);
+
+// Service-discovery endpoints are always public, read-only and unauthenticated
+// (convention §Required Discovery Endpoints); /health stays open as before.
+function isPublicDiscoveryPath(pathname: string): boolean {
+  return pathname === '/openapi.json' || pathname === '/v1/capabilities';
+}
 
 /** Project-level allowlist check (inlined from the deleted access.ts adapter). */
 function projectAllowed(
@@ -3098,6 +3108,12 @@ export function createRequestHandler(
         send(res, 200, apiCatalog());
         return;
       }
+      if (url.pathname === '/openapi.json' && req.method === 'GET') {
+        // Service discovery (convention): OpenAPI 3.1 projected from the operation
+        // registry; always public and read-only, served even without an index.
+        send(res, 200, buildProjectedOpenApi(OPERATIONS));
+        return;
+      }
       if (url.pathname === '/docs' && req.method === 'GET') {
         send(res, 200, serveDocList(state, url.searchParams));
         return;
@@ -3359,6 +3375,7 @@ export function createRequestHandler(
       (authToken || tokenEntries.length || state.registryDb) &&
       url.pathname !== '/health' &&
       !url.pathname.startsWith('/assets') &&
+      !isPublicDiscoveryPath(url.pathname) &&
       !publicRpc
     ) {
       const bearer = bearerFrom(req.headers, url);
@@ -3611,7 +3628,17 @@ async function serveV1(
   const sub = url.pathname.slice('/v1'.length) || '/';
   try {
     if (sub === '/openapi.json' && req.method === 'GET') {
+      // FROZEN LEGACY SURFACE: hand-built OpenAPI 3.0 document, served byte-stable.
+      // Successor discovery contract: GET /openapi.json (openapi-projected.ts,
+      // OpenAPI 3.1 projected from the operation registry). Deprecation marking of
+      // this route is WI3 scope, not here.
       send(res, 200, buildOpenApiDocument());
+      return;
+    }
+    if (sub === '/capabilities' && req.method === 'GET') {
+      // Service discovery (convention): pure registry projection; must serve even
+      // when the index is missing, so no store access here.
+      send(res, 200, buildCapabilities(OPERATIONS, state));
       return;
     }
     if (sub === '/search' && (req.method === 'GET' || req.method === 'POST')) {
