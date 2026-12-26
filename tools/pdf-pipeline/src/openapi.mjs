@@ -180,6 +180,10 @@ export function buildOpenApi({ registry, config, version }) {
     const operation = {
       operationId: route.operationId,
       summary: route.summary,
+      // The registry's usage/example are the single source; `x-example` is the
+      // OpenAPI extension form of the executable request example.
+      description: route.usage,
+      'x-example': route.example,
       tags: [...(route.tags ?? [])],
       security: route.scope ? [{ bearerAuth: [] }, { apiKeyAuth: [] }] : [],
       responses: operationResponses(route),

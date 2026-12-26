@@ -16,7 +16,7 @@ audit-rounds: 0
 
 ### M1 — pdf-pipeline 对齐约定的 help 面
 
-- [ ] WI1 pdf-pipeline capabilities/OpenAPI 逐端点 usage + example（Owner: `docs/architecture/pdf-pipeline-service.md` §Discovery; Deliverable: 路由注册表 entry 新增 `usage`/`example` 声明字段，`capabilities.mjs`/`openapi.mjs` 投影（openapi 落 description），每个端点条目含非空 usage 与最小可执行 example，registry ⇔ capabilities ⇔ OpenAPI 一致性测试覆盖新字段，owner doc 示例 JSON 更新；deps: none）
+- [x] WI1 pdf-pipeline capabilities/OpenAPI 逐端点 usage + example（Owner: `docs/architecture/pdf-pipeline-service.md` §Discovery; Deliverable: 路由注册表 entry 新增 `usage`/`example` 声明字段，`capabilities.mjs`/`openapi.mjs` 投影（openapi 落 description），每个端点条目含非空 usage 与最小可执行 example，registry ⇔ capabilities ⇔ OpenAPI 一致性测试覆盖新字段，owner doc 示例 JSON 更新；deps: none）
 
 ### M2 — knowledge-query 收敛到统一发现约定
 

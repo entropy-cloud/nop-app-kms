@@ -633,10 +633,13 @@ test('capabilities and OpenAPI project the four job operations from the registry
   assert.ok(metricsRoute.responses['200']);
   assert.ok(metricsRoute.responses['401']);
   assert.ok(metricsRoute.responses['403']);
-  assert.deepEqual(
-    capabilities.endpoints.find((entry) => entry.path === '/metrics'),
-    { method: 'GET', path: '/metrics', scope: 'jobs:read', summary: 'JSON metrics snapshot' },
-  );
+  const metricsEndpoint = capabilities.endpoints.find((entry) => entry.path === '/metrics');
+  assert.equal(metricsEndpoint.method, 'GET');
+  assert.equal(metricsEndpoint.path, '/metrics');
+  assert.equal(metricsEndpoint.scope, 'jobs:read');
+  assert.equal(metricsEndpoint.summary, 'JSON metrics snapshot');
+  assert.equal(metricsEndpoint.usage, openapi.paths['/metrics'].get.description);
+  assert.deepEqual(metricsEndpoint.example, openapi.paths['/metrics'].get['x-example']);
 
   const list = openapi.paths['/v1/jobs'].get;
   assert.deepEqual(

@@ -73,6 +73,8 @@ export function buildCapabilities({ registry, config, version, dependencies = nu
       path: route.path,
       scope: route.scope ?? null,
       summary: route.summary,
+      usage: route.usage,
+      example: route.example,
     })),
     links: { openapi: '/openapi.json', health: '/health' },
   };

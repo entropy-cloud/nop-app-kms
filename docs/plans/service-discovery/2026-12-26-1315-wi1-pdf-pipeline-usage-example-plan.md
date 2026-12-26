@@ -1,5 +1,5 @@
 ---
-status: draft
+status: active
 mission: service-discovery
 work-item: M1-WI1
 verify: [test]
@@ -47,41 +47,50 @@ verify: [test]
 Targets: `tools/pdf-pipeline/src/routes.mjs`, `tools/pdf-pipeline/src/capabilities.mjs`, `tools/pdf-pipeline/src/openapi.mjs`
 Skill: none
 
-- [ ] Add: `routes.mjs` 每条 route entry 声明非空 `usage`（一行：何时调用、返回什么）与 `example`（完整可执行请求对象 `{method, path, headers?, body?}`，最小合法载荷，除 host 外无占位不确定值）。
-- [ ] Add: `capabilities.mjs` `endpoints[]` 条目投影 `usage`、`example`（直读 entry，禁止投影侧手写内容）。
-- [ ] Add: `openapi.mjs` operation 投影 usage（落 `description`/`summary`）与 example（OpenAPI request example 或等价机器可读形式），与声明同源。
-- [ ] Proof: 运行 `node --test tools/pdf-pipeline/tests/discovery.test.mjs`（投影路径改动后的现状门）。
+- [x] Add: `routes.mjs` 每条 route entry 声明非空 `usage`（一行：何时调用、返回什么）与 `example`（完整可执行请求对象 `{method, path, headers?, body?}`，最小合法载荷，除 host 外无占位不确定值）。
+- [x] Add: `capabilities.mjs` `endpoints[]` 条目投影 `usage`、`example`（直读 entry，禁止投影侧手写内容）。
+- [x] Add: `openapi.mjs` operation 投影 usage（落 `description`/`summary`）与 example（OpenAPI request example 或等价机器可读形式），与声明同源。
+- [x] Proof: 运行 `node --test tools/pdf-pipeline/tests/discovery.test.mjs`（投影路径改动后的现状门）。
 
 Exit Criteria:
 
-- [ ] 每条 entry（含 discovery 端点自身）usage 非空且 example 可执行；capabilities/openapi 均含新字段且与 entry 一致。
-- [ ] No owner-doc update required（owner doc 更新归 Phase 2）。
-- [ ] docs/logs/ 更新：聚合 closure 条目在 Phase 2 后统一落（本 Phase 无独立日志项）。
+- [x] 每条 entry（含 discovery 端点自身）usage 非空且 example 可执行；capabilities/openapi 均含新字段且与 entry 一致。
+- [x] No owner-doc update required（owner doc 更新归 Phase 2）。
+- [x] docs/logs/ 更新：聚合 closure 条目在 Phase 2 后统一落（本 Phase 无独立日志项）。
 
 ## Phase 2 — 一致性测试与 owner doc
 
 Targets: `tools/pdf-pipeline/tests/discovery.test.mjs`, `docs/architecture/pdf-pipeline-service.md`
 Skill: none
 
-- [ ] Add: `discovery.test.mjs` 扩展一致性断言：每条 registry entry usage/example 存在且合法；capabilities `endpoints[]` 与 entry 的 usage/example 逐条相等；openapi operation 携带 usage（含 example 时一致）；并含负例（删/改投影侧字段使测试失败的漂移防护按断言设计保证，不需要提交负例代码）。
-- [ ] Fix: owner doc §Discovery 示例 JSON 补 `endpoints[].usage`/`example` 字段，声明来源为注册表投影并链接约定文档（不重述契约）。
-- [ ] Proof: `node --test 'tools/pdf-pipeline/tests/**/*.test.mjs'` 全绿。
-- [ ] Proof: `node tools/plan-status.mjs --check docs/plans/service-discovery/2026-12-26-1315-wi1-pdf-pipeline-usage-example-plan.md` 干净。
+- [x] Add: `discovery.test.mjs` 扩展一致性断言：每条 registry entry usage/example 存在且合法；capabilities `endpoints[]` 与 entry 的 usage/example 逐条相等；openapi operation 携带 usage（含 example 时一致）；并含负例（删/改投影侧字段使测试失败的漂移防护按断言设计保证，不需要提交负例代码）。
+- [x] Fix: owner doc §Discovery 示例 JSON 补 `endpoints[].usage`/`example` 字段，声明来源为注册表投影并链接约定文档（不重述契约）。
+- [x] Proof: `node --test 'tools/pdf-pipeline/tests/**/*.test.mjs'` 全绿。
+- [x] Proof: `node tools/plan-status.mjs --check docs/plans/service-discovery/2026-12-26-1315-wi1-pdf-pipeline-usage-example-plan.md` 干净。
 
 Exit Criteria:
 
-- [ ] 一致性测试覆盖 usage/example 且能捕获投影漂移。
-- [ ] owner doc §Discovery 与实现一致（示例 JSON 含新字段）。
-- [ ] `docs/logs/2026/12-26.md` 追加（不存在则新建）本 WI closure 聚合条目（本 worktree 内，随 plan 提交）。
+- [x] 一致性测试覆盖 usage/example 且能捕获投影漂移。
+- [x] owner doc §Discovery 与实现一致（示例 JSON 含新字段）。
+- [x] `docs/logs/2026/12-26.md` 追加（不存在则新建）本 WI closure 聚合条目（本 worktree 内，随 plan 提交）。
 
 ## Execution
 
-- Executor: pending-dispatch
+- Executor: executor-wi1
 
 ## Draft Review Record
 
+- dispatch review #review-service-discovery-wi1-1-a1b2c3d4 to reviewer-wi1
+- 2026-12-26：iteration 1，共识 pass #review-service-discovery-wi1-1-a1b2c3d4
+
 ## Verification
 
+- pass test node--test exit=0 payload=7036a895d2d899de937e98ed2ca847c05f2c23bde8dc32f250b63f51ed492e9e
+- payload 7036a895d2d899de937e98ed2ca847c05f2c23bde8dc32f250b63f51ed492e9e base=19521b5004c5222a1d686df8e5d27b8db1f9ea9a paths=["docs/architecture/pdf-pipeline-service.md","docs/logs/2026/12-26.md","docs/plans/service-discovery/2026-12-26-1315-wi1-pdf-pipeline-usage-example-plan.md","docs/roadmaps/service-discovery-roadmap.md","tools/pdf-pipeline/src/capabilities.mjs","tools/pdf-pipeline/src/openapi.mjs","tools/pdf-pipeline/src/routes.mjs","tools/pdf-pipeline/tests/discovery.test.mjs","tools/pdf-pipeline/tests/jobs-api.test.mjs"]
+
 ## Closure
+
+- dispatch audit #audit-2026-12-26-1315-wi1-1-9c47e2ab to auditor-wi1
+- accepted #audit-2026-12-26-1315-wi1-1-9c47e2ab: independent closure audit pass — 26/26 registry entries carry nonempty one-line usage and structurally valid executable examples; capabilities/openapi project usage/example verbatim from the registry (single source); drift-catching consistency tests in discovery.test.mjs; owner doc §Discovery example JSON updated; payload re-verified via commit-plan --snapshot (hash matches); node --test 'tools/pdf-pipeline/tests/**/*.test.mjs' exit=0 (527 pass, 0 fail); jobs-api.test.mjs rewrite is a faithful consequence of additive fields, deviation acceptable and logged. payload=7036a895d2d899de937e98ed2ca847c05f2c23bde8dc32f250b63f51ed492e9e ownership=whole-files
 
 ## Deferred But Adjudicated

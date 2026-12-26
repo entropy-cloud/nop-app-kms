@@ -439,7 +439,7 @@ The code set is closed and each code has exactly one HTTP status:
 
 ### Discovery
 
-The service follows `docs/architecture/service-discovery-convention.md`: `GET /`, `GET /v1/capabilities` and `GET /openapi.json` are the only self-description endpoints, all projected from the one route registry. Per the convention, every capabilities endpoint entry carries a one-line `usage` and a minimal executable `example`, and the OpenAPI document mirrors them in its descriptions.
+The service follows `docs/architecture/service-discovery-convention.md`: `GET /`, `GET /v1/capabilities` and `GET /openapi.json` are the only self-description endpoints, all projected from the one route registry. Per the convention, every capabilities endpoint entry carries a one-line `usage` and a minimal executable `example` (declared once per registry entry, never hand-maintained in the projections), and the OpenAPI document mirrors them: the usage line becomes the operation `description`, and the same example object is carried machine-readably as the operation-level `x-example` extension.
 
 `GET /v1/capabilities` returns a stable JSON document:
 
@@ -455,7 +455,7 @@ The service follows `docs/architecture/service-discovery-convention.md`: `GET /`
   "jobStates": ["queued", "running", "succeeded", "failed", "cancelled", "expired"],
   "pipeline": { "stages": ["S0-structure-source", "…"], "options": { "until": ["S0", "…", "S6"] } },
   "dependencies": { "probe": true, "status": "ok", "counts": { "ok": 12, "missing": 0, "version-mismatch": 0, "checksum-mismatch": 0 } },
-  "endpoints": [ { "method": "POST", "path": "/v1/jobs", "scope": "jobs:write", "summary": "Upload a document and create a job" } ],
+  "endpoints": [ { "method": "POST", "path": "/v1/jobs", "scope": "jobs:write", "summary": "Upload a document and create a job", "usage": "Upload one or more documents and create ingestion job(s); returns 202 with the job or batch resource Location header.", "example": { "method": "POST", "path": "/v1/jobs?filename=sample.pdf", "headers": { "Content-Type": "application/pdf" }, "body": "<raw application/pdf bytes>" } } ],
   "links": { "openapi": "/openapi.json", "health": "/health" }
 }
 ```

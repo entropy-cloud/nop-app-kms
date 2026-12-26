@@ -97,6 +97,66 @@ function createCapture() {
 
 const sorted = (values) => [...values].sort();
 
+function assertExampleShape(example, label) {
+  assert.ok(example && typeof example === 'object' && !Array.isArray(example), `${label} example is an object`);
+  assert.ok(typeof example.method === 'string' && example.method.length > 0, `${label} example method is nonempty`);
+  assert.ok(typeof example.path === 'string' && example.path.startsWith('/'), `${label} example path is absolute`);
+  if (example.headers !== undefined) {
+    assert.ok(typeof example.headers === 'object' && !Array.isArray(example.headers), `${label} headers is an object`);
+    for (const [name, value] of Object.entries(example.headers)) {
+      assert.ok(typeof name === 'string' && name.length > 0, `${label} header name nonempty`);
+      assert.equal(typeof value, 'string', `${label} header ${name} is a string`);
+    }
+  }
+  if (example.body !== undefined) {
+    assert.deepEqual(JSON.parse(JSON.stringify(example.body)), example.body, `${label} body is JSON-serializable`);
+  }
+}
+
+test('every route declares nonempty usage and a well-formed executable example', (t) => {
+  const { config } = makeConfig(t);
+  const registry = buildRegistry(config);
+
+  for (const route of registry) {
+    const label = `${route.method} ${route.path}`;
+    assert.equal(typeof route.usage, 'string');
+    assert.ok(route.usage.trim().length > 0, `${label} usage is nonempty`);
+    assert.equal(route.example.method, route.method, `${label} example method matches the route`);
+    assertExampleShape(route.example, label);
+  }
+});
+
+test('capabilities endpoints project usage and example verbatim from the registry', (t) => {
+  const { config } = makeConfig(t);
+  const registry = buildRegistry(config);
+  const capabilities = buildCapabilities({ registry, config, version: VERSION });
+
+  assert.equal(capabilities.endpoints.length, registry.length);
+  for (const route of registry) {
+    const endpoint = capabilities.endpoints.find(
+      (entry) => entry.method === route.method && entry.path === route.path,
+    );
+    assert.ok(endpoint, `${route.method} ${route.path} projected`);
+    assert.equal(endpoint.usage, route.usage, `${route.method} ${route.path} usage matches the registry`);
+    assert.deepEqual(endpoint.example, route.example, `${route.method} ${route.path} example matches the registry`);
+  }
+});
+
+test('OpenAPI operations mirror usage in description and the example as x-example', (t) => {
+  const { config } = makeConfig(t);
+  const registry = buildRegistry(config);
+  const openapi = buildOpenApi({ registry, config, version: VERSION });
+
+  for (const route of registry) {
+    const operation = openapi.paths[route.path][route.method.toLowerCase()];
+    const label = `${route.method} ${route.path}`;
+    assert.ok(operation, `${label} has an operation`);
+    assert.equal(operation.description, route.usage, `${label} description carries the usage line`);
+    assert.deepEqual(operation['x-example'], route.example, `${label} x-example matches the registry`);
+    assertExampleShape(operation['x-example'], label);
+  }
+});
+
 test('registry ⇔ capabilities endpoints ⇔ OpenAPI paths, no extras or duplicates', (t) => {
   const { config } = makeConfig(t);
   const registry = buildRegistry(config);
