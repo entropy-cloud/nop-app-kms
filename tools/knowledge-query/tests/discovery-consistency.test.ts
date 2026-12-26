@@ -12,7 +12,7 @@ import { mkdtempSync, mkdirSync, writeFileSync, rmSync, readFileSync } from 'nod
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { apiCatalog, OPERATIONS } from '../src/api-catalog.ts';
+import { apiCatalog, OPERATIONS, API_DEPRECATION } from '../src/api-catalog.ts';
 import { buildCapabilities } from '../src/capabilities.ts';
 import { buildProjectedOpenApi } from '../src/openapi-projected.ts';
 import { buildOpenApiDocument } from '../src/openapi.ts';
@@ -193,6 +193,13 @@ void test('discovery endpoints serve over HTTP: public, projected, wire-frozen s
   // wire-frozen legacy surfaces still byte-equivalent to the direct builders
   const apiWire = await (await fetch(`${url}/api`)).text();
   assert.equal(apiWire, JSON.stringify(apiCatalog()), '/api wire bytes == apiCatalog()');
+  const apiBody: any = JSON.parse(apiWire);
+  assert.equal(apiBody.deprecated, true, '/api carries the deprecation marker');
+  assert.equal(apiBody.successor, API_DEPRECATION.successor, '/api successor == registry declaration');
+  assert.equal(apiBody.removalDeadline, API_DEPRECATION.removal, '/api removalDeadline == registry declaration');
+  assert.deepEqual(apiBody.deprecations, [API_DEPRECATION], '/api deprecations[] == registry declaration');
+  const successor = await fetch(`${url}${apiBody.successor}`);
+  assert.equal(successor.status, 200, 'successor endpoint dereferences (200)');
   const openapiLegacyWire = await (await fetch(`${url}/v1/openapi.json`)).text();
   assert.equal(openapiLegacyWire, JSON.stringify(buildOpenApiDocument()), '/v1/openapi.json wire bytes unchanged');
 });

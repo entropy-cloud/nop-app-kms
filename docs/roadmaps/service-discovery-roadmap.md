@@ -21,7 +21,7 @@ audit-rounds: 0
 ### M2 — knowledge-query 收敛到统一发现约定
 
 - [x] WI2 knowledge-query 单一操作目录 + capabilities/OpenAPI 端点（Owner: `docs/architecture/knowledge-query.md` §Surfaces; Deliverable: 现有 `tools/knowledge-query/src/api-catalog.ts` 收敛为单一操作目录（REST `/v1` + canonical RPC 面一次声明），新增 public `GET /v1/capabilities`（约定骨架：endpoints[].usage/example/params）与 `GET /openapi.json` 投影，目录 ⇔ capabilities ⇔ OpenAPI 一致性测试；deps: none）
-- [ ] WI3 knowledge-query `GET /api` 废弃标记（Owner: `docs/architecture/service-discovery-convention.md` §Deprecation; Deliverable: `GET /api` 响应携带 deprecation 标记 + successor `/v1/capabilities` + 移除时限（约定默认 90 天），文档同步声明；deps: WI2）
+- [x] WI3 knowledge-query `GET /api` 废弃标记（Owner: `docs/architecture/service-discovery-convention.md` §Deprecation; Deliverable: `GET /api` 响应携带 deprecation 标记 + successor `/v1/capabilities` + 移除时限（约定默认 90 天），文档同步声明；deps: WI2）
 - [ ] WI4 knowledge-query 移除 `GET /api`（Deliverable: 端点移除、消费方归零核验（web console 与测试）、owner doc 更新；最早 2027-03-26 废弃期满后执行；deps: WI3）
 
 ## Framework / Platform Reuse

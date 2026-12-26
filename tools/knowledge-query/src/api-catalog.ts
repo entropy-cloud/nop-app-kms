@@ -617,9 +617,22 @@ export interface ApiCatalog {
   endpoints: EndpointDoc[];
   deprecation_policy: string;
   deprecations: { route: string; since: string; removal: string; successor: string }[];
+  deprecated: boolean;
+  successor: string;
+  removalDeadline: string;
 }
 
 export const API_VERSION = '0.2.0';
+
+// The single deprecation declaration for GET /api (service-discovery convention
+// §Deprecation: 90-day window default). Every /api deprecation marker is projected
+// from this object — a second hand-written copy is a defect.
+export const API_DEPRECATION = {
+  route: '/api',
+  since: '2026-12-26',
+  removal: '2027-03-26',
+  successor: '/v1/capabilities',
+} as const;
 
 // Legacy /api view: a pure projection of the registry, field-identical to the
 // pre-registry hand-built catalog (wire-frozen; pinned by tests/golden.test.ts).
@@ -632,7 +645,10 @@ export function apiCatalog(): ApiCatalog {
       'routes are frozen byte-compatible. A route slated for removal is announced here ' +
       '(deprecations[]) and in docs/age-guides/api-changelog.md at least one minor version ' +
       'ahead, with its successor named — no silent removals.',
-    deprecations: [],
+    deprecations: [API_DEPRECATION],
+    deprecated: true,
+    successor: API_DEPRECATION.successor,
+    removalDeadline: API_DEPRECATION.removal,
     howto:
       'Explore: GET /docs?org=... to find a doc -> GET /docs/{target} for its chapter map ' +
       '(title+summary per chapter) -> GET /chapter?doc=&file= for full markdown text. ' +
