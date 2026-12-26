@@ -65,21 +65,6 @@ const get = async (url: string) => {
   return { status: r.status, body: await r.json().catch(() => null) };
 };
 
-void test('/api: compact self-describing catalog for AI exploration', async (t) => {
-  const { url } = await startService(t);
-  const r = await get(`${url}/api`);
-  assert.equal(r.status, 200);
-  assert.equal(r.body.name, 'knowledge-query');
-  assert.ok(r.body.howto.includes('/docs'), 'howto names the exploration entry');
-  const paths = r.body.endpoints.map((e: any) => e.p);
-  for (const p of ['/api', '/docs', '/docs/{target}', '/chapter', '/search']) {
-    assert.ok(paths.includes(p), `catalog lists ${p}`);
-  }
-  const docs = r.body.endpoints.find((e: any) => e.p === '/docs');
-  assert.ok(docs.params.org && docs.params.limit, 'docs endpoint documents its params');
-  assert.ok(docs.returns.includes('target'), 'docs endpoint documents its return shape');
-});
-
 void test('/docs: filterable document list with usage', async (t) => {
   const { url } = await startService(t);
   const r = await get(`${url}/docs`);

@@ -146,9 +146,9 @@ export function buildProjectedOpenApi(registry: OperationEntry[] = OPERATIONS) {
       title: 'knowledge-query',
       version: '0.2.0',
       description:
-        'Projected from the single operation registry (src/api-catalog.ts). The bespoke ' +
-        'GET /api catalog and the frozen legacy GET /v1/openapi.json document describe ' +
-        'the same operations; this document is the successor discovery contract.',
+        'Projected from the single operation registry (src/api-catalog.ts). The frozen ' +
+        'legacy GET /v1/openapi.json document describes the same operations; this ' +
+        'document is the successor discovery contract.',
     },
     servers: [{ url: '/' }],
     tags: tags.map((name) => ({

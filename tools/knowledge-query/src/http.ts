@@ -50,7 +50,7 @@ import {
   INPUT_NAMES,
   type CompileInputs,
 } from './fingerprint.ts';
-import { apiCatalog, OPERATIONS, USAGE } from './api-catalog.ts';
+import { OPERATIONS, USAGE } from './api-catalog.ts';
 import { createLlmClient, probeLlm, type LlmClient } from './deepsearch/llm.ts';
 import { runDeepsearch as runDeepsearchEngine } from './deepsearch/engine.ts';
 import { JobGate, Semaphore } from './deepsearch/concurrency.ts';
@@ -69,7 +69,7 @@ import { synthesizeMessages } from './deepsearch/prompts.ts';
 import { evaluateRanking, answerAnchorCoverage, type RankedItem } from './metrics.ts';
 import { buildOpenApiDocument } from './openapi.ts';
 // service-discovery convention: capabilities + successor openapi.json are pure
-// projections of the same operation registry that serves GET /api.
+// projections of the same operation registry (api-catalog.ts).
 import { buildCapabilities } from './capabilities.ts';
 import { buildProjectedOpenApi } from './openapi-projected.ts';
 import {
@@ -3102,10 +3102,6 @@ export function createRequestHandler(
       }
       if (url.pathname === '/doc-structure' && req.method === 'GET') {
         await serveDocStructure(state, url.searchParams, res);
-        return;
-      }
-      if (url.pathname === '/api' && req.method === 'GET') {
-        send(res, 200, apiCatalog());
         return;
       }
       if (url.pathname === '/openapi.json' && req.method === 'GET') {

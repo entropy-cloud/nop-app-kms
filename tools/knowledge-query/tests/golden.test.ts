@@ -129,7 +129,6 @@ async function capture(base: string, tmpRoot: string) {
   await record('docs', '/docs');
   await record('doc-structure', '/doc-structure?doc=org-b/fee-doc');
   await record('chapter', '/chapter?doc=org-b/fee-doc&file=001-fee.md');
-  await record('api', '/api');
   await record('search-bad-request', '/search?q=');
   await record('not-found', '/nope');
   await record('search-missing-index-params', '/search?q=sync&limit=0');

@@ -263,7 +263,8 @@ node server.ts serve --port 8120
 
 ### AI self-describing exploration surface
 
-`GET /api` returns a compact catalog of every endpoint (params + return shape + example).
+`GET /v1/capabilities` returns a capability document listing every endpoint (usage + an
+executable example); `GET /openapi.json` is the OpenAPI 3.1 projection of the same registry.
 Each data response also embeds a one-line `usage` breadcrumb, so an AI can navigate from
 any response without prior docs:
 
@@ -316,7 +317,8 @@ Routes:
 | `POST /admin/reindex`                             | `{confirm:true, force?:bool}` → 202 with the job; 400 without confirm, 409 if one is already running, 501 if the server has no runner                                            |
 | `GET /admin/reindex?tail=N`                       | job status + bounded log tail                                                                                                                                                    |
 | `DELETE /admin/reindex`                           | cancel a running job                                                                                                                                                             |
-| `GET /api`                                        | compact self-describing catalog of all endpoints (for AI agents)                                                                                                                 |
+| `GET /v1/capabilities`                            | capability document: every endpoint with usage + executable example (for AI agents)                                                                                              |
+| `GET /openapi.json`                               | OpenAPI 3.1 projection of the operation registry (machine-readable discovery)                                                                                                    |
 | `GET /docs?org=&system=&class=&q=&limit=&offset=` | list indexed documents (q = path substring; content search is `/search`)                                                                                                         |
 | `GET /docs/{target}`                              | path form of the chapter map (same as `/doc-structure?doc=`)                                                                                                                     |
 | `GET /chapter?doc=&file=`                         | read-only chapter text (sidecar title/summary/pages + `chars` length)                                                                                                            |

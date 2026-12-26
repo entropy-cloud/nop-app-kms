@@ -66,6 +66,6 @@ export function buildCapabilities(
         ...(op.params ? { params: { ...op.params } } : {}),
       })),
     ),
-    links: { health: '/health', openapi: '/openapi.json', api: '/api' },
+    links: { health: '/health', openapi: '/openapi.json' },
   };
 }

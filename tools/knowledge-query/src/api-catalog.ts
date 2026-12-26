@@ -4,12 +4,12 @@
 // Every public operation is declared exactly once here, carrying: REST `path` (legacy
 // unversioned routes declared as-is), optional canonical RPC name, scope, summary,
 // one-line usage, an executable `example` request object, params and returns.
-// `apiCatalog()` (GET /api), `capabilities.ts` (GET /v1/capabilities) and
+// `capabilities.ts` (GET /v1/capabilities) and
 // `openapi-projected.ts` (GET /openapi.json) are pure projections of this registry —
 // a second hand-maintained endpoint list is a defect.
 //
 // Design: one-line descriptions, params as "name: meaning (type, default)" strings,
-// no verbose schema trees. AI reads GET /api once, then navigates docs → chapters →
+// no verbose schema trees. AI reads GET /v1/capabilities once, then navigates docs → chapters →
 // full text (or search first). Every data endpoint also embeds a one-line `usage`
 // so a single response is self-describing without prior catalog knowledge.
 
@@ -37,29 +37,12 @@ export interface OperationEntry {
   usage: string;
   /** complete executable request (method, path, minimal legal headers/body) */
   example: OperationExample;
-  /**
-   * exact legacy `ex` string served at GET /api; present only for entries that had one —
-   * the /api view is wire-frozen, so this field preserves the historical value verbatim.
-   */
-  legacyEx?: string;
   params?: Record<string, string>;
   returns?: string;
-  /** false = not listed in the legacy GET /api view (discovery endpoints themselves) */
-  legacyCatalog?: boolean;
 }
 
-/** The one registry. Order is the /api listing order (wire-frozen). */
+/** The one registry. */
 export const OPERATIONS: OperationEntry[] = [
-  {
-    id: 'api-catalog',
-    methods: ['GET'],
-    path: '/api',
-    scope: null,
-    summary: 'this catalog',
-    usage: 'Read once to discover every operation; each data response also embeds its usage line.',
-    example: { method: 'GET', path: '/api' },
-    returns: '{name,version,howto,endpoints[]}',
-  },
   {
     id: 'legacy-openapi',
     methods: ['GET'],
@@ -70,7 +53,6 @@ export const OPERATIONS: OperationEntry[] = [
     usage:
       'Frozen legacy contract for /v1; the successor discovery document is GET /openapi.json.',
     example: { method: 'GET', path: '/v1/openapi.json' },
-    legacyEx: '/v1/openapi.json',
     returns: 'OpenAPI 3.0 document',
   },
   {
@@ -83,7 +65,6 @@ export const OPERATIONS: OperationEntry[] = [
     usage:
       'Content search over the indexed corpus; returns ranked hits with snippets plus a guidance block.',
     example: { method: 'GET', path: '/v1/search?q=response%20code%2005' },
-    legacyEx: '/v1/search?q=response%20code%2005',
     params: { q: 'query text (required)', limit: 'max hits 1-100 (int, default 8)' },
     returns: '{results,total,degraded,timings,guidance}',
   },
@@ -139,7 +120,6 @@ export const OPERATIONS: OperationEntry[] = [
     usage:
       'Structure-graph exploration; returns typed neighbor nodes and edges for one node id.',
     example: { method: 'GET', path: '/v1/graph/neighbors?id=term:0100&depth=1&kinds=field-of,uses-message' },
-    legacyEx: '/v1/graph/neighbors?id=term:0100&depth=1&kinds=field-of,uses-message',
     params: {
       id: 'node id (required, str; e.g. term:0100 or org-a/specs/structure/field/sample-field-22)',
       depth: '1-3 (int, default 1)',
@@ -158,7 +138,6 @@ export const OPERATIONS: OperationEntry[] = [
       'deterministic shortest path between two graph nodes (BFS, ties broken by node-id sequence)',
     usage: 'Structure-graph navigation; returns the shortest path(s) between two node ids.',
     example: { method: 'GET', path: '/v1/graph/path?from=term:0100&to=term:pos-condition-code' },
-    legacyEx: '/v1/graph/path?from=term:0100&to=term:pos-condition-code',
     params: {
       from: 'node id (required, str)',
       to: 'node id (required, str)',
@@ -178,7 +157,6 @@ export const OPERATIONS: OperationEntry[] = [
     usage:
       'T1 requirement coverage question; returns the traceability chain, typed gaps and coverage for one requirement.',
     example: { method: 'GET', path: '/v1/traceability/requirement?requirementKey=acme%3Areq-1' },
-    legacyEx: '/v1/traceability/requirement?requirementKey=acme%3Areq-1',
     params: {
       requirementId: 'ko_ version id (exclusive with requirementKey, str)',
       requirementKey: 'logical key <authority>:<key> (exclusive with requirementId, str)',
@@ -212,7 +190,6 @@ export const OPERATIONS: OperationEntry[] = [
     usage:
       'Per-requirement gap report over the knowledge-object store; returns the requirement rowset with per-requirement coverage and gaps.',
     example: { method: 'GET', path: '/v1/traceability/gaps?kind=untested' },
-    legacyEx: '/v1/traceability/gaps?kind=untested',
     params: {
       kind: 'optional gap filter: unimplemented|untested|unresolved-link|degraded-anchor',
     },
@@ -229,7 +206,6 @@ export const OPERATIONS: OperationEntry[] = [
     usage:
       'Reverse trace from a nop-code:/vfs: anchor ref; returns the objects linking to or anchoring it.',
     example: { method: 'GET', path: '/v1/traceability/symbol/nop-code%3Asvc%3Aorder' },
-    legacyEx: '/v1/traceability/symbol/nop-code%3Asvc%3Aorder',
     params: { ref: 'nop-code:/vfs: anchor ref or ko id (required, URL-encoded str)' },
     returns:
       '{ref,objects:[{id,type,title,leg,direction,resolved,evidence?}],total,fingerprintState}',
@@ -248,7 +224,6 @@ export const OPERATIONS: OperationEntry[] = [
       method: 'GET',
       path: '/v1/traceability/impact?refs=nop-code%3Asvc%3Aorder&refs=vfs%3A%2Fapp%2Fmeta&depth=2',
     },
-    legacyEx: '/v1/traceability/impact?refs=nop-code%3Asvc%3Aorder&refs=vfs%3A%2Fapp%2Fmeta&depth=2',
     params: {
       refs: 'repeated query parameter, one percent-encoded nop-code:/vfs: ref each (required, array)',
       depth: 'reverse depends-on expansion depth 1-3 (int, default 1)',
@@ -267,7 +242,6 @@ export const OPERATIONS: OperationEntry[] = [
     usage:
       'Check-result retrieval over the knowledge-object store; returns proof and consistency checks with tool provenance and model anchors.',
     example: { method: 'GET', path: '/v1/model/checks?status=VACUOUS-BY-CONSTRUCTION' },
-    legacyEx: '/v1/model/checks?status=VACUOUS-BY-CONSTRUCTION',
     params: {
       tool: 'producer name filter, e.g. nop-app-erp:check-state-machine-proofs (str)',
       status: 'result status filter: PASS|FAIL|NOT-APPLICABLE|VACUOUS-BY-CONSTRUCTION or error|warn (str, native scale verbatim)',
@@ -287,7 +261,6 @@ export const OPERATIONS: OperationEntry[] = [
     usage:
       'Derived-knowledge retrieval over the knowledge-object store; returns checks/facts/signals/judgments entries with their epistemic class.',
     example: { method: 'GET', path: '/v1/knowledge/derived?epistemic=judged' },
-    legacyEx: '/v1/knowledge/derived?epistemic=judged',
     params: {
       epistemic: 'epistemic class filter: proved|measured|heuristic|judged (str)',
       channel: 'report channel filter: checks|facts|signals|judgments (str)',
@@ -307,7 +280,6 @@ export const OPERATIONS: OperationEntry[] = [
     usage:
       'Enumerate indexed documents; returns targets with org/system/class metadata — pick one, then read its chapter map.',
     example: { method: 'GET', path: '/docs?org=acme&class=D&limit=20' },
-    legacyEx: '/docs?org=acme&class=D&limit=20',
     params: {
       org: 'first path-segment filter, e.g. acme (str)',
       system: 'second path-segment filter (str)',
@@ -328,7 +300,6 @@ export const OPERATIONS: OperationEntry[] = [
     usage:
       'Chapter map of one document; returns title+summary per chapter — pick a chapter file for full text.',
     example: { method: 'GET', path: '/docs/org-b/specs/data-dictionary/response-codes' },
-    legacyEx: '/docs/org-b/specs/data-dictionary/response-codes  (see /docs?org=org-b first)',
     params: {
       target: 'doc path in URL (e.g. /docs/org-a/handbook/user-guide) or ?doc= query param',
     },
@@ -343,7 +314,6 @@ export const OPERATIONS: OperationEntry[] = [
     summary: 'full markdown text of one chapter',
     usage: 'Full chapter text; returns the markdown body plus doc/chapter identity and pages.',
     example: { method: 'GET', path: '/chapter?doc=org-a/handbook/user-guide&file=01-intro.md' },
-    legacyEx: 'GET /docs?org=acme&limit=5 then /chapter?doc=<target>&file=<from chapter map>',
     params: {
       doc: 'doc target path (required, str)',
       file: 'chapter .md filename from /docs/{target} (required, str)',
@@ -360,7 +330,6 @@ export const OPERATIONS: OperationEntry[] = [
     usage:
       'Hybrid search; returns ranked snippets with provenance — fetch full text via /chapter next.',
     example: { method: 'GET', path: '/search?q=response%20code%2005&limit=5' },
-    legacyEx: '/search?q=response%20code%2005&limit=5',
     params: {
       q: 'query text (required, str)',
       limit: 'max hits 1-100 (int, default 8)',
@@ -586,7 +555,6 @@ export const OPERATIONS: OperationEntry[] = [
     usage: 'Agent discovery document; returns the full endpoint help projected from this registry.',
     example: { method: 'GET', path: '/v1/capabilities' },
     returns: '{service,version,apiVersion,description,auth,limits,endpoints[],links}',
-    legacyCatalog: false,
   },
   {
     id: 'openapi',
@@ -597,74 +565,12 @@ export const OPERATIONS: OperationEntry[] = [
     usage: 'Machine-readable discovery contract for standard OpenAPI toolchains.',
     example: { method: 'GET', path: '/openapi.json' },
     returns: 'OpenAPI 3.1 document',
-    legacyCatalog: false,
   },
 ];
 
-export interface EndpointDoc {
-  m: string;
-  p: string;
-  d: string;
-  params?: Record<string, string>;
-  returns?: string;
-  ex?: string;
-}
-
-export interface ApiCatalog {
-  name: string;
-  version: string;
-  howto: string;
-  endpoints: EndpointDoc[];
-  deprecation_policy: string;
-  deprecations: { route: string; since: string; removal: string; successor: string }[];
-  deprecated: boolean;
-  successor: string;
-  removalDeadline: string;
-}
-
 export const API_VERSION = '0.2.0';
 
-// The single deprecation declaration for GET /api (service-discovery convention
-// §Deprecation: 90-day window default). Every /api deprecation marker is projected
-// from this object — a second hand-written copy is a defect.
-export const API_DEPRECATION = {
-  route: '/api',
-  since: '2026-12-26',
-  removal: '2027-03-26',
-  successor: '/v1/capabilities',
-} as const;
-
-// Legacy /api view: a pure projection of the registry, field-identical to the
-// pre-registry hand-built catalog (wire-frozen; pinned by tests/golden.test.ts).
-export function apiCatalog(): ApiCatalog {
-  return {
-    name: 'knowledge-query',
-    version: API_VERSION,
-    deprecation_policy:
-      'Breaking changes ship only on /v1 with a major version bump; legacy (unversioned) ' +
-      'routes are frozen byte-compatible. A route slated for removal is announced here ' +
-      '(deprecations[]) and in docs/age-guides/api-changelog.md at least one minor version ' +
-      'ahead, with its successor named — no silent removals.',
-    deprecations: [API_DEPRECATION],
-    deprecated: true,
-    successor: API_DEPRECATION.successor,
-    removalDeadline: API_DEPRECATION.removal,
-    howto:
-      'Explore: GET /docs?org=... to find a doc -> GET /docs/{target} for its chapter map ' +
-      '(title+summary per chapter) -> GET /chapter?doc=&file= for full markdown text. ' +
-      'Or GET /search?q=... first, then use hit.doc + hit.chapter_file in the two steps above. ' +
-      'Cite as: doc target + chapter_file + PDF pages.',
-    endpoints: OPERATIONS.filter((op) => op.legacyCatalog !== false).map((op) => {
-      const doc: EndpointDoc = { m: op.methods.join(','), p: op.path, d: op.summary };
-      if (op.params) doc.params = op.params;
-      if (op.returns) doc.returns = op.returns;
-      if (op.legacyEx !== undefined) doc.ex = op.legacyEx;
-      return doc;
-    }),
-  };
-}
-
-// One-line usage strings embedded in data responses (self-describing without /api).
+// One-line usage strings embedded in data responses (self-describing without a catalog call).
 export const USAGE = {
   docs: 'GET /docs — list docs; filter: org, system, class, q (path substring — for CONTENT use /search), limit(<=500), offset. Next: GET /docs/{target} for chapters.',
   docStructure:

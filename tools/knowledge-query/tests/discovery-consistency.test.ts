@@ -3,16 +3,15 @@
 // the single operation registry (src/api-catalog.ts), the capabilities projection
 // (src/capabilities.ts) and the OpenAPI projection (src/openapi-projected.ts) must
 // agree — any projection drift fails here, so no projection can silently become a
-// second hand-maintained catalog. Also pins the wire-frozen GET /api view and the
+// second hand-maintained catalog. Also pins the removal of GET /api and the
 // always-public property of the discovery endpoints.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, mkdirSync, writeFileSync, rmSync, readFileSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { apiCatalog, OPERATIONS, API_DEPRECATION } from '../src/api-catalog.ts';
+import { OPERATIONS } from '../src/api-catalog.ts';
 import { buildCapabilities } from '../src/capabilities.ts';
 import { buildProjectedOpenApi } from '../src/openapi-projected.ts';
 import { buildOpenApiDocument } from '../src/openapi.ts';
@@ -20,7 +19,6 @@ import { ServiceState, startHttpServer } from '../src/http.ts';
 import { loadConfig } from '../src/config.ts';
 
 const HTTP_METHODS = new Set(['GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'HEAD', 'OPTIONS']);
-const HERE = path.dirname(fileURLToPath(import.meta.url));
 
 void test('registry: every public operation is declared exactly once and structurally sound', () => {
   const ids = OPERATIONS.map((op) => op.id);
@@ -54,7 +52,7 @@ void test('capabilities: pure projection of the registry (skeleton fields, per-m
   for (const field of skeleton) assert.ok(field in doc, `capabilities has skeleton field ${field}`);
   assert.equal(doc.service, 'knowledge-query');
   assert.equal(doc.apiVersion, 'v1');
-  assert.deepEqual(doc.links, { health: '/health', openapi: '/openapi.json', api: '/api' });
+  assert.deepEqual(doc.links, { health: '/health', openapi: '/openapi.json' });
   assert.deepEqual(doc.auth.scopes, [...new Set(OPERATIONS.flatMap((o) => (o.scope ? [o.scope] : [])))]);
   assert.equal(doc.auth.required, false, 'no token configured -> auth.required false');
   assert.equal(
@@ -115,18 +113,6 @@ void test('openapi: projects every registry path/method with usage and x-example
   }
   assert.ok(codes.includes('invalid-parameter') && codes.includes('index-not-ready'), 'closed error-code set');
   assert.ok(doc.components.securitySchemes.bearerAuth, 'bearerAuth security scheme declared');
-});
-
-void test('GET /api stays identical to the frozen golden contract', () => {
-  const golden = JSON.parse(readFileSync(path.join(HERE, 'fixtures', 'golden-legacy.json'), 'utf8'));
-  // The golden normalizer strips every key named `endpoints` (it exists to mask
-  // volatile /health counters), so the fixture pins the /api envelope only; the
-  // endpoints[] listing itself is pinned byte-for-byte by the wire test below and
-  // by tests/golden.test.ts record comparison against the live response.
-  const projection = JSON.parse(JSON.stringify(apiCatalog()));
-  delete projection.endpoints;
-  assert.deepEqual(projection, golden.api.body, '/api envelope == golden');
-  assert.equal(apiCatalog().endpoints.length, OPERATIONS.filter((o) => o.legacyCatalog !== false).length);
 });
 
 async function startService(t: any, { withAuthToken = false } = {}) {
@@ -190,16 +176,11 @@ void test('discovery endpoints serve over HTTP: public, projected, wire-frozen s
   assert.equal(openapi.status, 200);
   assert.deepEqual(await openapi.json(), buildProjectedOpenApi(OPERATIONS));
 
+  // GET /api is removed (WI4): the endpoint answers 404
+  const removed = await fetch(`${url}/api`);
+  assert.equal(removed.status, 404, 'GET /api is removed and returns 404');
+
   // wire-frozen legacy surfaces still byte-equivalent to the direct builders
-  const apiWire = await (await fetch(`${url}/api`)).text();
-  assert.equal(apiWire, JSON.stringify(apiCatalog()), '/api wire bytes == apiCatalog()');
-  const apiBody: any = JSON.parse(apiWire);
-  assert.equal(apiBody.deprecated, true, '/api carries the deprecation marker');
-  assert.equal(apiBody.successor, API_DEPRECATION.successor, '/api successor == registry declaration');
-  assert.equal(apiBody.removalDeadline, API_DEPRECATION.removal, '/api removalDeadline == registry declaration');
-  assert.deepEqual(apiBody.deprecations, [API_DEPRECATION], '/api deprecations[] == registry declaration');
-  const successor = await fetch(`${url}${apiBody.successor}`);
-  assert.equal(successor.status, 200, 'successor endpoint dereferences (200)');
   const openapiLegacyWire = await (await fetch(`${url}/v1/openapi.json`)).text();
   assert.equal(openapiLegacyWire, JSON.stringify(buildOpenApiDocument()), '/v1/openapi.json wire bytes unchanged');
 });
@@ -207,7 +188,6 @@ void test('discovery endpoints serve over HTTP: public, projected, wire-frozen s
 void test('discovery endpoints stay public when auth is enforced', async (t) => {
   const { url } = await startService(t, { withAuthToken: true });
   const anon = async (p: string) => await fetch(`${url}${p}`);
-  assert.equal((await anon('/api')).status, 401, 'legacy catalog is gated (auth on)');
   for (const p of ['/v1/capabilities', '/openapi.json']) {
     const r = await anon(p);
     assert.equal(r.status, 200, `${p} is anonymous-accessible with auth on`);

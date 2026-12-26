@@ -517,9 +517,9 @@ void test('wiki canonical ops: omitted/forged library cannot widen scope; frozen
   assert.equal(canonical.body.status, 0);
   const unknownOp = await rpc('KnowledgeWikiApi__publish', { library: 'alpha' });
   assert.equal(unknownOp.status, 400, 'no generation/publish canonical op was added');
-  const catalog = await fetch(`${base}/api`, { headers: { authorization: 'Bearer scope-search' } });
+  const catalog = await fetch(`${base}/v1/capabilities`, { headers: { authorization: 'Bearer scope-search' } });
   const catalogBody = await catalog.json();
-  const paths = catalogBody.endpoints.map((entry: any) => entry.p);
+  const paths = catalogBody.endpoints.map((entry: any) => entry.path);
   for (const op of ['__pages', '__page', '__wikiStatus'])
     assert.ok(paths.includes(`/r/KnowledgeWikiApi${op}`), `catalog describes ${op}`);
 });
