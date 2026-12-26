@@ -219,7 +219,7 @@ compileKey = sha256( fixed-order JSON of {
 ### 5.6 接口
 
 - **CLI**：`node tools/wiki-gen/cli.mjs --source <corpus|repo> --library <id> --mode plan|generate|check|update|publish`（operator-only）。
-- **Canonical 操作**：`KnowledgeWikiApi__plan` / `__generate` / `__check` / `__wikiCompileStatus` / `__publish` / `__pages`，全部遵循 `/r/{BizObj}__{method}` + `ApiResponse` + `@selection` + library 作用域 + nop 错误码；生成/发布操作需要显式 operator scope，读操作可被 agent 消费。
+- **Canonical 操作**：`NopKmsWikiApi__plan` / `__generate` / `__check` / `__wikiCompileStatus` / `__publish` / `__pages`，全部遵循 `/r/{BizObj}__{method}` + `ApiResponse` + `@selection` + library 作用域 + nop 错误码；生成/发布操作需要显式 operator scope，读操作可被 agent 消费。
 - **MCP**：只暴露读侧 `wiki_page` / `wiki_claims` / `wiki_status`；不让 agent 触发生成或发布，避免"模型自证"污染信任边界。
 - **Console**：review 队列、页面 diff、`decisions/` 裁决入口（复用现有的人工仲裁 UX）。
 

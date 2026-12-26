@@ -298,7 +298,7 @@ test('the wrapper loads its env file, serves and stops cleanly on SIGTERM', { ti
   const health = await fetch(`${base}/health`);
   assert.equal(health.status, 200);
   assert.equal((await health.json()).data.ok, true);
-  const capabilities = await fetch(`${base}/v1/capabilities`);
+  const capabilities = await fetch(`${base}/r/NopKmsIngestApi__capabilities`);
   assert.equal(capabilities.status, 200);
   assert.equal((await capabilities.json()).data.service, 'pdf-pipeline');
 
@@ -341,11 +341,11 @@ test('a LAN bind with a token and auth.required serves 200/401', { timeout: 3000
   const started = await waitForStarted(state);
   const base = `http://127.0.0.1:${started.port}`;
 
-  const authorized = await fetch(`${base}/v1/queue`, {
+  const authorized = await fetch(`${base}/r/NopKmsIngestApi__queue`, {
     headers: { Authorization: `Bearer ${token}` },
   });
   assert.equal(authorized.status, 200);
-  const anonymous = await fetch(`${base}/v1/queue`);
+  const anonymous = await fetch(`${base}/r/NopKmsIngestApi__queue`);
   assert.equal(anonymous.status, 401);
   assert.match(anonymous.headers.get('www-authenticate') ?? '', /Bearer realm="pdf-pipeline"/);
 

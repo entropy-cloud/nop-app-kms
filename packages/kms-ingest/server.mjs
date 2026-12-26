@@ -12,6 +12,7 @@ import { ConfigError, loadConfig, resolveCallbackSecret } from './src/config.mjs
 import { FORMATS } from './src/formats.mjs';
 import { createDiskGuard, createRateLimiter } from './src/guards.mjs';
 import { createDependencyProbe, probeHealth } from './src/health.mjs';
+import { createFileRegistry } from './src/files.mjs';
 import { createJobsService } from './src/jobs.mjs';
 import { startServer } from './src/lifecycle.mjs';
 import { createLogger } from './src/log.mjs';
@@ -94,36 +95,19 @@ function resolveGate(config) {
   return createAuthGate({ config, env: process.env });
 }
 
-async function serve(config) {
-  let gate;
-  let callbackSecret = null;
-  try {
-    gate = resolveGate(config);
-    // Resolved before the logger exists so the value is redacted from every
-    // line; enabled-without-secret exits 2 before bind.
-    callbackSecret = resolveCallbackSecret(config);
-  } catch (error) {
-    if (error instanceof ConfigError) return reportInvalidConfig(error);
-    throw error;
-  }
-
-  // Fail closed: a LAN bind without a required, resolvable token never starts.
-  if (!isLoopbackHost(config.server.host)) {
-    if (config.auth.required !== true || gate.tokenCount === 0) {
-      process.stderr.write(
-        `pdf-pipeline: invalid-config at auth.required: a non-loopback bind (${config.server.host}) requires auth.required and at least one resolved token\n`,
-      );
-      return 2;
-    }
-  }
-
-  const log = createLogger({
-    level: config.log.level,
-    dir: config.log.dir,
-    secrets: [...gate.secrets, ...(callbackSecret === null ? [] : [callbackSecret])],
-  });
+// One runtime builder shared by the standalone `serve` command and the unified
+// kms-app host (M2-WI2): the wiring below is the only place store/runner/jobs/
+// routes come together, so both entries run the same core. Startup failures and
+// a held data-root lock throw (StartupError / DataRootLockedError); callers map
+// them to their own exit codes.
+export async function createIngestRuntime({
+  config,
+  log,
+  env = process.env,
+  now = Date.now,
+  callbackSecret = null,
+}) {
   const startedAt = Date.now();
-  const now = Date.now;
   const metrics = createMetrics({ startedAt, now });
   const rateLimiter = createRateLimiter({
     limitPerMinute: config.limits.uploadRatePerMinute,
@@ -139,21 +123,18 @@ async function serve(config) {
   const startup = probeHealth({ config, startedAt, now });
   if (!startup.ok) {
     // Fail fast before binding: a service that cannot work should not hold a port.
-    log.error({
-      event: 'server.failed',
-      message: 'startup prerequisites are not met',
-      reasons: startup.reasons,
-      storage: startup.storage,
-      pipeline: startup.pipeline,
-    });
-    return 1;
+    const error = new Error('startup prerequisites are not met');
+    error.name = 'StartupError';
+    error.details = { reasons: startup.reasons, storage: startup.storage, pipeline: startup.pipeline };
+    log.error({ event: 'server.failed', message: error.message, reasons: startup.reasons });
+    throw error;
   }
 
   // Advisory and bounded: the record is projected into /health and
   // /v1/capabilities, and a failure never prevents serving.
   const dependencyRecord = await createDependencyProbe({
     config,
-    env: dependencyProbeEnv(),
+    env: dependencyProbeEnv(env),
   })();
   const dependencies = () => dependencyRecord;
 
@@ -168,19 +149,20 @@ async function serve(config) {
         owner: error.details?.owner ?? null,
         reason: error.details?.reason ?? null,
       });
-      return 2;
     }
-    log.error({ event: 'server.failed', message: error.message, code: error.code ?? null });
-    return 1;
+    throw error;
   }
 
   // One publisher per server: the worker and the admin route share the
   // per-job mutex, so they serialize instead of copying twice.
   const publisher = createPublisher({ store, config, log, now });
   const worker = createWorker({ store, config, log, now, publisher });
+  const dispatcher =
+    callbackSecret === null
+      ? null
+      : createCallbackDispatcher({ store, config, log, secret: callbackSecret });
   // Declared before the runner: the settle hook reads it at call time, so the
   // dispatcher can be created after the runner without a TDZ hole.
-  let dispatcher = null;
   const runner = createRunner({
     store,
     config,
@@ -221,7 +203,81 @@ async function serve(config) {
     callbacks: () =>
       dispatcher?.status() ?? { pending: 0, delivered: 0, failed: 0, inFlight: 0 },
   });
-  const routes = buildRoutes({ config, health, jobs, now, log, dependencies });
+  const files = createFileRegistry({ dataRoot: config.storage.dataRoot, now });
+  const routes = buildRoutes({ config, health, jobs, files, now, log, dependencies });
+
+  async function start() {
+    await runner.start();
+    dispatcher?.start();
+    // One sweep after recovery, then the unref'ed interval.
+    await retention.sweep();
+    retention.start();
+  }
+
+  // Fixed order: runner, dispatcher, retention, store. Every component stops
+  // before the store it reads is closed.
+  async function stop() {
+    await runner.stop().catch(() => {});
+    await dispatcher?.stop().catch(() => {});
+    retention.stop();
+    await store.close().catch(() => {});
+  }
+
+  return {
+    routes,
+    health,
+    jobs,
+    files,
+    store,
+    runner,
+    retention,
+    metrics,
+    dispatcher,
+    start,
+    stop,
+    callbackSecret,
+  };
+}
+
+async function serve(config) {
+  let gate;
+  let callbackSecret = null;
+  try {
+    gate = resolveGate(config);
+    // Resolved before the logger exists so the value is redacted from every
+    // line; enabled-without-secret exits 2 before bind.
+    callbackSecret = resolveCallbackSecret(config);
+  } catch (error) {
+    if (error instanceof ConfigError) return reportInvalidConfig(error);
+    throw error;
+  }
+
+  // Fail closed: a LAN bind without a required, resolvable token never starts.
+  if (!isLoopbackHost(config.server.host)) {
+    if (config.auth.required !== true || gate.tokenCount === 0) {
+      process.stderr.write(
+        `pdf-pipeline: invalid-config at auth.required: a non-loopback bind (${config.server.host}) requires auth.required and at least one resolved token\n`,
+      );
+      return 2;
+    }
+  }
+
+  const log = createLogger({
+    level: config.log.level,
+    dir: config.log.dir,
+    secrets: [...gate.secrets, ...(callbackSecret === null ? [] : [callbackSecret])],
+  });
+  const now = Date.now;
+
+  let runtime;
+  try {
+    runtime = await createIngestRuntime({ config, log, now, callbackSecret });
+  } catch (error) {
+    if (error instanceof DataRootLockedError) return 2;
+    if (error?.name === 'StartupError') return 1;
+    throw error;
+  }
+  const { routes, metrics } = runtime;
 
   let running;
   try {
@@ -234,7 +290,7 @@ async function serve(config) {
       metrics,
     });
   } catch (error) {
-    await store.close().catch(() => {});
+    await runtime.stop();
     log.error({
       event: 'server.failed',
       message: error.message,
@@ -243,25 +299,14 @@ async function serve(config) {
     return 1;
   }
 
-  if (callbackSecret !== null) {
-    dispatcher = createCallbackDispatcher({ store, config, log, secret: callbackSecret });
-  }
-
   try {
-    await runner.start();
-    dispatcher?.start();
-    // One sweep after recovery, then the unref'ed interval.
-    await retention.sweep();
-    retention.start();
+    await runtime.start();
   } catch (error) {
     // A runner that cannot start means no job will ever run: close the HTTP
     // server and the store instead of serving a dead queue.
     log.error({ event: 'server.failed', message: error.message, code: error.code ?? null });
     await running.close().catch(() => {});
-    await runner.stop().catch(() => {});
-    await dispatcher?.stop().catch(() => {});
-    retention.stop();
-    await store.close().catch(() => {});
+    await runtime.stop();
     return 1;
   }
 
@@ -281,23 +326,10 @@ async function serve(config) {
       } catch (error) {
         log.error({ event: 'server.close-failed', message: error.message });
       }
-      // Fixed order: HTTP, runner, dispatcher, retention, store. Every
-      // component stops before the store it reads is closed.
       try {
-        await runner.stop();
+        await runtime.stop();
       } catch (error) {
-        log.error({ event: 'server.runner-stop-failed', message: error.message });
-      }
-      try {
-        await dispatcher?.stop();
-      } catch (error) {
-        log.error({ event: 'server.dispatcher-stop-failed', message: error.message });
-      }
-      retention.stop();
-      try {
-        await store.close();
-      } catch (error) {
-        log.error({ event: 'server.store-close-failed', message: error.message });
+        log.error({ event: 'server.stop-failed', message: error.message });
       }
       log.event('server.stopped', { signal });
       resolve(0);

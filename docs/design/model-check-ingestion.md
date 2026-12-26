@@ -216,7 +216,7 @@ projection lives in `packages/kms-search/src/knowledge-report.ts`.
 
 ## Query face
 
-`KnowledgeQueryApi__modelChecks` (canonical `/r/`), `GET /v1/model/checks` (adapter), and
+`NopKmsSearchApi__modelChecks` (canonical `/r/`), `GET /v1/model/checks` (adapter), and
 the MCP `model_checks` tool read the knowledge-object store — never the FTS index — with
 flat optional filters `tool`, `status`, `model` (state-machine bean or MC entity). Statuses
 the store does not hold, tools not ingested, and absent stores are honest empty envelopes

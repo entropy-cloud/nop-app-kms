@@ -43,7 +43,7 @@
 cases:
   # ---- search: success envelope, @selection projection, hard failure, debug ----
   - name: search.success-envelope
-    operation: KnowledgeQueryApi__search
+    operation: NopKmsSearchApi__search
     status: implemented
     params:
       q: JSON-CODE
@@ -58,7 +58,7 @@ cases:
         keys: [doc, chapterFile, pages, textSnippet, text, summary, keywords, source]
 
   - name: search.unknown-selection-field
-    operation: KnowledgeQueryApi__search
+    operation: NopKmsSearchApi__search
     status: implemented
     params:
       q: JSON-CODE
@@ -69,7 +69,7 @@ cases:
     expectKeys: [status, code, msg]
 
   - name: search.debug-trace-only-when-selected
-    operation: KnowledgeQueryApi__search
+    operation: NopKmsSearchApi__search
     status: implemented
     params:
       q: JSON-CODE
@@ -85,7 +85,7 @@ cases:
 
   # ---- readChapter: full Markdown projection + not-found failure envelope ----
   - name: readChapter.success
-    operation: KnowledgeQueryApi__readChapter
+    operation: NopKmsSearchApi__readChapter
     status: implemented
     params:
       doc: org-b/fee-doc
@@ -97,7 +97,7 @@ cases:
     expectKeys: [doc, chapterFile, text]
 
   - name: readChapter.not-found
-    operation: KnowledgeQueryApi__readChapter
+    operation: NopKmsSearchApi__readChapter
     status: implemented
     params:
       doc: org-b/fee-doc
@@ -110,7 +110,7 @@ cases:
 
   # ---- stats / libraries: registry-derived envelopes ----
   - name: stats.success
-    operation: KnowledgeQueryApi__stats
+    operation: NopKmsSearchApi__stats
     status: implemented
     params: {}
     selection: 'chunks,docs,indexReady,health{ok}'
@@ -123,7 +123,7 @@ cases:
         keys: [ok]
 
   - name: libraries.success
-    operation: KnowledgeQueryApi__libraries
+    operation: NopKmsSearchApi__libraries
     status: implemented
     params: {}
     selection: 'default,libraries{id,name,indexReady}'
@@ -137,7 +137,7 @@ cases:
 
   # ---- typed graph: nested bean projections over the in-test concept map ----
   - name: graphNeighbors.success
-    operation: KnowledgeQueryApi__graphNeighbors
+    operation: NopKmsSearchApi__graphNeighbors
     status: implemented
     params:
       id: A
@@ -155,7 +155,7 @@ cases:
         keys: [from, to, kind]
 
   - name: graphPath.success
-    operation: KnowledgeQueryApi__graphPath
+    operation: NopKmsSearchApi__graphPath
     status: implemented
     params:
       from: A
@@ -173,7 +173,7 @@ cases:
 
   # ---- domain: glossary artifact projection ----
   - name: domain.success
-    operation: KnowledgeQueryApi__domain
+    operation: NopKmsSearchApi__domain
     status: implemented
     params:
       kind: glossary
@@ -185,7 +185,7 @@ cases:
 
   # ---- synthesize: parameter validation + LLM-unavailable business failure ----
   - name: synthesize.invalid-mode
-    operation: KnowledgeQueryApi__synthesize
+    operation: NopKmsSearchApi__synthesize
     status: implemented
     params:
       q: JSON-CODE
@@ -197,7 +197,7 @@ cases:
     expectKeys: [status, code, msg]
 
   - name: synthesize.llm-unavailable
-    operation: KnowledgeQueryApi__synthesize
+    operation: NopKmsSearchApi__synthesize
     status: implemented
     params:
       q: JSON-CODE
@@ -210,7 +210,7 @@ cases:
 
   # ---- evaluate: metrics registry + nested case projection ----
   - name: evaluate.success
-    operation: KnowledgeQueryApi__evaluate
+    operation: NopKmsSearchApi__evaluate
     status: implemented
     params:
       cases:
@@ -230,7 +230,7 @@ cases:
 
   # ---- deepsearch: flat-request validation through the canonical operation ----
   - name: deepsearch.invalid-request
-    operation: KnowledgeQueryApi__deepsearch
+    operation: NopKmsSearchApi__deepsearch
     status: implemented
     params: {}
     selection: 'answer,evidence,deepsearch'
@@ -241,7 +241,7 @@ cases:
 
   # ---- reindex: the /r branch refuses mutation (admin route owns it) ----
   - name: reindex.not-supported-over-rpc
-    operation: KnowledgeQueryApi__reindex
+    operation: NopKmsSearchApi__reindex
     status: implemented
     params: {}
     selection: 'status'
@@ -252,7 +252,7 @@ cases:
 
   # ---- compileStatus: fingerprint verdict with nested inputs ----
   - name: compileStatus.success
-    operation: KnowledgeQueryApi__compileStatus
+    operation: NopKmsSearchApi__compileStatus
     status: implemented
     params: {}
     selection: 'library,buildId,fingerprint,verdict,inputs{stored,current},drift'
@@ -266,7 +266,7 @@ cases:
 
   # ---- claims / lineage / events / cost / route: delivered library-scoped operations ----
   - name: claims.empty-corpus
-    operation: KnowledgeQueryApi__claims
+    operation: NopKmsSearchApi__claims
     status: implemented
     params: {}
     selection: 'library,claims,total'
@@ -276,7 +276,7 @@ cases:
     expectKeys: [library, claims, total]
 
   - name: lineage.missing-claim
-    operation: KnowledgeQueryApi__lineage
+    operation: NopKmsSearchApi__lineage
     status: implemented
     params:
       claimKey: no-such-claim
@@ -287,7 +287,7 @@ cases:
     expectKeys: [library, chains, missing, stale]
 
   - name: events.empty-ledger
-    operation: KnowledgeQueryApi__events
+    operation: NopKmsSearchApi__events
     status: implemented
     params: {}
     selection: 'library,records,total'
@@ -297,7 +297,7 @@ cases:
     expectKeys: [library, records, total]
 
   - name: cost.empty-ledger
-    operation: KnowledgeQueryApi__cost
+    operation: NopKmsSearchApi__cost
     status: implemented
     params: {}
     selection: 'library,records,total'
@@ -307,7 +307,7 @@ cases:
     expectKeys: [library, records, total]
 
   - name: route.deterministic
-    operation: KnowledgeQueryApi__route
+    operation: NopKmsSearchApi__route
     status: implemented
     params:
       q: JSON-CODE
@@ -319,7 +319,7 @@ cases:
 
   # ---- wiki: delivered read-only operations ----
   - name: wikiPages.success
-    operation: KnowledgeWikiApi__pages
+    operation: NopKmsWikiApi__pages
     status: implemented
     params: {}
     selection: 'library,pages,total'
@@ -329,7 +329,7 @@ cases:
     expectKeys: [library, pages, total]
 
   - name: wikiPage.not-found
-    operation: KnowledgeWikiApi__page
+    operation: NopKmsWikiApi__page
     status: implemented
     params:
       key: nope
@@ -339,7 +339,7 @@ cases:
     expectKeys: [status, code, msg, errors]
 
   - name: wikiStatus.success
-    operation: KnowledgeWikiApi__wikiStatus
+    operation: NopKmsWikiApi__wikiStatus
     status: implemented
     params: {}
     selection: 'library,pageCount,trustDistribution,compileKey,sourceKernel,targets,indexedChunks'
@@ -355,7 +355,7 @@ cases:
   # not-found case. An external KQS_CONFORMANCE_BASE with a seeded store must satisfy
   # the same cases (empty lists stay valid answers there too).
   - name: traceability.requirement-not-found
-    operation: KnowledgeQueryApi__traceability
+    operation: NopKmsSearchApi__traceability
     status: implemented
     method: GET
     params:
@@ -366,7 +366,7 @@ cases:
     expectKeys: [status, code, msg]
 
   - name: traceabilityGaps.empty-store-honest-envelope
-    operation: KnowledgeQueryApi__traceabilityGaps
+    operation: NopKmsSearchApi__traceabilityGaps
     status: implemented
     method: GET
     params: {}
@@ -383,7 +383,7 @@ cases:
         keys: []
 
   - name: symbolTrace.empty-store-honest-envelope
-    operation: KnowledgeQueryApi__symbolTrace
+    operation: NopKmsSearchApi__symbolTrace
     status: implemented
     method: GET
     params:
@@ -866,7 +866,7 @@ cases:
 
   # ---- machine token: a NopKmsApiToken bearer reaches /r/ with its owner's scopes ----
   - name: machineToken.search
-    operation: KnowledgeQueryApi__search
+    operation: NopKmsSearchApi__search
     status: implemented
     auth: none
     headers:

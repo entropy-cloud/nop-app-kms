@@ -1,0 +1,1944 @@
+{
+  "capturedFrom": "pre-rename canonical surface (KnowledgeQueryApi__*/KnowledgeWikiApi__*)",
+  "password": "parity-pass-1",
+  "cases": [
+    {
+      "name": "KnowledgeQueryApi__libraries",
+      "request": {
+        "method": "GET",
+        "path": "/r/KnowledgeQueryApi__libraries",
+        "body": null
+      },
+      "httpStatus": 200,
+      "body": {
+        "status": 0,
+        "data": {
+          "default": "default",
+          "libraries": [
+            {
+              "id": "default",
+              "name": "Default",
+              "description": "Built-in single library (frozen default index contract)",
+              "profile": "default",
+              "access": {
+                "default": "allow"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "KnowledgeQueryApi__route",
+      "request": {
+        "method": "POST",
+        "path": "/r/KnowledgeQueryApi__route",
+        "body": {
+          "q": "JSON-CODE register"
+        }
+      },
+      "httpStatus": 200,
+      "body": {
+        "status": 0,
+        "data": {
+          "library": null,
+          "scope": "out-of-scope",
+          "reason": "no-library-tokens-matched",
+          "method": "fallback",
+          "indexCallsSaved": 1
+        }
+      }
+    },
+    {
+      "name": "KnowledgeQueryApi__search",
+      "request": {
+        "method": "POST",
+        "path": "/r/KnowledgeQueryApi__search",
+        "body": {
+          "q": "JSON-CODE",
+          "limit": 5
+        }
+      },
+      "httpStatus": 200,
+      "body": {
+        "status": 0,
+        "data": {
+          "results": [
+            {
+              "doc": "org-b/fee-doc",
+              "class": null,
+              "chapter_file": "001-fee.md",
+              "kind": "text",
+              "title": "JSON-CODE",
+              "pages": [
+                47,
+                47
+              ],
+              "breadcrumb": [
+                "JSON-CODE"
+              ],
+              "score": 0.6,
+              "summary_snippet": "JSON-CODE definition",
+              "text_snippet": "JSON-CODE is a special register. 01 JSON-CODE PICTURE S9(9) USAGE BINARY VALUE 0.",
+              "source": {
+                "doc": "org-b/fee-doc",
+                "chapter_file": "001-fee.md",
+                "pages": [
+                  47,
+                  47
+                ],
+                "text_hash": "0129be44188e5482"
+              },
+              "library": "default",
+              "chapterFile": "001-fee.md",
+              "pageNumbers": [
+                47
+              ],
+              "textSnippet": "JSON-CODE is a special register. 01 JSON-CODE PICTURE S9(9) USAGE BINARY VALUE 0.",
+              "summarySnippet": "JSON-CODE definition",
+              "text": "JSON-CODE is a special register.\n\n<a id=\"pdf-page-47\"></a>\n\n01 JSON-CODE PICTURE S9(9) USAGE BINARY VALUE 0.\n",
+              "chapterText": "JSON-CODE is a special register.\n\n<a id=\"pdf-page-47\"></a>\n\n01 JSON-CODE PICTURE S9(9) USAGE BINARY VALUE 0.\n",
+              "summary": "JSON-CODE definition",
+              "keywords": [
+                "json",
+                "register"
+              ],
+              "aiStatus": null,
+              "truncated": false,
+              "neighbors": [],
+              "images": [],
+              "graph": null,
+              "evidence": null,
+              "debug": null
+            }
+          ],
+          "total": 1,
+          "returned": 1,
+          "degraded": {
+            "text": false,
+            "vector": true
+          },
+          "rerankMode": "composite",
+          "guidance": null,
+          "understanding": null,
+          "bilingual": null,
+          "conceptMap": null,
+          "deep": null
+        }
+      }
+    },
+    {
+      "name": "KnowledgeQueryApi__readChapter",
+      "request": {
+        "method": "POST",
+        "path": "/r/KnowledgeQueryApi__readChapter",
+        "body": {
+          "doc": "org-b/fee-doc",
+          "chapter": "001-fee"
+        }
+      },
+      "httpStatus": 400,
+      "body": {
+        "status": -1,
+        "code": "nop.err.kq.search.invalid-parameter",
+        "msg": "doc and file are required"
+      }
+    },
+    {
+      "name": "KnowledgeQueryApi__stats",
+      "request": {
+        "method": "GET",
+        "path": "/r/KnowledgeQueryApi__stats",
+        "body": null
+      },
+      "httpStatus": 200,
+      "body": {
+        "status": 0,
+        "data": {
+          "chunks": 1,
+          "docs": 1,
+          "health": {
+            "ok": true
+          }
+        }
+      }
+    },
+    {
+      "name": "KnowledgeQueryApi__compileStatus",
+      "request": {
+        "method": "GET",
+        "path": "/r/KnowledgeQueryApi__compileStatus",
+        "body": null
+      },
+      "httpStatus": 200,
+      "body": {
+        "status": 0,
+        "data": {
+          "library": "default",
+          "fingerprint": "ad39af488bb44a6263a92570fc7cc9710b984c13ee06cfb907388cd86ae8ec34",
+          "verdict": "unchanged",
+          "inputs": {
+            "stored": {
+              "sourceHash": "cabe14076c22be5b8260970884f4b2817417b67c9647e7df46d2c074bd9b3192",
+              "pipelineVersion": "analyzed-pipeline-v1",
+              "splitConfigHash": "030540ed137e8dd4bd25272c2d7334e66b3ea7884e59978290eb24d8abdbc99f",
+              "promptHashes": "",
+              "configSubsetHash": "6a844690971676363fc56276c199e77ef68cc03fce79e4152b34248f93260738"
+            },
+            "current": {
+              "sourceHash": "cabe14076c22be5b8260970884f4b2817417b67c9647e7df46d2c074bd9b3192",
+              "pipelineVersion": "analyzed-pipeline-v1",
+              "splitConfigHash": "030540ed137e8dd4bd25272c2d7334e66b3ea7884e59978290eb24d8abdbc99f",
+              "promptHashes": "",
+              "configSubsetHash": "6a844690971676363fc56276c199e77ef68cc03fce79e4152b34248f93260738"
+            }
+          },
+          "drift": []
+        }
+      }
+    },
+    {
+      "name": "KnowledgeQueryApi__claims",
+      "request": {
+        "method": "GET",
+        "path": "/r/KnowledgeQueryApi__claims",
+        "body": null
+      },
+      "httpStatus": 200,
+      "body": {
+        "status": 0,
+        "data": {
+          "library": "default",
+          "claims": [],
+          "total": 0
+        }
+      }
+    },
+    {
+      "name": "KnowledgeQueryApi__lineage",
+      "request": {
+        "method": "POST",
+        "path": "/r/KnowledgeQueryApi__lineage",
+        "body": {
+          "claimKey": "missing-claim"
+        }
+      },
+      "httpStatus": 200,
+      "body": {
+        "status": 0,
+        "data": {
+          "library": "default",
+          "chains": [],
+          "missing": [
+            {
+              "claimKey": "missing-claim",
+              "uri": "",
+              "reason": "claim-not-found"
+            }
+          ],
+          "stale": []
+        }
+      }
+    },
+    {
+      "name": "KnowledgeQueryApi__events",
+      "request": {
+        "method": "GET",
+        "path": "/r/KnowledgeQueryApi__events",
+        "body": null
+      },
+      "httpStatus": 200,
+      "body": {
+        "status": 0,
+        "data": {
+          "library": "default",
+          "records": [
+            {
+              "id": "123547530877fa1ac17af841222b71e95db259bdfa81c73535b3f3874072739d",
+              "ts": "2026-12-26T14:44:02.350Z",
+              "operation": "LoginApi__login",
+              "library": "default",
+              "stage": "dispatch",
+              "event": "completion",
+              "outcome": "ok",
+              "detail": {}
+            },
+            {
+              "id": "60acbcdb98302332e453ac41a0b2bd42a0a11dab692ea2c96dd4650cd53f09a0",
+              "ts": "2026-12-26T14:44:02.355Z",
+              "operation": "NopAuthUser__findPage",
+              "library": "default",
+              "stage": "auth",
+              "event": "completion",
+              "outcome": "error",
+              "detail": {
+                "code": "nop.err.auth.session-expired"
+              }
+            },
+            {
+              "id": "98616fa18d3e85905f48ed969fe2b597380ac79382865f6fa12d6bc0e27bb6cb",
+              "ts": "2026-12-26T14:44:02.356Z",
+              "operation": "NopAuthUser__findPage",
+              "library": "default",
+              "stage": "auth",
+              "event": "completion",
+              "outcome": "error",
+              "detail": {
+                "code": "nop.err.auth.session-expired"
+              }
+            },
+            {
+              "id": "797d5fa577522775bc28f6e39d4546295c46639dba010a2ac46e30bd53fc345d",
+              "ts": "2026-12-26T14:44:02.557Z",
+              "operation": "LoginApi__login",
+              "library": "default",
+              "stage": "dispatch",
+              "event": "completion",
+              "outcome": "ok",
+              "detail": {}
+            },
+            {
+              "id": "5176ab42d62fada738dce531c9a2f6f598e690334d36381596106a9095abcbe7",
+              "ts": "2026-12-26T14:44:02.844Z",
+              "operation": "LoginApi__login",
+              "library": "default",
+              "stage": "dispatch",
+              "event": "completion",
+              "outcome": "ok",
+              "detail": {}
+            },
+            {
+              "id": "48997aefade63c1fe658a14d0a8cbc29ece84c2b2447bb7933d4ab320ee85df8",
+              "ts": "2026-12-26T14:44:02.853Z",
+              "operation": "LoginApi__login",
+              "library": "default",
+              "stage": "dispatch",
+              "event": "completion",
+              "outcome": "ok",
+              "detail": {}
+            },
+            {
+              "id": "09c52e7abe688b7ff03da47263054df8c2af2b6af32df09c8ee1b7154393f60c",
+              "ts": "2026-12-26T14:44:03.000Z",
+              "operation": "LoginApi__login",
+              "library": "default",
+              "stage": "dispatch",
+              "event": "completion",
+              "outcome": "ok",
+              "detail": {}
+            },
+            {
+              "id": "5e2e080d7f8e45f2123a1b2b4d6d106630b622044336982db8878550a13c4beb",
+              "ts": "2026-12-26T14:44:03.002Z",
+              "operation": "LoginApi__getLoginUserInfo",
+              "library": "default",
+              "stage": "dispatch",
+              "event": "completion",
+              "outcome": "ok",
+              "detail": {}
+            },
+            {
+              "id": "2a04632b18fe0d982bdd511316e521b123bd52161dd663498d92fe59b2c52020",
+              "ts": "2026-12-26T14:44:03.005Z",
+              "operation": "NopAuthUser__findPage",
+              "library": "default",
+              "stage": "dispatch",
+              "event": "completion",
+              "outcome": "ok",
+              "detail": {}
+            },
+            {
+              "id": "6f07bb834c559ae45f97b9d705c1f94fb1927ff2499d9ee2da3349a9f810674a",
+              "ts": "2026-12-26T14:44:03.010Z",
+              "operation": "KnowledgeQueryApi__search",
+              "library": "default",
+              "stage": "dispatch",
+              "event": "completion",
+              "outcome": "ok",
+              "detail": {}
+            },
+            {
+              "id": "7a70228c7ae0212d15ce9efa91b8bda4d2209b816c09c8dd7547f6e4b52e4254",
+              "ts": "2026-12-26T14:44:03.012Z",
+              "operation": "NopAuthUser__findPage",
+              "library": "default",
+              "stage": "auth",
+              "event": "completion",
+              "outcome": "error",
+              "detail": {
+                "code": "nop.err.auth.no-permission"
+              }
+            },
+            {
+              "id": "55b60dce2381c80b04529f858c6653ff3bc4622c4f4d30a8522714fa172cdbc5",
+              "ts": "2026-12-26T14:44:03.013Z",
+              "operation": "NopAuthUserRole__save",
+              "library": "default",
+              "stage": "auth",
+              "event": "completion",
+              "outcome": "error",
+              "detail": {
+                "code": "nop.err.auth.no-permission"
+              }
+            },
+            {
+              "id": "b6f9fc14a3181cd1d34479b11a2b712a504a25c9282b202ee40e74437eb3b56a",
+              "ts": "2026-12-26T14:44:03.041Z",
+              "operation": "LoginApi__login",
+              "library": "default",
+              "stage": "dispatch",
+              "event": "completion",
+              "outcome": "ok",
+              "detail": {}
+            },
+            {
+              "id": "50f52d107fa743ae2fab24cf514d0bdc9af95a6c1e88b9ed5fa394303b26f60a",
+              "ts": "2026-12-26T14:44:03.174Z",
+              "operation": "LoginApi__login",
+              "library": "default",
+              "stage": "dispatch",
+              "event": "completion",
+              "outcome": "ok",
+              "detail": {}
+            },
+            {
+              "id": "a96e9977ee0123f9dab08c5db6d3953dcaa0ca274293cbff38d9da586fe6968b",
+              "ts": "2026-12-26T14:44:03.319Z",
+              "operation": "LoginApi__login",
+              "library": "default",
+              "stage": "dispatch",
+              "event": "completion",
+              "outcome": "ok",
+              "detail": {}
+            },
+            {
+              "id": "24727f547a89063883c4e5bec5fd9dbba18b782d03e349acccb5823d4c8fba6a",
+              "ts": "2026-12-26T14:44:03.321Z",
+              "operation": "LoginApi__getLoginUserInfo",
+              "library": "default",
+              "stage": "dispatch",
+              "event": "completion",
+              "outcome": "ok",
+              "detail": {}
+            },
+            {
+              "id": "e8b795b8f796b6f666c17bc002f5220c3549328fabb1d4a47b29200c60c69c67",
+              "ts": "2026-12-26T14:44:03.323Z",
+              "operation": "LoginApi__getLoginUserInfo",
+              "library": "default",
+              "stage": "dispatch",
+              "event": "completion",
+              "outcome": "error",
+              "detail": {
+                "code": "nop.err.auth.session-expired"
+              }
+            },
+            {
+              "id": "285b96d4d8e31915347631510ec8a70b11f53aa9bebd2cb9338fc9c5dc92e8b7",
+              "ts": "2026-12-26T14:44:03.383Z",
+              "operation": "LoginApi__login",
+              "library": "default",
+              "stage": "dispatch",
+              "event": "completion",
+              "outcome": "ok",
+              "detail": {}
+            },
+            {
+              "id": "daba093e4a413eb8b60bb3759972613369f48d8a9ec1dd0ea2c78e9ff38064cb",
+              "ts": "2026-12-26T14:44:03.388Z",
+              "operation": "KnowledgeQueryApi__search",
+              "library": "default",
+              "stage": "dispatch",
+              "event": "completion",
+              "outcome": "ok",
+              "detail": {}
+            },
+            {
+              "id": "e07fe3fd742c8733fd47a700549c5dedd2be05134dc7152cc767703ab19711cd",
+              "ts": "2026-12-26T14:44:03.391Z",
+              "operation": "KnowledgeQueryApi__search",
+              "library": "default",
+              "stage": "dispatch",
+              "event": "completion",
+              "outcome": "error",
+              "detail": {
+                "code": "nop.err.kq.search.invalid-selection"
+              }
+            },
+            {
+              "id": "8fce6385d8f53b517a5c8ccbc8135effaf5a5bc10094e394ad286b5e2288e35e",
+              "ts": "2026-12-26T14:44:03.393Z",
+              "operation": "KnowledgeQueryApi__search",
+              "library": "default",
+              "stage": "dispatch",
+              "event": "completion",
+              "outcome": "ok",
+              "detail": {}
+            },
+            {
+              "id": "b8afa3b76f1c81489edbeed126bedafd7fe6c808515a442f7f9fb90df1519f0f",
+              "ts": "2026-12-26T14:44:03.396Z",
+              "operation": "KnowledgeQueryApi__readChapter",
+              "library": "default",
+              "stage": "dispatch",
+              "event": "completion",
+              "outcome": "ok",
+              "detail": {}
+            },
+            {
+              "id": "909475a32b0e83ef13edca09dfcb590cad2b7ecf4a21e706b94ea63fe8a3f6ae",
+              "ts": "2026-12-26T14:44:03.431Z",
+              "operation": "KnowledgeQueryApi__readChapter",
+              "library": "default",
+              "stage": "dispatch",
+              "event": "completion",
+              "outcome": "error",
+              "detail": {
+                "code": "nop.err.kq.doc.not-found"
+              }
+            },
+            {
+              "id": "371347bf0f15ce2d421450eeaed6ffa76d1f346da58f08394209f9c24d3abb19",
+              "ts": "2026-12-26T14:44:03.433Z",
+              "operation": "KnowledgeQueryApi__stats",
+              "library": "default",
+              "stage": "dispatch",
+              "event": "completion",
+              "outcome": "ok",
+              "detail": {}
+            },
+            {
+              "id": "56403ae2b2764aa865797ee6691aa5625e96c7a570b4d759525f44b2d80c9072",
+              "ts": "2026-12-26T14:44:03.435Z",
+              "operation": "KnowledgeQueryApi__libraries",
+              "library": "default",
+              "stage": "dispatch",
+              "event": "completion",
+              "outcome": "ok",
+              "detail": {}
+            },
+            {
+              "id": "3883c5192b577bdd94552c56539e16db12aae2c6af6edda22865612b6be28aa8",
+              "ts": "2026-12-26T14:44:03.437Z",
+              "operation": "KnowledgeQueryApi__graphNeighbors",
+              "library": "default",
+              "stage": "dispatch",
+              "event": "completion",
+              "outcome": "ok",
+              "detail": {}
+            },
+            {
+              "id": "71d96e634aa93e2a70eb45ea11fd1ab79e2d497d842817b1cbd2f72bf6e30dad",
+              "ts": "2026-12-26T14:44:03.439Z",
+              "operation": "KnowledgeQueryApi__graphPath",
+              "library": "default",
+              "stage": "dispatch",
+              "event": "completion",
+              "outcome": "ok",
+              "detail": {}
+            },
+            {
+              "id": "ce87056e608034467fbc93c016b7aef516f2cedacee5c6200dd860580cb1b90e",
+              "ts": "2026-12-26T14:44:03.440Z",
+              "operation": "KnowledgeQueryApi__domain",
+              "library": "default",
+              "stage": "dispatch",
+              "event": "completion",
+              "outcome": "ok",
+              "detail": {}
+            },
+            {
+              "id": "ed2743bcb53eec06f2c0e42e3030e5d2cf978aa0f8874cfa10ed36d969e89552",
+              "ts": "2026-12-26T14:44:03.442Z",
+              "operation": "KnowledgeQueryApi__synthesize",
+              "library": "default",
+              "stage": "dispatch",
+              "event": "completion",
+              "outcome": "error",
+              "detail": {
+                "code": "nop.err.kq.search.invalid-parameter"
+              }
+            },
+            {
+              "id": "de96414f032e6869f8703529c82689fe2aba0ea31a1fece1fd0fad43ffa2a816",
+              "ts": "2026-12-26T14:44:03.444Z",
+              "operation": "KnowledgeQueryApi__synthesize",
+              "library": "default",
+              "stage": "dispatch",
+              "event": "completion",
+              "outcome": "error",
+              "detail": {
+                "code": "nop.err.kq.analysis.llm-unavailable"
+              }
+            },
+            {
+              "id": "db1ae287f8909dc8366c856678990a9746d3f269b7bb066fafde669a42534aa7",
+              "ts": "2026-12-26T14:44:03.447Z",
+              "operation": "KnowledgeQueryApi__evaluate",
+              "library": "default",
+              "stage": "dispatch",
+              "event": "completion",
+              "outcome": "ok",
+              "detail": {}
+            },
+            {
+              "id": "60cb175a24bcb9b6632188bbe1699ea4d89da06677484631499715f764072ddf",
+              "ts": "2026-12-26T14:44:03.450Z",
+              "operation": "KnowledgeQueryApi__deepsearch",
+              "library": "default",
+              "stage": "dispatch",
+              "event": "completion",
+              "outcome": "error",
+              "detail": {
+                "code": "nop.err.kq.search.invalid-parameter"
+              }
+            },
+            {
+              "id": "833161c7a180ea15f87330ede4c470e2244fecaef82cdaae54ce7b05463d1d70",
+              "ts": "2026-12-26T14:44:03.452Z",
+              "operation": "KnowledgeQueryApi__reindex",
+              "library": "default",
+              "stage": "dispatch",
+              "event": "completion",
+              "outcome": "error",
+              "detail": {
+                "code": "nop.err.kq.doc.not-found"
+              }
+            },
+            {
+              "id": "9481aa52d166d48e82fec149eb7b12d22ff09d29cb4e42c71e6655d3426c18bc",
+              "ts": "2026-12-26T14:44:03.457Z",
+              "operation": "KnowledgeQueryApi__compileStatus",
+              "library": "default",
+              "stage": "dispatch",
+              "event": "completion",
+              "outcome": "ok",
+              "detail": {}
+            },
+            {
+              "id": "9468dc1ad228e04e6464c9a835cf9630c967d6244e5424701c53d8ef1d064d47",
+              "ts": "2026-12-26T14:44:03.459Z",
+              "operation": "KnowledgeQueryApi__claims",
+              "library": "default",
+              "stage": "dispatch",
+              "event": "completion",
+              "outcome": "ok",
+              "detail": {}
+            },
+            {
+              "id": "1be79446db4041dec807a67112201a195c864e7af9a4f78795a772d05746881c",
+              "ts": "2026-12-26T14:44:03.461Z",
+              "operation": "KnowledgeQueryApi__lineage",
+              "library": "default",
+              "stage": "dispatch",
+              "event": "completion",
+              "outcome": "ok",
+              "detail": {}
+            },
+            {
+              "id": "328662ed016646b2f124e32f3c09031a30b279414c2c47b5efe2272702dc56b2",
+              "ts": "2026-12-26T14:44:03.464Z",
+              "operation": "KnowledgeQueryApi__events",
+              "library": "default",
+              "stage": "dispatch",
+              "event": "completion",
+              "outcome": "ok",
+              "detail": {}
+            },
+            {
+              "id": "c9c086e5b9ad27ee87d65087482fa7e1c73e2398a310c50bef3f6be7ed3c3795",
+              "ts": "2026-12-26T14:44:03.466Z",
+              "operation": "KnowledgeQueryApi__cost",
+              "library": "default",
+              "stage": "dispatch",
+              "event": "completion",
+              "outcome": "ok",
+              "detail": {}
+            },
+            {
+              "id": "9b90e96cde96d5068e49d77a1d5b13f87480f8c23254b6405475fbd288539d47",
+              "ts": "2026-12-26T14:44:03.467Z",
+              "operation": "KnowledgeQueryApi__route",
+              "library": "default",
+              "stage": "route",
+              "event": "decision",
+              "outcome": "ok",
+              "detail": {
+                "scope": "out-of-scope",
+                "indexCallsSaved": 1
+              }
+            },
+            {
+              "id": "1cf579366dd0662a725ecaa8d6c28cf8e6137673e01bd91180b2078ddf56d735",
+              "ts": "2026-12-26T14:44:03.469Z",
+              "operation": "KnowledgeWikiApi__pages",
+              "library": "default",
+              "stage": "dispatch",
+              "event": "completion",
+              "outcome": "ok",
+              "detail": {}
+            },
+            {
+              "id": "c2a6bddf8d873735c21caa8cf5f7d14f5c9cd36bab1a897f1378e918a8e03ada",
+              "ts": "2026-12-26T14:44:03.470Z",
+              "operation": "KnowledgeWikiApi__page",
+              "library": "default",
+              "stage": "dispatch",
+              "event": "completion",
+              "outcome": "error",
+              "detail": {
+                "code": "nop.err.kq.doc.not-found"
+              }
+            },
+            {
+              "id": "cc564f465be3bcfe7b1c7d518ce244537038131602083a914ef2e37b477fb2ac",
+              "ts": "2026-12-26T14:44:03.472Z",
+              "operation": "KnowledgeWikiApi__wikiStatus",
+              "library": "default",
+              "stage": "dispatch",
+              "event": "completion",
+              "outcome": "ok",
+              "detail": {}
+            },
+            {
+              "id": "6bd127f9ac4b53a555bf1fc10aa6f4cab1173cc104d6c078b25e6d9307769f33",
+              "ts": "2026-12-26T14:44:03.473Z",
+              "operation": "KnowledgeQueryApi__traceability",
+              "library": "default",
+              "stage": "dispatch",
+              "event": "completion",
+              "outcome": "error",
+              "detail": {
+                "code": "nop.err.kq.doc.not-found"
+              }
+            },
+            {
+              "id": "b22b6e617bcfb4bd0561c4a632bb23d07994ffd0d245955c0441cbb830841f8b",
+              "ts": "2026-12-26T14:44:03.475Z",
+              "operation": "KnowledgeQueryApi__traceabilityGaps",
+              "library": "default",
+              "stage": "dispatch",
+              "event": "completion",
+              "outcome": "ok",
+              "detail": {}
+            },
+            {
+              "id": "a82c40fec07d210c64f014ea70348c5d85b91819e0cbb72dba36ecc0a4940f29",
+              "ts": "2026-12-26T14:44:03.476Z",
+              "operation": "KnowledgeQueryApi__symbolTrace",
+              "library": "default",
+              "stage": "dispatch",
+              "event": "completion",
+              "outcome": "ok",
+              "detail": {}
+            },
+            {
+              "id": "302617f50eaa26cfa144595b0d6082aa4a851fcc8c13c589f4bf003ecdfa858a",
+              "ts": "2026-12-26T14:44:03.629Z",
+              "operation": "LoginApi__login",
+              "library": "default",
+              "stage": "dispatch",
+              "event": "completion",
+              "outcome": "ok",
+              "detail": {}
+            },
+            {
+              "id": "ac6aa6bfe4fbfd1e150a59caa8cabef82de24fb7fb28f5687d830e27c9191fbb",
+              "ts": "2026-12-26T14:44:03.761Z",
+              "operation": "LoginApi__login",
+              "library": "default",
+              "stage": "dispatch",
+              "event": "completion",
+              "outcome": "ok",
+              "detail": {}
+            },
+            {
+              "id": "2b1bba144f5bebfc93034ca800d1e9834dcadd39624b5a09ac443300a5a0cdb5",
+              "ts": "2026-12-26T14:44:03.765Z",
+              "operation": "LoginApi__refreshToken",
+              "library": "default",
+              "stage": "dispatch",
+              "event": "completion",
+              "outcome": "ok",
+              "detail": {}
+            },
+            {
+              "id": "dee07fb7745cc021a33d9e4df04f59ad7430779621c000b6dea329ae3864a775",
+              "ts": "2026-12-26T14:44:03.766Z",
+              "operation": "LoginApi__refreshToken",
+              "library": "default",
+              "stage": "dispatch",
+              "event": "completion",
+              "outcome": "error",
+              "detail": {
+                "code": "nop.err.auth.session-expired"
+              }
+            },
+            {
+              "id": "17ee5ae69b2127db86e4d8a7b8830b5514c411489239e68980d51ff963f43b4e",
+              "ts": "2026-12-26T14:44:03.767Z",
+              "operation": "LoginApi__logout",
+              "library": "default",
+              "stage": "dispatch",
+              "event": "completion",
+              "outcome": "ok",
+              "detail": {}
+            },
+            {
+              "id": "84f6ee3e407f7b7b02177fa0372a911c216e16b0c2b07ec6463287a8e327edbf",
+              "ts": "2026-12-26T14:44:03.767Z",
+              "operation": "LoginApi__getLoginUserInfo",
+              "library": "default",
+              "stage": "dispatch",
+              "event": "completion",
+              "outcome": "error",
+              "detail": {
+                "code": "nop.err.auth.session-expired"
+              }
+            },
+            {
+              "id": "af0eb4495ed2a991f41372f625f7d3f2da1413d22a6a6b44869b347ad2272228",
+              "ts": "2026-12-26T14:44:03.768Z",
+              "operation": "LoginApi__getLoginUserInfo",
+              "library": "default",
+              "stage": "dispatch",
+              "event": "completion",
+              "outcome": "error",
+              "detail": {
+                "code": "nop.err.auth.session-expired"
+              }
+            },
+            {
+              "id": "6a0b598bbdb0927232fd3b63b61991dd55327a62ccbc870c11cd82fd11581dac",
+              "ts": "2026-12-26T14:44:03.769Z",
+              "operation": "LoginApi__logout",
+              "library": "default",
+              "stage": "dispatch",
+              "event": "completion",
+              "outcome": "error",
+              "detail": {
+                "code": "nop.err.auth.session-expired"
+              }
+            },
+            {
+              "id": "f1c1de82d6e6f64229dbc287a2669f1741b4aaa4fb8e473f1202cc08e3722076",
+              "ts": "2026-12-26T14:44:03.825Z",
+              "operation": "LoginApi__refreshToken",
+              "library": "default",
+              "stage": "dispatch",
+              "event": "completion",
+              "outcome": "error",
+              "detail": {
+                "code": "nop.err.auth.session-expired"
+              }
+            },
+            {
+              "id": "d25a9bf1cde102de80cfdfd2c05f5242d53ad01e7e2a06d773bb482371600332",
+              "ts": "2026-12-26T14:44:03.862Z",
+              "operation": "LoginApi__login",
+              "library": "default",
+              "stage": "dispatch",
+              "event": "completion",
+              "outcome": "error",
+              "detail": {
+                "code": "nop.err.auth.login-check-fail"
+              }
+            },
+            {
+              "id": "8b839912927f35959ec7d34ea45455adc8163ce8cd6dd114b0a19b319a432bc5",
+              "ts": "2026-12-26T14:44:03.956Z",
+              "operation": "LoginApi__login",
+              "library": "default",
+              "stage": "dispatch",
+              "event": "completion",
+              "outcome": "error",
+              "detail": {
+                "code": "nop.err.auth.login-with-unknown-user"
+              }
+            },
+            {
+              "id": "55bd53079163a88524a33b17196baa33dbcbc486d76538d0c28cb34895c7cd21",
+              "ts": "2026-12-26T14:44:03.958Z",
+              "operation": "LoginApi__login",
+              "library": "default",
+              "stage": "dispatch",
+              "event": "completion",
+              "outcome": "error",
+              "detail": {
+                "code": "nop.err.auth.invalid-login-request"
+              }
+            },
+            {
+              "id": "b152b9309cf320a7fc4bd012e1eaae932a47fa840975afb4037d9c01560caa3a",
+              "ts": "2026-12-26T14:44:03.959Z",
+              "operation": "LoginApi__getLoginUserInfo",
+              "library": "default",
+              "stage": "dispatch",
+              "event": "completion",
+              "outcome": "ok",
+              "detail": {}
+            },
+            {
+              "id": "537e02a081ae1c43796aeef68b82efbc7d7439917af7d95b1a9c78a78c7ef956",
+              "ts": "2026-12-26T14:44:03.960Z",
+              "operation": "LoginApi__getLoginUserInfo",
+              "library": "default",
+              "stage": "dispatch",
+              "event": "completion",
+              "outcome": "error",
+              "detail": {
+                "code": "nop.err.auth.session-expired"
+              }
+            },
+            {
+              "id": "53fb84238bd32c7332efa96cbe596a258727e35dfd12e90c329645a0b9ca6ccf",
+              "ts": "2026-12-26T14:44:03.962Z",
+              "operation": "LoginApi__refreshToken",
+              "library": "default",
+              "stage": "dispatch",
+              "event": "completion",
+              "outcome": "ok",
+              "detail": {}
+            },
+            {
+              "id": "9d05f09d4c04ec7f352eadf1e6cda8297ff6ec8127a9543c548220fd16f58b82",
+              "ts": "2026-12-26T14:44:03.963Z",
+              "operation": "LoginApi__logout",
+              "library": "default",
+              "stage": "dispatch",
+              "event": "completion",
+              "outcome": "ok",
+              "detail": {}
+            },
+            {
+              "id": "b08b04e2dfb7859c63d6007a41e8ea94d64ba352539373d567080cff6159d6a1",
+              "ts": "2026-12-26T14:44:03.965Z",
+              "operation": "NopAuthUser__findPage",
+              "library": "default",
+              "stage": "dispatch",
+              "event": "completion",
+              "outcome": "ok",
+              "detail": {}
+            },
+            {
+              "id": "e30f15e1096883ec1e810f6683d52bafd6034cfd663b71887868ee659bff3ac0",
+              "ts": "2026-12-26T14:44:03.966Z",
+              "operation": "NopAuthUser__findPage",
+              "library": "default",
+              "stage": "auth",
+              "event": "completion",
+              "outcome": "error",
+              "detail": {
+                "code": "nop.err.auth.session-expired"
+              }
+            },
+            {
+              "id": "f559ebb772e6e52117d4dd2d2c35773c83a4bc5ee6a6f7e1a9e14ca93edde322",
+              "ts": "2026-12-26T14:44:03.968Z",
+              "operation": "NopAuthUser__get",
+              "library": "default",
+              "stage": "dispatch",
+              "event": "completion",
+              "outcome": "ok",
+              "detail": {}
+            },
+            {
+              "id": "f5133d9ed0744f946f22707369b724a11abff2cbd239950e9347bdaa70d5ae8f",
+              "ts": "2026-12-26T14:44:03.969Z",
+              "operation": "NopAuthUser__get",
+              "library": "default",
+              "stage": "dispatch",
+              "event": "completion",
+              "outcome": "ok",
+              "detail": {}
+            },
+            {
+              "id": "8fea941e714c4a35ae06ad4e476c34abcce516edef235140ff65ed5cf2120b3f",
+              "ts": "2026-12-26T14:44:03.973Z",
+              "operation": "NopAuthUser__get",
+              "library": "default",
+              "stage": "dispatch",
+              "event": "completion",
+              "outcome": "error",
+              "detail": {
+                "code": "nop.err.auth.no-permission"
+              }
+            },
+            {
+              "id": "db9633573e99ed834f4b916540c6390491402339528a37699ff8aca8dcf9c41c",
+              "ts": "2026-12-26T14:44:04.004Z",
+              "operation": "LoginApi__login",
+              "library": "default",
+              "stage": "dispatch",
+              "event": "completion",
+              "outcome": "error",
+              "detail": {
+                "code": "nop.err.kq.registry.not-configured"
+              }
+            },
+            {
+              "id": "8ecbf19e5aac3754b3f0871c0abaad3b2c5b7d40337b9f403084baa396fcc69f",
+              "ts": "2026-12-26T14:44:04.031Z",
+              "operation": "NopAuthUser__save",
+              "library": "default",
+              "stage": "dispatch",
+              "event": "completion",
+              "outcome": "ok",
+              "detail": {}
+            },
+            {
+              "id": "94553529614c9afb9786d253c42022dd4eaafdae9e1a65143f12c1b9f8fc1ff8",
+              "ts": "2026-12-26T14:44:04.033Z",
+              "operation": "NopAuthUser__update",
+              "library": "default",
+              "stage": "dispatch",
+              "event": "completion",
+              "outcome": "ok",
+              "detail": {}
+            },
+            {
+              "id": "34b06d92d98be216c16e2017055201184897808bb23debe5507fb1fb02529041",
+              "ts": "2026-12-26T14:44:04.035Z",
+              "operation": "NopAuthUser__update",
+              "library": "default",
+              "stage": "dispatch",
+              "event": "completion",
+              "outcome": "error",
+              "detail": {
+                "code": "nop.err.kq.search.invalid-parameter"
+              }
+            },
+            {
+              "id": "4d7303bd60d9d1a87a01cb7ada3fe13798a42ca069bd5b68c889590e678d6505",
+              "ts": "2026-12-26T14:44:04.036Z",
+              "operation": "NopAuthUser__delete",
+              "library": "default",
+              "stage": "dispatch",
+              "event": "completion",
+              "outcome": "ok",
+              "detail": {}
+            },
+            {
+              "id": "c082c5df0a2b6e114c8ed8cf3cbe27e9323bf6063fb56b18307a0569a43671a8",
+              "ts": "2026-12-26T14:44:04.107Z",
+              "operation": "KnowledgeQueryApi__derivedKnowledge",
+              "library": "default",
+              "stage": "auth",
+              "event": "completion",
+              "outcome": "error",
+              "detail": {
+                "code": "nop.err.auth.no-permission"
+              }
+            },
+            {
+              "id": "05711221da54363c78019341f513fc510bad4407bf2017f1c31c6f70bd4df027",
+              "ts": "2026-12-26T14:44:04.118Z",
+              "operation": "KnowledgeQueryApi__derivedKnowledge",
+              "library": "default",
+              "stage": "dispatch",
+              "event": "completion",
+              "outcome": "ok",
+              "detail": {}
+            },
+            {
+              "id": "6d5e96f06635ae70b04a9df825e538112f6bbea06c7c70debb52c8b8e7afd058",
+              "ts": "2026-12-26T14:44:04.410Z",
+              "operation": "NopAuthUser__resetUserPassword",
+              "library": "default",
+              "stage": "dispatch",
+              "event": "completion",
+              "outcome": "ok",
+              "detail": {}
+            },
+            {
+              "id": "54d5573a348865bf3c75c77456dcf26f349e36524e88008b6318b3abcaf81e84",
+              "ts": "2026-12-26T14:44:04.431Z",
+              "operation": "LoginApi__login",
+              "library": "default",
+              "stage": "dispatch",
+              "event": "completion",
+              "outcome": "ok",
+              "detail": {}
+            },
+            {
+              "id": "173c752b2626e3ffe7025124aba46c2bf16e275ad71872e2cd8814defcb68190",
+              "ts": "2026-12-26T14:44:04.597Z",
+              "operation": "KnowledgeQueryApi__search",
+              "library": "default",
+              "stage": "dispatch",
+              "event": "completion",
+              "outcome": "ok",
+              "detail": {}
+            },
+            {
+              "id": "79a908e2ffd81cc18049d8e239a219a22f0a1d8046a056b2b5f7cdd3cc9b716b",
+              "ts": "2026-12-26T14:44:04.599Z",
+              "operation": "KnowledgeQueryApi__search",
+              "library": "default",
+              "stage": "auth",
+              "event": "completion",
+              "outcome": "error",
+              "detail": {
+                "code": "nop.err.auth.session-expired"
+              }
+            },
+            {
+              "id": "190e41c93e8c3892b2f9bfd2536e996390243bbfdf233d98956c491ac6e67c0a",
+              "ts": "2026-12-26T14:44:04.601Z",
+              "operation": "KnowledgeQueryApi__search",
+              "library": "default",
+              "stage": "auth",
+              "event": "completion",
+              "outcome": "error",
+              "detail": {
+                "code": "nop.err.auth.session-expired"
+              }
+            },
+            {
+              "id": "9424d14747cf46a74dfea130c0ec815327c99fff0cfb341d0e94a43a16ea33f8",
+              "ts": "2026-12-26T14:44:04.603Z",
+              "operation": "KnowledgeQueryApi__search",
+              "library": "default",
+              "stage": "auth",
+              "event": "completion",
+              "outcome": "error",
+              "detail": {
+                "code": "nop.err.auth.session-expired"
+              }
+            },
+            {
+              "id": "3c4b1e425b5e45c24ae703b75b412947f8489a0662565a48497b6c12cad93f32",
+              "ts": "2026-12-26T14:44:04.695Z",
+              "operation": "NopAuthUser__changeSelfPassword",
+              "library": "default",
+              "stage": "dispatch",
+              "event": "completion",
+              "outcome": "ok",
+              "detail": {}
+            },
+            {
+              "id": "5be609cdbd45d0f1c974d3cc06cfa887547060084bc7ba3e8c6b5f821334c0a9",
+              "ts": "2026-12-26T14:44:04.697Z",
+              "operation": "NopAuthUserRole__save",
+              "library": "default",
+              "stage": "dispatch",
+              "event": "completion",
+              "outcome": "ok",
+              "detail": {}
+            },
+            {
+              "id": "bdc3c711662965ef8633aabade5aed4e91c1e557c865e7c04f64545da49b1c3f",
+              "ts": "2026-12-26T14:44:04.699Z",
+              "operation": "NopAuthUserRole__delete",
+              "library": "default",
+              "stage": "dispatch",
+              "event": "completion",
+              "outcome": "ok",
+              "detail": {}
+            },
+            {
+              "id": "52ca9dad4d81192a36cc35c335626480cee6b1bfa36ddec41522397c64e529c6",
+              "ts": "2026-12-26T14:44:04.700Z",
+              "operation": "NopAuthUserRole__save",
+              "library": "default",
+              "stage": "auth",
+              "event": "completion",
+              "outcome": "error",
+              "detail": {
+                "code": "nop.err.auth.no-permission"
+              }
+            },
+            {
+              "id": "0139a42e1f961c17b1acb4812be3c7a803d66eb7e4de7c94ca1923f15f2bec24",
+              "ts": "2026-12-26T14:44:04.702Z",
+              "operation": "NopKmsLibrary__findPage",
+              "library": "default",
+              "stage": "dispatch",
+              "event": "completion",
+              "outcome": "ok",
+              "detail": {}
+            },
+            {
+              "id": "2e36315995770c83e683abf022e1cb092c6d327f9dd271ce2f0de2eb2da2f2dd",
+              "ts": "2026-12-26T14:44:04.703Z",
+              "operation": "NopKmsLibrary__get",
+              "library": "default",
+              "stage": "dispatch",
+              "event": "completion",
+              "outcome": "ok",
+              "detail": {}
+            },
+            {
+              "id": "1a9a3661617dce5349dd452535ec4d7325bcd35f46c4cb748bba8ddb3e055bd1",
+              "ts": "2026-12-26T14:44:04.706Z",
+              "operation": "NopKmsLibrary__get",
+              "library": "default",
+              "stage": "dispatch",
+              "event": "completion",
+              "outcome": "error",
+              "detail": {}
+            },
+            {
+              "id": "90ff705fafd2553bc506a1b8b137e5f44309ed2ff78107fcccfa5669650c9354",
+              "ts": "2026-12-26T14:44:04.708Z",
+              "operation": "NopKmsLibrary__save",
+              "library": "default",
+              "stage": "dispatch",
+              "event": "completion",
+              "outcome": "ok",
+              "detail": {}
+            },
+            {
+              "id": "df4fd034de12219c30405630f916611ced9531ac5edd1107f0e931fe68a677d1",
+              "ts": "2026-12-26T14:44:04.710Z",
+              "operation": "NopKmsLibrary__update",
+              "library": "default",
+              "stage": "dispatch",
+              "event": "completion",
+              "outcome": "ok",
+              "detail": {}
+            },
+            {
+              "id": "e6475bf3707837e086834a64ca10ad6b9c296bcaebb7078b246948fcdf7bb695",
+              "ts": "2026-12-26T14:44:04.711Z",
+              "operation": "NopKmsLibrary__delete",
+              "library": "default",
+              "stage": "dispatch",
+              "event": "completion",
+              "outcome": "ok",
+              "detail": {}
+            },
+            {
+              "id": "6431bacc72689ce0213d0955730caa04c9257603ff1e6f5d6d35aa62ce575f92",
+              "ts": "2026-12-26T14:44:04.713Z",
+              "operation": "NopKmsLibrary__importFromYaml",
+              "library": "default",
+              "stage": "dispatch",
+              "event": "completion",
+              "outcome": "ok",
+              "detail": {}
+            },
+            {
+              "id": "4baa272451558f3b57c3f7fd2a1a8522dbecd65b895c23ea0662ae23ce2e723a",
+              "ts": "2026-12-26T14:44:04.714Z",
+              "operation": "NopKmsLibrary__get",
+              "library": "default",
+              "stage": "dispatch",
+              "event": "completion",
+              "outcome": "error",
+              "detail": {
+                "code": "nop.err.kq.search.invalid-selection"
+              }
+            },
+            {
+              "id": "0a69c9984609aa4ff26d7c34cbef663946460c789698232d3fca3be1759a9a60",
+              "ts": "2026-12-26T14:44:04.716Z",
+              "operation": "NopKmsLibrary__findPage",
+              "library": "default",
+              "stage": "auth",
+              "event": "completion",
+              "outcome": "error",
+              "detail": {
+                "code": "nop.err.auth.no-permission"
+              }
+            },
+            {
+              "id": "5d09ef2b9c6748913156ca404a20e6790d59103f4f4e2cf7dafb3e7d866b8f9c",
+              "ts": "2026-12-26T14:44:04.718Z",
+              "operation": "NopKmsLibraryMember__save",
+              "library": "default",
+              "stage": "dispatch",
+              "event": "completion",
+              "outcome": "ok",
+              "detail": {}
+            },
+            {
+              "id": "f0633d0e56c5f665ac669c5a53a4784ea6671dd96d7ae19627dffd4e9e3182f7",
+              "ts": "2026-12-26T14:44:04.720Z",
+              "operation": "NopKmsLibraryMember__delete",
+              "library": "default",
+              "stage": "dispatch",
+              "event": "completion",
+              "outcome": "ok",
+              "detail": {}
+            },
+            {
+              "id": "06c79612b069867daa4bb2e6f6fcc0ec5d50677f229e010a638ee07bbb4f7129",
+              "ts": "2026-12-26T14:44:04.721Z",
+              "operation": "NopKmsApiToken__findPage",
+              "library": "default",
+              "stage": "dispatch",
+              "event": "completion",
+              "outcome": "ok",
+              "detail": {}
+            },
+            {
+              "id": "77b1196c56e54dcac76f3dd2cde911b3759efe03ef5e84a496e65ea54275817b",
+              "ts": "2026-12-26T14:44:04.723Z",
+              "operation": "NopKmsApiToken__mint",
+              "library": "default",
+              "stage": "dispatch",
+              "event": "completion",
+              "outcome": "ok",
+              "detail": {}
+            },
+            {
+              "id": "f2347d9a00132a3209317c03b7de336138022f56c5686853cee9ebedcc67c506",
+              "ts": "2026-12-26T14:44:04.724Z",
+              "operation": "NopKmsApiToken__revoke",
+              "library": "default",
+              "stage": "dispatch",
+              "event": "completion",
+              "outcome": "ok",
+              "detail": {}
+            },
+            {
+              "id": "a48911ec4a60f84244871b7ebb4b4edb8f94ad7cfc1aedffc26b2df09c7458b2",
+              "ts": "2026-12-26T14:44:04.726Z",
+              "operation": "KnowledgeQueryApi__search",
+              "library": "default",
+              "stage": "dispatch",
+              "event": "completion",
+              "outcome": "ok",
+              "detail": {}
+            },
+            {
+              "id": "aa32ef84d7a10214efff9e394180d8be7a5885e4163cbccc213482f8e8bc6441",
+              "ts": "2026-12-26T14:44:04.987Z",
+              "operation": "LoginApi__login",
+              "library": "default",
+              "stage": "dispatch",
+              "event": "completion",
+              "outcome": "ok",
+              "detail": {}
+            },
+            {
+              "id": "5d385e46a6ab202a1d84c65de4366ebc29436cd175706880d4e128c6f8470866",
+              "ts": "2026-12-26T14:44:05.052Z",
+              "operation": "LoginApi__login",
+              "library": "default",
+              "stage": "dispatch",
+              "event": "completion",
+              "outcome": "ok",
+              "detail": {}
+            }
+          ],
+          "total": 730
+        }
+      }
+    },
+    {
+      "name": "KnowledgeQueryApi__cost",
+      "request": {
+        "method": "GET",
+        "path": "/r/KnowledgeQueryApi__cost",
+        "body": null
+      },
+      "httpStatus": 200,
+      "body": {
+        "status": 0,
+        "data": {
+          "library": "default",
+          "records": [],
+          "total": 0
+        }
+      }
+    },
+    {
+      "name": "KnowledgeQueryApi__graphNeighbors",
+      "request": {
+        "method": "GET",
+        "path": "/r/KnowledgeQueryApi__graphNeighbors?id=term:A&depth=1",
+        "body": null
+      },
+      "httpStatus": 200,
+      "body": {
+        "status": 0,
+        "data": {
+          "nodes": [],
+          "edges": [],
+          "truncated": false
+        }
+      }
+    },
+    {
+      "name": "KnowledgeQueryApi__graphPath",
+      "request": {
+        "method": "GET",
+        "path": "/r/KnowledgeQueryApi__graphPath?from=term:A&to=term:B",
+        "body": null
+      },
+      "httpStatus": 200,
+      "body": {
+        "status": 0,
+        "data": {
+          "found": false,
+          "hops": -1,
+          "paths": []
+        }
+      }
+    },
+    {
+      "name": "KnowledgeQueryApi__domain",
+      "request": {
+        "method": "GET",
+        "path": "/r/KnowledgeQueryApi__domain?view=glossary",
+        "body": null
+      },
+      "httpStatus": 200,
+      "body": {
+        "status": 0,
+        "data": {
+          "terms": [
+            {
+              "id": "0100",
+              "en": "Signal 0100",
+              "zh-Hans": "0100 信号",
+              "variants": [
+                "0100"
+              ],
+              "category": "message"
+            },
+            {
+              "id": "cl-pgm",
+              "en": "Program (PGM)",
+              "zh-Hans": "CL 程序开始（PGM）",
+              "variants": [
+                "PGM"
+              ],
+              "category": "cl-command"
+            },
+            {
+              "id": "cl-dcl",
+              "en": "Declare CL Variable (DCL)",
+              "zh-Hans": "声明 CL 变量（DCL）",
+              "variants": [
+                "DCL"
+              ],
+              "category": "cl-command"
+            },
+            {
+              "id": "cl-chgvar",
+              "en": "Change Variable (CHGVAR)",
+              "zh-Hans": "修改变量（CHGVAR）",
+              "variants": [
+                "CHGVAR"
+              ],
+              "category": "cl-command"
+            },
+            {
+              "id": "cl-rtvjoba",
+              "en": "Retrieve Job Attributes (RTVJOBA)",
+              "zh-Hans": "检索作业属性（RTVJOBA）",
+              "variants": [
+                "RTVJOBA"
+              ],
+              "category": "cl-command"
+            },
+            {
+              "id": "cl-sbmjob",
+              "en": "Submit Job (SBMJOB)",
+              "zh-Hans": "提交作业（SBMJOB）",
+              "variants": [
+                "SBMJOB"
+              ],
+              "category": "cl-command"
+            },
+            {
+              "id": "cl-monmsg",
+              "en": "Monitor Message (MONMSG)",
+              "zh-Hans": "监视消息（MONMSG）",
+              "variants": [
+                "MONMSG"
+              ],
+              "category": "cl-command"
+            },
+            {
+              "id": "cl-sndpgmmsg",
+              "en": "Send Program Message (SNDPGMMSG)",
+              "zh-Hans": "发送程序消息（SNDPGMMSG）",
+              "variants": [
+                "SNDPGMMSG"
+              ],
+              "category": "cl-command"
+            },
+            {
+              "id": "cl-rcvmsg",
+              "en": "Receive Message (RCVMSG)",
+              "zh-Hans": "接收消息（RCVMSG）",
+              "variants": [
+                "RCVMSG"
+              ],
+              "category": "cl-command"
+            },
+            {
+              "id": "cl-if",
+              "en": "If (IF)",
+              "zh-Hans": "条件处理（IF）",
+              "variants": [
+                "IF"
+              ],
+              "category": "cl-command"
+            },
+            {
+              "id": "cl-goto",
+              "en": "Go To (GOTO)",
+              "zh-Hans": "跳转（GOTO）",
+              "variants": [
+                "GOTO"
+              ],
+              "category": "cl-command"
+            },
+            {
+              "id": "cl-do",
+              "en": "Do (DO / DOWHILE / DOUNTIL / DOFOR)",
+              "zh-Hans": "循环处理（DO/DOWHILE/DOUNTIL/DOFOR）",
+              "variants": [
+                "DO",
+                "DOWHILE",
+                "DOUNTIL",
+                "DOFOR",
+                "ENDDO"
+              ],
+              "category": "cl-command"
+            },
+            {
+              "id": "cl-select",
+              "en": "Select (SELECT / WHEN / OTHERWISE / ENDSELECT)",
+              "zh-Hans": "多分支选择（SELECT/WHEN/OTHERWISE/ENDSELECT）",
+              "variants": [
+                "SELECT",
+                "WHEN",
+                "OTHERWISE",
+                "ENDSELECT"
+              ],
+              "category": "cl-command"
+            },
+            {
+              "id": "cl-endpgm",
+              "en": "End Program (ENDPGM)",
+              "zh-Hans": "CL 程序结束（ENDPGM）",
+              "variants": [
+                "ENDPGM"
+              ],
+              "category": "cl-command"
+            },
+            {
+              "id": "cl-crtbndcl",
+              "en": "Create Bound CL Program (CRTBNDCL)",
+              "zh-Hans": "创建 ILE 绑定 CL 程序（CRTBNDCL）",
+              "variants": [
+                "CRTBNDCL"
+              ],
+              "category": "cl-command"
+            },
+            {
+              "id": "cl-crtclpgm",
+              "en": "Create CL Program (CRTCLPGM)",
+              "zh-Hans": "创建 OPM CL 程序（CRTCLPGM）",
+              "variants": [
+                "CRTCLPGM"
+              ],
+              "category": "cl-command"
+            },
+            {
+              "id": "cl-crtclmod",
+              "en": "Create CL Module (CRTCLMOD)",
+              "zh-Hans": "创建 CL 模块（CRTCLMOD）",
+              "variants": [
+                "CRTCLMOD"
+              ],
+              "category": "cl-command"
+            },
+            {
+              "id": "nop-xdsl",
+              "en": "XDSL (nop DSL Family)",
+              "zh-Hans": "nop 领域语言（XDSL）",
+              "variants": [
+                "XDSL",
+                "view.xml",
+                "xbiz"
+              ],
+              "category": "nop-platform"
+            },
+            {
+              "id": "nop-delta",
+              "en": "Delta (nop Delta Layer)",
+              "zh-Hans": "nop 差量（Delta）",
+              "variants": [
+                "Delta"
+              ],
+              "category": "nop-platform"
+            },
+            {
+              "id": "nop-bizmodel",
+              "en": "BizModel (nop Business Model)",
+              "zh-Hans": "nop 业务模型（BizModel）",
+              "variants": [
+                "BizModel"
+              ],
+              "category": "nop-platform"
+            },
+            {
+              "id": "nop-flux",
+              "en": "Flux (nop Scheduler DSL)",
+              "zh-Hans": "nop 调度语言（Flux）",
+              "variants": [
+                "Flux",
+                "flux.json"
+              ],
+              "category": "nop-platform"
+            },
+            {
+              "id": "nop-xmeta",
+              "en": "xmeta (nop Metadata Model)",
+              "zh-Hans": "nop 元数据模型（xmeta）",
+              "variants": [
+                "xmeta",
+                "xmeta.xml"
+              ],
+              "category": "nop-platform"
+            },
+            {
+              "id": "nop-orm",
+              "en": "ORM (nop ORM Entity Model)",
+              "zh-Hans": "nop ORM 实体模型",
+              "variants": [
+                "orm",
+                "orm.xml"
+              ],
+              "category": "nop-platform"
+            },
+            {
+              "id": "nop-vfs",
+              "en": "VFS (nop Virtual File System)",
+              "zh-Hans": "nop 虚拟文件系统（VFS）",
+              "variants": [
+                "VFS"
+              ],
+              "category": "nop-platform"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "KnowledgeQueryApi__traceability",
+      "request": {
+        "method": "POST",
+        "path": "/r/KnowledgeQueryApi__traceability",
+        "body": {
+          "requirementId": "REQ-1"
+        }
+      },
+      "httpStatus": 404,
+      "body": {
+        "status": -1,
+        "code": "nop.err.kq.doc.not-found",
+        "msg": "requirement not found: REQ-1"
+      }
+    },
+    {
+      "name": "KnowledgeQueryApi__traceabilityGaps",
+      "request": {
+        "method": "GET",
+        "path": "/r/KnowledgeQueryApi__traceabilityGaps",
+        "body": null
+      },
+      "httpStatus": 200,
+      "body": {
+        "status": 0,
+        "data": {
+          "requirements": [],
+          "total": 0,
+          "kinds": [
+            "unimplemented",
+            "untested",
+            "unresolved-link",
+            "degraded-anchor"
+          ],
+          "conflicts": [],
+          "unresolvedKeys": []
+        }
+      }
+    },
+    {
+      "name": "KnowledgeQueryApi__symbolTrace",
+      "request": {
+        "method": "GET",
+        "path": "/r/KnowledgeQueryApi__symbolTrace?ref=nop-code:JSON-CODE",
+        "body": null
+      },
+      "httpStatus": 200,
+      "body": {
+        "status": 0,
+        "data": {
+          "ref": "nop-code:JSON-CODE",
+          "objects": [],
+          "total": 0,
+          "fingerprintState": "absent",
+          "gaps": []
+        }
+      }
+    },
+    {
+      "name": "KnowledgeQueryApi__impactAnalysis",
+      "request": {
+        "method": "POST",
+        "path": "/r/KnowledgeQueryApi__impactAnalysis",
+        "body": {
+          "refs": [
+            "nop-code:JSON-CODE"
+          ]
+        }
+      },
+      "httpStatus": 200,
+      "body": {
+        "status": 0,
+        "data": {
+          "refs": [
+            "nop-code:JSON-CODE"
+          ],
+          "affectedRequirements": [],
+          "dependentRequirements": [],
+          "regressionTests": [],
+          "gaps": [
+            {
+              "kind": "unresolved-link",
+              "leg": "code-symbol-anchor",
+              "expectedTarget": "code-symbol-anchor",
+              "reason": "no stored anchor, implements or affects reference matches this ref: nop-code:JSON-CODE",
+              "ref": "nop-code:JSON-CODE"
+            }
+          ],
+          "dependencyCycles": [],
+          "fingerprintState": "absent",
+          "truncated": false,
+          "warnings": [
+            "code-graph-edges-may-be-incomplete"
+          ]
+        }
+      }
+    },
+    {
+      "name": "KnowledgeQueryApi__modelChecks",
+      "request": {
+        "method": "GET",
+        "path": "/r/KnowledgeQueryApi__modelChecks",
+        "body": null
+      },
+      "httpStatus": 200,
+      "body": {
+        "status": 0,
+        "data": {
+          "filters": {},
+          "checks": [],
+          "counts": {},
+          "total": 0
+        }
+      }
+    },
+    {
+      "name": "KnowledgeQueryApi__derivedKnowledge",
+      "request": {
+        "method": "GET",
+        "path": "/r/KnowledgeQueryApi__derivedKnowledge",
+        "body": null
+      },
+      "httpStatus": 200,
+      "body": {
+        "status": 0,
+        "data": {
+          "filters": {},
+          "items": [],
+          "counts": {
+            "byEpistemic": {},
+            "byChannel": {}
+          },
+          "malformed": 0,
+          "skipped": 0,
+          "total": 0
+        }
+      }
+    },
+    {
+      "name": "KnowledgeQueryApi__deepsearch",
+      "request": {
+        "method": "POST",
+        "path": "/r/KnowledgeQueryApi__deepsearch",
+        "body": {
+          "q": "JSON-CODE"
+        }
+      },
+      "httpStatus": 200,
+      "body": {
+        "status": 0,
+        "data": {
+          "question": "JSON-CODE",
+          "aspects": [
+            {
+              "id": "a1",
+              "text": "JSON-CODE",
+              "covered": true
+            }
+          ],
+          "round": 1,
+          "queries": [
+            {
+              "q": "JSON-CODE",
+              "lang": "en",
+              "hitCount": 1,
+              "aspect": "a1"
+            }
+          ],
+          "evidence": [
+            {
+              "n": 1,
+              "doc": "org-b/fee-doc",
+              "chapter": "001-fee.md",
+              "pages": [
+                47,
+                47
+              ],
+              "title": "JSON-CODE"
+            }
+          ],
+          "answer": null,
+          "citations": [],
+          "unsupported": [],
+          "stats": {
+            "llmCalls": 0,
+            "inputChars": 0,
+            "outputChars": 0,
+            "round": 0,
+            "stopReason": "error"
+          },
+          "flags": [
+            {
+              "kind": "plan-failed",
+              "detail": "plan output failed its contract; single-round fallback"
+            },
+            {
+              "kind": "engine-fallback",
+              "detail": "langgraph: @langchain/langgraph not available (optional dep) - deepsearch falls back to sequential"
+            }
+          ],
+          "degraded": [
+            "llm-unavailable",
+            "llm-unavailable"
+          ],
+          "reason": "no LLM client available for deepsearch",
+          "deepsearch": {
+            "engine": "sequential"
+          }
+        }
+      }
+    },
+    {
+      "name": "KnowledgeWikiApi__pages",
+      "request": {
+        "method": "GET",
+        "path": "/r/KnowledgeWikiApi__pages",
+        "body": null
+      },
+      "httpStatus": 200,
+      "body": {
+        "status": 0,
+        "data": {
+          "library": "default",
+          "pages": [],
+          "total": 0
+        }
+      }
+    },
+    {
+      "name": "KnowledgeWikiApi__page",
+      "request": {
+        "method": "POST",
+        "path": "/r/KnowledgeWikiApi__page",
+        "body": {
+          "key": "missing-page"
+        }
+      },
+      "httpStatus": 404,
+      "body": {
+        "status": -1,
+        "code": "nop.err.kq.doc.not-found",
+        "msg": "wiki page not found: /",
+        "errors": {
+          "reason": "no wiki page has this key",
+          "status": "not-found"
+        }
+      }
+    },
+    {
+      "name": "KnowledgeWikiApi__wikiStatus",
+      "request": {
+        "method": "GET",
+        "path": "/r/KnowledgeWikiApi__wikiStatus",
+        "body": null
+      },
+      "httpStatus": 200,
+      "body": {
+        "status": 0,
+        "data": {
+          "library": "default",
+          "pageCount": 0,
+          "trustDistribution": {},
+          "compileKey": "",
+          "sourceKernel": "",
+          "targets": [],
+          "indexedChunks": 0
+        }
+      }
+    },
+    {
+      "name": "KnowledgeQueryApi__search.invalid-selection",
+      "request": {
+        "method": "POST",
+        "path": "/r/KnowledgeQueryApi__search",
+        "body": {
+          "q": "JSON-CODE",
+          "@selection": "bogus"
+        }
+      },
+      "httpStatus": 400,
+      "body": {
+        "status": -1,
+        "code": "nop.err.kq.search.invalid-selection",
+        "msg": "Unknown selection field: bogus"
+      }
+    },
+    {
+      "name": "KnowledgeQueryApi__search.invalid-parameter",
+      "request": {
+        "method": "POST",
+        "path": "/r/KnowledgeQueryApi__search",
+        "body": {}
+      },
+      "httpStatus": 400,
+      "body": {
+        "status": -1,
+        "code": "nop.err.kq.search.invalid-parameter",
+        "msg": "q is required"
+      }
+    },
+    {
+      "name": "KnowledgeQueryApi__readChapter.not-found",
+      "request": {
+        "method": "POST",
+        "path": "/r/KnowledgeQueryApi__readChapter",
+        "body": {
+          "doc": "org-b/absent",
+          "chapter": "001"
+        }
+      },
+      "httpStatus": 400,
+      "body": {
+        "status": -1,
+        "code": "nop.err.kq.search.invalid-parameter",
+        "msg": "doc and file are required"
+      }
+    }
+  ]
+}

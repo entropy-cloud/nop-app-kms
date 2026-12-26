@@ -57,29 +57,6 @@ async function startService(t: any) {
   };
 }
 
-void test('/stats carries per-endpoint p50/p95, scenarios summary, and rss_mb', async (t) => {
-  const { url } = await startService(t);
-  await fetch(`${url}/v1/search?q=sync&limit=1`, {
-    headers: { 'x-kqs-scenario': 'obs-demo-1' },
-  });
-  await fetch(`${url}/v1/search?q=sync&limit=1`, {
-    headers: { 'x-kqs-scenario': 'obs-demo-2' },
-  });
-  await fetch(`${url}/health`);
-  const stats = await (await fetch(`${url}/stats`)).json();
-  const endpoints = stats.service?.endpoints ?? {};
-  const searchKey = Object.keys(endpoints).find((k) => k.includes('/v1/search'));
-  assert.ok(searchKey, `v1/search ring exists (${Object.keys(endpoints).join(', ')})`);
-  assert.equal(endpoints[searchKey].count, 2);
-  assert.equal(typeof endpoints[searchKey].p50, 'number');
-  assert.equal(typeof endpoints[searchKey].p95, 'number');
-  assert.equal(stats.service.scenarios.tagged_requests, 2);
-  assert.equal(stats.service.scenarios.distinct_ids, 2);
-  assert.equal(stats.service.scenarios.last_id, 'obs-demo-2');
-  assert.equal(typeof stats.service.rss_mb, 'number');
-  assert.ok(stats.service.rss_mb > 10 && stats.service.rss_mb < 4096, 'sane rss readout');
-});
-
 void test('every request logs one structured line carrying the scenario id', async (t) => {
   const { url, logLines } = await startService(t);
   await fetch(`${url}/v1/search?q=sync&limit=1`, {
@@ -93,21 +70,4 @@ void test('every request logs one structured line carrying the scenario id', asy
   assert.match(tagged ?? '', /^req: GET \/v1\/search \d{3} \d+ms scenario=obs-log-1$/);
   const untagged = reqLines.find((l) => l.includes('/health'));
   assert.match(untagged ?? '', /scenario=-$/, 'untagged requests log scenario=-');
-});
-
-void test('deepsearch rings use the job id route shape, not the raw id', async (t) => {
-  const { url } = await startService(t);
-  // deepsearch disabled in this fixture: the route still registers a ring entry via the
-  // 404, proving the route key normalizes without leaking segment ids
-  await fetch(`${url}/v1/deepsearch`, {
-    method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ q: 'x' }),
-  });
-  const stats = await (await fetch(`${url}/stats`)).json();
-  const keys = Object.keys(stats.service?.endpoints ?? {});
-  assert.ok(
-    keys.some((k) => k === 'POST /v1/deepsearch'),
-    `route key normalized (${keys.join(', ')})`,
-  );
 });

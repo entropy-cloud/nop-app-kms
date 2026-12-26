@@ -252,7 +252,7 @@ void test('admin session reaches me and management; non-admin cannot grant itsel
   assert.equal(page.body.data.total, 4);
 
   // Base scopes work for every authenticated principal...
-  const search = await rpc(base, 'KnowledgeQueryApi__search', { q: 'sync' }, normal.accessToken);
+  const search = await rpc(base, 'NopKmsSearchApi__search', { q: 'sync' }, normal.accessToken);
   assert.equal(search.status, 200, JSON.stringify(search.body));
   // ...but management and role grants are admin-only.
   const deniedPage = await rpc(base, 'NopAuthUser__findPage', {}, normal.accessToken);
@@ -351,7 +351,7 @@ void test('login logs never carry the password or the issued tokens', async (t) 
 
 void test('machine tokens authenticate /r/; expired, revoked and disabled owners are 401', async (t) => {
   const { base, registryFile } = await fixture(t);
-  const search = (token: string) => rpc(base, 'KnowledgeQueryApi__search', { q: 'sync' }, token);
+  const search = (token: string) => rpc(base, 'NopKmsSearchApi__search', { q: 'sync' }, token);
   const ok = await search('machine-token-1');
   assert.equal(ok.status, 200, JSON.stringify(ok.body));
   for (const token of ['machine-token-expired', 'machine-token-revoked']) {
@@ -371,7 +371,7 @@ void test('library membership decides access; __libraries reports the effective 
   const { base, registryFile, root } = await fixture(t);
   const admin = await login(base, 'admin-user');
   const normal = await login(base, 'normal-user');
-  const search = (token: string) => rpc(base, 'KnowledgeQueryApi__search', { q: 'sync' }, token);
+  const search = (token: string) => rpc(base, 'NopKmsSearchApi__search', { q: 'sync' }, token);
   assert.equal((await search(normal.accessToken)).status, 200);
   const registry = new RegistryDb(registryFile);
   const setMember = (level: string) =>
@@ -390,8 +390,8 @@ void test('library membership decides access; __libraries reports the effective 
     assert.equal(denied.body.code, 'nop.err.auth.no-permission');
     // Graph operations enforce the same library verdict before loading any graph.
     for (const [op, payload] of [
-      ['KnowledgeQueryApi__graphNeighbors', { library: 'default', id: 'A' }],
-      ['KnowledgeQueryApi__graphPath', { library: 'default', from: 'A', to: 'B' }],
+      ['NopKmsSearchApi__graphNeighbors', { library: 'default', id: 'A' }],
+      ['NopKmsSearchApi__graphPath', { library: 'default', from: 'A', to: 'B' }],
     ] as const) {
       const graphDenied = await rpc(base, op, payload, normal.accessToken);
       assert.equal(graphDenied.status, 403, op);
@@ -409,10 +409,10 @@ void test('library membership decides access; __libraries reports the effective 
     assert.equal(readdirSync(path.join(root, 'workitems')).length, 1, 'retries reuse the key');
 
     // The pure verdict used by __libraries writes nothing and hides the library.
-    const normalLibs = await rpc(base, 'KnowledgeQueryApi__libraries', {}, normal.accessToken);
+    const normalLibs = await rpc(base, 'NopKmsSearchApi__libraries', {}, normal.accessToken);
     assert.equal(normalLibs.status, 200);
     assert.ok(!normalLibs.body.data.libraries.some((l: any) => l.id === 'default'));
-    const adminLibs = await rpc(base, 'KnowledgeQueryApi__libraries', {}, admin.accessToken);
+    const adminLibs = await rpc(base, 'NopKmsSearchApi__libraries', {}, admin.accessToken);
     assert.equal(
       adminLibs.body.data.libraries.find((l: any) => l.id === 'default').access.default,
       'allow',
@@ -420,7 +420,7 @@ void test('library membership decides access; __libraries reports the effective 
     );
 
     await registry.updateLibrary('default', { accessDefault: 'deny' });
-    const adminLibsDeny = await rpc(base, 'KnowledgeQueryApi__libraries', {}, admin.accessToken);
+    const adminLibsDeny = await rpc(base, 'NopKmsSearchApi__libraries', {}, admin.accessToken);
     assert.equal(
       adminLibsDeny.body.data.libraries.find((l: any) => l.id === 'default').access.default,
       'deny',
@@ -433,7 +433,7 @@ void test('library membership decides access; __libraries reports the effective 
     assert.equal(adminDenied.body.code, 'nop.err.auth.no-permission');
     const adminLibsDisabled = await rpc(
       base,
-      'KnowledgeQueryApi__libraries',
+      'NopKmsSearchApi__libraries',
       {},
       admin.accessToken,
     );
@@ -453,7 +453,7 @@ void test('YAML access policy still applies to libraries without a NopKms row', 
   await registry.updateUser('later-disabled', { deptId: 'dept-x' });
   registry.close();
   const ids = async (token: string): Promise<string[]> => {
-    const res = await rpc(base, 'KnowledgeQueryApi__libraries', {}, token);
+    const res = await rpc(base, 'NopKmsSearchApi__libraries', {}, token);
     assert.equal(res.status, 200, JSON.stringify(res.body));
     return res.body.data.libraries.map((l: any) => l.id);
   };

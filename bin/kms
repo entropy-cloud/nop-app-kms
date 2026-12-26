@@ -1,0 +1,224 @@
+#!/usr/bin/env node
+// bin/kms — the single workspace control face for the unified KMS app
+// (M2-WI2 Phase 6; retires kqs-ctl and closes ISS-0001 with a REAL stop).
+//
+//   kms serve start [--confirm]    spawn the unified app detached (KMS_PORT default 8130)
+//   kms serve stop  [--confirm]    SIGTERM the running app, wait for exit, verify the
+//                                  port is freed and the ingest data-root lock is released
+//   kms serve status [--confirm]   report running / ready / not-running (exit 0|1|3)
+//   kms ingest|search|index ...    local CLI (no server) — same core as the HTTP face
+//   kms --help
+//
+// State lives in <data-root>/kms-app-state.json; the state file records the pid and
+// the port so stop/status never have to guess.
+
+import { spawn, spawnSync } from 'node:child_process';
+import { connect } from 'node:net';
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+
+const WORKSPACE_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const APP_ENTRY = join(WORKSPACE_ROOT, 'packages', 'kms-app', 'server.mjs');
+const CLI_ENTRY = join(WORKSPACE_ROOT, 'packages', 'kms-app', 'cli.mjs');
+const INGEST_DEFAULT_ROOT = join(WORKSPACE_ROOT, 'packages', 'kms-ingest', 'pipeline-data');
+
+const USAGE = `kms — unified KMS control face
+
+Usage:
+  kms serve start  [--confirm] [KMS_PORT/KMS_TOKEN via env]
+  kms serve stop   [--confirm]
+  kms serve status [--confirm]
+  kms ingest <file...> [--until S0..S6] [--data-root dir] [--timeout sec]
+  kms search <query> [--index-root dir] [--limit n]
+  kms index [--root dir] [--config yaml]
+  kms --help
+
+serve stop is REAL: SIGTERM, graceful drain, process exit, then it verifies the
+port is freed and the ingest data-root lock is released (ISS-0001).
+`;
+
+function stateFile() {
+  const dataRoot = process.env.KMS_INGEST_DATA_ROOT
+    ? resolve(process.env.KMS_INGEST_DATA_ROOT)
+    : INGEST_DEFAULT_ROOT;
+  mkdirSync(dataRoot, { recursive: true });
+  return join(dataRoot, 'kms-app-state.json');
+}
+
+function readState() {
+  try {
+    return JSON.parse(readFileSync(stateFile(), 'utf8'));
+  } catch {
+    return null;
+  }
+}
+
+function pidAlive(pid) {
+  if (!Number.isInteger(pid)) return false;
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function portOpen(port, host = '127.0.0.1', timeoutMs = 1500) {
+  return new Promise((resolvePromise) => {
+    const socket = connect({ port, host });
+    const settle = (result) => {
+      socket.destroy();
+      resolvePromise(result);
+    };
+    socket.setTimeout(timeoutMs);
+    socket.once('connect', () => settle(true));
+    socket.once('timeout', () => settle(false));
+    socket.once('error', () => settle(false));
+  });
+}
+
+async function waitFor(predicate, { timeoutMs, intervalMs = 200, label }) {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    if (await predicate()) return true;
+    await new Promise((r) => setTimeout(r, intervalMs));
+  }
+  throw new Error(`timed out waiting for ${label}`);
+}
+
+async function serveStart() {
+  const state = readState();
+  if (state && pidAlive(state.pid)) {
+    process.stdout.write(`kms: already running (pid ${state.pid}, port ${state.port})\n`);
+    return 0;
+  }
+  const port = Number(process.env.KMS_PORT || 8130);
+  if (await portOpen(port)) {
+    process.stderr.write(
+      `kms: port ${port} is already served by another process; set KMS_PORT to override\n`,
+    );
+    return 1;
+  }
+  const child = spawn(process.execPath, [APP_ENTRY, 'serve'], {
+    detached: true,
+    stdio: 'ignore',
+    env: process.env,
+  });
+  child.unref();
+  await waitFor(async () => portOpen(port), { timeoutMs: 60000, label: 'the unified app to open its port' });
+  const token = process.env.KMS_TOKEN ? '' : '?';
+  void token;
+  const file = stateFile();
+  mkdirSync(dirname(file), { recursive: true });
+  writeFileSync(file, `${JSON.stringify({ pid: child.pid, port, startedAt: new Date().toISOString() })}\n`);
+  process.stdout.write(`kms: started (pid ${child.pid}, http://127.0.0.1:${port})\n`);
+  return 0;
+}
+
+async function serveStop() {
+  const state = readState();
+  if (!state || !pidAlive(state.pid)) {
+    process.stdout.write('kms: not running (no live pid in state)\n');
+    rmSync(stateFile(), { force: true });
+    return 0;
+  }
+  const pid = state.pid;
+  const port = state.port;
+  process.kill(pid, 'SIGTERM');
+  // REAL stop: wait for the process itself to exit (graceful drain inside the
+  // app), then prove the port is freed and the data-root lock released.
+  let exited = false;
+  try {
+    await waitFor(() => !pidAlive(pid), { timeoutMs: 30000, intervalMs: 100, label: 'the app process to exit' });
+    exited = true;
+  } catch {
+    process.kill(pid, 'SIGKILL');
+    await waitFor(() => !pidAlive(pid), { timeoutMs: 5000, label: 'SIGKILL exit' });
+    exited = true;
+  }
+  const portFreed = !(await portOpen(port));
+  // The ingest data-root lock is an OS-level advisory lock held by the process:
+  // after the process is gone the lock is released by the kernel. Re-acquiring
+  // it through a fresh JobStore.open is the direct proof.
+  let lockReleased = false;
+  try {
+    const { JobStore } = await import('../packages/kms-ingest/src/store.mjs');
+    const dataRoot = process.env.KMS_INGEST_DATA_ROOT
+      ? resolve(process.env.KMS_INGEST_DATA_ROOT)
+      : INGEST_DEFAULT_ROOT;
+    const store = await JobStore.open({ dataRoot, now: Date.now });
+    await store.close();
+    lockReleased = true;
+  } catch (error) {
+    process.stderr.write(`kms: lock re-acquisition failed: ${error.message}\n`);
+    lockReleased = false;
+  }
+  rmSync(stateFile(), { force: true });
+  if (!exited || !portFreed || !lockReleased) {
+    process.stderr.write(
+      `kms: stop incomplete (exited=${exited} portFreed=${portFreed} lockReleased=${lockReleased})\n`,
+    );
+    return 1;
+  }
+  process.stdout.write(
+    `kms: stopped (pid ${pid} exited; port ${port} freed; data-root lock released)\n`,
+  );
+  return 0;
+}
+
+async function serveStatus() {
+  const state = readState();
+  const port = state?.port ?? Number(process.env.KMS_PORT || 8130);
+  if (!state || !pidAlive(state.pid)) {
+    process.stdout.write(`kms: not running (pid file: ${state ? 'stale' : 'absent'})\n`);
+    return 3;
+  }
+  const open = await portOpen(port);
+  let ready = false;
+  try {
+    const health = await (await fetch(`http://127.0.0.1:${port}/health`)).json();
+    ready = Boolean(health?.ok);
+  } catch {
+    ready = false;
+  }
+  if (ready) {
+    process.stdout.write(`kms: running and ready (pid ${state.pid}, port ${port})\n`);
+    return 0;
+  }
+  process.stdout.write(`kms: running but not ready (pid ${state.pid}, port ${port})\n`);
+  return 1;
+}
+
+export async function main(argv = process.argv.slice(2)) {
+  if (!argv.length || argv[0] === '--help' || argv[0] === '-h') {
+    process.stdout.write(USAGE);
+    return argv.length ? 0 : 2;
+  }
+  const command = argv[0];
+  if (command === 'serve') {
+    const action = argv[1];
+    if (action !== 'start' && action !== 'stop' && action !== 'status') {
+      process.stderr.write('kms serve: action must be start|stop|status\n\n' + USAGE);
+      return 2;
+    }
+    if (action === 'start') return serveStart(argv.slice(2));
+    if (action === 'stop') return serveStop(argv.slice(2));
+    return serveStatus(argv.slice(2));
+  }
+  if (command === 'ingest' || command === 'search' || command === 'index') {
+    // The CLI module runs the same core as the HTTP face, no server start.
+    const result = spawnSync(process.execPath, [CLI_ENTRY, ...argv], {
+      stdio: 'inherit',
+      env: process.env,
+    });
+    return result.status ?? 1;
+  }
+  process.stderr.write(`kms: unknown command: ${command}\n\n${USAGE}`);
+  return 2;
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const code = await main();
+  if (Number.isInteger(code)) process.exitCode = code;
+}

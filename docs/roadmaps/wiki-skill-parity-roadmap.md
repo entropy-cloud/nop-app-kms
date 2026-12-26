@@ -29,7 +29,7 @@ audit-rounds: 0
 
 ## Framework / Platform Reuse
 
-- `tools/wiki-gen` CLI, evidence adapters, renderer gate, publish/telemetry and the 92 passing node:test cases are the baseline; `KnowledgeWikiApi__*` read operations and MCP tools stay unchanged.
+- `tools/wiki-gen` CLI, evidence adapters, renderer gate, publish/telemetry and the 92 passing node:test cases are the baseline; `NopKmsWikiApi__*` read operations and MCP tools stay unchanged.
 - openwiki's durable queue pattern (`.run.json` / `.page-manifest.json`) and claim reconciliation are reimplemented as plain file state machines; no LangGraph or new external dependency.
 - Benchmark limits: openwiki's checkout has no `node_modules` and needs live model providers, so the harness codifies openwiki capabilities from source with file:line evidence and **runs our scenarios for real**; no claim of a live openwiki run.
 

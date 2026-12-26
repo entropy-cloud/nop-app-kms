@@ -198,20 +198,26 @@ async function readTailLines(filePath, tail) {
 
 export function toJobResource(record) {
   const id = record.id;
-  const links = { self: `/v1/jobs/${id}`, wait: `/v1/jobs/${id}/wait` };
-  // Capability-gated: a link appears only when its route exists and applies to
-  // the job's current state.
-  if (record.status === 'queued' || record.status === 'running') links.cancel = `/v1/jobs/${id}`;
-  if (record.status === 'running' || TERMINAL_WITH_LOG.has(record.status)) links.log = `/v1/jobs/${id}/log`;
+  // Canonical links (map §1): the job resource links point at /r/ operations;
+  // binary deliverables ride the /f/ face through the manifest links.
+  const links = {
+    self: `/r/NopKmsIngestApi__job?jobId=${id}`,
+    wait: `/r/NopKmsIngestApi__waitJob?jobId=${id}`,
+  };
+  if (record.status === 'queued' || record.status === 'running') {
+    links.cancel = `/r/NopKmsIngestApi__cancelJob`;
+  }
+  if (record.status === 'running' || TERMINAL_WITH_LOG.has(record.status)) {
+    links.log = `/r/NopKmsIngestApi__jobFiles?jobId=${id}`;
+  }
   if (record.status === 'succeeded') {
-    links.result = `/v1/jobs/${id}/result`;
-    links.files = `/v1/jobs/${id}/files`;
+    links.files = `/r/NopKmsIngestApi__jobFiles?jobId=${id}`;
   }
   if (
     (record.status === 'failed' || record.status === 'cancelled') &&
     record.attempts < record.maxAttempts
   ) {
-    links.retry = `/v1/jobs/${id}/retry`;
+    links.retry = `/r/NopKmsIngestApi__retryJob`;
   }
   // The format pair is always emitted: an old record reads as the original
   // PDF intake, exactly like a missing batchId reads as null.
@@ -1225,6 +1231,63 @@ export function createJobsService({
     }
   }
 
+  // Canonical /f/ face seam: resolve the current deliverable descriptors of one
+  // job so the download route can mint/resolve file records. Path-shaped data
+  // never leaves this method's callers' hands except to stream bytes.
+  const MANIFEST_MIME = Object.freeze({
+    '.md': 'text/markdown',
+    '.json': 'application/json',
+    '.png': 'image/png',
+    '.jpg': 'image/jpeg',
+    '.jpeg': 'image/jpeg',
+  });
+
+  function manifestFileMime(p) {
+    return MANIFEST_MIME[path.extname(String(p)).toLowerCase()] ?? 'application/octet-stream';
+  }
+
+  async function mintDeliverables({ params }) {
+    const id = params?.id;
+    try {
+      assertJobId(id);
+      const record = await store.get(id);
+      if (!record) throw errorFor('not-found', `Job not found: ${id}`, { id });
+      const paths = await store.jobPaths(record);
+      const input = {
+        kind: 'job-input',
+        filePath: paths.inputPath,
+        fileName: record.input.filename,
+        mimeType: record.input.format === 'pdf' ? 'application/pdf' : 'application/octet-stream',
+        sha256: record.input.sha256,
+      };
+      let result = null;
+      let files = [];
+      if (record.status === 'succeeded' && record.result !== null) {
+        result = {
+          kind: 'job-result',
+          filePath: paths.resultPath,
+          fileName: record.result.zip.filename,
+          mimeType: 'application/zip',
+          sha256: record.result.zip.sha256,
+        };
+        const manifest = await loadManifest(record, paths);
+        const workdir = path.resolve(paths.outputRoot, record.result.workdir);
+        files = manifest.files.map((file) => ({
+          path: file.path,
+          kind: 'job-file',
+          filePath: path.resolve(workdir, file.path),
+          fileName: path.basename(file.path),
+          mimeType: manifestFileMime(file.path),
+          sha256: file.sha256,
+        }));
+      }
+      const log = { kind: 'job-log', filePath: paths.logPath, fileName: `${id}.log`, mimeType: 'text/plain; charset=utf-8' };
+      return { jobId: id, input, result, log, files };
+    } catch (error) {
+      throw translate(error);
+    }
+  }
+
   async function getFile({ params, req }) {
     const id = params?.id;
     const requested = params?.path;
@@ -1506,6 +1569,7 @@ export function createJobsService({
     retryJob,
     getResult,
     getFiles,
+    mintDeliverables,
     getFile,
     getQueue,
     getWorkers,

@@ -43,7 +43,7 @@ test('a row that does not match its expected outcome fails with its artifacts pa
     id: 'custom-dsl',
     input: 'fixtures/md/custom-dsl.md',
     outcome: 'converted',
-    httpStatus: 202,
+    httpStatus: 200,
     code: null,
     artifacts: {
       fullMdSha256: 'a'.repeat(64),
@@ -68,7 +68,7 @@ test('a row that does not match its expected outcome fails with its artifacts pa
 
   const failures = [
     [{ ...sample, artifacts: { ...sample.artifacts, summaryChars: 0 } }, /summaryChars/],
-    [{ ...sample, httpStatus: 415 }, /upload 202/],
+    [{ ...sample, httpStatus: 415 }, /upload accepted/],
     [{ ...sample, artifacts: { ...sample.artifacts, documentFields: { ...sample.artifacts.documentFields, converter: null } } }, /documentFields.converter/],
     [{ ...sample, mermaid: { present: true, parseable: false, embeddedMatches: null, sourceLinked: null } }, /Mermaid artifact parses/],
   ];
@@ -108,7 +108,7 @@ test(
     const refused = report.rows.find((row) => row.format === 'html');
     assert.equal(refused.outcome, 'refused');
     assert.equal(refused.httpStatus, 415);
-    assert.equal(refused.code, 'invalid-content-type');
+    assert.equal(refused.code, 'nop.err.kms.ingest.invalid-content-type');
     assert.equal(refused.artifacts, null);
 
     const converted = report.rows.filter((row) => row.outcome === 'converted');

@@ -23,7 +23,7 @@ audit-rounds: 0
 
 ### M2 — Surface
 
-- [x] WI6 canonical operations + MCP read surface + generation telemetry (Owner: `docs/architecture/api-response-conventions.md`; Deliverable: `KnowledgeWikiApi__*` operations, read-only MCP tools, generation cost rows; deps: WI5)
+- [x] WI6 canonical operations + MCP read surface + generation telemetry (Owner: `docs/architecture/api-response-conventions.md`; Deliverable: `NopKmsWikiApi__*` operations, read-only MCP tools, generation cost rows; deps: WI5)
 
 ## Framework / Platform Reuse
 

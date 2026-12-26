@@ -65,7 +65,7 @@ capability; the first version answers from one subdomain at a time.
 
 Canonical operations take an explicit `library` field. `parseSearchRequest`, the scope map, and
 the golden fixtures must prove that omitting or forging the library cannot access another
-subdomain's index. `KnowledgeQueryApi__libraries` lists the subdomains visible to the caller;
+subdomain's index. `NopKmsSearchApi__libraries` lists the subdomains visible to the caller;
 `__libraries` and `__route` are library-selection operations and are exempt from the `library`
 argument. Every other operation, including graph navigation and claim queries, is scoped to the
 named library; v1 publishes no cross-library graph edges.
@@ -87,7 +87,7 @@ whether retrieval is needed, before any store is touched.
   answer without retrieval), `needs-retrieval` when retrieval is still required, `out-of-scope` when
   nothing matched, and `unsupported` when the question spans two subdomains. Out-of-scope and
   unsupported decisions make zero index calls.
-- `KnowledgeQueryApi__route` exposes this decision with `@selection`. The decision provider is
+- `NopKmsSearchApi__route` exposes this decision with `@selection`. The decision provider is
   injectable; the deterministic scorer is the fallback when it is absent or throws
   (`method=fallback`). Every route records `latencyMs` and `indexCallsSaved` in one `stage=route`
   telemetry event. Federated cross-subdomain answering stays deferred.
@@ -116,7 +116,7 @@ sidecar `sha256` values and state content versions), `pipelineVersion` (`PIPELIN
 ingest prompt files, empty when the directory is absent) and `configSubsetHash` (query-relevant
 config). Embedding model/dimension drift stays pinned in its own `index_meta` keys.
 
-`KnowledgeQueryApi__compileStatus` reports `unchanged | changed | drift | incomplete` with named
+`NopKmsSearchApi__compileStatus` reports `unchanged | changed | drift | incomplete` with named
 inputs and the build/generation id so a caller can tie a verdict to a specific disposable index.
 `changed` names exactly one differing input; `drift` names two or more. Missing metadata yields
 `incomplete` rather than an exception. The whole subdomain index is invalidated on non-embedding
@@ -154,7 +154,7 @@ A changed evidence hash marks the claim stale; without a ruling at
 `decisions/claim-ruling-<claimKey>.yaml` (`status: accepted|rejected`) the gate halts with guidance,
 a `claim-stale` workitem, and an ordered per-page queue at `<workdir>/workitems/claim-rework.yaml` (sorted by
 page, then stable claim key). A recorded ruling lets the unchanged acceptance path proceed.
-`KnowledgeQueryApi__claims` exposes the claims; `KnowledgeQueryApi__lineage` resolves a caller's
+`NopKmsSearchApi__claims` exposes the claims; `NopKmsSearchApi__lineage` resolves a caller's
 `claimKey` or `uri` into claim→evidence URI→page span chains with explicit `missing` and `stale`
 objects, confined to the selected library's corpus root. The `claim` chunk kind is opt-in per
 subdomain.
@@ -200,7 +200,7 @@ rotation, retention, concurrent append and replay idempotency keyed by `id`.
 `events.jsonl`: `{id,ts,traceId,spanId,operation,library,stage,event,outcome,detail}`.
 `cost.jsonl`: `{traceId,library,stage,model,inputTokens,outputTokens,ms,outcome}` with explicit
 zero-cost rows for deterministic stages. Both pass through JSON-aware `redact()`.
-`KnowledgeQueryApi__events` and `KnowledgeQueryApi__cost` expose them through `@selection`, which
+`NopKmsSearchApi__events` and `NopKmsSearchApi__cost` expose them through `@selection`, which
 supports per-subdomain chargeback and incident review. Trace context stays in `debug`; no
 standalone `__trace` operation.
 

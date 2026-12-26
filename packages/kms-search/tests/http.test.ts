@@ -107,42 +107,43 @@ void test('/search without an index returns 503 with guidance', async (t) => {
   const cfgPath = path.join(root, 'config.yaml');
   writeFileSync(cfgPath, `corpus: ${root}\nindex:\n  root: ${path.join(root, 'index-data')}\n`);
   const { url } = await startService(t, root, cfgPath, { buildIndex: false });
-  const { status, body } = await get(`${url}/search?q=x`);
+  const { status, body } = await get(`${url}/r/NopKmsSearchApi__search?q=x`);
   assert.equal(status, 503);
-  assert.match(body.error, /index\.ts/);
+  assert.equal(body.status, -1);
+  assert.equal(body.code, 'nop.err.kq.index.not-ready');
 });
 
 void test('GET and POST /search agree (roundtrip consistency)', async (t) => {
   const { root, cfgPath } = await buildFixture(t);
   const { url } = await startService(t, root, cfgPath);
-  const got = await get(`${url}/search?q=${encodeURIComponent('sync window table')}&limit=3`);
+  const got = await get(
+    `${url}/r/NopKmsSearchApi__search?q=${encodeURIComponent('sync window table')}&limit=3&@selection=${encodeURIComponent('results{doc,chapterFile,kind,title,pages,score,textSnippet,source},total,returned')}`,
+  );
   assert.equal(got.status, 200);
-  assert.ok(got.body.results.length >= 1);
-  const posted = await post(`${url}/search`, { q: 'sync window table', limit: 3 });
+  assert.ok(got.body.data.results.length >= 1);
+  assert.equal(got.body.status, 0);
+  const posted = await post(`${url}/r/NopKmsSearchApi__search`, {
+    q: 'sync window table',
+    limit: 3,
+    '@selection': 'results{doc,chapterFile,kind,title,pages,score,textSnippet,source},total,returned',
+  });
   assert.equal(posted.status, 200);
   // timings are naturally non-deterministic; the payload contract must roundtrip exactly
-  assert.deepEqual(posted.body.results, got.body.results, 'results identical');
+  assert.deepEqual(posted.body.data.results, got.body.data.results, 'results identical');
   assert.deepEqual(
     {
-      degraded: posted.body.degraded,
-      rerankMode: posted.body.rerankMode,
-      total: posted.body.total,
+      degraded: posted.body.data.degraded,
+      rerankMode: posted.body.data.rerankMode,
+      total: posted.body.data.total,
     },
-    { degraded: got.body.degraded, rerankMode: got.body.rerankMode, total: got.body.total },
+    {
+      degraded: got.body.data.degraded,
+      rerankMode: got.body.data.rerankMode,
+      total: got.body.data.total,
+    },
   );
-  const CONTRACT = [
-    'doc',
-    'class',
-    'chapter_file',
-    'kind',
-    'title',
-    'pages',
-    'score',
-    'summary_snippet',
-    'text_snippet',
-    'source',
-  ];
-  for (const hit of got.body.results) {
+  const CONTRACT = ['doc', 'chapterFile', 'kind', 'title', 'pages', 'score', 'textSnippet', 'source'];
+  for (const hit of got.body.data.results) {
     for (const key of CONTRACT) assert.ok(key in hit, `contract field ${key}`);
     assert.ok(hit.source.text_hash && hit.source.pages.length >= 1, 'provenance in payload');
   }
@@ -151,25 +152,25 @@ void test('GET and POST /search agree (roundtrip consistency)', async (t) => {
 void test('GET convenience filters (class/org/kind) compose into the filter', async (t) => {
   const { root, cfgPath } = await buildFixture(t);
   const { url } = await startService(t, root, cfgPath);
-  const hit = await get(`${url}/search?q=sync%20window&org=org-b`);
+  const hit = await get(`${url}/r/NopKmsSearchApi__search?q=sync%20window&org=org-b`);
   assert.equal(hit.status, 200);
-  assert.ok(hit.body.results.length >= 1);
-  assert.equal(hit.body.results[0].doc, 'org-b/fee-doc');
-  const miss = await get(`${url}/search?q=sync%20window&org=org-a`);
-  assert.equal(miss.body.total, 0, 'org filter excludes the doc');
+  assert.ok(hit.body.data.results.length >= 1);
+  assert.equal(hit.body.data.results[0].doc, 'org-b/fee-doc');
+  const miss = await get(`${url}/r/NopKmsSearchApi__search?q=sync%20window&org=org-a`);
+  assert.equal(miss.body.data.total, 0, 'org filter excludes the doc');
 });
 
 void test('bad requests return 400 with reasons', async (t) => {
   const { root, cfgPath } = await buildFixture(t);
   const { url } = await startService(t, root, cfgPath);
-  assert.equal((await get(`${url}/search`)).status, 400, 'missing q');
-  assert.equal((await get(`${url}/search?q=x&limit=0`)).status, 400, 'limit out of range');
+  assert.equal((await get(`${url}/r/NopKmsSearchApi__search`)).status, 400, 'missing q');
+  assert.equal((await get(`${url}/r/NopKmsSearchApi__search?q=x&limit=0`)).status, 400, 'limit out of range');
   assert.equal(
-    (await get(`${url}/search?q=x&filter=not-json`)).status,
+    (await get(`${url}/r/NopKmsSearchApi__search?q=x&filter=not-json`)).status,
     400,
     'malformed filter json',
   );
-  const badFilter = await post(`${url}/search`, {
+  const badFilter = await post(`${url}/r/NopKmsSearchApi__search`, {
     q: 'x',
     filter: { field: 'evil', operator: '=', value: '1' },
   });
@@ -180,14 +181,11 @@ void test('bad requests return 400 with reasons', async (t) => {
 void test('/stats freshness matches what the index CLI produced', async (t) => {
   const { root, cfgPath } = await buildFixture(t);
   const { url, state } = await startService(t, root, cfgPath);
-  const { status, body } = await get(`${url}/stats`);
+  const { status, body } = await get(`${url}/r/NopKmsSearchApi__stats`);
   assert.equal(status, 200);
-  assert.equal(body.index.docs, 1);
-  assert.equal(body.freshness.walked, 1);
-  assert.equal(body.freshness.stale.length, 0);
-  assert.equal(body.index.chunk_count, state.store!.docChunkCount('org-b/fee-doc'));
-  assert.ok(body.index.chunk_count >= 1);
-  assert.ok(body.freshness.last_index_at, 'last index timestamp present');
+  assert.equal(body.status, 0);
+  assert.equal(body.data.docs, 1);
+  assert.equal(body.data.chunks, state.store!.docChunkCount('org-b/fee-doc'));
 });
 
 void test('parseSearchRequest: merges flat params with a filter json param', () => {
@@ -264,47 +262,3 @@ void test('openReadOnly: a read handle keeps working while a writer commits', ()
 
 // ---- WI8 traceability surface (additive): /v1 scope mapping and machine-readable
 // surface invariants. ----
-
-void test('/v1/traceability routes require the search scope (403 without it)', async (t) => {
-  const root = mkdtempSync(path.join(tmpdir(), 'kqs-http-tracescope-'));
-  t.after(() => {
-    rmSync(root, { recursive: true, force: true });
-  });
-  const cfgPath = path.join(root, 'config.yaml');
-  writeFileSync(
-    cfgPath,
-    [
-      `corpus: ${root}`,
-      'index:',
-      `  root: ${path.join(root, 'index-data')}`,
-      'embedding:',
-      '  adapter: none',
-      'server:',
-      '  auth-tokens:',
-      '    - token: graph-only-tok',
-      '      scopes: [graph]',
-    ].join('\n'),
-  );
-  const config = await loadConfig({ userConfig: cfgPath });
-  config.server.port = 0;
-  const state = await ServiceState.open({
-    config,
-    root,
-    indexRoot: path.join(root, 'index-data'),
-    log: () => {},
-  });
-  const server = await startHttpServer(state, { port: 0 });
-  t.after(() => {
-    server.close();
-    state.close();
-  });
-  const addr = server.address() as { port: number };
-  const base = `http://127.0.0.1:${addr.port}`;
-  const res = await fetch(`${base}/v1/traceability/gaps`, {
-    headers: { authorization: 'Bearer graph-only-tok' },
-  });
-  assert.equal(res.status, 403);
-  const body = await res.json();
-  assert.equal(body.error.code, 'permission-denied');
-  assert.match(body.error.message, /'search' scope/);
-});

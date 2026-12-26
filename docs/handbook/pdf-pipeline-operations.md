@@ -182,6 +182,31 @@ packages/kms-ingest/deploy/offline-install.sh --jar /media/usb/nop-cli.jar --sto
 
 The script fails fast when the store is missing or empty, runs `pnpm -C tools/ingest-pipeline install --offline --frozen-lockfile --store-dir <store>` (the only `pnpm-lock.yaml` is there), installs the pinned jar with `install-nop-cli.mjs`, verifies it and runs the dependency probe. `--dry-run` prints the exact commands. MinerU is provisioned per machine by its own guide (`docs/handbook/local-model-deployment.md`, paths in `docs/context/public-tool-locations.md`).
 
+## Unified control face (M2-WI2)
+
+The deployment is served by the unified app (`packages/kms-app`): one process, one
+port (`KMS_PORT`, default 8130), one token (`KMS_TOKEN`). `/health`, `/metrics` and
+`/openapi.json` are public; every canonical operation — ingest `/r/NopKmsIngestApi__*`,
+search `/r/NopKmsSearchApi__*`, wiki `/r/NopKmsWikiApi__*`, the preserved
+LoginApi/NopAuth*/NopKmsLibrary*/NopKmsApiToken families, and the `/f/upload` +
+`/f/download/{fileId}` binary pair — requires `Authorization: Bearer $KMS_TOKEN`.
+The legacy `/v1/*` REST surface is removed with no aliases.
+
+The control face is the workspace launcher:
+
+```bash
+bin/kms serve start --confirm    # detached; ready = /health ok
+bin/kms serve status --confirm   # exit 0 ready | 1 not ready | 3 not running
+bin/kms serve stop --confirm     # SIGTERM, graceful drain, exit; then it PROVES the
+                                 # stop: pid exited, port freed, data-root lock released
+```
+
+`stop` closes ISS-0001: the launcher waits for the process itself to exit and then
+re-acquires the data-root lock through a fresh `JobStore.open` as direct evidence the
+single-writer lock is released. The same launcher hosts the local CLI (`kms ingest`,
+`kms search`, `kms index`) — the same core functions the canonical HTTP operations
+serve, with no server start (requirement AC8).
+
 ## Start, stop and status
 
 ### launchd (macOS user service)
@@ -234,7 +259,7 @@ A foreground run stops with `Ctrl-C` (SIGINT) or SIGTERM and exits 0 after a cle
 ```bash
 BASE=http://127.0.0.1:8130
 curl -fsS "$BASE/health" | jq .
-curl -fsS "$BASE/v1/capabilities" | jq '{service: .data.service, endpoints: (.data.endpoints | length)}'
+curl -fsS -H "Authorization: Bearer $PDF_PIPELINE_TOKEN" "$BASE/r/NopKmsIngestApi__capabilities" | jq '{service: .data.service, endpoints: (.data.endpoints | length)}'
 ```
 
 `jq` is optional; drop the pipe to see the raw envelope. `/health` returns 503 with reasons when the data root, disk floor or ingest CLI is not ready.
@@ -246,7 +271,7 @@ export PDF_PIPELINE_TOKEN='<token>'
 node packages/kms-ingest/client.mjs doctor
 ```
 
-`doctor` probes `/health`, `/v1/capabilities` and the scoped `/v1/queue`, and reports `service`, `version`, `health`, `auth`, `ingestCli` and `dataRoot`. It exits non-zero unless health is ok and auth is `not-required` or `ok`.
+`doctor` probes `/health`, the canonical `NopKmsIngestApi__capabilities` and `NopKmsIngestApi__queue` operations, and reports `service`, `version`, `health`, `auth`, `ingestCli` and `dataRoot`. It exits non-zero unless health is ok and auth is `not-required` or `ok`.
 
 One small round trip (`--until S0` needs no MinerU or model call):
 
@@ -260,7 +285,7 @@ A succeeded job writes a workdir ZIP with a manifest; `unzip -t` must report no 
 
 ## Dependency probe
 
-`/health` and `/v1/capabilities` carry a path-free `dependencies` summary: `status` (`ok` or `degraded`), `counts` over the closed vocabulary `ok`, `missing`, `version-mismatch`, `checksum-mismatch`, and per-dependency items (capabilities adds a `probe` flag). It checks Node, Java, nop-cli (launcher version and jar hash), MinerU and the ingest package's JS dependencies. It never carries command output, a path or a secret, and it never changes readiness or the HTTP status.
+`/health` and `NopKmsIngestApi__capabilities` carry a path-free `dependencies` summary: `status` (`ok` or `degraded`), `counts` over the closed vocabulary `ok`, `missing`, `version-mismatch`, `checksum-mismatch`, and per-dependency items (capabilities adds a `probe` flag). It checks Node, Java, nop-cli (launcher version and jar hash), MinerU and the ingest package's JS dependencies. It never carries command output, a path or a secret, and it never changes readiness or the HTTP status.
 
 The probe is off in the shipped service defaults and enabled in `deploy/env.example`; set `PDF_PIPELINE_DEPENDENCIES_PROBE=true` to turn it on. `PDF_PIPELINE_DEPENDENCIES_TIMEOUT_MS` bounds one probe (default 10000; the child gets SIGKILL on expiry). The service spawns `node <ingestCli> --doctor --json` once at startup, so the summary can be stale until the service restarts. The probe reads the same reviewed `packages/kms-ingest/deploy/pins.json` as the installer.
 
@@ -293,8 +318,8 @@ The service resolves tokens once at process start: an env change takes effect on
 
    ```bash
    BASE=http://127.0.0.1:8130
-   curl -s -o /dev/null -w 'new %{http_code}\n' -H "Authorization: Bearer $NEW" "$BASE/v1/queue"   # 200
-   curl -s -o /dev/null -w 'old %{http_code}\n' -H "Authorization: Bearer $OLD" "$BASE/v1/queue"   # 200
+   curl -s -o /dev/null -w 'new %{http_code}\n' -H "Authorization: Bearer $NEW" "$BASE/r/NopKmsIngestApi__queue"   # 200
+   curl -s -o /dev/null -w 'old %{http_code}\n' -H "Authorization: Bearer $OLD" "$BASE/r/NopKmsIngestApi__queue"   # 200
    ```
 
 4. Remove `PDF_PIPELINE_TOKEN_PREVIOUS` from the env file.
@@ -309,7 +334,7 @@ Clients must be switched to the new token between steps 2 and 5.
 | --- | --- |
 | Service log (JSON per line) | stderr → launchd `StandardErrorPath` file or the systemd journal |
 | Rotating file log | `PDF_PIPELINE_LOG_DIR`, daily file `pdf-pipeline.log-<YYYY-MM-DD>` |
-| Per-job worker log | `<data-root>/jobs/<jobId>/worker.log`, also `GET /v1/jobs/<id>/log?tail=50` |
+| Per-job worker log | `<data-root>/jobs/<jobId>/worker.log`; the canonical face serves it via the `/f/download/{fileId}` link minted by `GET /r/NopKmsIngestApi__jobFiles?jobId=<id>` (the legacy `?tail=` route was removed with M2-WI2 zero-compat) |
 | Access log | one `http.request` line per request in the service log |
 
 ```bash
@@ -350,7 +375,7 @@ Purge old results deliberately:
 
 ```bash
 node packages/kms-ingest/client.mjs purge
-# or: curl -X POST -H "Authorization: Bearer $PDF_PIPELINE_TOKEN" http://127.0.0.1:8130/v1/admin/purge
+# or: curl -X POST -H "Authorization: Bearer $KMS_TOKEN" http://127.0.0.1:8130/r/NopKmsIngestApi__purgeJobs
 ```
 
 The sweep deletes artifacts first and then writes an `expired` tombstone, so an interrupted purge retries on the next sweep. A published corpus workdir lives outside the job directory and is never deleted by retention.

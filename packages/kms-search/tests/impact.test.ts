@@ -372,7 +372,7 @@ void test('impact_analysis MCP schema matches the golden snapshot byte gate', ()
   assert.deepEqual(schemas.impact_analysis.outputSchema, golden.impact_analysis.outputSchema);
 });
 
-void test('canonical /r/ + /v1/traceability/impact faces over a seeded service', async (t) => {
+void test('canonical /r/NopKmsSearchApi__impactAnalysis face over a seeded service', async (t) => {
   const root = mkdtempSync(path.join(tmpdir(), 'kqs-impact-svc-'));
   t.after(() => {
     rmSync(root, { recursive: true, force: true });
@@ -429,7 +429,7 @@ void test('canonical /r/ + /v1/traceability/impact faces over a seeded service',
   // canonical: invalid refs → the registered nop.err code
   const rpc = async (payload: any) =>
     (
-      await fetch(`${base}/r/KnowledgeQueryApi__impactAnalysis`, {
+      await fetch(`${base}/r/NopKmsSearchApi__impactAnalysis`, {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify(payload),
@@ -449,22 +449,4 @@ void test('canonical /r/ + /v1/traceability/impact faces over a seeded service',
   assert.equal(good.data.dependentRequirements.length, 1);
   assert.deepEqual(good.data.warnings, [IMPACT_WARNING_GRAPH_EDGES]);
 
-  // /v1 GET: repeated percent-encoded refs params (explode form)
-  const url =
-    `${base}/v1/traceability/impact?refs=${encodeURIComponent(REF)}` +
-    `&refs=${encodeURIComponent(VFS)}&depth=1`;
-  const res = await fetch(url);
-  assert.equal(res.status, 200);
-  const body = await res.json();
-  // /v1 adapters answer with the raw envelope + usage line (no ApiResponse wrapper)
-  assert.ok(body.usage);
-  assert.deepEqual(body.refs, [REF, VFS].sort());
-  // each ref decoded exactly once — the vfs path arrives intact, no comma splitting
-  assert.ok(body.gaps.some((g: any) => g.ref === VFS));
-
-  // /v1 parameter error → 400 invalid-parameter
-  const badRes = await fetch(`${base}/v1/traceability/impact?depth=1`);
-  assert.equal(badRes.status, 400);
-  const badBody = await badRes.json();
-  assert.equal(badBody.error.code, 'invalid-parameter');
 });

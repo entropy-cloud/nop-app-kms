@@ -6,7 +6,7 @@
 //
 // WRITE-ONLY by contract: the tool validates, ingests, and reports per-record
 // acceptance/rejection. It provides NO query and NO derivation output — confirmation
-// state is derived by the query faces (KnowledgeQueryApi__traceability,
+// state is derived by the query faces (NopKmsSearchApi__traceability,
 // /v1/traceability/*, MCP) reading the stored objects; the canonical/MCP query surface
 // offers no confirmation write operation at all (§7 权限矩阵: AI/查询面不得写入人类确认).
 //

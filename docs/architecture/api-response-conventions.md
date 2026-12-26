@@ -1,6 +1,12 @@
 # API Response Conventions（Java 兼容的线协议）
 
-> Normative owner doc for every HTTP/RPC surface of `packages/kms-search`.
+> Normative owner doc for every HTTP/RPC surface of the unified KMS app: `packages/kms-search`
+> (canonical `/r/NopKmsSearchApi__*`, `/r/NopKmsWikiApi__*` and the preserved
+> LoginApi/NopAuth*/NopKmsLibrary*/NopKmsApiToken families) AND `packages/kms-ingest`
+> (canonical `/r/NopKmsIngestApi__*`, error namespace `nop.err.kms.ingest.*`, binary pair
+> `/f/upload` + `/f/download/{fileId}` per docs/analysis/2026-12-26-nopfile-contract-research.md).
+> The legacy unversioned routes are removed (M2-WI2 zero-compat); the canonical surface is the
+> only surface, and the merged `/openapi.json` of the unified app is its machine-readable projection.
 > The TypeScript server is the current implementation; a Java server replaces it in a later version.
 > The wire contract defined here is language-neutral and must not change when the implementation language changes.
 
@@ -32,23 +38,23 @@ Alien to ad-hoc wrappers; match the nop-entropy `io.nop.api.core.beans.ApiRespon
 
 | Operation (`/r/{operationName}`) | Legacy routes | Purpose |
 | --- | --- | --- |
-| `KnowledgeQueryApi__search` | `GET/POST /search`, `/v1/search` | ranked hits + optional structural attributes |
-| `KnowledgeQueryApi__deepsearch` | `POST /deepsearch`, `/v1/deepsearch` | cited analysis answer + evidence ledger |
-| `KnowledgeQueryApi__synthesize` | — (new) | answer synthesis over retrieved evidence: `mode=compact|refine|tree`, `source=text|chapterText`, `limit` |
-| `KnowledgeQueryApi__readChapter` | `GET /chapter`, `/v1/chapter` | full chapter Markdown from the authoritative workdir |
-| `KnowledgeQueryApi__graphNeighbors` | `GET /v1/graph/neighbors` | typed-graph BFS neighbours |
-| `KnowledgeQueryApi__graphPath` | `GET /v1/graph/path` | typed-graph shortest path |
-| `KnowledgeQueryApi__stats` | `GET /stats`, `/v1/stats` | index/health statistics |
-| `KnowledgeQueryApi__libraries` | — (new, delivered) | registered libraries visible to the caller: `default` plus `libraries[{id,name,description,profile,access,indexReady}]`; does not take a `library` argument |
-| `KnowledgeQueryApi__evaluate` | — (new) | batch retrieval evaluation: `cases[{q,gold,anchors}]`, `limit`, `k`; returns `cases` + `aggregate` metrics |
-| `KnowledgeQueryApi__claims` | — (new, delivered) | library-scoped atomic claims with located evidence; `id,claimKey,statement,evidence,status,label,source,compileKey` |
-| `KnowledgeQueryApi__lineage` | — (new, delivered) | library-scoped claim→evidence URI→page span resolution; explicit missing/stale report |
-| `KnowledgeQueryApi__compileStatus` | — (new, delivered) | compile fingerprint verdict with named drift inputs and opt-in chapter hash diff |
-| `KnowledgeQueryApi__events` | — (new, delivered) | append-only event records from `telemetry/<library>/events.jsonl` |
-| `KnowledgeQueryApi__cost` | — (new, delivered) | cost ledger from `telemetry/<library>/cost.jsonl`, incl. zero-cost deterministic rows |
-| `KnowledgeQueryApi__route` | — (new, delivered) | front-door scope decision with deterministic fallback; library-exempt, `q` only |
-| `KnowledgeQueryApi__domain` | `GET /domain/*`, `/v1/domain/*` | glossary / bilingual terms / concept map |
-| `KnowledgeQueryApi__reindex` | `POST /admin/reindex` | rebuild the disposable index |
+| `NopKmsSearchApi__search` | `GET/POST /search`, `/v1/search` | ranked hits + optional structural attributes |
+| `NopKmsSearchApi__deepsearch` | `POST /deepsearch`, `/v1/deepsearch` | cited analysis answer + evidence ledger |
+| `NopKmsSearchApi__synthesize` | — (new) | answer synthesis over retrieved evidence: `mode=compact|refine|tree`, `source=text|chapterText`, `limit` |
+| `NopKmsSearchApi__readChapter` | `GET /chapter`, `/v1/chapter` | full chapter Markdown from the authoritative workdir |
+| `NopKmsSearchApi__graphNeighbors` | `GET /v1/graph/neighbors` | typed-graph BFS neighbours |
+| `NopKmsSearchApi__graphPath` | `GET /v1/graph/path` | typed-graph shortest path |
+| `NopKmsSearchApi__stats` | `GET /stats`, `/v1/stats` | index/health statistics |
+| `NopKmsSearchApi__libraries` | — (new, delivered) | registered libraries visible to the caller: `default` plus `libraries[{id,name,description,profile,access,indexReady}]`; does not take a `library` argument |
+| `NopKmsSearchApi__evaluate` | — (new) | batch retrieval evaluation: `cases[{q,gold,anchors}]`, `limit`, `k`; returns `cases` + `aggregate` metrics |
+| `NopKmsSearchApi__claims` | — (new, delivered) | library-scoped atomic claims with located evidence; `id,claimKey,statement,evidence,status,label,source,compileKey` |
+| `NopKmsSearchApi__lineage` | — (new, delivered) | library-scoped claim→evidence URI→page span resolution; explicit missing/stale report |
+| `NopKmsSearchApi__compileStatus` | — (new, delivered) | compile fingerprint verdict with named drift inputs and opt-in chapter hash diff |
+| `NopKmsSearchApi__events` | — (new, delivered) | append-only event records from `telemetry/<library>/events.jsonl` |
+| `NopKmsSearchApi__cost` | — (new, delivered) | cost ledger from `telemetry/<library>/cost.jsonl`, incl. zero-cost deterministic rows |
+| `NopKmsSearchApi__route` | — (new, delivered) | front-door scope decision with deterministic fallback; library-exempt, `q` only |
+| `NopKmsSearchApi__domain` | `GET /domain/*`, `/v1/domain/*` | glossary / bilingual terms / concept map |
+| `NopKmsSearchApi__reindex` | `POST /admin/reindex` | rebuild the disposable index |
 | `LoginApi__login` | `/r/` only (Nop canonical, public) | `principalId` + `principalSecret` -> `LoginResult` (access/refresh tokens, `expiresIn` in seconds) |
 | `LoginApi__logout` | `/r/` only (Nop canonical, public) | `accessToken` -> `null`; marks `logoutTime`/`logoutType` on the session row |
 | `LoginApi__refreshToken` | `/r/` only (Nop canonical, public) | `refreshToken` -> rotated tokens in the same session row |
@@ -60,21 +66,21 @@ Alien to ad-hoc wrappers; match the nop-entropy `io.nop.api.core.beans.ApiRespon
 | `NopKmsLibrary__findPage` / `__get` / `__save` / `__update` / `__delete` / `__importFromYaml` | `/r/` only (Nop canonical) | admin library-registry CRUD over `NopKmsLibrary`; `__importFromYaml` upserts the YAML registry idempotently and never deletes |
 | `NopKmsLibraryMember__save` / `__delete` | `/r/` only (Nop canonical) | admin membership upsert (`libraryId`, `userId`, `accessLevel`) / delete |
 | `NopKmsApiToken__findPage` / `__mint` / `__revoke` | `/r/` only (Nop canonical) | admin machine-token page / mint (plaintext returned once) / revoke |
-| `KnowledgeWikiApi__pages` | — (new, delivered) | library-scoped published wiki pages only: `library`, optional `target`; `{library,pages[],total}` |
-| `KnowledgeWikiApi__page` | — (new, delivered) | one published wiki page by `key` or `target`+`page`; explicit `not-found` / `unpublished` reasons |
-| `KnowledgeWikiApi__wikiStatus` | — (new, delivered) | published wiki status: `pageCount`, `trustDistribution`, `compileKey`, `sourceKernel`, per-target detail |
-| `KnowledgeQueryApi__traceability` | `GET /v1/traceability/requirement` (`?requirementId=` or `?requirementKey=`, exactly one; frozen by-id `GET /v1/traceability/requirement/{id}` kept) | chain query for one requirement — by version id or by T1 logical key resolved to its accepted version: legs + typed gaps + real-leg coverage + `requirementKey?`/`versionState` + T2 `verification` (`tests[]` deduped by objectId with the v1/legacy `rawEvidence` rules, `outcomes` histogram; field registration only — no new error codes; `coverage.verified` semantics unchanged, `verified=true` never means tests passed) + optional T6 `acceptanceRefs` (the declared acceptance denominator echoed verbatim from the requirement object's metadata, UTF-8 sorted; field registration only — no new error codes; absent when the requirement declares no sidecar, never faked with an empty array) + T3 `confirmation` (`{targetRequirementId, requirementKey?, state ∈ confirmed|partial|unconfirmed|conflict, confirmedRefs, unconfirmedRefs, conflicts[], latest[]}` derived at query time from stored `confirmation-v1` objects; field registration only — no new error codes) + T3 `reviewState ∈ current|pending-review|unconfirmed|conflict` |
-| `KnowledgeQueryApi__traceabilityGaps` | `GET /v1/traceability/gaps?kind=...` | WI8 per-requirement gap report; optional `kind` filter over the closed gap union; rows carry the T3-derived `reviewState`/`confirmationState` pair (field registration only — no new error codes) |
-| `KnowledgeQueryApi__symbolTrace` | `GET /v1/traceability/symbol/{ref}` | T8 reverse trace: objects anchoring or linking to a `nop-code:`/`vfs:` ref or ko id; stored-anchor legs carry `anchorKind`/`anchorStatus`/`reason` and the `<anchorKind>-anchor` leg name, resolved per scheme through the injected resolver seams; top-level `gaps[]` is always present (unresolved → `unresolved-link`, degraded → `degraded-anchor`) |
-| `KnowledgeQueryApi__impactAnalysis` | `GET /v1/traceability/impact` (`refs=<percent-encoded>` repeated query parameters, `style: form, explode: true`, each ref encoded individually; optional `depth=` integer 1..3) | T4 impact analysis (requirements-traceability design §5.5): request `{refs: string[], depth?: integer}` — `refs` entries must be `nop-code:<symbolId>` or `vfs:<path>`, deduped and UTF-8 sorted, echoed as `refs`; empty array / foreign scheme (incl. `ko_`/`requirement:`) / non-integer or out-of-range `depth` → `nop.err.kq.search.invalid-parameter` with `errors.field`; format-legal refs with no match or unresolved anchors land in `gaps[]` with HTTP 200. Response `{refs, affectedRequirements[{requirementId, requirementKey?, via[{kind ∈ anchor\|implements\|affects, ref, sourceObjectId?}]}], dependentRequirements[{requirementId, requirementKey?, viaRequirementId, depth}], regressionTests[{objectId, requirementId, outcome, acs[], rawEvidence}], gaps[], dependencyCycles[][], fingerprintState ∈ absent\|matched\|stale, truncated, warnings[]}` (field registration only — no new error codes); `warnings` always contains `code-graph-edges-may-be-incomplete` and adds `dependency-depth-truncated` when `truncated=true` |
-| `KnowledgeQueryApi__modelChecks` | `GET /v1/model/checks?tool=&status=&model=` | M-K6 check-result retrieval over the knowledge-object store: optional flat `tool` / `status` / `model` filters; returns `{filters, checks[], counts, total}` |
-| `KnowledgeQueryApi__derivedKnowledge` | `GET /v1/knowledge/derived?epistemic=&channel=&kind=&subject=&scope=` | M3-WI9 derived-knowledge retrieval over the knowledge-object store: optional flat filters; judgment entries read-only with `actor` / `rationale`; items carry the T5 `unresolvedRefs?` field (failed exact-reference tokens, field registration only — no new error codes) |
+| `NopKmsWikiApi__pages` | — (new, delivered) | library-scoped published wiki pages only: `library`, optional `target`; `{library,pages[],total}` |
+| `NopKmsWikiApi__page` | — (new, delivered) | one published wiki page by `key` or `target`+`page`; explicit `not-found` / `unpublished` reasons |
+| `NopKmsWikiApi__wikiStatus` | — (new, delivered) | published wiki status: `pageCount`, `trustDistribution`, `compileKey`, `sourceKernel`, per-target detail |
+| `NopKmsSearchApi__traceability` | `GET /v1/traceability/requirement` (`?requirementId=` or `?requirementKey=`, exactly one; frozen by-id `GET /v1/traceability/requirement/{id}` kept) | chain query for one requirement — by version id or by T1 logical key resolved to its accepted version: legs + typed gaps + real-leg coverage + `requirementKey?`/`versionState` + T2 `verification` (`tests[]` deduped by objectId with the v1/legacy `rawEvidence` rules, `outcomes` histogram; field registration only — no new error codes; `coverage.verified` semantics unchanged, `verified=true` never means tests passed) + optional T6 `acceptanceRefs` (the declared acceptance denominator echoed verbatim from the requirement object's metadata, UTF-8 sorted; field registration only — no new error codes; absent when the requirement declares no sidecar, never faked with an empty array) + T3 `confirmation` (`{targetRequirementId, requirementKey?, state ∈ confirmed|partial|unconfirmed|conflict, confirmedRefs, unconfirmedRefs, conflicts[], latest[]}` derived at query time from stored `confirmation-v1` objects; field registration only — no new error codes) + T3 `reviewState ∈ current|pending-review|unconfirmed|conflict` |
+| `NopKmsSearchApi__traceabilityGaps` | `GET /v1/traceability/gaps?kind=...` | WI8 per-requirement gap report; optional `kind` filter over the closed gap union; rows carry the T3-derived `reviewState`/`confirmationState` pair (field registration only — no new error codes) |
+| `NopKmsSearchApi__symbolTrace` | `GET /v1/traceability/symbol/{ref}` | T8 reverse trace: objects anchoring or linking to a `nop-code:`/`vfs:` ref or ko id; stored-anchor legs carry `anchorKind`/`anchorStatus`/`reason` and the `<anchorKind>-anchor` leg name, resolved per scheme through the injected resolver seams; top-level `gaps[]` is always present (unresolved → `unresolved-link`, degraded → `degraded-anchor`) |
+| `NopKmsSearchApi__impactAnalysis` | `GET /v1/traceability/impact` (`refs=<percent-encoded>` repeated query parameters, `style: form, explode: true`, each ref encoded individually; optional `depth=` integer 1..3) | T4 impact analysis (requirements-traceability design §5.5): request `{refs: string[], depth?: integer}` — `refs` entries must be `nop-code:<symbolId>` or `vfs:<path>`, deduped and UTF-8 sorted, echoed as `refs`; empty array / foreign scheme (incl. `ko_`/`requirement:`) / non-integer or out-of-range `depth` → `nop.err.kq.search.invalid-parameter` with `errors.field`; format-legal refs with no match or unresolved anchors land in `gaps[]` with HTTP 200. Response `{refs, affectedRequirements[{requirementId, requirementKey?, via[{kind ∈ anchor\|implements\|affects, ref, sourceObjectId?}]}], dependentRequirements[{requirementId, requirementKey?, viaRequirementId, depth}], regressionTests[{objectId, requirementId, outcome, acs[], rawEvidence}], gaps[], dependencyCycles[][], fingerprintState ∈ absent\|matched\|stale, truncated, warnings[]}` (field registration only — no new error codes); `warnings` always contains `code-graph-edges-may-be-incomplete` and adds `dependency-depth-truncated` when `truncated=true` |
+| `NopKmsSearchApi__modelChecks` | `GET /v1/model/checks?tool=&status=&model=` | M-K6 check-result retrieval over the knowledge-object store: optional flat `tool` / `status` / `model` filters; returns `{filters, checks[], counts, total}` |
+| `NopKmsSearchApi__derivedKnowledge` | `GET /v1/knowledge/derived?epistemic=&channel=&kind=&subject=&scope=` | M3-WI9 derived-knowledge retrieval over the knowledge-object store: optional flat filters; judgment entries read-only with `actor` / `rationale`; items carry the T5 `unresolvedRefs?` field (failed exact-reference tokens, field registration only — no new error codes) |
 
 `__libraries` is delivered: it returns the registry's `default` id and the visible library beans
 with read-only `indexReady` derived from the bound index file, requires the `search` scope, and
 supports `@selection` like any other operation.
 
-`KnowledgeQueryApi__compileStatus` is delivered: it is library-scoped, requires the `search` scope,
+`NopKmsSearchApi__compileStatus` is delivered: it is library-scoped, requires the `search` scope,
 and returns `{library, buildId, fingerprint, verdict, inputs{stored,current}, drift}`. `verdict` is
 `unchanged` (no named input differs), `changed` (exactly one input differs), `drift` (two or more
 differ, or the stored fingerprint disagrees with the stored inputs), or `incomplete` (metadata
@@ -86,7 +92,7 @@ attribute is projected only when requested via `include=chapterDiff` or `@select
 it compares recorded `chapter_hashes` with live sidecar `sha256` values and writes no artifact.
 Unknown fields in `@selection` still fail with `nop.err.kq.search.invalid-selection`.
 
-`KnowledgeQueryApi__events` and `KnowledgeQueryApi__cost` are delivered: both are library-scoped,
+`NopKmsSearchApi__events` and `NopKmsSearchApi__cost` are delivered: both are library-scoped,
 require the `search` scope, and return `{library, records:[...], total}`. Optional flat arguments
 are `limit` (default 100, max 1000), `since` (ISO timestamp) and `outcome` (`ok|error`); `total`
 counts all matches before the limit. A library with no telemetry directory returns an empty list,
@@ -98,7 +104,7 @@ document quotes and secret-like keys are dropped before a row reaches disk or a 
 `@selection=records{...}` projects both operations and unknown fields still fail with
 `nop.err.kq.search.invalid-selection`.
 
-`KnowledgeQueryApi__route` is delivered: it is library-exempt, takes a flat `q` (or `question`)
+`NopKmsSearchApi__route` is delivered: it is library-exempt, takes a flat `q` (or `question`)
 argument, and never reads or accepts `library`. It requires the `search` scope and returns
 `{library, scope, reason, method, latencyMs, indexCallsSaved}`; `scope` is one of `in-scope`,
 `needs-retrieval`, `out-of-scope`, `unsupported` and `method` is `decision` or `fallback`. A question
@@ -108,7 +114,7 @@ stage `route` to `telemetry/<library>/events.jsonl` with `detail.scope`, `detail
 `detail.indexCallsSaved`; the generic dispatch completion is suppressed, and no query or document
 text is recorded. `@selection` projects the DTO as on any other operation.
 
-`KnowledgeQueryApi__claims` is delivered: it is library-scoped, requires the `search` scope, and
+`NopKmsSearchApi__claims` is delivered: it is library-scoped, requires the `search` scope, and
 reads `claims.yaml` from that library's analyzed corpus root (a missing file returns an empty
 list). It returns `{library, claims:[{id,claimKey,statement,evidence,status,label,source,compileKey}], total}`;
 each evidence item is `{uri,quote,textHash?}` with an `analyzed://` URI. Only claims that pass the
@@ -116,7 +122,7 @@ locate-before-write gate at `exact` or `normalized` mode are stored; fuzzy-only 
 summary-sourced claims are workitems. `@selection` projects both the claim rows and the top-level
 bean, and unknown fields fail with `nop.err.kq.search.invalid-selection`.
 
-`KnowledgeQueryApi__lineage` is delivered: it is library-scoped, requires the `search` scope,
+`NopKmsSearchApi__lineage` is delivered: it is library-scoped, requires the `search` scope,
 and reads `claims.yaml` plus `analyzed/<target>/conversion/full.md` from the selected library's analyzed corpus
 root (no index is needed). A request carries a required selector: `claimKey` **or** `uri`,
 supplied by the caller from a prior `__claims`/`__synthesize` response; there is no `answerId`
@@ -129,7 +135,7 @@ rows carry the claim's stale `status`, and a URI is never resolved by guessing a
 page or another library. `@selection` projects the top-level bean and every nested row, and
 unknown fields fail with `nop.err.kq.search.invalid-selection`.
 
-The three `KnowledgeWikiApi__*` operations are delivered and read-only: they resolve one
+The three `NopKmsWikiApi__*` operations are delivered and read-only: they resolve one
 registered library through the same registry/visibility gate as `__claims`, read only that
 library's corpus-root wiki artifacts, and require the `search` scope. `__pages` returns
 `{library,pages:[{key,target,page,title,text,trust,sourceKernel,compileKey,publishRunId,sourceUri}],total}`
@@ -142,7 +148,7 @@ returns `{library,pageCount,trustDistribution,compileKey,sourceKernel,targets,in
 `nop.err.kq.search.invalid-selection`. Generation, check and publication are operator CLI
 verbs; no canonical operation exposes them.
 
-The three `KnowledgeQueryApi__traceability` / `__traceabilityGaps` / `__symbolTrace`
+The three `NopKmsSearchApi__traceability` / `__traceabilityGaps` / `__symbolTrace`
 operations are delivered and read-only (design `docs/design/nop-platform-knowledge-governance-design.md`
 §3): they wrap the internal `packages/kms-search/src/traceability.ts` chain API with no
 logic moves, take flat arguments (exactly one of `requirementId` / `requirementKey` for the
@@ -178,7 +184,7 @@ are forward-only adapters: they translate path/query parameters and map the cano
 onto the `/v1` taxonomy (400 `invalid-parameter` with `detail.field`/`detail.allowed`, 404
 `not-found`) and carry no derivation logic of their own.
 
-`KnowledgeQueryApi__impactAnalysis` (T4) is delivered on the same terms: read-only,
+`NopKmsSearchApi__impactAnalysis` (T4) is delivered on the same terms: read-only,
 `search` scope, `@selection` supported, derivation in
 `packages/kms-search/src/impact.ts` with the canonical `/r/` operation, the
 `/v1/traceability/impact` adapter and the MCP `impact_analysis` tool wrapping it
@@ -199,7 +205,7 @@ No standalone `__trace` operation: trace context stays in the `debug` DTO. `__li
 `__route` are library-selection operations and are exempt from the `library` argument; every
 other operation — including all three wiki operations — must be library-scoped.
 
-`KnowledgeQueryApi__modelChecks` is delivered (M-K6): it is a read-only,
+`NopKmsSearchApi__modelChecks` is delivered (M-K6): it is a read-only,
 knowledge-object-store operation that requires the `search` scope. It retrieves ingested
 check-tool results — state-machine proof checks (the §8 four-state
 `PASS | FAIL | NOT-APPLICABLE | VACUOUS-BY-CONSTRUCTION`, verbatim) and consistency
@@ -216,7 +222,7 @@ an un-ingested tool, or a status nothing holds is the honest empty envelope
 (`checks: []`, `counts: {}`, `total: 0`) with the per-status `counts` of the filtered
 set — never an error; there is no enum gate on `status` at query time.
 
-`KnowledgeQueryApi__derivedKnowledge` is delivered (M3-WI9): it is a read-only,
+`NopKmsSearchApi__derivedKnowledge` is delivered (M3-WI9): it is a read-only,
 knowledge-object-store operation that requires the `search` scope and answers
 `{filters, items, counts{byEpistemic,byChannel}, malformed, skipped, total}` over the
 `derived-knowledge` objects written by the M3-WI8 knowledge-report ingest. The optional
@@ -242,7 +248,7 @@ Adapters translate legacy parameter names into `SearchRequestBean` / etc. and pr
 ## 4. `@selection` semantics
 
 - The caller narrows the returned bean graph with `@selection` in the query string or as a body key:
-  `GET /r/KnowledgeQueryApi__search?q=JSON-CODE&@selection=results{doc,chapterFile,pages,text,chapterText,keywords,summary},total,returned`
+  `GET /r/NopKmsSearchApi__search?q=JSON-CODE&@selection=results{doc,chapterFile,pages,text,chapterText,keywords,summary},total,returned`
 - Syntax: comma-separated field paths; `field{subField,...}` for nested beans; absent or `*` means the **default selection**.
 - Precedence: explicit request argument > URL path selection > `?@selection=` query parameter (align with `nopRpcResolver.ts`).
 - Unknown fields are a hard failure `nop.err.kq.search.invalid-selection`; silently ignoring a misspelled field would hide broken clients.
@@ -260,7 +266,7 @@ Adapters translate legacy parameter names into `SearchRequestBean` / etc. and pr
 | location | `pages`, `pageNumbers`, `breadcrumb`, `source{doc,chapterFile,pages,textHash}` | `pages` keeps the legacy chapter range; `pageNumbers` is the precise page list derived from anchors |
 | legacy content | `textSnippet`, `summarySnippet` | ~320 / 240 character windows; default only |
 | **full content** | `text` | complete matched sub-chunk (up to `max-chunk-chars`); **required for analysis use cases** |
-| **chapter content** | `chapterText` | complete chapter Markdown from the source-of-truth workdir, via `/r/KnowledgeQueryApi__readChapter` semantics; analysis-grade context |
+| **chapter content** | `chapterText` | complete chapter Markdown from the source-of-truth workdir, via `/r/NopKmsSearchApi__readChapter` semantics; analysis-grade context |
 | metadata | `summary`, `keywords`, `class`, `aiStatus`, `truncated` | AI-enriched sidecar metadata; explains coverage and truncation |
 | neighbours | `neighbors{chapterFile,ord,text}` | sibling sub-chunks that repair a cut definition; opt-in |
 | images | `images{ref,page,kind,classification}` | image refs attached to the chapter |
@@ -270,7 +276,7 @@ Adapters translate legacy parameter names into `SearchRequestBean` / etc. and pr
 
 `SearchResultBean` adds `total`, `returned`, `guidance`, `understanding`, `bilingual`, `conceptMap`, `deep`, `degraded`, `timings`.
 
-`SynthesisResultBean` (from `KnowledgeQueryApi__synthesize`) exposes `question`, `answer`, `mode`, `model`, `calls`, `citations{n,doc,chapterFile,pages}`, `unsupported`, `evidence{n,doc,chapterFile,pages,text}`, `degraded{noEvidence,uncited,unsupported}`, `timings`. `compact` makes one LLM call over all evidence, `refine` iteratively revises (up to 6 items), `tree` summarizes each item then synthesizes the summaries (up to 8). A cited `[n]` absent from the evidence used is reported in `unsupported`; the answer string is unwrapped from a model JSON envelope when one is returned. Requires an available analysis LLM; otherwise `nop.err.kq.analysis.llm-unavailable`.
+`SynthesisResultBean` (from `NopKmsSearchApi__synthesize`) exposes `question`, `answer`, `mode`, `model`, `calls`, `citations{n,doc,chapterFile,pages}`, `unsupported`, `evidence{n,doc,chapterFile,pages,text}`, `degraded{noEvidence,uncited,unsupported}`, `timings`. `compact` makes one LLM call over all evidence, `refine` iteratively revises (up to 6 items), `tree` summarizes each item then synthesizes the summaries (up to 8). A cited `[n]` absent from the evidence used is reported in `unsupported`; the answer string is unwrapped from a model JSON envelope when one is returned. Requires an available analysis LLM; otherwise `nop.err.kq.analysis.llm-unavailable`.
 
 A downstream agent that must **analyze** rather than merely locate asks for `text` or `chapterText` together with `summary`, `keywords`, `pageNumbers`, and `source`; a downstream agent that only needs citations asks for identity + location + `textSnippet`. The API must be able to serve both from one operation.
 
@@ -318,7 +324,7 @@ introduced.
 
 The TypeScript server defines the same strings in `packages/kms-search/web/src/api.js` (`KQ_ERRORS`) and throws `KqsError` carrying `status`, `code`, `msg`. A future Java server must define them as `ErrorCode` constants (e.g. `KqSearchErrors.ERR_INVALID_SELECTION`) and throw `NopException` with `.param(...)`; no Java source exists in this repository.
 
-`KnowledgeQueryApi__evaluate` exposes the dependency-free metric registry from `packages/kms-search/src/metrics.ts`: `hit_rate`, `mrr`, `precision`, `recall`, `ap`, `ndcg`, plus KMS's `answer_anchor_coverage` (defining sentences present in returned contexts). It is the in-service equivalent of llamaIndex's `RetrieverEvaluator` + `metrics.py`, and keeps KMS's answer-grade metric as a first-class citizen.
+`NopKmsSearchApi__evaluate` exposes the dependency-free metric registry from `packages/kms-search/src/metrics.ts`: `hit_rate`, `mrr`, `precision`, `recall`, `ap`, `ndcg`, plus KMS's `answer_anchor_coverage` (defining sentences present in returned contexts). It is the in-service equivalent of llamaIndex's `RetrieverEvaluator` + `metrics.py`, and keeps KMS's answer-grade metric as a first-class citizen.
 
 ### T3 ingest-confirmations CLI rejection reasons
 

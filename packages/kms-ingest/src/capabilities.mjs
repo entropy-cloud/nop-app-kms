@@ -11,8 +11,15 @@ function unique(values) {
   return [...new Set(values)];
 }
 
+// Binary intake content types: only the /f/upload route carries uploads; the
+// canonical JSON mutation routes declare application/json bodies and are not
+// upload surface.
 export function requestContentTypes(registry) {
-  return unique(registry.flatMap((route) => route.requestContentTypes ?? []));
+  return unique(
+    registry
+      .filter((route) => route.path === '/f/upload')
+      .flatMap((route) => route.requestContentTypes ?? []),
+  );
 }
 
 export function responseContentTypes(registry) {

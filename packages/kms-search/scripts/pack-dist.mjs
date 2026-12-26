@@ -5,7 +5,7 @@
 //
 // Staged into a CLEAN staging dir (default `_tmp/dist/knowledge-query/` inside the
 // package; wiped first so the output is exactly the artifact): server.ts, index.ts,
-// src/, scripts/kqs-ctl.mjs, config.default.yaml, config.erp.yaml, libraries.yaml,
+// src/, config.default.yaml, config.erp.yaml, libraries.yaml,
 // public/, tsconfig.json, package.json, pnpm-lock.yaml. Then runs
 // `pnpm install --prod --frozen-lockfile --ignore-scripts` inside it.
 //
@@ -35,7 +35,6 @@ const OUT = path.resolve(argOut || path.join(PKG, '_tmp', 'dist', 'knowledge-que
 const FILES = [
   'server.ts',
   'index.ts',
-  'scripts/kqs-ctl.mjs',
   'config.default.yaml',
   'config.erp.yaml',
   'libraries.yaml',

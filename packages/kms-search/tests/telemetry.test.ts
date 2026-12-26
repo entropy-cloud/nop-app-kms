@@ -103,7 +103,7 @@ async function rpc(base: string, op: string, payload: any, token?: string) {
 }
 
 const baseEvent = {
-  operation: 'KnowledgeQueryApi__search',
+  operation: 'NopKmsSearchApi__search',
   stage: 'dispatch',
   event: 'completion',
   outcome: 'ok' as const,
@@ -274,18 +274,18 @@ void test('__cost reconciles ceil(chars/4) with injected LlmCompletion and emits
     },
   };
 
-  const withEvidence = await rpc(base, 'KnowledgeQueryApi__synthesize', {
+  const withEvidence = await rpc(base, 'NopKmsSearchApi__synthesize', {
     q: 'JSON-CODE',
     mode: 'compact',
   });
   assert.equal(withEvidence.status, 200);
-  const noEvidence = await rpc(base, 'KnowledgeQueryApi__synthesize', {
+  const noEvidence = await rpc(base, 'NopKmsSearchApi__synthesize', {
     q: 'zzzz-nonexistent-token-xyz',
     mode: 'compact',
   });
   assert.equal(noEvidence.status, 200);
 
-  const ledger = await rpc(base, 'KnowledgeQueryApi__cost', { limit: 1000 });
+  const ledger = await rpc(base, 'NopKmsSearchApi__cost', { limit: 1000 });
   assert.equal(ledger.status, 200);
   const rows = ledger.body.data.records as any[];
   const charged = rows.filter((r) => r.model === 'fake-model');
@@ -323,7 +323,7 @@ void test('seeded document quote and secret-like detail key never reach disk or 
   assert.ok(!disk.includes(quote));
   assert.ok(!disk.includes('super-secret-token'));
 
-  const res = await rpc(base, 'KnowledgeQueryApi__events', { limit: 1000 });
+  const res = await rpc(base, 'NopKmsSearchApi__events', { limit: 1000 });
   assert.equal(res.status, 200);
   const wire = JSON.stringify(res.body);
   assert.ok(!wire.includes(quote));
@@ -334,7 +334,7 @@ void test('seeded document quote and secret-like detail key never reach disk or 
 
 void test('pre-dispatch 401 emits exactly one event with the auth error code', async (t) => {
   const { base, telemetryRoot } = await fixture(t, ['  auth-token: master-tok']);
-  const denied = await fetch(`${base}/r/KnowledgeQueryApi__search?q=x`);
+  const denied = await fetch(`${base}/r/NopKmsSearchApi__search?q=x`);
   assert.equal(denied.status, 401);
   // Canonical /r/ auth failures use the nop-auth session error in the ApiResponse envelope.
   const deniedBody: any = await denied.json();
@@ -346,9 +346,9 @@ void test('pre-dispatch 401 emits exactly one event with the auth error code', a
   const onDisk = eventLines(dir).filter((r) => r.detail?.code === 'nop.err.auth.session-expired');
   assert.equal(onDisk.length, 1);
   assert.equal(onDisk[0].stage, 'auth');
-  assert.equal(onDisk[0].operation, 'KnowledgeQueryApi__search');
+  assert.equal(onDisk[0].operation, 'NopKmsSearchApi__search');
 
-  const ledger = await rpc(base, 'KnowledgeQueryApi__events', { limit: 1000 }, 'master-tok');
+  const ledger = await rpc(base, 'NopKmsSearchApi__events', { limit: 1000 }, 'master-tok');
   assert.equal(ledger.status, 200);
   const viaApi = (ledger.body.data.records as any[]).filter(
     (r) => r.detail?.code === 'nop.err.auth.session-expired',
@@ -364,7 +364,7 @@ void test('pre-dispatch 403 emits exactly one permission-denied event', async (t
     '    - token: search-ok',
     '      scopes: [search]',
   ]);
-  const denied = await fetch(`${base}/r/KnowledgeQueryApi__search?q=x`, {
+  const denied = await fetch(`${base}/r/NopKmsSearchApi__search?q=x`, {
     headers: { authorization: 'Bearer domain-only' },
   });
   assert.equal(denied.status, 403);
@@ -373,7 +373,7 @@ void test('pre-dispatch 403 emits exactly one permission-denied event', async (t
   );
   assert.equal(onDisk.length, 1);
   assert.equal(onDisk[0].stage, 'auth');
-  const ledger = await rpc(base, 'KnowledgeQueryApi__events', { limit: 1000 }, 'search-ok');
+  const ledger = await rpc(base, 'NopKmsSearchApi__events', { limit: 1000 }, 'search-ok');
   assert.equal(ledger.status, 200);
   assert.equal(
     (ledger.body.data.records as any[]).filter(
@@ -386,8 +386,8 @@ void test('pre-dispatch 403 emits exactly one permission-denied event', async (t
 void test('__events @selection projects records and unknown fields hard-fail', async (t) => {
   const { base } = await fixture(t);
   // The __events request emits its own completion only after it has read the ledger.
-  assert.equal((await rpc(base, 'KnowledgeQueryApi__stats', {})).status, 200);
-  const ok = await rpc(base, 'KnowledgeQueryApi__events', {
+  assert.equal((await rpc(base, 'NopKmsSearchApi__stats', {})).status, 200);
+  const ok = await rpc(base, 'NopKmsSearchApi__events', {
     '@selection': 'library,total,records{id,outcome,detail}',
   });
   assert.equal(ok.status, 200);
@@ -395,7 +395,7 @@ void test('__events @selection projects records and unknown fields hard-fail', a
   assert.ok(ok.body.data.records.length >= 1);
   assert.deepEqual(Object.keys(ok.body.data.records[0]).sort(), ['detail', 'id', 'outcome']);
 
-  const bad = await rpc(base, 'KnowledgeQueryApi__events', {
+  const bad = await rpc(base, 'NopKmsSearchApi__events', {
     '@selection': 'records{bogus}',
   });
   assert.equal(bad.status, 400);

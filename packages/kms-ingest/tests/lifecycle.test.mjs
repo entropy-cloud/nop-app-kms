@@ -114,7 +114,7 @@ async function assertCleanStop(t, signal) {
 
   const info = await proc.started;
   const base = `http://127.0.0.1:${info.port}`;
-  for (const route of ['/', '/health', '/v1/capabilities', '/openapi.json']) {
+  for (const route of ['/', '/health', '/r/NopKmsIngestApi__capabilities', '/openapi.json']) {
     const response = await fetch(base + route);
     assert.equal(response.status, 200, route);
   }
@@ -290,19 +290,19 @@ test('serve runs an uploaded job to success, writes worker.log and stops cleanly
     '%PDF-1.4\n1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\ntrailer\n<< /Root 1 0 R >>\n%%EOF\n',
     'latin1',
   );
-  const created = await fetch(`${base}/v1/jobs`, {
+  const created = await fetch(`${base}/f/upload`, {
     method: 'POST',
     headers: { 'content-type': 'application/pdf', 'x-filename': 'lifecycle.pdf' },
     body: pdf,
   });
-  assert.equal(created.status, 202);
+  assert.equal(created.status, 200);
   const job = (await created.json()).data.job;
 
   const deadline = Date.now() + 20000;
   let current = job;
   while (!['succeeded', 'failed', 'cancelled'].includes(current.status) && Date.now() < deadline) {
     await new Promise((resolve) => setTimeout(resolve, 50));
-    current = (await (await fetch(`${base}/v1/jobs/${job.id}`)).json()).data.job;
+    current = (await (await fetch(`${base}/r/NopKmsIngestApi__job?jobId=${job.id}`)).json()).data.job;
   }
   assert.equal(current.status, 'succeeded', JSON.stringify(current.error));
 
@@ -344,13 +344,13 @@ test('serve runs a docx and a pdf job, and the docx result carries format and co
   const pdfBytes = Buffer.from('%PDF-1.4\n%%EOF\n', 'latin1');
 
   async function upload(name, bytes, contentType) {
-    const response = await fetch(`${base}/v1/jobs`, {
+    const response = await fetch(`${base}/f/upload`, {
       method: 'POST',
       headers: { 'content-type': contentType, 'x-filename': name },
       body: bytes,
     });
     const text = await response.text();
-    assert.equal(response.status, 202, text);
+    assert.equal(response.status, 200, text);
     return JSON.parse(text).data.job;
   }
 
@@ -359,7 +359,7 @@ test('serve runs a docx and a pdf job, and the docx result carries format and co
     let current = job;
     while (!['succeeded', 'failed', 'cancelled'].includes(current.status) && Date.now() < deadline) {
       await new Promise((resolve) => setTimeout(resolve, 50));
-      current = (await (await fetch(`${base}/v1/jobs/${job.id}`)).json()).data.job;
+      current = (await (await fetch(`${base}/r/NopKmsIngestApi__job?jobId=${job.id}`)).json()).data.job;
     }
     assert.equal(current.status, 'succeeded', JSON.stringify(current.error));
     return current;
@@ -377,7 +377,8 @@ test('serve runs a docx and a pdf job, and the docx result carries format and co
   assert.equal(pdfDone.result.converter, null);
 
   async function download(job, name) {
-    const response = await fetch(`${base}/v1/jobs/${job.id}/result`);
+    const manifest = (await (await fetch(`${base}/r/NopKmsIngestApi__jobFiles?jobId=${job.id}`)).json()).data;
+    const response = await fetch(`${base}${manifest.result.value}`);
     assert.equal(response.status, 200);
     const zipPath = path.join(f.root, name);
     writeFileSync(zipPath, Buffer.from(await response.arrayBuffer()));
@@ -450,6 +451,7 @@ test('mixed-format batch drill: the client uploads docx+pdf and every child ZIP 
     { cwd: PACKAGE_ROOT, encoding: 'utf8', timeout: 90000 },
   );
   assert.equal(client.status, 0, client.stderr);
+  if (process.env.DEBUG_CLIENT) process.stderr.write('CLIENT STDOUT: ' + client.stdout.slice(0, 300) + ' ...TAIL... ' + client.stdout.slice(-400) + '\n');
   const payload = JSON.parse(client.stdout);
   assert.equal(payload.batch.status, 'succeeded');
   assert.equal(payload.batch.counts.total, 2);
@@ -457,11 +459,12 @@ test('mixed-format batch drill: the client uploads docx+pdf and every child ZIP 
 
   const formats = [];
   for (const child of payload.batch.jobs) {
-    const job = (await (await fetch(`${base}/v1/jobs/${child.id}`)).json()).data.job;
+    const job = (await (await fetch(`${base}/r/NopKmsIngestApi__job?jobId=${child.id}`)).json()).data.job;
     assert.equal(job.status, 'succeeded', JSON.stringify(job.error));
     formats.push(job.input.format);
 
-    const response = await fetch(`${base}/v1/jobs/${child.id}/result`);
+    const childManifest = (await (await fetch(`${base}/r/NopKmsIngestApi__jobFiles?jobId=${child.id}`)).json()).data;
+    const response = await fetch(`${base}${childManifest.result.value}`);
     assert.equal(response.status, 200);
     const zipPath = path.join(dir, `${child.id}.zip`);
     writeFileSync(zipPath, Buffer.from(await response.arrayBuffer()));
@@ -732,18 +735,20 @@ function killMarkerPid(marker) {
 
 async function uploadPdf(base, name = 'drill.pdf', content = null) {
   const pdf = content ?? Buffer.from(`%PDF-1.4\n% ${name}\n%%EOF\n`);
-  const created = await fetch(`${base}/v1/jobs`, {
+  const created = await fetch(`${base}/f/upload`, {
     method: 'POST',
     headers: { 'content-type': 'application/pdf', 'x-filename': name },
     body: pdf,
   });
   const text = await created.text();
-  assert.equal(created.status, 202, text);
+  assert.equal(created.status, 200, text);
   return JSON.parse(text).data.job;
 }
 
 async function getJob(base, id) {
-  const response = await fetch(`${base}/v1/jobs/${id}`, { signal: AbortSignal.timeout(10000) });
+  const response = await fetch(`${base}/r/NopKmsIngestApi__job?jobId=${encodeURIComponent(id)}`, {
+    signal: AbortSignal.timeout(10000),
+  });
   return (await response.json()).data.job;
 }
 
@@ -812,11 +817,13 @@ test('restart recovery marks a running job worker-lost, retry resumes with --res
   assert.equal(lost.error.reason, 'worker-lost');
   assert.equal(lost.error.details.resumable, true);
 
-  const retried = await fetch(`${base}/v1/jobs/${job.id}/retry`, {
+  const retried = await fetch(`${base}/r/NopKmsIngestApi__retryJob`, {
     method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ jobId: job.id }),
     signal: AbortSignal.timeout(10000),
   });
-  assert.equal(retried.status, 202);
+  assert.equal(retried.status, 200);
 
   // The fake CLI writes its parsed --resume into state.yaml.
   await waitFor(
@@ -856,8 +863,12 @@ test('running cancel: DELETE requests cancellation and the worker completes it',
     const job = await uploadPdf(base, 'drill-d.pdf');
     await waitForMarkers(markerDir, 'start', 1);
 
-    const deleted = await fetch(`${base}/v1/jobs/${job.id}`, { method: 'DELETE' });
-    assert.equal(deleted.status, 202);
+    const deleted = await fetch(`${base}/r/NopKmsIngestApi__cancelJob`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ jobId: job.id }),
+    });
+    assert.equal(deleted.status, 200);
     assert.equal((await deleted.json()).data.job.cancelRequested, true);
 
     const startedAt = Date.now();
@@ -909,7 +920,9 @@ test('concurrency: two hold jobs run in parallel and the third stays queued', { 
     assert.ok(starts[1].at >= starts[0].at, 'the markers overlap in time');
 
     const workers = (
-      await (await fetch(`${base}/v1/workers`, { signal: AbortSignal.timeout(10000) })).json()
+      await (
+        await fetch(`${base}/r/NopKmsIngestApi__workers`, { signal: AbortSignal.timeout(10000) })
+      ).json()
     ).data;
     assert.equal(workers.busy, 2);
 

@@ -402,8 +402,8 @@ curl -s -o /dev/null -w '%{http_code}\n' http://192.168.31.253:8090/v1/systemone
 ```
 
 > knowledge-query 服务（:8120）有独立的 `auth-token`，写在运行时生成的临时 config
-  （`_tmp` 目录下，不入 git；由 knowledge-query 包内 `packages/kms-search/scripts/kqs-ctl.mjs`
-  写入），与本 token 无关。
+  （`_tmp` 目录下，不入 git；kqs-ctl 已退役，统一入口的 token 由 `KMS_TOKEN` 注入，
+  控制面为工作区 `bin/kms`），与本 token 无关。
 
 ## 6. 故障排查
 

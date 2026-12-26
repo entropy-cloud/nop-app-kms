@@ -1,11 +1,11 @@
 // src/envelope.mjs — the one JSON envelope and the raw-body helpers.
-// Success: { ok: true, data, requestId }
-// Error:   { ok: false, error: { code, message, details? }, requestId }
+// Canonical success: { status: 0, data }      (docs/architecture/api-response-conventions.md §2)
+// Canonical failure: { status: -1, code, msg, errors? }
 
 import { createReadStream } from 'node:fs';
 import { stat } from 'node:fs/promises';
 
-import { HttpError } from './errors.mjs';
+import { apiCodeFor, HttpError } from './errors.mjs';
 
 const JSON_TYPE = 'application/json; charset=utf-8';
 
@@ -23,19 +23,33 @@ export function sendJson(res, status, data, requestId, headers = {}) {
   writeBody(res, status, JSON.stringify({ ok: true, data, requestId }), JSON_TYPE, requestId, headers);
 }
 
+// Canonical ApiResponse success envelope for /r/ and /f/ operations.
+export function sendApi(res, status, data, requestId, headers = {}) {
+  writeBody(
+    res,
+    status,
+    JSON.stringify({ status: 0, data }),
+    JSON_TYPE,
+    requestId,
+    headers,
+  );
+}
+
 export function sendError(res, error, requestId) {
   const code = error?.code ?? 'internal-error';
   const message = error?.message ?? 'Internal error';
-  const errorBody = { code, message };
-  if (error?.details !== undefined) errorBody.details = error.details;
   const status = error?.status ?? 500;
   // Error-carried headers (WWW-Authenticate, Retry-After) are applied before
   // the envelope is written; writeBody's own headers win on a collision.
   const headers = error?.headers && typeof error.headers === 'object' ? error.headers : {};
+  // ApiResponse failure envelope: status=-1 plus the nop-style code; details
+  // travel as `errors` (nop's error-params channel), never inside data.
+  const body = { status: -1, code: apiCodeFor(code), msg: message };
+  if (error?.details !== undefined) body.errors = error.details;
   writeBody(
     res,
     status,
-    JSON.stringify({ ok: false, error: errorBody, requestId }),
+    JSON.stringify(body),
     JSON_TYPE,
     requestId,
     headers,

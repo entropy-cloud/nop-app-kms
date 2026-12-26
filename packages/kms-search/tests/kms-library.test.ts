@@ -457,13 +457,13 @@ void test('recordLibraryApprovalWorkitem writes one stable-key YAML workitem', (
   const first = recordLibraryApprovalWorkitem(
     'db-only',
     dir,
-    'KnowledgeQueryApi__search',
+    'NopKmsSearchApi__search',
     identity,
   );
   const second = recordLibraryApprovalWorkitem(
     'db-only',
     dir,
-    'KnowledgeQueryApi__search',
+    'NopKmsSearchApi__search',
     identity,
   );
   assert.ok(first);
@@ -471,7 +471,7 @@ void test('recordLibraryApprovalWorkitem writes one stable-key YAML workitem', (
   const file = path.join(dir, 'workitems', `${first}.yaml`);
   assert.ok(existsSync(file));
   assert.match(readFileSync(file, 'utf8'), /reason: require-approval/);
-  const other = recordLibraryApprovalWorkitem('db-only', dir, 'KnowledgeQueryApi__search', {
+  const other = recordLibraryApprovalWorkitem('db-only', dir, 'NopKmsSearchApi__search', {
     user: 'bob',
   });
   assert.notEqual(other, first, 'the key includes the caller');

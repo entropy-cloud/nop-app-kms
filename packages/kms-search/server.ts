@@ -82,7 +82,6 @@ export async function main(argv: string[] = process.argv.slice(2)) {
   }
 
   if (sub === 'serve') {
-    const baselinePath = path.join(PACKAGE_ROOT, 'tests', 'fixtures', 'queries.yaml');
     // the console's rebuild button drives this; the job runs index.ts as a child
     const reindexRunner = createReindexJob(state, {
       indexScript: path.join(PACKAGE_ROOT, 'index.ts'),
@@ -92,7 +91,6 @@ export async function main(argv: string[] = process.argv.slice(2)) {
     const server = await startHttpServer(state, {
       port: config.server.port,
       host: config.server.bind || '127.0.0.1',
-      baselinePath,
       reindexRunner,
     });
     const bound = (server.address() as { port: number } | null)?.port ?? config.server.port;
