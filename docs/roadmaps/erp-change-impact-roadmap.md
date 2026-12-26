@@ -19,12 +19,12 @@ audit-rounds: 0
 
 ### M2 — 需裁决 / 跨仓 / 后续面（均未立项，承接前需人工裁决或独立 plan）
 
-- [ ] WI4 xbiz `<source>` 与 view url 字符串绑定边 (Autonomy: plan-first; audit E-4; blocker: 需确认 WI1「不解析代码」裁决范围——本条只多读 xbiz/view 文本内容、不解析 Java)
-- [ ] WI5 统一工件图 `erp-artifact-graph-v1` (Autonomy: plan-first; audit E-5; blocker: 需人裁决——`docs/architecture/knowledge-query.md` §Unified Graph 写明「两图不物理合并」，本条是第三个派生边表)
+- [ ] WI4 xbiz `<source>` 与 view url 字符串绑定边 (Autonomy: plan-first; audit E-4; ruling: dual-agent adjudicated allow-with-conditions 2026-12-27，条件见 `docs/discussions/2026-12-27-0900-dual-agent-adjudication-wi4-wi5.md` 与 owner doc §String-Binding Edges——仅字面量级、unresolved 显式、additive 派生边表、不进 packages/kms-search、保持 plan-first)
+- [ ] WI5 统一工件图 `erp-artifact-graph-v1` (Autonomy: plan-first; audit E-5; ruling: dual-agent adjudicated allow-with-conditions 2026-12-27，条件见 discussion note 与 owner doc §Derived Artifact Graph——独立派生存储（不细化 nop_resource_edges）、join-only、逐边 provenance/epistemic、name-match 恒 heuristic 可过滤、确定性整表替换)
 - [ ] WI6 变更模式库与 `change-plan` 工具 (Autonomy: plan-first; audit E-6; deps: WI1)
 - [ ] WI7 触发并摄入 nop-code `resource-deps` (Autonomy: plan-first（跨仓，执行在 entropy 仓）; audit E-7)
 - [ ] WI8 变更集召回基准（git 历史校准） (Autonomy: research-only 起步; audit E-8; deps: WI6)
-- [ ] WI9 查询服务接线 (Autonomy: plan-first（契约面）; audit E-9; deps: WI5 裁决)
+- [ ] WI9 查询服务接线 (Autonomy: plan-first（契约面）; audit E-9; deps: WI5 落地)
 - [ ] WI10 派生家族、影子实体、布局覆盖建模 (Autonomy: plan-first; audit E-10)
 - [x] WI11 特性 / 测试 / 知识包重摄入（数据面） (Autonomy: implement; audit E-12 第 0/1 步; Deliverable: `erp-knowledge` 重摄入（TC 986 对齐 erp 当前导出）+ 新数据面 `analyzed/erp-feature-registry/`（features.yaml 135 特性、test-cases.yaml 986 用例、xbiz `feat:featId` 54 处）+ action→feat→TC 配方可验证; note: `analyzed/` 为 protected research-only，仅经 pipeline 再生成; plan: `docs/plans/erp-change-impact/2026-12-27-0800-wi11-feature-registry-ingest-plan.md`, closure audit #audit-r1-2026-12-27-0800-wi11-feature-registry-ingest-plan-1-d8e43656)
 - [ ] WI13 erp-knowledge 对象与链接铸入对象图 (Autonomy: plan-first; audit E-12 第 2 步 = K-12 路径; deps: WI11; note: 触及 knowledge-query 对象库存储面，先立独立 plan)
