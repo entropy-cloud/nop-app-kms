@@ -13,9 +13,9 @@ audit-rounds: 0
 
 ### M1 — P0/P1 Implement 级修复（口径、遍历工具、registry 地基）
 
-- [ ] WI1 代码图判定口径修正 + `code-impact` 反向/多跳工具 + 文档细节更正 (Autonomy: implement; audit E-1 + E-3 + E-14; Deliverable: `check-arch` 分母回到 469 且归因如实、cc4 标签改 `xbiz-source` 并重基线、新工具 `tools/code-impact.mjs` 过单测且验收数字（363/365/55/310）复现、E-14 五处细节更正落盘; deps: none)
-- [ ] WI2 customization-registry 来源漂移修复 (Autonomy: implement; audit E-2; Deliverable: 来源路径表外置并指向 `erp:guide/{dev,impl}-guide/`、来源缺失时不写出任何文件且 exit 1、`evidencePaths` 落盘前存在性解析、包清单带来源内容哈希; deps: none)
-- [ ] WI3 配置面修补 (Autonomy: implement; audit E-11; Deliverable: `config-key-no-consumer` 检查（56 个零消费键逐条裁定）、YAML 默认值通道修复、消费方附调用上下文; deps: none)
+- [x] WI1 代码图判定口径修正 + `code-impact` 反向/多跳工具 + 文档细节更正 (Autonomy: implement; audit E-1 + E-3 + E-14; Deliverable: `check-arch` 分母回到 469 且归因如实、cc4 标签改 `xbiz-source` 并重基线、新工具 `tools/code-impact.mjs` 过单测且验收数字（363/365/55/310）复现、E-14 五处细节更正落盘; deps: none; plan: `docs/plans/erp-change-impact/2026-12-27-0700-wi1-codegraph-calibration-plan.md`, closure audit #audit-r1-2026-12-27-0700-wi1-codegraph-calibration-plan-1-39dd49cc)
+- [x] WI2 customization-registry 来源漂移修复 (Autonomy: implement; audit E-2; Deliverable: 来源路径表外置并指向 `erp:guide/{dev,impl}-guide/`、来源缺失时不写出任何文件且 exit 1、`evidencePaths` 落盘前存在性解析、包清单带来源内容哈希; deps: none; plan: `docs/plans/erp-change-impact/2026-12-27-0710-wi2-registry-source-drift-plan.md`, closure audit #audit-r1-2026-12-27-0710-wi2-registry-source-drift-plan-1-e3a7c4d1)
+- [x] WI3 配置面修补 (Autonomy: implement; audit E-11; Deliverable: `config-key-no-consumer` 检查（56 个零消费键逐条裁定）、YAML 默认值通道修复、消费方附调用上下文; deps: none; plan: `docs/plans/erp-change-impact/2026-12-27-0720-wi3-config-surface-fixes-plan.md`, closure audit #audit-r1-2026-12-27-0720-wi3-config-surface-fixes-plan-1-9c41bd7e)
 
 ### M2 — 需裁决 / 跨仓 / 后续面（均未立项，承接前需人工裁决或独立 plan）
 
@@ -51,6 +51,12 @@ graph TD
   WI5[M2-WI5 工件图裁决] --> WI9[M2-WI9 查询服务接线]
   WI4[M2-WI4 字符串绑定边] --> WI6
 ```
+
+## Deep Audit Record
+
+- accepted #audit-r1-2026-12-27-0700-wi1-codegraph-calibration-plan-1-39dd49cc findings=none: 分母 469（469+472 拆分）、depth 1/6 变体带 judgmentDepth、cc4 `xbiz-source=39 inject=26 inline-xpl=13`、code-impact 验收数字 363/365/55/310 与 assertCanApprove main 口径 1/0 复现、E-14 五处更正核验（NUL 清零、10 种边、锚点与 owner doc 现在时）；verify 七键全 exit=0。
+- accepted #audit-r1-2026-12-27-0710-wi2-registry-source-drift-plan-1-e3a7c4d1 findings=none: 20/20 来源解析到 erp 当前 HEAD（含 SOURCE_DOCS[0] 独立确认存在）、缺失源门（exit 1 且零写出）、87 条逐条对齐（measured 73/heuristic 14 不变）、sourceManifest sha256 20/20、evidenceByResolution {file:38, dir:2, unresolved:107} 与审计口径一致；`analyzed/` 未动。
+- accepted #audit-r1-2026-12-27-0720-wi3-config-surface-fixes-plan-1-9c41bd7e findings=none: 56 个零消费键三分类（dead-key 46 / inline-read 9 / non-java-consumer 1）、审计三抽验键归 dead-key 候选、yaml 主源/测试源分流与 consumer method/role 落地、`--report` 拒绝 `analyzed/` 路径、owner doc 同步为现在时；`analyzed/` 未动。
 
 ## Cross-Cutting
 

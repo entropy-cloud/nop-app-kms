@@ -122,6 +122,9 @@ Exit criteria:
 
 ## Closure
 
+- dispatch audit #audit-r1-2026-12-27-0700-wi1-codegraph-calibration-plan-1-39dd49cc to audit-wi1
+- accepted #audit-r1-2026-12-27-0700-wi1-codegraph-calibration-plan-1-39dd49cc: independent closure audit by audit-wi1 (≠ exec-wi1/exec-wi1b, ≠ review-wi1) passes — all 7 verify keys re-run green (arch-tests 15 pass / arch-counts OK split=469+472 applicable+notApplicable=469 proc02@depth1=0 proc02@depth6>0 / codechain-replay xbiz-source=39 inject=26 inline-xpl=13 / code-impact-tests / kq-typecheck / kq-tests 882 pass 0 fail / doc-checks); behavior spot-checks reproduce acceptance numbers (hook 363/365/55/310, symbol 1 direct caller / 0 reachable actions / entry-not-in-java-graph=true, PROC-02 depth=1 PASS 0 hits vs depth=6 FAIL 153 hits both judgmentDepth-labeled); E-14 verified (no literal NUL in check-results.ts — `'\u0000'` escape at :332, api-catalog 10 typed edge kinds, project-context.md:69 anchor resolves, knowledge-query.md data-plane wording current-tense and measured); all three executor deviations recorded and justified in ## Verification (rerank-llm.ts:125 pre-existing TS2339 minimal cast, benchmark json+md dated correction citing 2350 audit §4.6+A-18, process.exit→exitCode flush fix with rationale comments); all in-scope checkboxes [x], `plan-status --check` PASS; `git status` shows zero writes under `analyzed/`.
+
 ## Deferred But Adjudicated
 
 - audit E-1(e) 中涉及「期望 token 重基线」若发现基准 replay 机制对 cc4 期望值的固化位置不止答案记录一处，超出部分移入 roadmap M2-WI6 前置说明——reopening event: 执行时实际盘点发现。
