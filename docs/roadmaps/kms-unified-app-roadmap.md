@@ -5,7 +5,7 @@
 
 ## Milestone M1 — Workspace Restructure
 
-- [ ] M1-WI1 (plan: 2026-12-27-2130-m1-wi1-workspace-plan): 仓库重组为 pnpm workspace——根 `pnpm-workspace.yaml`，`packages/kms-ingest` → `packages/kms-ingest`、`packages/kms-search` → `packages/kms-search`、新增 `packages/kms-app`（入口骨架，暂不接管对外端口；命名方案 B，用户裁定）；全仓文档/脚本/测试路径引用更新；各 package 现有测试套件与关键 check 门禁全绿。**不做**行为/契约变化。
+- [x] M1-WI1 (plan: 2026-12-27-2130-m1-wi1-workspace-plan): 仓库重组为 pnpm workspace——根 `pnpm-workspace.yaml`，`packages/kms-ingest` → `packages/kms-ingest`、`packages/kms-search` → `packages/kms-search`、新增 `packages/kms-app`（入口骨架，暂不接管对外端口；命名方案 B，用户裁定）；全仓文档/脚本/测试路径引用更新；各 package 现有测试套件与关键 check 门禁全绿。**不做**行为/契约变化。
 
 ## Milestone M2 — Unified App Surface
 
