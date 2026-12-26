@@ -26,7 +26,8 @@ audit-rounds: 0
 - [ ] WI8 变更集召回基准（git 历史校准） (Autonomy: research-only 起步; audit E-8; deps: WI6)
 - [ ] WI9 查询服务接线 (Autonomy: plan-first（契约面）; audit E-9; deps: WI5 裁决)
 - [ ] WI10 派生家族、影子实体、布局覆盖建模 (Autonomy: plan-first; audit E-10)
-- [ ] WI11 特性 / 测试 / 知识包重摄入入图 (Autonomy: implement; audit E-12; note: 重摄入 `erp-knowledge`（KMS 包落后 718 个用例）为第 0 步；`analyzed/` 为 protected research-only，仅经 pipeline 再生成)
+- [x] WI11 特性 / 测试 / 知识包重摄入（数据面） (Autonomy: implement; audit E-12 第 0/1 步; Deliverable: `erp-knowledge` 重摄入（TC 986 对齐 erp 当前导出）+ 新数据面 `analyzed/erp-feature-registry/`（features.yaml 135 特性、test-cases.yaml 986 用例、xbiz `feat:featId` 54 处）+ action→feat→TC 配方可验证; note: `analyzed/` 为 protected research-only，仅经 pipeline 再生成; plan: `docs/plans/erp-change-impact/2026-12-27-0800-wi11-feature-registry-ingest-plan.md`, closure audit #audit-r1-2026-12-27-0800-wi11-feature-registry-ingest-plan-1-d8e43656)
+- [ ] WI13 erp-knowledge 对象与链接铸入对象图 (Autonomy: plan-first; audit E-12 第 2 步 = K-12 路径; deps: WI11; note: 触及 knowledge-query 对象库存储面，先立独立 plan)
 - [ ] WI12 定制问答技能升级 (Autonomy: research-only; audit E-13)
 
 ## Framework / Platform Reuse
@@ -57,6 +58,7 @@ graph TD
 - accepted #audit-r1-2026-12-27-0700-wi1-codegraph-calibration-plan-1-39dd49cc findings=none: 分母 469（469+472 拆分）、depth 1/6 变体带 judgmentDepth、cc4 `xbiz-source=39 inject=26 inline-xpl=13`、code-impact 验收数字 363/365/55/310 与 assertCanApprove main 口径 1/0 复现、E-14 五处更正核验（NUL 清零、10 种边、锚点与 owner doc 现在时）；verify 七键全 exit=0。
 - accepted #audit-r1-2026-12-27-0710-wi2-registry-source-drift-plan-1-e3a7c4d1 findings=none: 20/20 来源解析到 erp 当前 HEAD（含 SOURCE_DOCS[0] 独立确认存在）、缺失源门（exit 1 且零写出）、87 条逐条对齐（measured 73/heuristic 14 不变）、sourceManifest sha256 20/20、evidenceByResolution {file:38, dir:2, unresolved:107} 与审计口径一致；`analyzed/` 未动。
 - accepted #audit-r1-2026-12-27-0720-wi3-config-surface-fixes-plan-1-9c41bd7e findings=none: 56 个零消费键三分类（dead-key 46 / inline-read 9 / non-java-consumer 1）、审计三抽验键归 dead-key 候选、yaml 主源/测试源分流与 consumer method/role 落地、`--report` 拒绝 `analyzed/` 路径、owner doc 同步为现在时；`analyzed/` 未动。
+- accepted #audit-r1-2026-12-27-0800-wi11-feature-registry-ingest-plan-1-d8e43656 findings=none: `erp-knowledge` 重摄入 1,553 对象 / 3,342 链接 / TC 986 / RUN 3（sourceCommit f7ca276d 透传，重跑字节幂等）；新数据面 `erp-feature-registry` 135 特性 / 986 用例 / 54 绑定（committed HEAD 口径，worktree 漂移按 Deferred 条款裁定）；ErpSalOrder recipe → SAL-ORDER-002（21 TC）+ SAL-STATE-006（5 TC）非 0；两包字节级确定性复现；`analyzed/` 仅经两个 pipeline 工具触写。
 
 ## Cross-Cutting
 
