@@ -26,8 +26,11 @@ under `versions/`; each tool starts/stops itself (no unified supervisor).
 
 `~/nop-dist/nop-app-kms/` stages the repo's service packages: `pdf-pipeline` is a package
 symlink to `/Volumes/data2/app/nop-app-kms/tools/pdf-pipeline` (the repo root is part of the
-REPO_ROOT contract), and `knowledge-query` is a real copy whose control scripts take the repo
-root explicitly. Wrapper scripts live in `~/nop-dist/nop-app-kms/bin/` and never start a
+REPO_ROOT contract), and `knowledge-query` is a pnpm-packed artifact produced by
+`pnpm pack:dist` (source staged clean, then `pnpm install --prod --frozen-lockfile` in the
+staging dir — node_modules is pnpm-resolved, not copied) whose control scripts take the repo
+root explicitly. The pdf-pipeline symlink contract is unchanged. Wrapper scripts live in
+`~/nop-dist/nop-app-kms/bin/` and never start a
 service without `--confirm`.
 
 ## Service control scripts

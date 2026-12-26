@@ -25,6 +25,19 @@ pick the deploy contract from evidence, not hope:
   pair them with a contract assertion (symlink target, root override present in the
   wrapper).
 
+## Corollary — pack manifests stage source; install areas hold runtime data
+
+`pnpm pack:dist` (plan `2026-12-26-2040-kq-pnpm-pack-dist-plan`) exposed the sibling rule:
+a pack artifact contains **source + freshly installed deps only** — runtime data the
+service generates or accumulates (`knowledge-query/index-data/`, the 155M built index)
+lives in the install area and is invisible to the pack manifest. A swap-and-delete
+redeploy (`mv old old.bak`, delete after proof) therefore destroys that data unless the
+deploy procedure inventories it first; the failure only surfaced because the plan
+mandated a boot smoke of the deployed artifact (`index not built` at first start — a
+gate blind spot that a syntax-level check could never catch). Rule: before any
+install-area swap, list the deployed dir's runtime-data dirs and carry them across;
+record them in the install MANIFEST with a migration hint.
+
 ## Corollary — mechanical checks catch what eyeballing passes
 
 The same migration's `dist-check` `readlink` assertion caught a nested symlink bug
