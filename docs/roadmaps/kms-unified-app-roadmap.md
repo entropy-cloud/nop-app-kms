@@ -1,0 +1,24 @@
+# KMS Unified App Roadmap
+
+> Requirement: `docs/requirements/2026-12-26-kms-unified-app.md`（单一 pnpm 多模块应用；用户 2026-12-26 四项决策：仓库重组 packages/、对外 API 全部 Nop 规范 `/r/{BizObj}__{method}`、统一 token、重构即切换 nop-dist）。
+> Status: active. One work item = one plan; a work item is never spread across multiple plans.
+
+## Milestone M1 — Workspace Restructure
+
+- [ ] M1-WI1 (plan: 2026-12-26-2040-kms-unified-app-m1-wi1-workspace-plan): 仓库重组为 pnpm workspace——根 `pnpm-workspace.yaml`，`tools/pdf-pipeline` → `packages/pdf-pipeline`、`tools/knowledge-query` → `packages/knowledge-query`、新增 `packages/kms-app`（入口骨架，暂不接管对外端口）；全仓文档/脚本/测试路径引用更新；各 package 现有测试套件与关键 check 门禁全绿。**不做**行为/契约变化。
+
+## Milestone M2 — Unified App Surface
+
+- [ ] M2-WI2 (plan: workspace-restructure 完成后起草): 统一入口应用——单进程唯一端口挂载两 package；统一 token authGate；pdf-pipeline 全端点 canonical 化（`PdfPipelineApi__*`）+ REST 降级 adapter；合并 `openapi.json`；kq canonical 面行为等价对照锁定；kqs-ctl 退役、单一 `bin/kms` 控制脚本。
+- [ ] M2-WI3 (plan: WI2 完成后起草): workspace `pnpm pack:dist` 部署物 + nop-dist 切换——自包含 pack、运行时数据（`index-data/`、`pipeline-data/`）迁移保留、旧双服务与 8120 下线、LAN 实测、文档全量更新（`public-tool-locations.md`、runbook、`api-response-conventions.md` 归属）。
+
+## Dependency Notes
+
+- WI2 依赖 WI1（package 结构先行）；WI3 依赖 WI2（单应用面先行）。
+- 遗留服务现状（本 roadmap 起草时）：pdf-pipeline :8130 与 knowledge-query :8120 正在运行（nohup 脱离会话）；WI3 切换时统一下线。
+
+## Deep Audit Record
+
+## Lessons
+
+- 部署面 swap 前必须盘点运行时数据（lesson 11 corollary）；WI3 的迁移步骤需显式包含。
