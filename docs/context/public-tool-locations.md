@@ -10,6 +10,26 @@ Concrete values are NOT recorded here: they come from the gitignored `.env` / en
 variables (`${LLM_SERVERS_ROOT}`, `${MODELS_ROOT}`, `${OMLX_MODELS_ROOT}`, `${KMS_SHARED_ROOT}`,
 `${DATA_ROOT}`, `${OMLX_SSD_CACHE}`; template `.env.example`).
 
+## NOP install root
+
+`~/nop-dist` is the machine-level NOP install area. Each tool lives in a self-contained
+subdirectory named after its source repo, each with its own `MANIFEST.md` recording provenance
+(source repo, artifact sha256, migration date, original path, rollback command) and bak jars
+under `versions/`; each tool starts/stops itself (no unified supervisor).
+
+| Tool | Install dir | Compatibility symlink |
+| --- | --- | --- |
+| nop-ib (compile/test service) | `~/nop-dist/nop-ib/` | `~/nop-ib` → `~/nop-dist/nop-ib` |
+| nop-cli | `~/nop-dist/nop-cli/` | `~/.nop/cli` → `~/nop-dist/nop-cli` |
+| nop-git | `~/nop-dist/nop-git/` | `~/nop-git` → `~/nop-dist/nop-git` |
+| kms service packages | `~/nop-dist/nop-app-kms/` | — (per-package deploy contract, see its `MANIFEST.md`) |
+
+`~/nop-dist/nop-app-kms/` stages the repo's service packages: `pdf-pipeline` is a package
+symlink to `/Volumes/data2/app/nop-app-kms/tools/pdf-pipeline` (the repo root is part of the
+REPO_ROOT contract), and `knowledge-query` is a real copy whose control scripts take the repo
+root explicitly. Wrapper scripts live in `~/nop-dist/nop-app-kms/bin/` and never start a
+service without `--confirm`.
+
 ## Service control scripts
 
 | Tool | CLI / control script | Notes |

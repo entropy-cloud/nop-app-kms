@@ -150,6 +150,11 @@ node tools/pdf-pipeline/deploy/install-nop-cli.mjs --verify
 
 The installer checks the jar's sha256 and its manifest `Implementation-Version` (normalized to `major.minor`) against `tools/pdf-pipeline/deploy/pins.json`, refuses an existing install without `--force`, and writes `<target>/nop-cli.jar` plus the launcher `<target>/bin/nop-cli` (`--target` defaults to `~/.nop/cli`). The launcher exports `NOP_CLI_JAR` and `NOP_CLI_OPTS`; it never sets `-Xmx` because the ingest engine derives the heap cap from `engines.office.jvm-max-heap-mb` and appends it. `--verify` also checks the installed launcher against the template and the ingest lockfile against its pinned hash (`--lock`, default `tools/ingest-pipeline/pnpm-lock.yaml`).
 
+`~/.nop/cli` is a compatibility symlink to `~/nop-dist/nop-cli` (the machine-level NOP install
+root is `~/nop-dist`, see `docs/context/public-tool-locations.md`); the installer's default
+target stays valid through the symlink, and its per-machine `MANIFEST.md` in `~/nop-dist/nop-cli/`
+records provenance and rollback.
+
 ### Pin refresh
 
 `pins.json` is a reviewed file: change a value only after recomputing it and reading the diff. `--print-pins` prints the recomputed values, and the same hashes can be checked by hand:
