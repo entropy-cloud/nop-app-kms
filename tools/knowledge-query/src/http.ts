@@ -67,7 +67,6 @@ import {
 import { buildGuidance, sendV1Error, classifyThrown, codeForStatus } from './v1.ts';
 import { synthesizeMessages } from './deepsearch/prompts.ts';
 import { evaluateRanking, answerAnchorCoverage, type RankedItem } from './metrics.ts';
-import { buildOpenApiDocument } from './openapi.ts';
 // service-discovery convention: capabilities + successor openapi.json are pure
 // projections of the same operation registry (api-catalog.ts).
 import { buildCapabilities } from './capabilities.ts';
@@ -3623,14 +3622,6 @@ async function serveV1(
 ) {
   const sub = url.pathname.slice('/v1'.length) || '/';
   try {
-    if (sub === '/openapi.json' && req.method === 'GET') {
-      // FROZEN LEGACY SURFACE: hand-built OpenAPI 3.0 document, served byte-stable.
-      // Successor discovery contract: GET /openapi.json (openapi-projected.ts,
-      // OpenAPI 3.1 projected from the operation registry). Deprecation marking of
-      // this route is WI3 scope, not here.
-      send(res, 200, buildOpenApiDocument());
-      return;
-    }
     if (sub === '/capabilities' && req.method === 'GET') {
       // Service discovery (convention): pure registry projection; must serve even
       // when the index is missing, so no store access here.

@@ -44,18 +44,6 @@ export interface OperationEntry {
 /** The one registry. */
 export const OPERATIONS: OperationEntry[] = [
   {
-    id: 'legacy-openapi',
-    methods: ['GET'],
-    path: '/v1/openapi.json',
-    scope: null,
-    summary:
-      'machine-readable OpenAPI 3.0 contract for the versioned /v1 surface (guidance block, error taxonomy)',
-    usage:
-      'Frozen legacy contract for /v1; the successor discovery document is GET /openapi.json.',
-    example: { method: 'GET', path: '/v1/openapi.json' },
-    returns: 'OpenAPI 3.0 document',
-  },
-  {
     id: 'v1-search',
     methods: ['GET', 'POST'],
     path: '/v1/search',

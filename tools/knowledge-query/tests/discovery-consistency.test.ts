@@ -14,7 +14,6 @@ import path from 'node:path';
 import { OPERATIONS } from '../src/api-catalog.ts';
 import { buildCapabilities } from '../src/capabilities.ts';
 import { buildProjectedOpenApi } from '../src/openapi-projected.ts';
-import { buildOpenApiDocument } from '../src/openapi.ts';
 import { ServiceState, startHttpServer } from '../src/http.ts';
 import { loadConfig } from '../src/config.ts';
 
@@ -180,9 +179,9 @@ void test('discovery endpoints serve over HTTP: public, projected, wire-frozen s
   const removed = await fetch(`${url}/api`);
   assert.equal(removed.status, 404, 'GET /api is removed and returns 404');
 
-  // wire-frozen legacy surfaces still byte-equivalent to the direct builders
-  const openapiLegacyWire = await (await fetch(`${url}/v1/openapi.json`)).text();
-  assert.equal(openapiLegacyWire, JSON.stringify(buildOpenApiDocument()), '/v1/openapi.json wire bytes unchanged');
+  // /v1/openapi.json is removed (2026-12-26 owner ruling): the endpoint answers 404
+  const removedLegacyOpenapi = await fetch(`${url}/v1/openapi.json`);
+  assert.equal(removedLegacyOpenapi.status, 404, 'GET /v1/openapi.json is removed and returns 404');
 });
 
 void test('discovery endpoints stay public when auth is enforced', async (t) => {

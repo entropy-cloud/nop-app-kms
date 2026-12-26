@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
-import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, readFileSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -144,9 +144,9 @@ void test('MCP handshake: initialize -> tools/list -> tools/call runs a real sea
   assert.equal(tools.result.tools[0].inputSchema.required[0], 'q');
   // tool descriptions are written for the agent: they say when to dig deeper
   assert.match(tools.result.tools[0].description, /dig_deeper/);
-  // WI12: the traceability tool schemas are derived, not hand-copied — the required
-  // args and the frozen kind union come from the openapi document (asserted in detail
-  // against the generator in the in-process test below)
+  // WI12: the traceability tool schemas come from traceability-schemas.ts, not
+  // hand-copied — the frozen kind union is asserted in detail in the in-process
+  // golden-snapshot test below
   const gaps = tools.result.tools.find((x: any) => x.name === 'traceability_gaps');
   // kind and @selection are optional, so the derived schema carries no required array
   assert.equal(gaps.inputSchema.required, undefined);
@@ -339,7 +339,7 @@ import {
   type ObjectAnchor,
 } from '../src/knowledge-objects.ts';
 import { TRACEABILITY_GAP_KINDS } from '../src/traceability.ts';
-import { buildOpenApiDocument, traceabilityToolSchemas } from '../src/openapi.ts';
+import { traceabilityToolSchemas } from '../src/traceability-schemas.ts';
 import {
   traceabilityRequirementData,
   traceabilityRequirementQueryData,
@@ -468,101 +468,63 @@ async function buildTraceabilityFixture(t: any, seeded: boolean) {
   };
 }
 
-void test('WI12 traceability tool schemas are derived from the openapi document', () => {
-  const doc: any = buildOpenApiDocument();
+void test('WI12 traceability tool schemas match the golden snapshot byte gate', () => {
   const schemas = traceabilityToolSchemas();
-  // outputSchema IS the response component schema — not a copy of it
-  assert.deepEqual(
-    schemas.traceability_requirement.outputSchema,
-    doc.components.schemas.TraceabilityResponse,
+  // the golden fixture (captured before the legacy openapi.ts removal) is the byte
+  // gate: the whole produced schema set must stay identical.
+  const golden = JSON.parse(
+    readFileSync(path.join(HERE, 'fixtures', 'traceability-tool-schemas.json'), 'utf8'),
   );
-  assert.deepEqual(
-    schemas.traceability_gaps.outputSchema,
-    doc.components.schemas.TraceabilityGapsResponse,
-  );
-  assert.deepEqual(schemas.symbol_trace.outputSchema, doc.components.schemas.SymbolTraceResponse);
-  // inputSchema: openapi path/query parameters become MCP arguments. T1: the
-  // requirement tool derives from the NEW /v1/traceability/requirement query path —
-  // requirementId and requirementKey are both OPTIONAL (exactly-one enforced at call
-  // time), so no required array exists and both descriptions match the document.
-  const reqParams = doc.paths['/v1/traceability/requirement'].get.parameters;
-  assert.deepEqual(
-    schemas.traceability_requirement.inputSchema.properties.requirementId.description,
-    reqParams[0].description,
-  );
-  assert.deepEqual(
-    schemas.traceability_requirement.inputSchema.properties.requirementKey.description,
-    reqParams[1].description,
-  );
+  assert.deepEqual(schemas, golden);
+  // structural facts stay asserted in their own right.
+  // T1: the requirement tool keeps the flat query-path arguments — requirementId and
+  // requirementKey are both OPTIONAL (exactly-one enforced at call time), so no
+  // required array exists.
   assert.equal(schemas.traceability_requirement.inputSchema.required, undefined);
   assert.deepEqual(Object.keys(schemas.traceability_requirement.inputSchema.properties).sort(), [
     '@selection',
     'requirementId',
     'requirementKey',
   ]);
-  const gapsParam = doc.paths['/v1/traceability/gaps'].get.parameters[0];
-  assert.deepEqual(
-    schemas.traceability_gaps.inputSchema.properties.kind.enum,
-    gapsParam.schema.enum,
-  );
+  // the frozen kind union survives in the gaps tool schema
   assert.deepEqual(schemas.traceability_gaps.inputSchema.properties.kind.enum, [
     ...TRACEABILITY_GAP_KINDS,
   ]);
   assert.deepEqual(schemas.symbol_trace.inputSchema.required, ['ref']);
-  // T7: the derived output schema carries evidenceRefs on every chain leg — single
-  // source, no hand-written parallel schema
-  const legSchema = doc.components.schemas.TraceabilityResponse.properties.chain.items;
+  const requirementOutput = schemas.traceability_requirement.outputSchema as any;
+  // T7: evidenceRefs on every chain leg
+  const legSchema = requirementOutput.properties.chain.items;
   assert.ok(legSchema.required.includes('evidenceRefs'));
   assert.equal(legSchema.properties.evidenceRefs.type, 'array');
-  assert.deepEqual(
-    schemas.traceability_requirement.outputSchema.properties.chain.items,
-    legSchema,
-  );
-  // T2: the verification field is registered on the same single source — the derived
-  // output schema mirrors the TraceabilityResponse component additively
-  const verificationSchema =
-    doc.components.schemas.TraceabilityResponse.properties.verification;
-  assert.ok(
-    doc.components.schemas.TraceabilityResponse.required.includes('verification'),
-  );
-  assert.deepEqual(
-    schemas.traceability_requirement.outputSchema.properties.verification,
-    verificationSchema,
-  );
-  assert.deepEqual(verificationSchema.properties.outcomes.required, [
+  // T2: verification registered on the output schema, closed outcomes union
+  assert.ok(requirementOutput.required.includes('verification'));
+  assert.deepEqual(requirementOutput.properties.verification.properties.outcomes.required, [
     'passed',
     'failed',
     'skipped',
     'unknown',
   ]);
-  // T6: the acceptanceRefs denominator field is registered on the same single source —
-  // additive, OPTIONAL (absent sidecar = absent field), verification is a closed union
-  const acceptanceSchema =
-    doc.components.schemas.TraceabilityResponse.properties.acceptanceRefs;
-  assert.equal(
-    doc.components.schemas.TraceabilityResponse.required.includes('acceptanceRefs'),
-    false,
-  );
+  // T6: acceptanceRefs additive + OPTIONAL (absent sidecar = absent field); items
+  // carry ref and a closed verification union
+  assert.equal(requirementOutput.required.includes('acceptanceRefs'), false);
+  const acceptanceSchema = requirementOutput.properties.acceptanceRefs;
   assert.deepEqual(acceptanceSchema.items.required, ['ref', 'verification']);
   assert.deepEqual(acceptanceSchema.items.properties.verification.enum, [
     'automated',
     'manual',
   ]);
-  assert.deepEqual(
-    schemas.traceability_requirement.outputSchema.properties.acceptanceRefs,
-    acceptanceSchema,
-  );
   // every tool accepts the optional @selection projection argument
-  for (const name of ['traceability_requirement', 'traceability_gaps', 'symbol_trace']) {
+  for (const name of [
+    'traceability_requirement',
+    'traceability_gaps',
+    'symbol_trace',
+    'impact_analysis',
+    'derived_knowledge',
+  ]) {
     assert.equal(schemas[name].inputSchema.properties['@selection'].type, 'string');
     assert.ok(schemas[name].inputSchema.properties['@selection'].description.length > 0);
   }
-  // T5: derived_knowledge joins the single-source derivation — input schema from the
-  // /v1/knowledge/derived query path, output schema IS the DerivedKnowledgeResponse
-  // component, and the component registers items[].unresolvedRefs additively.
-  assert.deepEqual(schemas.derived_knowledge.outputSchema, doc.components.schemas.DerivedKnowledgeResponse);
-  const derivedParams = doc.paths['/v1/knowledge/derived'].get.parameters.map((p: any) => p.name);
-  assert.deepEqual(derivedParams, ['epistemic', 'channel', 'kind', 'subject', 'scope']);
+  // T5: derived_knowledge keeps the flat /v1/knowledge/derived query-path arguments
   assert.deepEqual(Object.keys(schemas.derived_knowledge.inputSchema.properties).sort(), [
     '@selection',
     'channel',
@@ -572,7 +534,7 @@ void test('WI12 traceability tool schemas are derived from the openapi document'
     'subject',
   ]);
   assert.equal(schemas.derived_knowledge.inputSchema.required, undefined);
-  const itemSchema = doc.components.schemas.DerivedKnowledgeResponse.properties.items.items;
+  const itemSchema = (schemas.derived_knowledge.outputSchema as any).properties.items.items;
   assert.equal(itemSchema.required.includes('unresolvedRefs'), false);
   assert.deepEqual(itemSchema.properties.unresolvedRefs.items.required, ['field', 'token', 'reason']);
   assert.deepEqual(itemSchema.properties.unresolvedRefs.items.properties.field.enum, [

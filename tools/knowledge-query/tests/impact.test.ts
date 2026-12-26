@@ -7,7 +7,7 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, rmSync, mkdirSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, mkdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import {
@@ -23,7 +23,7 @@ import {
   parseImpactParams,
 } from '../src/impact.ts';
 import { TEST_RESULT_FORMAT } from '../src/producers.ts';
-import { buildOpenApiDocument, traceabilityToolSchemas } from '../src/openapi.ts';
+import { traceabilityToolSchemas } from '../src/traceability-schemas.ts';
 import { main as indexMain } from '../index.ts';
 import { ServiceState, startHttpServer } from '../src/http.ts';
 import { loadConfig } from '../src/config.ts';
@@ -355,22 +355,21 @@ void test('regressionTests: T2 mapping, legacy mapping, objectId sort, multi-req
 
 // ---- /v1 + canonical + MCP schema faces ----------------------------------------
 
-void test('OpenAPI path + ImpactAnalysisResponse are the single MCP schema source', () => {
-  const doc = buildOpenApiDocument() as any;
-  const param = doc.paths['/v1/traceability/impact'].get.parameters.find(
-    (p: any) => p.name === 'refs',
-  );
-  assert.equal(param.schema.type, 'array');
-  assert.equal(param.schema.items.type, 'string');
-  assert.equal(param.style, 'form');
-  assert.equal(param.explode, true);
+void test('impact_analysis MCP schema matches the golden snapshot byte gate', () => {
   const schemas = traceabilityToolSchemas();
-  assert.equal(
-    schemas.impact_analysis.outputSchema,
-    doc.components.schemas.ImpactAnalysisResponse,
+  const golden = JSON.parse(
+    readFileSync(
+      new URL('./fixtures/traceability-tool-schemas.json', import.meta.url),
+      'utf8',
+    ),
   );
-  assert.equal(schemas.impact_analysis.inputSchema.properties.refs.type, 'array');
+  assert.deepEqual(schemas.impact_analysis, golden.impact_analysis);
+  assert.equal(
+    schemas.impact_analysis.inputSchema.properties.refs.type,
+    'array',
+  );
   assert.deepEqual(schemas.impact_analysis.inputSchema.required, ['refs']);
+  assert.deepEqual(schemas.impact_analysis.outputSchema, golden.impact_analysis.outputSchema);
 });
 
 void test('canonical /r/ + /v1/traceability/impact faces over a seeded service', async (t) => {

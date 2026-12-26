@@ -26,7 +26,7 @@ import {
   RpcError,
 } from './http.ts';
 import { runDeepsearch } from './http.ts';
-import { traceabilityToolSchemas } from './openapi.ts';
+import { traceabilityToolSchemas } from './traceability-schemas.ts';
 import { modelChecksFor, type ModelCheckFilters } from './check-results.ts';
 import { derivedKnowledgeFor, type DerivedKnowledgeFilters } from './derived-knowledge.ts';
 import { buildGuidance } from './v1.ts';
@@ -48,8 +48,8 @@ const yaml = require('js-yaml');
 const PROTOCOL_VERSION = '2024-11-05';
 const SERVER_INFO = { name: 'knowledge-query', version: '0.2.0' };
 
-// WI12: in/out schemas of the traceability tools are DERIVED from the openapi document
-// (openapi.ts is the single schema source; no hand-written parallel set). Computed once.
+// WI12: in/out schemas of the traceability tools come from traceability-schemas.ts
+// (one module owns the wire shape; no hand-written parallel set). Computed once.
 const TRACEABILITY_TOOL_SCHEMAS = traceabilityToolSchemas();
 
 const TOOL_DEFINITIONS = [

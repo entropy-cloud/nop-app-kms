@@ -13,7 +13,6 @@ import { loadConfig } from '../src/config.ts';
 import { judgeCoverage, classifyThrown, buildGuidance, detectCorpusExternal } from '../src/v1.ts';
 import { LlmError } from '../src/deepsearch/llm.ts';
 import { FilterError } from '../src/search.ts';
-import { buildOpenApiDocument } from '../src/openapi.ts';
 
 async function buildFixture(t: any) {
   const root = mkdtempSync(path.join(tmpdir(), 'kqs-v1-'));
@@ -181,54 +180,6 @@ void test('/v1/chapter and /v1/domain/glossary answer through the v1 envelope', 
   assert.ok(Array.isArray(gl.body.terms));
   assert.ok(gl.body.terms.length <= 5);
 });
-
-void test('/v1/openapi.json is a structurally valid OpenAPI 3.x document (Swagger-renderable)', async (t) => {
-  const { root, cfgPath } = await buildFixture(t);
-  const { url } = await startService(t, root, cfgPath);
-  const { status, body } = await getJson(`${url}/v1/openapi.json`);
-  assert.equal(status, 200);
-  validateOpenApi(body as Record<string, any>);
-  validateOpenApi(buildOpenApiDocument() as Record<string, any>);
-});
-
-function validateOpenApi(doc: Record<string, any>) {
-  assert.match(String(doc.openapi), /^3\.\d+\.\d+$/);
-  assert.ok(doc.info && doc.info.title && doc.info.version);
-  assert.ok(doc.paths && typeof doc.paths === 'object');
-  const schemas = doc.components?.schemas ?? {};
-  const walk = (node: any, seen = new Set()) => {
-    if (!node || typeof node !== 'object' || seen.has(node)) return;
-    seen.add(node);
-    if (Array.isArray(node)) {
-      node.forEach((n) => {
-        walk(n, seen);
-      });
-      return;
-    }
-    for (const [key, value] of Object.entries(node)) {
-      if (key === '$ref' && typeof value === 'string') {
-        assert.ok(value.startsWith('#/components/schemas/'), `external ref: ${value}`);
-        const name = value.slice('#/components/schemas/'.length);
-        assert.ok(schemas[name], `dangling $ref: ${value}`);
-      }
-      if (key === 'operationId') assert.equal(typeof value, 'string');
-      walk(value as any, seen);
-    }
-  };
-  walk(doc);
-  for (const [p, item] of Object.entries(doc.paths)) {
-    assert.match(p, /^\//);
-    for (const [method, op] of Object.entries(item as any)) {
-      assert.ok(['get', 'post', 'delete', 'put'].includes(method), `${method} ${p}`);
-      assert.ok(
-        (op as any).responses && Object.keys((op as any).responses).length,
-        `${method} ${p}`,
-      );
-      for (const response of Object.values((op as any).responses))
-        assert.ok((response as any).description, `${method} ${p} response missing description`);
-    }
-  }
-}
 
 void test('thrown errors classify onto the /v1 taxonomy (llm timeout = 503 llm-unavailable)', () => {
   const timeout = classifyThrown(new LlmError('timeout', 'llm call timed out after 60000 ms'));

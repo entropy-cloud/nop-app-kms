@@ -2,13 +2,12 @@
 // (api-catalog.ts), served at GET /openapi.json. Same one-registry-many-projections
 // rule as pdf-pipeline's openapi.mjs: usage -> operation description, the executable
 // example -> the machine-readable `x-example` extension, error responses reference
-// the closed error-code schema (aligned with the frozen legacy openapi.ts taxonomy).
+// the closed error-code schema (self-contained closed taxonomy, code set unchanged).
 // Zero dependencies: a hand-written builder, no swagger toolkit (S0 red line).
 
 import { OPERATIONS, type OperationEntry } from './api-catalog.ts';
 
-// Closed error-code set — kept identical to src/openapi.ts (the frozen legacy /v1
-// contract) so both discovery documents describe one error taxonomy.
+// Closed error-code set — one error taxonomy for every discovery surface.
 const ERROR_CODES = [
   'invalid-parameter',
   'auth-required',
@@ -146,9 +145,8 @@ export function buildProjectedOpenApi(registry: OperationEntry[] = OPERATIONS) {
       title: 'knowledge-query',
       version: '0.2.0',
       description:
-        'Projected from the single operation registry (src/api-catalog.ts). The frozen ' +
-        'legacy GET /v1/openapi.json document describes the same operations; this ' +
-        'document is the successor discovery contract.',
+        'Projected from the single operation registry (src/api-catalog.ts); this ' +
+        'document is the discovery contract for standard OpenAPI toolchains.',
     },
     servers: [{ url: '/' }],
     tags: tags.map((name) => ({

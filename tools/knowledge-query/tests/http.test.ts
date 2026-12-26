@@ -11,7 +11,6 @@ import { main as indexMain } from '../index.ts';
 import { ServiceState, startHttpServer, parseSearchRequest, openReadOnly } from '../src/http.ts';
 import { openStore } from '../src/store.ts';
 import { loadConfig } from '../src/config.ts';
-import { buildOpenApiDocument } from '../src/openapi.ts';
 
 async function buildFixture(t: any) {
   const root = mkdtempSync(path.join(tmpdir(), 'kqs-http-'));
@@ -308,31 +307,4 @@ void test('/v1/traceability routes require the search scope (403 without it)', a
   const body = await res.json();
   assert.equal(body.error.code, 'permission-denied');
   assert.match(body.error.message, /'search' scope/);
-});
-
-void test('openapi.json describes the /v1/traceability surface with resolvable refs', () => {
-  const doc = buildOpenApiDocument() as any;
-  for (const p of [
-    '/v1/traceability/requirement/{id}',
-    '/v1/traceability/gaps',
-    '/v1/traceability/symbol/{ref}',
-  ]) {
-    assert.ok(doc.paths[p], `missing openapi path ${p}`);
-    assert.ok(doc.paths[p].get, `missing GET operation for ${p}`);
-    assert.ok(doc.paths[p].get.responses['200'], `missing 200 response for ${p}`);
-  }
-  // every local $ref resolves inside components/schemas
-  const walk = (node: any): void => {
-    if (Array.isArray(node)) {
-      node.forEach(walk);
-      return;
-    }
-    if (!node || typeof node !== 'object') return;
-    if (typeof node.$ref === 'string') {
-      assert.match(node.$ref, /^#\/components\/schemas\/(.+)$/);
-      assert.ok(doc.components.schemas[node.$ref.split('/').pop()], `unresolved ref ${node.$ref}`);
-    }
-    for (const v of Object.values(node)) walk(v);
-  };
-  walk(doc);
 });
