@@ -18,8 +18,7 @@ kms 的对外形态从"两个独立服务（pdf-pipeline :8130、knowledge-query
 
 - `pnpm-workspace.yaml` + `packages/` 重组：`packages/pdf-pipeline`、`packages/knowledge-query`、新入口 `packages/app`（名字可在 plan 中定为 `kms-app`）。
 - 统一入口 server：挂载 knowledge-query 与 pdf-pipeline 两个内部 package 的能力，监听唯一端口（默认 8130，env 可覆盖）。
-- pdf-pipeline 全部对外操作获得 canonical 面（现 25+ REST 端点 → `PdfPipelineApi__*` 操作），现 REST 路由降级为 compatibility adapters（规范文档 §1 的既有原则：compatibility adapters 不得漂移）。
-- knowledge-query 现有 `/r/` canonical 面保持不变（已合规）；其 `/v1/*`、`/search` 等 legacy 路由降级为 adapters。
+- （用户裁定：不考虑向后兼容）对外只保留 canonical 面 `/r/{BizObj}__{method}`：ingest 的 25+ REST 端点重建模为 `NopKmsIngestApi__*` 操作，knowledge-query 的 `/v1/*`、`/search` 等 legacy 路由**直接删除**，其 canonical 操作更名为 `NopKmsSearchApi__*`。不保留旧路由/旧 BizObj 名/兼容别名——旧客户端调用方随重构迁移。
 - 对外一份合并 `openapi.json`（两套 BizObj 定义按 canonical 路径合并）。
 - 统一鉴权：单 token（`KMS_TOKEN` 类 env），`/health`、`/metrics` 探活面保持免鉴权（现两服务一致行为）。
 - workspace 级 `pnpm pack:dist`：产出单应用部署物，替换 `~/nop-dist/nop-app-kms/`（一个目录、一个 start/stop、一个端口），运行时数据（`index-data/`、`pipeline-data/`）迁移保留。
@@ -42,7 +41,7 @@ kms 的对外形态从"两个独立服务（pdf-pipeline :8130、knowledge-query
 
 ## Business Rules
 
-- 功能等价回归：重构前后每个现有 REST 端点的行为（请求→响应映射）必须有对照测试锁定；canonical 面与 adapter 面共享同一实现，adapter 不得漂移（规范 §1）。
+- 行为等价基线：canonical 面与本地 CLI 共享同一核心函数实现（同一模块、两种入口）；重构不改变业务行为与存储格式。REST 对照锁定不再需要（旧面删除），但 canonical 操作的响应信封/错误码必须符合 `api-response-conventions.md`。
 - 鉴权：除 `/health`、`/metrics`、`/openapi.json`（读定义）外全部要求 token；未带 token 401（现状语义保持）。
 - 错误处理遵循规范 §2：业务失败 `status=-1` + nop 错误码，边界转译，内部 throw。
 - 部署物自包含：pack 产物含两个内部 package 源码 + pnpm 解析的 node_modules；运行时数据目录不在 pack 内（lesson 11 corollary），首启/迁移时保留。
@@ -68,7 +67,7 @@ kms 的对外形态从"两个独立服务（pdf-pipeline :8130、knowledge-query
   - `pdf-pipeline` → **`kms-ingest`**（文档接入与解析；现支持 docx/pptx/xlsx 等，"pdf"名不副实），BizObj `NopKmsIngestApi__*`；
   - `knowledge-query` → **`kms-search`**（知识检索与问答），BizObj `NopKmsSearchApi__*`；
   - 入口 package `kms-app`；数据目录 `pipeline-data` → `doc-data`（`index-data` 保留）。
-  - 旧 BizObj 名（`KnowledgeQueryApi__*`、`PdfPipelineApi__*`）与旧包路径保留为兼容别名/adapter，M2 plan 落实改名与 alias 策略；对齐平台既有风格（`NopAuthUser` / `NopKmsLibrary`）。
+  - 不保留旧名兼容别名（用户裁定：不考虑兼容性）；对齐平台既有风格（`NopAuthUser` / `NopKmsLibrary`）。
 - **上传/下载参考 nop 平台 nop-file 模块**：M2 plan 必须先从 nop-entropy 源码/模型研究 nop-file 的上传下载契约（file service 的 URL 形态、参数、返回），pipeline 的文件载荷面按其规范镜像，而不是自造 multipart/base64 方案。此项取代原 OQ-1 的候选方案列表。
 - **统一端口 8130**（env 可覆盖），8120 退役。
 
@@ -77,9 +76,9 @@ kms 的对外形态从"两个独立服务（pdf-pipeline :8130、knowledge-query
 1. 仓库根 `pnpm install` 一次安装全部 workspace；`pnpm -r test`、typecheck、既有关键 check 门禁全绿（以各 package 现有 suite 为准）。
 2. 单进程监听唯一端口；`/health` 200；统一 token 401/200 边界实测通过。
 3. knowledge-query 全部 canonical 操作在新端口行为与现 8120 逐字段一致（对照测试锁定）。
-4. pdf-pipeline 每个 REST 端点存在对应 `PdfPipelineApi__*` canonical 操作，行为一致（对照测试锁定）；旧 REST 路由作为 adapter 仍可用。
+4. ingest 每个业务能力存在对应 `NopKmsIngestApi__*` canonical 操作；服务内无 legacy REST 路由残留；search 包无 `/v1/*` legacy 路由残留。
 5. 对外 `openapi.json` 一份，收录全部 canonical 操作（Nop 格式）。
 6. `pnpm pack:dist` 产出自包含部署物；替换 `~/nop-dist/nop-app-kms/` 后 `bin/kms start --confirm` 单命令拉起；`index-data/`、`pipeline-data/` 数据迁移保留（存量任务可查）。
 7. LAN 实测：`http://<lan-ip>:8130` 按上述访问方式 401/200 边界通过；8120 旧端口退役。
-8. CLI 等价：部署物 `bin/` 内每个 launcher 与重组前的对应入口行为一致（同名、同参数、同退出码语义）；抽测 kq index 脚本、pipeline client、ingest cli 至少各一个真实调用。
-9. 文档全量更新：`public-tool-locations.md`、`pdf-pipeline-operations.md`、`knowledge-query.md`、`api-response-conventions.md`（如 adapter 归属变化）与本次重构一致。
+8. （用户裁定重述）**本地 CLI 一等公民**：不启动服务器即可完成核心操作——`kms <command>` 形态的本地命令（如文档提交+等待结果、检索/问答、索引构建），直接调用与 HTTP canonical 面相同的核心函数；部署物 `bin/` 提供 launcher；server 模式只是同一核心的另一种托管形态。抽测：不启动服务完成一次文档摄取与一次检索。
+9. 文档全量更新：`public-tool-locations.md`、`pdf-pipeline-operations.md`、`knowledge-query.md`、`api-response-conventions.md`（legacy 路由删除后归属变化）与本次重构一致。
