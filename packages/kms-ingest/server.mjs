@@ -4,6 +4,7 @@
 // Precedence: built-in defaults < JSON config file < environment < CLI flags.
 
 import { pathToFileURL } from 'node:url';
+import { realpathSync } from 'node:fs';
 import { parseArgs } from 'node:util';
 
 import { createAuthGate } from './src/auth.mjs';
@@ -430,7 +431,16 @@ export async function main(argv = process.argv.slice(2)) {
   return serve(loaded.config);
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+
+function isMainModule() {
+  if (!process.argv[1]) return false;
+  try {
+    return realpathSync(fileURLToPath(import.meta.url)) === realpathSync(process.argv[1]);
+  } catch {
+    return import.meta.url === pathToFileURL(process.argv[1]).href;
+  }
+}
+if (isMainModule()) {
   const code = await main();
   if (Number.isInteger(code)) process.exitCode = code;
 }

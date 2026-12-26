@@ -52,7 +52,7 @@ test('defaults load alone with the single sources token', () => {
   assert.equal(config.server.port, 8130);
   assert.equal(config.server.shutdownGraceMs, 10000);
   assert.equal(config.server.bodyLimitBytes, 1048576);
-  assert.equal(config.storage.dataRoot, 'pipeline-data');
+  assert.equal(config.storage.dataRoot, 'doc-data'); // 方案 B rename (M2-WI3)
   assert.equal(config.workers.concurrency, 1);
   assert.equal(config.workers.pollMs, 250);
   assert.equal(config.workers.idlePollMs, 1000);

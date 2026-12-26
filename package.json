@@ -2,10 +2,11 @@
   "name": "nop-app-kms",
   "private": true,
   "type": "module",
-  "description": "Root scripts facade only — zero npm dependencies; runners use the system node/npm directly.",
+  "description": "Root scripts facade only \u2014 zero npm dependencies; runners use the system node/npm directly.",
   "scripts": {
     "check:proofs": "node tools/task-check.mjs --self-test && node tools/wf-check.mjs --self-test && node --test tools/tests/checker-cli.test.mjs",
     "check:proofs:erp": "node tools/tests/failset-equality.mjs && node tools/tests/erp-full-baseline.mjs",
-    "check:docs": "node tools/check-doc-references.mjs && node tools/check-doc-timeliness.mjs && node tools/check-docs-garbled.mjs"
+    "check:docs": "node tools/check-doc-references.mjs && node tools/check-doc-timeliness.mjs && node tools/check-docs-garbled.mjs",
+    "pack:dist": "node packages/kms-app/scripts/pack-dist.mjs"
   }
 }

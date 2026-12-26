@@ -54,6 +54,9 @@ Replace every placeholder before implementation work starts.
 | Run unified app locally | `KMS_TOKEN=<token> bin/kms serve start --confirm` / `bin/kms serve stop --confirm` (`KMS_PORT` default 8130; one token; `/health` `/metrics` `/openapi.json` public, 401 otherwise) |
 | Local CLI (no server) | `bin/kms ingest <file...> --until S5` · `bin/kms search <query> --index-root packages/kms-search/index-data` · `bin/kms index` |
 | Unified app contract tests | `node --test 'packages/kms-app/tests/**/*.test.mjs'` |
+| Workspace pack:dist (self-contained deploy artifact) | `pnpm pack:dist [--out <dir>]` (also `node packages/kms-app/scripts/pack-dist.mjs`) |
+| Pack artifact structure drill | `node --test packages/kms-app/scripts/pack-dist-drill.test.mjs` |
+| Deploy drill (install→serve→canonical→stop on the packed artifact) | `node --test packages/kms-app/tests/deploy.drill.test.mjs` |
 | Typecheck / compile check | `pnpm -C packages/kms-search run typecheck`  |
 | Build                     | none (both packages run from source)           |
 | Lint / static check       | `pnpm -C packages/kms-search run lint`       |

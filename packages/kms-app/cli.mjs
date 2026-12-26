@@ -7,7 +7,7 @@
 //   search  -> packages/kms-search ServiceState.open + src/search.ts search()
 //   index   -> packages/kms-search index.ts main (the indexer itself)
 
-import { mkdtempSync, readFileSync, statSync } from 'node:fs';
+import { mkdtempSync, readFileSync, statSync, realpathSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -211,7 +211,18 @@ export async function main(argv = process.argv.slice(2)) {
   return 2;
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+
+function isMainModule() {
+  if (!process.argv[1]) return false;
+  try {
+    return realpathSync(fileURLToPath(import.meta.url)) === realpathSync(process.argv[1]);
+  } catch {
+    return import.meta.url === pathToFileURL(process.argv[1]).href;
+  }
+}
+// realpath comparison: symlinked path components (/tmp -> /private/tmp) must
+// not silently skip main in a copied/deployed tree (M2-WI3 deploy drill).
+if (isMainModule()) {
   const code = await main();
   if (Number.isInteger(code)) process.exitCode = code;
 }

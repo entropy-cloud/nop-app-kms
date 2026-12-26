@@ -401,9 +401,8 @@ curl -s -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
 curl -s -o /dev/null -w '%{http_code}\n' http://192.168.31.253:8090/v1/systemone      # 401
 ```
 
-> knowledge-query 服务（:8120）有独立的 `auth-token`，写在运行时生成的临时 config
-  （`_tmp` 目录下，不入 git；kqs-ctl 已退役，统一入口的 token 由 `KMS_TOKEN` 注入，
-  控制面为工作区 `bin/kms`），与本 token 无关。
+> KMS 服务（:8130）的鉴权独立于模型 token：统一入口的凭据是部署目录 `env.kms` 里的
+> `KMS_TOKEN`（旧 8120 knowledge-query 及其 kqs-ctl 控制面已随 M2-WI3 切换退役）。
 
 ## 6. 故障排查
 

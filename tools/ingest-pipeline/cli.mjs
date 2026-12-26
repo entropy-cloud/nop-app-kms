@@ -9,6 +9,7 @@
 //   0 complete (or --until stage reached)   2 halt (agent arbitration required)   3 failed
 
 import { mkdir, readFile } from 'node:fs/promises';
+import { realpathSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawn } from 'node:child_process';
@@ -366,7 +367,9 @@ async function printSummaryFromState(outDir, outcome, startedAt, haltMessage = n
 
 const isMain = (() => {
   try {
-    return process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
+    // realpath comparison: symlinked path components (/tmp → /private/tmp) must
+    // not silently skip main in a copied/deployed tree (M2-WI3 deploy drill).
+    return process.argv[1] && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url));
   } catch {
     return false;
   }

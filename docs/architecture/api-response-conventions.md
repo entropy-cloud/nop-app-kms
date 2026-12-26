@@ -13,7 +13,12 @@
 ## 1. Principle
 
 - There is **one canonical operation surface**: `/r/{BizObj}__{method}` (GET for queries, POST for mutations/queries with a body), using the same `operationName` as GraphQL.
-- `/search`, `/v1/*`, and MCP tools are **compatibility adapters** over the same query engine. They are not parallel contracts and must not drift from the canonical operations.
+- With M2-WI2 zero-compat the canonical surface is the ONLY HTTP surface: `/search` and `/v1/*` are removed, and the canonical
+  operations of both sides (ingest `NopKmsIngestApi__*`, search `NopKmsSearchApi__*` / `NopKmsWikiApi__*`, plus the preserved
+  LoginApi/NopAuth*/NopKmsLibrary*/NopKmsApiToken families and the `/f/` binary pair) are served by the ONE unified app
+  (`packages/kms-app`, deployment artifact via workspace `pnpm pack:dist` at `~/nop-dist/nop-app-kms/`) under one token.
+  MCP tools remain a read-only adapter over the same query engine; they are not a parallel contract and must not drift from
+  the canonical operations.
 - Request and response DTOs are typed beans, not ad-hoc maps. Define them once in a language-neutral form; implement in TypeScript now and Java later.
 - A response carries as many **optional structural attributes** as the caller asks for; content completeness is a selection decision, not a separate endpoint.
 

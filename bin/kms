@@ -14,14 +14,57 @@
 
 import { spawn, spawnSync } from 'node:child_process';
 import { connect } from 'node:net';
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
-const WORKSPACE_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const BIN_DIR = dirname(fileURLToPath(import.meta.url));
+
+// Workspace-root resolution (M2-WI3 Phase 1): the launcher runs in two layouts.
+//   workspace form:  <repo>/bin/kms        → app tree at <repo>/packages/kms-app/
+//   deployed form:   <dist>/bin/kms        → app tree at <dist>/kms-app/
+// KMS_WORKSPACE_ROOT overrides both (explicit deploy-root resolution).
+function resolveWorkspaceRoot() {
+  if (process.env.KMS_WORKSPACE_ROOT) return resolve(process.env.KMS_WORKSPACE_ROOT);
+  const deployed = resolve(BIN_DIR, '..', 'kms-app');
+  if (existsSync(join(deployed, 'packages', 'kms-app', 'server.mjs'))) return deployed;
+  return resolve(BIN_DIR, '..');
+}
+const WORKSPACE_ROOT = resolveWorkspaceRoot();
+const DEPLOYED_FORM = WORKSPACE_ROOT !== resolve(BIN_DIR, '..');
 const APP_ENTRY = join(WORKSPACE_ROOT, 'packages', 'kms-app', 'server.mjs');
 const CLI_ENTRY = join(WORKSPACE_ROOT, 'packages', 'kms-app', 'cli.mjs');
-const INGEST_DEFAULT_ROOT = join(WORKSPACE_ROOT, 'packages', 'kms-ingest', 'pipeline-data');
+// Default ingest data root: the same resolution the server applies to
+// config.default.json storage.dataRoot ("doc-data" — M2-WI3 方案 B rename,
+// resolved against the workspace root). KMS_INGEST_DATA_ROOT overrides.
+const INGEST_DEFAULT_ROOT = join(WORKSPACE_ROOT, 'doc-data');
+
+// Deployed-form env file: <dist>/env.kms — the single place production
+// credentials (KMS_TOKEN etc.) live. KEY=VALUE lines are loaded ONLY into
+// unset vars, so a real environment always wins. Never present in the
+// workspace form; never committed.
+function loadEnvFile() {
+  if (!DEPLOYED_FORM) return;
+  let text;
+  try {
+    text = readFileSync(join(dirname(WORKSPACE_ROOT), 'env.kms'), 'utf8');
+  } catch {
+    return;
+  }
+  for (const line of text.split('\n')) {
+    const m = /^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*?)\s*$/.exec(line);
+    if (!m) continue;
+    let value = m[2];
+    if (
+      (value.startsWith('"') && value.endsWith('"')) ||
+      (value.startsWith("'") && value.endsWith("'"))
+    ) {
+      value = value.slice(1, -1);
+    }
+    if (process.env[m[1]] === undefined) process.env[m[1]] = value;
+  }
+}
+loadEnvFile();
 
 const USAGE = `kms — unified KMS control face
 
@@ -143,7 +186,9 @@ async function serveStop() {
   // it through a fresh JobStore.open is the direct proof.
   let lockReleased = false;
   try {
-    const { JobStore } = await import('../packages/kms-ingest/src/store.mjs');
+    const { JobStore } = await import(
+      pathToFileURL(join(WORKSPACE_ROOT, 'packages', 'kms-ingest', 'src', 'store.mjs')).href
+    );
     const dataRoot = process.env.KMS_INGEST_DATA_ROOT
       ? resolve(process.env.KMS_INGEST_DATA_ROOT)
       : INGEST_DEFAULT_ROOT;
@@ -218,7 +263,20 @@ export async function main(argv = process.argv.slice(2)) {
   return 2;
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+// realpath comparison: symlinked path components (/tmp → /private/tmp, …) make
+// the raw URL comparison silently skip main in copied launchers.
+function isMainModule() {
+  if (!process.argv[1]) return false;
+  try {
+    return (
+      realpathSync(fileURLToPath(import.meta.url)) === realpathSync(process.argv[1])
+    );
+  } catch {
+    return import.meta.url === pathToFileURL(process.argv[1]).href;
+  }
+}
+
+if (isMainModule()) {
   const code = await main();
   if (Number.isInteger(code)) process.exitCode = code;
 }

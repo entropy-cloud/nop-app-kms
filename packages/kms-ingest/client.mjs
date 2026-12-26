@@ -6,7 +6,7 @@
 // PDF_PIPELINE_TOKEN_FILE. The token is never printed, echoed or put in an error.
 
 import { createHash, randomBytes } from 'node:crypto';
-import { existsSync } from 'node:fs';
+import { existsSync, realpathSync } from 'node:fs';
 import { open, readFile, rename, stat, unlink } from 'node:fs/promises';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -1170,7 +1170,18 @@ export async function main(
   }
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+
+function isMainModule() {
+  if (!process.argv[1]) return false;
+  try {
+    return realpathSync(fileURLToPath(import.meta.url)) === realpathSync(process.argv[1]);
+  } catch {
+    return import.meta.url === pathToFileURL(process.argv[1]).href;
+  }
+}
+// realpath comparison: symlinked path components (/tmp -> /private/tmp) must
+// not silently skip main in a copied/deployed tree (M2-WI3 deploy drill).
+if (isMainModule()) {
   const code = await main();
   if (Number.isInteger(code)) process.exitCode = code;
 }

@@ -14,6 +14,7 @@
 import { createServer } from 'node:http';
 import { timingSafeEqual } from 'node:crypto';
 import { pathToFileURL } from 'node:url';
+import { realpathSync } from 'node:fs';
 import { parseArgs } from 'node:util';
 
 import { ConfigError, loadConfig } from '../kms-ingest/src/config.mjs';
@@ -102,11 +103,17 @@ function redactingLog(level = 'info', secrets = []) {
 }
 
 function buildIngestConfig({ ingestDataRoot, token }) {
+  // Packaging seam (M2-WI3): the deployed app resolves the ingest CLI through
+  // config; the env override must reach the same loader the standalone serve
+  // mode uses (deploy drill injects the fake-ingest fixture through it).
+  const env = {};
+  if (process.env.PDF_PIPELINE_INGEST_CLI) {
+    env.PDF_PIPELINE_INGEST_CLI = process.env.PDF_PIPELINE_INGEST_CLI;
+  }
+  env.PDF_PIPELINE_AUTH_REQUIRED = token ? 'true' : 'false';
   const loaded = loadConfig({
     argv: { 'data-root': ingestDataRoot ?? null },
-    env: {
-      PDF_PIPELINE_AUTH_REQUIRED: token ? 'true' : 'false',
-    },
+    env,
   });
   const config = loaded.config;
   return config;
@@ -142,6 +149,10 @@ export async function createUnifiedApp({
       ? { ...process.env, PDF_PIPELINE_TOKEN: token, PDF_PIPELINE_TOKEN_PREVIOUS: '' }
       : process.env,
   });
+  // Deploy-drill fix (M2-WI3): the unified app owns the runtime lifecycle —
+  // start the runner/retention (the standalone serve mode does the same) so
+  // submitted jobs actually execute; close() stops it symmetrically.
+  await ingestRuntime.start();
   const ingestMatcher = compileRoutes(ingestRuntime.routes);
   const ingestHandler = createIngestRequestHandler({
     routes: ingestRuntime.routes,
@@ -380,7 +391,16 @@ export async function main(argv = process.argv.slice(2)) {
   });
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+
+function isMainModule() {
+  if (!process.argv[1]) return false;
+  try {
+    return realpathSync(fileURLToPath(import.meta.url)) === realpathSync(process.argv[1]);
+  } catch {
+    return import.meta.url === pathToFileURL(process.argv[1]).href;
+  }
+}
+if (isMainModule()) {
   const code = await main();
   if (Number.isInteger(code)) process.exitCode = code;
 }
