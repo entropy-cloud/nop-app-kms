@@ -42,8 +42,8 @@ else
   fi
 fi
 
-SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-REPO_ROOT="$(cd "$SCRIPT_DIR/../../.." && pwd)"
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)" # -P: resolve the nop-dist package symlink so up-walk lands on the real repo root
+REPO_ROOT="$(cd "$SCRIPT_DIR/../../.." && pwd -P)"
 cd "$REPO_ROOT"
 
 exec "$NODE_BIN" tools/pdf-pipeline/server.mjs serve "$@"
