@@ -1,6 +1,6 @@
 # API Response Conventions（Java 兼容的线协议）
 
-> Normative owner doc for every HTTP/RPC surface of `tools/knowledge-query`.
+> Normative owner doc for every HTTP/RPC surface of `packages/kms-search`.
 > The TypeScript server is the current implementation; a Java server replaces it in a later version.
 > The wire contract defined here is language-neutral and must not change when the implementation language changes.
 
@@ -144,7 +144,7 @@ verbs; no canonical operation exposes them.
 
 The three `KnowledgeQueryApi__traceability` / `__traceabilityGaps` / `__symbolTrace`
 operations are delivered and read-only (design `docs/design/nop-platform-knowledge-governance-design.md`
-§3): they wrap the internal `tools/knowledge-query/src/traceability.ts` chain API with no
+§3): they wrap the internal `packages/kms-search/src/traceability.ts` chain API with no
 logic moves, take flat arguments (exactly one of `requirementId` / `requirementKey` for the
 chain query; optional `kind`; required `ref`), require
 the `search` scope, and support `@selection` with the usual unknown-field hard failure
@@ -180,7 +180,7 @@ onto the `/v1` taxonomy (400 `invalid-parameter` with `detail.field`/`detail.all
 
 `KnowledgeQueryApi__impactAnalysis` (T4) is delivered on the same terms: read-only,
 `search` scope, `@selection` supported, derivation in
-`tools/knowledge-query/src/impact.ts` with the canonical `/r/` operation, the
+`packages/kms-search/src/impact.ts` with the canonical `/r/` operation, the
 `/v1/traceability/impact` adapter and the MCP `impact_analysis` tool wrapping it
 (parameter parsing and error translation only; the `/v1` adapter reads the repeated
 `refs` query parameters with `params.getAll`, each ref decoded exactly once). Parameter
@@ -316,16 +316,16 @@ configures `deny` or `require-approval` in a library's `access` block. A require
 also writes a stable-key YAML workitem under the library workdir; no third JSONL telemetry schema is
 introduced.
 
-The TypeScript server defines the same strings in `tools/knowledge-query/web/src/api.js` (`KQ_ERRORS`) and throws `KqsError` carrying `status`, `code`, `msg`. A future Java server must define them as `ErrorCode` constants (e.g. `KqSearchErrors.ERR_INVALID_SELECTION`) and throw `NopException` with `.param(...)`; no Java source exists in this repository.
+The TypeScript server defines the same strings in `packages/kms-search/web/src/api.js` (`KQ_ERRORS`) and throws `KqsError` carrying `status`, `code`, `msg`. A future Java server must define them as `ErrorCode` constants (e.g. `KqSearchErrors.ERR_INVALID_SELECTION`) and throw `NopException` with `.param(...)`; no Java source exists in this repository.
 
-`KnowledgeQueryApi__evaluate` exposes the dependency-free metric registry from `tools/knowledge-query/src/metrics.ts`: `hit_rate`, `mrr`, `precision`, `recall`, `ap`, `ndcg`, plus KMS's `answer_anchor_coverage` (defining sentences present in returned contexts). It is the in-service equivalent of llamaIndex's `RetrieverEvaluator` + `metrics.py`, and keeps KMS's answer-grade metric as a first-class citizen.
+`KnowledgeQueryApi__evaluate` exposes the dependency-free metric registry from `packages/kms-search/src/metrics.ts`: `hit_rate`, `mrr`, `precision`, `recall`, `ap`, `ndcg`, plus KMS's `answer_anchor_coverage` (defining sentences present in returned contexts). It is the in-service equivalent of llamaIndex's `RetrieverEvaluator` + `metrics.py`, and keeps KMS's answer-grade metric as a first-class citizen.
 
 ### T3 ingest-confirmations CLI rejection reasons
 
-The restricted `confirmation-v1` ingestion CLI `tools/knowledge-query/src/ingest-confirmations.ts`
+The restricted `confirmation-v1` ingestion CLI `packages/kms-search/src/ingest-confirmations.ts`
 (the only confirmation write channel; the query faces expose no confirmation write operation)
 reports per-record rejections with a closed-set machine `reason` (from
-`CONFIRMATION_REJECT_REASONS` in `tools/knowledge-query/src/confirmations.ts`):
+`CONFIRMATION_REJECT_REASONS` in `packages/kms-search/src/confirmations.ts`):
 `unknown-field`, `producer-not-allowed`, `target-not-found`, `invalid-target-object-id`,
 `target-content-hash-mismatch`, `logical-key-mismatch`, `logical-key-not-allowed`,
 `empty-ac-refs`, `ac-ref-star-mixed`, `invalid-ac-ref`, `unknown-acceptance-ref`,
@@ -338,7 +338,7 @@ record with `producer-not-allowed`.
 
 ## 7. AJAX adapter (single wrapper, no per-component edits)
 
-The console never calls `fetch` directly. `tools/knowledge-query/web/src/api.js` is the only adapter:
+The console never calls `fetch` directly. `packages/kms-search/web/src/api.js` is the only adapter:
 
 - `jfetch(url, init)` is the backwards-compatible entry that every component already uses. It resolves the canonical operation from a path table, adds the bearer token, attaches `@selection` when supplied in `init.selection`, calls either the legacy route or `/r/{operationName}` according to `RPC_MODE`, and unwraps the response.
 - `rpc(operationName, params, { selection })` is the canonical entry for new code; it builds the flat body with `@selection` and uses the same unwrap path.
@@ -348,6 +348,6 @@ The console never calls `fetch` directly. `tools/knowledge-query/web/src/api.js`
 ## 8. Java reimplementation compatibility
 
 - A future Java server must implement the operations and beans above without redefining field names or envelope shape; no Java source exists in this repository.
-- The index file (`kb.sqlite`), the `analyzed/` workdir layout, and `tools/knowledge-query/tests/fixtures/queries.yaml` golden cases are shared contracts, not implementation details.
+- The index file (`kb.sqlite`), the `analyzed/` workdir layout, and `packages/kms-search/tests/fixtures/queries.yaml` golden cases are shared contracts, not implementation details.
 - MCP tools map to fixed selections over the same operations; a Java MCP adapter must emit identical tool names and field sets.
-- The language-neutral wire-contract conformance suite in `tools/knowledge-query/tests/conformance.test.ts` (declarative cases in `tools/knowledge-query/tests/fixtures/conformance-cases.yaml`) drives every implemented `/r/{operationName}` branch against the TypeScript reference server — checking the `ApiResponse` envelope, nop error codes, `@selection` projection, unknown-field hard failure and debug-only trace fields — and accepts `KQS_CONFORMANCE_BASE` to run the same cases against any server exposing the contract; a Java run starts when Java source actually exists in this repository, and no Java implementation has been verified here. The snippet-only legacy adapter is tested separately for backwards compatibility.
+- The language-neutral wire-contract conformance suite in `packages/kms-search/tests/conformance.test.ts` (declarative cases in `packages/kms-search/tests/fixtures/conformance-cases.yaml`) drives every implemented `/r/{operationName}` branch against the TypeScript reference server — checking the `ApiResponse` envelope, nop error codes, `@selection` projection, unknown-field hard failure and debug-only trace fields — and accepts `KQS_CONFORMANCE_BASE` to run the same cases against any server exposing the contract; a Java run starts when Java source actually exists in this repository, and no Java implementation has been verified here. The snippet-only legacy adapter is tested separately for backwards compatibility.

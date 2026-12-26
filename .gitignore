@@ -5,13 +5,13 @@ node_modules/
 analyzed/
 index-data/
 pipeline-data/
-tools/knowledge-query/index-data/
-tools/knowledge-query/_srv.log
+packages/kms-search/index-data/
+packages/kms-search/_srv.log
 tools/ingest-pipeline/vendor/
 *.log
 
 # Generated runtime telemetry output (per-library JSONL ledgers)
-tools/knowledge-query/telemetry/
+packages/kms-search/telemetry/
 
 # Runtime artifacts (data-plane, never in the tool repo)
 .DS_Store

@@ -63,7 +63,7 @@ Each image entry is `{assetId, shortId, file, aliases, origin, bytes, sha256, fo
 - **Stats.** Base counters are registry-owned: `total` (unique entries), `by-format`, `deduped`, `dangling`, `missing`. `stats.disposition` is S4-owned and never replaces them: `{converted, textified, kept, removed, review, unclassified, unsupported, byClass, discarded}`. The top-level `discarded` array holds `{assetId, seq, file, classification}`; `stats.disposition.discarded` is its count.
 - **Errors.** The closed vocabulary is `registry-invalid`, `asset-missing`, `dangling-reference`, `hash-mismatch`, `manifest-invalid`; each problem is `{id, code, message, detail?}` where `id` is a `PROBLEM_CODES` key and `code` its mapped error code, with workdir-relative paths only. `validateRegistry(registry, {workdir, fullMd})` returns `{stats, problems}` and never throws on a count; `workdir` is the explicit root for entry paths, never inferred from the markdown.
 
-S4 and `tools/knowledge-query/src/chunk.ts` are the consumers: S4 reads `file`/`page` and writes `seq`, `asset-ref`, `classification`, `action`, `converted` and `discarded`; the query reads `asset-ref` and `page`.
+S4 and `packages/kms-search/src/chunk.ts` are the consumers: S4 reads `file`/`page` and writes `seq`, `asset-ref`, `classification`, `action`, `converted` and `discarded`; the query reads `asset-ref` and `page`.
 
 ## Stages
 

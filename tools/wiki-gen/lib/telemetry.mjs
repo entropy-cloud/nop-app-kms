@@ -2,7 +2,7 @@
 //
 // Writes `telemetry/<library>/wiki-cost.jsonl` next to the generator, in a stream
 // SEPARATE from the query ledger (`telemetry/<library>/cost.jsonl`). The row contract
-// is deliberately identical to `tools/knowledge-query/src/telemetry.ts` `TelemetryCost`:
+// is deliberately identical to `packages/kms-search/src/telemetry.ts` `TelemetryCost`:
 //   {traceId, library, stage, model, inputTokens, outputTokens, ms, outcome}
 // There is no `id` field. Tokens are derived as ceil(chars/4); every row passes a
 // local JSON-aware redactor before it reaches disk. Replay dedupe uses `cost:<digest>`

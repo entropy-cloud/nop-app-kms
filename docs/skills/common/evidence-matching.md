@@ -63,7 +63,7 @@ never imports the other's resolver:
 - **textHash**: the full 64-hex sha256 of the UTF-8 bytes of the body above — not of the `[a,b)`
   span, not of an anchor tag, and not the 12-character chapter sidecar hash.
 
-The resolver `tools/knowledge-query/src/evidence.ts` (`parseEvidenceUri`, `resolveEvidenceUri`)
+The resolver `packages/kms-search/src/evidence.ts` (`parseEvidenceUri`, `resolveEvidenceUri`)
 percent-decodes the path once, rejects empty/absolute/`..` targets and encoded traversal, locates
 the exact anchor, slices `[a,b)` from `body`, and returns
 `{status:'resolved', text, target, page, start, end, textHash, verified}`. A caller that supplies
@@ -79,6 +79,6 @@ query resolver currently implements the page form only (a documented divergence,
 
 ## Reference implementation
 
-`tools/knowledge-query/src/evidence.ts` (`parseEvidenceUri`, `resolveEvidenceUri`,
-`matchEvidence`) and `tools/knowledge-query/src/deepsearch/verify.ts` (`matchQuote`, number-token
+`packages/kms-search/src/evidence.ts` (`parseEvidenceUri`, `resolveEvidenceUri`,
+`matchEvidence`) and `packages/kms-search/src/deepsearch/verify.ts` (`matchQuote`, number-token
 guard). The caller contract and design rationale live in `docs/design/kms-improvement-design.md` §4.

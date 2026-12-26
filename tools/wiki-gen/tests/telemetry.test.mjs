@@ -23,7 +23,7 @@ const cli = fileURLToPath(new URL('../cli.mjs', import.meta.url));
 const generateFixture = fileURLToPath(new URL('./fixtures/generate/corpus', import.meta.url));
 const publishFixture = fileURLToPath(new URL('./fixtures/publish/corpus', import.meta.url));
 
-// Mirrors `TelemetryCost` in tools/knowledge-query/src/telemetry.ts. Kept as a literal:
+// Mirrors `TelemetryCost` in packages/kms-search/src/telemetry.ts. Kept as a literal:
 // cross-package source imports are forbidden, so parity is pinned by value here.
 const TELEMETRY_COST_KEYS = [
   'traceId', 'library', 'stage', 'model', 'inputTokens', 'outputTokens', 'ms', 'outcome',

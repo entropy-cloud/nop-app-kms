@@ -16,9 +16,9 @@ Source docs:
 
 ### M1 — KMS 吸收 ERP 有效实践
 
-- [ ] WI1 requirement-registry 机器可读需求源适配器：吸收 ERP feature-registry/v1 模式——新增 KMS producers 入口读取结构化需求登记表（YAML：`id: <MODULE>-<KIND>-<NNN>`、`title`、`status`、`owner-doc`、`acceptance` 一句话），生成 `requirement` 对象：`logicalKey = "<authority>:<id>"`、`acceptanceRefs` 由 `acceptance` 字段自动派生（`verification: automated`）、语法/校验沿用 T1/T6 既有封闭规则；登记表校验器先于摄入（吸收 ERP「SSOT 先过校验器」惯例）。不删除既有 markdown+sidecar 路径（两者是并列来源）。实测门槛：用 ERP 真实 `aps.features.yaml` 原样文件作为输入跑通摄入（不是自造 fixture）。Owner: `tools/knowledge-query/src/producers.ts`、`docs/design/nop-platform-knowledge-governance-design.md`; deps: none
-- [ ] WI2 覆盖三向对账查询：吸收 ERP `check-feature-coverage.mjs` 的三向对账思想——KMS 侧基于知识对象链（`implements`/`verifies` + T2 `verification`）实现 per-logicalKey 覆盖对账输出：每条需求 `{ implemented, verified, outcomes, gaps }`，以查询面/治理报告承载（复用 T1 keyed 行集与 T8 解析结果，不新建第二状态面或台账）。实测门槛：对 WI4 摄入的真实数据跑出对账结果，并与手工核对一致。Owner: `tools/knowledge-query/src/traceability.ts`、`docs/architecture/knowledge-query.md`; deps: WI1
-- [ ] WI3 测试结果→需求关联惯例落地：吸收 ERP「TC 机器身份 + featId 锚点标注」惯例——确立 `test-result-v1.acs[]` 直接承载登记表特性 id 的规范（已由 T6/T2 封闭字段天然支持，落成文档化的编写指南与人读用例文档惯例），并覆盖 ERP 风格 runner（vitest/自声明 outcome 封闭集）到 `test-result-v1` 的产出说明；原始输出字节必须可经 `rawEvidence` blobRef 回放。实测门槛：从一次真实 runner 输出文件产出合法 `test-result-v1` 对象且 blob 回放一致。Owner: `tools/knowledge-query/src/producers.ts`、`docs/architecture/knowledge-query.md`; deps: none
+- [ ] WI1 requirement-registry 机器可读需求源适配器：吸收 ERP feature-registry/v1 模式——新增 KMS producers 入口读取结构化需求登记表（YAML：`id: <MODULE>-<KIND>-<NNN>`、`title`、`status`、`owner-doc`、`acceptance` 一句话），生成 `requirement` 对象：`logicalKey = "<authority>:<id>"`、`acceptanceRefs` 由 `acceptance` 字段自动派生（`verification: automated`）、语法/校验沿用 T1/T6 既有封闭规则；登记表校验器先于摄入（吸收 ERP「SSOT 先过校验器」惯例）。不删除既有 markdown+sidecar 路径（两者是并列来源）。实测门槛：用 ERP 真实 `aps.features.yaml` 原样文件作为输入跑通摄入（不是自造 fixture）。Owner: `packages/kms-search/src/producers.ts`、`docs/design/nop-platform-knowledge-governance-design.md`; deps: none
+- [ ] WI2 覆盖三向对账查询：吸收 ERP `check-feature-coverage.mjs` 的三向对账思想——KMS 侧基于知识对象链（`implements`/`verifies` + T2 `verification`）实现 per-logicalKey 覆盖对账输出：每条需求 `{ implemented, verified, outcomes, gaps }`，以查询面/治理报告承载（复用 T1 keyed 行集与 T8 解析结果，不新建第二状态面或台账）。实测门槛：对 WI4 摄入的真实数据跑出对账结果，并与手工核对一致。Owner: `packages/kms-search/src/traceability.ts`、`docs/architecture/knowledge-query.md`; deps: WI1
+- [ ] WI3 测试结果→需求关联惯例落地：吸收 ERP「TC 机器身份 + featId 锚点标注」惯例——确立 `test-result-v1.acs[]` 直接承载登记表特性 id 的规范（已由 T6/T2 封闭字段天然支持，落成文档化的编写指南与人读用例文档惯例），并覆盖 ERP 风格 runner（vitest/自声明 outcome 封闭集）到 `test-result-v1` 的产出说明；原始输出字节必须可经 `rawEvidence` blobRef 回放。实测门槛：从一次真实 runner 输出文件产出合法 `test-result-v1` 对象且 blob 回放一致。Owner: `packages/kms-search/src/producers.ts`、`docs/architecture/knowledge-query.md`; deps: none
 
 ### M2 — KMS 真实数据端到端实测（"有效"的证明层）
 
@@ -28,8 +28,8 @@ Source docs:
 
 ### M3 — 反向应用到 nop-app-erp
 
-- [ ] WI7 ERP 特性登记表接入新契约：ERP 全部 20 个 `*.features.yaml` 经 WI1 适配器摄入 KMS（132 条特性 → `logicalKey = "erp:<FEATURE_ID>"`、`acceptanceRefs` 派生）；ERP 侧按最佳实践把 registry 校验（`check-feature-registry.mjs`）与 KMS 摄入接到同一 SSOT；accepted 生命周期经治理工具设置。实测门槛：KMS 中 requirement 对象数与 registry 特性数一致（±deprecated 裁定），`requirementKey` 逐条可查询。Owner: nop-app-erp `docs/requirements/features/`、`tools/knowledge-query/src/producers.ts`; deps: WI4
-- [ ] WI8 ERP 真实测试面接入与覆盖真相：选代表性模块（≥3 个，含 fin/sal/pur 之外的至少 1 个），跑 ERP 真实 e2e/单测，产出 `test-result-v1` + `verifies` 链接，得到这些模块特性的真实 `traceabilityGaps` 覆盖真相（implemented/verified/outcomes/gaps 逐条）；旧 `feature-coverage.json` 的 none=0 口径由新对账结论替代，未验证特性**显式登记为缺口，不粉饰、不降低口径求绿**。实测门槛：真实 ERP 测试运行日志 + KMS gaps 输出在案，两者互相印证。Owner: nop-app-erp `tests/`、`tools/knowledge-query/src/governance-report.ts`; deps: WI6, WI7
+- [ ] WI7 ERP 特性登记表接入新契约：ERP 全部 20 个 `*.features.yaml` 经 WI1 适配器摄入 KMS（132 条特性 → `logicalKey = "erp:<FEATURE_ID>"`、`acceptanceRefs` 派生）；ERP 侧按最佳实践把 registry 校验（`check-feature-registry.mjs`）与 KMS 摄入接到同一 SSOT；accepted 生命周期经治理工具设置。实测门槛：KMS 中 requirement 对象数与 registry 特性数一致（±deprecated 裁定），`requirementKey` 逐条可查询。Owner: nop-app-erp `docs/requirements/features/`、`packages/kms-search/src/producers.ts`; deps: WI4
+- [ ] WI8 ERP 真实测试面接入与覆盖真相：选代表性模块（≥3 个，含 fin/sal/pur 之外的至少 1 个），跑 ERP 真实 e2e/单测，产出 `test-result-v1` + `verifies` 链接，得到这些模块特性的真实 `traceabilityGaps` 覆盖真相（implemented/verified/outcomes/gaps 逐条）；旧 `feature-coverage.json` 的 none=0 口径由新对账结论替代，未验证特性**显式登记为缺口，不粉饰、不降低口径求绿**。实测门槛：真实 ERP 测试运行日志 + KMS gaps 输出在案，两者互相印证。Owner: nop-app-erp `tests/`、`packages/kms-search/src/governance-report.ts`; deps: WI6, WI7
 
 ## Framework / Platform Reuse
 

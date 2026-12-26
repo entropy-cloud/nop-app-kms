@@ -4,9 +4,9 @@
 > operation registry this table maps 1:1). Normative direction: `docs/design/nop-platform-knowledge-governance-design.md`
 > §6. Acceptance contract: the language-neutral conformance suite delivered by
 > `docs/plans/kms-improvement/2026-11-27-1960-wi17-java-conformance-plan.md`
-> (`tools/knowledge-query/tests/conformance.test.ts` + `tools/knowledge-query/tests/fixtures/conformance-cases.yaml`).
+> (`packages/kms-search/tests/conformance.test.ts` + `packages/kms-search/tests/fixtures/conformance-cases.yaml`).
 > This document is the single migration contract from the canonical `/r/{BizObj}__{method}` surface
-> to nop GraphQL BizModel beans. The TypeScript server in `tools/knowledge-query` is the reference
+> to nop GraphQL BizModel beans. The TypeScript server in `packages/kms-search` is the reference
 > implementation; this repository carries no Java source and none may be added here
 > (`docs/design/library-registry-and-access-design.md`).
 
@@ -31,7 +31,7 @@ the mapping table:
   absent; business failure = `status=-1` plus a registered `ErrorCode` `code` and English `msg`).
   A Java bean must not embed `success`/`errorCode`/`errorMsg` inside `data`, and must not carry a
   `msg`/`message`/`description` success field.
-- The TypeScript `serveRpc` block in `tools/knowledge-query/src/http.ts` materializes exactly this
+- The TypeScript `serveRpc` block in `packages/kms-search/src/http.ts` materializes exactly this
   envelope today (`rpcOk` sends `{status:0,data}`, the error path sends `{status:-1,code,msg}` plus
   optional `errors` detail). The Java side reproduces it **via the framework**, never through
   hand-rolled serialization: throw `NopException` with the registered `ErrorCode` constant and
@@ -152,7 +152,7 @@ Every operation supports `@selection` with the unknown-field hard failure, and t
 ## 5. Registry-Gap Escape Hatch
 
 The mapping table above covers the live `serveRpc` branch set in
-`tools/knowledge-query/src/http.ts` and the §3 owner registry one-to-one; today there is **no**
+`packages/kms-search/src/http.ts` and the §3 owner registry one-to-one; today there is **no**
 operation present in one but absent from the other, so the gap list is empty. Rule: when an
 operation appears in the owner §3 registry without a `serveRpc` branch (or vice versa), the new row
 lands here with an explicit `registry-gap:` note (side affected, owner-doc row, fixture status)
@@ -204,14 +204,14 @@ Per design §6: canonical operations migrate **one-by-one**; there is no big-ban
 ## 8. Handoff Inputs For The Successor Slices (WI14 / WI15)
 
 - **WI14 storage seam**: the Java side must preserve the `KnowledgeStore` interface target over
-  the existing `StorePort` boundary (`tools/knowledge-query/src/store.ts`, guarded by
+  the existing `StorePort` boundary (`packages/kms-search/src/store.ts`, guarded by
   `check-store-seam`): coarse knowledge-object operations (get/put/query/graph), SQLite
   implementation swappable with platform persistence, and elimination of the deprecated
   `StorePort.db` direct-SQL channel. Trace context stays W3C-compatible (`traceparent`) and is
   shared with Java; `fingerprintState` remains tri-state (`absent`/`matched`/`stale`) with
   `absent` the honest shipped state; empty stores answer honest empty envelopes, never errors.
 - **WI15 graph unification**: the unified query face joins the nop-code graph (code authority)
-  with the KMS object graph (knowledge authority) through anchors (`tools/knowledge-query/src/code-anchor.ts`);
+  with the KMS object graph (knowledge authority) through anchors (`packages/kms-search/src/code-anchor.ts`);
   the two graphs are never physically merged into one table. Java BizModels must consume anchor
   refs as opaque strings, keep `degraded-anchor` a typed gap (never an error), and never report
   fingerprint `matched` without a live resolver behind the WI10 seam.
@@ -221,12 +221,12 @@ Per design §6: canonical operations migrate **one-by-one**; there is no big-ban
 The successor plan's exit command, run from this repository once a Java endpoint exists:
 
 ```
-KQS_CONFORMANCE_BASE=<java-base> pnpm -C tools/knowledge-query exec node --test 'tests/conformance.test.ts'
+KQS_CONFORMANCE_BASE=<java-base> pnpm -C packages/kms-search exec node --test 'tests/conformance.test.ts'
 ```
 
 It must pass for every mapped operation: the fixture
-`tools/knowledge-query/tests/fixtures/conformance-cases.yaml` is the single case source, the
-coverage gate in `tools/knowledge-query/tests/conformance.test.ts` requires every
+`packages/kms-search/tests/fixtures/conformance-cases.yaml` is the single case source, the
+coverage gate in `packages/kms-search/tests/conformance.test.ts` requires every
 `IMPLEMENTED_OPERATIONS` entry to have an `implemented` case, and an external target must seed the
 same registry fixture (documented in the fixture header, including `KQS_CONFORMANCE_ROOT` for the
 writable conformance root). Passing proves envelope parity — `status=0` data-only success;

@@ -47,7 +47,7 @@ including documents whose headings are Chinese or Traditional Chinese.
 
 When a workdir reaches S5 (summaries done — the gate the retrieval service walks on), a
 post-hook refreshes that document's chunk + embedding index so it is searchable without a
-manual sweep. The index is owned by `tools/knowledge-query/index.ts` and lives in its
+manual sweep. The index is owned by `packages/kms-search/index.ts` and lives in its
 disposable `index-data/`; the analyzed workdir remains the single source of truth and gains
 no vector artifacts of its own. `on-failure: warn` (default) never fails the pipeline.
 

@@ -1,7 +1,7 @@
 # PDF Pipeline Service Operations
 
 > Operator runbook for the asynchronous PDF pipeline service: install, start, stop, verify, rotate tokens, read logs, back up, upgrade, size and troubleshoot one deployment.
-> Related: `docs/architecture/pdf-pipeline-service.md` (the service contract), `tools/pdf-pipeline/README.md` (the package and client), `docs/handbook/local-model-deployment.md` and `docs/context/public-tool-locations.md` (MinerU and the model endpoints).
+> Related: `docs/architecture/pdf-pipeline-service.md` (the service contract), `packages/kms-ingest/README.md` (the package and client), `docs/handbook/local-model-deployment.md` and `docs/context/public-tool-locations.md` (MinerU and the model endpoints).
 
 ## Overview
 
@@ -18,7 +18,7 @@ agent / CLI / curl ──HTTP──► pdf-pipeline service (:8130)
 ```
 
 - The pipeline service owns intake, the durable job queue, workers, packaging and delivery. Its data root is `pipeline-data/` (gitignored) and is separate from the knowledge corpus.
-- The query service indexes `analyzed/` for retrieval; it is deployed and operated on its own (`tools/knowledge-query`).
+- The query service indexes `analyzed/` for retrieval; it is deployed and operated on its own (`packages/kms-search`).
 - MinerU, the decision model and the generation models are machine-level services; the pipeline only needs their configuration and the ingest CLI.
 
 ## Prerequisites
@@ -27,14 +27,14 @@ agent / CLI / curl ──HTTP──► pdf-pipeline service (:8130)
 | --- | --- |
 | Node.js >= 25 | `node --version` |
 | JDK 22+ for nop-cli | `java -version` (or `$JAVA_HOME/bin/java -version`) |
-| The nop-cli jar and launcher | `~/.nop/cli/bin/nop-cli --version` (installed by `tools/pdf-pipeline/deploy/install-nop-cli.mjs`) |
+| The nop-cli jar and launcher | `~/.nop/cli/bin/nop-cli --version` (installed by `packages/kms-ingest/deploy/install-nop-cli.mjs`) |
 | The ingest CLI | `tools/ingest-pipeline/cli.mjs` exists |
 | MinerU venv | `tools/ingest-pipeline/vendor/mineru-venv/bin/mineru` exists (and `MINERU_HOME` is set, see `docs/context/public-tool-locations.md`) |
 | Model endpoints | the local model services are running (`docs/handbook/local-model-deployment.md`) |
 | A writable data root | `mkdir -p pipeline-data` (or an absolute path in the env file) |
 | A writable corpus root | `analyzed/` (only needed when publication is enabled) |
 | A service manager | launchd on macOS, systemd on Linux |
-| Zero npm dependencies | nothing to install for `tools/pdf-pipeline` |
+| Zero npm dependencies | nothing to install for `packages/kms-ingest` |
 
 `plutil` (macOS) lints the rendered plist. On Linux, `systemd-analyze verify` checks the rendered unit; it exists only on a Linux host.
 
@@ -48,7 +48,7 @@ launchd (user service):
 
 ```bash
 mkdir -p ~/.config/pdf-pipeline
-cp tools/pdf-pipeline/deploy/env.example ~/.config/pdf-pipeline/env
+cp packages/kms-ingest/deploy/env.example ~/.config/pdf-pipeline/env
 chmod 600 ~/.config/pdf-pipeline/env
 "${EDITOR:-vi}" ~/.config/pdf-pipeline/env
 ```
@@ -57,7 +57,7 @@ systemd (system unit):
 
 ```bash
 sudo install -d -m 0755 /etc/pdf-pipeline
-sudo install -m 0600 tools/pdf-pipeline/deploy/env.example /etc/pdf-pipeline/env
+sudo install -m 0600 packages/kms-ingest/deploy/env.example /etc/pdf-pipeline/env
 sudo "${EDITOR:-vi}" /etc/pdf-pipeline/env
 ```
 
@@ -94,7 +94,7 @@ A relative data root resolves against the repository root, which the wrapper and
 set -a
 . ~/.config/pdf-pipeline/env
 set +a
-node tools/pdf-pipeline/server.mjs check-config
+node packages/kms-ingest/server.mjs check-config
 ```
 
 `check-config` prints the resolved configuration on stdout and `auth required=… tokens=…` on stderr. It binds nothing, so it does not enforce the LAN bind rule, but it does validate the token schema and resolve the gate.
@@ -103,8 +103,8 @@ node tools/pdf-pipeline/server.mjs check-config
 
 ```bash
 UNITS="${XDG_DATA_HOME:-$HOME/.local/share}/pdf-pipeline/units"
-node tools/pdf-pipeline/deploy/render.mjs --platform launchd --out "$UNITS/launchd"
-node tools/pdf-pipeline/deploy/render.mjs --platform systemd --out "$UNITS/systemd"
+node packages/kms-ingest/deploy/render.mjs --platform launchd --out "$UNITS/launchd"
+node packages/kms-ingest/deploy/render.mjs --platform systemd --out "$UNITS/systemd"
 ```
 
 The renderer substitutes this checkout's repository root, the node binary, the env file and the log directory, writes the plist/unit, and prints the install command it does **not** run.
@@ -144,11 +144,11 @@ An offline machine installs from a local JDK archive instead; record the archive
 The jar is a local file; the installer never downloads one.
 
 ```bash
-node tools/pdf-pipeline/deploy/install-nop-cli.mjs --jar /path/to/nop-cli.jar
-node tools/pdf-pipeline/deploy/install-nop-cli.mjs --verify
+node packages/kms-ingest/deploy/install-nop-cli.mjs --jar /path/to/nop-cli.jar
+node packages/kms-ingest/deploy/install-nop-cli.mjs --verify
 ```
 
-The installer checks the jar's sha256 and its manifest `Implementation-Version` (normalized to `major.minor`) against `tools/pdf-pipeline/deploy/pins.json`, refuses an existing install without `--force`, and writes `<target>/nop-cli.jar` plus the launcher `<target>/bin/nop-cli` (`--target` defaults to `~/.nop/cli`). The launcher exports `NOP_CLI_JAR` and `NOP_CLI_OPTS`; it never sets `-Xmx` because the ingest engine derives the heap cap from `engines.office.jvm-max-heap-mb` and appends it. `--verify` also checks the installed launcher against the template and the ingest lockfile against its pinned hash (`--lock`, default `tools/ingest-pipeline/pnpm-lock.yaml`).
+The installer checks the jar's sha256 and its manifest `Implementation-Version` (normalized to `major.minor`) against `packages/kms-ingest/deploy/pins.json`, refuses an existing install without `--force`, and writes `<target>/nop-cli.jar` plus the launcher `<target>/bin/nop-cli` (`--target` defaults to `~/.nop/cli`). The launcher exports `NOP_CLI_JAR` and `NOP_CLI_OPTS`; it never sets `-Xmx` because the ingest engine derives the heap cap from `engines.office.jvm-max-heap-mb` and appends it. `--verify` also checks the installed launcher against the template and the ingest lockfile against its pinned hash (`--lock`, default `tools/ingest-pipeline/pnpm-lock.yaml`).
 
 `~/.nop/cli` is a compatibility symlink to `~/nop-dist/nop-cli` (the machine-level NOP install
 root is `~/nop-dist`, see `docs/context/public-tool-locations.md`); the installer's default
@@ -160,8 +160,8 @@ records provenance and rollback.
 `pins.json` is a reviewed file: change a value only after recomputing it and reading the diff. `--print-pins` prints the recomputed values, and the same hashes can be checked by hand:
 
 ```bash
-node tools/pdf-pipeline/deploy/install-nop-cli.mjs --jar /path/to/nop-cli.jar --print-pins
-shasum -a 256 /path/to/nop-cli.jar tools/ingest-pipeline/pnpm-lock.yaml tools/pdf-pipeline/deploy/nop-cli-launcher.tpl
+node packages/kms-ingest/deploy/install-nop-cli.mjs --jar /path/to/nop-cli.jar --print-pins
+shasum -a 256 /path/to/nop-cli.jar tools/ingest-pipeline/pnpm-lock.yaml packages/kms-ingest/deploy/nop-cli-launcher.tpl
 ```
 
 The launcher pin is the hash of the template, not of the installed file, so a fresh machine can verify the pin before its first install. `node` and `java` are minimum ranges, not exact versions.
@@ -177,7 +177,7 @@ pnpm -C tools/ingest-pipeline fetch --store-dir /media/usb/pnpm-store
 Copy the store and the nop-cli jar to the offline machine, then:
 
 ```bash
-tools/pdf-pipeline/deploy/offline-install.sh --jar /media/usb/nop-cli.jar --store /media/usb/pnpm-store
+packages/kms-ingest/deploy/offline-install.sh --jar /media/usb/nop-cli.jar --store /media/usb/pnpm-store
 ```
 
 The script fails fast when the store is missing or empty, runs `pnpm -C tools/ingest-pipeline install --offline --frozen-lockfile --store-dir <store>` (the only `pnpm-lock.yaml` is there), installs the pinned jar with `install-nop-cli.mjs`, verifies it and runs the dependency probe. `--dry-run` prints the exact commands. MinerU is provisioned per machine by its own guide (`docs/handbook/local-model-deployment.md`, paths in `docs/context/public-tool-locations.md`).
@@ -222,9 +222,9 @@ On the Linux host, verify the unit before enabling it: `systemd-analyze verify /
 ### Foreground
 
 ```bash
-node tools/pdf-pipeline/server.mjs serve
+node packages/kms-ingest/server.mjs serve
 # or through the deployment wrapper (loads the env file, resolves node)
-PDF_PIPELINE_ENV_FILE=~/.config/pdf-pipeline/env bash tools/pdf-pipeline/deploy/run-pdf-pipeline.sh
+PDF_PIPELINE_ENV_FILE=~/.config/pdf-pipeline/env bash packages/kms-ingest/deploy/run-pdf-pipeline.sh
 ```
 
 A foreground run stops with `Ctrl-C` (SIGINT) or SIGTERM and exits 0 after a clean shutdown. The wrapper refuses to start when its env file is missing.
@@ -243,7 +243,7 @@ Token-protected deployments:
 
 ```bash
 export PDF_PIPELINE_TOKEN='<token>'
-node tools/pdf-pipeline/client.mjs doctor
+node packages/kms-ingest/client.mjs doctor
 ```
 
 `doctor` probes `/health`, `/v1/capabilities` and the scoped `/v1/queue`, and reports `service`, `version`, `health`, `auth`, `ingestCli` and `dataRoot`. It exits non-zero unless health is ok and auth is `not-required` or `ok`.
@@ -251,7 +251,7 @@ node tools/pdf-pipeline/client.mjs doctor
 One small round trip (`--until S0` needs no MinerU or model call):
 
 ```bash
-node tools/pdf-pipeline/client.mjs upload /path/to/small.pdf --until S0 --wait --download /tmp/result.zip
+node packages/kms-ingest/client.mjs upload /path/to/small.pdf --until S0 --wait --download /tmp/result.zip
 unzip -t /tmp/result.zip
 unzip -l /tmp/result.zip
 ```
@@ -262,7 +262,7 @@ A succeeded job writes a workdir ZIP with a manifest; `unzip -t` must report no 
 
 `/health` and `/v1/capabilities` carry a path-free `dependencies` summary: `status` (`ok` or `degraded`), `counts` over the closed vocabulary `ok`, `missing`, `version-mismatch`, `checksum-mismatch`, and per-dependency items (capabilities adds a `probe` flag). It checks Node, Java, nop-cli (launcher version and jar hash), MinerU and the ingest package's JS dependencies. It never carries command output, a path or a secret, and it never changes readiness or the HTTP status.
 
-The probe is off in the shipped service defaults and enabled in `deploy/env.example`; set `PDF_PIPELINE_DEPENDENCIES_PROBE=true` to turn it on. `PDF_PIPELINE_DEPENDENCIES_TIMEOUT_MS` bounds one probe (default 10000; the child gets SIGKILL on expiry). The service spawns `node <ingestCli> --doctor --json` once at startup, so the summary can be stale until the service restarts. The probe reads the same reviewed `tools/pdf-pipeline/deploy/pins.json` as the installer.
+The probe is off in the shipped service defaults and enabled in `deploy/env.example`; set `PDF_PIPELINE_DEPENDENCIES_PROBE=true` to turn it on. `PDF_PIPELINE_DEPENDENCIES_TIMEOUT_MS` bounds one probe (default 10000; the child gets SIGKILL on expiry). The service spawns `node <ingestCli> --doctor --json` once at startup, so the summary can be stale until the service restarts. The probe reads the same reviewed `packages/kms-ingest/deploy/pins.json` as the installer.
 
 The same probe runs by hand:
 
@@ -330,7 +330,7 @@ pipeline-data/                 # disposable job state (gitignored)
   jobs/<jobId>/work/<stem>/    # pipeline workdir (state.yaml is the run authority)
   jobs/<jobId>/result.zip     # packaged result
 analyzed/                      # the knowledge corpus (durable)
-tools/knowledge-query/index-data/   # the query index (rebuildable)
+packages/kms-search/index-data/   # the query index (rebuildable)
 ```
 
 | Item | Back up? | Why |
@@ -349,7 +349,7 @@ rsync -a --include='*/' --include='job.json' --exclude='*' pipeline-data/jobs/ /
 Purge old results deliberately:
 
 ```bash
-node tools/pdf-pipeline/client.mjs purge
+node packages/kms-ingest/client.mjs purge
 # or: curl -X POST -H "Authorization: Bearer $PDF_PIPELINE_TOKEN" http://127.0.0.1:8130/v1/admin/purge
 ```
 
@@ -362,11 +362,11 @@ The sweep deletes artifacts first and then writes an `expired` tombstone, so an 
 # 2. update the checkout
 git pull --ff-only
 # 3. run the package suite
-node --test 'tools/pdf-pipeline/tests/**/*.test.mjs'
+node --test 'packages/kms-ingest/tests/**/*.test.mjs'
 # 4. re-render the unit if deploy assets changed
-node tools/pdf-pipeline/deploy/render.mjs --platform launchd --out "$UNITS/launchd"
+node packages/kms-ingest/deploy/render.mjs --platform launchd --out "$UNITS/launchd"
 # 5. start: launchctl bootstrap ... | sudo systemctl start pdf-pipeline
-# 6. verify: curl -fsS http://127.0.0.1:8130/health && node tools/pdf-pipeline/client.mjs doctor
+# 6. verify: curl -fsS http://127.0.0.1:8130/health && node packages/kms-ingest/client.mjs doctor
 ```
 
 Rollback is by commit: `git checkout <previous-commit>`, restart, verify. The data root stays in place; the service has no data migration step.

@@ -226,7 +226,7 @@ KMS 在需求追溯中承担**知识图与诚实查询层**的角色：把需求
 
 **T2 契约（测试结果归一化）**：
 
-1. **对象表示**：基线原始测试结果文件由 `test-result` 对象保存（body 为按 UTF-8 解码的原始文本，`contentHash` 取自原始文件字节），无 outcome 元数据。T2 新增 `test-result-v1` 归一化 `test-result` 对象，由测试生产者适配器在每次测试运行后生成；写入入口为既有 `tools/knowledge-query/src/producers.ts` 的 `captureTestResults`（经 `ingest-lifecycle --source test-results` 调用，不新建 CLI），由该适配器按本节封闭字段/校验规则生成并写入对象：
+1. **对象表示**：基线原始测试结果文件由 `test-result` 对象保存（body 为按 UTF-8 解码的原始文本，`contentHash` 取自原始文件字节），无 outcome 元数据。T2 新增 `test-result-v1` 归一化 `test-result` 对象，由测试生产者适配器在每次测试运行后生成；写入入口为既有 `packages/kms-search/src/producers.ts` 的 `captureTestResults`（经 `ingest-lifecycle --source test-results` 调用，不新建 CLI），由该适配器按本节封闭字段/校验规则生成并写入对象：
    - 原始结果文件字节写入 blob 存储，以其 blobRef（`<sha256>`）记录在 body 的 `rawEvidence` 字段；原始字节不被改写。
    - body 采用确定性行格式 `<key>: <JSON.stringify(value)>`，封闭字段：
      ```text

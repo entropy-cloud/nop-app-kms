@@ -310,12 +310,12 @@ epistemic := 不赋值                      // legacy 不是 v1，不断言类�
 - **heuristic → `signals`**：升级影响只能由关键词映射推断的条目（`upgradeImpact.basis: inferred`）。`score` 是按来源类型的固定序（表格映射 1.0、段落推断 0.6、关键词映射 0.4，未校准），`confidence` 是未校准常量，`suggests` 引用 registry 条目 id。
 - **不产生 `proved`**：没有封闭结构可做精确推导；registry 是文档的结构化投影，不是模型上的必然判定。**不产生 `judged`**：升级影响是文档作者的判断，工具不冒充判断者；把文档判断包装成 judgment 会伪造 `actor`。
 - **“derived” 不是类别**：roadmap 里的 “derived fact” 指“由 owner 文档派生出的 registry 条目”。可机械抽取的条目是 `measured`，需要推断的条目是 `heuristic`；§2 的四类封闭集不变。
-- **查询面**：摄取后的对象类型是 `derived-knowledge`，经 `derived_knowledge` MCP 工具或 `GET /v1/knowledge/derived` 读取（投影在 `tools/knowledge-query/src/derived-knowledge.ts`）。对象不自动进入 FTS chunk 索引：摄取只写知识对象库，检索面需另行索引。
-- **重跑与摄取**：`node tools/customization-registry.mjs --input <erp-root> --output analyzed/erp-customization-registry --verify` 生成 `registry.json` 与 `registry-report.json`（确定性字节，重复运行逐字节相同）；`node tools/knowledge-query/src/ingest-knowledge-report.ts --report analyzed/erp-customization-registry/registry-report.json` 写入知识对象库，重跑同一报告 `minted=0`（内容哈希去重）。
+- **查询面**：摄取后的对象类型是 `derived-knowledge`，经 `derived_knowledge` MCP 工具或 `GET /v1/knowledge/derived` 读取（投影在 `packages/kms-search/src/derived-knowledge.ts`）。对象不自动进入 FTS chunk 索引：摄取只写知识对象库，检索面需另行索引。
+- **重跑与摄取**：`node tools/customization-registry.mjs --input <erp-root> --output analyzed/erp-customization-registry --verify` 生成 `registry.json` 与 `registry-report.json`（确定性字节，重复运行逐字节相同）；`node packages/kms-search/src/ingest-knowledge-report.ts --report analyzed/erp-customization-registry/registry-report.json` 写入知识对象库，重跑同一报告 `minted=0`（内容哈希去重）。
 
 ## 4.6 人类确认的认识论地位（T3）
 
-- 人类确认（`confirmation-v1`，契约：requirements-traceability-design §5.3）是 `judged` 类事实的受审形态：`verdict` 由人类在来源评审流程给出，`observedAt` 来自评审记录而非运行时钟，`attestation` 携带来源审批产物（`<pipeline>:<runId>:<sha256>`，其字节必须已入 blob 存储），`evidence[]` 对 manual 验收项必填。KMS 不认证人类身份：`actor`/`attestation` 的真实性由来源评审流程/CI 凭证保证；拥有本机 shell 的代理伪造受信任生产者凭证仍可写入，这是明确记录的残余风险与流程违规，KMS 只通过 provenance/attestation 留痕与查询暴露，不声称密码学防绕过。唯一写入口是受限 CLI `tools/knowledge-query/src/ingest-confirmations.ts`（`producer` 受操作者 allowlist 约束，缺省空 = 全部拒绝）；AI 不得写入人类确认，canonical/MCP 查询面不提供任何确认写操作。
+- 人类确认（`confirmation-v1`，契约：requirements-traceability-design §5.3）是 `judged` 类事实的受审形态：`verdict` 由人类在来源评审流程给出，`observedAt` 来自评审记录而非运行时钟，`attestation` 携带来源审批产物（`<pipeline>:<runId>:<sha256>`，其字节必须已入 blob 存储），`evidence[]` 对 manual 验收项必填。KMS 不认证人类身份：`actor`/`attestation` 的真实性由来源评审流程/CI 凭证保证；拥有本机 shell 的代理伪造受信任生产者凭证仍可写入，这是明确记录的残余风险与流程违规，KMS 只通过 provenance/attestation 留痕与查询暴露，不声称密码学防绕过。唯一写入口是受限 CLI `packages/kms-search/src/ingest-confirmations.ts`（`producer` 受操作者 allowlist 约束，缺省空 = 全部拒绝）；AI 不得写入人类确认，canonical/MCP 查询面不提供任何确认写操作。
 - 确认状态全部由查询推导（`traceability.confirmation` + `reviewState`；gaps 行与治理报告行携带 `reviewState`/`confirmationState`），无第二状态面、无 `verified.lock`；同 scope 同 `observedAt` 不同 verdict 的未取代记录显式呈现为 `conflict`，冲突优先于其他状态，永不自动消解。`coverage.verified`（T2 测试事实）永不被解释为人类确认——机器验证与人类确认是两个互不派生的独立字段。
 
 ## 5. 消费规则
@@ -328,7 +328,7 @@ epistemic := 不赋值                      // legacy 不是 v1，不断言类�
 - **KMS**：MUST 把四类都作为知识对象摄取，`epistemic` 是对象体的一部分；查询面 MUST 能按类别过滤。MUST NOT 在摄取时改类、丢类或把类别折进别的字段。
 - **任何消费方**：MUST NOT 升级或降级类别，MUST NOT 把 heuristic 当门，MUST NOT 把 judged 表现为自动结论。升级/降级 MUST 是本 owner doc 的显式修订并留下假定账本记录（§2.1）。
 
-实现指针：决策记录与人工复核入口在 `tools/knowledge-query/src/decision-records.ts`（记录、复核列表、状态转移）与 `tools/knowledge-query/src/record-decision.ts`（CLI）；本文仍是这些规则的唯一所有者。
+实现指针：决策记录与人工复核入口在 `packages/kms-search/src/decision-records.ts`（记录、复核列表、状态转移）与 `packages/kms-search/src/record-decision.ts`（CLI）；本文仍是这些规则的唯一所有者。
 
 ### 5.1 门禁消费面登记
 
@@ -346,7 +346,7 @@ epistemic := 不赋值                      // legacy 不是 v1，不断言类�
 | S6 stale claim halt | `tools/ingest-pipeline/src/core/stages/s6-gate.mjs` | stale 证据（`measured`）+ accepted/rejected ruling（`judged`） | 合法例外：裁决缺失即阻塞（judged 门） | 人类 / acceptance agent（复审入口：claim ruling 文件） |
 | ingest state 写入拒绝 | `tools/ingest-pipeline/src/core/state.mjs` | 非法 stage 顺序（`proved`） | 合规 | 工具 owner |
 | MC severity 展示（非门） | `tools/check-model-consistency.mjs` | severity 字段值（`judged`） | 非门：展示策略，不参与退出码 | 工具 owner（策略登记见 §6 `MC severity 等级`） |
-| golden 契约测试 | `tools/knowledge-query/tests/golden.test.ts` | 比较（`measured`）+ fixture/normalizer（`judged`） | 当前红（漂移）；修复归具名 successor，登记于 `docs/plans/knowledge-surface/2026-12-21-1236-wi2-classification-audit-plan.md` | knowledge-query owner |
+| golden 契约测试 | `packages/kms-search/tests/golden.test.ts` | 比较（`measured`）+ fixture/normalizer（`judged`） | 当前红（漂移）；修复归具名 successor，登记于 `docs/plans/knowledge-surface/2026-12-21-1236-wi2-classification-audit-plan.md` | knowledge-query owner |
 | model-check-result KMS 摄取 | `docs/design/model-check-ingestion.md` | 四类原样摄取（`proved`/`measured`/`judged`） | 非门禁：不改类、不丢弃 | KMS |
 
 ## 6. 现有产物的归类
@@ -389,13 +389,13 @@ epistemic := 不赋值                      // legacy 不是 v1，不断言类�
 | gap-registry gap 行 | JSON 记录 | `measured` | 覆盖缺口 | 审计 F7.5；`docs/reports/model-knowledge-ingestion/gap-registry.json` |
 | gap-registry status / resolvedBy | 字段值 | `judged` | 裁决 | 审计 F7.6 |
 | consistency-report / check-results-report 快照 | JSON | `measured` | 派生快照 | 审计 F7.7–F7.8；`docs/reports/model-knowledge-ingestion/` |
-| golden fixture 冻结内容 | JSON | `judged` | 被接受的契约 | 审计 F8.1；`tools/knowledge-query/tests/fixtures/golden-legacy.json`；`docs/context/ai-autonomy-policy.md` 的 plan-first 保护面 |
-| golden 比较结果 | 断言 | `measured` | 归一化后比较 | 审计 F8.2；`tools/knowledge-query/tests/golden.test.ts` |
+| golden fixture 冻结内容 | JSON | `judged` | 被接受的契约 | 审计 F8.1；`packages/kms-search/tests/fixtures/golden-legacy.json`；`docs/context/ai-autonomy-policy.md` 的 plan-first 保护面 |
+| golden 比较结果 | 断言 | `measured` | 归一化后比较 | 审计 F8.2；`packages/kms-search/tests/golden.test.ts` |
 | golden normalizer 掩蔽表 | 代码列表 | `judged` | 契约决定 | 审计 F8.3 |
 | `KQS_GOLDEN_UPDATE=1` 重生成开关 | 环境变量分支 | `judged` | 有意重生成 | 审计 F8.4 |
-| vecpack identity：model + dim | 注释声称 | `proved` | 向量包导入（`--force` 为显式逃逸口） | 审计 F9.1；`tools/knowledge-query/src/vecpack.ts`、`tools/knowledge-query/tests/vecpack.test.ts` |
+| vecpack identity：model + dim | 注释声称 | `proved` | 向量包导入（`--force` 为显式逃逸口） | 审计 F9.1；`packages/kms-search/src/vecpack.ts`、`packages/kms-search/tests/vecpack.test.ts` |
 | vecpack identity：embed_key | 注释声称 | `proved` | 嵌入输入身份 | 审计 F9.2 |
-| vecpack identity：business key | 注释声称 | `proved` | chunk 行定位 | 审计 F9.3；`tools/knowledge-query/src/store.ts` 的 UNIQUE 键 |
+| vecpack identity：business key | 注释声称 | `proved` | chunk 行定位 | 审计 F9.3；`packages/kms-search/src/store.ts` 的 UNIQUE 键 |
 
 表中类别是审计裁决，不是目标口号。仍以 check 形态存在、类别为 `measured` 的条目（fsm-check S、wiki-gen WG006/WG007、legacy check-report 的 measured/unprovable 行）是已登记的 legacy 例外：它们的迁移只能由产出工具的 owner doc 修订完成，任何消费方不得改写类别（§5）。legacy 报告不做 v1 归一化（§4.4），因此不会被断言为 `proved`。
 

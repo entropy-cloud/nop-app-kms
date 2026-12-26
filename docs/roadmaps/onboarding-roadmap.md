@@ -1,6 +1,6 @@
 # nop-app-kms Roadmap
 
-> Format rules: `docs/age-guides/roadmap-authoring.md`. This roadmap owns milestone scope; feature status lives in `docs/design/feature-inventory.md`.
+> Format rules: `docs/age-guides/roadmap-authoring.md`. This roadmap owns milestone scope; work-item status lives only in its checkboxes.
 
 ## Work Item Status
 
@@ -18,7 +18,7 @@
 ### M2 — First corpus end-to-end
 
 - [ ] WI9 provision MinerU venv + LLM endpoints; ingest 3-5 sample PDFs into `analyzed/`
-- [ ] WI10 build the query index (`node tools/knowledge-query/index.ts`) and un-skip the baseline suite; record Appendix A results
+- [ ] WI10 build the query index (`node packages/kms-search/index.ts`) and un-skip the baseline suite; record Appendix A results
 - [ ] WI11 domain artifacts seeded from the corpus (`extracted/domain/{glossary,terms-bilingual,concept-map}.yaml`)
 
 ### M3 — Wiki collaboration layer
@@ -52,8 +52,21 @@
 
 ## Current Baseline
 
-- `tools/ingest-pipeline` green (106 tests); `tools/knowledge-query` green (typecheck + lint + tests, baseline suite skips until M2 WI10)
-- `docs/` owner docs current as of 2026-11-21; knowledge-query platform design owned in `docs/architecture/knowledge-query.md`, requirement in `docs/requirements/knowledge-query-platform.md`, reference evidence in `docs/references/`
+- Live verification commands and supported runtime: `docs/context/project-context.md`; entry points, change routes and fragile files: `docs/context/codebase-map.md`; current app surfaces: `docs/design/app-overview.md`.
+
+## Supersession Adjudication
+
+M3–M7 overlap with later roadmaps that already own the delivered slices. Each overlapping item is adjudicated here so no work item is silently left blank; checkbox status is updated only by the closure-audit pass of the delivering plan.
+
+| Onboarding item | Adjudication | Successor / reason |
+|---|---|---|
+| M3 WI12–WI14 (wiki collaboration) | Superseded by delivered wiki roadmap family | `docs/roadmaps/wiki-generation-roadmap.md`, `docs/roadmaps/wiki-ai-generation-roadmap.md`, `docs/roadmaps/wiki-skill-parity-roadmap.md` own scan/plan, evidence-gated generation, review, publish, reconcile and durable queue |
+| M4 WI15–WI16 (knowledge graph authoring) | Split: query-side delivery and governance successor | Graph publication and navigation delivered under `docs/roadmaps/kms-improvement-roadmap.md` WI14/WI15; machine-proposed typed edges with human review succeeded by `docs/roadmaps/nop-platform-knowledge-governance-roadmap.md` |
+| M5 WI17 (MCP hardening + RAG) | Superseded where delivered | Canonical MCP read surface and `/v1/deepsearch` delivered under `docs/roadmaps/kms-improvement-roadmap.md` and `docs/roadmaps/wiki-generation-roadmap.md`; remaining platform-consumer hardening succeeded by `docs/roadmaps/nop-platform-knowledge-governance-roadmap.md` |
+| M5 WI18 (operator dashboard) | Remains open here | No successor roadmap owns an ingest task board / halt arbitration UI |
+| M6 WI19, WI21–WI24 (library registry, query/AI seams, explanation trace, migration gates) | Superseded by delivered kms-improvement items | `docs/roadmaps/kms-improvement-roadmap.md` WI1–WI17 (registry, routing, visibility, option bundles, evidence/claims, telemetry/cost, golden contract) |
+| M6 WI20 (virtual filesystem storage provider) | Remains open here | Deliberately deferred: filesystem first; `docs/roadmaps/kms-improvement-roadmap.md` WI16 delivered only the thin `Store` seam |
+| M7 WI25 (Java server migration design) | Succeeded by governance contract work | `docs/roadmaps/nop-platform-knowledge-governance-roadmap.md` Java migration contract and `docs/roadmaps/kms-improvement-roadmap.md` WI17 conformance suite |
 
 ## Framework / Platform Reuse
 

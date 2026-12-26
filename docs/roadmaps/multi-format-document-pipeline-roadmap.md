@@ -59,8 +59,8 @@ audit-rounds: 0
 - `nop-cli convert` and `nop-cli split` already cover docx -> markdown, xlsx -> markdown/html/shtml, pptx -> markdown, markdown split by heading level and shtml split by sheet (`nop-format/nop-converter` registry plus `nop-excel` `SimpleHtmlSplitter`). The roadmap reuses them instead of reimplementing OOXML.
 - The `nop-ai` `ai-convert-docx` task already shows the intended docx flow (markdown + `media/` extraction + per-image AI analysis); its patterns are reused, not its orchestration.
 - The ingest pipeline already owns the state machine, S3 `split-chapters` (the single splitter), the vision/summarizer/namer roles, chapter sidecars and the workitem/decision surfaces.
-- `tools/pdf-pipeline` already owns durable jobs, batches, auth, limits, packaging, events/callbacks, publication and the agent client; multi-format support extends its intake contract rather than adding a second service.
-- `tools/knowledge-query` already indexes analyzed workdirs and CSV/table artifacts; Office output plugs into the same walker and index.
+- `packages/kms-ingest` already owns durable jobs, batches, auth, limits, packaging, events/callbacks, publication and the agent client; multi-format support extends its intake contract rather than adding a second service.
+- `packages/kms-search` already indexes analyzed workdirs and CSV/table artifacts; Office output plugs into the same walker and index.
 - MinerU remains the PDF converter only; PDF behavior and its golden contract are unchanged.
 - Repo conventions reused: `node:test` with fake child-process fixtures (`tests/fixtures/fake-ingest.mjs` pattern), `tools/plan-status.mjs`, doc reference/timeliness checks.
 

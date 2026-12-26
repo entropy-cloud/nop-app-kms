@@ -8,8 +8,8 @@ nop 平台内每个对外服务使用**同一个**功能发现约定：任何不
 
 | 服务 | 现状 |
 | --- | --- |
-| pdf-pipeline | `GET /`（banner+links）、`GET /v1/capabilities`、`GET /openapi.json`，三者全部从 `tools/pdf-pipeline/src/routes.mjs` 单一路由注册表投影（`capabilities.mjs` / `openapi.mjs`） |
-| knowledge-query | `GET /api` 自研 catalog（`tools/knowledge-query/src/api-catalog.ts`：每端点一行描述 + `params`/`returns`/`usage`/`ex`），无 openapi 投影 |
+| pdf-pipeline | `GET /`（banner+links）、`GET /v1/capabilities`、`GET /openapi.json`，三者全部从 `packages/kms-ingest/src/routes.mjs` 单一路由注册表投影（`capabilities.mjs` / `openapi.mjs`） |
+| knowledge-query | `GET /api` 自研 catalog（`packages/kms-search/src/api-catalog.ts`：每端点一行描述 + `params`/`returns`/`usage`/`ex`），无 openapi 投影 |
 
 目标形态（已由用户 2026-12-26 裁定）：
 
@@ -66,4 +66,4 @@ nop 平台内每个对外服务使用**同一个**功能发现约定：任何不
 2. pdf-pipeline capabilities 中每个端点条目含非空 `usage` 与可执行 `example`；一致性测试断言 registry ⇔ capabilities ⇔ openapi 含新字段。
 3. knowledge-query 暴露同构的 `GET /v1/capabilities`（含 usage+example）与 `GET /openapi.json`；`GET /api` 响应携带废弃标记与 successor。
 4. `docs/architecture/service-discovery-convention.md` 存在且被两份服务 owner 文档链接引用（One fact, one surface：契约细节只在约定文档，服务文档只写各自实现投影）。
-5. 现有验证基线全绿：`node --test 'tools/pdf-pipeline/tests/**/*.test.mjs'`、`pnpm -C tools/knowledge-query run typecheck && pnpm -C tools/knowledge-query run test`。
+5. 现有验证基线全绿：`node --test 'packages/kms-ingest/tests/**/*.test.mjs'`、`pnpm -C packages/kms-search run typecheck && pnpm -C packages/kms-search run test`。

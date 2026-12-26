@@ -49,7 +49,7 @@ Runtime material lives under a gitignored machine workdir (`analyzed/<app>-runti
 
 `manifest.json` is the authoritative index of what was captured. A sitemap resource is not a captured page: consumers must not infer capture status from the sitemap list.
 
-The manifest carries the corpus markers consumed by `tools/knowledge-query`:
+The manifest carries the corpus markers consumed by `packages/kms-search`:
 `pipeline: runtime-capture-v1` and `packageKind: runtime`. A workdir with those
 markers is a knowledge-query package root; a capture without them is still a valid
 capture but is not indexed as runtime knowledge.
@@ -61,7 +61,7 @@ capture but is not indexed as runtime knowledge.
 3. **Classify and redact** (`tools/secret-scan.mjs`): every artifact written by the runtime pipeline is classified before it reaches disk. Capture payloads go through `writeSecureJson`, the rendered README is asserted clean, and the analysis/diff outputs of `analyze-runtime`/`compare-runtime` are classified through the same contract (JSON via `writeSecureJson` with strict refusal, markdown asserted with `assertNoSecretShapes`). Decisions from the capture land in `manifest.security`.
 4. **Cross-reference** (`tools/analyze-runtime.mjs`): resolve each page to application source files, `.flux.yaml` twins, entity names, model modules and ORM tables; infer module short-code aliases from the source tree instead of hard-coding them; derive role exposure, resolved-vs-source i18n deltas and source-YAML fallbacks for failed page sources.
 5. **Compare** (`tools/compare-runtime.mjs`): diff two captures by page inventory, page/source hashes, capture status, sitemap resources and actuator availability.
-6. **Index** (`tools/knowledge-query`): a runtime workdir becomes a package of FTS5 chunks (see below); a failed page makes the run explicitly incomplete and a quarantine refuses the package.
+6. **Index** (`packages/kms-search`): a runtime workdir becomes a package of FTS5 chunks (see below); a failed page makes the run explicitly incomplete and a quarantine refuses the package.
 7. **Validate**: structural smoke in KMS; flux compilation in nop-chaos-flux; browser behavior in nop-app-erp Playwright. KMS does not claim the later layers.
 
 ## Identity And Provenance
@@ -129,7 +129,7 @@ Absence of an endpoint never changes sitemap or page results.
 
 ## Knowledge Query Corpus Layout
 
-`tools/knowledge-query/src/runtime-corpus.ts` projects a runtime workdir into FTS5
+`packages/kms-search/src/runtime-corpus.ts` projects a runtime workdir into FTS5
 chunks. Backlinks use `<capture file>#<JSON pointer>` so every statement can be
 trace-checked against the machine workdir.
 

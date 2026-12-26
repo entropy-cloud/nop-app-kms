@@ -63,7 +63,7 @@ container is the unit of ingestion. It is a JSON **object keyed by check id**
 ## Object mapping
 
 One knowledge object per check result / finding; type `model-check-result` in the WI1
-envelope (`tools/knowledge-query/src/knowledge-objects.ts`). Judgment-level fields (status,
+envelope (`packages/kms-search/src/knowledge-objects.ts`). Judgment-level fields (status,
 detail, check id, model) and report-level fields (report path, generation markers, summary
 tallies) are separated: judgment-level content goes into identity + body, report-level
 metadata goes only into the ingest CLI's stdout envelope — never into the object.
@@ -144,8 +144,8 @@ these shapes is a new contract, not a compatible extension.
 ## knowledge-report ingestion
 
 `knowledge-report-v1` reports are ingested as knowledge objects of type
-`derived-knowledge` by `tools/knowledge-query/src/ingest-knowledge-report.ts`; the
-projection lives in `tools/knowledge-query/src/knowledge-report.ts`.
+`derived-knowledge` by `packages/kms-search/src/ingest-knowledge-report.ts`; the
+projection lives in `packages/kms-search/src/knowledge-report.ts`.
 
 - **Input**: one or more v1 JSON documents (`--report <file[,file...]>` and/or positional
   files). Every entry of all four channels is ingested: `checks` (`proved`), `facts`

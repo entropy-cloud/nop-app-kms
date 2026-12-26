@@ -134,13 +134,13 @@ The canonical evidence text is the page section in `analyzed/<target>/conversion
 `textHash`. The exact→normalized→fuzzy(0.8)+number-guard sequence is shared as
 `docs/skills/common/evidence-matching.md`.
 
-`tools/knowledge-query/src/evidence.ts` implements the URI contract now: `body` is the untrimmed raw section between the
+`packages/kms-search/src/evidence.ts` implements the URI contract now: `body` is the untrimmed raw section between the
 `</a>` of its page anchor and the next `<a id="pdf-page-`; `chars=a-b` are 0-indexed offsets into
 that body (`a` inclusive, `b` exclusive); `textHash` is the full 64-hex sha256 of the body's UTF-8
 bytes. `resolveEvidenceUri` confines the resolved target to the supplied library corpus root,
 returns explicit `unresolved` reasons (never a neighboring page), and reports `verified:false` when
 the caller omits `textHash`; `matchEvidence` delegates to
-`tools/knowledge-query/src/deepsearch/verify.ts`. The byte
+`packages/kms-search/src/deepsearch/verify.ts`. The byte
 contract lives in `docs/skills/common/evidence-matching.md` so the ingest package can reimplement
 it without a cross-package import.
 
@@ -180,7 +180,7 @@ the first version uses the existing `EDGE_KINDS` and `graph.ts` DTOs. Invalid ed
 `decisions/`. Published edges extend the curated concept map. The graph remains a navigation and
 ranking channel with the existing seed budget; bitemporal `as-of` is deferred.
 
-`tools/knowledge-query/src/crossrefs.ts` implements a fixed mapping using only the existing
+`packages/kms-search/src/crossrefs.ts` implements a fixed mapping using only the existing
 `EDGE_KINDS`: `SEE`/`REFER TO` → `relates-to`, and `CHAPTER`/`APPENDIX`/section-number containment →
 `parent-of`; marker text is kept in `evidence` and unresolved targets are recorded under
 `decisions/` rather than guessed. `publishProposals` writes validated, deduplicated,

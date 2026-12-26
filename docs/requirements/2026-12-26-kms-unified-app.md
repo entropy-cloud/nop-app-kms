@@ -9,7 +9,7 @@ kms 的对外形态从"两个独立服务（pdf-pipeline :8130、knowledge-query
 
 ## Confirmed Decisions（用户裁定）
 
-1. **仓库重组**：仓库根建 `pnpm-workspace.yaml`，现有 `tools/pdf-pipeline`、`tools/knowledge-query` 收编为 `packages/` 下的 workspace package，新增入口 package。目录大迁移，文档/脚本路径引用全量更新。
+1. **仓库重组**：仓库根建 `pnpm-workspace.yaml`，现有 `packages/kms-ingest`、`packages/kms-search` 收编为 `packages/` 下的 workspace package，新增入口 package。目录大迁移，文档/脚本路径引用全量更新。
 2. **对外 API 全部整理为 Nop 平台规范 URL 格式**：canonical 操作面 `/r/{BizObj}__{method}`（GET 查询 / POST 变更，operationName 同 GraphQL），`ApiResponse` 信封（成功 `status=0`+`data`；失败 `status=-1`+`code`/`msg`），请求体平铺，`@selection` 投影，nop 错误码。
 3. **统一 token**：一个 token（env 注入）管整个应用，内部 package 共享 authGate；对外一个端口一个凭据。
 4. **重构即切换**：交付时同时把 `~/nop-dist/nop-app-kms/` 替换为单应用部署物，旧的两个服务下线。
@@ -23,7 +23,7 @@ kms 的对外形态从"两个独立服务（pdf-pipeline :8130、knowledge-query
 - 对外一份合并 `openapi.json`（两套 BizObj 定义按 canonical 路径合并）。
 - 统一鉴权：单 token（`KMS_TOKEN` 类 env），`/health`、`/metrics` 探活面保持免鉴权（现两服务一致行为）。
 - workspace 级 `pnpm pack:dist`：产出单应用部署物，替换 `~/nop-dist/nop-app-kms/`（一个目录、一个 start/stop、一个端口），运行时数据（`index-data/`、`pipeline-data/`）迁移保留。
-- 仓库全量引用更新：文档、脚本、测试、check 门禁中对 `tools/pdf-pipeline`、`tools/knowledge-query` 旧路径的引用。
+- 仓库全量引用更新：文档、脚本、测试、check 门禁中对 `packages/kms-ingest`、`packages/kms-search` 旧路径的引用。
 - 首启数据迁移：现有 `index-data/`（kq 索引）与 `pipeline-data/`（任务数据根）迁入新部署物。
 - **CLI 入口全保留（用户裁定）**：workspace 重组与打包后，所有现存命令行入口行为不变——kq 的 `index.ts`/查询脚本、pdf-pipeline 的 `client.mjs`/提交脚本、`tools/ingest-pipeline` cli、`nop-cli` jar 调用链；部署物 `bin/` 内提供同名 launcher（pnpm package `bin` 字段 → pack 产物 `bin/`），现有调用方零改动。
 
@@ -55,7 +55,7 @@ kms 的对外形态从"两个独立服务（pdf-pipeline :8130、knowledge-query
 
 - 二进制载荷（PDF 上传、`/v1/jobs/{id}/files/{path}` 下载、`/v1/jobs/{id}/log`）在 canonical JSON 面的表达——见 §9 OQ-1。
 - 双服务各自的数据根（`pipeline-data/` 的 lock、`index-data/`）在新单进程下的初始化顺序与锁兼容。
-- 旧双服务的存量客户端（`tools/pdf-pipeline/client.mjs`、kq 客户端、文档中的 curl 示例）在切换后的迁移说明。
+- 旧双服务的存量客户端（`packages/kms-ingest/client.mjs`、kq 客户端、文档中的 curl 示例）在切换后的迁移说明。
 - 端口切换：现网 8120/8130 并存 → 切换后仅 8130；`kqs-ctl` 的 8120 管理路径退役。
 
 ## Unresolved Questions

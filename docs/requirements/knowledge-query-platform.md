@@ -2,7 +2,7 @@
 
 ## Goal
 
-Evolve `tools/knowledge-query` from a single-corpus retrieval service into an AI-facing knowledge-base platform: a registered set of document libraries, a pluggable storage layer, a pluggable query pipeline, a pluggable AI analysis layer, and rich per-library and per-query customization. The service exposes a provenance-preserving API for AI agents and a search-engine-like console for human readers.
+Evolve `packages/kms-search` from a single-corpus retrieval service into an AI-facing knowledge-base platform: a registered set of document libraries, a pluggable storage layer, a pluggable query pipeline, a pluggable AI analysis layer, and rich per-library and per-query customization. The service exposes a provenance-preserving API for AI agents and a search-engine-like console for human readers.
 
 ## In Scope
 

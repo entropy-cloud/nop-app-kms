@@ -50,7 +50,7 @@ const USAGE = `用法: node tools/full-chain-drill.mjs --out <dir> [options]
   --fsm <report.json>  knowledge-report-v1 输入；缺省用 DRILL_MODEL_DATA 经
                        verifyModel → toKnowledgeReport 构造
   --fixture <report.json>  signals 来源；缺省为 committed fixture
-                       tools/knowledge-query/tests/fixtures/derived-knowledge-report.json
+                       packages/kms-search/tests/fixtures/derived-knowledge-report.json
   --observed-at <iso>  固定时间常量（进入 decision 身份与 judgment；不取时钟）
   --repo-root <dir>    解析默认 fixture 与相对 --out/--fsm/--fixture 的仓库根
   --help               打印本用法`;

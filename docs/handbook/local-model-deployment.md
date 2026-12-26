@@ -49,7 +49,7 @@ ModelScope（`modelscope download StartLuxAI/<repo>`）是备选通道，本机�
 |---|---|---|---|---|---|
 | **StartLux 决策层**（v1.1 引擎 `startlux-decide`，**备选 profile，缺省不启动**） | `StartLux-Decision-v1.1-27B-AutoThink`（Q8_0 28.6 GB + mmproj 0.93 GB） | `${MODELS_ROOT}/StartLux-Decision-v1.1-27B-AutoThink-GGUF/`（权重）+ `${MODELS_ROOT}/StartLux-Decision-v1.1-27B-AutoThink/`（tokenizer/config 副仓） | **:8090** | `POST /v1/systemone`（TypeSafe typed decisions） | classifier 切 `adapter: startlux` 时使用（S1 分类 / S6 门禁）；默认不用 |
 | **StartLux llama-server**（权重推理，决策层的后端） | 同上 GGUF | 同上 | **:8081** | llama.cpp 原生（`/v1/models`、`/health`、`/props`） | 仅决策层直连，项目不直接调用 |
-| **oMLX**（生成主力） | `Jundot--Qwen3.8-27B-oQ4e-mtp`（oQ4e 4-bit，16.6 GB，Apache-2.0） | `${OMLX_MODELS_ROOT}/Jundot--Qwen3.8-27B-oQ4e-mtp/` | **:8091** | OpenAI 兼容 `/v1`（+ Anthropic `/v1/messages`） | `models.arbiter / summarizer / vision / namer`、`tools/knowledge-query`（embedding + deepsearch LLM） |
+| **oMLX**（生成主力） | `Jundot--Qwen3.8-27B-oQ4e-mtp`（oQ4e 4-bit，16.6 GB，Apache-2.0） | `${OMLX_MODELS_ROOT}/Jundot--Qwen3.8-27B-oQ4e-mtp/` | **:8091** | OpenAI 兼容 `/v1`（+ Anthropic `/v1/messages`） | `models.arbiter / summarizer / vision / namer`、`packages/kms-search`（embedding + deepsearch LLM） |
 | **oMLX d3 决策**（DecisionEngine，**按需加载，与 Qwen3.8 同池互斥**） | `vllm-sr--d3`（27B BF16，49 GB，Apache-2.0）与 `vllm-sr--d3-flash`（8.4B BF16，16.8 GB，Apache-2.0） | `${OMLX_MODELS_ROOT}/vllm-sr--d3/`、`${OMLX_MODELS_ROOT}/vllm-sr--d3-flash/` | **:8091** | `POST /v1/systemone`（TypeSafe typed decisions；**无 Box/Track**，schema 只收 noul/choice/score/text；**请求体必须带 `model` 字段**） | **默认判别通道**：`models.classifier` 用 `adapter: systemone` + `model: vllm-sr--d3-flash`（S1 分类 / S6 门禁）；详见 §3.7 与 `docs/design/decision-model-adapter-design.md` |
 | **Flash-Next**（临时高能力通道，**缺省不启动**） | `Qwen3.8-Flash-Next-MLX-Serve-iQ-MLX-4.7bpw`（125B MoE / 6B 激活，iQ-MLX 4.7bpw，100 GB 权重 + 30 GB n-gram 表） | `${MODELS_ROOT}/Qwen3.8-Flash-Next-MLX-Serve-iQ-MLX-4.7bpw/` | **:11234** | OpenAI 兼容 `/v1`（+ Anthropic `/v1/messages`） | 偶发长文档/复杂 agent 任务（手动临时启动，非默认链路） |
 | MinerU 转换器 | MinerU 4.0.12 / Python 3.14.3 | CLI：`tools/ingest-pipeline/vendor/mineru-venv/bin/mineru（repo 内 venv，`MINERU_CLI` 默认值）`（用 `MINERU_CLI` 传给管线）；公共 home：`${KMS_SHARED_ROOT}/mineru-home`（`MINERU_HOME`）；解析输出：`${KMS_SHARED_ROOT}/mineru-output/` | —（CLI） | `mineru` CLI | `engines.converter`（S2） |
@@ -372,7 +372,7 @@ oMLX（:8091）与 StartLux 决策（:8090）的脚本**默认绑 `0.0.0.0` 并�
 
 ### 5.1 本机客户端如何取 token
 
-解析顺序（`tools/ingest-pipeline/src/core/http.mjs` 与 `tools/knowledge-query/src/config.ts` 一致）：
+解析顺序（`tools/ingest-pipeline/src/core/http.mjs` 与 `packages/kms-search/src/config.ts` 一致）：
 
 1. 配置里的 `api-key` 字段（非空）；
 2. 环境变量 `NOP_LLM_TOKEN` / `OMLX_API_KEY` / `STARTLUX_API_KEY`（kqs 另认 `DS_LLM_API_KEY`）；
@@ -402,7 +402,7 @@ curl -s -o /dev/null -w '%{http_code}\n' http://192.168.31.253:8090/v1/systemone
 ```
 
 > knowledge-query 服务（:8120）有独立的 `auth-token`，写在运行时生成的临时 config
-  （`_tmp` 目录下，不入 git；由 knowledge-query 包内 `tools/knowledge-query/scripts/kqs-ctl.mjs`
+  （`_tmp` 目录下，不入 git；由 knowledge-query 包内 `packages/kms-search/scripts/kqs-ctl.mjs`
   写入），与本 token 无关。
 
 ## 6. 故障排查

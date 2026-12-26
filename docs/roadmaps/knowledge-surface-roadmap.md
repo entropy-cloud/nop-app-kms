@@ -46,7 +46,7 @@ audit-rounds: 0
 
 - `docs/design/fsm-proof-toolchain.md` §8 的四态 verdict 与 `approx`/`polarity`/`witness` 是 `checks` 通道基线，不重建。
 - `docs/design/model-check-ingestion.md` 已把检查结果对象化；本 roadmap 只增加 `epistemic` 分类与 `facts` 通道，不另建存储。
-- `tools/knowledge-query` 的知识对象与查询面是 `facts`/`signals`/`judgments` 的承载，不新建数据库。
+- `packages/kms-search` 的知识对象与查询面是 `facts`/`signals`/`judgments` 的承载，不新建数据库。
 - `tools/check-model-consistency.mjs` 的 severity registry 是"判断显式登记"的先例，复用其 registry 形态。
 - `tools/plan-status.mjs`、文档卫生脚本与 pre-commit 是结构约束，不重建。
 

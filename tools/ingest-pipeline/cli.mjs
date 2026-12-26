@@ -340,7 +340,7 @@ async function runRetrievalHandoff(config, target, log, spawnImpl = spawn) {
   if (code !== 0) {
     const msg = `retrieval handoff exited ${code} — the document is analyzed but not indexed`;
     if ((cfg['on-failure'] || 'warn') === 'fail') return die(msg, 3);
-    log(`${msg} (continuing; rerun tools/knowledge-query/backfill-embeddings.ts to catch up)`);
+    log(`${msg} (continuing; rerun packages/kms-search/backfill-embeddings.ts to catch up)`);
     return;
   }
   log(`retrieval handoff done: ${target} is searchable`);

@@ -592,12 +592,12 @@ Config validation is fail-fast: unknown enum values, negative limits, a missing 
 - One process per data root; the lock file reports the owner on refusal.
 - Logs are one JSON object per line on stderr and optionally a daily rotating file; job logs are separate plain-text files. Every request emits exactly one `http.request` access line (requestId, method, route template, operationId, status, durationMs, tokenId) and never the raw URL, query string, headers, body or token value; error lines are separate `error`-level events.
 - `GET /metrics` (scope `jobs:read`) returns one JSON snapshot: `uptimeMs`; `http` requests/errors/byStatus/byOperation/durationMs; `jobs` (the store summary); `queue` paused and oldest queued age; `workers` total/busy; `uploads` accepted/bytes/rejected; `downloads` count/bytes (streamed bodies only, never HEAD); `pipeline` runs plus the exclusive succeeded/failed/cancelled/timeout/halt buckets; `retention` sweeps/purged/failed; `callbacks` pending/delivered/failed/inFlight; `auth` enabled/rejected. Job, queue and worker values come from the live store and runner authorities; counters cover only what those authorities cannot derive. Startup recovery and a rejected worker run are not pipeline events (no settled record).
-- Deployment assets for macOS (launchd) and Linux (systemd) live in `tools/pdf-pipeline/deploy/` (plist and unit templates, an env template, the zero-dependency `render.mjs` renderer and the `run-pdf-pipeline.sh` wrapper that loads the env file), together with the reviewed `pins.json`, the `install-nop-cli.mjs` installer with its `nop-cli-launcher.tpl` launcher, and `offline-install.sh` for a network-free install from a seeded pnpm store. The operations guide `docs/handbook/pdf-pipeline-operations.md` covers install, start/stop, token rotation, logs, backup, upgrade, retention/capacity and troubleshooting.
+- Deployment assets for macOS (launchd) and Linux (systemd) live in `packages/kms-ingest/deploy/` (plist and unit templates, an env template, the zero-dependency `render.mjs` renderer and the `run-pdf-pipeline.sh` wrapper that loads the env file), together with the reviewed `pins.json`, the `install-nop-cli.mjs` installer with its `nop-cli-launcher.tpl` launcher, and `offline-install.sh` for a network-free install from a seeded pnpm store. The operations guide `docs/handbook/pdf-pipeline-operations.md` covers install, start/stop, token rotation, logs, backup, upgrade, retention/capacity and troubleshooting.
 - Backups only need `job.json` records and whatever the operator wants to keep; results are reproducible from inputs and the analyzed corpus is separately authoritative.
 
 ## Agent Client
 
-`tools/pdf-pipeline/client.mjs` is the zero-dependency client for the whole agent loop plus queue management. It runs from source (`node tools/pdf-pipeline/client.mjs <verb> [options]`) and uses only Node builtins (global `fetch`, `node:util` `parseArgs`).
+`packages/kms-ingest/client.mjs` is the zero-dependency client for the whole agent loop plus queue management. It runs from source (`node packages/kms-ingest/client.mjs <verb> [options]`) and uses only Node builtins (global `fetch`, `node:util` `parseArgs`).
 
 Verbs: `upload`, `status`, `wait`, `list`, `cancel`, `retry`, `queue`, `pause`, `resume`, `purge`, `metrics`, `download`, `files`, `batch`, `events`, `deadletter`, `doctor`. `upload <file>...` takes `--until`, `--profile`, `--target`, `--priority`, `--filename`, `--idempotency-key`, `--callback-url`, and optionally `--wait` and `--download <path>` for the one-command loop; one file is sent raw and two or more as one multipart batch. `batch status|wait|download <id>` reads and downloads a batch. `files <id>` prints the manifest; `files <id> <path> [--out <path>]` fetches one archived file. `events <id> [--since <seq>] [--follow]` writes the raw NDJSON or SSE stream to stdout (`--json` is the same stream; the server ends it, so no abort is installed unless `--request-timeout` is passed). `deadletter [--limit] [--cursor]` prints the envelope with `--json` or a compact table of id, status, error reason and retryability.
 
@@ -613,12 +613,12 @@ Verbs: `upload`, `status`, `wait`, `list`, `cancel`, `retry`, `queue`, `pause`, 
 
 Publication is opt-in (`publish.enabled`, default false) and runs on the worker slot after the job's ZIP exists:
 
-1. **Copy, never move.** The succeeded workdir `<jobDir>/work/<result.workdir>` is copied to `<analyzedRoot>/<target>` (the root resolved with `resolveRepoPath`). The job keeps its workdir, so `/result`, `/files` and `/files/{path}` stay valid after publication. An existing destination follows `publish.onConflict`: `fail` records `target-exists`, while `suffix` trims the base so `<base>-<id8>` fits the 64-character target pattern and probes `<base>-<id8>-<n>` for n=1..3 before giving up with `target-exists`.
-2. **A target is absent or complete.** The copy is staged in a unique `<dest>.tmp.<pid>.<8 hex>` directory (`fs.cp` with `force:false, errorOnExist:true`) and renamed into place; `EEXIST` and `ENOTEMPTY` are both a conflict, and a failure removes only that call's staging directory.
+1. **Copy, never move.** The succeeded workdir `<jobDir>/work/<result.workdir>` is copied to `<analyzedRoot>/<target>` (the root resolved with `resolveRepoPath`). The job keeps its workdir, so `/result`, `/files` and `/files/{path}` stay valid after publication. Candidates are ordered by `publish.onConflict`: `fail` considers only the base target, while `suffix` trims the base so `<base>-<id8>` fits the 64-character target pattern and adds `<base>-<id8>-<n>` for n=1..3.
+2. **Atomic reservation, then a target is absent or complete.** Each candidate is reserved by an exclusive `mkdir` (no `recursive`); `EEXIST` moves to the next candidate and exhaustion records `target-exists`. This is the compare-and-swap for both the base and the suffix candidates: a concurrently created EMPTY target directory is never replaced by a POSIX directory `rename`, and no `pathExists` → `rename` window exists. The workdir is then copied into the reserved empty directory with `fs.cp` (`recursive:true, force:false`); `EEXIST`/`ENOTEMPTY` remain a conflict. On failure only this call's own reservation is removed, while a foreign target (empty or not) is untouched. There are no `.tmp.` staging directories.
 3. **Index handoff, only after a successful copy.** When `publish.index.enabled`, the configured argv runs for the published target with `{target}`, `{repoRoot}`, `{analyzedRoot}` (absolute analyzed root) and `{analyzedPath}` (absolute published directory) substituted per element. The canonical command names the corpus explicitly:
 
    ```text
-   node tools/knowledge-query/index.ts --target <target> --corpus <analyzedRoot> --root <repo>
+   node packages/kms-search/index.ts --target <target> --corpus <analyzedRoot> --root <repo>
    ```
 
    Without `--corpus` the indexer walks the real `analyzed/` and writes the real `index-data/`; the service never runs it that way. The index child inherits the operator environment except `PDF_PIPELINE_TOKEN`, `PDF_PIPELINE_TOKEN_PREVIOUS` and the callback secret. It is bounded by `publish.index.timeoutMs` on the automatic path and by `min(publish.index.timeoutMs, publish.index.routeTimeoutMs)` on the manual route; expiry SIGKILLs the child. At most 4 KiB of its output tail is kept for the log.
@@ -641,14 +641,14 @@ The ZIP remains available either way, so a client that never wants publication i
 
 ## Verification
 
-- `node --test tools/pdf-pipeline/tests/*.test.mjs` after the package exists
+- `node --test packages/kms-ingest/tests/*.test.mjs` after the package exists
 - integration tests start the server on an ephemeral port with a fake ingest CLI
 - end-to-end acceptance runs a real PDF through the real ingest pipeline and checks the downloaded ZIP
 - doc hygiene: `npm run check:docs`
 - real-stack acceptance probe (slow: minutes; needs MinerU and the model endpoints; skipped unless `PDF_PIPELINE_ACCEPTANCE=1`, and it writes only temp analyzed roots):
-  - designed halt: `PDF_PIPELINE_ACCEPTANCE=1 node tools/pdf-pipeline/tests/acceptance/real-stack-probe.mjs --mode halt`
-  - MinerU conversion slice + publication: `PDF_PIPELINE_ACCEPTANCE=1 node tools/pdf-pipeline/tests/acceptance/real-stack-probe.mjs --mode mineru --source <tcp-ip-programming-manual.pdf>`
-- restart/resume, running-cancel and concurrency drills: `node --test --test-name-pattern='restart recovery|running cancel|concurrency' tools/pdf-pipeline/tests/lifecycle.test.mjs`
+  - designed halt: `PDF_PIPELINE_ACCEPTANCE=1 node packages/kms-ingest/tests/acceptance/real-stack-probe.mjs --mode halt`
+  - MinerU conversion slice + publication: `PDF_PIPELINE_ACCEPTANCE=1 node packages/kms-ingest/tests/acceptance/real-stack-probe.mjs --mode mineru --source <tcp-ip-programming-manual.pdf>`
+- restart/resume, running-cancel and concurrency drills: `node --test --test-name-pattern='restart recovery|running cancel|concurrency' packages/kms-ingest/tests/lifecycle.test.mjs`
 - acceptance record: `docs/reports/pdf-pipeline-service/2026-12-22-acceptance.md`
 
 The service must never be reported green from unit tests alone; the acceptance work item requires a live upload → queue → process → download round trip.

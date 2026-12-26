@@ -13,7 +13,7 @@
 // code-unit offsets into that body (a inclusive, b exclusive); textHash is the full
 // 64-hex sha256 of the whole body, never a slice and never the 12-character chapter
 // sidecar hash. The byte contract is pinned in docs/skills/common/evidence-matching.md
-// and reimplemented here independently: no import from tools/knowledge-query and no
+// and reimplemented here independently: no import from packages/kms-search and no
 // pdfio.pageText() fallback.
 
 import { readFile } from 'node:fs/promises';

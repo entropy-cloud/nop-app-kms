@@ -5,7 +5,7 @@ roots are aggregated under the canonical home link `~/ai-stack` (see the `${...}
 below and `.env.example`; `~/ai`, `~/workspace`, `~/projects`, `~/sources` are the other
 canonical links).
 This file is the single place that records the paths used by `tools/ingest-pipeline`
-and `tools/knowledge-query`. Service scripts/models are machine-level; the repo only reads them.
+and `packages/kms-search`. Service scripts/models are machine-level; the repo only reads them.
 Concrete values are NOT recorded here: they come from the gitignored `.env` / environment
 variables (`${LLM_SERVERS_ROOT}`, `${MODELS_ROOT}`, `${OMLX_MODELS_ROOT}`, `${KMS_SHARED_ROOT}`,
 `${DATA_ROOT}`, `${OMLX_SSD_CACHE}`; template `.env.example`).
@@ -25,7 +25,7 @@ under `versions/`; each tool starts/stops itself (no unified supervisor).
 | kms service packages | `~/nop-dist/nop-app-kms/` | — (per-package deploy contract, see its `MANIFEST.md`) |
 
 `~/nop-dist/nop-app-kms/` stages the repo's service packages: `pdf-pipeline` is a package
-symlink to `/Volumes/data2/app/nop-app-kms/tools/pdf-pipeline` (the repo root is part of the
+symlink to `/Volumes/data2/app/nop-app-kms/packages/kms-ingest` (the repo root is part of the
 REPO_ROOT contract), and `knowledge-query` is a pnpm-packed artifact produced by
 `pnpm pack:dist` (source staged clean, then `pnpm install --prod --frozen-lockfile` in the
 staging dir — node_modules is pnpm-resolved, not copied) whose control scripts take the repo
@@ -59,7 +59,7 @@ venv path here — the venv this pipeline uses lives under `tools/ingest-pipelin
 
 Token: `${LLM_SERVERS_ROOT}/.llm-token` (mode 600). Both oMLX and StartLux use the same value;
 it is the Bearer token for LAN clients too (value intentionally not recorded here — read the file).
-`tools/knowledge-query` reads it automatically via `UPSTREAM_TOKEN_FILE` in `tools/knowledge-query/src/config.ts`
+`packages/kms-search` reads it automatically via `UPSTREAM_TOKEN_FILE` in `packages/kms-search/src/config.ts`
 (override: `NOP_LLM_TOKEN_FILE`); do not hard-code it in YAML.
 
 Service bind / LAN access: oMLX (`:8091`) and StartLux decision (`:8090`) bind `0.0.0.0` by

@@ -8,9 +8,12 @@ Describe the current supported app-level baseline and the owned direction for th
 
 - **Ingest CLI** (`tools/ingest-pipeline/cli.mjs`): batch entry for knowledge production; operator-invoked
 - **Batch runner** (`tools/ingest-pipeline/batch.mjs`): corpus sweeps with per-target overrides
-- **Query service** (`tools/knowledge-query/server.ts`): REST `/v1` + MCP surface + operator console
-- **Index CLI** (`tools/knowledge-query/index.ts`): full-corpus or per-library (re)index
-- **AI-facing API**: `/v1/search`, `/v1/deepsearch`, `/v1/graph`, `/v1/chapter`, `/v1/libraries`, `/v1/explain`
+- **Query service** (`packages/kms-search/server.ts`): REST `/v1` + MCP surface + operator console
+- **Index CLI** (`packages/kms-search/index.ts`): full-corpus or per-library (re)index over `analyzed/` documents and `model-package-v1` packages
+- **PDF pipeline service** (`packages/kms-ingest/server.mjs`) and agent client (`packages/kms-ingest/client.mjs`): REST job upload/wait/download/publish lifecycle, events, callbacks and queue management
+- **Wiki generation CLI** (`tools/wiki-gen/cli.mjs`): evidence-gated scan/plan/generate/review/publish/reconcile with published-page read seam in `packages/kms-search/src/wiki.ts`
+- **Model/ORM/config/assembly ingest family**: `tools/ingest-orm.mjs`, `tools/ingest-config.mjs`, `tools/ingest-assembly.mjs`, `tools/ingest-model.mjs`, `tools/ingest-annotations.mjs` and `tools/check-model-consistency.mjs`
+- **AI-facing API**: `/v1/search`, `/v1/deepsearch`, `/v1/graph`, `/v1/chapter`, `/v1/libraries`, `/v1/explain`, `/v1/claims`, `/v1/lineage`
 - **Human search console**: faceted search with library/profile pickers, document reader, citation navigation, and explanation trace
 
 ## Primary Navigation Model
@@ -37,7 +40,7 @@ Document target (`org/system[/sub]/doc`) · workdir `state.yaml` · chapter + si
 
 ## Integration Points
 
-OpenAI-compatible LLM endpoints · external decision-model endpoints (Jev-compatible) · MinerU CLI (S2) · SQLite (index) · MCP clients · virtual filesystem storage (planned). The console is a React 19 + Vite client aligned with the `~/app/nop-chaos-flux` engineering baseline; the first server version is TypeScript with pnpm, with a Java server planned for a later version.
+OpenAI-compatible LLM endpoints (classifier / arbiter / vision / summarizer / namer / embedding / rerank) · StartLux decision endpoints · external decision-model endpoints (Jev-compatible) · MinerU CLI (S2) · SQLite (index) · MCP clients · sibling ERP model/ORM/config/assembly artifact plane (`analyzed/erp-*`) · virtual filesystem storage (planned). The console is a React 19 + Vite client aligned with the `~/app/nop-chaos-flux` engineering baseline; the first server version is TypeScript with pnpm, with a Java server planned for a later version.
 
 ## Rule
 

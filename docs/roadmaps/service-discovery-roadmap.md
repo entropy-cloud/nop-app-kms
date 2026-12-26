@@ -20,13 +20,13 @@ audit-rounds: 0
 
 ### M2 — knowledge-query 收敛到统一发现约定
 
-- [x] WI2 knowledge-query 单一操作目录 + capabilities/OpenAPI 端点（Owner: `docs/architecture/knowledge-query.md` §Surfaces; Deliverable: 现有 `tools/knowledge-query/src/api-catalog.ts` 收敛为单一操作目录（REST `/v1` + canonical RPC 面一次声明），新增 public `GET /v1/capabilities`（约定骨架：endpoints[].usage/example/params）与 `GET /openapi.json` 投影，目录 ⇔ capabilities ⇔ OpenAPI 一致性测试；deps: none）
+- [x] WI2 knowledge-query 单一操作目录 + capabilities/OpenAPI 端点（Owner: `docs/architecture/knowledge-query.md` §Surfaces; Deliverable: 现有 `packages/kms-search/src/api-catalog.ts` 收敛为单一操作目录（REST `/v1` + canonical RPC 面一次声明），新增 public `GET /v1/capabilities`（约定骨架：endpoints[].usage/example/params）与 `GET /openapi.json` 投影，目录 ⇔ capabilities ⇔ OpenAPI 一致性测试；deps: none）
 - [x] WI3 knowledge-query `GET /api` 废弃标记（Owner: `docs/architecture/service-discovery-convention.md` §Deprecation; Deliverable: `GET /api` 响应携带 deprecation 标记 + successor `/v1/capabilities` + 移除时限（约定默认 90 天），文档同步声明；deps: WI2）
 - [x] WI4 knowledge-query 移除 `GET /api`（Deliverable: 端点移除、消费方归零核验（web console 与测试）、owner doc 更新；最早 2027-03-26 废弃期满后执行；deps: WI3）
 
 ## Framework / Platform Reuse
 
-- pdf-pipeline：`tools/pdf-pipeline/src/routes.mjs` 单注册表 + `capabilities.mjs`/`openapi.mjs` 投影 + 既有一致性测试已存在，WI1 只加字段不改架构。
+- pdf-pipeline：`packages/kms-ingest/src/routes.mjs` 单注册表 + `capabilities.mjs`/`openapi.mjs` 投影 + 既有一致性测试已存在，WI1 只加字段不改架构。
 - knowledge-query：`api-catalog.ts` 已有 `howto`/`usage`/`ex` 内容资产，WI2 是形态收敛与投影补齐，不重写描述内容。
 - 约定文档 `docs/architecture/service-discovery-convention.md` 已在本 roadmap 之前落地（capability 骨架、废弃策略、一致性测试门），各 WI 引用不重述。
 
@@ -49,6 +49,6 @@ graph TD
 - Wire 兼容：所有变更只增不改；knowledge-query `GET /api` 移除是唯一破坏性变更，由废弃期隔离（WI4）。
 - 公开性：三发现端点恒 public（`scope: null`），不引入鉴权回归。
 - 一致性门：每服务一条「声明 ⇔ capabilities ⇔ openapi」测试；投影可静默漂移视为第二清单，测试必须失败。
-- 验证基线：`node --test 'tools/pdf-pipeline/tests/**/*.test.mjs'`；`pnpm -C tools/knowledge-query run typecheck && pnpm -C tools/knowledge-query run test`。
+- 验证基线：`node --test 'packages/kms-ingest/tests/**/*.test.mjs'`；`pnpm -C packages/kms-search run typecheck && pnpm -C packages/kms-search run test`。
 
 ## Deep Audit Record

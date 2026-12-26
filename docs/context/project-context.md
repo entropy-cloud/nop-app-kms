@@ -35,9 +35,10 @@ When facts conflict or it is unclear which doc is authoritative, read `docs/age-
 
 ## Current Technical Baseline
 
-- Frontend stack: React 19 + Vite + TypeScript console (`tools/knowledge-query/web/`), pnpm workspace tooling aligned with the `nop-chaos-flux` baseline (`~/app/nop-chaos-flux`); React 19 is the only supported React baseline
-- Backend stack: first version is TypeScript on Node.js ESM >= 25, installed and orchestrated with pnpm; `tools/ingest-pipeline` (LangGraph orchestrator, js-yaml, pdfjs-dist, MinerU CLI for S2 conversion, Python venv provisioned per machine), `tools/knowledge-query` (TypeScript, SQLite FTS5 + vector dual-channel retrieval) and `tools/pdf-pipeline` (zero-dependency Node REST service that wraps the ingest CLI, packages workdirs and optionally publishes them into the analyzed corpus with an index handoff). A Java server implementation is the planned later version; contracts and provider seams stay language-neutral.
-- Database/model source: file-first — `analyzed/` workdirs are the sole state authority (`state.yaml` per document); the query index (`tools/knowledge-query/index-data/`) is disposable and rebuildable
+- Frontend stack: React 19 + Vite + TypeScript console (`packages/kms-search/web/`), pnpm workspace tooling aligned with the `nop-chaos-flux` baseline (`~/app/nop-chaos-flux`); React 19 is the only supported React baseline
+- Backend stack: first version is TypeScript on Node.js ESM >= 25, installed and orchestrated with pnpm; `tools/ingest-pipeline` (LangGraph orchestrator, js-yaml, pdfjs-dist, MinerU CLI for S2 conversion, Python venv provisioned per machine), `packages/kms-search` (TypeScript, SQLite FTS5 + vector dual-channel retrieval) and `packages/kms-ingest` (zero-dependency Node REST service that wraps the ingest CLI, packages workdirs and optionally publishes them into the analyzed corpus with an index handoff). A Java server implementation is the planned later version; contracts and provider seams stay language-neutral.
+- Node runtime contract: Node 25 (`>=25`) is the single supported runtime, matching `engines.node` in `packages/kms-search/package.json` / `tools/ingest-pipeline/package.json`, `.github/workflows/proof-checks.yml` and the `node: ">=25"` pin in `packages/kms-ingest/deploy/pins.json`. Install Node 25 from nodejs.org or a version manager (`nvm install 25 && nvm use 25`) before delivery; an older local runtime (such as v22.23.4) emits `Unsupported engine` / `ExperimentalWarning: SQLite` and is treated as scoped verification only, not the supported delivery runtime.
+- Database/model source: file-first — `analyzed/` workdirs are the sole state authority (`state.yaml` per document); the query index (`packages/kms-search/index-data/`) is disposable and rebuildable
 - AI models: OpenAI-compatible endpoints configured in each package's `config.*.yaml` (classifier / arbiter / vision / summarizer / namer roles)
 - Verification commands: see `## Verification` below
 
@@ -47,20 +48,23 @@ Replace every placeholder before implementation work starts.
 
 | Purpose                   | Command                                        |
 | ------------------------- | ---------------------------------------------- |
-| Install dependencies      | `pnpm -C tools/ingest-pipeline install && pnpm -C tools/knowledge-query install` |
+| Install dependencies      | `pnpm -C tools/ingest-pipeline install && pnpm -C packages/kms-search install` |
 | Run ingest pipeline       | `node tools/ingest-pipeline/cli.mjs --input <pdf> --output <dir> [--until S5]` |
-| Run query service locally | `pnpm -C tools/knowledge-query run serve`      |
-| Typecheck / compile check | `pnpm -C tools/knowledge-query run typecheck`  |
+| Run query service locally | `pnpm -C packages/kms-search run serve`      |
+| Typecheck / compile check | `pnpm -C packages/kms-search run typecheck`  |
 | Build                     | none (both packages run from source)           |
-| Lint / static check       | `pnpm -C tools/knowledge-query run lint`       |
-| Unit tests                | `pnpm -C tools/ingest-pipeline test` + `pnpm -C tools/knowledge-query test` |
+| Lint / static check       | `pnpm -C packages/kms-search run lint`       |
+| Unit tests                | `pnpm -C tools/ingest-pipeline test` + `pnpm -C packages/kms-search test` |
 | Knowledge-surface drill tests | `node --test tools/tests/full-chain-drill.test.mjs` |
-| PDF pipeline service tests | `node --test 'tools/pdf-pipeline/tests/**/*.test.mjs'` |
-| PDF pipeline real-stack probe (slow; needs MinerU + model endpoints) | `PDF_PIPELINE_ACCEPTANCE=1 node tools/pdf-pipeline/tests/acceptance/real-stack-probe.mjs --mode halt` |
-| E2E / integration tests   | `tools/knowledge-query/tests/e2e.test.ts` in knowledge-query (same `pnpm test` run) |
+| PDF pipeline service tests | `node --test 'packages/kms-ingest/tests/**/*.test.mjs'` |
+| PDF pipeline real-stack probe (slow; needs MinerU + model endpoints) | `PDF_PIPELINE_ACCEPTANCE=1 node packages/kms-ingest/tests/acceptance/real-stack-probe.mjs --mode halt` |
+| E2E / integration tests   | `packages/kms-search/tests/e2e.test.ts` in knowledge-query (same `pnpm test` run) |
 | Proof self-checks         | `npm run check:proofs` (repo root: task/wf `--self-test` + `node --test tools/tests/checker-cli.test.mjs`) |
+| Arch pattern checks (needs `analyzed/erp-codegraph`; see `docs/architecture/knowledge-query.md` §Code Graph Data Plane) | `npm run check:arch` + `node --test tools/tests/arch-patterns.test.mjs` |
 | Proof cross-repo reconciliation (local only, needs sibling erp checkout) | `npm run check:proofs:erp` (`ERP_DIR` env overrides the erp path; default `/Volumes/data2/app/nop-app-erp`) |
-| Doc hygiene               | `npm run check:docs` (equivalent to `node tools/check-doc-references.mjs && node tools/check-doc-timeliness.mjs && node tools/check-docs-garbled.mjs`) |
+| Doc hygiene               | `npm run check:docs` (equivalent to `node tools/check-doc-references.mjs && node tools/check-doc-timeliness.mjs && node tools/check-docs-garbled.mjs && node --test tools/tests/check-doc-references.test.mjs`) |
+
+`pnpm -C packages/kms-search run check` is **not** part of the verification baseline: its `format:check`, `check:oversized`, `check:any-baseline`, `check:knip` and `check:duplicates` sub-gates fail on implementation-layer debt outside the doc/gate baseline. The supported baseline is `typecheck`, `lint` and `test` above; re-admission requires a separate cleanup plan that eliminates or explicitly approves each failing sub-gate.
 
 ## Optional Layers Currently In Use
 

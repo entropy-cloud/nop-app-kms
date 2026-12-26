@@ -263,5 +263,5 @@ import is proven complete.
   without a bearer, and a protected operation returning 401; the harness supports multiple
   `BizObj` names and per-case method/headers, and the coverage gate is reconciled with every
   existing `serveRpc` branch.
-- `pnpm -C tools/knowledge-query run typecheck` exits 0; scoped auth/conformance suites exit 0;
+- `pnpm -C packages/kms-search run typecheck` exits 0; scoped auth/conformance suites exit 0;
   the full-suite baseline keeps only the documented pre-existing failures.
