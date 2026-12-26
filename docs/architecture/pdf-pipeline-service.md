@@ -439,6 +439,8 @@ The code set is closed and each code has exactly one HTTP status:
 
 ### Discovery
 
+The service follows `docs/architecture/service-discovery-convention.md`: `GET /`, `GET /v1/capabilities` and `GET /openapi.json` are the only self-description endpoints, all projected from the one route registry. Per the convention, every capabilities endpoint entry carries a one-line `usage` and a minimal executable `example`, and the OpenAPI document mirrors them in its descriptions.
+
 `GET /v1/capabilities` returns a stable JSON document:
 
 ```json

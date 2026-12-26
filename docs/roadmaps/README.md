@@ -33,5 +33,6 @@ A roadmap is a milestone index and a work-item status surface — the planning l
 | `model-knowledge-ingestion-roadmap.md` | 结构化模型工件（ORM / xmeta / view / API / config / assembly）摄取为可检索、可校验的 `model-package-v1` 知识包 |
 | `nop-dsl-proof-check-roadmap.md` | Nop DSL 声明式证明校验早期草案（fsm/task/wf xdef 检查器），已由 `nop-platform-proof-completion-roadmap.md` 取代，待人工归档 |
 | `nop-platform-proof-completion-roadmap.md` | nop 声明式 DSL 证明校验工具链 v2：语义模型、普查、求值器、task/wf 检查器与 Bean 守卫对账，设计权威 `docs/design/fsm-proof-toolchain.md` |
+| `service-discovery-roadmap.md` | 统一服务自描述/发现约定：pdf-pipeline capabilities/OpenAPI 补逐端点 usage+example，knowledge-query 单一操作目录 + capabilities/OpenAPI 端点并废弃自研 `/api`；约定权威 `docs/architecture/service-discovery-convention.md` |
 
 When adding a roadmap, create `docs/plans/<slug>/` in the same change and add the row here.

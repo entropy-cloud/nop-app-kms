@@ -762,6 +762,7 @@ Analysis jobs use a separate job database, journaling, replay safety, streaming,
 
 ## Surfaces
 
+- **Discovery**: the service follows `docs/architecture/service-discovery-convention.md`: public `GET /v1/capabilities` (endpoints with per-endpoint `usage` and `example`) and `GET /openapi.json`, projected from a single operation catalog; the bespoke `GET /api` catalog is deprecated toward that convention.
 - **Canonical RPC**: `/r/{BizObj}__{method}` with an `ApiResponse` envelope and `@selection` field projection, defined in `docs/architecture/api-response-conventions.md`. This is the contract a future Java implementation must satisfy; no Java server exists in this repository. `__graphNeighbors`/`__graphPath` accept an optional `library`; when present the curated map is merged with `<libraryCorpusRoot>/graph-published.yaml` and filtered to `edge.library === library || edge.library == null`, so no cross-library edges leak.
 - **REST `/v1`**: search, deep search, graph, chapter, document map, libraries, option bundles, explanation, and citation resolution. Old unversioned routes stay frozen byte-compatible; new fields live only under `/v1`. Both are adapters over the canonical operations.
 - **MCP**: `search`, `deepsearch`, `domain`, `chapter`, `stats`, plus library, explanation, wiki, and traceability tools. Each tool maps to a fixed `@selection` over a canonical operation; the traceability tools are described in [Traceability MCP Tools (WI12)](#traceability-mcp-tools-wi12).
