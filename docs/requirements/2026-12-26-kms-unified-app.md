@@ -59,8 +59,13 @@ kms 的对外形态从"两个独立服务（pdf-pipeline :8130、knowledge-query
 
 ## Unresolved Questions
 
-- **OQ-1（阻塞 API 面）**：canonical 面如何承载二进制上传/下载？候选：(a) `/r/` 端点扩展 multipart 支持（文件字段 + 平铺字段）；(b) base64 JSON 字段；(c) 上传/下载保留为免 canonical 的 binary adapter（规范允许 compatibility adapters）。**建议 (c)+(a) 组合**：提交走 multipart 扩展，下载保留 binary adapter。需用户或 plan 评审裁定。
-- OQ-2（非阻塞）：入口 package 命名（建议 `kms-app`）与统一端口默认值（建议 8130，沿用 pipeline 现值，kq 客户端迁址成本更低的方向由 plan 评审确认）。
+- ~~OQ-1~~ → 已裁定（见下）；~~OQ-2~~ → 端口 8130。
+
+## Additional Rulings（用户裁定，随 OQ 答复落档）
+
+- **BizObj 命名统一 Nop 前缀**：对外 canonical 对象一律 `Nop` 前缀（对齐 `NopAuthUser` / `NopKmsLibrary` 风格），防止与其他应用层命名冲突。pipeline 面即 `NopPdfPipelineApi__*`；knowledge-query 现有 `KnowledgeQueryApi__*` 按"所有对象"口径应更名为 `NopKnowledgeQueryApi__*`，旧名保留为兼容别名（M2 plan 落实改名与 alias 策略）。
+- **上传/下载参考 nop 平台 nop-file 模块**：M2 plan 必须先从 nop-entropy 源码/模型研究 nop-file 的上传下载契约（file service 的 URL 形态、参数、返回），pipeline 的文件载荷面按其规范镜像，而不是自造 multipart/base64 方案。此项取代原 OQ-1 的候选方案列表。
+- **统一端口 8130**（env 可覆盖），8120 退役。
 
 ## Acceptance Criteria
 
