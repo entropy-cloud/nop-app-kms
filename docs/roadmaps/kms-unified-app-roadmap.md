@@ -10,7 +10,7 @@
 ## Milestone M2 — Unified App Surface
 
 - [x] M2-WI2 (plan: 2026-12-26-2240-m2-wi2-unified-app-plan): 统一入口应用——单进程唯一端口挂载两 package；统一 token authGate；全量 canonical 化、零兼容（用户裁定：legacy REST 路由直接删除、不保留旧名别名）——ingest 端点重建模 `NopKmsIngestApi__*`、search 面更名 `NopKmsSearchApi__*` 并删 `/v1/*` legacy 路由；合并 `openapi.json`；**本地 CLI 一等公民**（`kms <command>` 直接调核心函数，不启动服务器即可提交文档/检索/建索引；bin launcher 交付）；kqs-ctl 退役、单一 `bin/kms` 控制脚本——实现 `stop`（修复 `docs/issues/ISS-0001-pdf-pipeline-stop-not-implemented.md`：现 server.mjs 无 stop 命令，wrapper stop 落空）。
-- [ ] M2-WI3 (plan: WI2 完成后起草): workspace `pnpm pack:dist` 部署物 + nop-dist 切换——自包含 pack、运行时数据（`index-data/`、`pipeline-data/`）迁移保留、**CLI 入口全保留**（bin/ 同名 launcher：kq index/查询脚本、pipeline client、ingest cli、nop-cli 调用链；需求 §In Scope）、旧双服务与 8120 下线、LAN 实测、文档全量更新（`public-tool-locations.md`、runbook、`api-response-conventions.md` 归属）。
+- [x] M2-WI3 (plan: 2026-12-27-0800-m2-wi3-deploy-swap-plan): workspace `pnpm pack:dist` 部署物 + nop-dist 切换——自包含 pack、运行时数据（`index-data/`、`pipeline-data/`）迁移保留、**CLI 入口全保留**（bin/ 同名 launcher：kq index/查询脚本、pipeline client、ingest cli、nop-cli 调用链；需求 §In Scope）、旧双服务与 8120 下线、LAN 实测、文档全量更新（`public-tool-locations.md`、runbook、`api-response-conventions.md` 归属）。
 
 ## Dependency Notes
 
