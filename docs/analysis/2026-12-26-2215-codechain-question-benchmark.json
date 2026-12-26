@@ -1,0 +1,47 @@
+{
+  "schema": "analysis-benchmark-v1",
+  "project": "nop-app-erp",
+  "sourceRecord": "docs/analysis/2026-12-26-2215-codechain-question-benchmark.md",
+  "questions": [
+    {
+      "id": "Q1",
+      "question": "[定制点定位] 装配面声明的 cancel 动作（S）各自委托给哪个 Processor 方法（J）？",
+      "evidence": ["S", "J"],
+      "answerForm": "table: entity | delegated method FQN；汇总行 declared/resolved/all-processor 计数",
+      "replay": "node tools/codechain-replay.mjs cc1 --j analyzed/erp-codegraph --s analyzed/erp-assembly/actions.json",
+      "expect": ["declared=2", "resolved=2", "all-processor=2", "ErpPrjProjectSettlementCancelProcessor.cancel", "ErpPrjTimesheetCancelProcessor.cancel"]
+    },
+    {
+      "id": "Q2",
+      "question": "[定制步骤] ErpFinEmployeeAdvance 的 cashRepay 报销链委托给哪个记账组件（J），该实体是否在模型面存在（M）？",
+      "evidence": ["M", "J"],
+      "answerForm": "字段行：in-model=true/false 与 delegate=<FQN>（凭证记账链的 Processor 方向）",
+      "replay": "node tools/codechain-replay.mjs cc2 --j analyzed/erp-codegraph --m analyzed/erp-model/indexes.json",
+      "expect": ["in-model=true", "delegate=app.erp.fin.service.posting.EmployeeAdvancePostingDispatcher.postCashRepay"]
+    },
+    {
+      "id": "Q3",
+      "question": "[完备性证明引用] mutation 一跳的引擎/派发/计算组件命中面有多大（J），涉及实体是否都有模型三件套（M）？",
+      "evidence": ["J", "M"],
+      "answerForm": "计数行 engine-classes/engine-hits/entities-in-model + 每类逐行 hits",
+      "replay": "node tools/codechain-replay.mjs cc3 --j analyzed/erp-codegraph --m analyzed/erp-model/indexes.json",
+      "expect": ["engine-classes=6", "engine-hits=11", "entities-in-model=6"]
+    },
+    {
+      "id": "Q4",
+      "question": "[影响面] 装配面声明的 approve 动作（S）有多少能解析到项目内 BizModel 方法（J），多少由平台审批框架标准 source 承载？",
+      "evidence": ["S", "J"],
+      "answerForm": "计数行 declared/resolved/platform-handled；39 个平台承载 = approval-support.xbiz 标准 source，不在项目代码内",
+      "replay": "node tools/codechain-replay.mjs cc4 --j analyzed/erp-codegraph --s analyzed/erp-assembly/actions.json",
+      "expect": ["declared=41", "resolved=2", "platform-handled=39"]
+    },
+    {
+      "id": "Q5",
+      "question": "[完备性] 全部 941 个 mutation 的一跳（J）是否存在跨模块 Biz 依赖？EmployeeAdvance 与财务实体在 ORM 关系面（O）的直连数是多少？",
+      "evidence": ["J", "O"],
+      "answerForm": "计数行 mutations-checked/cross-module-biz 与 adv-fin-relations；0 为诚实负答案（与深度基准 Q8/Q10 的 ORM 层结论一致）",
+      "replay": "node tools/codechain-replay.mjs cc5 --j analyzed/erp-codegraph --o analyzed/erp-orm/indexes.json",
+      "expect": ["mutations-checked=941", "cross-module-biz=0", "adv-fin-relations=0"]
+    }
+  ]
+}
