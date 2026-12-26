@@ -329,7 +329,7 @@ export function checkResultContentHash(c: CheckResultContent): string {
       c.code ?? '',
       (c.backlinkLines ?? []).join('|'),
       c.anchors.join('|'),
-    ].join(' '),
+    ].join('\u0000'),
   );
 }
 

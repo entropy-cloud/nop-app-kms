@@ -8,8 +8,9 @@
  * declares already-registered classes: measured for entries whose fields are explicit
  * source text, heuristic for entries whose upgrade impact can only be inferred.
  *
- * Input (pinned): exactly the 20 SOURCE_DOCS below, read from the erp checkout. Nothing
- * else is read; a missing source is an error. The erp checkout is read-only.
+ * Input (pinned): exactly the 20 SOURCE_DOCS below (overridable with `--sources
+ * <manifest.json>`), read from the erp checkout. Nothing else is read; a missing source
+ * is an error. The erp checkout is read-only.
  *
  * Output (deterministic, no timestamps, repeated runs byte-identical):
  *   <output>/registry.json         the registry package (entries, per-source/per-table
@@ -24,8 +25,9 @@
  * `--input` defaults to ERP_DIR ?? DEFAULT_INPUT. With `--verify` and `--input` the tool
  * extracts first and verifies the written package; with `--verify --output` only it
  * verifies an existing package read-only.
- * Exit codes: 0 complete · 1 error-level (schema, missing source, in-package broken link,
- * a source with 0 entries; artifacts are still written for diagnosis) · 2 usage/IO.
+ * Exit codes: 0 complete · 1 error-level (schema, missing source, in-package broken
+ * link, a source with 0 entries; on any error-level diagnostic NOTHING is written —
+ * the target directory is left untouched) · 2 usage/IO.
  *
  * Decisions taken while executing the plan (the plan pins the rest):
  *
@@ -62,7 +64,15 @@
  * 8. Evidence paths keep only the pinned shapes (`_vfs/…`, `module-*`, `docs/…`,
  *    `*.md`, `*.xml`, `*.yaml`, plus http(s) as external) from inline code spans and
  *    link targets; `kind` is doc for `docs/`/`*.md`, code otherwise, external for URLs.
- *    They are deduped by (path, file, line) and sorted.
+ *    They are deduped by (path, file, line) and sorted. Before anything is written, each
+ *    non-external evidence path is resolved against the erp root: an existing file keeps
+ *    its kind, a directory becomes `unresolved-dir`, a missing path becomes `unresolved`.
+ *    Unresolved evidence never silently backs a `measured` claim: it is visible per
+ *    entry (`kind`) and aggregated in `totals.evidenceByResolution` (the epistemic class
+ *    itself stays provenance-based, see the WI2 decision in the plan receipts).
+ * 9. The package manifest carries a per-source content fingerprint: `sourceManifest`
+ *    maps every source path to `{ sha256, bytes }` of the exact text that produced the
+ *    package, so `baseline-check` / manual diff can detect source drift.
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -86,33 +96,45 @@ export const REPORT_DOMAIN = 'customization-registry';
 export const REGISTRY_FILE = 'registry.json';
 export const REPORT_FILE = 'registry-report.json';
 
-/** The pinned 20-source set, in the plan's baseline order. */
+/** The pinned 20-source set (erp HEAD after f7ca276d7 moved the guides to `guide/`). */
 export const SOURCE_DOCS = Object.freeze([
   'docs/architecture/customization-capabilities.md',
-  'docs/age-guides/erp-impl-guide/README.md',
-  'docs/age-guides/erp-impl-guide/feature-flags.md',
-  'docs/age-guides/erp-impl-guide/dictionaries.md',
-  'docs/age-guides/erp-impl-guide/voucher-templates.md',
-  'docs/age-guides/erp-impl-guide/master-data-config.md',
-  'docs/age-guides/erp-impl-guide/permissions-config.md',
-  'docs/age-guides/erp-impl-guide/deployment-config.md',
-  'docs/age-guides/erp-impl-guide/recipes.md',
-  'docs/age-guides/erp-dev-guide/README.md',
-  'docs/age-guides/erp-dev-guide/decision-matrix.md',
-  'docs/age-guides/erp-dev-guide/model-first.md',
-  'docs/age-guides/erp-dev-guide/delta-customization.md',
-  'docs/age-guides/erp-dev-guide/reserved-layer.md',
-  'docs/age-guides/erp-dev-guide/processor-extension.md',
-  'docs/age-guides/erp-dev-guide/derived-fields.md',
-  'docs/age-guides/erp-dev-guide/dynamic-models.md',
-  'docs/age-guides/erp-dev-guide/module-assembly.md',
-  'docs/age-guides/erp-dev-guide/tenant-overlay.md',
-  'docs/age-guides/erp-dev-guide/verification-checklist.md',
+  'guide/impl-guide/README.md',
+  'guide/impl-guide/feature-flags.md',
+  'guide/impl-guide/dictionaries.md',
+  'guide/impl-guide/voucher-templates.md',
+  'guide/impl-guide/master-data-config.md',
+  'guide/impl-guide/permissions-config.md',
+  'guide/impl-guide/deployment-config.md',
+  'guide/impl-guide/recipes.md',
+  'guide/dev-guide/README.md',
+  'guide/dev-guide/decision-matrix.md',
+  'guide/dev-guide/model-first.md',
+  'guide/dev-guide/delta-customization.md',
+  'guide/dev-guide/reserved-layer.md',
+  'guide/dev-guide/processor-extension.md',
+  'guide/dev-guide/derived-fields.md',
+  'guide/dev-guide/dynamic-models.md',
+  'guide/dev-guide/module-assembly.md',
+  'guide/dev-guide/tenant-overlay.md',
+  'guide/dev-guide/verification-checklist.md',
 ]);
+
+/** The active source set: SOURCE_DOCS by default, `--sources <manifest.json>` overrides. */
+let SOURCES = SOURCE_DOCS;
+export function setSources(list) {
+  if (!Array.isArray(list) || list.length === 0 || list.some((rel) => typeof rel !== 'string' || !rel)) {
+    throw new UsageError('--sources manifest must be a JSON array of non-empty paths (or {"sources": [...]})');
+  }
+  SOURCES = Object.freeze([...list]);
+}
+export function activeSources() {
+  return SOURCES;
+}
 
 const CAP_DOC = SOURCE_DOCS[0];
 const IMPL_README = SOURCE_DOCS[1];
-const RECIPES = 'docs/age-guides/erp-impl-guide/recipes.md';
+const RECIPES = 'guide/impl-guide/recipes.md';
 const DEV_README = SOURCE_DOCS[9];
 const DECISION_MATRIX = SOURCE_DOCS[10];
 const VERIFICATION = SOURCE_DOCS[19];
@@ -146,7 +168,9 @@ export const MEANS = Object.freeze([
   'verification',
   'unmapped',
 ]);
-export const EVIDENCE_KINDS = Object.freeze(['code', 'doc', 'external']);
+export const EVIDENCE_KINDS = Object.freeze(['code', 'doc', 'external', 'unresolved', 'unresolved-dir']);
+/** Evidence kinds that resolve to something checkable (file on disk / external URL). */
+export const RESOLVED_EVIDENCE_KINDS = Object.freeze(['code', 'doc', 'external']);
 export const UPGRADE_LEVELS = Object.freeze(['none', 'low', 'medium', 'high', 'unknown']);
 export const UPGRADE_BASES = Object.freeze(['declared', 'inferred', 'absent']);
 export const EPISTEMIC_CLASSES = Object.freeze(['measured', 'heuristic']);
@@ -1030,8 +1054,8 @@ function extractDoc(file, doc, out) {
   if (file === DECISION_MATRIX) return extractDecisionMatrix(file, doc, out);
   if (file === RECIPES) return extractRecipes(file, doc, out);
   if (file === VERIFICATION) return extractVerification(file, doc, out);
-  if (file.startsWith('docs/age-guides/erp-impl-guide/')) return extractConfigSurface(file, doc, out);
-  if (file.startsWith('docs/age-guides/erp-dev-guide/')) return extractMeansSurface(file, doc, out);
+  if (file.startsWith('guide/impl-guide/')) return extractConfigSurface(file, doc, out);
+  if (file.startsWith('guide/dev-guide/')) return extractMeansSurface(file, doc, out);
   return undefined;
 }
 
@@ -1047,7 +1071,7 @@ function textOf(files, rel) {
  */
 export function extractRegistry(files) {
   const out = { entries: [], diagnostics: [] };
-  for (const rel of SOURCE_DOCS) {
+  for (const rel of SOURCES) {
     const text = textOf(files, rel);
     if (text === undefined) {
       out.diagnostics.push({ file: rel, line: null, reason: 'missing required source', severity: 'error' });
@@ -1113,10 +1137,10 @@ function compareEntries(a, b) {
 }
 
 /** Assemble the deterministic registry package from extracted entries. */
-export function buildRegistry(entries, diagnostics = []) {
+export function buildRegistry(entries, diagnostics = [], sourceManifest = null) {
   const sortedEntries = [...entries].sort(compareEntries);
   const bySource = {};
-  for (const rel of SOURCE_DOCS) bySource[rel] = 0;
+  for (const rel of SOURCES) bySource[rel] = 0;
   for (const entry of sortedEntries) bySource[entry.source.file] = (bySource[entry.source.file] ?? 0) + 1;
   const totals = {
     entries: sortedEntries.length,
@@ -1127,13 +1151,20 @@ export function buildRegistry(entries, diagnostics = []) {
     byMeans: countBy(sortedEntries, (e) => e.recommendedPoint.means),
     byTable: tableCounts(sortedEntries),
     evidencePaths: sortedEntries.reduce((sum, e) => sum + e.evidencePaths.length, 0),
+    evidenceByResolution: countBy(sortedEntries.flatMap((e) => e.evidencePaths), (item) => {
+      if (item.kind === 'unresolved-dir') return 'dir';
+      if (item.kind === 'unresolved') return 'unresolved';
+      if (item.kind === 'external') return 'external';
+      return 'file';
+    }),
     diagnostics: diagnostics.length,
   };
   return {
     schema: REGISTRY_SCHEMA,
     domain: REPORT_DOMAIN,
     tool: TOOL,
-    sources: [...SOURCE_DOCS],
+    sources: [...SOURCES],
+    sourceManifest: sourceManifest ?? {},
     totals,
     diagnostics: [...diagnostics].sort(compareDiagnostics),
     entries: sortedEntries,
@@ -1304,10 +1335,12 @@ function summarizeChecks(checks) {
  * Pure verification of one written package. Every check is collected (never stopped at
  * the first error) so a corrupt package reports its full damage:
  * schema shape, source set membership, per-source counts > 0, the four pinned table row
- * counts, id ↔ registryId bijection, channel binding, summary recomputation and the
- * shared kernel's `validateKnowledgeReport`.
+ * counts, the per-source content manifest (present, and — when `expectedManifest` is
+ * given — byte-identical to what the current sources produce), id ↔ registryId
+ * bijection, channel binding, summary recomputation and the shared kernel's
+ * `validateKnowledgeReport`.
  */
-export function verifyArtifacts(registry, report) {
+export function verifyArtifacts(registry, report, expectedManifest = null) {
   const errors = [];
   const push = (code, message) => errors.push({ code, message });
   if (!isPlainObject(registry)) {
@@ -1318,9 +1351,22 @@ export function verifyArtifacts(registry, report) {
   if (registry.domain !== REPORT_DOMAIN) push('registry-schema', `domain must be "${REPORT_DOMAIN}"`);
   if (!isPlainObject(registry.tool) || registry.tool.name !== TOOL.name) push('registry-schema', `tool.name must be "${TOOL.name}"`);
   if (!Array.isArray(registry.sources)
-    || registry.sources.length !== SOURCE_DOCS.length
-    || SOURCE_DOCS.some((rel) => !registry.sources.includes(rel))) {
+    || registry.sources.length !== SOURCES.length
+    || SOURCES.some((rel) => !registry.sources.includes(rel))) {
     push('registry-schema', 'sources must be exactly the pinned 20-source set');
+  }
+  const manifest = registry.sourceManifest ?? null;
+  if (!isPlainObject(manifest) || registry.sources.some((rel) => {
+    const item = manifest[rel];
+    return !isPlainObject(item) || !/^[0-9a-f]{64}$/.test(item.sha256 ?? '') || !Number.isInteger(item.bytes) || item.bytes < 0;
+  })) {
+    push('source-manifest', 'sourceManifest must map every source to { sha256, bytes }');
+  } else if (expectedManifest) {
+    for (const rel of registry.sources) {
+      if (expectedManifest[rel]?.sha256 !== manifest[rel].sha256 || expectedManifest[rel]?.bytes !== manifest[rel].bytes) {
+        push('source-manifest-drift', `source "${rel}" content differs from the current erp sources`);
+      }
+    }
   }
   if (!Array.isArray(registry.entries)) {
     push('registry-schema', 'entries must be an array');
@@ -1330,14 +1376,14 @@ export function verifyArtifacts(registry, report) {
   registry.entries.forEach((entry, index) => {
     entrySchemaErrors(entry, index, errors);
     if (!isPlainObject(entry)) return;
-    if (entry.source && !SOURCE_DOCS.includes(entry.source.file)) {
+    if (entry.source && !SOURCES.includes(entry.source.file)) {
       push('source-not-in-set', `entries[${index}].source.file "${entry.source.file}" is not a pinned source`);
     }
     for (const item of entry.constraints ?? []) {
-      if (item && !SOURCE_DOCS.includes(item.file)) push('source-not-in-set', `entries[${index}] constraint file "${item.file}" is not a pinned source`);
+      if (item && !SOURCES.includes(item.file)) push('source-not-in-set', `entries[${index}] constraint file "${item.file}" is not a pinned source`);
     }
     for (const item of entry.evidencePaths ?? []) {
-      if (item && !SOURCE_DOCS.includes(item.file)) push('source-not-in-set', `entries[${index}] evidence file "${item.file}" is not a pinned source`);
+      if (item && !SOURCES.includes(item.file)) push('source-not-in-set', `entries[${index}] evidence file "${item.file}" is not a pinned source`);
     }
     if (entry.id && entry.source && entry.recommendedPoint) {
       const recomputed = `cp-${sha256Hex(canonicalJson({
@@ -1361,7 +1407,7 @@ export function verifyArtifacts(registry, report) {
   // Totals must equal a recomputation from the entries.
   const totals = registry.totals ?? {};
   const recomputedBySource = {};
-  for (const rel of SOURCE_DOCS) recomputedBySource[rel] = 0;
+  for (const rel of SOURCES) recomputedBySource[rel] = 0;
   for (const entry of registry.entries) recomputedBySource[entry?.source?.file] = (recomputedBySource[entry?.source?.file] ?? 0) + 1;
   const measured = registry.entries.filter((e) => e?.epistemic === 'measured').length;
   const heuristic = registry.entries.filter((e) => e?.epistemic === 'heuristic').length;
@@ -1369,18 +1415,19 @@ export function verifyArtifacts(registry, report) {
   if (totals.measured !== measured) push('totals-mismatch', `totals.measured ${totals.measured} != ${measured}`);
   if (totals.heuristic !== heuristic) push('totals-mismatch', `totals.heuristic ${totals.heuristic} != ${heuristic}`);
   const bySource = totals.bySource ?? {};
-  for (const rel of SOURCE_DOCS) {
+  for (const rel of SOURCES) {
     if (!(rel in bySource)) push('totals-mismatch', `totals.bySource missing "${rel}"`);
     else if (bySource[rel] !== recomputedBySource[rel]) push('totals-mismatch', `totals.bySource["${rel}"] ${bySource[rel]} != ${recomputedBySource[rel]}`);
   }
   // Per-source completeness: every pinned source contributes at least one entry.
-  for (const rel of SOURCE_DOCS) {
+  for (const rel of SOURCES) {
     if (!((bySource[rel] ?? 0) > 0)) push('source-empty', `source "${rel}" has ${bySource[rel] ?? 0} entries (must be > 0)`);
   }
   // The four pinned tables must keep every data row.
   const tables = tableCounts(registry.entries);
   const byTable = totals.byTable ?? {};
   for (const [key, expected] of Object.entries(TABLE_EXPECTATIONS)) {
+    if (!SOURCES.includes(key.split('#')[0])) continue; // expectation pinned to a source outside the active set
     if (tables[key] !== expected) push('table-row-count', `table "${key}" has ${tables[key]} rows (expected ${expected})`);
     if (byTable[key] !== tables[key]) push('totals-mismatch', `totals.byTable["${key}"] is ${byTable[key]} (recomputed ${tables[key]})`);
   }
@@ -1504,7 +1551,7 @@ export function writePackage(outputDir, registry, report) {
 function readSources(inputRoot) {
   const files = new Map();
   const missing = [];
-  for (const rel of SOURCE_DOCS) {
+  for (const rel of SOURCES) {
     const abs = path.join(inputRoot, rel);
     if (!fs.existsSync(abs)) {
       missing.push(rel);
@@ -1515,10 +1562,48 @@ function readSources(inputRoot) {
   return { files, missing };
 }
 
+/** Per-source content fingerprint of an in-memory source map (skips missing entries). */
+export function sourceManifestOf(files) {
+  const out = {};
+  for (const rel of SOURCES) {
+    const text = textOf(files, rel);
+    if (text === undefined) continue;
+    out[rel] = {
+      sha256: crypto.createHash('sha256').update(text, 'utf8').digest('hex'),
+      bytes: Buffer.byteLength(text, 'utf8'),
+    };
+  }
+  return out;
+}
+
+/**
+ * Resolve every non-external evidence path against the erp root before anything is
+ * written: existing file → keep kind; directory → `unresolved-dir`; missing →
+ * `unresolved`. Pure function over the entry list.
+ */
+export function resolveEvidencePaths(entries, inputRoot) {
+  for (const entry of entries) {
+    for (const item of entry.evidencePaths ?? []) {
+      if (item.kind === 'external') continue;
+      const abs = path.resolve(inputRoot, item.path);
+      let stat = null;
+      try {
+        stat = fs.statSync(abs);
+      } catch {
+        stat = null;
+      }
+      if (stat?.isFile()) continue; // keeps `code` / `doc`
+      item.kind = stat?.isDirectory() ? 'unresolved-dir' : 'unresolved';
+    }
+  }
+  return entries;
+}
+
 function extractToPackage(inputRoot) {
   const { files } = readSources(inputRoot);
   const { entries, diagnostics } = extractRegistry(files);
-  const registry = buildRegistry(entries, diagnostics);
+  resolveEvidencePaths(entries, inputRoot);
+  const registry = buildRegistry(entries, diagnostics, sourceManifestOf(files));
   const report = buildReport(registry);
   return { registry, report };
 }
@@ -1599,7 +1684,7 @@ function miniCorpus() {
     '**两层边界**：改自己的生成保留层用非下划线文件；定制基线产品用 Delta。',
     '',
   ].join('\n');
-  files['docs/age-guides/erp-dev-guide/model-first.md'] = [
+  files['guide/dev-guide/model-first.md'] = [
     '# 手段 A：改源模型 + codegen（model-first）',
     '',
     '## 位置',
@@ -1611,7 +1696,7 @@ function miniCorpus() {
     '源模型随产品演进，升级时可能字段冲突。',
     '',
   ].join('\n');
-  files['docs/age-guides/erp-dev-guide/reserved-layer.md'] = [
+  files['guide/dev-guide/reserved-layer.md'] = [
     '# 手段 C：非下划线保留层（reserved-layer）',
     '',
     '## 步骤',
@@ -1635,7 +1720,7 @@ function miniCorpus() {
     '- 升级影响：基线升级后 delta 自动重新合并，定制保留。',
     '',
   ].join('\n');
-  files['docs/age-guides/erp-dev-guide/dynamic-models.md'] = '# 手段 F：EAV 扩展字段 / nop-dyn 动态实体（dynamic-models）\n\n正文。\n';
+  files['guide/dev-guide/dynamic-models.md'] = '# 手段 F：EAV 扩展字段 / nop-dyn 动态实体（dynamic-models）\n\n正文。\n';
   files[VERIFICATION] = [
     '# 验证清单',
     '',
@@ -1728,9 +1813,9 @@ export function selfTest() {
 
   // --- means-surface detail fallback ------------------------------
   const meansEntries = (file) => first.entries.filter((e) => e.source.file === file && e.entryType === 'means-surface');
-  assert(meansEntries('docs/age-guides/erp-dev-guide/model-first.md')[0].recommendedPoint.detail === '实体元模型：各域 `erp-*-meta` 的 `.xmeta`。', 'detail falls back to the 位置 first sentence');
-  assert(meansEntries('docs/age-guides/erp-dev-guide/reserved-layer.md')[0].recommendedPoint.detail === '确认目标实体的生成基线存在（`_gen/_Xxx.view.xml`）。', 'detail falls back to the 步骤 first sentence when 位置 is missing');
-  assert(meansEntries('docs/age-guides/erp-dev-guide/dynamic-models.md')[0].recommendedPoint.detail === '手段 F：EAV 扩展字段 / nop-dyn 动态实体（dynamic-models）', 'detail falls back to the H1 title');
+  assert(meansEntries('guide/dev-guide/model-first.md')[0].recommendedPoint.detail === '实体元模型：各域 `erp-*-meta` 的 `.xmeta`。', 'detail falls back to the 位置 first sentence');
+  assert(meansEntries('guide/dev-guide/reserved-layer.md')[0].recommendedPoint.detail === '确认目标实体的生成基线存在（`_gen/_Xxx.view.xml`）。', 'detail falls back to the 步骤 first sentence when 位置 is missing');
+  assert(meansEntries('guide/dev-guide/dynamic-models.md')[0].recommendedPoint.detail === '手段 F：EAV 扩展字段 / nop-dyn 动态实体（dynamic-models）', 'detail falls back to the H1 title');
 
   const devEntries = first.entries.filter((e) => e.source.file === DEV_README);
   assert(devEntries.length === 4, 'dev README decision chain yields model-first, delta, reserved-layer and processor');
@@ -1752,7 +1837,7 @@ export function selfTest() {
   assert(['declared', 'inferred', 'absent'].every((b) => bases.has(b)), 'all three upgradeImpact bases are exercised');
 
   // --- registry totals + report ----------------------------------
-  const registry = buildRegistry(first.entries, first.diagnostics);
+  const registry = buildRegistry(first.entries, first.diagnostics, sourceManifestOf(corpus));
   assert(SOURCE_DOCS.every((rel) => registry.totals.bySource[rel] > 0), 'every pinned source contributes at least one entry');
   assert(registry.totals.entries === registry.entries.length, 'totals.entries equals the entry count');
   assert(registry.totals.measured + registry.totals.heuristic === registry.totals.entries, 'measured + heuristic covers every entry');
@@ -1819,7 +1904,7 @@ export function selfTest() {
   assert(verifyArtifacts(registry, badSummary).errors.some((e) => e.code === 'report-summary' || e.code === 'report-invalid'), 'a corrupted summary is rejected');
 
   // --- deterministic bytes --------------------------------------
-  assert(serializeRegistry(registry) === serializeRegistry(buildRegistry(first.entries, first.diagnostics)), 'registry serialization is byte-stable');
+  assert(serializeRegistry(registry) === serializeRegistry(buildRegistry(first.entries, first.diagnostics, sourceManifestOf(corpus))), 'registry serialization is byte-stable');
   assert(serializeReport(report) === serializeReport(buildReport(registry)), 'report serialization is byte-stable');
   return passed;
 }
@@ -1830,6 +1915,8 @@ export function selfTest() {
 
 const USAGE = [
   'Usage: node tools/customization-registry.mjs [--input <erp-root>] [--output <dir>] [--verify]',
+  '       [--sources <manifest.json>]   (manifest: JSON array of paths, or {"sources": [...]});',
+  '                                     on any error-level diagnostic NOTHING is written, exit 1',
   '       node tools/customization-registry.mjs --self-test',
 ].join('\n');
 
@@ -1848,7 +1935,7 @@ function verifyAndReport(outputDir) {
 }
 
 function run(argv) {
-  const args = { input: undefined, output: undefined, selfTest: false, verify: false };
+  const args = { input: undefined, output: undefined, selfTest: false, verify: false, sources: undefined };
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
     if (arg === '--input' || arg === '--output') {
@@ -1859,6 +1946,10 @@ function run(argv) {
       args.selfTest = true;
     } else if (arg === '--verify') {
       args.verify = true;
+    } else if (arg === '--sources') {
+      const value = argv[++i];
+      if (value === undefined || value.startsWith('--')) throw new UsageError(`--sources requires a value\n${USAGE}`);
+      args.sources = value;
     } else {
       throw new UsageError(`unknown argument "${arg}"\n${USAGE}`);
     }
@@ -1868,22 +1959,31 @@ function run(argv) {
     console.log(`[self-test] ${passed.length}/${passed.length} assertions pass, exit 0`);
     return 0;
   }
+  if (args.sources) {
+    let parsed;
+    try {
+      parsed = JSON.parse(fs.readFileSync(args.sources, 'utf8'));
+    } catch (e) {
+      throw new UsageError(`cannot read --sources manifest ${args.sources}: ${e.message}`);
+    }
+    setSources(Array.isArray(parsed) ? parsed : parsed?.sources);
+  }
   if (args.verify && !args.output) throw new UsageError(`--verify requires --output\n${USAGE}`);
   if (args.verify && args.input === undefined) return verifyAndReport(args.output);
 
   const inputRoot = args.input ?? process.env.ERP_DIR ?? DEFAULT_INPUT;
   const outputDir = args.output ?? DEFAULT_OUTPUT;
   const { registry, report } = extractToPackage(inputRoot);
-  writePackage(outputDir, registry, report);
-  console.log(formatTotalsLine(registry));
   const errorCount = registry.diagnostics.filter((d) => d.severity === 'error').length;
   if (errorCount > 0) {
     for (const diagnostic of registry.diagnostics.filter((d) => d.severity === 'error')) {
       console.error(`[error] ${diagnostic.file}${diagnostic.line ? `:${diagnostic.line}` : ''}: ${diagnostic.reason}`);
     }
-    console.error(`[customization-registry] ${errorCount} error-level diagnostic(s); package written to ${outputDir}`);
+    console.error(`[customization-registry] ${errorCount} error-level diagnostic(s); NOTHING written (target kept as-is): ${outputDir}`);
     return 1;
   }
+  writePackage(outputDir, registry, report);
+  console.log(formatTotalsLine(registry));
   return args.verify ? verifyAndReport(outputDir) : 0;
 }
 

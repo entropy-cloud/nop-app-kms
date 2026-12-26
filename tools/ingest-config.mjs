@@ -11,8 +11,17 @@
  *   <output>/voucher-templates.json— voucher template head/line structure + balance inputs
  *   <output>/indexes.json          — keyToFile / dictToOrmRefs / entityToFields / consumerToKeys
  *
+ * YAML defaults channel (since 1.1.0): leaf keys of MAIN-source application.yaml files land in each
+ * key record's `applicationDefaults[]`; leaf keys of `src/test/` application.yaml files land only in
+ * `testOverrides[]` (never defaults, never the key count — a test override is not an application
+ * default). A KEY_RE-shaped test-yaml leaf with no matching key is counted in
+ * `totals.yamlTestOverrides` and diagnosed (`test-yaml-override-without-key`), never faked as a key.
+ * Consumer rows carry additive `method` (nearest preceding method-signature name, omitted when the
+ * use site is outside any method body) and `role` (Processor | Job | accessor | other, from class /
+ * method name suffixes and the package path — always `roleBasis: 'heuristic'`, no Java semantics).
+ *
  * Config-key grammar (pinned): KEY_RE = /^erp[.-][a-z0-9]+(?:[.-][a-z0-9]+)*$/. A string literal of
- * that shape is a key only when it is at least one of:
+ * that shape is a key only when it is at least one of (main source scope only for the yaml channel):
  *   constant      a `String <FIELD> = "erp-...";` field declaration (holder class + prefix recorded)
  *   config-read   an argument of getConfig(..) / ConfigHelper.* / NopSysVariable* / AppConfig.var(..)
  *                 / AppConfig.getConfigProvider(..), or reached through `*Constants.CONFIG_<X>` /
@@ -45,6 +54,7 @@ import { load as yamlLoad } from './vendor/js-yaml.mjs';
 import { parseXmlLoose } from './xml-loose.mjs';
 
 export const TOOL = { name: 'ingest-config', version: '1.0.0' };
+export const CONSUMER_ROLES = ['Processor', 'Job', 'accessor', 'other'];
 export const PIPELINE_ID = 'model-package-v1';
 export const PACKAGE_KIND = 'config';
 export const DEFAULT_INPUT = '/Volumes/data2/app/nop-app-erp';
@@ -62,6 +72,7 @@ const MANIFEST_TOTAL_KEYS = [
   'keys', 'constants', 'configReads', 'yamlKeys', 'candidates',
   'dictionaries', 'ormDictRefs', 'templateEntities', 'templateFields',
 ];
+const MANIFEST_TOTAL_OPTIONAL_KEYS = ['yamlTestOverrides'];
 const SEVERITY_ORDER = { error: 0, diagnostic: 1, info: 2 };
 
 export class IngestError extends Error {
@@ -287,6 +298,20 @@ function precedingComment(lines, lineNo) {
 
 const prefixOf = (fieldName) => (/^CONFIG_/.test(fieldName) ? 'CONFIG_' : /^CFG_/.test(fieldName) ? 'CFG_' : 'other');
 
+/**
+ * Heuristic consumer role from name suffixes and the package path (no Java semantics).
+ * Precedence: Job > Processor > accessor > other. Callers must label the result `heuristic`.
+ */
+export function classifyConsumerRole({ containerClass, method, file }) {
+  const cls = String(containerClass ?? '');
+  const rel = String(file ?? '');
+  const m = String(method ?? '');
+  if (/(?:^|\/)job\//.test(rel) || /Job$/.test(cls)) return 'Job';
+  if (/(?:^|\/)processor\//.test(rel) || /Processor$/.test(cls)) return 'Processor';
+  if (/^(?:get|set|is)[A-Z]/.test(m) || /(?:ConfigHelper|ConfigProvider|Configs|Constants|Settings)$/.test(cls)) return 'accessor';
+  return 'other';
+}
+
 /** Parse one Java source. Restricted: no full grammar, only the shapes this ingest classifies. */
 export function parseJavaSource(relFile, text) {
   const lines = text.split('\n');
@@ -369,11 +394,14 @@ export function parseJavaSource(relFile, text) {
 
   const constantRefs = [];
   for (const m of code.matchAll(/\b([A-Za-z_$][\w$]*)\.(CONFIG_[A-Za-z0-9_]+|CFG_[A-Za-z0-9_]+)\b/g)) {
+    const line = lineOf(starts, m.index);
     constantRefs.push({
       holder: m[1],
       fieldName: m[2],
-      line: lineOf(starts, m.index),
-      symbol: methodAt(lineOf(starts, m.index)) ?? holderAt(m.index),
+      line,
+      symbol: methodAt(line) ?? holderAt(m.index),
+      method: methodAt(line) ?? undefined,
+      containerClass: holderAt(m.index),
       sourceScope,
     });
   }
@@ -457,22 +485,30 @@ export function buildConfigSurface({ javaSources, yamlDocs, dictionaryDocs, ormR
       continue;
     }
     configReadKeys.add(resolved.value);
+    const refMethod = ref.method ?? undefined;
     addConsumer(resolved.value, {
       file: ref.file, line: ref.line, symbol: ref.symbol ?? ref.holder,
       via: 'constant', fieldName: ref.fieldName, sourceScope: ref.sourceScope,
+      ...(refMethod ? { method: refMethod } : {}),
+      role: classifyConsumerRole({ containerClass: ref.containerClass, method: refMethod, file: ref.file }),
+      roleBasis: 'heuristic',
     });
   }
 
   // ---- yaml ----
-  const yamlKeys = new Map(); // key -> [{file,path,value}]
+  const yamlKeys = new Map(); // key -> [{file,path,value}] (MAIN-source application.yaml only)
+  const testOverrides = new Map(); // leaf -> [{file,path,value}] (src/test/ application.yaml only)
   for (const doc of yamlDocs) {
+    const testDoc = isTestPath(doc.file);
     const leaves = [];
     flattenYaml(doc.data, '', leaves);
     for (const leaf of leaves) {
       if (!KEY_RE.test(leaf.path)) continue;
-      (yamlKeys.get(leaf.path) ?? yamlKeys.set(leaf.path, []).get(leaf.path)).push({ file: doc.file, path: leaf.path, value: leaf.value });
+      const target = testDoc ? testOverrides : yamlKeys;
+      (target.get(leaf.path) ?? target.set(leaf.path, []).get(leaf.path)).push({ file: doc.file, path: leaf.path, value: leaf.value });
     }
   }
+  const testOverrideLeaves = [...testOverrides.values()].reduce((n, v) => n + v.length, 0);
   for (const [key, values] of yamlKeys) {
     if (values.length > 1) diag('yaml-key-multiple-values', `${key} is defined ${values.length} times; all values kept`, { file: values[0].file });
   }
@@ -485,6 +521,7 @@ export function buildConfigSurface({ javaSources, yamlDocs, dictionaryDocs, ormR
     if (!classified.has(l.value) || declarationSites.has(`${l.file}:${l.line}:${l.value}`)) continue;
     const src = sourceByFile.get(l.file);
     const symbol = src?.symbolAt(l.line, l.index);
+    const litMethod = src?.methodAt(l.line) ?? undefined;
     if (!symbol) {
       diag('unattributable-line', `cannot attribute a key literal to a class or method`, { file: l.file, line: l.line });
       continue;
@@ -493,6 +530,9 @@ export function buildConfigSurface({ javaSources, yamlDocs, dictionaryDocs, ormR
       file: l.file, line: l.line, symbol,
       via: inSpans(l.index, src.readSpans) ? 'literal' : 'use',
       sourceScope: l.sourceScope,
+      ...(litMethod ? { method: litMethod } : {}),
+      role: classifyConsumerRole({ containerClass: src?.holderAt(l.index), method: litMethod, file: l.file }),
+      roleBasis: 'heuristic',
     });
   }
 
@@ -517,6 +557,7 @@ export function buildConfigSurface({ javaSources, yamlDocs, dictionaryDocs, ormR
       declarations,
       consumers: (consumersByKey.get(key) ?? []).slice().sort((a, b) => cmp(a.file, b.file) || a.line - b.line || cmp(a.via, b.via)),
       applicationDefaults: (yamlKeys.get(key) ?? []).slice().sort((a, b) => cmp(a.file, b.file)),
+      testOverrides: (testOverrides.get(key) ?? []).slice().sort((a, b) => cmp(a.file, b.file)),
     };
     // default association: same holder class + file, both naming conventions, never a guess
     const defaultCandidates = [];
@@ -535,6 +576,12 @@ export function buildConfigSurface({ javaSources, yamlDocs, dictionaryDocs, ormR
     }
     return rec;
   });
+
+  // a KEY_RE-shaped test-yaml leaf that matches no key is a diagnostic, never a key
+  for (const [leaf, values] of [...testOverrides].sort((a, b) => cmp(a[0], b[0]))) {
+    if (allKeys.includes(leaf)) continue;
+    diag('test-yaml-override-without-key', `test application.yaml leaf ${leaf} matches no key and stays out of the key count`, { file: values[0].file });
+  }
 
   // ---- candidates ----
   const candidates = allLiterals
@@ -583,6 +630,7 @@ export function buildConfigSurface({ javaSources, yamlDocs, dictionaryDocs, ormR
     constants: constantKeys.size,
     configReads: configReadKeys.size,
     yamlKeys: yamlKeys.size,
+    yamlTestOverrides: testOverrideLeaves,
     candidates: new Set(candidates.map((c) => c.value)).size,
     dictionaries: dictionaries.length,
     ormDictRefs: ormRefs.size,
@@ -905,6 +953,9 @@ export function verifyPackage(outputDir) {
   if (!['complete', 'violations'].includes(manifest.status)) push('manifest-schema', 'manifest.status must be complete|violations');
   if (!manifest.totals || typeof manifest.totals !== 'object') push('manifest-schema', 'manifest.totals must be an object');
   else for (const k of MANIFEST_TOTAL_KEYS) if (typeof manifest.totals[k] !== 'number') push('manifest-schema', `manifest.totals.${k} must be a number`);
+  else for (const k of MANIFEST_TOTAL_OPTIONAL_KEYS) {
+    if (manifest.totals[k] !== undefined && typeof manifest.totals[k] !== 'number') push('manifest-schema', `manifest.totals.${k} must be a number`);
+  }
   if (!Array.isArray(manifest.diagnostics)) push('manifest-schema', 'manifest.diagnostics must be an array');
   else for (const d of manifest.diagnostics) {
     if (!d || !['error', 'diagnostic', 'info'].includes(d.severity) || !isNonEmptyString(d.code) || !isNonEmptyString(d.message)) {
@@ -952,9 +1003,13 @@ export function verifyPackage(outputDir) {
     if (!Array.isArray(rec?.consumers)) push('record-schema', `config key ${rec?.key} needs consumers[]`);
     else for (const c of rec.consumers) {
       if (!c || !isNonEmptyString(c.file) || typeof c.line !== 'number' || !isNonEmptyString(c.symbol)) push('record-schema', `config key ${rec?.key} consumer needs {file,line,symbol}`);
+      else if (c.role !== undefined && !CONSUMER_ROLES.includes(c.role)) push('record-schema', `config key ${rec?.key} consumer role must be one of ${CONSUMER_ROLES.join('|')}`);
       else consumerFiles.add(c.file);
     }
     if (!Array.isArray(rec?.applicationDefaults)) push('record-schema', `config key ${rec?.key} needs applicationDefaults[]`);
+    if (rec?.testOverrides !== undefined && (!Array.isArray(rec.testOverrides) || rec.testOverrides.some((t) => !t || !isNonEmptyString(t.file) || !isNonEmptyString(t.path)))) {
+      push('record-schema', `config key ${rec?.key} testOverrides entries need {file,path}`);
+    }
   }
 
   const dictNames = new Set();
@@ -1070,6 +1125,31 @@ const FIXTURE_JAVA_USER = [
   '    public String dotRead() {',
   '        return AppConfig.var("erp.t.read-only", "x");',
   '    }',
+  '',
+  '    public int getRetryLimit() {',
+  '        return AppConfig.var(ErpTConstants.CONFIG_MAX_RETRY, 3);',
+  '    }',
+  '}',
+  '',
+].join('\n');
+
+const FIXTURE_JAVA_JOB = [
+  'package app.erp.t.service.job;',
+  '',
+  'public class ErpTDemoJob {',
+  '    public void execute() {',
+  '        AppConfig.var(ErpTConstants.CONFIG_DEMO_ENABLED, true);',
+  '        AppConfig.var(ErpTDemoConfigs.CONFIG_JOB_WINDOW, 60);',
+  '    }',
+  '}',
+  '',
+].join('\n');
+
+const FIXTURE_JAVA_JOB_CONFIGS = [
+  'package app.erp.t.service;',
+  '',
+  'public interface ErpTDemoConfigs {',
+  '    String CONFIG_JOB_WINDOW = "erp-t.job-window";',
   '}',
   '',
 ].join('\n');
@@ -1086,6 +1166,8 @@ const FIXTURE_JAVA_TEST = [
 ].join('\n');
 
 const FIXTURE_APPLICATION_YAML = ['erp-t.deploy-key: demo', 'erp-common:', '  nestedKey: 1', ''].join('\n');
+
+const FIXTURE_TEST_APPLICATION_YAML = ['erp-t.deploy-key: test-value', 'erp-t.test-only-override: true', ''].join('\n');
 
 const FIXTURE_DICT_KIND = ['label: 演示类型', 'locale: zh-CN', 'valueType: string', 'description: demo', 'options:', '  - label: 甲', '    value: A', '    description: first', ''].join('\n');
 const FIXTURE_DICT_NO_REF = ['label: 无引用字典', 'locale: zh-CN', ''].join('\n');
@@ -1129,8 +1211,11 @@ export function makeFixtureRoot(root) {
   w(`${base}/ErpTConstants.java`, FIXTURE_JAVA_CONSTANTS);
   w(`${base}/ErpTConfigs.java`, FIXTURE_JAVA_CONFIGS);
   w(`${base}/ErpTConfigUser.java`, FIXTURE_JAVA_USER);
+  w(`${base}/ErpTDemoConfigs.java`, FIXTURE_JAVA_JOB_CONFIGS);
+  w('module-t/erp-t-service/src/main/java/app/erp/t/service/job/ErpTDemoJob.java', FIXTURE_JAVA_JOB);
   w('module-t/erp-t-service/src/test/java/app/erp/t/service/TestErpTConfig.java', FIXTURE_JAVA_TEST);
   w('app-erp-all/src/main/resources/application.yaml', FIXTURE_APPLICATION_YAML);
+  w('module-t/erp-t-service/src/test/resources/application.yaml', FIXTURE_TEST_APPLICATION_YAML);
   w('module-t/erp-t-meta/src/main/resources/_vfs/dict/erp-t/kind.dict.yaml', FIXTURE_DICT_KIND);
   w('module-t/erp-t-meta/src/main/resources/_vfs/dict/erp-t/no-ref.dict.yaml', FIXTURE_DICT_NO_REF);
   w('module-t/erp-t-meta/src/main/resources/_vfs/dict/erp-t/bad.dict.yaml', FIXTURE_DICT_BAD);
@@ -1157,6 +1242,12 @@ export function selfTest() {
     assert(byKey.has('erp-t.approval-enabled'), 'CFG_ holder declaration classified', passed);
     assert(byKey.has('erp-t.test-only') && byKey.get('erp-t.test-only').declarations.some((d) => d.sourceScope === 'test'), 'test-source literal read classified with sourceScope=test', passed);
     assert(byKey.has('erp-t.deploy-key') && byKey.get('erp-t.deploy-key').applicationDefaults.length === 1, 'application.yaml leaf key classified', passed);
+    assert(JSON.stringify(byKey.get('erp-t.deploy-key').testOverrides) === JSON.stringify([{ file: 'module-t/erp-t-service/src/test/resources/application.yaml', path: 'erp-t.deploy-key', value: 'test-value' }]), 'test yaml leaf lands in testOverrides, never defaults', passed);
+    assert(!byKey.has('erp-t.test-only-override') && r1.diagnostics.some((d) => d.code === 'test-yaml-override-without-key'), 'test-yaml leaf without a key is diagnosed, not faked as a key', passed);
+    const jobConsumer = byKey.get('erp-t.job-window').consumers[0];
+    assert(jobConsumer.role === 'Job' && jobConsumer.method === 'execute' && jobConsumer.roleBasis === 'heuristic', 'Job consumer carries method + heuristic role', passed);
+    const accessorConsumer = byKey.get('erp-t.max-retry').consumers.find((c) => c.method === 'getRetryLimit');
+    assert(accessorConsumer?.role === 'accessor', 'getter-named consumer classified accessor', passed);
     assert(byKey.get('erp-t.demo-enabled').defaultValue === '7', 'default via <X>_DEFAULT', passed);
     assert(byKey.get('erp-t.approval-enabled').defaultValue === 'false', 'default via DEFAULT_<X>', passed);
     assert(byKey.get('erp.audit.enabled')?.defaultValue === 'true' && byKey.get('erp.audit.enabled').declarations[0].commentStyle === 'javadoc', 'dot-form CONFIG_ constant classified with Javadoc + DEFAULT_', passed);
@@ -1178,7 +1269,7 @@ export function selfTest() {
     const line = r1.templates.find((t) => t.role === 'line');
     assert(line?.balanceInputs?.join(',') === BALANCE_INPUTS.join(',') && line.fields.every((f) => typeof f.line === 'number'), 'template line fields + balanceInputs', passed);
     assert(
-      r1.totals.keys === 9 && r1.totals.constants === 6 && r1.totals.configReads === 3 && r1.totals.yamlKeys === 1
+      r1.totals.keys === 10 && r1.totals.constants === 7 && r1.totals.configReads === 6 && r1.totals.yamlKeys === 1
       && r1.totals.candidates === 1 && r1.totals.dictionaries === 2 && r1.totals.templateEntities === 2,
       `per-source totals recorded (${JSON.stringify(r1.totals)})`,
       passed,

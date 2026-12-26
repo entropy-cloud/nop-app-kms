@@ -1,0 +1,59 @@
+---
+audit-rounds: 0
+---
+
+# ERP Change Impact Capability Roadmap
+
+> Format rules: `docs/age-guides/roadmap-authoring.md`.
+> Source: `/Volumes/data2/app/nop-research/docs/analysis/2026-12-26-2350-kms-erp-change-impact-capability-audit.md`（E-1…E-14；只读审计，改进承接方为本仓 kms）。
+> Related: `docs/analysis/2026-12-26-1330-kms-automated-analysis-capability-assessment.md`（K-1…K-12，前序）。
+> Verification commands: `docs/context/project-context.md` + plan prerequisites。
+
+## Work Item Status
+
+### M1 — P0/P1 Implement 级修复（口径、遍历工具、registry 地基）
+
+- [ ] WI1 代码图判定口径修正 + `code-impact` 反向/多跳工具 + 文档细节更正 (Autonomy: implement; audit E-1 + E-3 + E-14; Deliverable: `check-arch` 分母回到 469 且归因如实、cc4 标签改 `xbiz-source` 并重基线、新工具 `tools/code-impact.mjs` 过单测且验收数字（363/365/55/310）复现、E-14 五处细节更正落盘; deps: none)
+- [ ] WI2 customization-registry 来源漂移修复 (Autonomy: implement; audit E-2; Deliverable: 来源路径表外置并指向 `erp:guide/{dev,impl}-guide/`、来源缺失时不写出任何文件且 exit 1、`evidencePaths` 落盘前存在性解析、包清单带来源内容哈希; deps: none)
+- [ ] WI3 配置面修补 (Autonomy: implement; audit E-11; Deliverable: `config-key-no-consumer` 检查（56 个零消费键逐条裁定）、YAML 默认值通道修复、消费方附调用上下文; deps: none)
+
+### M2 — 需裁决 / 跨仓 / 后续面（均未立项，承接前需人工裁决或独立 plan）
+
+- [ ] WI4 xbiz `<source>` 与 view url 字符串绑定边 (Autonomy: plan-first; audit E-4; blocker: 需确认 WI1「不解析代码」裁决范围——本条只多读 xbiz/view 文本内容、不解析 Java)
+- [ ] WI5 统一工件图 `erp-artifact-graph-v1` (Autonomy: plan-first; audit E-5; blocker: 需人裁决——`docs/architecture/knowledge-query.md` §Unified Graph 写明「两图不物理合并」，本条是第三个派生边表)
+- [ ] WI6 变更模式库与 `change-plan` 工具 (Autonomy: plan-first; audit E-6; deps: WI1)
+- [ ] WI7 触发并摄入 nop-code `resource-deps` (Autonomy: plan-first（跨仓，执行在 entropy 仓）; audit E-7)
+- [ ] WI8 变更集召回基准（git 历史校准） (Autonomy: research-only 起步; audit E-8; deps: WI6)
+- [ ] WI9 查询服务接线 (Autonomy: plan-first（契约面）; audit E-9; deps: WI5 裁决)
+- [ ] WI10 派生家族、影子实体、布局覆盖建模 (Autonomy: plan-first; audit E-10)
+- [ ] WI11 特性 / 测试 / 知识包重摄入入图 (Autonomy: implement; audit E-12; note: 重摄入 `erp-knowledge`（KMS 包落后 718 个用例）为第 0 步；`analyzed/` 为 protected research-only，仅经 pipeline 再生成)
+- [ ] WI12 定制问答技能升级 (Autonomy: research-only; audit E-13)
+
+## Framework / Platform Reuse
+
+- 既有工具与测试：`tools/check-arch-patterns.mjs`（`npm run check:arch`）、`tools/codechain-replay.mjs`、`tools/customization-registry.mjs`、`tools/ingest-config.mjs`、`tools/tests/arch-patterns.test.mjs`、`tools/tests/customization-registry.test.mjs`。
+- 既有纪律面：`check-report-v1` / `knowledge-report-v1` 封套、`tools/fsm-lib/report.mjs` 四态报告、`docs/analysis/analysis-benchmark.md` 的重基线规则。
+- Protected areas: `docs/context/ai-autonomy-policy.md` §Protected Areas（`analyzed/` 只读，工具消费不写；`golden-legacy.json` plan-first）。
+
+## Current Baseline
+
+- 审计（2026-12-26/27，独立复核 33/35 复现）：`check-arch` 分母 941 含 472 个接口抽象声明；472 个「零出边」归因错误；`cc4 platform-handled=39` 解释错（实为 erp 自己的 xbiz `<source>`）；PROC-02 PASS 是一跳空真（全图 190 条跨模块 Biz 调用）；registry 重跑 exit 1 且会写出 24 条缩水包覆盖 87 条包；反向/多跳遍历没有任何工具。
+- 代码图数据面 `analyzed/erp-codegraph/` 已摄入（calls 108,464；symbols 158,233，含 `kind: INTERFACE` 标记），为只读消费面。
+
+## Dependency Graph
+
+```mermaid
+graph TD
+  WI1[M1-WI1 口径+code-impact] --> WI6[M2-WI6 change-plan]
+  WI2[M1-WI2 registry] 
+  WI3[M1-WI3 config]
+  WI6 --> WI8[M2-WI8 召回基准]
+  WI5[M2-WI5 工件图裁决] --> WI9[M2-WI9 查询服务接线]
+  WI4[M2-WI4 字符串绑定边] --> WI6
+```
+
+## Cross-Cutting
+
+- 审计报告是冻结证据面；每个 E-条目恰好由一个 WI 承接，状态只在本 roadmap 勾选。
+- `analyzed/` 各数据面在本 roadmap 内一律只读消费；再生成走 pipeline 且属 WI11 的第 0 步。
+- 需人裁决的 WI（WI4/WI5/WI9）在裁决落文（owner doc 或 discussion note）前不得进入执行。

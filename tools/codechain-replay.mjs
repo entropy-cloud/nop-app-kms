@@ -3,18 +3,18 @@
 //
 // 每个子命令 = 一道基准题的机械事实：J 面（analyzed/erp-codegraph，nop-code 导出摄入）
 // 为主证据，S/M/O 面做声明/归属 join。输出行 `key=value` 即 benchmark expect token。
-// 所有结论的边界：调用边解析到声明类型（多态落地由 IoC 装配决定）；调用过滤器会丢
-// 常见 getter/size/equals，出边为 0 不裁定。
+// 所有结论的边界：调用边解析到声明类型（多态落地由 IoC 装配决定）；出边为 0 的
+// mutation 不裁定（工具不对无出边的缺失原因下结论）。
 //
 // 用法:
 //   node tools/codechain-replay.mjs cc1 --j <codegraph-dir> --s <actions.json>
 //   node tools/codechain-replay.mjs cc2 --j <codegraph-dir> --m <model-indexes.json>
 //   node tools/codechain-replay.mjs cc3 --j <codegraph-dir> --m <model-indexes.json>
-//   node tools/codechain-replay.mjs cc4 --j <codegraph-dir> --s <actions.json>
+//   node tools/codechain-replay.mjs cc4 --j <codegraph-dir> --s <actions.json> [--erp <erp-checkout>]
 //   node tools/codechain-replay.mjs cc5 --j <codegraph-dir> --o <orm-indexes.json>
 // 退出码: 0=完成；2=用法/IO。
 
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -26,13 +26,14 @@ function fail(msg, code) {
 }
 
 function parseArgs(argv) {
-  const opts = { cmd: argv[0] };
+  const opts = { cmd: argv[0], erp: '/Volumes/data2/app/nop-app-erp' };
   for (let i = 1; i < argv.length; i++) {
     const a = argv[i];
     if (a === '--j') opts.j = argv[++i];
     else if (a === '--s') opts.s = argv[++i];
     else if (a === '--m') opts.m = argv[++i];
     else if (a === '--o') opts.o = argv[++i];
+    else if (a === '--erp') opts.erp = argv[++i];
     else fail(`未知参数 ${a}`, 2);
   }
   if (!opts.cmd || !/^cc[1-5]$/.test(opts.cmd)) fail('子命令必须是 cc1..cc5', 2);
@@ -65,6 +66,40 @@ function loadGraph(dir) {
 
 const ENGINE_CLASS = /(Calculator|Dispatcher|Poster|Generator|Engine|Registry|Provider|Settler|Gateway)$/;
 const moduleOf = p => /(?:^|\/)module-([a-z][a-z0-9-]*)\//.exec(p || '')?.[1] || null;
+
+// xbiz `<source>` 分类（audit 2350 A-18 口径）：遍历 erp 主 checkout 的 *.xbiz（排除
+// target/node_modules/_dump/.git），对带 name="approve" 的 mutation 提取其 <source> 块：
+// 含 `inject(` → inject；有 <source> 但无 inject → 内联 XPL；无 <source> → no-source。
+// 只做字符串级分类，不解析 XPL 语义。
+export function classifyXbizApprove(root) {
+  const counts = { inject: 0, inline: 0, none: 0 };
+  const walk = (d) => {
+    let entries;
+    try {
+      entries = readdirSync(d, { withFileTypes: true });
+    } catch {
+      return;
+    }
+    for (const e of entries) {
+      const full = `${d}/${e.name}`;
+      if (e.isDirectory()) {
+        if (['target', 'node_modules', '_dump', '.git'].includes(e.name)) continue;
+        walk(full);
+      } else if (e.isFile() && e.name.endsWith('.xbiz') && statSync(full).size < 4 * 1024 * 1024) {
+        const text = readFileSync(full, 'utf8');
+        if (!/name="approve"/.test(text)) continue;
+        const mutation = text.match(/<mutation[^>]*name="approve"[\s\S]*?<\/mutation>/);
+        if (!mutation) continue;
+        const source = mutation[0].match(/<source>[\s\S]*?<\/source>/);
+        if (!source) counts.none++;
+        else if (/inject\(/.test(source[0])) counts.inject++;
+        else counts.inline++;
+      }
+    }
+  };
+  walk(root);
+  return counts;
+}
 
 export function cc1({ j, s }) {
   const g = loadGraph(j);
@@ -119,7 +154,7 @@ export function cc3({ j, m }) {
   for (const [k, v] of [...classes.entries()].sort()) console.log(`engine=${k} hits=${v}`);
 }
 
-export function cc4({ j, s }) {
+export function cc4({ j, s, erp }) {
   const g = loadGraph(j);
   const declared = JSON.parse(readFileSync(s, 'utf8')).actions.filter(x => x.name === 'approve');
   const entities = [...new Set(declared.map(x => x.entity))];
@@ -127,7 +162,14 @@ export function cc4({ j, s }) {
   for (const e of entities) {
     if (g.mutations.some(v => v.name === 'approve' && v.qualifiedName.includes(`.${e}BizModel.`))) resolved++;
   }
-  console.log(`declared=${declared.length} resolved=${resolved} platform-handled=${entities.length - resolved}`);
+  // 实测口径（2350 audit §4.6 第 3 条）：未在项目代码内解析的 approve 由 erp 自己的
+  // xbiz <source> 承载（inject 委托或内联 XPL），不是「平台审批框架标准 source」。
+  const counts = erp && existsSync(erp) ? classifyXbizApprove(erp) : null;
+  if (counts) {
+    console.log(`declared=${declared.length} resolved=${resolved} xbiz-source=${counts.inject + counts.inline} inject=${counts.inject} inline-xpl=${counts.inline} xbiz-no-source=${counts.none}`);
+  } else {
+    console.log(`declared=${declared.length} resolved=${resolved} xbiz-classification=erp-dir-absent`);
+  }
 }
 
 export function cc5({ j, o }) {

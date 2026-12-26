@@ -104,7 +104,7 @@ export const OPERATIONS: OperationEntry[] = [
     rpc: 'KnowledgeQueryApi__graphNeighbors',
     scope: 'graph',
     summary:
-      'deterministic structure-graph BFS neighbors (glossary terms + extracted structures, typed edges: co-occurs/field-of/enumerates/relates-to/uses-message/parent-of/key-field-of)',
+      'deterministic structure-graph BFS neighbors (glossary terms + extracted structures, 10 typed edge kinds: co-occurs/field-of/enumerates/relates-to/uses-message/parent-of/key-field-of/nop-module-dep/nop-delta-override/nop-resource-of)',
     usage:
       'Structure-graph exploration; returns typed neighbor nodes and edges for one node id.',
     example: { method: 'GET', path: '/v1/graph/neighbors?id=term:0100&depth=1&kinds=field-of,uses-message' },

@@ -984,7 +984,8 @@ function mc08BomCycles({ erp }) {
  * - 0 lines -> `vacuous`; one-sided or both-empty multisets -> `unproven`; equal
  *   multisets -> `balanced` (an empty multiset pair is never balanced).
  * Backlinks are `{surface:'voucher-template'|'voucher-template-line', id}` and never
- * carry an `entity` field, so these findings stay out of mcAggregateByEntity.
+ * carry an `entity` field, so these findings stay out of the entity-chunk aggregation
+ * (`mcAggregateByEntity` in `packages/kms-search/src/walk.ts`).
  */
 function mc09VoucherBalance({ erp, config }) {
   const findings = [];

@@ -168,7 +168,12 @@ function cmdList(rootArg, unfinished = false, json = false) {
     const workItem = typeof data["work-item"] === "string" ? data["work-item"] : "—";
     const ledger = interpretPlan(content);
     if (unfinished && (ledger.deliveryReady || ["completed", ...TERMINAL].includes(status))) continue;
-    rows.push({ status, mission, workItem, ready: ledger.deliveryReady, path: relative(REPO_ROOT, p).split("\\").join("/") });
+    rows.push({
+      status, mission, workItem, ready: ledger.deliveryReady,
+      checked: ledger.checked, total: ledger.total,
+      allChecked: ledger.total > 0 && ledger.total === ledger.checked,
+      path: relative(REPO_ROOT, p).split("\\").join("/"),
+    });
     byStatus.set(status, (byStatus.get(status) || 0) + 1);
   }
   rows.sort((x, y) => x.path.localeCompare(y.path));
@@ -188,7 +193,12 @@ function cmdList(rootArg, unfinished = false, json = false) {
     console.log(JSON.stringify(result, null, 2));
     return;
   }
-  for (const r of rows) console.log(`raw=${r.status.padEnd(14)} deliveryReady=${!!r.ready} ${r.mission.padEnd(26)} ${r.workItem.padEnd(12)} ${r.path}`);
+  for (const r of rows) {
+    console.log(`raw=${r.status.padEnd(14)} deliveryReady=${!!r.ready} ${r.mission.padEnd(26)} ${r.workItem.padEnd(12)} ${r.path}`);
+    if (r.status === "draft" && r.allChecked) {
+      console.log(`  WARNING: draft plan with all checkboxes checked (${r.checked}/${r.total}) has no acceptance; adjudicate or activate it`);
+    }
+  }
   console.log(`\n${result.count} plan(s): ${Object.entries(result.byStatus).map(([k, v]) => `${k}=${v}`).join(", ")}`);
   console.log("Consumer delivery eligibility is derived; historical records are not automatically queued. Git payload acceptance is a separate delivery check.");
 }
@@ -243,6 +253,10 @@ function cmdCheck(planPath, json = false) {
     process.exit(2);
   }
   const ledger = interpretPlan(content);
+  const notes = [...ledger.compatibility];
+  if (ledger.rawStatus === "draft" && ledger.total > 0 && ledger.total === ledger.checked) {
+    notes.push("draft plan has all checkboxes checked — it is not complete: activation, verification and independent closure are required (adjudicate or activate it)");
+  }
   const result = {
     mode: "check",
     plan: relative(REPO_ROOT, planPath),
@@ -251,7 +265,7 @@ function cmdCheck(planPath, json = false) {
     receiptReasons: ledger.receiptReasons,
     deliveryReady: ledger.deliveryReady,
     reasons: ledger.reasons,
-    notes: ledger.compatibility,
+    notes,
   };
   if (json) {
     console.log(JSON.stringify(result, null, 2));

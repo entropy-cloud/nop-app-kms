@@ -122,7 +122,7 @@ void test('timeout path aborts the underlying call and clears the budget timer',
   assert.equal(await pending, false);
   assert.equal(active, 0, 'timeout clears the timer');
   assert.ok(observedSignal, 'the call received the abort signal');
-  assert.equal(observedSignal!.aborted, true, 'the underlying call was aborted promptly');
+  assert.equal((observedSignal as AbortSignal).aborted, true, 'the underlying call was aborted promptly');
   assert.ok(logs.some((m) => m.includes('rerank budget')));
 });
 

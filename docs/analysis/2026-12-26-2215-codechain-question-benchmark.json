@@ -29,11 +29,11 @@
     },
     {
       "id": "Q4",
-      "question": "[影响面] 装配面声明的 approve 动作（S）有多少能解析到项目内 BizModel 方法（J），多少由平台审批框架标准 source 承载？",
+      "question": "[影响面] 装配面声明的 approve 动作（S）有多少能解析到项目内 BizModel 方法（J），多少由 erp 自己的 xbiz <source>（inject 委托或内联 XPL）承载？",
       "evidence": ["S", "J"],
-      "answerForm": "计数行 declared/resolved/platform-handled；39 个平台承载 = approval-support.xbiz 标准 source，不在项目代码内",
+      "answerForm": "计数行 declared/resolved/xbiz-source（inject 与 inline-xpl 细分）；未解析到项目代码的 approve 由 erp xbiz <source> 承载，不在平台",
       "replay": "node tools/codechain-replay.mjs cc4 --j analyzed/erp-codegraph --s analyzed/erp-assembly/actions.json",
-      "expect": ["declared=41", "resolved=2", "platform-handled=39"]
+      "expect": ["declared=41", "resolved=2", "xbiz-source=39", "inject=26", "inline-xpl=13"]
     },
     {
       "id": "Q5",

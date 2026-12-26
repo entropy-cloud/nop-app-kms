@@ -7,10 +7,12 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import {
   SOURCE_DOCS,
   TABLE_EXPECTATIONS,
+  resolveEvidencePaths,
   REGISTRY_FILE,
   REPORT_FILE,
 } from '../customization-registry.mjs';
@@ -18,11 +20,12 @@ import { validateKnowledgeReport } from '../knowledge-report.mjs';
 
 const CLI = fileURLToPath(new URL('../customization-registry.mjs', import.meta.url));
 const CAP = 'docs/architecture/customization-capabilities.md';
-const DECISION_MATRIX = 'docs/age-guides/erp-dev-guide/decision-matrix.md';
-const RECIPES = 'docs/age-guides/erp-impl-guide/recipes.md';
-const IMPL_README = 'docs/age-guides/erp-impl-guide/README.md';
-const DEV_README = 'docs/age-guides/erp-dev-guide/README.md';
-const VERIFICATION = 'docs/age-guides/erp-dev-guide/verification-checklist.md';
+const DEV_GUIDE = 'guide/dev-guide';
+const DECISION_MATRIX = 'guide/dev-guide/decision-matrix.md';
+const RECIPES = 'guide/impl-guide/recipes.md';
+const IMPL_README = 'guide/impl-guide/README.md';
+const DEV_README = 'guide/dev-guide/README.md';
+const VERIFICATION = 'guide/dev-guide/verification-checklist.md';
 
 const runCli = (...args) => spawnSync(process.execPath, [CLI, ...args], { encoding: 'utf8' });
 const runCliEnv = (env, ...args) => spawnSync(process.execPath, [CLI, ...args], { encoding: 'utf8', env: { ...process.env, ...env } });
@@ -224,17 +227,24 @@ void test('ERP_DIR is the default input when --input is absent', () => {
   }
 });
 
-void test('a missing pinned source exits 1 but still writes the package for diagnosis', () => {
+void test('a missing pinned source exits 1 and writes NOTHING (write gate)', () => {
   const root = makeFixtureRoot();
   const out = path.join(root, '_out');
   try {
-    fs.rmSync(path.join(root, 'docs/age-guides/erp-dev-guide/tenant-overlay.md'));
+    fs.rmSync(path.join(root, `${DEV_GUIDE}/tenant-overlay.md`));
     const result = runCli('--input', root, '--output', out);
     assert.equal(result.status, 1);
     assert.match(result.stderr, /missing required source/);
-    const registry = JSON.parse(fs.readFileSync(path.join(out, REGISTRY_FILE), 'utf8'));
-    assert.ok(registry.diagnostics.some((d) => d.severity === 'error' && d.file === 'docs/age-guides/erp-dev-guide/tenant-overlay.md'));
-    assert.equal(registry.totals.bySource['docs/age-guides/erp-dev-guide/tenant-overlay.md'], 0);
+    assert.match(result.stderr, /NOTHING written/);
+    // Zero write: the target directory must not even be created.
+    assert.equal(fs.existsSync(out), false, 'output directory must stay untouched on error');
+    // The same holds over an existing package: a rerun with a missing source must not touch it.
+    const keepDir = path.join(root, '_keep');
+    fs.mkdirSync(keepDir);
+    fs.writeFileSync(path.join(keepDir, 'sentinel.txt'), 'keep', 'utf8');
+    const again = runCli('--input', root, '--output', keepDir);
+    assert.equal(again.status, 1);
+    assert.deepEqual(fs.readdirSync(keepDir), ['sentinel.txt'], 'existing target directory untouched');
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
   }
@@ -250,6 +260,91 @@ void test('a malformed extra table row is a diagnostic, not a lost pinned row', 
     const registry = JSON.parse(fs.readFileSync(path.join(out, REGISTRY_FILE), 'utf8'));
     assert.ok(registry.diagnostics.some((d) => d.file === DECISION_MATRIX && /table row has 2 cells/.test(d.reason)));
     assert.equal(registry.totals.byTable[DECISION_MATRIX], 15);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+void test('sourceManifest: sha256 + bytes per source, drift is detectable on rerun', () => {
+  const root = makeFixtureRoot();
+  const out = path.join(root, '_out');
+  try {
+    const { registry } = extract(root, out);
+    assert.deepEqual(Object.keys(registry.sourceManifest).sort(), [...SOURCE_DOCS].sort());
+    for (const rel of SOURCE_DOCS) {
+      const item = registry.sourceManifest[rel];
+      assert.match(item.sha256, /^[0-9a-f]{64}$/, rel);
+      const text = fs.readFileSync(path.join(root, rel), 'utf8');
+      assert.equal(item.bytes, Buffer.byteLength(text, 'utf8'), rel);
+      assert.equal(createHash('sha256').update(text, 'utf8').digest('hex'), item.sha256, rel);
+    }
+    // Changing one source file must change exactly that source's hash on rerun.
+    fs.appendFileSync(path.join(root, DEV_README), '\n额外段落。\n');
+    const out2 = path.join(root, '_out2');
+    assert.equal(runCli('--input', root, '--output', out2).status, 0);
+    const after = JSON.parse(fs.readFileSync(path.join(out2, REGISTRY_FILE), 'utf8'));
+    assert.notEqual(after.sourceManifest[DEV_README].sha256, registry.sourceManifest[DEV_README].sha256);
+    for (const rel of SOURCE_DOCS) {
+      if (rel === DEV_README) continue;
+      assert.equal(after.sourceManifest[rel].sha256, registry.sourceManifest[rel].sha256, rel);
+    }
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+void test('evidence resolution: file keeps kind, dir becomes unresolved-dir, missing becomes unresolved, external untouched', () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'customization-registry-ev-'));
+  try {
+    fs.mkdirSync(path.join(root, 'docs'), { recursive: true });
+    fs.writeFileSync(path.join(root, 'docs', 'real.md'), 'x', 'utf8');
+    fs.mkdirSync(path.join(root, 'docs', 'adir'), { recursive: true });
+    const entries = [
+      { evidencePaths: [
+        { path: 'docs/real.md', file: 'a.md', line: 1, kind: 'doc' },
+        { path: 'docs/adir', file: 'a.md', line: 2, kind: 'doc' },
+        { path: 'docs/gone.md', file: 'a.md', line: 3, kind: 'doc' },
+        { path: 'https://example.com/x', file: 'a.md', line: 4, kind: 'external' },
+      ] },
+    ];
+    resolveEvidencePaths(entries, root);
+    assert.deepEqual(entries[0].evidencePaths.map((i) => i.kind), ['doc', 'unresolved-dir', 'unresolved', 'external']);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+void test('written package carries evidenceByResolution totals', () => {
+  const root = makeFixtureRoot();
+  const out = path.join(root, '_out');
+  try {
+    const { registry } = extract(root, out);
+    const t = registry.totals;
+    const bucket = (name) => t.evidenceByResolution[name] ?? 0;
+    assert.equal(bucket('file') + bucket('dir') + bucket('unresolved') + bucket('external'), t.evidencePaths);
+    for (const entry of registry.entries) {
+      for (const item of entry.evidencePaths) {
+        assert.ok(['code', 'doc', 'external', 'unresolved', 'unresolved-dir'].includes(item.kind));
+      }
+    }
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+void test('--sources manifest override: subset set runs exit 0 with the overridden source list', () => {
+  const root = makeFixtureRoot();
+  const out = path.join(root, '_out');
+  try {
+    const manifest = path.join(root, 'sources.json');
+    fs.writeFileSync(manifest, JSON.stringify({ sources: [IMPL_README] }), 'utf8');
+    const result = runCli('--input', root, '--output', out, '--sources', manifest);
+    assert.equal(result.status, 0, result.stderr);
+    const registry = JSON.parse(fs.readFileSync(path.join(out, REGISTRY_FILE), 'utf8'));
+    assert.deepEqual(registry.sources, [IMPL_README]);
+    assert.ok(registry.totals.entries > 0);
+    assert.ok(registry.sourceManifest[IMPL_README].bytes > 0);
+    assert.equal(runCli('--output', out, '--verify', '--sources', manifest).status, 0);
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
   }

@@ -53,6 +53,7 @@ Do not add broad business-scenario skills as replacements for owner docs. Promot
 | `common/evidence-matching.md` | claims or citations need evidence matching across ingest and query packages | quote, canonical page text, textHash, evidence URI | match mode, number-guard result, locate-before-write verdict |
 | `common/erp-dev-guide-authoring-prompt.md` | a Nop product's development customization guide (delta means, decision matrix) needs drafting or evidence-backed revision | customization-qa skill, registry.json, erp capability authority, docs-for-ai | evidence-cited guide sections, verified decision matrix |
 | `common/erp-impl-guide-authoring-prompt.md` | a Nop product's configuration customization guide (config surfaces, recipes) needs drafting or evidence-backed revision | customization-qa skill, registry.json, erp capability authority | config-surface files with escalation boundaries, recipes rows |
+| `common/architecture-diagram-prompt.md` | an architecture, trust-boundary, or proof-layer diagram needs a source-faithful representation | owner doc or analysis note, diagram question | inline SVG / Mermaid / HTML or saved `.svg` asset with faithful boundary and guarantee labels |
 
 ### frontend (optional — not installed)
 

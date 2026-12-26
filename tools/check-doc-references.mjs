@@ -4,8 +4,28 @@ import { fileURLToPath } from 'node:url';
 
 const home = fileURLToPath(new URL('../', import.meta.url));
 export const DOC_ROOTS = ['docs/architecture', 'docs/design', 'docs/handbook', 'docs/references', 'docs/context', 'docs/age-guides', 'docs/skills', 'docs/requirements', '.agents/skills'];
+export const TIMELINESS_ROOTS = ['docs/roadmaps', 'docs/plans', 'docs/logs', 'docs/audits', 'docs/analysis', 'docs/lessons', 'docs/bugs', 'docs/testing', 'docs/discussions'];
 export const DOC_FILES = ['AGENTS.md', 'docs/index.md'];
 const lineRefPattern = /\b([A-Za-z0-9_./-]+\.(?:js|mjs|cjs|ts|tsx|jsx|json|md|vue|py|java|go|rs|sh|css|scss|html|yml|yaml)):(\d+)(?:-\d+)?\b/g;
+
+// Unfilled template scaffolding in normative docs only. CLI argument metasyntax
+// inside prose (`--input <pdf>`, `Evidence (K): <path> exists`) is not a template
+// placeholder; bare template fields, pure placeholder list items and whole table
+// cells are.
+const PLACEHOLDER_ONLY = /^<(?:capability|step|path|command|YYYY-MM-DD|risk|approach)>$/i;
+const EMPTY_TEMPLATE_FIELD = /^\s*[-*+]\s+(?:Product summary|Users|MVP scope|Deferred scope|Success metrics|Constraints|Must-have features|Deferred features|Manual operations allowed in MVP|Mocked or simulated integrations allowed in MVP|Exit criteria for MVP completion):\s*$/;
+
+export function findPlaceholder(line) {
+  if (EMPTY_TEMPLATE_FIELD.test(line)) return 'unfilled-template-field';
+  const list = /^\s*[-*+]\s+`?(<[A-Za-z][A-Za-z0-9 _,-]*>)`?\s*$/.exec(line);
+  if (list && PLACEHOLDER_ONLY.test(list[1])) return `template-list-placeholder:${list[1]}`;
+  if (line.trimStart().startsWith('|')) {
+    for (const cell of line.split('|').map((c) => c.trim().replace(/^`|`$/g, ''))) {
+      if (PLACEHOLDER_ONLY.test(cell)) return `template-cell-placeholder:${cell}`;
+    }
+  }
+  return null;
+}
 
 // Kept as a pure export for the engine's existing regression tests.
 export function findLineRefs(content) {
@@ -43,9 +63,17 @@ export function classifyReference(target) {
 
 export async function checkReferences(root, options = {}) {
   root = path.resolve(root);
+  const explicitScope = Boolean(options.files || options.roots);
   const files = new Set(options.files ?? DOC_FILES);
   const roots = options.roots ?? DOC_ROOTS;
   for (const target of roots) for (const file of await collect(root, target, true)) files.add(file);
+  // Timeliness docs: explicit markdown links only (prose may quote historical or
+  // CLI metasyntax paths that are not assertions about the live tree).
+  if (!explicitScope) {
+    for (const target of TIMELINESS_ROOTS) {
+      for (const file of await collect(root, target, true)) files.add(file);
+    }
+  }
   // Source checkouts also scan the consumer overlay, in its own virtual root.
   if (!options.files && !options.roots && await exists(path.join(root, 'template/AGENTS.md'))) {
     files.add('template/AGENTS.md');
@@ -55,6 +83,7 @@ export async function checkReferences(root, options = {}) {
   if (!files.size) throw Error('No active docs: zero reference coverage');
   const failures = [], classified = { local: 0, external: 0, example: 0, source: 0, engine: 0, 'optional-engine': 0, 'optional-source': 0 };
   for (const file of [...files].sort()) {
+    const timeliness = TIMELINESS_ROOTS.some((target) => file.startsWith(`${target}/`));
     const text = await readFile(path.join(root, file), 'utf8');
     const lines = text.split(/\r?\n/);
     let fence = null, exampleFence = false;
@@ -66,12 +95,20 @@ export async function checkReferences(root, options = {}) {
         continue;
       }
       const annotation = exampleFence ? 'example' : /<!-- doc-ref: (example|external) reason="[^"\r\n]+" -->/.exec(line)?.[1];
-      if (!options.allowLineRefs && !annotation) for (const hit of findLineRefs(line)) failures.push(`${file}:${index + 1} [line-ref] ${hit.ref}`);
-      const refs = [...line.matchAll(/\[[^\]]*\]\(([^)]+)\)/g)].map((m) => ({ target: m[1].trim(), link: true }));
-      for (const m of line.matchAll(/`([^`\r\n]+)`/g)) {
-        const target = m[1];
-        if (/^(?:[\w.-]+\/|\.agents\/|\.githooks\/|\.github\/|\$MISSION_DRIVER_HOME\/|engine:|external:|example:|source:)/.test(target) || target === 'AGENTS.md') {
-          if (/\.(?:md|mjs|js|ts|json|ya?ml|sh|vue|html|txt|cmd)(?:#.*)?$/i.test(target) || /[{}<>*]/.test(target)) refs.push({ target, link: false });
+      if (!timeliness && !options.allowLineRefs && !annotation) {
+        for (const hit of findLineRefs(line)) failures.push(`${file}:${index + 1} [line-ref] ${hit.ref}`);
+        const placeholder = findPlaceholder(line);
+        if (placeholder) failures.push(`${file}:${index + 1} [placeholder] ${placeholder}`);
+      }
+      // Inline code may quote markdown link syntax as an example; do not assert it.
+      const prose = line.replace(/`[^`\r\n]*`/g, (m) => ' '.repeat(m.length));
+      const refs = [...prose.matchAll(/\[[^\]]*\]\(([^)]+)\)/g)].map((m) => ({ target: m[1].trim(), link: true }));
+      if (!timeliness) {
+        for (const m of line.matchAll(/`([^`\r\n]+)`/g)) {
+          const target = m[1];
+          if (/^(?:[\w.-]+\/|\.agents\/|\.githooks\/|\.github\/|\$MISSION_DRIVER_HOME\/|engine:|external:|example:|source:)/.test(target) || target === 'AGENTS.md') {
+            if (/\.(?:md|mjs|js|ts|json|ya?ml|sh|vue|html|txt|cmd)(?:#.*)?$/i.test(target) || /[{}<>*]/.test(target)) refs.push({ target, link: false });
+          }
         }
       }
       for (const ref of refs) {

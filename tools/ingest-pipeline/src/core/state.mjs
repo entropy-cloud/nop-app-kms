@@ -1,7 +1,7 @@
 // src/core/state.mjs — state machine: stage enums, order legality, persistence.
 //
-// Semantics mirror tools/lib/analyzed-state.mjs (repo authority) but as an independent
-// copy so the package can be extracted to its own repository without repo imports.
+// Repo authority for the state.yaml stage contract and PIPELINE_ID wire semantics;
+// self-contained so the package can be extracted without repo imports.
 
 import { existsSync } from 'node:fs';
 import { readFile, writeFile, mkdir } from 'node:fs/promises';

@@ -55,7 +55,6 @@ audit-rounds: 3
 
 - Ingest S0–S6 (S7 disabled) runs end-to-end on local MinerU/StartLux/oMLX; outline-driven structure matched 113/113 bookmarks on the COBOL test corpus.
 - Query service runs one SQLite index with FTS5 trigram + vector RRF + rerank + MMR + deepsearch, canonical RPC, metrics, synthesize, and trace context; legacy golden contract frozen.
-- Gaps for the subdomain target: no registry or per-library index, no pre-retrieval routing, only operation-scope auth, no config fingerprint, no evidence-level change tracking, no per-subdomain telemetry/cost attribution.
 
 ## Dependency Graph
 

@@ -58,10 +58,11 @@ void test('per-source counts and classification on the fixture', () => {
   try {
     const r = ingestConfig({ inputRoot: root, generatedAt: 'T' });
     assert.deepEqual(r.totals, {
-      keys: 9,
-      constants: 6,
-      configReads: 3,
+      keys: 10,
+      constants: 7,
+      configReads: 6,
       yamlKeys: 1,
+      yamlTestOverrides: 2,
       candidates: 1,
       dictionaries: 2,
       ormDictRefs: 2,
@@ -84,6 +85,20 @@ void test('per-source counts and classification on the fixture', () => {
     // test-source tagging
     assert.equal(byKey.get('erp-t.test-only').declarations[0].sourceScope, 'test');
     assert.equal(byKey.get('erp-t.demo-enabled').declarations[0].sourceScope, 'main');
+    // yaml split: main application.yaml -> applicationDefaults, src/test/ -> testOverrides only
+    assert.equal(byKey.get('erp-t.deploy-key').applicationDefaults.length, 1);
+    assert.deepEqual(byKey.get('erp-t.deploy-key').testOverrides, [
+      { file: 'module-t/erp-t-service/src/test/resources/application.yaml', path: 'erp-t.deploy-key', value: 'test-value' },
+    ]);
+    assert.ok(!byKey.has('erp-t.test-only-override'));
+    // consumer context: additive method + heuristic role
+    const jobConsumer = byKey.get('erp-t.job-window').consumers[0];
+    assert.equal(jobConsumer.role, 'Job');
+    assert.equal(jobConsumer.method, 'execute');
+    assert.equal(jobConsumer.roleBasis, 'heuristic');
+    assert.equal(byKey.get('erp-t.max-retry').consumers.find((c) => c.method === 'getRetryLimit')?.role, 'accessor');
+    assert.equal(byKey.get('erp-t.approval-enabled').consumers[0].role, 'other');
+    assert.ok(r.keys.every((k) => Array.isArray(k.testOverrides)));
     // dictionary options preserved; ORM mutual back-link
     const kind = r.dictionaries.find((d) => d.name === 'erp-t/kind');
     assert.deepEqual(kind.options, [{ value: 'A', label: '甲', description: 'first' }]);
@@ -96,6 +111,7 @@ void test('per-source counts and classification on the fixture', () => {
     // severity classes: error-free real-shaped data, problems are diagnostics
     assert.equal(r.errors.length, 0);
     const codes = new Set(r.diagnostics.map((d) => d.code));
+    assert.ok(codes.has('test-yaml-override-without-key'));
     for (const code of ['ambiguous-default', 'unresolved-constant-ref', 'dict-bad-yaml', 'dict-missing-field', 'external-dict-ref', 'dict-without-orm-ref', 'orm-source-excluded']) {
       assert.ok(codes.has(code), `missing diagnostic ${code}: ${[...codes]}`);
     }

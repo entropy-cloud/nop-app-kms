@@ -60,7 +60,7 @@ Replace every placeholder before implementation work starts.
 | PDF pipeline real-stack probe (slow; needs MinerU + model endpoints) | `PDF_PIPELINE_ACCEPTANCE=1 node packages/kms-ingest/tests/acceptance/real-stack-probe.mjs --mode halt` |
 | E2E / integration tests   | `packages/kms-search/tests/e2e.test.ts` in knowledge-query (same `pnpm test` run) |
 | Proof self-checks         | `npm run check:proofs` (repo root: task/wf `--self-test` + `node --test tools/tests/checker-cli.test.mjs`) |
-| Arch pattern checks (needs `analyzed/erp-codegraph`; see `docs/architecture/knowledge-query.md` §Code Graph Data Plane) | `npm run check:arch` + `node --test tools/tests/arch-patterns.test.mjs` |
+| Arch pattern checks (needs `analyzed/erp-codegraph`; see the `Code Graph Data Plane` section in `docs/architecture/knowledge-query.md`) | `npm run check:arch` + `node --test tools/tests/arch-patterns.test.mjs` |
 | Proof cross-repo reconciliation (local only, needs sibling erp checkout) | `npm run check:proofs:erp` (`ERP_DIR` env overrides the erp path; default `/Volumes/data2/app/nop-app-erp`) |
 | Doc hygiene               | `npm run check:docs` (equivalent to `node tools/check-doc-references.mjs && node tools/check-doc-timeliness.mjs && node tools/check-docs-garbled.mjs && node --test tools/tests/check-doc-references.test.mjs`) |
 

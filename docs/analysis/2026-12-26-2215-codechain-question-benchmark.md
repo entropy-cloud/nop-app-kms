@@ -19,7 +19,8 @@
 ## 判定口径（诚实边界）
 
 - 调用边解析到**声明类型**（`cancel → AbstractCancelProcessor.cancel` 而非具体子类）；多态落地由 IoC 装配决定，本基准不裁定具体实现。
-- 调用过滤器丢常见 getter/size/equals；出边为 0 的 mutation 计入 `platform-handled` 或 `no-visible-out-edge`，不裁定。
+- 出边为 0 的 mutation 不裁定（工具不对无出边的缺失原因下结论）；未解析到项目代码的 approve 按 xbiz `<source>` 分类计入 `xbiz-source`（inject / inline-xpl 细分）或 `no-visible-out-edge`，不裁定。
+- 2026-12-27 重基线：Q4 的 `platform-handled` 标签与期望 token 按 `docs/architecture/analysis-benchmark.md` 重基线规则改为 `xbiz-source` 口径（26 inject + 13 内联 XPL），更正依据为 2350 audit（`/Volumes/data2/app/nop-research/docs/analysis/2026-12-26-2350-kms-erp-change-impact-capability-audit.md`）§4.6 第 3 条与 A-18 实测。
 - Q5 的两个 0 是诚实负答案：跨模块 Biz 一跳为 0 与深度基准 Q10（凭证来源仅 finance 模块有 ORM 直连）一致；`adv-fin-relations=0` 与 Q8（资产—财务无 ORM 直连）同口径。业务模块可通过 service 间接交互，本基准不断言"未打通"。
 
 ## 复算

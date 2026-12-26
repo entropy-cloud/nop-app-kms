@@ -1,5 +1,5 @@
 ---
-status: draft
+status: cancelled
 mission: standalone
 work-item: local:project-registry-access
 verify: [test, typecheck]
@@ -117,3 +117,9 @@ Exit Criteria:
 - Classification: `out-of-scope improvement`
 - Why Not Blocking Closure: identity stays bearer-token based per the design; a login/account system is a separate ask-first auth decision.
 - Successor Required: `yes`
+
+### Adjudication (AUD-10)
+
+- Ruling: `cancelled` (terminal; never revived). The plan was fully checked with verification lines yet remained `draft` with no executor, draft-review or closure receipts, so its pass lines never constituted acceptance.
+- Reason: its planned implementation path (`tools/knowledge-query/src/admin-api.ts`, Hono / `@hono/node-server` dependencies) does not exist in the delivered codebase. The delivered registry and token capabilities live in `tools/knowledge-query/src/registry-schema.ts`, `registry-db.ts` and `registry-ops.ts` with canonical `/r/` dispatch, documented in `docs/design/library-registry-and-access-design.md` and closed under `docs/roadmaps/kms-improvement-roadmap.md` WI1/WI2/WI8; `docs/design/roles-and-permissions.md` is filled.
+- Successor: no reopening of this draft; a new independently reviewed plan is required if an Hono admin surface is ever desired.
