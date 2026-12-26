@@ -10,7 +10,7 @@
 ## Milestone M2 — Unified App Surface
 
 - [ ] M2-WI2 (plan: workspace-restructure 完成后起草): 统一入口应用——单进程唯一端口挂载两 package；统一 token authGate；pdf-pipeline 全端点 canonical 化（`PdfPipelineApi__*`）+ REST 降级 adapter；合并 `openapi.json`；kq canonical 面行为等价对照锁定；kqs-ctl 退役、单一 `bin/kms` 控制脚本。
-- [ ] M2-WI3 (plan: WI2 完成后起草): workspace `pnpm pack:dist` 部署物 + nop-dist 切换——自包含 pack、运行时数据（`index-data/`、`pipeline-data/`）迁移保留、旧双服务与 8120 下线、LAN 实测、文档全量更新（`public-tool-locations.md`、runbook、`api-response-conventions.md` 归属）。
+- [ ] M2-WI3 (plan: WI2 完成后起草): workspace `pnpm pack:dist` 部署物 + nop-dist 切换——自包含 pack、运行时数据（`index-data/`、`pipeline-data/`）迁移保留、**CLI 入口全保留**（bin/ 同名 launcher：kq index/查询脚本、pipeline client、ingest cli、nop-cli 调用链；需求 §In Scope）、旧双服务与 8120 下线、LAN 实测、文档全量更新（`public-tool-locations.md`、runbook、`api-response-conventions.md` 归属）。
 
 ## Dependency Notes
 

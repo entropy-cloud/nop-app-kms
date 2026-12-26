@@ -25,6 +25,7 @@ kms 的对外形态从"两个独立服务（pdf-pipeline :8130、knowledge-query
 - workspace 级 `pnpm pack:dist`：产出单应用部署物，替换 `~/nop-dist/nop-app-kms/`（一个目录、一个 start/stop、一个端口），运行时数据（`index-data/`、`pipeline-data/`）迁移保留。
 - 仓库全量引用更新：文档、脚本、测试、check 门禁中对 `tools/pdf-pipeline`、`tools/knowledge-query` 旧路径的引用。
 - 首启数据迁移：现有 `index-data/`（kq 索引）与 `pipeline-data/`（任务数据根）迁入新部署物。
+- **CLI 入口全保留（用户裁定）**：workspace 重组与打包后，所有现存命令行入口行为不变——kq 的 `index.ts`/查询脚本、pdf-pipeline 的 `client.mjs`/提交脚本、`tools/ingest-pipeline` cli、`nop-cli` jar 调用链；部署物 `bin/` 内提供同名 launcher（pnpm package `bin` 字段 → pack 产物 `bin/`），现有调用方零改动。
 
 ## Out Of Scope
 
@@ -76,4 +77,5 @@ kms 的对外形态从"两个独立服务（pdf-pipeline :8130、knowledge-query
 5. 对外 `openapi.json` 一份，收录全部 canonical 操作（Nop 格式）。
 6. `pnpm pack:dist` 产出自包含部署物；替换 `~/nop-dist/nop-app-kms/` 后 `bin/kms start --confirm` 单命令拉起；`index-data/`、`pipeline-data/` 数据迁移保留（存量任务可查）。
 7. LAN 实测：`http://<lan-ip>:8130` 按上述访问方式 401/200 边界通过；8120 旧端口退役。
-8. 文档全量更新：`public-tool-locations.md`、`pdf-pipeline-operations.md`、`knowledge-query.md`、`api-response-conventions.md`（如 adapter 归属变化）与本次重构一致。
+8. CLI 等价：部署物 `bin/` 内每个 launcher 与重组前的对应入口行为一致（同名、同参数、同退出码语义）；抽测 kq index 脚本、pipeline client、ingest cli 至少各一个真实调用。
+9. 文档全量更新：`public-tool-locations.md`、`pdf-pipeline-operations.md`、`knowledge-query.md`、`api-response-conventions.md`（如 adapter 归属变化）与本次重构一致。
