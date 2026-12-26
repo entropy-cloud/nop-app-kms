@@ -170,7 +170,7 @@ export function probeHealth({
   dependencies = () => null,
 }) {
   const clock = typeof now === 'function' ? now : () => now;
-  const dataRoot = resolveRepoPath(String(config?.storage?.dataRoot ?? 'pipeline-data'));
+  const dataRoot = resolveRepoPath(String(config?.storage?.dataRoot ?? 'doc-data'));
   const ingestCli = resolveRepoPath(String(config?.pipeline?.ingestCli ?? ''));
   const minFreeBytes = Number(config?.limits?.minFreeBytes ?? 0);
   const counts = summary() ?? emptySummary();

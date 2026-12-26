@@ -41,7 +41,7 @@ Environment:
   KMS_HOST              bind address (default 127.0.0.1)
   KMS_TOKEN             shared bearer token; when set, every non-public path
                         requires it; when unset the app runs open (loopback dev)
-  KMS_INGEST_DATA_ROOT  ingest job data root (default packages/kms-ingest/pipeline-data)
+  KMS_INGEST_DATA_ROOT  ingest job data root (default packages/kms-ingest/doc-data)
   KMS_SEARCH_ROOT       search corpus root (default repo root)
   KMS_SEARCH_INDEX_ROOT search index root (default packages/kms-search/index-data)
 

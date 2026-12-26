@@ -49,7 +49,7 @@ Options:
   --config <path>      User JSON config file (relative paths resolve at the repo root)
   --host <addr>        Bind address (default 127.0.0.1)
   --port <n>           Bind port; 0 picks an ephemeral port (default 8130)
-  --data-root <path>   Job/result data root (default pipeline-data)
+  --data-root <path>   Job/result data root (default doc-data)
   --ingest-cli <path>  Ingest pipeline entry point
   --workers <n>        Worker concurrency, 1..8 (default 1)
   --log-level <level>  debug | info | warn | error (default info)
