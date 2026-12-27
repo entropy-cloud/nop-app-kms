@@ -6,6 +6,7 @@ audit-rounds: 0
 
 > Format rules: `docs/age-guides/roadmap-authoring.md`.
 > Purpose: 把 KMS 从「平台资产摄取 + 结构检索 + 变更影响」推进为**覆盖封闭分母、类型化语义判定、量恒等式推理、AI 起草机械核验、运行时语义差分、跨项目归属与基准回放**的完整分析判定平台，使本仓在结构分析、形式证明、变更兼容性、字段可观测性、证据纪律与消费闭环的每一项可测能力上都达到并超过同类分析系统的最高水平。
+> Scope correction: M1–M6（WI1–WI19）交付的是**判定机制与夹具级闭环**，不是真实业务语义实例与真 Java 差分 harness；要真正超过同类分析系统，必须完成 M7（WI20–WI25）的**真实 DSL 派生实例、全通道否定扫描、真运行时差分、生产量守恒接线与活数据基准绑定**。M7 未勾选前，本 roadmap 不得声称能力已全面超越。
 > Source: `docs/analysis/2026-12-26-1330-kms-automated-analysis-capability-assessment.md`（K-1…K-12）、`docs/analysis/2026-12-26-2350-kms-erp-change-impact-capability-audit.md`（E-1…E-14）、`docs/architecture/analysis-benchmark.md`、`docs/architecture/knowledge-query.md`、`docs/design/knowledge-surface-epistemics.md`、`docs/design/fsm-proof-toolchain.md`。
 > Verification commands: `docs/context/project-context.md`（`npm run check:proofs`、`npm run check:arch`、`npm run check:docs`、`pnpm -C packages/kms-search run typecheck|test`、`node --test tools/tests/**`）。
 > Autonomy note: `analyzed/` 与 `golden wire contract` 仍受 `docs/context/ai-autonomy-policy.md` §Protected Areas 约束；所有数据面写入只经 pipeline 再生成，所有契约面变更均标 `plan-first`。
@@ -49,6 +50,15 @@ audit-rounds: 0
 - [x] WI18 一页式分析查询路由与基准回放 (Autonomy: implement; Deliverable: `docs/handbook/analysis-query-routing.md` 把"问题 → 命令 → 数据面 → 边界"固化为单一路由面，附 `unknown/unresolved/NONE` 合法、先再生再作答、标注数据基线、量级当次实测、不猜不可静态判定项；以 `analysis-benchmark-v1` 题目集接入全部新能力，每题 ≥2 evidence surface + 确定性只读 replay + expect token + `check-answer-record` 核对，形成能力退化断言; deps: WI8, WI13)
 - [x] WI19 服务与控制台全能力投影 (Autonomy: plan-first（契约面）; Deliverable: 新增的语义判定、字段证书、覆盖门、变更计划、量守恒与差分能力全部经单一操作目录投影到 canonical `/r/{BizObj}__{method}`、MCP 只读工具与 React 控制台（deep-trace / distribution / traceability / baseline-panel）；三冻结夹具字节不变，MCP 工具数递增且前序位次不变，direction 与 epistemic 逐边呈现; deps: WI5, WI8, WI13, WI18)
 
+### M7 — 真实 DSL 实例、全通道否定扫描与真运行时 harness（成品度收口，未达此里程碑不算超过）
+
+- [x] WI20 xdef/xtend 驱动的语义视图与 `semantic-input-v1` 真实派生 (Autonomy: plan-first; Deliverable: 完成 `docs/design/nop-dsl-semantic-analysis.md` §1–§2 第 1/2 层：`tools/xdef-metamodel.mjs` 117 xdef 全解析、`tools/xtend-merge.mjs` 八算子 + XPL `UNMODELED` 显式分母、`xtend-conformance-v1` 全绿；从真实 `orm.xml/xmeta/view.xml/xbiz/fsm.xml/dict.yaml` 机械派生 P1–P8 语义原语与 `semantic-input-v1` 真实实例，禁止自造旁路 JSON；每项规则带源码 `file:line` 证据与项目归属; deps: WI5, `dsl-semantic-analysis-roadmap` WI1)
+- [ ] WI21 真实业务语义实例库与已算 verdict (Autonomy: plan-first; Deliverable: 在真实目标仓上落盘成规模的业务语义实例与预计算判定报告——覆盖领域约束、配置空间、计算恒等式、生命周期 claim、跨项目合同与真实变更 Δ；三项目 `validate` 全绿、覆盖分母与处置机械可复算、`prove` 与 `coverage` 的每条 proved/violated/unprovable/skipped 带可复核 witness 与证据锚点、确定性字节一致重跑；signoff 流转由人或授权审计写入，AI 永不写 `approved`; deps: WI20)
+- [ ] WI22 真实七通道字段否定扫描器 (Autonomy: plan-first; Deliverable: 把 `field-observability` 从合成夹具接到真实 ERP 源码与数据面，实现手写 Java accessor、属性拷贝、MyBatis mapper XML、xbiz XPL、view 绑定、配置键消费、运行激活七通道扫描；每条 `field-coverage-certificate-v1` 的 `hitCount`/`pattern`/`scope`/`sweep` 均来自真实扫描结果；`state: absent` 与 `NOT-APPLICABLE` 仅在七通道全集齐备时可成立; deps: WI7, WI20)
+- [ ] WI23 真 Java 运行时差分 harness ①③ 与 ④–⑨ (Autonomy: plan-first（跨仓协调）; Deliverable: 以受控 JUnit harness 采集真实装载快照与迁移/守卫轨迹，交付 `runtime-trace-v1` 与 `bean-guard-table-v1` 真值，`runtime-load-diff`/`runtime-step-diff`/`wf-task-differential` 在真实语料上判定而非受控夹具；关闭 `docs/design/fsm-proof-toolchain.md` 全部 `harness-pending`; deps: WI9, WI10, WI20)
+- [ ] WI24 量守恒与覆盖生产接线 (Autonomy: plan-first; Deliverable: 把 `tools/quantity-obligations.mjs` 五类义务与带乘子归纳不变量证书接入 `check-model-consistency` MC-09 及真实凭证模板/总账恒等式，真实语料上输出 proved/violated/unprovable/skipped；把 `analysis-denominator-v1` 的 `unknown` 处置逐项推进到 `modeled` 或带理由的 `exempt-*`，`check-coverage --strict` 与 `check:arch` 归因门禁同时转绿; deps: WI11, WI21, WI23)
+- [ ] WI25 活数据基准绑定与能力超越裁决 (Autonomy: plan-first; Deliverable: `analysis-benchmark-v1` 的 expect token 绑定 `sourceHead`/输入哈希快照而非固定活 checkout 数字，消除并发数据漂移导致的 3 个测试失败；以真实实例数、已算 verdict 数、全通道字段证书数、真差分覆盖数、召回率与门状态形成可复算的超越裁决报告，覆盖 M1–M7 全部维度；报告通过独立深度审计后方可宣称全面超过; deps: WI18, WI21, WI22, WI23, WI24)
+
 ## Framework / Platform Reuse
 
 - 既有摄取与检查面：`tools/ingest-{orm,model,config,assembly,runtime,code-export,string-bindings,feature-registry,knowledge-export}.mjs`、`tools/check-model-consistency.mjs`（MC-01…MC-09）、`tools/check-arch-patterns.mjs`、`tools/code-impact.mjs`、`tools/build-artifact-graph.mjs`、`tools/customization-registry.mjs`、`tools/check-config-keys.mjs`、`tools/fsm-check.mjs`、`tools/task-check.mjs`、`tools/wf-check.mjs`。
@@ -59,7 +69,8 @@ audit-rounds: 0
 ## Current Baseline
 
 - 已具备：11+ `analyzed/` 声明式资产数据面；九项跨模型一致性检查 MC-01…MC-09；DSL 形式语义工具链（`fsm-lib` XLANG-EQ 语义表、control P1–P5、extended E1–E5、四态 `check-report-v1` + `approx`/`polarity`/`witness`）；统一工件图 103,040 节点 / 183,117 边（逐边 `provenance`/`epistemic`，`name-match` 恒 heuristic 可过滤）；反向代码影响 `code-impact`；16 个 MCP 工具 + canonical REST + React 控制台；`npm run check:proofs` 20/20、`npm run check:docs` exit 0。
-- 待补的硬缺口：① 缺少按机械分母核算的覆盖门与处置登记，`convergence.mjs` 状态与勾选不一致；② 无类型化通用业务语义模型、MUS、变更六态兼容性与分母覆盖审计；③ `state: absent` / `NOT-APPLICABLE` 缺少全通道证书化否定门槛；④ 运行时语义差分 ①③ 与 wf/task ④–⑨ 全 `harness-pending`，Java 业务规则与 xbiz XPL 体未进入分析面；⑤ 派生家族、影子实体、变更模式库与 git 真值召回基准缺失；⑥ AI 起草失败模式库、跨项目归属纪律与一页式分析查询路由尚未建成。
+- M1–M6 已落地（19/19）：`analysis-denominator-v1` 15 面 / 100,865 处置、`semantic-core` 10 kind/6 引擎/装配/MUS/六态、`field-observability` 六轴证书/七通道门、`runtime-load-diff` 107 真实模型、`derived-family`/`unified-change-plan`/`pdfv-recall`（15 真实提交）、29 MCP 工具与 12 能力目录。
+- 待补的硬缺口（M7）：① `semantic-core` / `field-observability` / `validate-draft` / `quantity-obligations` / `wf-task-differential` 目前仅合成夹具，无真实业务语义 DSL 实例与真实七通道 ERP 扫描；② 运行时差分 ① 装载有真实语料但 ③ 轨迹与 ④–⑨ 守卫对账仍 `harness-pending`；③ `check-coverage` strictGate=fail（unknown 52,963）、`check:arch` 136 FAIL、9887 anchors 全 degraded、29673 `resourceDependencies` 边未铸入对象图；④ `analysis-routing` 3 个活数据漂移测试失败；⑤ `dsl-semantic-analysis` 仅 1/11，xtend 合并测试 20/27 pass。
 
 ## Dependency Graph
 
@@ -89,11 +100,27 @@ graph TD
   WI8 --> WI19
   WI13 --> WI19
   WI18 --> WI19
+  WI5 --> WI20[M7-WI20 真实语义派生]
+  WI20 --> WI21[M7-WI21 真实实例与已算 verdict]
+  WI7 --> WI22[M7-WI22 七通道真实扫描]
+  WI20 --> WI22
+  WI9 --> WI23[M7-WI23 真 Java harness]
+  WI10 --> WI23
+  WI20 --> WI23
+  WI11 --> WI24[M7-WI24 量守恒与覆盖生产接线]
+  WI21 --> WI24
+  WI23 --> WI24
+  WI18 --> WI25[M7-WI25 活数据基准与超越裁决]
+  WI21 --> WI25
+  WI22 --> WI25
+  WI23 --> WI25
+  WI24 --> WI25
 ```
 
 ## Cross-Cutting
 
-- **能力超越的可测判据**：本 roadmap 完成时，每一项能力必须有「机械可复算的分母 + 封闭 verdict/处置集 + 反例/负例夹具 + 确定性回放 + 真值召回基准」五件证据；只有 `proved ∧ approx: exact` 的非空 FAIL 可阻塞，其余按 `knowledge-surface-epistemics.md` 呈现但不阻塞。
+- **能力超越的可测判据**：M1–M6 只证明机制齐备；**只有 M7 完成后**，每一项能力才同时具备「机械可复算的分母 + 封闭 verdict/处置集 + 真实成品实例 + 真值 harness/召回基准 + 确定性回放」五件证据；只有 `proved ∧ approx: exact` 的非空 FAIL 可阻塞，其余按 `knowledge-surface-epistemics.md` 呈现但不阻塞。
+- **成品度与口号分离**：合成夹具通过 ≠ 真实目标代码通过；M7 所有 WI 不得用合成 JSON 替代真实语料派生或真 Java harness，不得用固定活 checkout 数字作 expect token。
 - **单一事实面**：语义模型、字段规则、状态词表、配置档案、生命周期步骤仍以各自 owner doc/schema 为唯一事实面，新层通过稳定 id 引用，不复制定义；同一规则不得在不同文件各写一份口径。
 - **数据与契约纪律**：`analyzed/` 只读消费、再生成只经 pipeline；三冻结夹具字节不变；报告无时间戳、确定性排序、`runId = 输入哈希前缀`；每次数据面刷新必须带 `sourceHead`，禁止静默移动基线。
 - **独立性**：每个 WI 对应一个 2–6 阶段的独立 plan；独立草案评审、独立执行、不同收口审计；勾选只在 closure audit 通过后由收口审计写入，本 roadmap 不设第二状态通道。
