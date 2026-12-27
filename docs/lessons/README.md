@@ -23,3 +23,5 @@ When a bug, retrospective, or audit reveals a repeatable pattern, consider promo
 - `10-check-gates-must-not-hard-validate-gitignored-runtime-artifacts.md`
 - `11-relative-repo-root-deploy-copies-are-silently-broken.md`
 - `12-verify-baseline-and-entry-contract-before-planning-cross-repo-work.md`
+- `13-pinned-closed-contract-before-independent-execution.md`
+- `14-honest-gate-vs-green-verification-distinction.md`

@@ -39,15 +39,15 @@ audit-rounds: 0
 
 - [x] WI12 派生家族与影子实体建模 (Autonomy: plan-first; Deliverable: `tools/derived-family.mjs` 建立 codegen 派生边与非派生手写覆盖（`x:override="replace"`）、一次性生成与每次重生成、影子实体、VFS Delta 层叠的显式模型；对"加一列"等标准变更输出必须手改集 P、重新生成集 D、依赖影响集 F、验证义务集 V 四集合；`analyzed/` 只读消费; deps: WI5, WI8)
 - [x] WI13 变更模式库与 `change-plan` (Autonomy: plan-first; Deliverable: 关闭 `erp-change-impact-roadmap.md` WI6；沉淀典型变更模式（加字段、加状态迁移、加动作、覆写 bean、加配置键）到 `tools/change-patterns/`，`change-plan` 从变更点推导受影响工件与必跑验证集，逐条附证据面与 epistemic 类别; deps: WI12, `erp-change-impact` WI1)
-- [ ] WI14 git 历史变更集召回基准 (Autonomy: research-only 起步; Deliverable: 关闭 `erp-change-impact-roadmap.md` WI8；以真实提交变更集为真值，计算 P/D/F/V 预测集合的召回率与精确率，作为所有"影响范围"断言的可证伪回归基准，禁止只由工具自报数字自证; deps: WI13)
-- [ ] WI15 `resource-deps` 摄入与对象图补齐 (Autonomy: plan-first（跨仓触发）; Deliverable: 关闭 `erp-change-impact-roadmap.md` WI7 与 WI13；触发并摄入 `resource-deps`，把特征/测试/问题/运行证据的类型化链接铸入知识对象图，消除 `knowledge-objects.sqlite` 0 链接与 `degraded-anchor` 210 gaps; deps: WI10)
+- [x] WI14 git 历史变更集召回基准 (Autonomy: research-only 起步; Deliverable: 关闭 `erp-change-impact-roadmap.md` WI8；以真实提交变更集为真值，计算 P/D/F/V 预测集合的召回率与精确率，作为所有"影响范围"断言的可证伪回归基准，禁止只由工具自报数字自证; deps: WI13)
+- [x] WI15 `resource-deps` 摄入与对象图补齐 (Autonomy: plan-first（跨仓触发）; Deliverable: 关闭 `erp-change-impact-roadmap.md` WI7 与 WI13；触发并摄入 `resource-deps`，把特征/测试/问题/运行证据的类型化链接铸入知识对象图，消除 `knowledge-objects.sqlite` 0 链接与 `degraded-anchor` 210 gaps; deps: WI10)
 
 ### M6 — AI 起草防伪造、项目归属与消费闭环（把能力交付给人和 Agent）
 
 - [x] WI16 AI 草稿失败模式库与机械核验门 (Autonomy: implement; Deliverable: `tools/validate-draft.mjs` + `docs/skills/semantic-model/ai-draft-failure-modes.md`，固化幻觉字段、错误量词、预算当证明、缺证据、货币舍入、配置当行为、非法约束/计算、AI 自签 `approved` 等失败夹具；AI 永不写 `approved`，trust 戳由确定性工具写；与 `knowledge-surface-epistemics.md` 四类不冲突; deps: WI3)
 - [x] WI17 跨项目归属纪律与语义合同 (Autonomy: plan-first; Deliverable: 引入 `profiles/<project>.profile.yaml` 为机器权威、`--project <短名>` 为分析任务首步必填、锚点带项目归属、跨项目只经 `semantic-contract-v1` 或显式 profile 路径、零隐式跨项目读取；对第二项目做端到端隔离回归; deps: WI5)
 - [x] WI18 一页式分析查询路由与基准回放 (Autonomy: implement; Deliverable: `docs/handbook/analysis-query-routing.md` 把"问题 → 命令 → 数据面 → 边界"固化为单一路由面，附 `unknown/unresolved/NONE` 合法、先再生再作答、标注数据基线、量级当次实测、不猜不可静态判定项；以 `analysis-benchmark-v1` 题目集接入全部新能力，每题 ≥2 evidence surface + 确定性只读 replay + expect token + `check-answer-record` 核对，形成能力退化断言; deps: WI8, WI13)
-- [ ] WI19 服务与控制台全能力投影 (Autonomy: plan-first（契约面）; Deliverable: 新增的语义判定、字段证书、覆盖门、变更计划、量守恒与差分能力全部经单一操作目录投影到 canonical `/r/{BizObj}__{method}`、MCP 只读工具与 React 控制台（deep-trace / distribution / traceability / baseline-panel）；三冻结夹具字节不变，MCP 工具数递增且前序位次不变，direction 与 epistemic 逐边呈现; deps: WI5, WI8, WI13, WI18)
+- [x] WI19 服务与控制台全能力投影 (Autonomy: plan-first（契约面）; Deliverable: 新增的语义判定、字段证书、覆盖门、变更计划、量守恒与差分能力全部经单一操作目录投影到 canonical `/r/{BizObj}__{method}`、MCP 只读工具与 React 控制台（deep-trace / distribution / traceability / baseline-panel）；三冻结夹具字节不变，MCP 工具数递增且前序位次不变，direction 与 epistemic 逐边呈现; deps: WI5, WI8, WI13, WI18)
 
 ## Framework / Platform Reuse
 
