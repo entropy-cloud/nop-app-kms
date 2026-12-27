@@ -1,0 +1,7 @@
+{
+  "schema": "field-replay-fixture-v1",
+  "fixture": "synthetic-valid",
+  "input": "../synthetic-valid.json",
+  "expectedDigest": "64b3aae54b39734345b496f9b11d66ec127cb14e742f2e381ca3e508b0f7e3d7",
+  "expectedBytes": "f0347e48557de28580037b497312597e32497376ee0910fe3103532a48b83ec3"
+}

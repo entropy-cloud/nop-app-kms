@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// cli.mjs — field-observability certificate CLI: certify | inspect | verify.
+// cli.mjs — field-observability CLI: certify | inspect | verify | sweep | synthetic-check | replay.
 //
-// Authority: docs/design/field-observability-epistemics.md.
+// Authority: docs/design/field-observability-epistemics.md §6–§7.
 // No clock timestamps, deterministic ordering, runId = input hash,
 // refuses --out under analyzed/. Exit codes: 0 clean, 1 gate/digest/evidence
 // violation (--strict or verify), 2 usage/IO/schema violation.
@@ -23,18 +23,26 @@ import {
   failLoud,
   orderCertificate,
   serializeBundle,
+  serializeJson,
   sortCertificates,
   validateInput,
 } from './certificate.mjs';
 import { CHANNEL_UNIVERSE, deriveVerdict, evaluateConditions, makeNegationGate, verifyCertificate } from './gates.mjs';
+import { buildSweepReport } from './sweep.mjs';
+import { evaluateSynthetic } from './synthetic.mjs';
+import { parseReplayArgs, replayFixtures } from './replay-fixtures.mjs';
 
-export const COMMANDS = Object.freeze(['certify', 'inspect', 'verify']);
+export const COMMANDS = Object.freeze(['certify', 'inspect', 'verify', 'sweep', 'synthetic-check', 'replay']);
 
 export function parseArgs(argv) {
   if (argv.length === 0) failLoud(`missing subcommand; expected ${COMMANDS.join('|')}`, 2);
   const cmd = argv[0];
   if (!COMMANDS.includes(cmd)) failLoud(`unknown subcommand "${cmd}"; expected ${COMMANDS.join('|')}`, 2);
-  const opts = { cmd, input: null, out: null, strict: false };
+  if (cmd === 'replay') {
+    const replayOpts = parseReplayArgs(argv.slice(1));
+    return { cmd, input: null, out: replayOpts.out, strict: false, fixtures: replayOpts.fixtures };
+  }
+  const opts = { cmd, input: null, out: null, strict: false, fixtures: null };
   for (let i = 1; i < argv.length; i++) {
     const a = argv[i];
     if (a === '--strict') opts.strict = true;
@@ -167,7 +175,33 @@ function writeOut(out, text) {
 
 export async function main(argv = process.argv.slice(2)) {
   const opts = parseArgs(argv);
+
+  if (opts.cmd === 'replay') {
+    const stat = fs.existsSync(opts.fixtures) ? fs.statSync(opts.fixtures) : null;
+    const isSingleFile = Boolean(stat && stat.isFile());
+    const replayed = replayFixtures(path.resolve(opts.fixtures));
+    const results = Array.isArray(replayed) ? replayed : [replayed];
+    const text = serializeJson(isSingleFile ? results[0] : results);
+    if (opts.out) {
+      writeOut(opts.out, text);
+      process.stdout.write(`field-replay-v1 fixtures=${results.length} byteIdentical=${results.filter((r) => r.byteIdentical).length}\n`);
+    } else process.stdout.write(text);
+    return results.every((r) => r.byteIdentical) ? 0 : 1;
+  }
+
   const raw = readJson(opts.input, opts.cmd);
+
+  if (opts.cmd === 'sweep' || opts.cmd === 'synthetic-check') {
+    const report = opts.cmd === 'sweep' ? buildSweepReport(raw) : evaluateSynthetic(raw);
+    const text = serializeJson(report);
+    if (opts.out) {
+      writeOut(opts.out, text);
+      process.stdout.write(`${report.schema} ${report.runId} gate=${report.negationGate.passed ? 'pass' : 'fail'} coverage=${report.axes.coverage} verdict=${report.verdict} calibration=${report.calibration}\n`);
+    } else process.stdout.write(text);
+    const degraded = !report.negationGate.passed || report.axes.coverage === 'unknown' || report.verdict === 'unknown'
+      || report.calibration !== 'not-rated';
+    return opts.strict && degraded ? 1 : 0;
+  }
 
   if (opts.cmd === 'certify') {
     const bundle = certifyInput(raw);

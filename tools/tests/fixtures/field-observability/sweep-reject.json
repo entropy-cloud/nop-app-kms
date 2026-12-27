@@ -1,0 +1,59 @@
+{
+  "schema": "field-sweep-input-v1",
+  "subject": "ErpPurOrder.taxRate",
+  "state": "NOT-APPLICABLE",
+  "channels": [
+    {
+      "channel": "java-accessor",
+      "pattern": "getTaxRate|setTaxRate exact accessor census in analyzed/erp-codegraph/symbols.ndjson",
+      "scope": "data-plane: analyzed/erp-codegraph; range: ErpPurOrder.taxRate accessors",
+      "hitCount": 0,
+      "sweepEvidence": [
+        { "path": "analyzed/erp-codegraph/symbols.ndjson", "lines": "1-100000", "scope": "ErpPurOrder.taxRate" }
+      ]
+    },
+    {
+      "channel": "property-copy",
+      "pattern": "BeanUtils.copyProperties exact property transfer census in analyzed/erp-codegraph/calls.ndjson",
+      "scope": "data-plane: analyzed/erp-codegraph; range: ErpPurOrder.taxRate property copies",
+      "hitCount": 0,
+      "sweepEvidence": [
+        { "path": "analyzed/erp-codegraph/calls.ndjson", "lines": "1-100000", "scope": "ErpPurOrder.taxRate" }
+      ]
+    },
+    {
+      "channel": "mybatis-mapper-xml",
+      "pattern": "tax_rate column-to-property mapping census in analyzed/erp-orm/mapper-xml-sweep.json",
+      "scope": "data-plane: analyzed/erp-orm; range: ErpPurOrder.taxRate mapper XML",
+      "hitCount": 0,
+      "sweepEvidence": [
+        { "path": "analyzed/erp-orm/mapper-xml-sweep.json", "lines": "1-end", "scope": "ErpPurOrder.taxRate" }
+      ]
+    },
+    {
+      "channel": "xbiz-xpl",
+      "pattern": "taxRate expression census in analyzed/erp-biz/xpl-sweep.json",
+      "scope": "data-plane: analyzed/erp-biz; range: ErpPurOrder.taxRate xbiz/xpl",
+      "hitCount": 0,
+      "sweepEvidence": [
+        { "path": "analyzed/erp-biz/xpl-sweep.json", "lines": "1-end", "scope": "ErpPurOrder.taxRate" }
+      ]
+    },
+    {
+      "channel": "view-binding",
+      "pattern": "taxRate grid/form binding census in analyzed/erp-view/view-sweep.json",
+      "scope": "data-plane: analyzed/erp-view; range: ErpPurOrder.taxRate view bindings",
+      "hitCount": 0,
+      "sweepEvidence": [
+        { "path": "analyzed/erp-view/view-sweep.json", "lines": "1-end", "scope": "ErpPurOrder.taxRate" }
+      ]
+    },
+    {
+      "channel": "config-key-consumer",
+      "pattern": "taxRate config-key consumer census in analyzed/erp-config/config-keys.json",
+      "scope": "data-plane: analyzed/erp-config; range: ErpPurOrder.taxRate config keys",
+      "hitCount": 0,
+      "sweepEvidence": []
+    }
+  ]
+}

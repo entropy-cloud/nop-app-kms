@@ -1,0 +1,74 @@
+{
+  "schema": "field-sweep-input-v1",
+  "subject": "ErpSalOrder.undeclaredSynthetic",
+  "state": "absent",
+  "channels": [
+    {
+      "channel": "java-accessor",
+      "pattern": "synthetic accessor probe without synthetic:true",
+      "scope": "data-plane: synthetic-fixture; range: ErpSalOrder.undeclaredSynthetic accessors",
+      "hitCount": 0,
+      "sweepEvidence": [
+        { "path": "tools/tests/fixtures/field-observability/synthetic-reject.json", "lines": "1-end", "scope": "synthetic accessor" }
+      ]
+    },
+    {
+      "channel": "property-copy",
+      "pattern": "synthetic property-copy probe without synthetic:true",
+      "scope": "data-plane: synthetic-fixture; range: ErpSalOrder.undeclaredSynthetic property copies",
+      "hitCount": 0,
+      "sweepEvidence": [
+        { "path": "tools/tests/fixtures/field-observability/synthetic-reject.json", "lines": "1-end", "scope": "synthetic property-copy" }
+      ]
+    },
+    {
+      "channel": "mybatis-mapper-xml",
+      "pattern": "synthetic mapper-xml probe without synthetic:true",
+      "scope": "data-plane: synthetic-fixture; range: ErpSalOrder.undeclaredSynthetic mapper XML",
+      "hitCount": 0,
+      "sweepEvidence": [
+        { "path": "tools/tests/fixtures/field-observability/synthetic-reject.json", "lines": "1-end", "scope": "synthetic mapper-xml" }
+      ]
+    },
+    {
+      "channel": "xbiz-xpl",
+      "pattern": "synthetic xbiz-xpl probe without synthetic:true",
+      "scope": "data-plane: synthetic-fixture; range: ErpSalOrder.undeclaredSynthetic xbiz/xpl",
+      "hitCount": 0,
+      "sweepEvidence": [
+        { "path": "tools/tests/fixtures/field-observability/synthetic-reject.json", "lines": "1-end", "scope": "synthetic xbiz-xpl" }
+      ]
+    },
+    {
+      "channel": "view-binding",
+      "pattern": "synthetic view-binding probe without synthetic:true",
+      "scope": "data-plane: synthetic-fixture; range: ErpSalOrder.undeclaredSynthetic view bindings",
+      "hitCount": 0,
+      "sweepEvidence": [
+        { "path": "tools/tests/fixtures/field-observability/synthetic-reject.json", "lines": "1-end", "scope": "synthetic view-binding" }
+      ]
+    },
+    {
+      "channel": "config-key-consumer",
+      "pattern": "synthetic config-key probe without synthetic:true",
+      "scope": "data-plane: synthetic-fixture; range: ErpSalOrder.undeclaredSynthetic config keys",
+      "hitCount": 0,
+      "sweepEvidence": [
+        { "path": "tools/tests/fixtures/field-observability/synthetic-reject.json", "lines": "1-end", "scope": "synthetic config-key" }
+      ]
+    },
+    {
+      "channel": "runtime-activation",
+      "pattern": "synthetic runtime-activation probe without synthetic:true",
+      "scope": "data-plane: synthetic-fixture; range: ErpSalOrder.undeclaredSynthetic runtime activation",
+      "hitCount": 0,
+      "sweepEvidence": [
+        { "path": "tools/tests/fixtures/field-observability/synthetic-reject.json", "lines": "1-end", "scope": "synthetic runtime-activation" }
+      ]
+    }
+  ],
+  "synthetic": {
+    "synthetic": false,
+    "calibration": "measured"
+  }
+}

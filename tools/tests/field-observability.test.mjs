@@ -28,7 +28,7 @@ import {
   makeNegationGate,
   verifyCertificate,
 } from '../field-observability/gates.mjs';
-import { certifyInput, inspectText, verifyBundle } from '../field-observability/cli.mjs';
+import { COMMANDS, certifyInput, inspectText, verifyBundle } from '../field-observability/cli.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const REPO = path.resolve(HERE, '..', '..');
@@ -294,4 +294,38 @@ test('analyzed/ write refusal and CLI exit semantics for certify|inspect|verify'
   assert.equal(runCli(['unknown', '--input', VALID_FIXTURE]).status, 2);
   assert.equal(runCli(['certify', '--input', path.join(dir, 'missing.json')]).status, 2);
   assert.equal(runCli(['verify', '--input', VALID_FIXTURE]).status, 1); // input-v1 is not a bundle
+});
+
+test('CLI command set coexists with WI7 sweep|synthetic-check|replay while WI6 invariants hold', () => {
+  assert.deepEqual([...COMMANDS], ['certify', 'inspect', 'verify', 'sweep', 'synthetic-check', 'replay']);
+  const fixtures = path.join(HERE, 'fixtures', 'field-observability');
+  const sweepValid = path.join(fixtures, 'sweep-valid.json');
+  const syntheticValid = path.join(fixtures, 'synthetic-valid.json');
+  const replayDir = path.join(fixtures, 'replay');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'fo-cli-wi7-'));
+
+  // WI6 invariants unchanged under expanded command set.
+  assert.equal(runCli([]).status, 2);
+  assert.equal(runCli(['unknown', '--input', VALID_FIXTURE]).status, 2);
+  assert.equal(runCli(['certify', '--input', path.join(dir, 'missing.json')]).status, 2);
+  const tampered = clone(certifyInput(valid));
+  tampered.certificates[0].digest = 'f'.repeat(64);
+  assert.equal(runCli(['verify', '--input', tmpFile('tampered.json', tampered)]).status, 1);
+  assert.equal(runCli(['sweep', '--input', VALID_FIXTURE, '--out', 'analyzed/wi7-should-not-exist.json']).status, 2);
+  assert.equal(runCli(['replay', '--fixtures', replayDir, '--out', path.join(REPO, 'analyzed', 'x.json')]).status, 2);
+
+  // New commands share dispatch, --out protection and exit semantics.
+  assert.equal(runCli(['sweep']).status, 2);
+  assert.equal(runCli(['synthetic-check']).status, 2);
+  assert.equal(runCli(['replay']).status, 2);
+  const sweepOut = path.join(dir, 'sweep.json');
+  const sweepRun = runCli(['sweep', '--input', sweepValid, '--out', sweepOut]);
+  assert.equal(sweepRun.status, 0);
+  assert.match(sweepRun.stdout, /gate=pass coverage=not-covered verdict=refuted calibration=not-rated/);
+  assert.equal(runCli(['verify', '--input', sweepOut]).status, 1); // sweep-v1 is not a WI6 bundle
+  const syntheticOut = path.join(dir, 'synthetic.json');
+  assert.equal(runCli(['synthetic-check', '--input', syntheticValid, '--out', syntheticOut]).status, 0);
+  assert.equal(runCli(['sweep', '--input', path.join(fixtures, 'sweep-reject.json'), '--strict']).status, 1);
+  const replayOut = path.join(dir, 'replay.json');
+  assert.equal(runCli(['replay', '--fixtures', replayDir, '--out', replayOut]).status, 0);
 });

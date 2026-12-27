@@ -1,0 +1,70 @@
+{
+  "schema": "field-sweep-input-v1",
+  "subject": "ErpSalOrder.amount",
+  "state": "absent",
+  "channels": [
+    {
+      "channel": "java-accessor",
+      "pattern": "getAmount|setAmount exact accessor census in analyzed/erp-codegraph/symbols.ndjson",
+      "scope": "data-plane: analyzed/erp-codegraph; range: ErpSalOrder.amount accessors",
+      "hitCount": 0,
+      "sweepEvidence": [
+        { "path": "analyzed/erp-codegraph/symbols.ndjson", "lines": "1-100000", "scope": "ErpSalOrder.amount" }
+      ]
+    },
+    {
+      "channel": "property-copy",
+      "pattern": "BeanUtils.copyProperties exact property transfer census in analyzed/erp-codegraph/calls.ndjson",
+      "scope": "data-plane: analyzed/erp-codegraph; range: ErpSalOrder.amount property copies",
+      "hitCount": 0,
+      "sweepEvidence": [
+        { "path": "analyzed/erp-codegraph/calls.ndjson", "lines": "1-100000", "scope": "ErpSalOrder.amount" }
+      ]
+    },
+    {
+      "channel": "mybatis-mapper-xml",
+      "pattern": "amount column-to-property mapping census in analyzed/erp-orm/mapper-xml-sweep.json",
+      "scope": "data-plane: analyzed/erp-orm; range: ErpSalOrder.amount mapper XML",
+      "hitCount": 0,
+      "sweepEvidence": [
+        { "path": "analyzed/erp-orm/mapper-xml-sweep.json", "lines": "1-end", "scope": "ErpSalOrder.amount" }
+      ]
+    },
+    {
+      "channel": "xbiz-xpl",
+      "pattern": "amount expression census in analyzed/erp-biz/xpl-sweep.json",
+      "scope": "data-plane: analyzed/erp-biz; range: ErpSalOrder.amount xbiz/xpl",
+      "hitCount": 0,
+      "sweepEvidence": [
+        { "path": "analyzed/erp-biz/xpl-sweep.json", "lines": "1-end", "scope": "ErpSalOrder.amount" }
+      ]
+    },
+    {
+      "channel": "view-binding",
+      "pattern": "amount grid/form binding census in analyzed/erp-view/view-sweep.json",
+      "scope": "data-plane: analyzed/erp-view; range: ErpSalOrder.amount view bindings",
+      "hitCount": 0,
+      "sweepEvidence": [
+        { "path": "analyzed/erp-view/view-sweep.json", "lines": "1-end", "scope": "ErpSalOrder.amount" }
+      ]
+    },
+    {
+      "channel": "config-key-consumer",
+      "pattern": "amount config-key consumer census in analyzed/erp-config/config-keys.json",
+      "scope": "data-plane: analyzed/erp-config; range: ErpSalOrder.amount config keys",
+      "hitCount": 0,
+      "sweepEvidence": [
+        { "path": "analyzed/erp-config/config-keys.json", "lines": "1-end", "scope": "ErpSalOrder.amount" }
+      ]
+    },
+    {
+      "channel": "runtime-activation",
+      "pattern": "amount runtime activation census in runtime-activation-evidence.json",
+      "scope": "data-plane: runtime-evidence; range: ErpSalOrder.amount runtime activation",
+      "hitCount": 0,
+      "sweepEvidence": [
+        { "path": "runtime-activation-evidence.json", "lines": "1-end", "scope": "ErpSalOrder.amount" }
+      ]
+    }
+  ]
+}

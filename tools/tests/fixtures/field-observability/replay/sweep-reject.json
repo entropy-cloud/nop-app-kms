@@ -1,0 +1,7 @@
+{
+  "schema": "field-replay-fixture-v1",
+  "fixture": "sweep-reject",
+  "input": "../sweep-reject.json",
+  "expectedDigest": "c48e3fc3a5a8c27956580184dbb033c33be7f44323670e9b41b49a19241bf56c",
+  "expectedBytes": "f930dd6bd8b91e66f7165b0ae40d3720563f1f4bb0d0beec5da7699fb33c66ce"
+}

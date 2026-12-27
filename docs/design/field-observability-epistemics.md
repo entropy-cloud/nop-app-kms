@@ -98,4 +98,59 @@
 - `inspect --input <bundle-or-input> [--out <file>] [--strict]`：以确定性文本逐行展示 `runId`、命题、六轴、门结果与摘要；不写时钟。
 - `verify --input <bundle>`：重算每张证书的 `digest`、14 字段证据完整性、六轴封闭性、五条件门与 `verdict` 一致性；摘要被篡改或证据不足时 fail-loud exit 1，用法/IO/JSON 错误 exit 2，通过 exit 0。
 
-`analyzed/` 全程只读；全通道 sweep 登记与合成隔离归后续 WI7，字段级影响分析归 WI8。本证书的 `epistemic` 与结论不改变 `knowledge-report-v1` 的四通道绑定，二者按各自 owner doc 与 schema 分别校验、共存消费。
+`analyzed/` 全程只读；全通道 sweep 登记与合成隔离的规范见 §7，字段级影响分析归 WI8。本证书的 `epistemic` 与结论不改变 `knowledge-report-v1` 的四通道绑定，二者按各自 owner doc 与 schema 分别校验、共存消费。
+
+## 7. 全通道 sweep 与合成隔离
+
+§7 在 §4 封闭七通道全集之上登记逐通道 sweep 规范、`state` 门槛、合成输入隔离与确定性回放契约；§1–§6 的六轴、14 字段证据、五条件严格否定门与 `field-coverage-certificate-v1` 定义不变。报告体不含时钟时间戳，`runId` 由输入规范 JSON 的 SHA-256 前缀派生，输出路径含 `analyzed` 分量即拒绝。
+
+### 7.1 通道全集登记 `channel-registry-v1`
+
+`channel-registry-v1` 顶层封闭键恰为 `{schema, runId, channels, valid}`。`runId = fcr- + sha256(canonicalJson(input))[0:16]`（小写十六进制；`input` 为完整登记输入文档）。`channels` 按通道名字典序（UTF-8 字节序）升序排列，每项封闭键恰为 `{channel, pattern, scope, hitCount, sweepEvidence, epistemic}`：
+
+- `channel`：取自 §4 封闭七通道全集 `java-accessor | property-copy | mybatis-mapper-xml | xbiz-xpl | view-binding | config-key-consumer | runtime-activation`；缺任一通道、出现未知通道或重复通道即 `valid: false`。
+- `pattern`：非空、非占位词的可复核通道扫描模式。
+- `scope`：非空字符串，界定该通道的数据面与扫描范围。
+- `hitCount`：非负安全整数。
+- `sweepEvidence`：`{path, lines, scope}` 对象数组（每项封闭键），`path` 为非空证据路径，`lines` 为行号或行号区间描述的非空字符串，`scope` 为非空范围标注。
+- `epistemic`：逐字取自四类 `proved | measured | heuristic | judged`。
+
+`valid` 为布尔，仅当七通道逐项齐备、封闭键合法且 `pattern`/`scope`/`sweepEvidence` 非空时取 `true`；任缺通道、模式、范围、命中计数或 sweep 证据即 `valid: false`。
+
+### 7.2 全通道 sweep 输入 `field-sweep-input-v1` 与否定降级
+
+`field-sweep-input-v1` 顶层封闭键恰为 `{schema, subject, state, channels, synthetic?}`；`synthetic` 为可选对象，其余四项必填。非法封闭键、越界枚举或类型错误一律 fail-loud exit 2。
+
+- `schema`：常量字符串 `field-sweep-input-v1`。
+- `subject`：非空字符串，被检字段或命题主体。
+- `state`：封闭集 `absent | NOT-APPLICABLE | present`。
+- `channels`：逐通道 `{channel, pattern, scope, hitCount, sweepEvidence}` 数组（封闭键，与 §7.1 同语义但不含 `epistemic`），须覆盖 §4 封闭七通道全集，无遗漏、无重复、无未知通道；`sweepEvidence` 采用 `{path, lines, scope}` 封闭键。
+- `synthetic`：可选对象；出现时必须含布尔 `synthetic: true` 与 `calibration` 字段。
+
+`state: absent` 与 `NOT-APPLICABLE` 仅声明输入自称，不承载证明力。仅当七通道齐全且每通道 `pattern`、`scope`、`hitCount`、`sweepEvidence` 均齐备并满足 §4 五条件门（逐通道命中与 `hitCount` 一致、零命中时各通道一致为 0、14 字段证据与摘要可复核），`negationGate.passed` 才为 `true`，允许输出 `axes.coverage: not-covered` 与 `verdict: refuted`（合法否定结论）。**任缺通道、模式、范围、命中计数或 sweep 证据，或自称 `state: absent`/`NOT-APPLICABLE` 而证据不足，则 `negationGate.passed: false`，强制降级 `axes.coverage: unknown` 与 `verdict: unknown`，禁止输出 `not-covered`、`absent`、`unused` 或 `refuted`**；这一降级与 §4 五条件门一致。`state: present` 不触发否定门，按 §4 非否定命题口径处理，永不输出 `refuted`。
+
+### 7.3 合成输入隔离
+
+合成输入必须在其 `synthetic` 对象中显式声明 `synthetic: true`；缺失、为 `false` 或非布尔即 fail-loud exit 2，合成数据不得以实测或证明通道流通。凡 `synthetic: true` 的输入，其校准结果恒为 `calibration: not-rated`，禁止输出 `measured`、`proved` 或任何校准数字；非合成输入亦不得伪造 `not-rated` 之外的未评级语义。
+
+### 7.4 确定性夹具回放 `field-replay-v1`
+
+`field-replay-v1` 顶层封闭键恰为 `{schema, runId, fixture, expectedDigest, actualDigest, byteIdentical, verdict}`：
+
+- `schema`：常量字符串 `field-replay-v1`。
+- `runId = fr- + sha256(canonicalJson(input))[0:16]`，`input` 为回放输入文档。
+- `fixture`：非空字符串，被回放夹具的只读路径标识。
+- `expectedDigest`、`actualDigest`：规范 JSON 的 SHA-256（64 位小写十六进制）；`expectedDigest` 来自夹具声明，`actualDigest` 由只读重算得出。
+- `byteIdentical`：布尔，表示重算字节序列与夹具声明的规范字节逐字节一致。
+- `verdict`：封闭二态 `proved | violated`。`byteIdentical` 为真且 `expectedDigest === actualDigest` 时取 `proved` 并 exit 0；篡改或任一不一致时取 `violated` 并 fail-loud exit 1。
+
+回放全程只读消费夹具，不写 `analyzed/`，不生成时钟时间戳。
+
+### 7.5 CLI 与退出语义
+
+`tools/field-observability/cli.mjs` 的子命令集为 `certify | inspect | verify | sweep | synthetic-check | replay`，共享参数解析与 `--out` 保护：
+
+- `sweep --input <field-sweep-input-v1> [--out <file>] [--strict]`：输出确定性通道否定报告；`negationGate.passed: false` 且带 `--strict` 时 exit 1，不带 `--strict` 输出降级报告 exit 0。
+- `synthetic-check --input <json> [--out <file>] [--strict]`：校验 `synthetic: true` 强制与 `calibration: not-rated`；违规或降级且带 `--strict` 时 exit 1。
+- `replay --fixtures <dir> [--out <file>]`：只读回放目录内确定性夹具并输出 `field-replay-v1` 报告，无需 `--input`。
+- usage、缺输入、非法封闭键与拒写 `analyzed/` 一律 exit 2；digest 或回放不一致一律 exit 1。
