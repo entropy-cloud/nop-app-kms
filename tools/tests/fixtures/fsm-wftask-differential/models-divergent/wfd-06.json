@@ -1,0 +1,12 @@
+{
+  "schema": "wf-task-differential-model-v1",
+  "kind": "wf",
+  "facts": {
+    "signalEmitters": [
+      "sig-created"
+    ],
+    "waitSignals": [
+      "sig-other"
+    ]
+  }
+}

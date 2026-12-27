@@ -1,0 +1,50 @@
+{
+  "schema": "wf-task-differential-model-v1",
+  "kind": "wf",
+  "facts": {
+    "nodes": [
+      "start",
+      "a",
+      "b",
+      "j",
+      "end"
+    ],
+    "edges": [
+      [
+        "start",
+        "a"
+      ],
+      [
+        "start",
+        "b"
+      ],
+      [
+        "a",
+        "j"
+      ],
+      [
+        "b",
+        "j"
+      ],
+      [
+        "j",
+        "end"
+      ]
+    ],
+    "joins": [
+      {
+        "name": "j",
+        "waitStepNames": [
+          "a",
+          "b"
+        ]
+      }
+    ],
+    "scheduled": {
+      "j": [
+        "a",
+        "b"
+      ]
+    }
+  }
+}

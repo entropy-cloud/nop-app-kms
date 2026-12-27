@@ -1,0 +1,90 @@
+{
+  "schema": "nop-census-v1",
+  "generatedAt": "command-recomputed",
+  "scopes": [
+    "xdef-native-files",
+    "runtime-loaded-business-models"
+  ],
+  "artifacts": [
+    {
+      "kind": "state-machine",
+      "repo": "nop-app-erp",
+      "count": 107,
+      "deltaLayers": [
+        "base"
+      ],
+      "dualCount": {
+        "withExclusions": 107,
+        "withoutExclusions": 107
+      },
+      "provenance": "node tools/census.mjs --erp-dir <erp> --entropy-dir <entropy>（自写递归扫描 nop-app-erp；withExclusions=另含 _dump 对照口径）"
+    },
+    {
+      "kind": "task",
+      "repo": "nop-entropy",
+      "count": 163,
+      "deltaLayers": [
+        "base"
+      ],
+      "dualCount": {
+        "withExclusions": 163,
+        "withoutExclusions": 163
+      },
+      "provenance": "node tools/census.mjs --erp-dir <erp> --entropy-dir <entropy>（自写递归扫描 nop-entropy；withExclusions=另含 _dump 对照口径）"
+    },
+    {
+      "kind": "wf",
+      "repo": "nop-entropy",
+      "count": 84,
+      "deltaLayers": [
+        "base"
+      ],
+      "dualCount": {
+        "withExclusions": 148,
+        "withoutExclusions": 84
+      },
+      "provenance": "node tools/census.mjs --erp-dir <erp> --entropy-dir <entropy>（自写递归扫描 nop-entropy；withExclusions=另含 _dump 对照口径）"
+    },
+    {
+      "kind": "wf",
+      "repo": "nop-app-erp",
+      "count": 4,
+      "deltaLayers": [
+        "base"
+      ],
+      "dualCount": {
+        "withExclusions": 4,
+        "withoutExclusions": 4
+      },
+      "provenance": "node tools/census.mjs --erp-dir <erp> --entropy-dir <entropy>（自写递归扫描 nop-app-erp；withExclusions=另含 _dump 对照口径）"
+    },
+    {
+      "kind": "xbiz",
+      "repo": "nop-app-erp",
+      "count": 12,
+      "deltaLayers": [
+        "base"
+      ],
+      "dualCount": {
+        "withExclusions": 12,
+        "withoutExclusions": 12
+      },
+      "provenance": "node tools/census.mjs --erp-dir <erp> --entropy-dir <entropy>（自写递归扫描 nop-app-erp；withExclusions=另含 _dump 对照口径）"
+    }
+  ],
+  "hypotheses": [
+    {
+      "id": "H1",
+      "statement": "erp 全部 xdef 状态机文件 = 107",
+      "verified": true,
+      "evidence": "机械扫描"
+    }
+  ],
+  "businessCensus": {
+    "domainCount": 18,
+    "entityCount": 495,
+    "axisCount": 150,
+    "beanCount": 105
+  },
+  "notes": []
+}

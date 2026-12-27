@@ -1,0 +1,18 @@
+{
+  "schema": "wf-task-differential-model-v1",
+  "kind": "task",
+  "facts": {
+    "maxRetryCount": -1,
+    "declaredInputs": [
+      "amount"
+    ],
+    "persistVars": [
+      "amount"
+    ],
+    "saveState": true,
+    "mandatoryInputs": [
+      "amount"
+    ],
+    "persistedInputs": []
+  }
+}

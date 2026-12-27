@@ -1,0 +1,89 @@
+{
+  "schema": "bean-guard-table-v1",
+  "beans": [
+    "ErpSalOrderBean",
+    "ErpPurOrderBean"
+  ],
+  "records": [
+    {
+      "bean": "ErpSalOrderBean",
+      "method": "assertCanSubmit",
+      "state": "DRAFT",
+      "outcome": "allowed"
+    },
+    {
+      "bean": "ErpSalOrderBean",
+      "method": "assertCanSubmit",
+      "state": "APPROVED",
+      "outcome": "denied",
+      "errorCode": "ErpSalErrors.CAN_NOT_SUBMIT"
+    },
+    {
+      "bean": "ErpSalOrderBean",
+      "method": "assertCanSubmit",
+      "state": null,
+      "outcome": "denied",
+      "errorCode": "ErpSalErrors.CAN_NOT_SUBMIT"
+    },
+    {
+      "bean": "ErpSalOrderBean",
+      "method": "assertCanApprove",
+      "state": "DRAFT",
+      "outcome": "denied",
+      "errorCode": "ErpSalErrors.CAN_NOT_APPROVE"
+    },
+    {
+      "bean": "ErpSalOrderBean",
+      "method": "assertCanApprove",
+      "state": "APPROVED",
+      "outcome": "allowed"
+    },
+    {
+      "bean": "ErpSalOrderBean",
+      "method": "assertCanApprove",
+      "state": null,
+      "outcome": "denied",
+      "errorCode": "ErpSalErrors.CAN_NOT_APPROVE"
+    },
+    {
+      "bean": "ErpPurOrderBean",
+      "method": "assertCanSubmit",
+      "state": "DRAFT",
+      "outcome": "allowed"
+    },
+    {
+      "bean": "ErpPurOrderBean",
+      "method": "assertCanSubmit",
+      "state": "APPROVED",
+      "outcome": "denied",
+      "errorCode": "ErpPurErrors.CAN_NOT_SUBMIT"
+    },
+    {
+      "bean": "ErpPurOrderBean",
+      "method": "assertCanSubmit",
+      "state": null,
+      "outcome": "denied",
+      "errorCode": "ErpPurErrors.CAN_NOT_SUBMIT"
+    },
+    {
+      "bean": "ErpPurOrderBean",
+      "method": "assertCanApprove",
+      "state": "DRAFT",
+      "outcome": "denied",
+      "errorCode": "ErpPurErrors.CAN_NOT_APPROVE"
+    },
+    {
+      "bean": "ErpPurOrderBean",
+      "method": "assertCanApprove",
+      "state": "APPROVED",
+      "outcome": "allowed"
+    },
+    {
+      "bean": "ErpPurOrderBean",
+      "method": "assertCanApprove",
+      "state": null,
+      "outcome": "denied",
+      "errorCode": "ErpPurErrors.CAN_NOT_APPROVE"
+    }
+  ]
+}

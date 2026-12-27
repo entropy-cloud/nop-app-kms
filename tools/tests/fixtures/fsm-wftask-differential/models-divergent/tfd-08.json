@@ -1,0 +1,22 @@
+{
+  "schema": "wf-task-differential-model-v1",
+  "kind": "task",
+  "facts": {
+    "chooses": [
+      {
+        "name": "c1",
+        "cases": [
+          "x == 1",
+          "x == 1"
+        ],
+        "hasOtherwise": false
+      }
+    ],
+    "ifs": [
+      {
+        "name": "i1",
+        "hasElse": false
+      }
+    ]
+  }
+}

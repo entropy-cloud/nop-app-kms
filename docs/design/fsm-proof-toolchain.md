@@ -123,12 +123,23 @@ wf/task 检查器不变式登记（WI14，转移纪律同上）：下表条目�
 
 | 条目 | harness 归属 | 语料口径 | 验收判据 | 结论指针格式 | 状态 |
 | --- | --- | --- | --- | --- | --- |
-| ④ wf join waitStepNames 缺省图依赖推导 | nop-entropy（nop-wf test scope） | xwf 88（erp 4 + entropy 84） | 缺省 join 的等待集与图直接前驱推导一致，且与运行时调度一致（显式 waitStepNames 与推导不一致 → WARN 直至差分） | 同上 | harness-pending |
-| ⑤ wf splitType and/or 与多出边组合 | nop-entropy（nop-wf test scope） | 同 ④ | and 全评 / or 首匹配语义与多出边图判定一致（or 多目标遮蔽 → WARN 直至差分） | 同上 | harness-pending |
-| ⑥ wf on-signal↔waitSignals 对账 | nop-entropy（nop-wf test scope） | 同 ④ | 信号发出面与等待面逐模型对账（现语料发出面 0 → NOT-APPLICABLE(no-signal-emitters)） | 同上 | harness-pending |
-| ⑦ wf assignment 完整性 | nop-entropy（nop-wf test scope） | 同 ④ | assignment/actors 引用与声明对账、人工步骤 assignment 完备（heuristic，WARN） | 同上 | harness-pending |
-| ⑧ task choose/if 完全性 | nop-entropy（nop-task test scope） | task.xml 163（erp 0 + entropy 163） | choose 有 otherwise、if 有 else、case match 无恒遮蔽（WARN） | 同上 | harness-pending |
-| ⑨ task retry/persistVars/saveState 恢复一致性 | nop-entropy（nop-task test scope） | 同 ⑧ | maxRetryCount 非负、persistVars/saveState 中断恢复语义与运行时一致（WARN） | 同上 | harness-pending |
+| ④ wf join waitStepNames 缺省图依赖推导 | nop-entropy（nop-wf test scope） | xwf 88（erp 4 + entropy 84） | 缺省 join 的等待集与图直接前驱推导一致，且与运行时调度一致（显式 waitStepNames 与推导不一致 → WARN 直至差分） | KMS 侧差分包络报告 _tmp/wi10/diff.json（`WFD-04`）+ `docs/logs/2026/12-27.md` M4-WI10 结论条目；Java harness 实体归属 sibling 仓，状态不变 | harness-pending |
+| ⑤ wf splitType and/or 与多出边组合 | nop-entropy（nop-wf test scope） | 同 ④ | and 全评 / or 首匹配语义与多出边图判定一致（or 多目标遮蔽 → WARN 直至差分） | KMS 侧差分包络报告 _tmp/wi10/diff.json（`WFD-05`）+ `docs/logs/2026/12-27.md` M4-WI10 结论条目；Java harness 实体归属 sibling 仓，状态不变 | harness-pending |
+| ⑥ wf on-signal↔waitSignals 对账 | nop-entropy（nop-wf test scope） | 同 ④ | 信号发出面与等待面逐模型对账（现语料发出面 0 → NOT-APPLICABLE(no-signal-emitters)） | KMS 侧差分包络报告 _tmp/wi10/diff.json（`WFD-06`，`skipped(no-signal-emitters)`）+ `docs/logs/2026/12-27.md` M4-WI10 结论条目；Java harness 实体归属 sibling 仓，状态不变 | harness-pending |
+| ⑦ wf assignment 完整性 | nop-entropy（nop-wf test scope） | 同 ④ | assignment/actors 引用与声明对账、人工步骤 assignment 完备（heuristic，WARN） | KMS 侧差分包络报告 _tmp/wi10/diff.json（`WFD-07`，`assignment-heuristic`）+ `docs/logs/2026/12-27.md` M4-WI10 结论条目；Java harness 实体归属 sibling 仓，状态不变 | harness-pending |
+| ⑧ task choose/if 完全性 | nop-entropy（nop-task test scope） | task.xml 163（erp 0 + entropy 163） | choose 有 otherwise、if 有 else、case match 无恒遮蔽（WARN） | KMS 侧差分包络报告 _tmp/wi10/diff.json（`TFD-08`）+ `docs/logs/2026/12-27.md` M4-WI10 结论条目；Java harness 实体归属 sibling 仓，状态不变 | harness-pending |
+| ⑨ task retry/persistVars/saveState 恢复一致性 | nop-entropy（nop-task test scope） | 同 ⑧ | maxRetryCount 非负、persistVars/saveState 中断恢复语义与运行时一致（WARN） | KMS 侧差分包络报告 _tmp/wi10/diff.json（`TFD-09`）+ `docs/logs/2026/12-27.md` M4-WI10 结论条目；Java harness 实体归属 sibling 仓，状态不变 | harness-pending |
+
+### 差分 ④–⑨ 与 Bean 守卫穷举对账契约
+
+以下契约固定封闭键与判定语义，实现不得私改，口径变更先改本文：
+
+- 六项差分封闭标识与判据：`WFD-04`（join `waitStepNames` 缺省图依赖推导）、`WFD-05`（splitType `and/or` 与多出边组合）、`WFD-06`（on-signal↔waitSignals 对账，现语料发出面 0 → `skipped(no-signal-emitters)`）、`WFD-07`（assignment/actors 引用与人工步骤完备，heuristic `approx=over`）、`TFD-08`（task choose 有 otherwise、if 有 else、case match 无恒遮蔽）、`TFD-09`（maxRetryCount 非负、persistVars/saveState 恢复语义与运行时一致）。
+- `wf-task-differential-input-v1`：顶层封闭键 `{schema, items, guardTable?}`；`items` 为 `{id, modelPath, expected, approx?, polarity?}` 数组（`id ∈ WFD-04..WFD-07|TFD-08|TFD-09`，`expected` 为每题期望差分结果对象，`polarity ∈ safety|reach`，`approx ∈ exact|over|under`）；`guardTable?` 为 `bean-guard-table-v1` 导出（`{schema, beans, records}`，每记录 `{bean, method, state, outcome∈allowed|denied, errorCode?}`）。
+- `wf-task-differential-v1` 报告顶层封闭键 `{schema, runId, mode, denominator, verdict, reason, approx, polarity, alias, witness, summary}`；`runId = wtd- + sha256(canonicalJson(input))[0:16]`（UTF-8 字节序键排序 JSON，无时间戳）；`verdict ∈ proved|violated|unprovable|skipped`；`reason` 封闭集 `non-projectable|empty-denominator|no-signal-emitters|guard-table-absent|model-mismatch|expected-mismatch|guard-mismatch|bound-exceeded`；`alias` 封闭集 `none|warn-cap-removed|assignment-heuristic|signal-emitters-empty|guard-polarity-inverted`；`witness` 仅 `verdict: violated` 时必带 `{itemId, state?, event?, expected, actual}` 可独立重放，`unprovable/skipped` 禁带；`summary` 封闭键 `{total, proved, violated, unprovable, skipped, aliasCount, witnessCount}`；零分母/缺 model/缺守卫表一律 `skipped`，绝不报 `proved`。
+- 取消 WARN 封顶：差分报告以四态 verdict + `approx`/`polarity` 门禁呈现；`violated ∧ approx:exact` 才可阻塞，其余不阻塞但如实呈现；`guardTable` 对账覆盖全部 `assertCan*` × (状态域 ∪ {null})，缺 `guardTable` 忠实 `skipped(guard-table-absent)`。
+- 状态轴普查双口径（含/不含豁免）纳入 `nop-census-v1`：`census-dual-scope-v1` 为 `{schema, runId, total, withExemptions, withoutExemptions, delta}` 封闭键，`runId = cds- + sha256(canonicalJson(input))[0:16]`，两口径差值逐项可解释，禁止以单口径冒充完整。
+- CLI `node tools/fsm-lib/wf-task-differential-cli.mjs (diff --input <input.json> | census-dual --input <census.json>) [--strict] [--out <path>]`：usage/缺输入/封闭键错/`--out` 写 `analyzed/` exit 2；`violated` 且 `--strict` exit 1（不带 `--strict` 输出报告 exit 0）；其余 exit 0。
 
 ## 6. 求值与判定分层
 

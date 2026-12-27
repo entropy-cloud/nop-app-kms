@@ -1,0 +1,202 @@
+{
+  "schema": "wf-task-differential-input-v1",
+  "items": [
+    {
+      "id": "WFD-04",
+      "modelPath": "tools/tests/fixtures/fsm-wftask-differential/models-valid/wfd-04.json",
+      "expected": {
+        "joins": [
+          {
+            "name": "j",
+            "waitStepNames": [
+              "a",
+              "b"
+            ]
+          }
+        ]
+      },
+      "approx": "exact",
+      "polarity": "safety"
+    },
+    {
+      "id": "WFD-05",
+      "modelPath": "tools/tests/fixtures/fsm-wftask-differential/models-valid/wfd-05.json",
+      "expected": {
+        "splits": [
+          {
+            "name": "s-and",
+            "splitType": "and",
+            "effectiveTargets": [
+              "a",
+              "b"
+            ],
+            "shadowed": []
+          },
+          {
+            "name": "s-or",
+            "splitType": "or",
+            "effectiveTargets": [
+              "x"
+            ],
+            "shadowed": [
+              "y"
+            ]
+          }
+        ]
+      },
+      "approx": "over",
+      "polarity": "reach"
+    },
+    {
+      "id": "WFD-06",
+      "modelPath": "tools/tests/fixtures/fsm-wftask-differential/models-valid/wfd-06.json",
+      "expected": {
+        "signalEmitters": [
+          "sig-created"
+        ],
+        "waitSignals": [
+          "sig-created"
+        ],
+        "unmatchedEmitters": [],
+        "unmatchedWaits": []
+      },
+      "approx": "exact",
+      "polarity": "safety"
+    },
+    {
+      "id": "WFD-07",
+      "modelPath": "tools/tests/fixtures/fsm-wftask-differential/models-valid/wfd-07.json",
+      "expected": {
+        "danglingActorRefs": [],
+        "missingAssignment": []
+      },
+      "approx": "over",
+      "polarity": "safety"
+    },
+    {
+      "id": "TFD-08",
+      "modelPath": "tools/tests/fixtures/fsm-wftask-differential/models-valid/tfd-08.json",
+      "expected": {
+        "missingOtherwise": [],
+        "missingElse": [],
+        "shadowedMatches": [],
+        "guardOutcomes": {
+          "ErpSalOrderBean:assertCanSubmit@DRAFT": "allowed",
+          "ErpSalOrderBean:assertCanSubmit@APPROVED": "denied",
+          "ErpSalOrderBean:assertCanSubmit@null": "denied",
+          "ErpSalOrderBean:assertCanApprove@DRAFT": "denied",
+          "ErpSalOrderBean:assertCanApprove@APPROVED": "allowed",
+          "ErpSalOrderBean:assertCanApprove@null": "denied",
+          "ErpPurOrderBean:assertCanSubmit@DRAFT": "allowed",
+          "ErpPurOrderBean:assertCanSubmit@APPROVED": "denied",
+          "ErpPurOrderBean:assertCanSubmit@null": "denied",
+          "ErpPurOrderBean:assertCanApprove@DRAFT": "denied",
+          "ErpPurOrderBean:assertCanApprove@APPROVED": "allowed",
+          "ErpPurOrderBean:assertCanApprove@null": "denied"
+        }
+      },
+      "approx": "exact",
+      "polarity": "safety"
+    },
+    {
+      "id": "TFD-09",
+      "modelPath": "tools/tests/fixtures/fsm-wftask-differential/models-valid/tfd-09.json",
+      "expected": {
+        "retryValid": true,
+        "recoveryConsistent": true,
+        "recoveryIssues": []
+      },
+      "approx": "exact",
+      "polarity": "safety"
+    }
+  ],
+  "guardTable": {
+    "schema": "bean-guard-table-v1",
+    "beans": [
+      "ErpSalOrderBean",
+      "ErpPurOrderBean"
+    ],
+    "records": [
+      {
+        "bean": "ErpSalOrderBean",
+        "method": "assertCanSubmit",
+        "state": "DRAFT",
+        "outcome": "allowed"
+      },
+      {
+        "bean": "ErpSalOrderBean",
+        "method": "assertCanSubmit",
+        "state": "APPROVED",
+        "outcome": "denied",
+        "errorCode": "ErpSalErrors.CAN_NOT_SUBMIT"
+      },
+      {
+        "bean": "ErpSalOrderBean",
+        "method": "assertCanSubmit",
+        "state": null,
+        "outcome": "denied",
+        "errorCode": "ErpSalErrors.CAN_NOT_SUBMIT"
+      },
+      {
+        "bean": "ErpSalOrderBean",
+        "method": "assertCanApprove",
+        "state": "DRAFT",
+        "outcome": "denied",
+        "errorCode": "ErpSalErrors.CAN_NOT_APPROVE"
+      },
+      {
+        "bean": "ErpSalOrderBean",
+        "method": "assertCanApprove",
+        "state": "APPROVED",
+        "outcome": "allowed"
+      },
+      {
+        "bean": "ErpSalOrderBean",
+        "method": "assertCanApprove",
+        "state": null,
+        "outcome": "denied",
+        "errorCode": "ErpSalErrors.CAN_NOT_APPROVE"
+      },
+      {
+        "bean": "ErpPurOrderBean",
+        "method": "assertCanSubmit",
+        "state": "DRAFT",
+        "outcome": "allowed"
+      },
+      {
+        "bean": "ErpPurOrderBean",
+        "method": "assertCanSubmit",
+        "state": "APPROVED",
+        "outcome": "denied",
+        "errorCode": "ErpPurErrors.CAN_NOT_SUBMIT"
+      },
+      {
+        "bean": "ErpPurOrderBean",
+        "method": "assertCanSubmit",
+        "state": null,
+        "outcome": "denied",
+        "errorCode": "ErpPurErrors.CAN_NOT_SUBMIT"
+      },
+      {
+        "bean": "ErpPurOrderBean",
+        "method": "assertCanApprove",
+        "state": "DRAFT",
+        "outcome": "denied",
+        "errorCode": "ErpPurErrors.CAN_NOT_APPROVE"
+      },
+      {
+        "bean": "ErpPurOrderBean",
+        "method": "assertCanApprove",
+        "state": "APPROVED",
+        "outcome": "allowed"
+      },
+      {
+        "bean": "ErpPurOrderBean",
+        "method": "assertCanApprove",
+        "state": null,
+        "outcome": "denied",
+        "errorCode": "ErpPurErrors.CAN_NOT_APPROVE"
+      }
+    ]
+  }
+}

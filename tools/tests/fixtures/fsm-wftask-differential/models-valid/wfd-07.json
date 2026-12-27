@@ -1,0 +1,22 @@
+{
+  "schema": "wf-task-differential-model-v1",
+  "kind": "wf",
+  "facts": {
+    "declaredActors": [
+      "actor-a",
+      "actor-b"
+    ],
+    "actorRefs": [
+      "actor-a"
+    ],
+    "steps": [
+      {
+        "name": "manual-1",
+        "human": true,
+        "assignment": [
+          "actor-b"
+        ]
+      }
+    ]
+  }
+}

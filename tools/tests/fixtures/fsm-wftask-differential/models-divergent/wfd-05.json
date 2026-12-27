@@ -1,0 +1,24 @@
+{
+  "schema": "wf-task-differential-model-v1",
+  "kind": "wf",
+  "facts": {
+    "splits": [
+      {
+        "name": "s-and",
+        "splitType": "and",
+        "targets": [
+          "a",
+          "b"
+        ]
+      },
+      {
+        "name": "s-or",
+        "splitType": "or",
+        "targets": [
+          "x",
+          "y"
+        ]
+      }
+    ]
+  }
+}
