@@ -1,0 +1,265 @@
+{
+  "schema": "semantic-input-v1",
+  "enums": {
+    "OrderStatus": ["draft", "approved", "cancelled"],
+    "Region": ["east", "west"]
+  },
+  "fields": {
+    "amount": "decimal",
+    "quantity": "int",
+    "unitPrice": "decimal",
+    "status": "OrderStatus",
+    "region": "Region",
+    "customerId": "string",
+    "orderDate": "date",
+    "approved": "boolean",
+    "isVip": "boolean"
+  },
+  "constraints": [
+    {
+      "id": "DOM-01",
+      "kind": "domain",
+      "subject": "Order.status",
+      "target": "status",
+      "allowed": ["OrderStatus.draft", "OrderStatus.approved"],
+      "expr": "status == OrderStatus.draft || status == OrderStatus.approved"
+    },
+    {
+      "id": "DOM-01",
+      "kind": "domain",
+      "subject": "Order.status.duplicate",
+      "target": "status",
+      "allowed": ["OrderStatus.cancelled"],
+      "expr": "status == OrderStatus.cancelled"
+    },
+    {
+      "id": "BAD-DOMAIN-01",
+      "kind": "domain",
+      "subject": "Order.amount",
+      "target": "amount",
+      "allowed": [10, 20],
+      "expr": "amount > 0"
+    },
+    {
+      "id": "BAD-DOMAIN-02",
+      "kind": "domain",
+      "subject": "Order.status.empty",
+      "target": "status",
+      "allowed": [],
+      "expr": "approved == true"
+    },
+    {
+      "id": "BAD-REQUIRED-01",
+      "kind": "required",
+      "subject": "Order.unknown-target",
+      "target": "missingField",
+      "expr": "approved == true"
+    },
+    {
+      "id": "BAD-REQUIRED-02",
+      "kind": "required",
+      "subject": "Order.non-bool-expr",
+      "target": "customerId",
+      "expr": "quantity"
+    },
+    {
+      "id": "BAD-COND-01",
+      "kind": "conditional-requirement",
+      "subject": "Order.bool-antecedent",
+      "target": "customerId",
+      "antecedent": "quantity",
+      "expr": "approved == true"
+    },
+    {
+      "id": "BAD-UNIQ-01",
+      "kind": "uniqueness",
+      "subject": "Order.duplicate-scope",
+      "target": "customerId",
+      "scope": ["orderDate", "orderDate"],
+      "expr": "quantity >= 0"
+    },
+    {
+      "id": "BAD-INCL-01",
+      "kind": "inclusion-dependency",
+      "subject": "Order.bad-region-literal",
+      "source": "status",
+      "target": "region",
+      "mapping": [{ "from": "OrderStatus.draft", "to": ["east"] }],
+      "expr": "approved == false"
+    },
+    {
+      "id": "BAD-INV-EVAL",
+      "kind": "invariant",
+      "subject": "Order.eval-injection",
+      "scope": ["quantity"],
+      "expr": "eval(\"return quantity\") == 1"
+    },
+    {
+      "id": "BAD-INV-NEW-FUNCTION",
+      "kind": "invariant",
+      "subject": "Order.new-function-injection",
+      "scope": ["quantity"],
+      "expr": "new Function('return 1')() == 1"
+    },
+    {
+      "id": "BAD-INV-FUNCTION",
+      "kind": "invariant",
+      "subject": "Order.function-injection",
+      "scope": ["quantity"],
+      "expr": "Function('x', 'return x')(1) == 1"
+    },
+    {
+      "id": "BAD-INV-IMPLICIT-WIDEN",
+      "kind": "invariant",
+      "subject": "Order.mixed-numeric",
+      "scope": ["amount", "quantity"],
+      "expr": "amount + 1 > 0"
+    },
+    {
+      "id": "BAD-INV-STRING-PLUS",
+      "kind": "invariant",
+      "subject": "Order.string-concat",
+      "scope": ["customerId"],
+      "expr": "customerId + 1 == \"a1\""
+    },
+    {
+      "id": "BAD-INV-STRING-TO-NUM",
+      "kind": "invariant",
+      "subject": "Order.string-to-number",
+      "scope": ["customerId"],
+      "expr": "customerId == 42"
+    },
+    {
+      "id": "BAD-INV-STRING-TO-ENUM",
+      "kind": "invariant",
+      "subject": "Order.string-to-enum",
+      "scope": ["status"],
+      "expr": "status == \"approved\""
+    },
+    {
+      "id": "BAD-INV-UNKNOWN-SYMBOL",
+      "kind": "invariant",
+      "subject": "Order.unknown-symbol",
+      "scope": ["quantity"],
+      "expr": "unknownField == 1"
+    },
+    {
+      "id": "BAD-INV-EMPTY-SCOPE",
+      "kind": "invariant",
+      "subject": "Order.empty-scope",
+      "scope": [],
+      "expr": "approved == true"
+    },
+    {
+      "id": "BAD-INV-DIV-ZERO",
+      "kind": "invariant",
+      "subject": "Order.div-by-zero",
+      "scope": ["quantity"],
+      "expr": "quantity / 0 == 0"
+    },
+    {
+      "id": "BAD-INV-BAD-DATE",
+      "kind": "invariant",
+      "subject": "Order.invalid-calendar-date",
+      "scope": ["orderDate"],
+      "expr": "orderDate >= @2026-02-30"
+    },
+    {
+      "id": "BAD-INV-CALL-SYNTAX",
+      "kind": "invariant",
+      "subject": "Order.call-syntax",
+      "scope": ["quantity"],
+      "expr": "quantity(1) == 1"
+    },
+    {
+      "id": "BAD-ARITH-01",
+      "kind": "arithmetic-identity",
+      "subject": "Order.non-numeric-expr",
+      "target": "amount",
+      "inputs": ["quantity"],
+      "expr": "customerId"
+    },
+    {
+      "id": "BAD-ARITH-02",
+      "kind": "arithmetic-identity",
+      "subject": "Order.mixed-arith",
+      "target": "amount",
+      "inputs": ["quantity", "unitPrice"],
+      "expr": "quantity * unitPrice + 1"
+    },
+    {
+      "id": "BAD-ARITH-03",
+      "kind": "arithmetic-identity",
+      "subject": "Order.enum-target",
+      "target": "status",
+      "inputs": ["quantity"],
+      "expr": "quantity"
+    },
+    {
+      "id": "BAD-MERGE-01",
+      "kind": "merge-policy",
+      "subject": "Order.bad-strategy",
+      "target": "amount",
+      "strategy": "arbitrary",
+      "actor": "human:maintainer",
+      "expr": "approved == true"
+    },
+    {
+      "id": "BAD-LIFE-01",
+      "kind": "lifecycle-claim",
+      "subject": "Order.self-loop",
+      "entity": "Order",
+      "stateField": "status",
+      "from": "OrderStatus.draft",
+      "to": "OrderStatus.draft",
+      "claim": "self transition forbidden",
+      "expr": "approved == false"
+    },
+    {
+      "id": "BAD-LIFE-02",
+      "kind": "lifecycle-claim",
+      "subject": "Order.non-enum-state",
+      "entity": "Order",
+      "stateField": "customerId",
+      "from": "a",
+      "to": "b",
+      "claim": "state field must be an enum",
+      "expr": "approved == false"
+    },
+    {
+      "id": "BAD-COV-01",
+      "kind": "coverage-disposition",
+      "subject": "MC-06/illegal-disposition",
+      "surface": "check-model-consistency",
+      "checkId": "MC-06",
+      "disposition": "pass",
+      "denominator": 4,
+      "expr": "approved == true"
+    },
+    {
+      "id": "BAD-COV-02",
+      "kind": "coverage-disposition",
+      "subject": "MC-06/negative-denominator",
+      "surface": "check-model-consistency",
+      "checkId": "MC-06",
+      "disposition": "unknown",
+      "denominator": -1,
+      "expr": "approved == true"
+    },
+    {
+      "id": "BAD-KIND-01",
+      "kind": "fuzzy-guess",
+      "subject": "Order.illegal-kind",
+      "target": "quantity",
+      "expr": "quantity >= 0"
+    },
+    {
+      "id": "BAD-EXTRA-01",
+      "kind": "required",
+      "subject": "Order.extra-key",
+      "target": "customerId",
+      "surprise": true,
+      "expr": "approved == true"
+    }
+  ]
+}

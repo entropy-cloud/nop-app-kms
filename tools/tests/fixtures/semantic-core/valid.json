@@ -1,0 +1,120 @@
+{
+  "schema": "semantic-input-v1",
+  "enums": {
+    "OrderStatus": ["draft", "approved", "cancelled"],
+    "Region": ["east", "west"]
+  },
+  "fields": {
+    "amount": "decimal",
+    "quantity": "int",
+    "unitPrice": "decimal",
+    "taxRate": "decimal",
+    "status": "OrderStatus",
+    "region": "Region",
+    "customerId": "string",
+    "orderDate": "date",
+    "approved": "boolean",
+    "isVip": "boolean",
+    "discountQty": "int",
+    "tags": "set(string)",
+    "amounts": "list(decimal)"
+  },
+  "constraints": [
+    {
+      "id": "DOM-01",
+      "kind": "domain",
+      "subject": "Order.status",
+      "target": "status",
+      "allowed": ["OrderStatus.draft", "OrderStatus.approved", "OrderStatus.cancelled"],
+      "expr": "status == OrderStatus.draft || status == OrderStatus.approved || status == OrderStatus.cancelled"
+    },
+    {
+      "id": "REQ-01",
+      "kind": "required",
+      "subject": "Order.customerId",
+      "target": "customerId",
+      "expr": "approved == true"
+    },
+    {
+      "id": "COND-01",
+      "kind": "conditional-requirement",
+      "subject": "Order.customerId@approved",
+      "target": "customerId",
+      "antecedent": "approved",
+      "expr": "isVip == false || quantity > 0"
+    },
+    {
+      "id": "UNIQ-01",
+      "kind": "uniqueness",
+      "subject": "OrderLine.customerId",
+      "target": "customerId",
+      "scope": ["orderDate", "region"],
+      "expr": "quantity >= 0"
+    },
+    {
+      "id": "INCL-01",
+      "kind": "inclusion-dependency",
+      "subject": "Order.status->region",
+      "source": "status",
+      "target": "region",
+      "mapping": [
+        { "from": "OrderStatus.draft", "to": ["Region.east", "Region.west"] },
+        { "from": "OrderStatus.approved", "to": ["Region.east"] }
+      ],
+      "expr": "approved == false || region == Region.east"
+    },
+    {
+      "id": "INV-01",
+      "kind": "invariant",
+      "subject": "Order.date-order",
+      "scope": ["orderDate", "quantity"],
+      "expr": "orderDate >= @2026-01-01 && quantity > 0"
+    },
+    {
+      "id": "ARITH-01",
+      "kind": "arithmetic-identity",
+      "subject": "Order.amount-identity",
+      "target": "amount",
+      "inputs": ["unitPrice", "taxRate"],
+      "expr": "unitPrice * taxRate"
+    },
+    {
+      "id": "MERGE-01",
+      "kind": "merge-policy",
+      "subject": "Order.amount",
+      "target": "amount",
+      "strategy": "override",
+      "actor": "human:maintainer",
+      "expr": "approved == true"
+    },
+    {
+      "id": "LIFE-01",
+      "kind": "lifecycle-claim",
+      "subject": "OrderStatus.draft->approved",
+      "entity": "Order",
+      "stateField": "status",
+      "from": "OrderStatus.draft",
+      "to": "OrderStatus.approved",
+      "claim": "approval requires a non-negative quantity",
+      "expr": "quantity >= 0"
+    },
+    {
+      "id": "COV-01",
+      "kind": "coverage-disposition",
+      "subject": "MC-06/fsm-unknown-state-prop",
+      "surface": "check-model-consistency",
+      "checkId": "MC-06",
+      "disposition": "unknown",
+      "denominator": 4,
+      "expr": "status != OrderStatus.cancelled"
+    },
+    {
+      "id": "ARITH-INT-02",
+      "kind": "arithmetic-identity",
+      "subject": "OrderLine.qty-balance",
+      "target": "discountQty",
+      "inputs": ["quantity"],
+      "expr": "quantity / 2 + quantity % 2"
+    }
+  ]
+}
