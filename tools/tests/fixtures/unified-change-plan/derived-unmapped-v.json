@@ -1,0 +1,13 @@
+{
+  "schema": "derived-family-model-v1",
+  "runId": "df-1111111111111111",
+  "sourceHeads": {},
+  "nodes": [],
+  "edges": [],
+  "sets": {
+    "P": [{ "id": "orm:app.erp.sal.dao.entity.ErpSalOrder", "reason": "measured (epistemic=measured): hand edit", "evidence": "module-sales/model/app-erp-sales.orm.xml" }],
+    "D": [{ "id": "regenerate:every-regen:derived-gen-entity:ErpSalOrder", "reason": "measured (epistemic=measured): every-regen", "evidence": "module-sales/erp-sal-dao/src/main/java/app/erp/sal/dao/entity/_gen/_ErpSalOrder.java" }],
+    "F": [{ "id": "F:derives-from:ErpSalOrder", "reason": "measured (epistemic=measured): derives", "evidence": "tools/data/derived-family-report.json" }],
+    "V": [{ "id": "V:unmapped-obligation:ErpSalOrder", "reason": "heuristic: custom obligation without a mapped command", "evidence": "tools/data/derived-family-report.json" }]
+  }
+}

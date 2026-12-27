@@ -1,0 +1,25 @@
+{
+  "args": [
+    "--pattern",
+    "add-config-key-switch",
+    "--entity",
+    "ErpSalOrder",
+    "--key",
+    "erp.sal.enabled"
+  ],
+  "expected": {
+    "runId": "ucp-8cccff94f9156c1a",
+    "counts": {
+      "P": 3,
+      "D": 9,
+      "F": 41,
+      "V": 11
+    },
+    "unverified": 11,
+    "vCommands": [
+      "node tools/check-config-keys.mjs --data",
+      "node tools/check-model-consistency.mjs --model",
+      "npm run check:proofs"
+    ]
+  }
+}

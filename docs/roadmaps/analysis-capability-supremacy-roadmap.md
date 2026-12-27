@@ -27,18 +27,18 @@ audit-rounds: 0
 
 - [x] WI6 正交状态轴与一命题一证书 (Autonomy: plan-first; Deliverable: `tools/field-observability/` 新子命令族与 `field-coverage-certificate-v1`：`observation | mappingResolution | coverage | runtimeActivation | proposedBy | signoff` 六轴正交，不压成单一 status；每条证书含规范 JSON SHA-256 摘要、最小 14 字段证据、五条件严格否定门；明确禁止 `no-hit → absent/unused` 转述；owner doc `docs/design/field-observability-epistemics.md`; deps: WI1)
 - [x] WI7 全通道否定门与合成隔离 (Autonomy: plan-first; Deliverable: 覆盖手写 Java accessor、属性拷贝、MyBatis mapper XML、xbiz XPL、view 绑定、配置键消费、运行激活 evidence 的通道全集登记；`state: absent` 与 `NOT-APPLICABLE` 必须附通道全集、模式、范围、命中计数与 sweep 证据，门通过得 `not-covered`，否则降级 `coverage: unknown` + `verdict: unknown`；合成输入强制 `synthetic:true`、校准恒 `not-rated`，确定性回放工具 `replay-fixtures.mjs`; deps: WI6)
-- [ ] WI8 字段级影响分析与写语义契约 (Autonomy: plan-first; Deliverable: 在统一工件图上支持 `orm-field` 多跳到 `view-col`/`dict`/`java-method`/`rule`/`testcase`，方向标注 `in/out`；仅显式 operation contract 精确命中才输出 create/update 写候选，页面字段与控件恒只读候选；展示为 MCP `field_impact` 与 React 控制台字段视图; deps: WI6, WI10)
+- [x] WI8 字段级影响分析与写语义契约 (Autonomy: plan-first; Deliverable: 在统一工件图上支持 `orm-field` 多跳到 `view-col`/`dict`/`java-method`/`rule`/`testcase`，方向标注 `in/out`；仅显式 operation contract 精确命中才输出 create/update 写候选，页面字段与控件恒只读候选；展示为 MCP `field_impact` 与 React 控制台字段视图; deps: WI6, WI10)
 
 ### M4 — 行为语义、运行时差分与量守恒（补上 DSL ↔ Java 最后一环）
 
 - [x] WI9 运行时语义差分 harness ①③ (Autonomy: plan-first; Deliverable: 交付 `docs/design/fsm-proof-toolchain.md` 中长期 `harness-pending` 的差分 ① XDSL 装载一致性与 ③ 运行时 step 轨迹/守卫求值差分；以受控 Java harness 采集真实迁移轨迹，与 `fsm-lib/semantics.mjs` 的 `step()` 六类结果逐边对账，报告差分别名、approx 方向与 witness；owner doc `docs/design/fsm-proof-toolchain.md`; deps: WI4)
-- [ ] WI10 wf/task 语义差分 ④–⑨ 与 Bean 守卫穷举对账 (Autonomy: plan-first; Deliverable: 补齐 ④–⑨ 六项差分与 `assertCan*` 守卫方法 ↔ 声明式模型守卫的穷举对账；取消 WARN 封顶，改为四态 + approx/polarity 门禁；状态轴普查双口径（含/不含豁免）纳入 `nop-census-v1`; deps: WI9)
-- [ ] WI11 量恒等式、活性与多实体编排判定 (Autonomy: research-only 起步; Deliverable: 扩展 `check-model-consistency` MC-09 凭证模板借贷多重集平衡到全域量守恒带乘子归纳不变量证书；增加活性/公平/时序性质、多实体交错原子性、授权与职责分离、WF-net 编排健全性五类可判定义务及负例夹具；owner doc 增量; deps: WI5, WI10)
+- [x] WI10 wf/task 语义差分 ④–⑨ 与 Bean 守卫穷举对账 (Autonomy: plan-first; Deliverable: 补齐 ④–⑨ 六项差分与 `assertCan*` 守卫方法 ↔ 声明式模型守卫的穷举对账；取消 WARN 封顶，改为四态 + approx/polarity 门禁；状态轴普查双口径（含/不含豁免）纳入 `nop-census-v1`; deps: WI9)
+- [x] WI11 量恒等式、活性与多实体编排判定 (Autonomy: research-only 起步; Deliverable: 扩展 `check-model-consistency` MC-09 凭证模板借贷多重集平衡到全域量守恒带乘子归纳不变量证书；增加活性/公平/时序性质、多实体交错原子性、授权与职责分离、WF-net 编排健全性五类可判定义务及负例夹具；owner doc 增量; deps: WI5, WI10)
 
 ### M5 — 变更定位、派生家族与召回率校准（让"影响多大"可证伪）
 
-- [ ] WI12 派生家族与影子实体建模 (Autonomy: plan-first; Deliverable: `tools/derived-family.mjs` 建立 codegen 派生边与非派生手写覆盖（`x:override="replace"`）、一次性生成与每次重生成、影子实体、VFS Delta 层叠的显式模型；对"加一列"等标准变更输出必须手改集 P、重新生成集 D、依赖影响集 F、验证义务集 V 四集合；`analyzed/` 只读消费; deps: WI5, WI8)
-- [ ] WI13 变更模式库与 `change-plan` (Autonomy: plan-first; Deliverable: 关闭 `erp-change-impact-roadmap.md` WI6；沉淀典型变更模式（加字段、加状态迁移、加动作、覆写 bean、加配置键）到 `tools/change-patterns/`，`change-plan` 从变更点推导受影响工件与必跑验证集，逐条附证据面与 epistemic 类别; deps: WI12, `erp-change-impact` WI1)
+- [x] WI12 派生家族与影子实体建模 (Autonomy: plan-first; Deliverable: `tools/derived-family.mjs` 建立 codegen 派生边与非派生手写覆盖（`x:override="replace"`）、一次性生成与每次重生成、影子实体、VFS Delta 层叠的显式模型；对"加一列"等标准变更输出必须手改集 P、重新生成集 D、依赖影响集 F、验证义务集 V 四集合；`analyzed/` 只读消费; deps: WI5, WI8)
+- [x] WI13 变更模式库与 `change-plan` (Autonomy: plan-first; Deliverable: 关闭 `erp-change-impact-roadmap.md` WI6；沉淀典型变更模式（加字段、加状态迁移、加动作、覆写 bean、加配置键）到 `tools/change-patterns/`，`change-plan` 从变更点推导受影响工件与必跑验证集，逐条附证据面与 epistemic 类别; deps: WI12, `erp-change-impact` WI1)
 - [ ] WI14 git 历史变更集召回基准 (Autonomy: research-only 起步; Deliverable: 关闭 `erp-change-impact-roadmap.md` WI8；以真实提交变更集为真值，计算 P/D/F/V 预测集合的召回率与精确率，作为所有"影响范围"断言的可证伪回归基准，禁止只由工具自报数字自证; deps: WI13)
 - [ ] WI15 `resource-deps` 摄入与对象图补齐 (Autonomy: plan-first（跨仓触发）; Deliverable: 关闭 `erp-change-impact-roadmap.md` WI7 与 WI13；触发并摄入 `resource-deps`，把特征/测试/问题/运行证据的类型化链接铸入知识对象图，消除 `knowledge-objects.sqlite` 0 链接与 `degraded-anchor` 210 gaps; deps: WI10)
 

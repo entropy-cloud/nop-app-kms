@@ -1,0 +1,22 @@
+{
+  "args": [
+    "--pattern",
+    "override-delta-bean",
+    "--entity",
+    "ErpSalOrder"
+  ],
+  "expected": {
+    "runId": "ucp-d1ad66367977f90a",
+    "counts": {
+      "P": 4,
+      "D": 9,
+      "F": 56,
+      "V": 10
+    },
+    "unverified": 7,
+    "vCommands": [
+      "node tools/check-model-consistency.mjs --model",
+      "npm run check:proofs"
+    ]
+  }
+}

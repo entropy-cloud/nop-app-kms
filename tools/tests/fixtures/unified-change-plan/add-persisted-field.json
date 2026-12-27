@@ -1,0 +1,24 @@
+{
+  "args": [
+    "--pattern",
+    "add-persisted-field",
+    "--entity",
+    "ErpSalOrder",
+    "--field",
+    "newAmount"
+  ],
+  "expected": {
+    "runId": "ucp-d3d1beeb2632a668",
+    "counts": {
+      "P": 4,
+      "D": 21,
+      "F": 121,
+      "V": 15
+    },
+    "unverified": 4,
+    "vCommands": [
+      "node tools/check-model-consistency.mjs --model",
+      "npm run check:proofs"
+    ]
+  }
+}

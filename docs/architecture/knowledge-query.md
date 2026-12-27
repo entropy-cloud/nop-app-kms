@@ -951,3 +951,10 @@ Deep research on reference knowledge-base projects and their mapping to this des
 - 标准变更输入 `derived-change-input-v1`：顶层封闭键 `{schema, familyModelPath, change}`；`change` 封闭键 `{kind, entity, field?}`，`kind` 封闭集 `add-column|add-state-transition|add-action|override-delta-bean|add-config-key`；对 `add-column` 等标准变更输出 P/D/F/V 四集合，逐项附证据面与 epistemic；`D` 必须区分 `every-regen` 与 `once`（一次性生成标 `generation: once` 且不误列为每次重生成）。
 - CLI `node tools/derived-family.mjs --model <derived-family-report.json> --shadows <shadow-entities-report.json> --layouts <layout-override-report.json> --change <change.json> [--graph <artifact-graph.sqlite>] [--strict] [--out <path>]`：usage/缺输入/封闭键错/`--out` 写 `analyzed/` exit 2；`--strict` 且 `P` 或 `D` 为空（零分母）exit 1；正常 exit 0。
 - `tools/data/{derived-family,shadow-entities,layout-override}-report.json` 与 `tools/model-surface-report.mjs` 为只读输入，保持零字节改动；`analyzed/` 与 sibling ERP 仓只读消费，不写入、不重建。
+
+## Unified Change Plan Projection
+
+- `unified-change-plan-v1`（JSON）顶层封闭键 `{schema, runId, pattern, change, sets, evidence, epistemic, unverified}`；`runId = ucp- + sha256(canonicalJson(input))[0:16]`（UTF-8 字节序键排序 JSON，无时间戳）；`pattern` 为五类 `change-pattern-v1` id 之一；`change` 为定位参数 `{entity, action?, key?, field?}`。
+- `sets` 封闭键 `{P, D, F, V}`，每集合为 `{id, kind, source, evidenceRef, epistemic, reason}` 数组：`source ∈ pattern|derived-family|artifact-graph|string-bindings|code-impact|converter`，`epistemic ∈ measured|heuristic|judged`（禁止 `proved` 冒充静态预测）；`P` 必须手改集、`D` 重新生成集（区分 `every-regen`/`once`）、`F` 依赖影响集、`V` 必跑验证义务集（映射 `MC-*`/`_cases`/state-machine proof/`check:proofs` 真实命令）。
+- `evidence` 为 `{surface, path, lines?}` 数组；`unverified` 为 `{id, reason, evidenceRef}` 数组（如 heuristic 模式未升级 `measured`、残差 553 中未命中项），禁止把未校准预测写成 `measured`。
+- CLI `node tools/unified-change-plan.mjs --pattern <id> --entity <Entity> [--action <name>] [--key <key>] [--field <field>] [--derived <derived-family-report.json>] [--out <path>] [--strict] [--out-protected-check]`：usage/未知 pattern/缺 entity/封闭键错/写 `analyzed/` exit 2；`--strict` 且任四集合为空或 `V` 无验证命令 exit 1；正常 exit 0；三冻结夹具与既有模式/报告字节不变。

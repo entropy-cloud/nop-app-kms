@@ -1,0 +1,25 @@
+{
+  "args": [
+    "--pattern",
+    "add-state-transition-policy",
+    "--entity",
+    "ErpCtContract",
+    "--action",
+    "approve"
+  ],
+  "expected": {
+    "runId": "ucp-eed0fd7fe884413f",
+    "counts": {
+      "P": 5,
+      "D": 9,
+      "F": 138,
+      "V": 13
+    },
+    "unverified": 10,
+    "vCommands": [
+      "node tools/check-model-consistency.mjs --model",
+      "node tools/fsm-check.mjs --report",
+      "npm run check:proofs"
+    ]
+  }
+}

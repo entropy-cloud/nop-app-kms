@@ -1,0 +1,25 @@
+{
+  "args": [
+    "--pattern",
+    "add-action-processor",
+    "--entity",
+    "ErpSalOrder",
+    "--action",
+    "approve"
+  ],
+  "expected": {
+    "runId": "ucp-65553364dc945c96",
+    "counts": {
+      "P": 5,
+      "D": 9,
+      "F": 159,
+      "V": 11
+    },
+    "unverified": 3,
+    "vCommands": [
+      "node tools/check-model-consistency.mjs --model",
+      "node tools/ingest-feature-registry.mjs --recipe",
+      "npm run check:proofs"
+    ]
+  }
+}
