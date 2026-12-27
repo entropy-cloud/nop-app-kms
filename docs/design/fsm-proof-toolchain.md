@@ -47,6 +47,14 @@
 
 - 运行时差分 harness（nop-fsm test scope）归 nop-entropy，Bean 守卫穷举 harness（JUnit）归 nop-app-erp；KMS 不重写、不搬移 Java harness 实体。真实装载快照与 step 轨迹采集必须发生在 entropy 仓，属 ask-first/plan-first：KMS 侧只产出契约与就绪的 harness 提案（staging 于本仓 `_tmp/`）；实体落仓与 `mvn` 执行须经 lead/人批准；批准落仓路径必须使用全新 entropy worktree + 新分支（基于 pin 的提交，一目录一分支），entropy master worktree 仅只读。未批准时诚实输出 `skipped(non-projectable)`，①③ 登记状态保持 `harness-pending` 不动。
 
+**真实装载/轨迹采集 harness 设计（entropy nop-fsm test scope，正式设计；提案实体见 KMS 仓 `_tmp/wi23/entropy-harness-proposal/`，落仓时原样移植）**
+
+- **采集器**：`FsmRuntimeTraceCollector`（JUnit，`nop-fsm/nop-fsm-core` test scope 新增文件，零既有文件改动）——对 107 个真实 erp `.fsm.xml` 逐文件：(1) 装载阶段经 xdsl 规范化装载并导出 `runtime-trace-v1.snapshots`（逐文件规范化模型快照）；(2) 执行阶段按每状态机的事件矩阵驱动迁移，记录每条边的六类 step 结果（迁移/吞没/异常/守卫拒绝/无事件/重入），导出 `runtime-trace-v1.steps`。
+- **导出 CLI**：`ExportTraceCli`（test scope）将采集结果序列化为 `runtime-trace-v1`（封闭键、无时间戳、逐条目 sourceHead/pin 提交、排序确定性），输出只落 KMS 仓 `_tmp/wi23/traces/`（含 `manifest.json`：文件清单 + sha256 + entropyHead + mvn 命令）。
+- **运行命令**：`mvn -pl nop-fsm/nop-fsm-core test -Dtest=FsmRuntimeTraceCollector`（限模块；JAVA_HOME 默认 PATH JDK，冲突时按提案覆盖并记录）。
+- **落仓纪律**：全新 entropy worktree + 新分支（`git worktree add <path> -b wi23-fsm-runtime-harness <pinned-commit>`，一目录一分支），master worktree 只读；落仓文件仅 test scope 新增，不触碰任何既有 Java。
+- **验收与状态迁移**：KMS 侧 `runtime-load-diff` / `runtime-step-diff` 以真值重判 ①③；判定结论经 `docs/logs/<date>.md` 结论条目 + 指针回填差分登记表后，①③ 方可按转移纪律迁出 `harness-pending`（迁 `differential-green` 或 `differential-divergent` 逐边归因）。
+
 ## 3. `tools/fsm-lib/` 布局
 
 | 模块 | 职责 |
