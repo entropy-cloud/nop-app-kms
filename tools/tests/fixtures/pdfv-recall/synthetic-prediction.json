@@ -1,0 +1,41 @@
+{
+  "schema": "pdfv-synthetic-prediction-v1",
+  "cases": [
+    {
+      "commit": "syn0000001",
+      "runId": "ucp-syn000000000001",
+      "sets": {
+        "P": [
+          { "id": "p1", "evidenceRef": "module-x/model/app-erp-x.orm.xml" },
+          { "id": "p2", "evidenceRef": "module-x/erp-x-service/src/main/java/app/erp/x/service/entity/SynEntityBizModel.java:42" },
+          { "id": "p3", "evidenceRef": "analyzed/erp-model/indexes.json#entityToModule" }
+        ],
+        "D": [
+          { "id": "d1", "evidenceRef": "module-x/erp-x-dao/src/main/java/app/erp/x/dao/entity/_gen/_SynEntity.java" },
+          { "id": "d2", "evidenceRef": "module-x/erp-x-dao/src/main/resources/_vfs/erp/x/orm/_app.orm.xml#vfs-delta" },
+          { "id": "d3", "evidenceRef": "module-x/deploy/sql/postgresql/_create_erp-x.sql" }
+        ],
+        "F": [
+          { "id": "f1", "evidenceRef": "module-x/erp-x-service/src/main/java/app/erp/x/service/processor/SynEntitySaveProcessor.java" },
+          { "id": "f2", "evidenceRef": "packages/kms-search/index-data/artifact-graph.sqlite#artifact_edges" }
+        ],
+        "V": [
+          { "id": "v1", "evidenceRef": "module-x/erp-x-service/_cases/app/erp/x/service/TestSynEntity/testSave/autotest.yaml" },
+          { "id": "v2", "evidenceRef": "tools/data/change-patterns/add-persisted-field.json#V[0]" }
+        ]
+      },
+      "unverified": [{ "id": "u1", "reason": "pattern epistemic=heuristic" }]
+    },
+    {
+      "commit": "syn0000002",
+      "runId": "ucp-syn000000000002",
+      "sets": {
+        "P": [],
+        "D": [],
+        "F": [{ "id": "f1", "evidenceRef": "module-x/erp-x-service/src/main/java/app/erp/x/service/ErpXConstants.java" }],
+        "V": []
+      },
+      "unverified": [{ "id": "u1", "reason": "pattern epistemic=heuristic" }]
+    }
+  ]
+}

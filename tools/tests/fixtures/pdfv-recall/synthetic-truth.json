@@ -1,0 +1,49 @@
+{
+  "schema": "pdfv-synthetic-truth-v1",
+  "cases": [
+    {
+      "commit": "syn0000001",
+      "pattern": "add-persisted-field",
+      "entity": "SynEntity",
+      "files": {
+        "module-x/model/app-erp-x.orm.xml": "M",
+        "module-x/erp-x-dao/src/main/java/app/erp/x/dao/entity/_gen/_SynEntity.java": "M",
+        "module-x/erp-x-dao/src/main/resources/_vfs/erp/x/orm/_app.orm.xml": "M",
+        "module-x/erp-x-api/src/main/java/app/erp/x/api/beans/SynEntityInputBean.java": "M",
+        "module-x/erp-x-service/src/main/java/app/erp/x/service/entity/SynEntityBizModel.java": "M",
+        "module-x/erp-x-service/src/main/java/app/erp/x/service/processor/SynEntitySaveProcessor.java": "M",
+        "module-x/erp-x-service/_cases/app/erp/x/service/TestSynEntity/testSave/autotest.yaml": "A"
+      },
+      "matrix": {
+        "P": { "module-x/model/app-erp-x.orm.xml": "M" },
+        "D": {
+          "module-x/erp-x-dao/src/main/java/app/erp/x/dao/entity/_gen/_SynEntity.java": "M",
+          "module-x/erp-x-dao/src/main/resources/_vfs/erp/x/orm/_app.orm.xml": "M"
+        },
+        "handEdit": {
+          "module-x/erp-x-api/src/main/java/app/erp/x/api/beans/SynEntityInputBean.java": "M",
+          "module-x/erp-x-service/src/main/java/app/erp/x/service/entity/SynEntityBizModel.java": "M",
+          "module-x/erp-x-service/src/main/java/app/erp/x/service/processor/SynEntitySaveProcessor.java": "M",
+          "module-x/erp-x-service/_cases/app/erp/x/service/TestSynEntity/testSave/autotest.yaml": "A"
+        }
+      }
+    },
+    {
+      "commit": "syn0000002",
+      "pattern": "add-config-key-switch",
+      "entity": "erp-x.syn-enabled",
+      "files": {
+        "module-x/erp-x-service/src/main/java/app/erp/x/service/ErpXConstants.java": "M",
+        "module-x/erp-x-service/_cases/app/erp/x/service/TestSynSwitch/testOn/autotest.yaml": "A"
+      },
+      "matrix": {
+        "P": {},
+        "D": {},
+        "handEdit": {
+          "module-x/erp-x-service/src/main/java/app/erp/x/service/ErpXConstants.java": "M",
+          "module-x/erp-x-service/_cases/app/erp/x/service/TestSynSwitch/testOn/autotest.yaml": "A"
+        }
+      }
+    }
+  ]
+}
