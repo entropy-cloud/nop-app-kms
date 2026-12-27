@@ -65,6 +65,16 @@ export const KNOWLEDGE_OBJECT_TYPES = [
   // docs/design/model-check-ingestion.md "knowledge-report ingestion",
   // projection in src/knowledge-report.ts.
   'derived-knowledge',
+  // erp-change-impact M2-WI13 (audit E-12 step 2 / K-12): the six families of the
+  // analyzed/erp-knowledge/knowledge.json package, cast into the same WI1 envelope
+  // by tools/cast-erp-knowledge-objects.mjs. Appended after the existing 11 types
+  // so stored ids, order-sensitive fixtures and existing consumers stay untouched.
+  'erp-doc',
+  'erp-feature',
+  'erp-test-case',
+  'erp-issue',
+  'erp-run',
+  'erp-annotation',
 ] as const;
 
 export const KNOWLEDGE_OBJECT_STATUSES = ['draft', 'accepted', 'superseded', 'deprecated'] as const;
@@ -79,6 +89,17 @@ export const TYPED_LINK_TYPES = [
   // T4 (requirements-traceability design §5.5): requirement → requirement dependency;
   // the write rules below enforce the direction, target syntax and unresolved reasons.
   'depends-on',
+  // erp-change-impact M2-WI13: the closed eight-type link vocabulary of the
+  // analyzed/erp-knowledge/knowledge.json package (tools/ingest-knowledge-export.mjs);
+  // additive, appended after the original seven types.
+  'covers',
+  'covered-by',
+  'tracks',
+  'tracked-by',
+  'evidenced-by',
+  'evidence-for',
+  'annotates',
+  'documented-in',
 ] as const;
 
 export const KNOWLEDGE_ANCHOR_KINDS = [

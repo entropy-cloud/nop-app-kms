@@ -507,11 +507,19 @@ void test('existing link types regress nothing under the extended closed set', (
   assert.equal(anchored.links[0].resolved, true);
   assert.deepEqual([...(TYPED_LINK_TYPES as readonly string[])].sort(), [
     'affects',
+    'annotates',
     'cites',
+    'covered-by',
+    'covers',
     'depends-on',
     'derived-from',
+    'documented-in',
+    'evidence-for',
+    'evidenced-by',
     'implements',
     'supersedes',
+    'tracked-by',
+    'tracks',
     'verifies',
   ]);
 });
