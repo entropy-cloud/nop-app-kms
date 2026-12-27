@@ -22,3 +22,4 @@ When a bug, retrospective, or audit reveals a repeatable pattern, consider promo
 - `08-count-generated-shadow-trees-by-path-not-output-line.md`
 - `10-check-gates-must-not-hard-validate-gitignored-runtime-artifacts.md`
 - `11-relative-repo-root-deploy-copies-are-silently-broken.md`
+- `12-verify-baseline-and-entry-contract-before-planning-cross-repo-work.md`
