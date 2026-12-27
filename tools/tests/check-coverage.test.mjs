@@ -142,15 +142,15 @@ void test('CLI: deterministic rerun on --denominator fixture, strict exit 1, --g
   assert.match(missing.stderr, /missing required input/);
 });
 
-void test('live data: strict gate exits 1 on unknown=52965; npm run check:coverage records truthful violations', () => {
+void test('live data: strict gate exits 1 on unknown=52963; npm run check:coverage records truthful violations', () => {
   const strict = run(CLI, ['--out', path.join(tmp(), 'strict.json')]);
   assert.equal(strict.status, 1, strict.stderr);
   const strictReport = JSON.parse(strict.stdout);
   assert.equal(strictReport.schema, SCHEMA);
   assert.equal(strictReport.strictGate, 'fail');
-  assert.equal(strictReport.denominatorSummary.unknown, 52965);
-  assert.equal(strictReport.denominatorSummary.modeled, 18871);
-  assert.ok(strictReport.violations.some((v) => v.class === 'unknown' && v.count === 52965));
+  assert.equal(strictReport.denominatorSummary.unknown, 52963);
+  assert.equal(strictReport.denominatorSummary.modeled, 18873);
+  assert.ok(strictReport.violations.some((v) => v.class === 'unknown' && v.count === 52963));
   const npm = spawnSync('npm', ['run', 'check:coverage', '--silent'], { cwd: REPO, encoding: 'utf8' });
   assert.equal(npm.status, 0, npm.stderr);
   const statusReport = JSON.parse(npm.stdout);
@@ -159,24 +159,20 @@ void test('live data: strict gate exits 1 on unknown=52965; npm run check:covera
   assert.deepEqual(statusReport.violations, strictReport.violations);
 });
 
-void test('attribution registry: closed categories, exact 142-finding inventory, evidence and honesty', () => {
+void test('attribution registry: closed categories, exact 1-finding inventory, evidence and honesty', () => {
   const rec = JSON.parse(fs.readFileSync(ATTRIBUTION, 'utf8'));
   assert.deepEqual(Object.keys(rec).sort(), ['attributionHash', 'counts', 'findings', 'keys', 'runId', 'schema']);
   assert.equal(rec.schema, 'convergence-attribution-v1');
   assert.equal(rec.attributionHash, computeAttributionHash(rec));
-  assert.equal(rec.counts.error, 38);
-  assert.equal(rec.counts.warn, 104);
-  assert.equal(rec.counts.problems, 142);
-  assert.equal(rec.findings.length, 142);
-  assert.equal(rec.keys.length, 5);
+  assert.equal(rec.counts.error, 0);
+  assert.equal(rec.counts.warn, 1);
+  assert.equal(rec.counts.problems, 1);
+  assert.equal(rec.findings.length, 1);
+  assert.equal(rec.keys.length, 1);
   assert.equal(rec.counts.unexplained, 0);
-  assert.equal(rec.counts.erpDefectsAwaitingFix, 142);
+  assert.equal(rec.counts.erpDefectsAwaitingFix, 1);
   assert.deepEqual(attributionKeys(rec), [
-    'MC-06/fsm-entity-name-unmapped',
     'MC-06/fsm-state-value-not-in-dict',
-    'MC-06/fsm-unknown-entity',
-    'MC-06/fsm-unknown-state-prop',
-    'MC-09/voucher-template-balance-unproven',
   ]);
   for (const f of rec.findings) {
     assert.ok(ATTRIBUTION_CATEGORIES.includes(f.category));
@@ -189,7 +185,7 @@ void test('attribution registry: closed categories, exact 142-finding inventory,
     assert.ok(f.rationale.length > 20);
   }
   assert.throws(() => validateAttribution({ ...rec, keys: [{ ...rec.keys[0], category: 'PASS' }] }), /illegal attribution category/);
-  assert.throws(() => validateAttribution({ ...rec, findings: rec.findings.slice(1) }, Array.from({ length: 142 }, (_, i) => ({ check: 'X', code: 'Y', backlinks: [{ surface: 'fsm', file: `f${i}` }] }))), /attribution record missing problem/);
+  assert.throws(() => validateAttribution({ ...rec, findings: rec.findings.slice(1) }, [{ check: 'MC-06', code: 'fsm-state-value-not-in-dict', backlinks: [{ surface: 'fsm', file: 'state-machines/generated/ErpPrjProjectSettlementDocumentStateMachine.fsm.xml' }] }]), /attribution record missing problem/);
 });
 
 void test('CLI --verify-convergence: exit 0 with unexplained=0 while strictGate=fail is recorded', () => {
@@ -202,10 +198,10 @@ void test('CLI --verify-convergence: exit 0 with unexplained=0 while strictGate=
   assert.equal(report.gateStatus, 'violations-recorded');
   assert.equal(report.assertion, 'convergence-unexplained-zero-with-truthful-coverage-violations');
   assert.deepEqual(report.convergence, {
-    error: 38, warn: 104, info: 3922, problems: 142, attributed: 142,
+    error: 0, warn: 1, info: 3954, problems: 1, attributed: 1,
     unexplained: 0, deepQuestionsFailed: null, exitCode: 0, unexplainedKeys: [],
   });
-  assert.equal(report.attribution.erpDefectsAwaitingFix, 142);
+  assert.equal(report.attribution.erpDefectsAwaitingFix, 1);
   assert.match(report.attribution.attributionHash, /^[a-f0-9]{64}$/);
   const bad = run(CLI, ['--verify-convergence', '--attribution', path.join(tmp(), 'absent.json')]);
   assert.equal(bad.status, 2);
@@ -221,8 +217,8 @@ void test('roadmap checkbox consistency: parse, stale tick exit 1, honest reopen
   const failWithEmpty = buildReport({ denominator: denomFixture([{ surface: 's', checkId: 'c' }]), mode: 'strict' });
   const coveragePass = buildReport({ denominator: denomFixture([{ surface: 's', checkId: 'c', modeled: 1 }]), mode: 'strict' });
   const dirty = {
-    convergence: { unexplained: 0, problems: 142, exitCode: 0 },
-    attribution: { erpDefectsAwaitingFix: 142 },
+    convergence: { unexplained: 0, problems: 1, exitCode: 0 },
+    attribution: { erpDefectsAwaitingFix: 1 },
   };
   const clean = {
     convergence: { unexplained: 0, problems: 0, exitCode: 0 },
@@ -233,7 +229,7 @@ void test('roadmap checkbox consistency: parse, stale tick exit 1, honest reopen
   assert.equal(judge({ claims: convergenceClaims(rows), coverage: coveragePass, converge: clean }).consistent, true);
   const openRows = parseRoadmapCheckboxes(`# R\n${unchecked}`);
   assert.equal(judge({ claims: convergenceClaims(openRows), coverage: coverageFail, converge: dirty }).consistent, true);
-  assert.equal(judge({ claims: convergenceClaims(openRows), coverage: coverageFail, converge: { ...dirty, convergence: { unexplained: 2, problems: 142, exitCode: 1 } } }).consistent, true);
+  assert.equal(judge({ claims: convergenceClaims(openRows), coverage: coverageFail, converge: { ...dirty, convergence: { unexplained: 2, problems: 1, exitCode: 1 } } }).consistent, true);
   assert.equal(judge({ claims: convergenceClaims(openRows), coverage: coveragePass, converge: clean }).consistent, false);
   assert.equal(judge({ claims: [], coverage: coverageFail, converge: dirty }).consistent, false);
   assert.throws(() => validateCoverageReport({ ...coverageFail, strictGate: 'green' }), /illegal strictGate/);
@@ -246,7 +242,7 @@ void test('CLI check-roadmap-consistency: real roadmap passes honest reopen; sta
   const realReport = JSON.parse(real.stdout);
   assert.equal(realReport.strictGate, 'fail');
   assert.equal(realReport.convergence.unexplained, 0);
-  assert.equal(realReport.erpDefectsAwaitingFix, 142);
+  assert.equal(realReport.erpDefectsAwaitingFix, 1);
   assert.equal(realReport.verdict.consistent, true);
   const stale = path.join(d, 'stale.md');
   fs.writeFileSync(stale, '- [x] WI10 收敛验收：零未解释问题\n');

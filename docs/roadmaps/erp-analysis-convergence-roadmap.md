@@ -55,7 +55,7 @@ audit-rounds: 0
 
 ### E4 — 收敛
 
-- [ ] WI10 收敛验收：零未解释问题（按本文件「问题定义」逐类计数为 0），且深度问题集全部通过（deps: E1, E2, E3）。重开原因：MC-06..09 实跑 `error=38 / warn=104`，逐条归因登记在 `tools/data/convergence-attribution.json`（`convergence-attribution-v1`，142 条全部为 `erp-defect-awaiting-fix`，含证据路径与 epistemic），`convergence.mjs --attributed` 得 `attributed=142 / unexplained=0` exit 0，但真实 erp 缺陷尚未在上游修复；按「问题定义」第 1/2 条，未解释归零不等于缺陷归零，须在 nop-app-erp 修复后再勾选本项。覆盖门实况：`npm run check:coverage` 诚实记录 `unknown=52965`（`coverage-check-v1` `strictGate=fail`），严格门 `node tools/check-coverage.mjs` exit 1。
+- [ ] WI10 收敛验收：零未解释问题（按本文件「问题定义」逐类计数为 0），且深度问题集全部通过（deps: E1, E2, E3）。重开原因：上游 141/142 已修复，当前实跑 `error=0 / warn=1 / info=3954`，唯一残留 `MC-06/fsm-state-value-not-in-dict`（`ErpPrjProjectSettlementDocumentStateMachine.fsm.xml` 的 `APPROVED` 与共享业务字典 `erp-prj/project-status` 选项集冲突）登记在 `tools/data/convergence-attribution.json`（`convergence-attribution-v1`，1 条 `erp-defect-awaiting-fix` / `epistemic=measured`，含证据路径），属待人工业务裁决的业务字典漂移，KMS 不静默豁免；`convergence.mjs --attributed` 得 `attributed=1 / unexplained=0` exit 0，但 `unexplained=0` 仅表示台账 1:1 配对封闭，不等于零真实问题（`problems=1`、`erpDefectsAwaitingFix=1`），按「问题定义」第 1/2 条须待人工业务裁决消除该缺陷后再勾选本项。覆盖门实况：`npm run check:coverage` 诚实记录 `unknown=52963`（`coverage-check-v1` `strictGate=fail`），严格门 `node tools/check-coverage.mjs` exit 1；历史归因快照见 `docs/analysis/2026-12-27-2020-attribution-baseline-142.json`，共识裁决见 `docs/discussions/2026-12-27-2020-consensus-{a2,b2}-attribution-rebaseline.md`。
 
 ## Dependency Graph
 

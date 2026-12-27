@@ -1,0 +1,3252 @@
+{
+  "schema": "convergence-attribution-v1",
+  "runId": "ca-40652f1cdd4a4bde",
+  "attributionHash": "ba9f164ebc821ab49dd3f84db9abb777b7718561cfca76263c7fd2b66ed6be50",
+  "counts": {
+    "error": 38,
+    "warn": 104,
+    "problems": 142,
+    "keys": 5,
+    "attributed": 142,
+    "unexplained": 0,
+    "erpDefectsAwaitingFix": 142,
+    "toolFalsePositive": 0,
+    "strategy": 0,
+    "declaredPolicy": 0
+  },
+  "keys": [
+    {
+      "check": "MC-06",
+      "code": "fsm-entity-name-unmapped",
+      "severity": "warn",
+      "count": 2,
+      "category": "erp-defect-awaiting-fix",
+      "epistemic": "measured",
+      "evidence": [
+        "erp:state-machines/generated/ErpHrSalaryPaymentStateMachine.fsm.xml:3",
+        "erp:state-machines/generated/ErpQaInspectionResultStateMachine.fsm.xml:3",
+        "erp:state-machines/generated/coverage-report.json",
+        "erp:tools/extract-state-machines.mjs:162"
+      ],
+      "rationale": "2 条 warn：生成 FSM 对应 Java Bean 名无法映射到 erp ORM 实体短名；真实 erp 模型不一致。"
+    },
+    {
+      "check": "MC-06",
+      "code": "fsm-state-value-not-in-dict",
+      "severity": "warn",
+      "count": 101,
+      "category": "erp-defect-awaiting-fix",
+      "epistemic": "measured",
+      "evidence": [
+        "analyzed/erp-orm/indexes.json",
+        "erp:docs/architecture/document-engine.md:28",
+        "erp:module-common-service/src/main/resources/_vfs/dict/erp/doc-status.dict.yaml:9",
+        "erp:state-machines/generated/ErpAstAssetCapitalizationApprovalStateMachine.fsm.xml:3",
+        "erp:state-machines/generated/ErpAstDisposalApprovalStateMachine.fsm.xml:3",
+        "erp:state-machines/generated/ErpAstMergeApprovalStateMachine.fsm.xml:3",
+        "erp:state-machines/generated/ErpAstMovementApprovalStateMachine.fsm.xml:3",
+        "erp:state-machines/generated/ErpAstSplitApprovalStateMachine.fsm.xml:3",
+        "erp:state-machines/generated/ErpAstValueAdjustmentApprovalStateMachine.fsm.xml:3",
+        "erp:state-machines/generated/ErpCsTicketStateMachine.fsm.xml:3",
+        "erp:state-machines/generated/ErpFinBudgetScenarioApprovalStateMachine.fsm.xml:3",
+        "erp:state-machines/generated/ErpFinEmployeeAdvanceApprovalStateMachine.fsm.xml:3",
+        "erp:state-machines/generated/ErpFinExpenseClaimApprovalStateMachine.fsm.xml:3",
+        "erp:state-machines/generated/ErpMfgSubcontractOrderApprovalStateMachine.fsm.xml:3",
+        "erp:state-machines/generated/ErpMfgWorkOrderApprovalStateMachine.fsm.xml:3",
+        "erp:state-machines/generated/ErpMntSparePartUsageApprovalStateMachine.fsm.xml:3",
+        "erp:state-machines/generated/ErpPrjProjectSettlementApprovalStateMachine.fsm.xml:3",
+        "erp:state-machines/generated/ErpPrjProjectSettlementDocumentStateMachine.fsm.xml:3",
+        "erp:state-machines/generated/ErpPurInvoiceApprovalStateMachine.fsm.xml:3",
+        "erp:state-machines/generated/ErpPurOrderApprovalStateMachine.fsm.xml:3",
+        "erp:state-machines/generated/ErpPurPaymentApprovalStateMachine.fsm.xml:3",
+        "erp:state-machines/generated/ErpPurQuotationApprovalStateMachine.fsm.xml:3",
+        "erp:state-machines/generated/ErpPurReceiveApprovalStateMachine.fsm.xml:3",
+        "erp:state-machines/generated/ErpPurRequisitionApprovalStateMachine.fsm.xml:3",
+        "erp:state-machines/generated/ErpPurReturnApprovalStateMachine.fsm.xml:3",
+        "erp:state-machines/generated/ErpPurRfqApprovalStateMachine.fsm.xml:3",
+        "erp:state-machines/generated/ErpQaInspectionApprovalStateMachine.fsm.xml:3",
+        "erp:state-machines/generated/ErpSalDeliveryApprovalStateMachine.fsm.xml:3",
+        "erp:state-machines/generated/ErpSalInvoiceApprovalStateMachine.fsm.xml:3",
+        "erp:state-machines/generated/ErpSalOrderApprovalStateMachine.fsm.xml:3",
+        "erp:state-machines/generated/ErpSalQuotationApprovalStateMachine.fsm.xml:3",
+        "erp:state-machines/generated/ErpSalReceiptApprovalStateMachine.fsm.xml:3",
+        "erp:state-machines/generated/ErpSalReturnApprovalStateMachine.fsm.xml:3",
+        "erp:tools/extract-state-machines.mjs:181"
+      ],
+      "rationale": "101 条 warn 均为 erp 生成 FSM 状态值集合与 ORM docStatus 指向字典选项集冲突；erp 声明具体状态值归各域 state-machine.md，但生成 FSM 与硬编码 docStatus/通用字典未对齐，属真实 erp 模型/字典缺陷，须上游修复。"
+    },
+    {
+      "check": "MC-06",
+      "code": "fsm-unknown-entity",
+      "severity": "error",
+      "count": 1,
+      "category": "erp-defect-awaiting-fix",
+      "epistemic": "measured",
+      "evidence": [
+        "erp:docs/design/inventory/state-machine.md",
+        "erp:state-machines/inv-move.fsm.xml:6",
+        "erp:tools/check-model-consistency.mjs"
+      ],
+      "rationale": "1 条 error：state-machines/inv-move.fsm.xml:6 声明实体 ErpInvMove 在ORM全集不存在；真实 erp 模型缺陷。"
+    },
+    {
+      "check": "MC-06",
+      "code": "fsm-unknown-state-prop",
+      "severity": "error",
+      "count": 37,
+      "category": "erp-defect-awaiting-fix",
+      "epistemic": "measured",
+      "evidence": [
+        "erp:docs/architecture/document-engine.md:24",
+        "erp:docs/architecture/entity-state-machine-bean.md:31",
+        "erp:state-machines/ct-contract.fsm.xml:4",
+        "erp:state-machines/generated/ErpApsOperationOrderStateMachine.fsm.xml:3",
+        "erp:state-machines/generated/ErpAstAssetStateMachine.fsm.xml:3",
+        "erp:state-machines/generated/ErpAstDepreciationScheduleStateMachine.fsm.xml:3",
+        "erp:state-machines/generated/ErpAstInventoryStateMachine.fsm.xml:3",
+        "erp:state-machines/generated/ErpAstMaintenanceStateMachine.fsm.xml:3",
+        "erp:state-machines/generated/ErpB2bAsnStateMachine.fsm.xml:3",
+        "erp:state-machines/generated/ErpB2bEdiDocStateMachine.fsm.xml:3",
+        "erp:state-machines/generated/ErpB2bPartnerProfileStateMachine.fsm.xml:3",
+        "erp:state-machines/generated/ErpCrmEventStateMachine.fsm.xml:3",
+        "erp:state-machines/generated/ErpCtContractStateMachine.fsm.xml:3",
+        "erp:state-machines/generated/ErpCtContractVersionStateMachine.fsm.xml:3",
+        "erp:state-machines/generated/ErpCtRebateAgreementStateMachine.fsm.xml:5",
+        "erp:state-machines/generated/ErpCtRebateSettlementStateMachine.fsm.xml:3",
+        "erp:state-machines/generated/ErpDrpLineStateMachine.fsm.xml:3",
+        "erp:state-machines/generated/ErpDrpPlanStateMachine.fsm.xml:3",
+        "erp:state-machines/generated/ErpFinAccountingPeriodStateMachine.fsm.xml:3",
+        "erp:state-machines/generated/ErpFinBadDebtApprovalStateMachine.fsm.xml:3",
+        "erp:state-machines/generated/ErpFinNotesPayableStateMachine.fsm.xml:3",
+        "erp:state-machines/generated/ErpFinNotesReceivableStateMachine.fsm.xml:3",
+        "erp:state-machines/generated/ErpHrEmploymentContractStateMachine.fsm.xml:3",
+        "erp:state-machines/generated/ErpHrLeaveRequestStateMachine.fsm.xml:3",
+        "erp:state-machines/generated/ErpHrSalaryApprovalStateMachine.fsm.xml:3",
+        "erp:state-machines/generated/ErpHrTimesheetStateMachine.fsm.xml:3",
+        "erp:state-machines/generated/ErpLogShipmentStateMachine.fsm.xml:3",
+        "erp:state-machines/generated/ErpMdSupplierApprovalStateMachine.fsm.xml:4",
+        "erp:state-machines/generated/ErpMfgForecastStateMachine.fsm.xml:3",
+        "erp:state-machines/generated/ErpMfgJobCardStateMachine.fsm.xml:3",
+        "erp:state-machines/generated/ErpMfgMrpPlanStateMachine.fsm.xml:3",
+        "erp:state-machines/generated/ErpMntRequestStateMachine.fsm.xml:3",
+        "erp:state-machines/generated/ErpMntVisitStateMachine.fsm.xml:3",
+        "erp:state-machines/generated/ErpPrjProjectStateMachine.fsm.xml:3",
+        "erp:state-machines/generated/ErpPrjTaskStateMachine.fsm.xml:3",
+        "erp:state-machines/generated/ErpPrjTimesheetStateMachine.fsm.xml:3",
+        "erp:state-machines/generated/ErpQaNonConformanceStateMachine.fsm.xml:3",
+        "erp:state-machines/generated/ErpQaRecallApprovalStateMachine.fsm.xml:3",
+        "erp:state-machines/generated/ErpQaRecallStateMachine.fsm.xml:3",
+        "erp:tools/extract-state-machines.mjs:181"
+      ],
+      "rationale": "37 条 error 均为 erp 生成/手改 FSM 声明 stateProp=\"docStatus\" 与 ORM 实体权威状态列（多为 status + 域字典）不一致；生成器 tools/extract-state-machines.mjs:181 硬编码 docStatus，属真实 erp 模型缺陷，须上游修复，不属 KMS 工具误报。"
+    },
+    {
+      "check": "MC-09",
+      "code": "voucher-template-balance-unproven",
+      "severity": "warn",
+      "count": 1,
+      "category": "erp-defect-awaiting-fix",
+      "epistemic": "measured",
+      "evidence": [
+        "erp:app-erp-all/target/classes/_vfs/_init-data/erp_fin_voucher_template.csv:2",
+        "erp:app-erp-all/target/classes/_vfs/_init-data/erp_fin_voucher_template_line.csv:2",
+        "erp:app-erp-all/target/classes/_vfs/_init-data/erp_fin_voucher_template_line.csv:3",
+        "erp:tools/check-model-consistency.mjs"
+      ],
+      "rationale": "1 条 warn：VT-EXPENSE-CLAIM 模板借贷 AMOUNT_KEY 多重集不等（AMOUNT vs TOTAL）；真实 erp 种子数据缺陷。"
+    }
+  ],
+  "findings": [
+    {
+      "check": "MC-06",
+      "code": "fsm-entity-name-unmapped",
+      "severity": "warn",
+      "instance": {
+        "file": "state-machines/generated/ErpHrSalaryPaymentStateMachine.fsm.xml"
+      },
+      "category": "erp-defect-awaiting-fix",
+      "epistemic": "measured",
+      "evidence": [
+        "erp:state-machines/generated/ErpHrSalaryPaymentStateMachine.fsm.xml:3",
+        "erp:state-machines/generated/coverage-report.json",
+        "erp:tools/extract-state-machines.mjs:162"
+      ],
+      "rationale": "真实 erp 模型不一致：state-machines/generated/ErpHrSalaryPaymentStateMachine.fsm.xml 由 Java StateMachine Bean 机械抽取，候选名 [ErpHrSalaryPaymentStateMachine, ErpHrSalaryPayment] 均不在 erp ORM 实体短名全集，模型被跳过；须在 erp 上游补建对应实体或更正状态机 Bean 命名，不能由 KMS 侧归零。"
+    },
+    {
+      "check": "MC-06",
+      "code": "fsm-entity-name-unmapped",
+      "severity": "warn",
+      "instance": {
+        "file": "state-machines/generated/ErpQaInspectionResultStateMachine.fsm.xml"
+      },
+      "category": "erp-defect-awaiting-fix",
+      "epistemic": "measured",
+      "evidence": [
+        "erp:state-machines/generated/ErpQaInspectionResultStateMachine.fsm.xml:3",
+        "erp:state-machines/generated/coverage-report.json",
+        "erp:tools/extract-state-machines.mjs:162"
+      ],
+      "rationale": "真实 erp 模型不一致：state-machines/generated/ErpQaInspectionResultStateMachine.fsm.xml 由 Java StateMachine Bean 机械抽取，候选名 [ErpQaInspectionResultStateMachine, ErpQaInspectionResult] 均不在 erp ORM 实体短名全集，模型被跳过；须在 erp 上游补建对应实体或更正状态机 Bean 命名，不能由 KMS 侧归零。"
+    },
+    {
+      "check": "MC-06",
+      "code": "fsm-state-value-not-in-dict",
+      "severity": "warn",
+      "instance": {
+        "file": "state-machines/generated/ErpAstAssetCapitalizationApprovalStateMachine.fsm.xml",
+        "entity": "app.erp.ast.dao.entity.ErpAstAssetCapitalization",
+        "field": "docStatus",
+        "dict": "erp/doc-status",
+        "state": "APPROVED",
+        "value": "APPROVED"
+      },
+      "category": "erp-defect-awaiting-fix",
+      "epistemic": "measured",
+      "evidence": [
+        "erp:state-machines/generated/ErpAstAssetCapitalizationApprovalStateMachine.fsm.xml:3",
+        "analyzed/erp-orm/indexes.json",
+        "erp:tools/extract-state-machines.mjs:181",
+        "erp:module-common-service/src/main/resources/_vfs/dict/erp/doc-status.dict.yaml:9",
+        "erp:docs/architecture/document-engine.md:28"
+      ],
+      "rationale": "真实 erp 值域不一致：state-machines/generated/ErpAstAssetCapitalizationApprovalStateMachine.fsm.xml 的 state \"APPROVED\" 与 ORM 字段 app.erp.ast.dao.entity.ErpAstAssetCapitalization.docStatus 指向的字典 erp/doc-status 选项集冲突；erp 声明 docStatus 具体取值由各域 state-machine.md 裁定，但生成 FSM 与硬编码 stateProp/通用字典未同步，须在 erp 上游对齐字典或状态名，KMS 不得静默豁免。"
+    },
+    {
+      "check": "MC-06",
+      "code": "fsm-state-value-not-in-dict",
+      "severity": "warn",
+      "instance": {
+        "file": "state-machines/generated/ErpAstAssetCapitalizationApprovalStateMachine.fsm.xml",
+        "entity": "app.erp.ast.dao.entity.ErpAstAssetCapitalization",
+        "field": "docStatus",
+        "dict": "erp/doc-status",
+        "state": "REJECTED",
+        "value": "REJECTED"
+      },
+      "category": "erp-defect-awaiting-fix",
+      "epistemic": "measured",
+      "evidence": [
+        "erp:state-machines/generated/ErpAstAssetCapitalizationApprovalStateMachine.fsm.xml:3",
+        "analyzed/erp-orm/indexes.json",
+        "erp:tools/extract-state-machines.mjs:181",
+        "erp:module-common-service/src/main/resources/_vfs/dict/erp/doc-status.dict.yaml:9",
+        "erp:docs/architecture/document-engine.md:28"
+      ],
+      "rationale": "真实 erp 值域不一致：state-machines/generated/ErpAstAssetCapitalizationApprovalStateMachine.fsm.xml 的 state \"REJECTED\" 与 ORM 字段 app.erp.ast.dao.entity.ErpAstAssetCapitalization.docStatus 指向的字典 erp/doc-status 选项集冲突；erp 声明 docStatus 具体取值由各域 state-machine.md 裁定，但生成 FSM 与硬编码 stateProp/通用字典未同步，须在 erp 上游对齐字典或状态名，KMS 不得静默豁免。"
+    },
+    {
+      "check": "MC-06",
+      "code": "fsm-state-value-not-in-dict",
+      "severity": "warn",
+      "instance": {
+        "file": "state-machines/generated/ErpAstAssetCapitalizationApprovalStateMachine.fsm.xml",
+        "entity": "app.erp.ast.dao.entity.ErpAstAssetCapitalization",
+        "field": "docStatus",
+        "dict": "erp/doc-status",
+        "state": "SUBMITTED",
+        "value": "SUBMITTED"
+      },
+      "category": "erp-defect-awaiting-fix",
+      "epistemic": "measured",
+      "evidence": [
+        "erp:state-machines/generated/ErpAstAssetCapitalizationApprovalStateMachine.fsm.xml:3",
+        "analyzed/erp-orm/indexes.json",
+        "erp:tools/extract-state-machines.mjs:181",
+        "erp:module-common-service/src/main/resources/_vfs/dict/erp/doc-status.dict.yaml:9",
+        "erp:docs/architecture/document-engine.md:28"
+      ],
+      "rationale": "真实 erp 值域不一致：state-machines/generated/ErpAstAssetCapitalizationApprovalStateMachine.fsm.xml 的 state \"SUBMITTED\" 与 ORM 字段 app.erp.ast.dao.entity.ErpAstAssetCapitalization.docStatus 指向的字典 erp/doc-status 选项集冲突；erp 声明 docStatus 具体取值由各域 state-machine.md 裁定，但生成 FSM 与硬编码 stateProp/通用字典未同步，须在 erp 上游对齐字典或状态名，KMS 不得静默豁免。"
+    },
+    {
+      "check": "MC-06",
+      "code": "fsm-state-value-not-in-dict",
+      "severity": "warn",
+      "instance": {
+        "file": "state-machines/generated/ErpAstAssetCapitalizationApprovalStateMachine.fsm.xml",
+        "entity": "app.erp.ast.dao.entity.ErpAstAssetCapitalization",
+        "field": "docStatus",
+        "dict": "erp/doc-status",
+        "state": "UNSUBMITTED",
+        "value": "UNSUBMITTED"
+      },
+      "category": "erp-defect-awaiting-fix",
+      "epistemic": "measured",
+      "evidence": [
+        "erp:state-machines/generated/ErpAstAssetCapitalizationApprovalStateMachine.fsm.xml:3",
+        "analyzed/erp-orm/indexes.json",
+        "erp:tools/extract-state-machines.mjs:181",
+        "erp:module-common-service/src/main/resources/_vfs/dict/erp/doc-status.dict.yaml:9",
+        "erp:docs/architecture/document-engine.md:28"
+      ],
+      "rationale": "真实 erp 值域不一致：state-machines/generated/ErpAstAssetCapitalizationApprovalStateMachine.fsm.xml 的 state \"UNSUBMITTED\" 与 ORM 字段 app.erp.ast.dao.entity.ErpAstAssetCapitalization.docStatus 指向的字典 erp/doc-status 选项集冲突；erp 声明 docStatus 具体取值由各域 state-machine.md 裁定，但生成 FSM 与硬编码 stateProp/通用字典未同步，须在 erp 上游对齐字典或状态名，KMS 不得静默豁免。"
+    },
+    {
+      "check": "MC-06",
+      "code": "fsm-state-value-not-in-dict",
+      "severity": "warn",
+      "instance": {
+        "file": "state-machines/generated/ErpAstDisposalApprovalStateMachine.fsm.xml",
+        "entity": "app.erp.ast.dao.entity.ErpAstDisposal",
+        "field": "docStatus",
+        "dict": "erp/doc-status",
+        "state": "APPROVED",
+        "value": "APPROVED"
+      },
+      "category": "erp-defect-awaiting-fix",
+      "epistemic": "measured",
+      "evidence": [
+        "erp:state-machines/generated/ErpAstDisposalApprovalStateMachine.fsm.xml:3",
+        "analyzed/erp-orm/indexes.json",
+        "erp:tools/extract-state-machines.mjs:181",
+        "erp:module-common-service/src/main/resources/_vfs/dict/erp/doc-status.dict.yaml:9",
+        "erp:docs/architecture/document-engine.md:28"
+      ],
+      "rationale": "真实 erp 值域不一致：state-machines/generated/ErpAstDisposalApprovalStateMachine.fsm.xml 的 state \"APPROVED\" 与 ORM 字段 app.erp.ast.dao.entity.ErpAstDisposal.docStatus 指向的字典 erp/doc-status 选项集冲突；erp 声明 docStatus 具体取值由各域 state-machine.md 裁定，但生成 FSM 与硬编码 stateProp/通用字典未同步，须在 erp 上游对齐字典或状态名，KMS 不得静默豁免。"
+    },
+    {
+      "check": "MC-06",
+      "code": "fsm-state-value-not-in-dict",
+      "severity": "warn",
+      "instance": {
+        "file": "state-machines/generated/ErpAstDisposalApprovalStateMachine.fsm.xml",
+        "entity": "app.erp.ast.dao.entity.ErpAstDisposal",
+        "field": "docStatus",
+        "dict": "erp/doc-status",
+        "state": "REJECTED",
+        "value": "REJECTED"
+      },
+      "category": "erp-defect-awaiting-fix",
+      "epistemic": "measured",
+      "evidence": [
+        "erp:state-machines/generated/ErpAstDisposalApprovalStateMachine.fsm.xml:3",
+        "analyzed/erp-orm/indexes.json",
+        "erp:tools/extract-state-machines.mjs:181",
+        "erp:module-common-service/src/main/resources/_vfs/dict/erp/doc-status.dict.yaml:9",
+        "erp:docs/architecture/document-engine.md:28"
+      ],
+      "rationale": "真实 erp 值域不一致：state-machines/generated/ErpAstDisposalApprovalStateMachine.fsm.xml 的 state \"REJECTED\" 与 ORM 字段 app.erp.ast.dao.entity.ErpAstDisposal.docStatus 指向的字典 erp/doc-status 选项集冲突；erp 声明 docStatus 具体取值由各域 state-machine.md 裁定，但生成 FSM 与硬编码 stateProp/通用字典未同步，须在 erp 上游对齐字典或状态名，KMS 不得静默豁免。"
+    },
+    {
+      "check": "MC-06",
+      "code": "fsm-state-value-not-in-dict",
+      "severity": "warn",
+      "instance": {
+        "file": "state-machines/generated/ErpAstDisposalApprovalStateMachine.fsm.xml",
+        "entity": "app.erp.ast.dao.entity.ErpAstDisposal",
+        "field": "docStatus",
+        "dict": "erp/doc-status",
+        "state": "SUBMITTED",
+        "value": "SUBMITTED"
+      },
+      "category": "erp-defect-awaiting-fix",
+      "epistemic": "measured",
+      "evidence": [
+        "erp:state-machines/generated/ErpAstDisposalApprovalStateMachine.fsm.xml:3",
+        "analyzed/erp-orm/indexes.json",
+        "erp:tools/extract-state-machines.mjs:181",
+        "erp:module-common-service/src/main/resources/_vfs/dict/erp/doc-status.dict.yaml:9",
+        "erp:docs/architecture/document-engine.md:28"
+      ],
+      "rationale": "真实 erp 值域不一致：state-machines/generated/ErpAstDisposalApprovalStateMachine.fsm.xml 的 state \"SUBMITTED\" 与 ORM 字段 app.erp.ast.dao.entity.ErpAstDisposal.docStatus 指向的字典 erp/doc-status 选项集冲突；erp 声明 docStatus 具体取值由各域 state-machine.md 裁定，但生成 FSM 与硬编码 stateProp/通用字典未同步，须在 erp 上游对齐字典或状态名，KMS 不得静默豁免。"
+    },
+    {
+      "check": "MC-06",
+      "code": "fsm-state-value-not-in-dict",
+      "severity": "warn",
+      "instance": {
+        "file": "state-machines/generated/ErpAstDisposalApprovalStateMachine.fsm.xml",
+        "entity": "app.erp.ast.dao.entity.ErpAstDisposal",
+        "field": "docStatus",
+        "dict": "erp/doc-status",
+        "state": "UNSUBMITTED",
+        "value": "UNSUBMITTED"
+      },
+      "category": "erp-defect-awaiting-fix",
+      "epistemic": "measured",
+      "evidence": [
+        "erp:state-machines/generated/ErpAstDisposalApprovalStateMachine.fsm.xml:3",
+        "analyzed/erp-orm/indexes.json",
+        "erp:tools/extract-state-machines.mjs:181",
+        "erp:module-common-service/src/main/resources/_vfs/dict/erp/doc-status.dict.yaml:9",
+        "erp:docs/architecture/document-engine.md:28"
+      ],
+      "rationale": "真实 erp 值域不一致：state-machines/generated/ErpAstDisposalApprovalStateMachine.fsm.xml 的 state \"UNSUBMITTED\" 与 ORM 字段 app.erp.ast.dao.entity.ErpAstDisposal.docStatus 指向的字典 erp/doc-status 选项集冲突；erp 声明 docStatus 具体取值由各域 state-machine.md 裁定，但生成 FSM 与硬编码 stateProp/通用字典未同步，须在 erp 上游对齐字典或状态名，KMS 不得静默豁免。"
+    },
+    {
+      "check": "MC-06",
+      "code": "fsm-state-value-not-in-dict",
+      "severity": "warn",
+      "instance": {
+        "file": "state-machines/generated/ErpAstMergeApprovalStateMachine.fsm.xml",
+        "entity": "app.erp.ast.dao.entity.ErpAstMerge",
+        "field": "docStatus",
+        "dict": "erp/doc-status",
+        "state": "APPROVED",
+        "value": "APPROVED"
+      },
+      "category": "erp-defect-awaiting-fix",
+      "epistemic": "measured",
+      "evidence": [
+        "erp:state-machines/generated/ErpAstMergeApprovalStateMachine.fsm.xml:3",
+        "analyzed/erp-orm/indexes.json",
+        "erp:tools/extract-state-machines.mjs:181",
+        "erp:module-common-service/src/main/resources/_vfs/dict/erp/doc-status.dict.yaml:9",
+        "erp:docs/architecture/document-engine.md:28"
+      ],
+      "rationale": "真实 erp 值域不一致：state-machines/generated/ErpAstMergeApprovalStateMachine.fsm.xml 的 state \"APPROVED\" 与 ORM 字段 app.erp.ast.dao.entity.ErpAstMerge.docStatus 指向的字典 erp/doc-status 选项集冲突；erp 声明 docStatus 具体取值由各域 state-machine.md 裁定，但生成 FSM 与硬编码 stateProp/通用字典未同步，须在 erp 上游对齐字典或状态名，KMS 不得静默豁免。"
+    },
+    {
+      "check": "MC-06",
+      "code": "fsm-state-value-not-in-dict",
+      "severity": "warn",
+      "instance": {
+        "file": "state-machines/generated/ErpAstMergeApprovalStateMachine.fsm.xml",
+        "entity": "app.erp.ast.dao.entity.ErpAstMerge",
+        "field": "docStatus",
+        "dict": "erp/doc-status",
+        "state": "REJECTED",
+        "value": "REJECTED"
+      },
+      "category": "erp-defect-awaiting-fix",
+      "epistemic": "measured",
+      "evidence": [
+        "erp:state-machines/generated/ErpAstMergeApprovalStateMachine.fsm.xml:3",
+        "analyzed/erp-orm/indexes.json",
+        "erp:tools/extract-state-machines.mjs:181",
+        "erp:module-common-service/src/main/resources/_vfs/dict/erp/doc-status.dict.yaml:9",
+        "erp:docs/architecture/document-engine.md:28"
+      ],
+      "rationale": "真实 erp 值域不一致：state-machines/generated/ErpAstMergeApprovalStateMachine.fsm.xml 的 state \"REJECTED\" 与 ORM 字段 app.erp.ast.dao.entity.ErpAstMerge.docStatus 指向的字典 erp/doc-status 选项集冲突；erp 声明 docStatus 具体取值由各域 state-machine.md 裁定，但生成 FSM 与硬编码 stateProp/通用字典未同步，须在 erp 上游对齐字典或状态名，KMS 不得静默豁免。"
+    },
+    {
+      "check": "MC-06",
+      "code": "fsm-state-value-not-in-dict",
+      "severity": "warn",
+      "instance": {
+        "file": "state-machines/generated/ErpAstMergeApprovalStateMachine.fsm.xml",
+        "entity": "app.erp.ast.dao.entity.ErpAstMerge",
+        "field": "docStatus",
+        "dict": "erp/doc-status",
+        "state": "SUBMITTED",
+        "value": "SUBMITTED"
+      },
+      "category": "erp-defect-awaiting-fix",
+      "epistemic": "measured",
+      "evidence": [
+        "erp:state-machines/generated/ErpAstMergeApprovalStateMachine.fsm.xml:3",
+        "analyzed/erp-orm/indexes.json",
+        "erp:tools/extract-state-machines.mjs:181",
+        "erp:module-common-service/src/main/resources/_vfs/dict/erp/doc-status.dict.yaml:9",
+        "erp:docs/architecture/document-engine.md:28"
+      ],
+      "rationale": "真实 erp 值域不一致：state-machines/generated/ErpAstMergeApprovalStateMachine.fsm.xml 的 state \"SUBMITTED\" 与 ORM 字段 app.erp.ast.dao.entity.ErpAstMerge.docStatus 指向的字典 erp/doc-status 选项集冲突；erp 声明 docStatus 具体取值由各域 state-machine.md 裁定，但生成 FSM 与硬编码 stateProp/通用字典未同步，须在 erp 上游对齐字典或状态名，KMS 不得静默豁免。"
+    },
+    {
+      "check": "MC-06",
+      "code": "fsm-state-value-not-in-dict",
+      "severity": "warn",
+      "instance": {
+        "file": "state-machines/generated/ErpAstMergeApprovalStateMachine.fsm.xml",
+        "entity": "app.erp.ast.dao.entity.ErpAstMerge",
+        "field": "docStatus",
+        "dict": "erp/doc-status",
+        "state": "UNSUBMITTED",
+        "value": "UNSUBMITTED"
+      },
+      "category": "erp-defect-awaiting-fix",
+      "epistemic": "measured",
+      "evidence": [
+        "erp:state-machines/generated/ErpAstMergeApprovalStateMachine.fsm.xml:3",
+        "analyzed/erp-orm/indexes.json",
+        "erp:tools/extract-state-machines.mjs:181",
+        "erp:module-common-service/src/main/resources/_vfs/dict/erp/doc-status.dict.yaml:9",
+        "erp:docs/architecture/document-engine.md:28"
+      ],
+      "rationale": "真实 erp 值域不一致：state-machines/generated/ErpAstMergeApprovalStateMachine.fsm.xml 的 state \"UNSUBMITTED\" 与 ORM 字段 app.erp.ast.dao.entity.ErpAstMerge.docStatus 指向的字典 erp/doc-status 选项集冲突；erp 声明 docStatus 具体取值由各域 state-machine.md 裁定，但生成 FSM 与硬编码 stateProp/通用字典未同步，须在 erp 上游对齐字典或状态名，KMS 不得静默豁免。"
+    },
+    {
+      "check": "MC-06",
+      "code": "fsm-state-value-not-in-dict",
+      "severity": "warn",
+      "instance": {
+        "file": "state-machines/generated/ErpAstMovementApprovalStateMachine.fsm.xml",
+        "entity": "app.erp.ast.dao.entity.ErpAstMovement",
+        "field": "docStatus",
+        "dict": "erp/doc-status",
+        "state": "APPROVED",
+        "value": "APPROVED"
+      },
+      "category": "erp-defect-awaiting-fix",
+      "epistemic": "measured",
+      "evidence": [
+        "erp:state-machines/generated/ErpAstMovementApprovalStateMachine.fsm.xml:3",
+        "analyzed/erp-orm/indexes.json",
+        "erp:tools/extract-state-machines.mjs:181",
+        "erp:module-common-service/src/main/resources/_vfs/dict/erp/doc-status.dict.yaml:9",
+        "erp:docs/architecture/document-engine.md:28"
+      ],
+      "rationale": "真实 erp 值域不一致：state-machines/generated/ErpAstMovementApprovalStateMachine.fsm.xml 的 state \"APPROVED\" 与 ORM 字段 app.erp.ast.dao.entity.ErpAstMovement.docStatus 指向的字典 erp/doc-status 选项集冲突；erp 声明 docStatus 具体取值由各域 state-machine.md 裁定，但生成 FSM 与硬编码 stateProp/通用字典未同步，须在 erp 上游对齐字典或状态名，KMS 不得静默豁免。"
+    },
+    {
+      "check": "MC-06",
+      "code": "fsm-state-value-not-in-dict",
+      "severity": "warn",
+      "instance": {
+        "file": "state-machines/generated/ErpAstMovementApprovalStateMachine.fsm.xml",
+        "entity": "app.erp.ast.dao.entity.ErpAstMovement",
+        "field": "docStatus",
+        "dict": "erp/doc-status",
+        "state": "REJECTED",
+        "value": "REJECTED"
+      },
+      "category": "erp-defect-awaiting-fix",
+      "epistemic": "measured",
+      "evidence": [
+        "erp:state-machines/generated/ErpAstMovementApprovalStateMachine.fsm.xml:3",
+        "analyzed/erp-orm/indexes.json",
+        "erp:tools/extract-state-machines.mjs:181",
+        "erp:module-common-service/src/main/resources/_vfs/dict/erp/doc-status.dict.yaml:9",
+        "erp:docs/architecture/document-engine.md:28"
+      ],
+      "rationale": "真实 erp 值域不一致：state-machines/generated/ErpAstMovementApprovalStateMachine.fsm.xml 的 state \"REJECTED\" 与 ORM 字段 app.erp.ast.dao.entity.ErpAstMovement.docStatus 指向的字典 erp/doc-status 选项集冲突；erp 声明 docStatus 具体取值由各域 state-machine.md 裁定，但生成 FSM 与硬编码 stateProp/通用字典未同步，须在 erp 上游对齐字典或状态名，KMS 不得静默豁免。"
+    },
+    {
+      "check": "MC-06",
+      "code": "fsm-state-value-not-in-dict",
+      "severity": "warn",
+      "instance": {
+        "file": "state-machines/generated/ErpAstMovementApprovalStateMachine.fsm.xml",
+        "entity": "app.erp.ast.dao.entity.ErpAstMovement",
+        "field": "docStatus",
+        "dict": "erp/doc-status",
+        "state": "SUBMITTED",
+        "value": "SUBMITTED"
+      },
+      "category": "erp-defect-awaiting-fix",
+      "epistemic": "measured",
+      "evidence": [
+        "erp:state-machines/generated/ErpAstMovementApprovalStateMachine.fsm.xml:3",
+        "analyzed/erp-orm/indexes.json",
+        "erp:tools/extract-state-machines.mjs:181",
+        "erp:module-common-service/src/main/resources/_vfs/dict/erp/doc-status.dict.yaml:9",
+        "erp:docs/architecture/document-engine.md:28"
+      ],
+      "rationale": "真实 erp 值域不一致：state-machines/generated/ErpAstMovementApprovalStateMachine.fsm.xml 的 state \"SUBMITTED\" 与 ORM 字段 app.erp.ast.dao.entity.ErpAstMovement.docStatus 指向的字典 erp/doc-status 选项集冲突；erp 声明 docStatus 具体取值由各域 state-machine.md 裁定，但生成 FSM 与硬编码 stateProp/通用字典未同步，须在 erp 上游对齐字典或状态名，KMS 不得静默豁免。"
+    },
+    {
+      "check": "MC-06",
+      "code": "fsm-state-value-not-in-dict",
+      "severity": "warn",
+      "instance": {
+        "file": "state-machines/generated/ErpAstMovementApprovalStateMachine.fsm.xml",
+        "entity": "app.erp.ast.dao.entity.ErpAstMovement",
+        "field": "docStatus",
+        "dict": "erp/doc-status",
+        "state": "UNSUBMITTED",
+        "value": "UNSUBMITTED"
+      },
+      "category": "erp-defect-awaiting-fix",
+      "epistemic": "measured",
+      "evidence": [
+        "erp:state-machines/generated/ErpAstMovementApprovalStateMachine.fsm.xml:3",
+        "analyzed/erp-orm/indexes.json",
+        "erp:tools/extract-state-machines.mjs:181",
+        "erp:module-common-service/src/main/resources/_vfs/dict/erp/doc-status.dict.yaml:9",
+        "erp:docs/architecture/document-engine.md:28"
+      ],
+      "rationale": "真实 erp 值域不一致：state-machines/generated/ErpAstMovementApprovalStateMachine.fsm.xml 的 state \"UNSUBMITTED\" 与 ORM 字段 app.erp.ast.dao.entity.ErpAstMovement.docStatus 指向的字典 erp/doc-status 选项集冲突；erp 声明 docStatus 具体取值由各域 state-machine.md 裁定，但生成 FSM 与硬编码 stateProp/通用字典未同步，须在 erp 上游对齐字典或状态名，KMS 不得静默豁免。"
+    },
+    {
+      "check": "MC-06",
+      "code": "fsm-state-value-not-in-dict",
+      "severity": "warn",
+      "instance": {
+        "file": "state-machines/generated/ErpAstSplitApprovalStateMachine.fsm.xml",
+        "entity": "app.erp.ast.dao.entity.ErpAstSplit",
+        "field": "docStatus",
+        "dict": "erp/doc-status",
+        "state": "APPROVED",
+        "value": "APPROVED"
+      },
+      "category": "erp-defect-awaiting-fix",
+      "epistemic": "measured",
+      "evidence": [
+        "erp:state-machines/generated/ErpAstSplitApprovalStateMachine.fsm.xml:3",
+        "analyzed/erp-orm/indexes.json",
+        "erp:tools/extract-state-machines.mjs:181",
+        "erp:module-common-service/src/main/resources/_vfs/dict/erp/doc-status.dict.yaml:9",
+        "erp:docs/architecture/document-engine.md:28"
+      ],
+      "rationale": "真实 erp 值域不一致：state-machines/generated/ErpAstSplitApprovalStateMachine.fsm.xml 的 state \"APPROVED\" 与 ORM 字段 app.erp.ast.dao.entity.ErpAstSplit.docStatus 指向的字典 erp/doc-status 选项集冲突；erp 声明 docStatus 具体取值由各域 state-machine.md 裁定，但生成 FSM 与硬编码 stateProp/通用字典未同步，须在 erp 上游对齐字典或状态名，KMS 不得静默豁免。"
+    },
+    {
+      "check": "MC-06",
+      "code": "fsm-state-value-not-in-dict",
+      "severity": "warn",
+      "instance": {
+        "file": "state-machines/generated/ErpAstSplitApprovalStateMachine.fsm.xml",
+        "entity": "app.erp.ast.dao.entity.ErpAstSplit",
+        "field": "docStatus",
+        "dict": "erp/doc-status",
+        "state": "REJECTED",
+        "value": "REJECTED"
+      },
+      "category": "erp-defect-awaiting-fix",
+      "epistemic": "measured",
+      "evidence": [
+        "erp:state-machines/generated/ErpAstSplitApprovalStateMachine.fsm.xml:3",
+        "analyzed/erp-orm/indexes.json",
+        "erp:tools/extract-state-machines.mjs:181",
+        "erp:module-common-service/src/main/resources/_vfs/dict/erp/doc-status.dict.yaml:9",
+        "erp:docs/architecture/document-engine.md:28"
+      ],
+      "rationale": "真实 erp 值域不一致：state-machines/generated/ErpAstSplitApprovalStateMachine.fsm.xml 的 state \"REJECTED\" 与 ORM 字段 app.erp.ast.dao.entity.ErpAstSplit.docStatus 指向的字典 erp/doc-status 选项集冲突；erp 声明 docStatus 具体取值由各域 state-machine.md 裁定，但生成 FSM 与硬编码 stateProp/通用字典未同步，须在 erp 上游对齐字典或状态名，KMS 不得静默豁免。"
+    },
+    {
+      "check": "MC-06",
+      "code": "fsm-state-value-not-in-dict",
+      "severity": "warn",
+      "instance": {
+        "file": "state-machines/generated/ErpAstSplitApprovalStateMachine.fsm.xml",
+        "entity": "app.erp.ast.dao.entity.ErpAstSplit",
+        "field": "docStatus",
+        "dict": "erp/doc-status",
+        "state": "SUBMITTED",
+        "value": "SUBMITTED"
+      },
+      "category": "erp-defect-awaiting-fix",
+      "epistemic": "measured",
+      "evidence": [
+        "erp:state-machines/generated/ErpAstSplitApprovalStateMachine.fsm.xml:3",
+        "analyzed/erp-orm/indexes.json",
+        "erp:tools/extract-state-machines.mjs:181",
+        "erp:module-common-service/src/main/resources/_vfs/dict/erp/doc-status.dict.yaml:9",
+        "erp:docs/architecture/document-engine.md:28"
+      ],
+      "rationale": "真实 erp 值域不一致：state-machines/generated/ErpAstSplitApprovalStateMachine.fsm.xml 的 state \"SUBMITTED\" 与 ORM 字段 app.erp.ast.dao.entity.ErpAstSplit.docStatus 指向的字典 erp/doc-status 选项集冲突；erp 声明 docStatus 具体取值由各域 state-machine.md 裁定，但生成 FSM 与硬编码 stateProp/通用字典未同步，须在 erp 上游对齐字典或状态名，KMS 不得静默豁免。"
+    },
+    {
+      "check": "MC-06",
+      "code": "fsm-state-value-not-in-dict",
+      "severity": "warn",
+      "instance": {
+        "file": "state-machines/generated/ErpAstSplitApprovalStateMachine.fsm.xml",
+        "entity": "app.erp.ast.dao.entity.ErpAstSplit",
+        "field": "docStatus",
+        "dict": "erp/doc-status",
+        "state": "UNSUBMITTED",
+        "value": "UNSUBMITTED"
+      },
+      "category": "erp-defect-awaiting-fix",
+      "epistemic": "measured",
+      "evidence": [
+        "erp:state-machines/generated/ErpAstSplitApprovalStateMachine.fsm.xml:3",
+        "analyzed/erp-orm/indexes.json",
+        "erp:tools/extract-state-machines.mjs:181",
+        "erp:module-common-service/src/main/resources/_vfs/dict/erp/doc-status.dict.yaml:9",
+        "erp:docs/architecture/document-engine.md:28"
+      ],
+      "rationale": "真实 erp 值域不一致：state-machines/generated/ErpAstSplitApprovalStateMachine.fsm.xml 的 state \"UNSUBMITTED\" 与 ORM 字段 app.erp.ast.dao.entity.ErpAstSplit.docStatus 指向的字典 erp/doc-status 选项集冲突；erp 声明 docStatus 具体取值由各域 state-machine.md 裁定，但生成 FSM 与硬编码 stateProp/通用字典未同步，须在 erp 上游对齐字典或状态名，KMS 不得静默豁免。"
+    },
+    {
+      "check": "MC-06",
+      "code": "fsm-state-value-not-in-dict",
+      "severity": "warn",
+      "instance": {
+        "file": "state-machines/generated/ErpAstValueAdjustmentApprovalStateMachine.fsm.xml",
+        "entity": "app.erp.ast.dao.entity.ErpAstValueAdjustment",
+        "field": "docStatus",
+        "dict": "erp/doc-status",
+        "state": "APPROVED",
+        "value": "APPROVED"
+      },
+      "category": "erp-defect-awaiting-fix",
+      "epistemic": "measured",
+      "evidence": [
+        "erp:state-machines/generated/ErpAstValueAdjustmentApprovalStateMachine.fsm.xml:3",
+        "analyzed/erp-orm/indexes.json",
+        "erp:tools/extract-state-machines.mjs:181",
+        "erp:module-common-service/src/main/resources/_vfs/dict/erp/doc-status.dict.yaml:9",
+        "erp:docs/architecture/document-engine.md:28"
+      ],
+      "rationale": "真实 erp 值域不一致：state-machines/generated/ErpAstValueAdjustmentApprovalStateMachine.fsm.xml 的 state \"APPROVED\" 与 ORM 字段 app.erp.ast.dao.entity.ErpAstValueAdjustment.docStatus 指向的字典 erp/doc-status 选项集冲突；erp 声明 docStatus 具体取值由各域 state-machine.md 裁定，但生成 FSM 与硬编码 stateProp/通用字典未同步，须在 erp 上游对齐字典或状态名，KMS 不得静默豁免。"
+    },
+    {
+      "check": "MC-06",
+      "code": "fsm-state-value-not-in-dict",
+      "severity": "warn",
+      "instance": {
+        "file": "state-machines/generated/ErpAstValueAdjustmentApprovalStateMachine.fsm.xml",
+        "entity": "app.erp.ast.dao.entity.ErpAstValueAdjustment",
+        "field": "docStatus",
+        "dict": "erp/doc-status",
+        "state": "REJECTED",
+        "value": "REJECTED"
+      },
+      "category": "erp-defect-awaiting-fix",
+      "epistemic": "measured",
+      "evidence": [
+        "erp:state-machines/generated/ErpAstValueAdjustmentApprovalStateMachine.fsm.xml:3",
+        "analyzed/erp-orm/indexes.json",
+        "erp:tools/extract-state-machines.mjs:181",
+        "erp:module-common-service/src/main/resources/_vfs/dict/erp/doc-status.dict.yaml:9",
+        "erp:docs/architecture/document-engine.md:28"
+      ],
+      "rationale": "真实 erp 值域不一致：state-machines/generated/ErpAstValueAdjustmentApprovalStateMachine.fsm.xml 的 state \"REJECTED\" 与 ORM 字段 app.erp.ast.dao.entity.ErpAstValueAdjustment.docStatus 指向的字典 erp/doc-status 选项集冲突；erp 声明 docStatus 具体取值由各域 state-machine.md 裁定，但生成 FSM 与硬编码 stateProp/通用字典未同步，须在 erp 上游对齐字典或状态名，KMS 不得静默豁免。"
+    },
+    {
+      "check": "MC-06",
+      "code": "fsm-state-value-not-in-dict",
+      "severity": "warn",
+      "instance": {
+        "file": "state-machines/generated/ErpAstValueAdjustmentApprovalStateMachine.fsm.xml",
+        "entity": "app.erp.ast.dao.entity.ErpAstValueAdjustment",
+        "field": "docStatus",
+        "dict": "erp/doc-status",
+        "state": "SUBMITTED",
+        "value": "SUBMITTED"
+      },
+      "category": "erp-defect-awaiting-fix",
+      "epistemic": "measured",
+      "evidence": [
+        "erp:state-machines/generated/ErpAstValueAdjustmentApprovalStateMachine.fsm.xml:3",
+        "analyzed/erp-orm/indexes.json",
+        "erp:tools/extract-state-machines.mjs:181",
+        "erp:module-common-service/src/main/resources/_vfs/dict/erp/doc-status.dict.yaml:9",
+        "erp:docs/architecture/document-engine.md:28"
+      ],
+      "rationale": "真实 erp 值域不一致：state-machines/generated/ErpAstValueAdjustmentApprovalStateMachine.fsm.xml 的 state \"SUBMITTED\" 与 ORM 字段 app.erp.ast.dao.entity.ErpAstValueAdjustment.docStatus 指向的字典 erp/doc-status 选项集冲突；erp 声明 docStatus 具体取值由各域 state-machine.md 裁定，但生成 FSM 与硬编码 stateProp/通用字典未同步，须在 erp 上游对齐字典或状态名，KMS 不得静默豁免。"
+    },
+    {
+      "check": "MC-06",
+      "code": "fsm-state-value-not-in-dict",
+      "severity": "warn",
+      "instance": {
+        "file": "state-machines/generated/ErpAstValueAdjustmentApprovalStateMachine.fsm.xml",
+        "entity": "app.erp.ast.dao.entity.ErpAstValueAdjustment",
+        "field": "docStatus",
+        "dict": "erp/doc-status",
+        "state": "UNSUBMITTED",
+        "value": "UNSUBMITTED"
+      },
+      "category": "erp-defect-awaiting-fix",
+      "epistemic": "measured",
+      "evidence": [
+        "erp:state-machines/generated/ErpAstValueAdjustmentApprovalStateMachine.fsm.xml:3",
+        "analyzed/erp-orm/indexes.json",
+        "erp:tools/extract-state-machines.mjs:181",
+        "erp:module-common-service/src/main/resources/_vfs/dict/erp/doc-status.dict.yaml:9",
+        "erp:docs/architecture/document-engine.md:28"
+      ],
+      "rationale": "真实 erp 值域不一致：state-machines/generated/ErpAstValueAdjustmentApprovalStateMachine.fsm.xml 的 state \"UNSUBMITTED\" 与 ORM 字段 app.erp.ast.dao.entity.ErpAstValueAdjustment.docStatus 指向的字典 erp/doc-status 选项集冲突；erp 声明 docStatus 具体取值由各域 state-machine.md 裁定，但生成 FSM 与硬编码 stateProp/通用字典未同步，须在 erp 上游对齐字典或状态名，KMS 不得静默豁免。"
+    },
+    {
+      "check": "MC-06",
+      "code": "fsm-state-value-not-in-dict",
+      "severity": "warn",
+      "instance": {
+        "file": "state-machines/generated/ErpCsTicketStateMachine.fsm.xml",
+        "entity": "app.erp.cs.dao.entity.ErpCsTicket",
+        "field": "docStatus",
+        "dict": "erp/doc-status",
+        "state": "ASSIGNED",
+        "value": "ASSIGNED"
+      },
+      "category": "erp-defect-awaiting-fix",
+      "epistemic": "measured",
+      "evidence": [
+        "erp:state-machines/generated/ErpCsTicketStateMachine.fsm.xml:3",
+        "analyzed/erp-orm/indexes.json",
+        "erp:tools/extract-state-machines.mjs:181",
+        "erp:module-common-service/src/main/resources/_vfs/dict/erp/doc-status.dict.yaml:9",
+        "erp:docs/architecture/document-engine.md:28"
+      ],
+      "rationale": "真实 erp 值域不一致：state-machines/generated/ErpCsTicketStateMachine.fsm.xml 的 state \"ASSIGNED\" 与 ORM 字段 app.erp.cs.dao.entity.ErpCsTicket.docStatus 指向的字典 erp/doc-status 选项集冲突；erp 声明 docStatus 具体取值由各域 state-machine.md 裁定，但生成 FSM 与硬编码 stateProp/通用字典未同步，须在 erp 上游对齐字典或状态名，KMS 不得静默豁免。"
+    },
+    {
+      "check": "MC-06",
+      "code": "fsm-state-value-not-in-dict",
+      "severity": "warn",
+      "instance": {
+        "file": "state-machines/generated/ErpCsTicketStateMachine.fsm.xml",
+        "entity": "app.erp.cs.dao.entity.ErpCsTicket",
+        "field": "docStatus",
+        "dict": "erp/doc-status",
+        "state": "CLOSED",
+        "value": "CLOSED"
+      },
+      "category": "erp-defect-awaiting-fix",
+      "epistemic": "measured",
+      "evidence": [
+        "erp:state-machines/generated/ErpCsTicketStateMachine.fsm.xml:3",
+        "analyzed/erp-orm/indexes.json",
+        "erp:tools/extract-state-machines.mjs:181",
+        "erp:module-common-service/src/main/resources/_vfs/dict/erp/doc-status.dict.yaml:9",
+        "erp:docs/architecture/document-engine.md:28"
+      ],
+      "rationale": "真实 erp 值域不一致：state-machines/generated/ErpCsTicketStateMachine.fsm.xml 的 state \"CLOSED\" 与 ORM 字段 app.erp.cs.dao.entity.ErpCsTicket.docStatus 指向的字典 erp/doc-status 选项集冲突；erp 声明 docStatus 具体取值由各域 state-machine.md 裁定，但生成 FSM 与硬编码 stateProp/通用字典未同步，须在 erp 上游对齐字典或状态名，KMS 不得静默豁免。"
+    },
+    {
+      "check": "MC-06",
+      "code": "fsm-state-value-not-in-dict",
+      "severity": "warn",
+      "instance": {
+        "file": "state-machines/generated/ErpCsTicketStateMachine.fsm.xml",
+        "entity": "app.erp.cs.dao.entity.ErpCsTicket",
+        "field": "docStatus",
+        "dict": "erp/doc-status",
+        "state": "IN_PROGRESS",
+        "value": "IN_PROGRESS"
+      },
+      "category": "erp-defect-awaiting-fix",
+      "epistemic": "measured",
+      "evidence": [
+        "erp:state-machines/generated/ErpCsTicketStateMachine.fsm.xml:3",
+        "analyzed/erp-orm/indexes.json",
+        "erp:tools/extract-state-machines.mjs:181",
+        "erp:module-common-service/src/main/resources/_vfs/dict/erp/doc-status.dict.yaml:9",
+        "erp:docs/architecture/document-engine.md:28"
+      ],
+      "rationale": "真实 erp 值域不一致：state-machines/generated/ErpCsTicketStateMachine.fsm.xml 的 state \"IN_PROGRESS\" 与 ORM 字段 app.erp.cs.dao.entity.ErpCsTicket.docStatus 指向的字典 erp/doc-status 选项集冲突；erp 声明 docStatus 具体取值由各域 state-machine.md 裁定，但生成 FSM 与硬编码 stateProp/通用字典未同步，须在 erp 上游对齐字典或状态名，KMS 不得静默豁免。"
+    },
+    {
+      "check": "MC-06",
+      "code": "fsm-state-value-not-in-dict",
+      "severity": "warn",
+      "instance": {
+        "file": "state-machines/generated/ErpCsTicketStateMachine.fsm.xml",
+        "entity": "app.erp.cs.dao.entity.ErpCsTicket",
+        "field": "docStatus",
+        "dict": "erp/doc-status",
+        "state": "NEW",
+        "value": "NEW"
+      },
+      "category": "erp-defect-awaiting-fix",
+      "epistemic": "measured",
+      "evidence": [
+        "erp:state-machines/generated/ErpCsTicketStateMachine.fsm.xml:3",
+        "analyzed/erp-orm/indexes.json",
+        "erp:tools/extract-state-machines.mjs:181",
+        "erp:module-common-service/src/main/resources/_vfs/dict/erp/doc-status.dict.yaml:9",
+        "erp:docs/architecture/document-engine.md:28"
+      ],
+      "rationale": "真实 erp 值域不一致：state-machines/generated/ErpCsTicketStateMachine.fsm.xml 的 state \"NEW\" 与 ORM 字段 app.erp.cs.dao.entity.ErpCsTicket.docStatus 指向的字典 erp/doc-status 选项集冲突；erp 声明 docStatus 具体取值由各域 state-machine.md 裁定，但生成 FSM 与硬编码 stateProp/通用字典未同步，须在 erp 上游对齐字典或状态名，KMS 不得静默豁免。"
+    },
+    {
+      "check": "MC-06",
+      "code": "fsm-state-value-not-in-dict",
+      "severity": "warn",
+      "instance": {
+        "file": "state-machines/generated/ErpCsTicketStateMachine.fsm.xml",
+        "entity": "app.erp.cs.dao.entity.ErpCsTicket",
+        "field": "docStatus",
+        "dict": "erp/doc-status",
+        "state": "RESOLVED",
+        "value": "RESOLVED"
+      },
+      "category": "erp-defect-awaiting-fix",
+      "epistemic": "measured",
+      "evidence": [
+        "erp:state-machines/generated/ErpCsTicketStateMachine.fsm.xml:3",
+        "analyzed/erp-orm/indexes.json",
+        "erp:tools/extract-state-machines.mjs:181",
+        "erp:module-common-service/src/main/resources/_vfs/dict/erp/doc-status.dict.yaml:9",
+        "erp:docs/architecture/document-engine.md:28"
+      ],
+      "rationale": "真实 erp 值域不一致：state-machines/generated/ErpCsTicketStateMachine.fsm.xml 的 state \"RESOLVED\" 与 ORM 字段 app.erp.cs.dao.entity.ErpCsTicket.docStatus 指向的字典 erp/doc-status 选项集冲突；erp 声明 docStatus 具体取值由各域 state-machine.md 裁定，但生成 FSM 与硬编码 stateProp/通用字典未同步，须在 erp 上游对齐字典或状态名，KMS 不得静默豁免。"
+    },
+    {
+      "check": "MC-06",
+      "code": "fsm-state-value-not-in-dict",
+      "severity": "warn",
+      "instance": {
+        "file": "state-machines/generated/ErpFinBudgetScenarioApprovalStateMachine.fsm.xml",
+        "entity": "app.erp.fin.dao.entity.ErpFinBudgetScenario",
+        "field": "docStatus",
+        "dict": "erp-fin/budget-status",
+        "state": "UNSUBMITTED",
+        "value": "UNSUBMITTED"
+      },
+      "category": "erp-defect-awaiting-fix",
+      "epistemic": "measured",
+      "evidence": [
+        "erp:state-machines/generated/ErpFinBudgetScenarioApprovalStateMachine.fsm.xml:3",
+        "analyzed/erp-orm/indexes.json",
+        "erp:tools/extract-state-machines.mjs:181",
+        "erp:module-common-service/src/main/resources/_vfs/dict/erp/doc-status.dict.yaml:9",
+        "erp:docs/architecture/document-engine.md:28"
+      ],
+      "rationale": "真实 erp 值域不一致：state-machines/generated/ErpFinBudgetScenarioApprovalStateMachine.fsm.xml 的 state \"UNSUBMITTED\" 与 ORM 字段 app.erp.fin.dao.entity.ErpFinBudgetScenario.docStatus 指向的字典 erp-fin/budget-status 选项集冲突；erp 声明 docStatus 具体取值由各域 state-machine.md 裁定，但生成 FSM 与硬编码 stateProp/通用字典未同步，须在 erp 上游对齐字典或状态名，KMS 不得静默豁免。"
+    },
+    {
+      "check": "MC-06",
+      "code": "fsm-state-value-not-in-dict",
+      "severity": "warn",
+      "instance": {
+        "file": "state-machines/generated/ErpFinEmployeeAdvanceApprovalStateMachine.fsm.xml",
+        "entity": "app.erp.fin.dao.entity.ErpFinEmployeeAdvance",
+        "field": "docStatus",
+        "dict": "erp-fin/advance-status",
+        "state": "UNSUBMITTED",
+        "value": "UNSUBMITTED"
+      },
+      "category": "erp-defect-awaiting-fix",
+      "epistemic": "measured",
+      "evidence": [
+        "erp:state-machines/generated/ErpFinEmployeeAdvanceApprovalStateMachine.fsm.xml:3",
+        "analyzed/erp-orm/indexes.json",
+        "erp:tools/extract-state-machines.mjs:181",
+        "erp:module-common-service/src/main/resources/_vfs/dict/erp/doc-status.dict.yaml:9",
+        "erp:docs/architecture/document-engine.md:28"
+      ],
+      "rationale": "真实 erp 值域不一致：state-machines/generated/ErpFinEmployeeAdvanceApprovalStateMachine.fsm.xml 的 state \"UNSUBMITTED\" 与 ORM 字段 app.erp.fin.dao.entity.ErpFinEmployeeAdvance.docStatus 指向的字典 erp-fin/advance-status 选项集冲突；erp 声明 docStatus 具体取值由各域 state-machine.md 裁定，但生成 FSM 与硬编码 stateProp/通用字典未同步，须在 erp 上游对齐字典或状态名，KMS 不得静默豁免。"
+    },
+    {
+      "check": "MC-06",
+      "code": "fsm-state-value-not-in-dict",
+      "severity": "warn",
+      "instance": {
+        "file": "state-machines/generated/ErpFinExpenseClaimApprovalStateMachine.fsm.xml",
+        "entity": "app.erp.fin.dao.entity.ErpFinExpenseClaim",
+        "field": "docStatus",
+        "dict": "erp-fin/expense-claim-status",
+        "state": "UNSUBMITTED",
+        "value": "UNSUBMITTED"
+      },
+      "category": "erp-defect-awaiting-fix",
+      "epistemic": "measured",
+      "evidence": [
+        "erp:state-machines/generated/ErpFinExpenseClaimApprovalStateMachine.fsm.xml:3",
+        "analyzed/erp-orm/indexes.json",
+        "erp:tools/extract-state-machines.mjs:181",
+        "erp:module-common-service/src/main/resources/_vfs/dict/erp/doc-status.dict.yaml:9",
+        "erp:docs/architecture/document-engine.md:28"
+      ],
+      "rationale": "真实 erp 值域不一致：state-machines/generated/ErpFinExpenseClaimApprovalStateMachine.fsm.xml 的 state \"UNSUBMITTED\" 与 ORM 字段 app.erp.fin.dao.entity.ErpFinExpenseClaim.docStatus 指向的字典 erp-fin/expense-claim-status 选项集冲突；erp 声明 docStatus 具体取值由各域 state-machine.md 裁定，但生成 FSM 与硬编码 stateProp/通用字典未同步，须在 erp 上游对齐字典或状态名，KMS 不得静默豁免。"
+    },
+    {
+      "check": "MC-06",
+      "code": "fsm-state-value-not-in-dict",
+      "severity": "warn",
+      "instance": {
+        "file": "state-machines/generated/ErpMfgSubcontractOrderApprovalStateMachine.fsm.xml",
+        "entity": "app.erp.mfg.dao.entity.ErpMfgSubcontractOrder",
+        "field": "docStatus",
+        "dict": "erp-mfg/subcontract-status",
+        "state": "UNSUBMITTED",
+        "value": "UNSUBMITTED"
+      },
+      "category": "erp-defect-awaiting-fix",
+      "epistemic": "measured",
+      "evidence": [
+        "erp:state-machines/generated/ErpMfgSubcontractOrderApprovalStateMachine.fsm.xml:3",
+        "analyzed/erp-orm/indexes.json",
+        "erp:tools/extract-state-machines.mjs:181",
+        "erp:module-common-service/src/main/resources/_vfs/dict/erp/doc-status.dict.yaml:9",
+        "erp:docs/architecture/document-engine.md:28"
+      ],
+      "rationale": "真实 erp 值域不一致：state-machines/generated/ErpMfgSubcontractOrderApprovalStateMachine.fsm.xml 的 state \"UNSUBMITTED\" 与 ORM 字段 app.erp.mfg.dao.entity.ErpMfgSubcontractOrder.docStatus 指向的字典 erp-mfg/subcontract-status 选项集冲突；erp 声明 docStatus 具体取值由各域 state-machine.md 裁定，但生成 FSM 与硬编码 stateProp/通用字典未同步，须在 erp 上游对齐字典或状态名，KMS 不得静默豁免。"
+    },
+    {
+      "check": "MC-06",
+      "code": "fsm-state-value-not-in-dict",
+      "severity": "warn",
+      "instance": {
+        "file": "state-machines/generated/ErpMfgWorkOrderApprovalStateMachine.fsm.xml",
+        "entity": "app.erp.mfg.dao.entity.ErpMfgWorkOrder",
+        "field": "docStatus",
+        "dict": "erp-mfg/work-order-status",
+        "state": "APPROVED",
+        "value": "APPROVED"
+      },
+      "category": "erp-defect-awaiting-fix",
+      "epistemic": "measured",
+      "evidence": [
+        "erp:state-machines/generated/ErpMfgWorkOrderApprovalStateMachine.fsm.xml:3",
+        "analyzed/erp-orm/indexes.json",
+        "erp:tools/extract-state-machines.mjs:181",
+        "erp:module-common-service/src/main/resources/_vfs/dict/erp/doc-status.dict.yaml:9",
+        "erp:docs/architecture/document-engine.md:28"
+      ],
+      "rationale": "真实 erp 值域不一致：state-machines/generated/ErpMfgWorkOrderApprovalStateMachine.fsm.xml 的 state \"APPROVED\" 与 ORM 字段 app.erp.mfg.dao.entity.ErpMfgWorkOrder.docStatus 指向的字典 erp-mfg/work-order-status 选项集冲突；erp 声明 docStatus 具体取值由各域 state-machine.md 裁定，但生成 FSM 与硬编码 stateProp/通用字典未同步，须在 erp 上游对齐字典或状态名，KMS 不得静默豁免。"
+    },
+    {
+      "check": "MC-06",
+      "code": "fsm-state-value-not-in-dict",
+      "severity": "warn",
+      "instance": {
+        "file": "state-machines/generated/ErpMfgWorkOrderApprovalStateMachine.fsm.xml",
+        "entity": "app.erp.mfg.dao.entity.ErpMfgWorkOrder",
+        "field": "docStatus",
+        "dict": "erp-mfg/work-order-status",
+        "state": "REJECTED",
+        "value": "REJECTED"
+      },
+      "category": "erp-defect-awaiting-fix",
+      "epistemic": "measured",
+      "evidence": [
+        "erp:state-machines/generated/ErpMfgWorkOrderApprovalStateMachine.fsm.xml:3",
+        "analyzed/erp-orm/indexes.json",
+        "erp:tools/extract-state-machines.mjs:181",
+        "erp:module-common-service/src/main/resources/_vfs/dict/erp/doc-status.dict.yaml:9",
+        "erp:docs/architecture/document-engine.md:28"
+      ],
+      "rationale": "真实 erp 值域不一致：state-machines/generated/ErpMfgWorkOrderApprovalStateMachine.fsm.xml 的 state \"REJECTED\" 与 ORM 字段 app.erp.mfg.dao.entity.ErpMfgWorkOrder.docStatus 指向的字典 erp-mfg/work-order-status 选项集冲突；erp 声明 docStatus 具体取值由各域 state-machine.md 裁定，但生成 FSM 与硬编码 stateProp/通用字典未同步，须在 erp 上游对齐字典或状态名，KMS 不得静默豁免。"
+    },
+    {
+      "check": "MC-06",
+      "code": "fsm-state-value-not-in-dict",
+      "severity": "warn",
+      "instance": {
+        "file": "state-machines/generated/ErpMfgWorkOrderApprovalStateMachine.fsm.xml",
+        "entity": "app.erp.mfg.dao.entity.ErpMfgWorkOrder",
+        "field": "docStatus",
+        "dict": "erp-mfg/work-order-status",
+        "state": "UNSUBMITTED",
+        "value": "UNSUBMITTED"
+      },
+      "category": "erp-defect-awaiting-fix",
+      "epistemic": "measured",
+      "evidence": [
+        "erp:state-machines/generated/ErpMfgWorkOrderApprovalStateMachine.fsm.xml:3",
+        "analyzed/erp-orm/indexes.json",
+        "erp:tools/extract-state-machines.mjs:181",
+        "erp:module-common-service/src/main/resources/_vfs/dict/erp/doc-status.dict.yaml:9",
+        "erp:docs/architecture/document-engine.md:28"
+      ],
+      "rationale": "真实 erp 值域不一致：state-machines/generated/ErpMfgWorkOrderApprovalStateMachine.fsm.xml 的 state \"UNSUBMITTED\" 与 ORM 字段 app.erp.mfg.dao.entity.ErpMfgWorkOrder.docStatus 指向的字典 erp-mfg/work-order-status 选项集冲突；erp 声明 docStatus 具体取值由各域 state-machine.md 裁定，但生成 FSM 与硬编码 stateProp/通用字典未同步，须在 erp 上游对齐字典或状态名，KMS 不得静默豁免。"
+    },
+    {
+      "check": "MC-06",
+      "code": "fsm-state-value-not-in-dict",
+      "severity": "warn",
+      "instance": {
+        "file": "state-machines/generated/ErpMntSparePartUsageApprovalStateMachine.fsm.xml",
+        "entity": "app.erp.mnt.dao.entity.ErpMntSparePartUsage",
+        "field": "docStatus",
+        "dict": "erp/doc-status",
+        "state": "APPROVED",
+        "value": "APPROVED"
+      },
+      "category": "erp-defect-awaiting-fix",
+      "epistemic": "measured",
+      "evidence": [
+        "erp:state-machines/generated/ErpMntSparePartUsageApprovalStateMachine.fsm.xml:3",
+        "analyzed/erp-orm/indexes.json",
+        "erp:tools/extract-state-machines.mjs:181",
+        "erp:module-common-service/src/main/resources/_vfs/dict/erp/doc-status.dict.yaml:9",
+        "erp:docs/architecture/document-engine.md:28"
+      ],
+      "rationale": "真实 erp 值域不一致：state-machines/generated/ErpMntSparePartUsageApprovalStateMachine.fsm.xml 的 state \"APPROVED\" 与 ORM 字段 app.erp.mnt.dao.entity.ErpMntSparePartUsage.docStatus 指向的字典 erp/doc-status 选项集冲突；erp 声明 docStatus 具体取值由各域 state-machine.md 裁定，但生成 FSM 与硬编码 stateProp/通用字典未同步，须在 erp 上游对齐字典或状态名，KMS 不得静默豁免。"
+    },
+    {
+      "check": "MC-06",
+      "code": "fsm-state-value-not-in-dict",
+      "severity": "warn",
+      "instance": {
+        "file": "state-machines/generated/ErpMntSparePartUsageApprovalStateMachine.fsm.xml",
+        "entity": "app.erp.mnt.dao.entity.ErpMntSparePartUsage",
+        "field": "docStatus",
+        "dict": "erp/doc-status",
+        "state": "UNSUBMITTED",
+        "value": "UNSUBMITTED"
+      },
+      "category": "erp-defect-awaiting-fix",
+      "epistemic": "measured",
+      "evidence": [
+        "erp:state-machines/generated/ErpMntSparePartUsageApprovalStateMachine.fsm.xml:3",
+        "analyzed/erp-orm/indexes.json",
+        "erp:tools/extract-state-machines.mjs:181",
+        "erp:module-common-service/src/main/resources/_vfs/dict/erp/doc-status.dict.yaml:9",
+        "erp:docs/architecture/document-engine.md:28"
+      ],
+      "rationale": "真实 erp 值域不一致：state-machines/generated/ErpMntSparePartUsageApprovalStateMachine.fsm.xml 的 state \"UNSUBMITTED\" 与 ORM 字段 app.erp.mnt.dao.entity.ErpMntSparePartUsage.docStatus 指向的字典 erp/doc-status 选项集冲突；erp 声明 docStatus 具体取值由各域 state-machine.md 裁定，但生成 FSM 与硬编码 stateProp/通用字典未同步，须在 erp 上游对齐字典或状态名，KMS 不得静默豁免。"
+    },
+    {
+      "check": "MC-06",
+      "code": "fsm-state-value-not-in-dict",
+      "severity": "warn",
+      "instance": {
+        "file": "state-machines/generated/ErpPrjProjectSettlementApprovalStateMachine.fsm.xml",
+        "entity": "app.erp.prj.dao.entity.ErpPrjProjectSettlement",
+        "field": "docStatus",
+        "dict": "erp-prj/project-status",
+        "state": "APPROVED",
+        "value": "APPROVED"
+      },
+      "category": "erp-defect-awaiting-fix",
+      "epistemic": "measured",
+      "evidence": [
+        "erp:state-machines/generated/ErpPrjProjectSettlementApprovalStateMachine.fsm.xml:3",
+        "analyzed/erp-orm/indexes.json",
+        "erp:tools/extract-state-machines.mjs:181",
+        "erp:module-common-service/src/main/resources/_vfs/dict/erp/doc-status.dict.yaml:9",
+        "erp:docs/architecture/document-engine.md:28"
+      ],
+      "rationale": "真实 erp 值域不一致：state-machines/generated/ErpPrjProjectSettlementApprovalStateMachine.fsm.xml 的 state \"APPROVED\" 与 ORM 字段 app.erp.prj.dao.entity.ErpPrjProjectSettlement.docStatus 指向的字典 erp-prj/project-status 选项集冲突；erp 声明 docStatus 具体取值由各域 state-machine.md 裁定，但生成 FSM 与硬编码 stateProp/通用字典未同步，须在 erp 上游对齐字典或状态名，KMS 不得静默豁免。"
+    },
+    {
+      "check": "MC-06",
+      "code": "fsm-state-value-not-in-dict",
+      "severity": "warn",
+      "instance": {
+        "file": "state-machines/generated/ErpPrjProjectSettlementApprovalStateMachine.fsm.xml",
+        "entity": "app.erp.prj.dao.entity.ErpPrjProjectSettlement",
+        "field": "docStatus",
+        "dict": "erp-prj/project-status",
+        "state": "REJECTED",
+        "value": "REJECTED"
+      },
+      "category": "erp-defect-awaiting-fix",
+      "epistemic": "measured",
+      "evidence": [
+        "erp:state-machines/generated/ErpPrjProjectSettlementApprovalStateMachine.fsm.xml:3",
+        "analyzed/erp-orm/indexes.json",
+        "erp:tools/extract-state-machines.mjs:181",
+        "erp:module-common-service/src/main/resources/_vfs/dict/erp/doc-status.dict.yaml:9",
+        "erp:docs/architecture/document-engine.md:28"
+      ],
+      "rationale": "真实 erp 值域不一致：state-machines/generated/ErpPrjProjectSettlementApprovalStateMachine.fsm.xml 的 state \"REJECTED\" 与 ORM 字段 app.erp.prj.dao.entity.ErpPrjProjectSettlement.docStatus 指向的字典 erp-prj/project-status 选项集冲突；erp 声明 docStatus 具体取值由各域 state-machine.md 裁定，但生成 FSM 与硬编码 stateProp/通用字典未同步，须在 erp 上游对齐字典或状态名，KMS 不得静默豁免。"
+    },
+    {
+      "check": "MC-06",
+      "code": "fsm-state-value-not-in-dict",
+      "severity": "warn",
+      "instance": {
+        "file": "state-machines/generated/ErpPrjProjectSettlementApprovalStateMachine.fsm.xml",
+        "entity": "app.erp.prj.dao.entity.ErpPrjProjectSettlement",
+        "field": "docStatus",
+        "dict": "erp-prj/project-status",
+        "state": "SUBMITTED",
+        "value": "SUBMITTED"
+      },
+      "category": "erp-defect-awaiting-fix",
+      "epistemic": "measured",
+      "evidence": [
+        "erp:state-machines/generated/ErpPrjProjectSettlementApprovalStateMachine.fsm.xml:3",
+        "analyzed/erp-orm/indexes.json",
+        "erp:tools/extract-state-machines.mjs:181",
+        "erp:module-common-service/src/main/resources/_vfs/dict/erp/doc-status.dict.yaml:9",
+        "erp:docs/architecture/document-engine.md:28"
+      ],
+      "rationale": "真实 erp 值域不一致：state-machines/generated/ErpPrjProjectSettlementApprovalStateMachine.fsm.xml 的 state \"SUBMITTED\" 与 ORM 字段 app.erp.prj.dao.entity.ErpPrjProjectSettlement.docStatus 指向的字典 erp-prj/project-status 选项集冲突；erp 声明 docStatus 具体取值由各域 state-machine.md 裁定，但生成 FSM 与硬编码 stateProp/通用字典未同步，须在 erp 上游对齐字典或状态名，KMS 不得静默豁免。"
+    },
+    {
+      "check": "MC-06",
+      "code": "fsm-state-value-not-in-dict",
+      "severity": "warn",
+      "instance": {
+        "file": "state-machines/generated/ErpPrjProjectSettlementApprovalStateMachine.fsm.xml",
+        "entity": "app.erp.prj.dao.entity.ErpPrjProjectSettlement",
+        "field": "docStatus",
+        "dict": "erp-prj/project-status",
+        "state": "UNSUBMITTED",
+        "value": "UNSUBMITTED"
+      },
+      "category": "erp-defect-awaiting-fix",
+      "epistemic": "measured",
+      "evidence": [
+        "erp:state-machines/generated/ErpPrjProjectSettlementApprovalStateMachine.fsm.xml:3",
+        "analyzed/erp-orm/indexes.json",
+        "erp:tools/extract-state-machines.mjs:181",
+        "erp:module-common-service/src/main/resources/_vfs/dict/erp/doc-status.dict.yaml:9",
+        "erp:docs/architecture/document-engine.md:28"
+      ],
+      "rationale": "真实 erp 值域不一致：state-machines/generated/ErpPrjProjectSettlementApprovalStateMachine.fsm.xml 的 state \"UNSUBMITTED\" 与 ORM 字段 app.erp.prj.dao.entity.ErpPrjProjectSettlement.docStatus 指向的字典 erp-prj/project-status 选项集冲突；erp 声明 docStatus 具体取值由各域 state-machine.md 裁定，但生成 FSM 与硬编码 stateProp/通用字典未同步，须在 erp 上游对齐字典或状态名，KMS 不得静默豁免。"
+    },
+    {
+      "check": "MC-06",
+      "code": "fsm-state-value-not-in-dict",
+      "severity": "warn",
+      "instance": {
+        "file": "state-machines/generated/ErpPrjProjectSettlementDocumentStateMachine.fsm.xml",
+        "entity": "app.erp.prj.dao.entity.ErpPrjProjectSettlement",
+        "field": "docStatus",
+        "dict": "erp-prj/project-status",
+        "state": "APPROVED",
+        "value": "APPROVED"
+      },
+      "category": "erp-defect-awaiting-fix",
+      "epistemic": "measured",
+      "evidence": [
+        "erp:state-machines/generated/ErpPrjProjectSettlementDocumentStateMachine.fsm.xml:3",
+        "analyzed/erp-orm/indexes.json",
+        "erp:tools/extract-state-machines.mjs:181",
+        "erp:module-common-service/src/main/resources/_vfs/dict/erp/doc-status.dict.yaml:9",
+        "erp:docs/architecture/document-engine.md:28"
+      ],
+      "rationale": "真实 erp 值域不一致：state-machines/generated/ErpPrjProjectSettlementDocumentStateMachine.fsm.xml 的 state \"APPROVED\" 与 ORM 字段 app.erp.prj.dao.entity.ErpPrjProjectSettlement.docStatus 指向的字典 erp-prj/project-status 选项集冲突；erp 声明 docStatus 具体取值由各域 state-machine.md 裁定，但生成 FSM 与硬编码 stateProp/通用字典未同步，须在 erp 上游对齐字典或状态名，KMS 不得静默豁免。"
+    },
+    {
+      "check": "MC-06",
+      "code": "fsm-state-value-not-in-dict",
+      "severity": "warn",
+      "instance": {
+        "file": "state-machines/generated/ErpPurInvoiceApprovalStateMachine.fsm.xml",
+        "entity": "app.erp.pur.dao.entity.ErpPurInvoice",
+        "field": "docStatus",
+        "dict": "erp/doc-status",
+        "state": "APPROVED",
+        "value": "APPROVED"
+      },
+      "category": "erp-defect-awaiting-fix",
+      "epistemic": "measured",
+      "evidence": [
+        "erp:state-machines/generated/ErpPurInvoiceApprovalStateMachine.fsm.xml:3",
+        "analyzed/erp-orm/indexes.json",
+        "erp:tools/extract-state-machines.mjs:181",
+        "erp:module-common-service/src/main/resources/_vfs/dict/erp/doc-status.dict.yaml:9",
+        "erp:docs/architecture/document-engine.md:28"
+      ],
+      "rationale": "真实 erp 值域不一致：state-machines/generated/ErpPurInvoiceApprovalStateMachine.fsm.xml 的 state \"APPROVED\" 与 ORM 字段 app.erp.pur.dao.entity.ErpPurInvoice.docStatus 指向的字典 erp/doc-status 选项集冲突；erp 声明 docStatus 具体取值由各域 state-machine.md 裁定，但生成 FSM 与硬编码 stateProp/通用字典未同步，须在 erp 上游对齐字典或状态名，KMS 不得静默豁免。"
+    },
+    {
+      "check": "MC-06",
+      "code": "fsm-state-value-not-in-dict",
+      "severity": "warn",
+      "instance": {
+        "file": "state-machines/generated/ErpPurInvoiceApprovalStateMachine.fsm.xml",
+        "entity": "app.erp.pur.dao.entity.ErpPurInvoice",
+        "field": "docStatus",
+        "dict": "erp/doc-status",
+        "state": "REJECTED",
+        "value": "REJECTED"
+      },
+      "category": "erp-defect-awaiting-fix",
+      "epistemic": "measured",
+      "evidence": [
+        "erp:state-machines/generated/ErpPurInvoiceApprovalStateMachine.fsm.xml:3",
+        "analyzed/erp-orm/indexes.json",
+        "erp:tools/extract-state-machines.mjs:181",
+        "erp:module-common-service/src/main/resources/_vfs/dict/erp/doc-status.dict.yaml:9",
+        "erp:docs/architecture/document-engine.md:28"
+      ],
+      "rationale": "真实 erp 值域不一致：state-machines/generated/ErpPurInvoiceApprovalStateMachine.fsm.xml 的 state \"REJECTED\" 与 ORM 字段 app.erp.pur.dao.entity.ErpPurInvoice.docStatus 指向的字典 erp/doc-status 选项集冲突；erp 声明 docStatus 具体取值由各域 state-machine.md 裁定，但生成 FSM 与硬编码 stateProp/通用字典未同步，须在 erp 上游对齐字典或状态名，KMS 不得静默豁免。"
+    },
+    {
+      "check": "MC-06",
+      "code": "fsm-state-value-not-in-dict",
+      "severity": "warn",
+      "instance": {
+        "file": "state-machines/generated/ErpPurInvoiceApprovalStateMachine.fsm.xml",
+        "entity": "app.erp.pur.dao.entity.ErpPurInvoice",
+        "field": "docStatus",
+        "dict": "erp/doc-status",
+        "state": "SUBMITTED",
+        "value": "SUBMITTED"
+      },
+      "category": "erp-defect-awaiting-fix",
+      "epistemic": "measured",
+      "evidence": [
+        "erp:state-machines/generated/ErpPurInvoiceApprovalStateMachine.fsm.xml:3",
+        "analyzed/erp-orm/indexes.json",
+        "erp:tools/extract-state-machines.mjs:181",
+        "erp:module-common-service/src/main/resources/_vfs/dict/erp/doc-status.dict.yaml:9",
+        "erp:docs/architecture/document-engine.md:28"
+      ],
+      "rationale": "真实 erp 值域不一致：state-machines/generated/ErpPurInvoiceApprovalStateMachine.fsm.xml 的 state \"SUBMITTED\" 与 ORM 字段 app.erp.pur.dao.entity.ErpPurInvoice.docStatus 指向的字典 erp/doc-status 选项集冲突；erp 声明 docStatus 具体取值由各域 state-machine.md 裁定，但生成 FSM 与硬编码 stateProp/通用字典未同步，须在 erp 上游对齐字典或状态名，KMS 不得静默豁免。"
+    },
+    {
+      "check": "MC-06",
+      "code": "fsm-state-value-not-in-dict",
+      "severity": "warn",
+      "instance": {
+        "file": "state-machines/generated/ErpPurInvoiceApprovalStateMachine.fsm.xml",
+        "entity": "app.erp.pur.dao.entity.ErpPurInvoice",
+        "field": "docStatus",
+        "dict": "erp/doc-status",
+        "state": "UNSUBMITTED",
+        "value": "UNSUBMITTED"
+      },
+      "category": "erp-defect-awaiting-fix",
+      "epistemic": "measured",
+      "evidence": [
+        "erp:state-machines/generated/ErpPurInvoiceApprovalStateMachine.fsm.xml:3",
+        "analyzed/erp-orm/indexes.json",
+        "erp:tools/extract-state-machines.mjs:181",
+        "erp:module-common-service/src/main/resources/_vfs/dict/erp/doc-status.dict.yaml:9",
+        "erp:docs/architecture/document-engine.md:28"
+      ],
+      "rationale": "真实 erp 值域不一致：state-machines/generated/ErpPurInvoiceApprovalStateMachine.fsm.xml 的 state \"UNSUBMITTED\" 与 ORM 字段 app.erp.pur.dao.entity.ErpPurInvoice.docStatus 指向的字典 erp/doc-status 选项集冲突；erp 声明 docStatus 具体取值由各域 state-machine.md 裁定，但生成 FSM 与硬编码 stateProp/通用字典未同步，须在 erp 上游对齐字典或状态名，KMS 不得静默豁免。"
+    },
+    {
+      "check": "MC-06",
+      "code": "fsm-state-value-not-in-dict",
+      "severity": "warn",
+      "instance": {
+        "file": "state-machines/generated/ErpPurOrderApprovalStateMachine.fsm.xml",
+        "entity": "app.erp.pur.dao.entity.ErpPurOrder",
+        "field": "docStatus",
+        "dict": "erp/doc-status",
+        "state": "APPROVED",
+        "value": "APPROVED"
+      },
+      "category": "erp-defect-awaiting-fix",
+      "epistemic": "measured",
+      "evidence": [
+        "erp:state-machines/generated/ErpPurOrderApprovalStateMachine.fsm.xml:3",
+        "analyzed/erp-orm/indexes.json",
+        "erp:tools/extract-state-machines.mjs:181",
+        "erp:module-common-service/src/main/resources/_vfs/dict/erp/doc-status.dict.yaml:9",
+        "erp:docs/architecture/document-engine.md:28"
+      ],
+      "rationale": "真实 erp 值域不一致：state-machines/generated/ErpPurOrderApprovalStateMachine.fsm.xml 的 state \"APPROVED\" 与 ORM 字段 app.erp.pur.dao.entity.ErpPurOrder.docStatus 指向的字典 erp/doc-status 选项集冲突；erp 声明 docStatus 具体取值由各域 state-machine.md 裁定，但生成 FSM 与硬编码 stateProp/通用字典未同步，须在 erp 上游对齐字典或状态名，KMS 不得静默豁免。"
+    },
+    {
+      "check": "MC-06",
+      "code": "fsm-state-value-not-in-dict",
+      "severity": "warn",
+      "instance": {
+        "file": "state-machines/generated/ErpPurOrderApprovalStateMachine.fsm.xml",
+        "entity": "app.erp.pur.dao.entity.ErpPurOrder",
+        "field": "docStatus",
+        "dict": "erp/doc-status",
+        "state": "REJECTED",
+        "value": "REJECTED"
+      },
+      "category": "erp-defect-awaiting-fix",
+      "epistemic": "measured",
+      "evidence": [
+        "erp:state-machines/generated/ErpPurOrderApprovalStateMachine.fsm.xml:3",
+        "analyzed/erp-orm/indexes.json",
+        "erp:tools/extract-state-machines.mjs:181",
+        "erp:module-common-service/src/main/resources/_vfs/dict/erp/doc-status.dict.yaml:9",
+        "erp:docs/architecture/document-engine.md:28"
+      ],
+      "rationale": "真实 erp 值域不一致：state-machines/generated/ErpPurOrderApprovalStateMachine.fsm.xml 的 state \"REJECTED\" 与 ORM 字段 app.erp.pur.dao.entity.ErpPurOrder.docStatus 指向的字典 erp/doc-status 选项集冲突；erp 声明 docStatus 具体取值由各域 state-machine.md 裁定，但生成 FSM 与硬编码 stateProp/通用字典未同步，须在 erp 上游对齐字典或状态名，KMS 不得静默豁免。"
+    },
+    {
+      "check": "MC-06",
+      "code": "fsm-state-value-not-in-dict",
+      "severity": "warn",
+      "instance": {
+        "file": "state-machines/generated/ErpPurOrderApprovalStateMachine.fsm.xml",
+        "entity": "app.erp.pur.dao.entity.ErpPurOrder",
+        "field": "docStatus",
+        "dict": "erp/doc-status",
+        "state": "SUBMITTED",
+        "value": "SUBMITTED"
+      },
+      "category": "erp-defect-awaiting-fix",
+      "epistemic": "measured",
+      "evidence": [
+        "erp:state-machines/generated/ErpPurOrderApprovalStateMachine.fsm.xml:3",
+        "analyzed/erp-orm/indexes.json",
+        "erp:tools/extract-state-machines.mjs:181",
+        "erp:module-common-service/src/main/resources/_vfs/dict/erp/doc-status.dict.yaml:9",
+        "erp:docs/architecture/document-engine.md:28"
+      ],
+      "rationale": "真实 erp 值域不一致：state-machines/generated/ErpPurOrderApprovalStateMachine.fsm.xml 的 state \"SUBMITTED\" 与 ORM 字段 app.erp.pur.dao.entity.ErpPurOrder.docStatus 指向的字典 erp/doc-status 选项集冲突；erp 声明 docStatus 具体取值由各域 state-machine.md 裁定，但生成 FSM 与硬编码 stateProp/通用字典未同步，须在 erp 上游对齐字典或状态名，KMS 不得静默豁免。"
+    },
+    {
+      "check": "MC-06",
+      "code": "fsm-state-value-not-in-dict",
+      "severity": "warn",
+      "instance": {
+        "file": "state-machines/generated/ErpPurOrderApprovalStateMachine.fsm.xml",
+        "entity": "app.erp.pur.dao.entity.ErpPurOrder",
+        "field": "docStatus",
+        "dict": "erp/doc-status",
+        "state": "UNSUBMITTED",
+        "value": "UNSUBMITTED"
+      },
+      "category": "erp-defect-awaiting-fix",
+      "epistemic": "measured",
+      "evidence": [
+        "erp:state-machines/generated/ErpPurOrderApprovalStateMachine.fsm.xml:3",
+        "analyzed/erp-orm/indexes.json",
+        "erp:tools/extract-state-machines.mjs:181",
+        "erp:module-common-service/src/main/resources/_vfs/dict/erp/doc-status.dict.yaml:9",
+        "erp:docs/architecture/document-engine.md:28"
+      ],
+      "rationale": "真实 erp 值域不一致：state-machines/generated/ErpPurOrderApprovalStateMachine.fsm.xml 的 state \"UNSUBMITTED\" 与 ORM 字段 app.erp.pur.dao.entity.ErpPurOrder.docStatus 指向的字典 erp/doc-status 选项集冲突；erp 声明 docStatus 具体取值由各域 state-machine.md 裁定，但生成 FSM 与硬编码 stateProp/通用字典未同步，须在 erp 上游对齐字典或状态名，KMS 不得静默豁免。"
+    },
+    {
+      "check": "MC-06",
+      "code": "fsm-state-value-not-in-dict",
+      "severity": "warn",
+      "instance": {
+        "file": "state-machines/generated/ErpPurPaymentApprovalStateMachine.fsm.xml",
+        "entity": "app.erp.pur.dao.entity.ErpPurPayment",
+        "field": "docStatus",
+        "dict": "erp/doc-status",
+        "state": "APPROVED",
+        "value": "APPROVED"
+      },
+      "category": "erp-defect-awaiting-fix",
+      "epistemic": "measured",
+      "evidence": [
+        "erp:state-machines/generated/ErpPurPaymentApprovalStateMachine.fsm.xml:3",
+        "analyzed/erp-orm/indexes.json",
+        "erp:tools/extract-state-machines.mjs:181",
+        "erp:module-common-service/src/main/resources/_vfs/dict/erp/doc-status.dict.yaml:9",
+        "erp:docs/architecture/document-engine.md:28"
+      ],
+      "rationale": "真实 erp 值域不一致：state-machines/generated/ErpPurPaymentApprovalStateMachine.fsm.xml 的 state \"APPROVED\" 与 ORM 字段 app.erp.pur.dao.entity.ErpPurPayment.docStatus 指向的字典 erp/doc-status 选项集冲突；erp 声明 docStatus 具体取值由各域 state-machine.md 裁定，但生成 FSM 与硬编码 stateProp/通用字典未同步，须在 erp 上游对齐字典或状态名，KMS 不得静默豁免。"
+    },
+    {
+      "check": "MC-06",
+      "code": "fsm-state-value-not-in-dict",
+      "severity": "warn",
+      "instance": {
+        "file": "state-machines/generated/ErpPurPaymentApprovalStateMachine.fsm.xml",
+        "entity": "app.erp.pur.dao.entity.ErpPurPayment",
+        "field": "docStatus",
+        "dict": "erp/doc-status",
+        "state": "REJECTED",
+        "value": "REJECTED"
+      },
+      "category": "erp-defect-awaiting-fix",
+      "epistemic": "measured",
+      "evidence": [
+        "erp:state-machines/generated/ErpPurPaymentApprovalStateMachine.fsm.xml:3",
+        "analyzed/erp-orm/indexes.json",
+        "erp:tools/extract-state-machines.mjs:181",
+        "erp:module-common-service/src/main/resources/_vfs/dict/erp/doc-status.dict.yaml:9",
+        "erp:docs/architecture/document-engine.md:28"
+      ],
+      "rationale": "真实 erp 值域不一致：state-machines/generated/ErpPurPaymentApprovalStateMachine.fsm.xml 的 state \"REJECTED\" 与 ORM 字段 app.erp.pur.dao.entity.ErpPurPayment.docStatus 指向的字典 erp/doc-status 选项集冲突；erp 声明 docStatus 具体取值由各域 state-machine.md 裁定，但生成 FSM 与硬编码 stateProp/通用字典未同步，须在 erp 上游对齐字典或状态名，KMS 不得静默豁免。"
+    },
+    {
+      "check": "MC-06",
+      "code": "fsm-state-value-not-in-dict",
+      "severity": "warn",
+      "instance": {
+        "file": "state-machines/generated/ErpPurPaymentApprovalStateMachine.fsm.xml",
+        "entity": "app.erp.pur.dao.entity.ErpPurPayment",
+        "field": "docStatus",
+        "dict": "erp/doc-status",
+        "state": "SUBMITTED",
+        "value": "SUBMITTED"
+      },
+      "category": "erp-defect-awaiting-fix",
+      "epistemic": "measured",
+      "evidence": [
+        "erp:state-machines/generated/ErpPurPaymentApprovalStateMachine.fsm.xml:3",
+        "analyzed/erp-orm/indexes.json",
+        "erp:tools/extract-state-machines.mjs:181",
+        "erp:module-common-service/src/main/resources/_vfs/dict/erp/doc-status.dict.yaml:9",
+        "erp:docs/architecture/document-engine.md:28"
+      ],
+      "rationale": "真实 erp 值域不一致：state-machines/generated/ErpPurPaymentApprovalStateMachine.fsm.xml 的 state \"SUBMITTED\" 与 ORM 字段 app.erp.pur.dao.entity.ErpPurPayment.docStatus 指向的字典 erp/doc-status 选项集冲突；erp 声明 docStatus 具体取值由各域 state-machine.md 裁定，但生成 FSM 与硬编码 stateProp/通用字典未同步，须在 erp 上游对齐字典或状态名，KMS 不得静默豁免。"
+    },
+    {
+      "check": "MC-06",
+      "code": "fsm-state-value-not-in-dict",
+      "severity": "warn",
+      "instance": {
+        "file": "state-machines/generated/ErpPurPaymentApprovalStateMachine.fsm.xml",
+        "entity": "app.erp.pur.dao.entity.ErpPurPayment",
+        "field": "docStatus",
+        "dict": "erp/doc-status",
+        "state": "UNSUBMITTED",
+        "value": "UNSUBMITTED"
+      },
+      "category": "erp-defect-awaiting-fix",
+      "epistemic": "measured",
+      "evidence": [
+        "erp:state-machines/generated/ErpPurPaymentApprovalStateMachine.fsm.xml:3",
+        "analyzed/erp-orm/indexes.json",
+        "erp:tools/extract-state-machines.mjs:181",
+        "erp:module-common-service/src/main/resources/_vfs/dict/erp/doc-status.dict.yaml:9",
+        "erp:docs/architecture/document-engine.md:28"
+      ],
+      "rationale": "真实 erp 值域不一致：state-machines/generated/ErpPurPaymentApprovalStateMachine.fsm.xml 的 state \"UNSUBMITTED\" 与 ORM 字段 app.erp.pur.dao.entity.ErpPurPayment.docStatus 指向的字典 erp/doc-status 选项集冲突；erp 声明 docStatus 具体取值由各域 state-machine.md 裁定，但生成 FSM 与硬编码 stateProp/通用字典未同步，须在 erp 上游对齐字典或状态名，KMS 不得静默豁免。"
+    },
+    {
+      "check": "MC-06",
+      "code": "fsm-state-value-not-in-dict",
+      "severity": "warn",
+      "instance": {
+        "file": "state-machines/generated/ErpPurQuotationApprovalStateMachine.fsm.xml",
+        "entity": "app.erp.pur.dao.entity.ErpPurQuotation",
+        "field": "docStatus",
+        "dict": "erp/doc-status",
+        "state": "APPROVED",
+        "value": "APPROVED"
+      },
+      "category": "erp-defect-awaiting-fix",
+      "epistemic": "measured",
+      "evidence": [
+        "erp:state-machines/generated/ErpPurQuotationApprovalStateMachine.fsm.xml:3",
+        "analyzed/erp-orm/indexes.json",
+        "erp:tools/extract-state-machines.mjs:181",
+        "erp:module-common-service/src/main/resources/_vfs/dict/erp/doc-status.dict.yaml:9",
+        "erp:docs/architecture/document-engine.md:28"
+      ],
+      "rationale": "真实 erp 值域不一致：state-machines/generated/ErpPurQuotationApprovalStateMachine.fsm.xml 的 state \"APPROVED\" 与 ORM 字段 app.erp.pur.dao.entity.ErpPurQuotation.docStatus 指向的字典 erp/doc-status 选项集冲突；erp 声明 docStatus 具体取值由各域 state-machine.md 裁定，但生成 FSM 与硬编码 stateProp/通用字典未同步，须在 erp 上游对齐字典或状态名，KMS 不得静默豁免。"
+    },
+    {
+      "check": "MC-06",
+      "code": "fsm-state-value-not-in-dict",
+      "severity": "warn",
+      "instance": {
+        "file": "state-machines/generated/ErpPurQuotationApprovalStateMachine.fsm.xml",
+        "entity": "app.erp.pur.dao.entity.ErpPurQuotation",
+        "field": "docStatus",
+        "dict": "erp/doc-status",
+        "state": "REJECTED",
+        "value": "REJECTED"
+      },
+      "category": "erp-defect-awaiting-fix",
+      "epistemic": "measured",
+      "evidence": [
+        "erp:state-machines/generated/ErpPurQuotationApprovalStateMachine.fsm.xml:3",
+        "analyzed/erp-orm/indexes.json",
+        "erp:tools/extract-state-machines.mjs:181",
+        "erp:module-common-service/src/main/resources/_vfs/dict/erp/doc-status.dict.yaml:9",
+        "erp:docs/architecture/document-engine.md:28"
+      ],
+      "rationale": "真实 erp 值域不一致：state-machines/generated/ErpPurQuotationApprovalStateMachine.fsm.xml 的 state \"REJECTED\" 与 ORM 字段 app.erp.pur.dao.entity.ErpPurQuotation.docStatus 指向的字典 erp/doc-status 选项集冲突；erp 声明 docStatus 具体取值由各域 state-machine.md 裁定，但生成 FSM 与硬编码 stateProp/通用字典未同步，须在 erp 上游对齐字典或状态名，KMS 不得静默豁免。"
+    },
+    {
+      "check": "MC-06",
+      "code": "fsm-state-value-not-in-dict",
+      "severity": "warn",
+      "instance": {
+        "file": "state-machines/generated/ErpPurQuotationApprovalStateMachine.fsm.xml",
+        "entity": "app.erp.pur.dao.entity.ErpPurQuotation",
+        "field": "docStatus",
+        "dict": "erp/doc-status",
+        "state": "SUBMITTED",
+        "value": "SUBMITTED"
+      },
+      "category": "erp-defect-awaiting-fix",
+      "epistemic": "measured",
+      "evidence": [
+        "erp:state-machines/generated/ErpPurQuotationApprovalStateMachine.fsm.xml:3",
+        "analyzed/erp-orm/indexes.json",
+        "erp:tools/extract-state-machines.mjs:181",
+        "erp:module-common-service/src/main/resources/_vfs/dict/erp/doc-status.dict.yaml:9",
+        "erp:docs/architecture/document-engine.md:28"
+      ],
+      "rationale": "真实 erp 值域不一致：state-machines/generated/ErpPurQuotationApprovalStateMachine.fsm.xml 的 state \"SUBMITTED\" 与 ORM 字段 app.erp.pur.dao.entity.ErpPurQuotation.docStatus 指向的字典 erp/doc-status 选项集冲突；erp 声明 docStatus 具体取值由各域 state-machine.md 裁定，但生成 FSM 与硬编码 stateProp/通用字典未同步，须在 erp 上游对齐字典或状态名，KMS 不得静默豁免。"
+    },
+    {
+      "check": "MC-06",
+      "code": "fsm-state-value-not-in-dict",
+      "severity": "warn",
+      "instance": {
+        "file": "state-machines/generated/ErpPurQuotationApprovalStateMachine.fsm.xml",
+        "entity": "app.erp.pur.dao.entity.ErpPurQuotation",
+        "field": "docStatus",
+        "dict": "erp/doc-status",
+        "state": "UNSUBMITTED",
+        "value": "UNSUBMITTED"
+      },
+      "category": "erp-defect-awaiting-fix",
+      "epistemic": "measured",
+      "evidence": [
+        "erp:state-machines/generated/ErpPurQuotationApprovalStateMachine.fsm.xml:3",
+        "analyzed/erp-orm/indexes.json",
+        "erp:tools/extract-state-machines.mjs:181",
+        "erp:module-common-service/src/main/resources/_vfs/dict/erp/doc-status.dict.yaml:9",
+        "erp:docs/architecture/document-engine.md:28"
+      ],
+      "rationale": "真实 erp 值域不一致：state-machines/generated/ErpPurQuotationApprovalStateMachine.fsm.xml 的 state \"UNSUBMITTED\" 与 ORM 字段 app.erp.pur.dao.entity.ErpPurQuotation.docStatus 指向的字典 erp/doc-status 选项集冲突；erp 声明 docStatus 具体取值由各域 state-machine.md 裁定，但生成 FSM 与硬编码 stateProp/通用字典未同步，须在 erp 上游对齐字典或状态名，KMS 不得静默豁免。"
+    },
+    {
+      "check": "MC-06",
+      "code": "fsm-state-value-not-in-dict",
+      "severity": "warn",
+      "instance": {
+        "file": "state-machines/generated/ErpPurReceiveApprovalStateMachine.fsm.xml",
+        "entity": "app.erp.pur.dao.entity.ErpPurReceive",
+        "field": "docStatus",
+        "dict": "erp/doc-status",
+        "state": "APPROVED",
+        "value": "APPROVED"
+      },
+      "category": "erp-defect-awaiting-fix",
+      "epistemic": "measured",
+      "evidence": [
+        "erp:state-machines/generated/ErpPurReceiveApprovalStateMachine.fsm.xml:3",
+        "analyzed/erp-orm/indexes.json",
+        "erp:tools/extract-state-machines.mjs:181",
+        "erp:module-common-service/src/main/resources/_vfs/dict/erp/doc-status.dict.yaml:9",
+        "erp:docs/architecture/document-engine.md:28"
+      ],
+      "rationale": "真实 erp 值域不一致：state-machines/generated/ErpPurReceiveApprovalStateMachine.fsm.xml 的 state \"APPROVED\" 与 ORM 字段 app.erp.pur.dao.entity.ErpPurReceive.docStatus 指向的字典 erp/doc-status 选项集冲突；erp 声明 docStatus 具体取值由各域 state-machine.md 裁定，但生成 FSM 与硬编码 stateProp/通用字典未同步，须在 erp 上游对齐字典或状态名，KMS 不得静默豁免。"
+    },
+    {
+      "check": "MC-06",
+      "code": "fsm-state-value-not-in-dict",
+      "severity": "warn",
+      "instance": {
+        "file": "state-machines/generated/ErpPurReceiveApprovalStateMachine.fsm.xml",
+        "entity": "app.erp.pur.dao.entity.ErpPurReceive",
+        "field": "docStatus",
+        "dict": "erp/doc-status",
+        "state": "REJECTED",
+        "value": "REJECTED"
+      },
+      "category": "erp-defect-awaiting-fix",
+      "epistemic": "measured",
+      "evidence": [
+        "erp:state-machines/generated/ErpPurReceiveApprovalStateMachine.fsm.xml:3",
+        "analyzed/erp-orm/indexes.json",
+        "erp:tools/extract-state-machines.mjs:181",
+        "erp:module-common-service/src/main/resources/_vfs/dict/erp/doc-status.dict.yaml:9",
+        "erp:docs/architecture/document-engine.md:28"
+      ],
+      "rationale": "真实 erp 值域不一致：state-machines/generated/ErpPurReceiveApprovalStateMachine.fsm.xml 的 state \"REJECTED\" 与 ORM 字段 app.erp.pur.dao.entity.ErpPurReceive.docStatus 指向的字典 erp/doc-status 选项集冲突；erp 声明 docStatus 具体取值由各域 state-machine.md 裁定，但生成 FSM 与硬编码 stateProp/通用字典未同步，须在 erp 上游对齐字典或状态名，KMS 不得静默豁免。"
+    },
+    {
+      "check": "MC-06",
+      "code": "fsm-state-value-not-in-dict",
+      "severity": "warn",
+      "instance": {
+        "file": "state-machines/generated/ErpPurReceiveApprovalStateMachine.fsm.xml",
+        "entity": "app.erp.pur.dao.entity.ErpPurReceive",
+        "field": "docStatus",
+        "dict": "erp/doc-status",
+        "state": "SUBMITTED",
+        "value": "SUBMITTED"
+      },
+      "category": "erp-defect-awaiting-fix",
+      "epistemic": "measured",
+      "evidence": [
+        "erp:state-machines/generated/ErpPurReceiveApprovalStateMachine.fsm.xml:3",
+        "analyzed/erp-orm/indexes.json",
+        "erp:tools/extract-state-machines.mjs:181",
+        "erp:module-common-service/src/main/resources/_vfs/dict/erp/doc-status.dict.yaml:9",
+        "erp:docs/architecture/document-engine.md:28"
+      ],
+      "rationale": "真实 erp 值域不一致：state-machines/generated/ErpPurReceiveApprovalStateMachine.fsm.xml 的 state \"SUBMITTED\" 与 ORM 字段 app.erp.pur.dao.entity.ErpPurReceive.docStatus 指向的字典 erp/doc-status 选项集冲突；erp 声明 docStatus 具体取值由各域 state-machine.md 裁定，但生成 FSM 与硬编码 stateProp/通用字典未同步，须在 erp 上游对齐字典或状态名，KMS 不得静默豁免。"
+    },
+    {
+      "check": "MC-06",
+      "code": "fsm-state-value-not-in-dict",
+      "severity": "warn",
+      "instance": {
+        "file": "state-machines/generated/ErpPurReceiveApprovalStateMachine.fsm.xml",
+        "entity": "app.erp.pur.dao.entity.ErpPurReceive",
+        "field": "docStatus",
+        "dict": "erp/doc-status",
+        "state": "UNSUBMITTED",
+        "value": "UNSUBMITTED"
+      },
+      "category": "erp-defect-awaiting-fix",
+      "epistemic": "measured",
+      "evidence": [
+        "erp:state-machines/generated/ErpPurReceiveApprovalStateMachine.fsm.xml:3",
+        "analyzed/erp-orm/indexes.json",
+        "erp:tools/extract-state-machines.mjs:181",
+        "erp:module-common-service/src/main/resources/_vfs/dict/erp/doc-status.dict.yaml:9",
+        "erp:docs/architecture/document-engine.md:28"
+      ],
+      "rationale": "真实 erp 值域不一致：state-machines/generated/ErpPurReceiveApprovalStateMachine.fsm.xml 的 state \"UNSUBMITTED\" 与 ORM 字段 app.erp.pur.dao.entity.ErpPurReceive.docStatus 指向的字典 erp/doc-status 选项集冲突；erp 声明 docStatus 具体取值由各域 state-machine.md 裁定，但生成 FSM 与硬编码 stateProp/通用字典未同步，须在 erp 上游对齐字典或状态名，KMS 不得静默豁免。"
+    },
+    {
+      "check": "MC-06",
+      "code": "fsm-state-value-not-in-dict",
+      "severity": "warn",
+      "instance": {
+        "file": "state-machines/generated/ErpPurRequisitionApprovalStateMachine.fsm.xml",
+        "entity": "app.erp.pur.dao.entity.ErpPurRequisition",
+        "field": "docStatus",
+        "dict": "erp/doc-status",
+        "state": "APPROVED",
+        "value": "APPROVED"
+      },
+      "category": "erp-defect-awaiting-fix",
+      "epistemic": "measured",
+      "evidence": [
+        "erp:state-machines/generated/ErpPurRequisitionApprovalStateMachine.fsm.xml:3",
+        "analyzed/erp-orm/indexes.json",
+        "erp:tools/extract-state-machines.mjs:181",
+        "erp:module-common-service/src/main/resources/_vfs/dict/erp/doc-status.dict.yaml:9",
+        "erp:docs/architecture/document-engine.md:28"
+      ],
+      "rationale": "真实 erp 值域不一致：state-machines/generated/ErpPurRequisitionApprovalStateMachine.fsm.xml 的 state \"APPROVED\" 与 ORM 字段 app.erp.pur.dao.entity.ErpPurRequisition.docStatus 指向的字典 erp/doc-status 选项集冲突；erp 声明 docStatus 具体取值由各域 state-machine.md 裁定，但生成 FSM 与硬编码 stateProp/通用字典未同步，须在 erp 上游对齐字典或状态名，KMS 不得静默豁免。"
+    },
+    {
+      "check": "MC-06",
+      "code": "fsm-state-value-not-in-dict",
+      "severity": "warn",
+      "instance": {
+        "file": "state-machines/generated/ErpPurRequisitionApprovalStateMachine.fsm.xml",
+        "entity": "app.erp.pur.dao.entity.ErpPurRequisition",
+        "field": "docStatus",
+        "dict": "erp/doc-status",
+        "state": "REJECTED",
+        "value": "REJECTED"
+      },
+      "category": "erp-defect-awaiting-fix",
+      "epistemic": "measured",
+      "evidence": [
+        "erp:state-machines/generated/ErpPurRequisitionApprovalStateMachine.fsm.xml:3",
+        "analyzed/erp-orm/indexes.json",
+        "erp:tools/extract-state-machines.mjs:181",
+        "erp:module-common-service/src/main/resources/_vfs/dict/erp/doc-status.dict.yaml:9",
+        "erp:docs/architecture/document-engine.md:28"
+      ],
+      "rationale": "真实 erp 值域不一致：state-machines/generated/ErpPurRequisitionApprovalStateMachine.fsm.xml 的 state \"REJECTED\" 与 ORM 字段 app.erp.pur.dao.entity.ErpPurRequisition.docStatus 指向的字典 erp/doc-status 选项集冲突；erp 声明 docStatus 具体取值由各域 state-machine.md 裁定，但生成 FSM 与硬编码 stateProp/通用字典未同步，须在 erp 上游对齐字典或状态名，KMS 不得静默豁免。"
+    },
+    {
+      "check": "MC-06",
+      "code": "fsm-state-value-not-in-dict",
+      "severity": "warn",
+      "instance": {
+        "file": "state-machines/generated/ErpPurRequisitionApprovalStateMachine.fsm.xml",
+        "entity": "app.erp.pur.dao.entity.ErpPurRequisition",
+        "field": "docStatus",
+        "dict": "erp/doc-status",
+        "state": "SUBMITTED",
+        "value": "SUBMITTED"
+      },
+      "category": "erp-defect-awaiting-fix",
+      "epistemic": "measured",
+      "evidence": [
+        "erp:state-machines/generated/ErpPurRequisitionApprovalStateMachine.fsm.xml:3",
+        "analyzed/erp-orm/indexes.json",
+        "erp:tools/extract-state-machines.mjs:181",
+        "erp:module-common-service/src/main/resources/_vfs/dict/erp/doc-status.dict.yaml:9",
+        "erp:docs/architecture/document-engine.md:28"
+      ],
+      "rationale": "真实 erp 值域不一致：state-machines/generated/ErpPurRequisitionApprovalStateMachine.fsm.xml 的 state \"SUBMITTED\" 与 ORM 字段 app.erp.pur.dao.entity.ErpPurRequisition.docStatus 指向的字典 erp/doc-status 选项集冲突；erp 声明 docStatus 具体取值由各域 state-machine.md 裁定，但生成 FSM 与硬编码 stateProp/通用字典未同步，须在 erp 上游对齐字典或状态名，KMS 不得静默豁免。"
+    },
+    {
+      "check": "MC-06",
+      "code": "fsm-state-value-not-in-dict",
+      "severity": "warn",
+      "instance": {
+        "file": "state-machines/generated/ErpPurRequisitionApprovalStateMachine.fsm.xml",
+        "entity": "app.erp.pur.dao.entity.ErpPurRequisition",
+        "field": "docStatus",
+        "dict": "erp/doc-status",
+        "state": "UNSUBMITTED",
+        "value": "UNSUBMITTED"
+      },
+      "category": "erp-defect-awaiting-fix",
+      "epistemic": "measured",
+      "evidence": [
+        "erp:state-machines/generated/ErpPurRequisitionApprovalStateMachine.fsm.xml:3",
+        "analyzed/erp-orm/indexes.json",
+        "erp:tools/extract-state-machines.mjs:181",
+        "erp:module-common-service/src/main/resources/_vfs/dict/erp/doc-status.dict.yaml:9",
+        "erp:docs/architecture/document-engine.md:28"
+      ],
+      "rationale": "真实 erp 值域不一致：state-machines/generated/ErpPurRequisitionApprovalStateMachine.fsm.xml 的 state \"UNSUBMITTED\" 与 ORM 字段 app.erp.pur.dao.entity.ErpPurRequisition.docStatus 指向的字典 erp/doc-status 选项集冲突；erp 声明 docStatus 具体取值由各域 state-machine.md 裁定，但生成 FSM 与硬编码 stateProp/通用字典未同步，须在 erp 上游对齐字典或状态名，KMS 不得静默豁免。"
+    },
+    {
+      "check": "MC-06",
+      "code": "fsm-state-value-not-in-dict",
+      "severity": "warn",
+      "instance": {
+        "file": "state-machines/generated/ErpPurReturnApprovalStateMachine.fsm.xml",
+        "entity": "app.erp.pur.dao.entity.ErpPurReturn",
+        "field": "docStatus",
+        "dict": "erp/doc-status",
+        "state": "APPROVED",
+        "value": "APPROVED"
+      },
+      "category": "erp-defect-awaiting-fix",
+      "epistemic": "measured",
+      "evidence": [
+        "erp:state-machines/generated/ErpPurReturnApprovalStateMachine.fsm.xml:3",
+        "analyzed/erp-orm/indexes.json",
+        "erp:tools/extract-state-machines.mjs:181",
+        "erp:module-common-service/src/main/resources/_vfs/dict/erp/doc-status.dict.yaml:9",
+        "erp:docs/architecture/document-engine.md:28"
+      ],
+      "rationale": "真实 erp 值域不一致：state-machines/generated/ErpPurReturnApprovalStateMachine.fsm.xml 的 state \"APPROVED\" 与 ORM 字段 app.erp.pur.dao.entity.ErpPurReturn.docStatus 指向的字典 erp/doc-status 选项集冲突；erp 声明 docStatus 具体取值由各域 state-machine.md 裁定，但生成 FSM 与硬编码 stateProp/通用字典未同步，须在 erp 上游对齐字典或状态名，KMS 不得静默豁免。"
+    },
+    {
+      "check": "MC-06",
+      "code": "fsm-state-value-not-in-dict",
+      "severity": "warn",
+      "instance": {
+        "file": "state-machines/generated/ErpPurReturnApprovalStateMachine.fsm.xml",
+        "entity": "app.erp.pur.dao.entity.ErpPurReturn",
+        "field": "docStatus",
+        "dict": "erp/doc-status",
+        "state": "REJECTED",
+        "value": "REJECTED"
+      },
+      "category": "erp-defect-awaiting-fix",
+      "epistemic": "measured",
+      "evidence": [
+        "erp:state-machines/generated/ErpPurReturnApprovalStateMachine.fsm.xml:3",
+        "analyzed/erp-orm/indexes.json",
+        "erp:tools/extract-state-machines.mjs:181",
+        "erp:module-common-service/src/main/resources/_vfs/dict/erp/doc-status.dict.yaml:9",
+        "erp:docs/architecture/document-engine.md:28"
+      ],
+      "rationale": "真实 erp 值域不一致：state-machines/generated/ErpPurReturnApprovalStateMachine.fsm.xml 的 state \"REJECTED\" 与 ORM 字段 app.erp.pur.dao.entity.ErpPurReturn.docStatus 指向的字典 erp/doc-status 选项集冲突；erp 声明 docStatus 具体取值由各域 state-machine.md 裁定，但生成 FSM 与硬编码 stateProp/通用字典未同步，须在 erp 上游对齐字典或状态名，KMS 不得静默豁免。"
+    },
+    {
+      "check": "MC-06",
+      "code": "fsm-state-value-not-in-dict",
+      "severity": "warn",
+      "instance": {
+        "file": "state-machines/generated/ErpPurReturnApprovalStateMachine.fsm.xml",
+        "entity": "app.erp.pur.dao.entity.ErpPurReturn",
+        "field": "docStatus",
+        "dict": "erp/doc-status",
+        "state": "SUBMITTED",
+        "value": "SUBMITTED"
+      },
+      "category": "erp-defect-awaiting-fix",
+      "epistemic": "measured",
+      "evidence": [
+        "erp:state-machines/generated/ErpPurReturnApprovalStateMachine.fsm.xml:3",
+        "analyzed/erp-orm/indexes.json",
+        "erp:tools/extract-state-machines.mjs:181",
+        "erp:module-common-service/src/main/resources/_vfs/dict/erp/doc-status.dict.yaml:9",
+        "erp:docs/architecture/document-engine.md:28"
+      ],
+      "rationale": "真实 erp 值域不一致：state-machines/generated/ErpPurReturnApprovalStateMachine.fsm.xml 的 state \"SUBMITTED\" 与 ORM 字段 app.erp.pur.dao.entity.ErpPurReturn.docStatus 指向的字典 erp/doc-status 选项集冲突；erp 声明 docStatus 具体取值由各域 state-machine.md 裁定，但生成 FSM 与硬编码 stateProp/通用字典未同步，须在 erp 上游对齐字典或状态名，KMS 不得静默豁免。"
+    },
+    {
+      "check": "MC-06",
+      "code": "fsm-state-value-not-in-dict",
+      "severity": "warn",
+      "instance": {
+        "file": "state-machines/generated/ErpPurReturnApprovalStateMachine.fsm.xml",
+        "entity": "app.erp.pur.dao.entity.ErpPurReturn",
+        "field": "docStatus",
+        "dict": "erp/doc-status",
+        "state": "UNSUBMITTED",
+        "value": "UNSUBMITTED"
+      },
+      "category": "erp-defect-awaiting-fix",
+      "epistemic": "measured",
+      "evidence": [
+        "erp:state-machines/generated/ErpPurReturnApprovalStateMachine.fsm.xml:3",
+        "analyzed/erp-orm/indexes.json",
+        "erp:tools/extract-state-machines.mjs:181",
+        "erp:module-common-service/src/main/resources/_vfs/dict/erp/doc-status.dict.yaml:9",
+        "erp:docs/architecture/document-engine.md:28"
+      ],
+      "rationale": "真实 erp 值域不一致：state-machines/generated/ErpPurReturnApprovalStateMachine.fsm.xml 的 state \"UNSUBMITTED\" 与 ORM 字段 app.erp.pur.dao.entity.ErpPurReturn.docStatus 指向的字典 erp/doc-status 选项集冲突；erp 声明 docStatus 具体取值由各域 state-machine.md 裁定，但生成 FSM 与硬编码 stateProp/通用字典未同步，须在 erp 上游对齐字典或状态名，KMS 不得静默豁免。"
+    },
+    {
+      "check": "MC-06",
+      "code": "fsm-state-value-not-in-dict",
+      "severity": "warn",
+      "instance": {
+        "file": "state-machines/generated/ErpPurRfqApprovalStateMachine.fsm.xml",
+        "entity": "app.erp.pur.dao.entity.ErpPurRfq",
+        "field": "docStatus",
+        "dict": "erp/doc-status",
+        "state": "APPROVED",
+        "value": "APPROVED"
+      },
+      "category": "erp-defect-awaiting-fix",
+      "epistemic": "measured",
+      "evidence": [
+        "erp:state-machines/generated/ErpPurRfqApprovalStateMachine.fsm.xml:3",
+        "analyzed/erp-orm/indexes.json",
+        "erp:tools/extract-state-machines.mjs:181",
+        "erp:module-common-service/src/main/resources/_vfs/dict/erp/doc-status.dict.yaml:9",
+        "erp:docs/architecture/document-engine.md:28"
+      ],
+      "rationale": "真实 erp 值域不一致：state-machines/generated/ErpPurRfqApprovalStateMachine.fsm.xml 的 state \"APPROVED\" 与 ORM 字段 app.erp.pur.dao.entity.ErpPurRfq.docStatus 指向的字典 erp/doc-status 选项集冲突；erp 声明 docStatus 具体取值由各域 state-machine.md 裁定，但生成 FSM 与硬编码 stateProp/通用字典未同步，须在 erp 上游对齐字典或状态名，KMS 不得静默豁免。"
+    },
+    {
+      "check": "MC-06",
+      "code": "fsm-state-value-not-in-dict",
+      "severity": "warn",
+      "instance": {
+        "file": "state-machines/generated/ErpPurRfqApprovalStateMachine.fsm.xml",
+        "entity": "app.erp.pur.dao.entity.ErpPurRfq",
+        "field": "docStatus",
+        "dict": "erp/doc-status",
+        "state": "REJECTED",
+        "value": "REJECTED"
+      },
+      "category": "erp-defect-awaiting-fix",
+      "epistemic": "measured",
+      "evidence": [
+        "erp:state-machines/generated/ErpPurRfqApprovalStateMachine.fsm.xml:3",
+        "analyzed/erp-orm/indexes.json",
+        "erp:tools/extract-state-machines.mjs:181",
+        "erp:module-common-service/src/main/resources/_vfs/dict/erp/doc-status.dict.yaml:9",
+        "erp:docs/architecture/document-engine.md:28"
+      ],
+      "rationale": "真实 erp 值域不一致：state-machines/generated/ErpPurRfqApprovalStateMachine.fsm.xml 的 state \"REJECTED\" 与 ORM 字段 app.erp.pur.dao.entity.ErpPurRfq.docStatus 指向的字典 erp/doc-status 选项集冲突；erp 声明 docStatus 具体取值由各域 state-machine.md 裁定，但生成 FSM 与硬编码 stateProp/通用字典未同步，须在 erp 上游对齐字典或状态名，KMS 不得静默豁免。"
+    },
+    {
+      "check": "MC-06",
+      "code": "fsm-state-value-not-in-dict",
+      "severity": "warn",
+      "instance": {
+        "file": "state-machines/generated/ErpPurRfqApprovalStateMachine.fsm.xml",
+        "entity": "app.erp.pur.dao.entity.ErpPurRfq",
+        "field": "docStatus",
+        "dict": "erp/doc-status",
+        "state": "SUBMITTED",
+        "value": "SUBMITTED"
+      },
+      "category": "erp-defect-awaiting-fix",
+      "epistemic": "measured",
+      "evidence": [
+        "erp:state-machines/generated/ErpPurRfqApprovalStateMachine.fsm.xml:3",
+        "analyzed/erp-orm/indexes.json",
+        "erp:tools/extract-state-machines.mjs:181",
+        "erp:module-common-service/src/main/resources/_vfs/dict/erp/doc-status.dict.yaml:9",
+        "erp:docs/architecture/document-engine.md:28"
+      ],
+      "rationale": "真实 erp 值域不一致：state-machines/generated/ErpPurRfqApprovalStateMachine.fsm.xml 的 state \"SUBMITTED\" 与 ORM 字段 app.erp.pur.dao.entity.ErpPurRfq.docStatus 指向的字典 erp/doc-status 选项集冲突；erp 声明 docStatus 具体取值由各域 state-machine.md 裁定，但生成 FSM 与硬编码 stateProp/通用字典未同步，须在 erp 上游对齐字典或状态名，KMS 不得静默豁免。"
+    },
+    {
+      "check": "MC-06",
+      "code": "fsm-state-value-not-in-dict",
+      "severity": "warn",
+      "instance": {
+        "file": "state-machines/generated/ErpPurRfqApprovalStateMachine.fsm.xml",
+        "entity": "app.erp.pur.dao.entity.ErpPurRfq",
+        "field": "docStatus",
+        "dict": "erp/doc-status",
+        "state": "UNSUBMITTED",
+        "value": "UNSUBMITTED"
+      },
+      "category": "erp-defect-awaiting-fix",
+      "epistemic": "measured",
+      "evidence": [
+        "erp:state-machines/generated/ErpPurRfqApprovalStateMachine.fsm.xml:3",
+        "analyzed/erp-orm/indexes.json",
+        "erp:tools/extract-state-machines.mjs:181",
+        "erp:module-common-service/src/main/resources/_vfs/dict/erp/doc-status.dict.yaml:9",
+        "erp:docs/architecture/document-engine.md:28"
+      ],
+      "rationale": "真实 erp 值域不一致：state-machines/generated/ErpPurRfqApprovalStateMachine.fsm.xml 的 state \"UNSUBMITTED\" 与 ORM 字段 app.erp.pur.dao.entity.ErpPurRfq.docStatus 指向的字典 erp/doc-status 选项集冲突；erp 声明 docStatus 具体取值由各域 state-machine.md 裁定，但生成 FSM 与硬编码 stateProp/通用字典未同步，须在 erp 上游对齐字典或状态名，KMS 不得静默豁免。"
+    },
+    {
+      "check": "MC-06",
+      "code": "fsm-state-value-not-in-dict",
+      "severity": "warn",
+      "instance": {
+        "file": "state-machines/generated/ErpQaInspectionApprovalStateMachine.fsm.xml",
+        "entity": "app.erp.qa.dao.entity.ErpQaInspection",
+        "field": "docStatus",
+        "dict": "erp/doc-status",
+        "state": "APPROVED",
+        "value": "APPROVED"
+      },
+      "category": "erp-defect-awaiting-fix",
+      "epistemic": "measured",
+      "evidence": [
+        "erp:state-machines/generated/ErpQaInspectionApprovalStateMachine.fsm.xml:3",
+        "analyzed/erp-orm/indexes.json",
+        "erp:tools/extract-state-machines.mjs:181",
+        "erp:module-common-service/src/main/resources/_vfs/dict/erp/doc-status.dict.yaml:9",
+        "erp:docs/architecture/document-engine.md:28"
+      ],
+      "rationale": "真实 erp 值域不一致：state-machines/generated/ErpQaInspectionApprovalStateMachine.fsm.xml 的 state \"APPROVED\" 与 ORM 字段 app.erp.qa.dao.entity.ErpQaInspection.docStatus 指向的字典 erp/doc-status 选项集冲突；erp 声明 docStatus 具体取值由各域 state-machine.md 裁定，但生成 FSM 与硬编码 stateProp/通用字典未同步，须在 erp 上游对齐字典或状态名，KMS 不得静默豁免。"
+    },
+    {
+      "check": "MC-06",
+      "code": "fsm-state-value-not-in-dict",
+      "severity": "warn",
+      "instance": {
+        "file": "state-machines/generated/ErpQaInspectionApprovalStateMachine.fsm.xml",
+        "entity": "app.erp.qa.dao.entity.ErpQaInspection",
+        "field": "docStatus",
+        "dict": "erp/doc-status",
+        "state": "UNSUBMITTED",
+        "value": "UNSUBMITTED"
+      },
+      "category": "erp-defect-awaiting-fix",
+      "epistemic": "measured",
+      "evidence": [
+        "erp:state-machines/generated/ErpQaInspectionApprovalStateMachine.fsm.xml:3",
+        "analyzed/erp-orm/indexes.json",
+        "erp:tools/extract-state-machines.mjs:181",
+        "erp:module-common-service/src/main/resources/_vfs/dict/erp/doc-status.dict.yaml:9",
+        "erp:docs/architecture/document-engine.md:28"
+      ],
+      "rationale": "真实 erp 值域不一致：state-machines/generated/ErpQaInspectionApprovalStateMachine.fsm.xml 的 state \"UNSUBMITTED\" 与 ORM 字段 app.erp.qa.dao.entity.ErpQaInspection.docStatus 指向的字典 erp/doc-status 选项集冲突；erp 声明 docStatus 具体取值由各域 state-machine.md 裁定，但生成 FSM 与硬编码 stateProp/通用字典未同步，须在 erp 上游对齐字典或状态名，KMS 不得静默豁免。"
+    },
+    {
+      "check": "MC-06",
+      "code": "fsm-state-value-not-in-dict",
+      "severity": "warn",
+      "instance": {
+        "file": "state-machines/generated/ErpSalDeliveryApprovalStateMachine.fsm.xml",
+        "entity": "app.erp.sal.dao.entity.ErpSalDelivery",
+        "field": "docStatus",
+        "dict": "erp/doc-status",
+        "state": "APPROVED",
+        "value": "APPROVED"
+      },
+      "category": "erp-defect-awaiting-fix",
+      "epistemic": "measured",
+      "evidence": [
+        "erp:state-machines/generated/ErpSalDeliveryApprovalStateMachine.fsm.xml:3",
+        "analyzed/erp-orm/indexes.json",
+        "erp:tools/extract-state-machines.mjs:181",
+        "erp:module-common-service/src/main/resources/_vfs/dict/erp/doc-status.dict.yaml:9",
+        "erp:docs/architecture/document-engine.md:28"
+      ],
+      "rationale": "真实 erp 值域不一致：state-machines/generated/ErpSalDeliveryApprovalStateMachine.fsm.xml 的 state \"APPROVED\" 与 ORM 字段 app.erp.sal.dao.entity.ErpSalDelivery.docStatus 指向的字典 erp/doc-status 选项集冲突；erp 声明 docStatus 具体取值由各域 state-machine.md 裁定，但生成 FSM 与硬编码 stateProp/通用字典未同步，须在 erp 上游对齐字典或状态名，KMS 不得静默豁免。"
+    },
+    {
+      "check": "MC-06",
+      "code": "fsm-state-value-not-in-dict",
+      "severity": "warn",
+      "instance": {
+        "file": "state-machines/generated/ErpSalDeliveryApprovalStateMachine.fsm.xml",
+        "entity": "app.erp.sal.dao.entity.ErpSalDelivery",
+        "field": "docStatus",
+        "dict": "erp/doc-status",
+        "state": "REJECTED",
+        "value": "REJECTED"
+      },
+      "category": "erp-defect-awaiting-fix",
+      "epistemic": "measured",
+      "evidence": [
+        "erp:state-machines/generated/ErpSalDeliveryApprovalStateMachine.fsm.xml:3",
+        "analyzed/erp-orm/indexes.json",
+        "erp:tools/extract-state-machines.mjs:181",
+        "erp:module-common-service/src/main/resources/_vfs/dict/erp/doc-status.dict.yaml:9",
+        "erp:docs/architecture/document-engine.md:28"
+      ],
+      "rationale": "真实 erp 值域不一致：state-machines/generated/ErpSalDeliveryApprovalStateMachine.fsm.xml 的 state \"REJECTED\" 与 ORM 字段 app.erp.sal.dao.entity.ErpSalDelivery.docStatus 指向的字典 erp/doc-status 选项集冲突；erp 声明 docStatus 具体取值由各域 state-machine.md 裁定，但生成 FSM 与硬编码 stateProp/通用字典未同步，须在 erp 上游对齐字典或状态名，KMS 不得静默豁免。"
+    },
+    {
+      "check": "MC-06",
+      "code": "fsm-state-value-not-in-dict",
+      "severity": "warn",
+      "instance": {
+        "file": "state-machines/generated/ErpSalDeliveryApprovalStateMachine.fsm.xml",
+        "entity": "app.erp.sal.dao.entity.ErpSalDelivery",
+        "field": "docStatus",
+        "dict": "erp/doc-status",
+        "state": "SUBMITTED",
+        "value": "SUBMITTED"
+      },
+      "category": "erp-defect-awaiting-fix",
+      "epistemic": "measured",
+      "evidence": [
+        "erp:state-machines/generated/ErpSalDeliveryApprovalStateMachine.fsm.xml:3",
+        "analyzed/erp-orm/indexes.json",
+        "erp:tools/extract-state-machines.mjs:181",
+        "erp:module-common-service/src/main/resources/_vfs/dict/erp/doc-status.dict.yaml:9",
+        "erp:docs/architecture/document-engine.md:28"
+      ],
+      "rationale": "真实 erp 值域不一致：state-machines/generated/ErpSalDeliveryApprovalStateMachine.fsm.xml 的 state \"SUBMITTED\" 与 ORM 字段 app.erp.sal.dao.entity.ErpSalDelivery.docStatus 指向的字典 erp/doc-status 选项集冲突；erp 声明 docStatus 具体取值由各域 state-machine.md 裁定，但生成 FSM 与硬编码 stateProp/通用字典未同步，须在 erp 上游对齐字典或状态名，KMS 不得静默豁免。"
+    },
+    {
+      "check": "MC-06",
+      "code": "fsm-state-value-not-in-dict",
+      "severity": "warn",
+      "instance": {
+        "file": "state-machines/generated/ErpSalDeliveryApprovalStateMachine.fsm.xml",
+        "entity": "app.erp.sal.dao.entity.ErpSalDelivery",
+        "field": "docStatus",
+        "dict": "erp/doc-status",
+        "state": "UNSUBMITTED",
+        "value": "UNSUBMITTED"
+      },
+      "category": "erp-defect-awaiting-fix",
+      "epistemic": "measured",
+      "evidence": [
+        "erp:state-machines/generated/ErpSalDeliveryApprovalStateMachine.fsm.xml:3",
+        "analyzed/erp-orm/indexes.json",
+        "erp:tools/extract-state-machines.mjs:181",
+        "erp:module-common-service/src/main/resources/_vfs/dict/erp/doc-status.dict.yaml:9",
+        "erp:docs/architecture/document-engine.md:28"
+      ],
+      "rationale": "真实 erp 值域不一致：state-machines/generated/ErpSalDeliveryApprovalStateMachine.fsm.xml 的 state \"UNSUBMITTED\" 与 ORM 字段 app.erp.sal.dao.entity.ErpSalDelivery.docStatus 指向的字典 erp/doc-status 选项集冲突；erp 声明 docStatus 具体取值由各域 state-machine.md 裁定，但生成 FSM 与硬编码 stateProp/通用字典未同步，须在 erp 上游对齐字典或状态名，KMS 不得静默豁免。"
+    },
+    {
+      "check": "MC-06",
+      "code": "fsm-state-value-not-in-dict",
+      "severity": "warn",
+      "instance": {
+        "file": "state-machines/generated/ErpSalInvoiceApprovalStateMachine.fsm.xml",
+        "entity": "app.erp.sal.dao.entity.ErpSalInvoice",
+        "field": "docStatus",
+        "dict": "erp/doc-status",
+        "state": "APPROVED",
+        "value": "APPROVED"
+      },
+      "category": "erp-defect-awaiting-fix",
+      "epistemic": "measured",
+      "evidence": [
+        "erp:state-machines/generated/ErpSalInvoiceApprovalStateMachine.fsm.xml:3",
+        "analyzed/erp-orm/indexes.json",
+        "erp:tools/extract-state-machines.mjs:181",
+        "erp:module-common-service/src/main/resources/_vfs/dict/erp/doc-status.dict.yaml:9",
+        "erp:docs/architecture/document-engine.md:28"
+      ],
+      "rationale": "真实 erp 值域不一致：state-machines/generated/ErpSalInvoiceApprovalStateMachine.fsm.xml 的 state \"APPROVED\" 与 ORM 字段 app.erp.sal.dao.entity.ErpSalInvoice.docStatus 指向的字典 erp/doc-status 选项集冲突；erp 声明 docStatus 具体取值由各域 state-machine.md 裁定，但生成 FSM 与硬编码 stateProp/通用字典未同步，须在 erp 上游对齐字典或状态名，KMS 不得静默豁免。"
+    },
+    {
+      "check": "MC-06",
+      "code": "fsm-state-value-not-in-dict",
+      "severity": "warn",
+      "instance": {
+        "file": "state-machines/generated/ErpSalInvoiceApprovalStateMachine.fsm.xml",
+        "entity": "app.erp.sal.dao.entity.ErpSalInvoice",
+        "field": "docStatus",
+        "dict": "erp/doc-status",
+        "state": "REJECTED",
+        "value": "REJECTED"
+      },
+      "category": "erp-defect-awaiting-fix",
+      "epistemic": "measured",
+      "evidence": [
+        "erp:state-machines/generated/ErpSalInvoiceApprovalStateMachine.fsm.xml:3",
+        "analyzed/erp-orm/indexes.json",
+        "erp:tools/extract-state-machines.mjs:181",
+        "erp:module-common-service/src/main/resources/_vfs/dict/erp/doc-status.dict.yaml:9",
+        "erp:docs/architecture/document-engine.md:28"
+      ],
+      "rationale": "真实 erp 值域不一致：state-machines/generated/ErpSalInvoiceApprovalStateMachine.fsm.xml 的 state \"REJECTED\" 与 ORM 字段 app.erp.sal.dao.entity.ErpSalInvoice.docStatus 指向的字典 erp/doc-status 选项集冲突；erp 声明 docStatus 具体取值由各域 state-machine.md 裁定，但生成 FSM 与硬编码 stateProp/通用字典未同步，须在 erp 上游对齐字典或状态名，KMS 不得静默豁免。"
+    },
+    {
+      "check": "MC-06",
+      "code": "fsm-state-value-not-in-dict",
+      "severity": "warn",
+      "instance": {
+        "file": "state-machines/generated/ErpSalInvoiceApprovalStateMachine.fsm.xml",
+        "entity": "app.erp.sal.dao.entity.ErpSalInvoice",
+        "field": "docStatus",
+        "dict": "erp/doc-status",
+        "state": "SUBMITTED",
+        "value": "SUBMITTED"
+      },
+      "category": "erp-defect-awaiting-fix",
+      "epistemic": "measured",
+      "evidence": [
+        "erp:state-machines/generated/ErpSalInvoiceApprovalStateMachine.fsm.xml:3",
+        "analyzed/erp-orm/indexes.json",
+        "erp:tools/extract-state-machines.mjs:181",
+        "erp:module-common-service/src/main/resources/_vfs/dict/erp/doc-status.dict.yaml:9",
+        "erp:docs/architecture/document-engine.md:28"
+      ],
+      "rationale": "真实 erp 值域不一致：state-machines/generated/ErpSalInvoiceApprovalStateMachine.fsm.xml 的 state \"SUBMITTED\" 与 ORM 字段 app.erp.sal.dao.entity.ErpSalInvoice.docStatus 指向的字典 erp/doc-status 选项集冲突；erp 声明 docStatus 具体取值由各域 state-machine.md 裁定，但生成 FSM 与硬编码 stateProp/通用字典未同步，须在 erp 上游对齐字典或状态名，KMS 不得静默豁免。"
+    },
+    {
+      "check": "MC-06",
+      "code": "fsm-state-value-not-in-dict",
+      "severity": "warn",
+      "instance": {
+        "file": "state-machines/generated/ErpSalInvoiceApprovalStateMachine.fsm.xml",
+        "entity": "app.erp.sal.dao.entity.ErpSalInvoice",
+        "field": "docStatus",
+        "dict": "erp/doc-status",
+        "state": "UNSUBMITTED",
+        "value": "UNSUBMITTED"
+      },
+      "category": "erp-defect-awaiting-fix",
+      "epistemic": "measured",
+      "evidence": [
+        "erp:state-machines/generated/ErpSalInvoiceApprovalStateMachine.fsm.xml:3",
+        "analyzed/erp-orm/indexes.json",
+        "erp:tools/extract-state-machines.mjs:181",
+        "erp:module-common-service/src/main/resources/_vfs/dict/erp/doc-status.dict.yaml:9",
+        "erp:docs/architecture/document-engine.md:28"
+      ],
+      "rationale": "真实 erp 值域不一致：state-machines/generated/ErpSalInvoiceApprovalStateMachine.fsm.xml 的 state \"UNSUBMITTED\" 与 ORM 字段 app.erp.sal.dao.entity.ErpSalInvoice.docStatus 指向的字典 erp/doc-status 选项集冲突；erp 声明 docStatus 具体取值由各域 state-machine.md 裁定，但生成 FSM 与硬编码 stateProp/通用字典未同步，须在 erp 上游对齐字典或状态名，KMS 不得静默豁免。"
+    },
+    {
+      "check": "MC-06",
+      "code": "fsm-state-value-not-in-dict",
+      "severity": "warn",
+      "instance": {
+        "file": "state-machines/generated/ErpSalOrderApprovalStateMachine.fsm.xml",
+        "entity": "app.erp.sal.dao.entity.ErpSalOrder",
+        "field": "docStatus",
+        "dict": "erp/doc-status",
+        "state": "APPROVED",
+        "value": "APPROVED"
+      },
+      "category": "erp-defect-awaiting-fix",
+      "epistemic": "measured",
+      "evidence": [
+        "erp:state-machines/generated/ErpSalOrderApprovalStateMachine.fsm.xml:3",
+        "analyzed/erp-orm/indexes.json",
+        "erp:tools/extract-state-machines.mjs:181",
+        "erp:module-common-service/src/main/resources/_vfs/dict/erp/doc-status.dict.yaml:9",
+        "erp:docs/architecture/document-engine.md:28"
+      ],
+      "rationale": "真实 erp 值域不一致：state-machines/generated/ErpSalOrderApprovalStateMachine.fsm.xml 的 state \"APPROVED\" 与 ORM 字段 app.erp.sal.dao.entity.ErpSalOrder.docStatus 指向的字典 erp/doc-status 选项集冲突；erp 声明 docStatus 具体取值由各域 state-machine.md 裁定，但生成 FSM 与硬编码 stateProp/通用字典未同步，须在 erp 上游对齐字典或状态名，KMS 不得静默豁免。"
+    },
+    {
+      "check": "MC-06",
+      "code": "fsm-state-value-not-in-dict",
+      "severity": "warn",
+      "instance": {
+        "file": "state-machines/generated/ErpSalOrderApprovalStateMachine.fsm.xml",
+        "entity": "app.erp.sal.dao.entity.ErpSalOrder",
+        "field": "docStatus",
+        "dict": "erp/doc-status",
+        "state": "REJECTED",
+        "value": "REJECTED"
+      },
+      "category": "erp-defect-awaiting-fix",
+      "epistemic": "measured",
+      "evidence": [
+        "erp:state-machines/generated/ErpSalOrderApprovalStateMachine.fsm.xml:3",
+        "analyzed/erp-orm/indexes.json",
+        "erp:tools/extract-state-machines.mjs:181",
+        "erp:module-common-service/src/main/resources/_vfs/dict/erp/doc-status.dict.yaml:9",
+        "erp:docs/architecture/document-engine.md:28"
+      ],
+      "rationale": "真实 erp 值域不一致：state-machines/generated/ErpSalOrderApprovalStateMachine.fsm.xml 的 state \"REJECTED\" 与 ORM 字段 app.erp.sal.dao.entity.ErpSalOrder.docStatus 指向的字典 erp/doc-status 选项集冲突；erp 声明 docStatus 具体取值由各域 state-machine.md 裁定，但生成 FSM 与硬编码 stateProp/通用字典未同步，须在 erp 上游对齐字典或状态名，KMS 不得静默豁免。"
+    },
+    {
+      "check": "MC-06",
+      "code": "fsm-state-value-not-in-dict",
+      "severity": "warn",
+      "instance": {
+        "file": "state-machines/generated/ErpSalOrderApprovalStateMachine.fsm.xml",
+        "entity": "app.erp.sal.dao.entity.ErpSalOrder",
+        "field": "docStatus",
+        "dict": "erp/doc-status",
+        "state": "SUBMITTED",
+        "value": "SUBMITTED"
+      },
+      "category": "erp-defect-awaiting-fix",
+      "epistemic": "measured",
+      "evidence": [
+        "erp:state-machines/generated/ErpSalOrderApprovalStateMachine.fsm.xml:3",
+        "analyzed/erp-orm/indexes.json",
+        "erp:tools/extract-state-machines.mjs:181",
+        "erp:module-common-service/src/main/resources/_vfs/dict/erp/doc-status.dict.yaml:9",
+        "erp:docs/architecture/document-engine.md:28"
+      ],
+      "rationale": "真实 erp 值域不一致：state-machines/generated/ErpSalOrderApprovalStateMachine.fsm.xml 的 state \"SUBMITTED\" 与 ORM 字段 app.erp.sal.dao.entity.ErpSalOrder.docStatus 指向的字典 erp/doc-status 选项集冲突；erp 声明 docStatus 具体取值由各域 state-machine.md 裁定，但生成 FSM 与硬编码 stateProp/通用字典未同步，须在 erp 上游对齐字典或状态名，KMS 不得静默豁免。"
+    },
+    {
+      "check": "MC-06",
+      "code": "fsm-state-value-not-in-dict",
+      "severity": "warn",
+      "instance": {
+        "file": "state-machines/generated/ErpSalOrderApprovalStateMachine.fsm.xml",
+        "entity": "app.erp.sal.dao.entity.ErpSalOrder",
+        "field": "docStatus",
+        "dict": "erp/doc-status",
+        "state": "UNSUBMITTED",
+        "value": "UNSUBMITTED"
+      },
+      "category": "erp-defect-awaiting-fix",
+      "epistemic": "measured",
+      "evidence": [
+        "erp:state-machines/generated/ErpSalOrderApprovalStateMachine.fsm.xml:3",
+        "analyzed/erp-orm/indexes.json",
+        "erp:tools/extract-state-machines.mjs:181",
+        "erp:module-common-service/src/main/resources/_vfs/dict/erp/doc-status.dict.yaml:9",
+        "erp:docs/architecture/document-engine.md:28"
+      ],
+      "rationale": "真实 erp 值域不一致：state-machines/generated/ErpSalOrderApprovalStateMachine.fsm.xml 的 state \"UNSUBMITTED\" 与 ORM 字段 app.erp.sal.dao.entity.ErpSalOrder.docStatus 指向的字典 erp/doc-status 选项集冲突；erp 声明 docStatus 具体取值由各域 state-machine.md 裁定，但生成 FSM 与硬编码 stateProp/通用字典未同步，须在 erp 上游对齐字典或状态名，KMS 不得静默豁免。"
+    },
+    {
+      "check": "MC-06",
+      "code": "fsm-state-value-not-in-dict",
+      "severity": "warn",
+      "instance": {
+        "file": "state-machines/generated/ErpSalQuotationApprovalStateMachine.fsm.xml",
+        "entity": "app.erp.sal.dao.entity.ErpSalQuotation",
+        "field": "docStatus",
+        "dict": "erp/doc-status",
+        "state": "APPROVED",
+        "value": "APPROVED"
+      },
+      "category": "erp-defect-awaiting-fix",
+      "epistemic": "measured",
+      "evidence": [
+        "erp:state-machines/generated/ErpSalQuotationApprovalStateMachine.fsm.xml:3",
+        "analyzed/erp-orm/indexes.json",
+        "erp:tools/extract-state-machines.mjs:181",
+        "erp:module-common-service/src/main/resources/_vfs/dict/erp/doc-status.dict.yaml:9",
+        "erp:docs/architecture/document-engine.md:28"
+      ],
+      "rationale": "真实 erp 值域不一致：state-machines/generated/ErpSalQuotationApprovalStateMachine.fsm.xml 的 state \"APPROVED\" 与 ORM 字段 app.erp.sal.dao.entity.ErpSalQuotation.docStatus 指向的字典 erp/doc-status 选项集冲突；erp 声明 docStatus 具体取值由各域 state-machine.md 裁定，但生成 FSM 与硬编码 stateProp/通用字典未同步，须在 erp 上游对齐字典或状态名，KMS 不得静默豁免。"
+    },
+    {
+      "check": "MC-06",
+      "code": "fsm-state-value-not-in-dict",
+      "severity": "warn",
+      "instance": {
+        "file": "state-machines/generated/ErpSalQuotationApprovalStateMachine.fsm.xml",
+        "entity": "app.erp.sal.dao.entity.ErpSalQuotation",
+        "field": "docStatus",
+        "dict": "erp/doc-status",
+        "state": "REJECTED",
+        "value": "REJECTED"
+      },
+      "category": "erp-defect-awaiting-fix",
+      "epistemic": "measured",
+      "evidence": [
+        "erp:state-machines/generated/ErpSalQuotationApprovalStateMachine.fsm.xml:3",
+        "analyzed/erp-orm/indexes.json",
+        "erp:tools/extract-state-machines.mjs:181",
+        "erp:module-common-service/src/main/resources/_vfs/dict/erp/doc-status.dict.yaml:9",
+        "erp:docs/architecture/document-engine.md:28"
+      ],
+      "rationale": "真实 erp 值域不一致：state-machines/generated/ErpSalQuotationApprovalStateMachine.fsm.xml 的 state \"REJECTED\" 与 ORM 字段 app.erp.sal.dao.entity.ErpSalQuotation.docStatus 指向的字典 erp/doc-status 选项集冲突；erp 声明 docStatus 具体取值由各域 state-machine.md 裁定，但生成 FSM 与硬编码 stateProp/通用字典未同步，须在 erp 上游对齐字典或状态名，KMS 不得静默豁免。"
+    },
+    {
+      "check": "MC-06",
+      "code": "fsm-state-value-not-in-dict",
+      "severity": "warn",
+      "instance": {
+        "file": "state-machines/generated/ErpSalQuotationApprovalStateMachine.fsm.xml",
+        "entity": "app.erp.sal.dao.entity.ErpSalQuotation",
+        "field": "docStatus",
+        "dict": "erp/doc-status",
+        "state": "SUBMITTED",
+        "value": "SUBMITTED"
+      },
+      "category": "erp-defect-awaiting-fix",
+      "epistemic": "measured",
+      "evidence": [
+        "erp:state-machines/generated/ErpSalQuotationApprovalStateMachine.fsm.xml:3",
+        "analyzed/erp-orm/indexes.json",
+        "erp:tools/extract-state-machines.mjs:181",
+        "erp:module-common-service/src/main/resources/_vfs/dict/erp/doc-status.dict.yaml:9",
+        "erp:docs/architecture/document-engine.md:28"
+      ],
+      "rationale": "真实 erp 值域不一致：state-machines/generated/ErpSalQuotationApprovalStateMachine.fsm.xml 的 state \"SUBMITTED\" 与 ORM 字段 app.erp.sal.dao.entity.ErpSalQuotation.docStatus 指向的字典 erp/doc-status 选项集冲突；erp 声明 docStatus 具体取值由各域 state-machine.md 裁定，但生成 FSM 与硬编码 stateProp/通用字典未同步，须在 erp 上游对齐字典或状态名，KMS 不得静默豁免。"
+    },
+    {
+      "check": "MC-06",
+      "code": "fsm-state-value-not-in-dict",
+      "severity": "warn",
+      "instance": {
+        "file": "state-machines/generated/ErpSalQuotationApprovalStateMachine.fsm.xml",
+        "entity": "app.erp.sal.dao.entity.ErpSalQuotation",
+        "field": "docStatus",
+        "dict": "erp/doc-status",
+        "state": "UNSUBMITTED",
+        "value": "UNSUBMITTED"
+      },
+      "category": "erp-defect-awaiting-fix",
+      "epistemic": "measured",
+      "evidence": [
+        "erp:state-machines/generated/ErpSalQuotationApprovalStateMachine.fsm.xml:3",
+        "analyzed/erp-orm/indexes.json",
+        "erp:tools/extract-state-machines.mjs:181",
+        "erp:module-common-service/src/main/resources/_vfs/dict/erp/doc-status.dict.yaml:9",
+        "erp:docs/architecture/document-engine.md:28"
+      ],
+      "rationale": "真实 erp 值域不一致：state-machines/generated/ErpSalQuotationApprovalStateMachine.fsm.xml 的 state \"UNSUBMITTED\" 与 ORM 字段 app.erp.sal.dao.entity.ErpSalQuotation.docStatus 指向的字典 erp/doc-status 选项集冲突；erp 声明 docStatus 具体取值由各域 state-machine.md 裁定，但生成 FSM 与硬编码 stateProp/通用字典未同步，须在 erp 上游对齐字典或状态名，KMS 不得静默豁免。"
+    },
+    {
+      "check": "MC-06",
+      "code": "fsm-state-value-not-in-dict",
+      "severity": "warn",
+      "instance": {
+        "file": "state-machines/generated/ErpSalReceiptApprovalStateMachine.fsm.xml",
+        "entity": "app.erp.sal.dao.entity.ErpSalReceipt",
+        "field": "docStatus",
+        "dict": "erp/doc-status",
+        "state": "APPROVED",
+        "value": "APPROVED"
+      },
+      "category": "erp-defect-awaiting-fix",
+      "epistemic": "measured",
+      "evidence": [
+        "erp:state-machines/generated/ErpSalReceiptApprovalStateMachine.fsm.xml:3",
+        "analyzed/erp-orm/indexes.json",
+        "erp:tools/extract-state-machines.mjs:181",
+        "erp:module-common-service/src/main/resources/_vfs/dict/erp/doc-status.dict.yaml:9",
+        "erp:docs/architecture/document-engine.md:28"
+      ],
+      "rationale": "真实 erp 值域不一致：state-machines/generated/ErpSalReceiptApprovalStateMachine.fsm.xml 的 state \"APPROVED\" 与 ORM 字段 app.erp.sal.dao.entity.ErpSalReceipt.docStatus 指向的字典 erp/doc-status 选项集冲突；erp 声明 docStatus 具体取值由各域 state-machine.md 裁定，但生成 FSM 与硬编码 stateProp/通用字典未同步，须在 erp 上游对齐字典或状态名，KMS 不得静默豁免。"
+    },
+    {
+      "check": "MC-06",
+      "code": "fsm-state-value-not-in-dict",
+      "severity": "warn",
+      "instance": {
+        "file": "state-machines/generated/ErpSalReceiptApprovalStateMachine.fsm.xml",
+        "entity": "app.erp.sal.dao.entity.ErpSalReceipt",
+        "field": "docStatus",
+        "dict": "erp/doc-status",
+        "state": "REJECTED",
+        "value": "REJECTED"
+      },
+      "category": "erp-defect-awaiting-fix",
+      "epistemic": "measured",
+      "evidence": [
+        "erp:state-machines/generated/ErpSalReceiptApprovalStateMachine.fsm.xml:3",
+        "analyzed/erp-orm/indexes.json",
+        "erp:tools/extract-state-machines.mjs:181",
+        "erp:module-common-service/src/main/resources/_vfs/dict/erp/doc-status.dict.yaml:9",
+        "erp:docs/architecture/document-engine.md:28"
+      ],
+      "rationale": "真实 erp 值域不一致：state-machines/generated/ErpSalReceiptApprovalStateMachine.fsm.xml 的 state \"REJECTED\" 与 ORM 字段 app.erp.sal.dao.entity.ErpSalReceipt.docStatus 指向的字典 erp/doc-status 选项集冲突；erp 声明 docStatus 具体取值由各域 state-machine.md 裁定，但生成 FSM 与硬编码 stateProp/通用字典未同步，须在 erp 上游对齐字典或状态名，KMS 不得静默豁免。"
+    },
+    {
+      "check": "MC-06",
+      "code": "fsm-state-value-not-in-dict",
+      "severity": "warn",
+      "instance": {
+        "file": "state-machines/generated/ErpSalReceiptApprovalStateMachine.fsm.xml",
+        "entity": "app.erp.sal.dao.entity.ErpSalReceipt",
+        "field": "docStatus",
+        "dict": "erp/doc-status",
+        "state": "SUBMITTED",
+        "value": "SUBMITTED"
+      },
+      "category": "erp-defect-awaiting-fix",
+      "epistemic": "measured",
+      "evidence": [
+        "erp:state-machines/generated/ErpSalReceiptApprovalStateMachine.fsm.xml:3",
+        "analyzed/erp-orm/indexes.json",
+        "erp:tools/extract-state-machines.mjs:181",
+        "erp:module-common-service/src/main/resources/_vfs/dict/erp/doc-status.dict.yaml:9",
+        "erp:docs/architecture/document-engine.md:28"
+      ],
+      "rationale": "真实 erp 值域不一致：state-machines/generated/ErpSalReceiptApprovalStateMachine.fsm.xml 的 state \"SUBMITTED\" 与 ORM 字段 app.erp.sal.dao.entity.ErpSalReceipt.docStatus 指向的字典 erp/doc-status 选项集冲突；erp 声明 docStatus 具体取值由各域 state-machine.md 裁定，但生成 FSM 与硬编码 stateProp/通用字典未同步，须在 erp 上游对齐字典或状态名，KMS 不得静默豁免。"
+    },
+    {
+      "check": "MC-06",
+      "code": "fsm-state-value-not-in-dict",
+      "severity": "warn",
+      "instance": {
+        "file": "state-machines/generated/ErpSalReceiptApprovalStateMachine.fsm.xml",
+        "entity": "app.erp.sal.dao.entity.ErpSalReceipt",
+        "field": "docStatus",
+        "dict": "erp/doc-status",
+        "state": "UNSUBMITTED",
+        "value": "UNSUBMITTED"
+      },
+      "category": "erp-defect-awaiting-fix",
+      "epistemic": "measured",
+      "evidence": [
+        "erp:state-machines/generated/ErpSalReceiptApprovalStateMachine.fsm.xml:3",
+        "analyzed/erp-orm/indexes.json",
+        "erp:tools/extract-state-machines.mjs:181",
+        "erp:module-common-service/src/main/resources/_vfs/dict/erp/doc-status.dict.yaml:9",
+        "erp:docs/architecture/document-engine.md:28"
+      ],
+      "rationale": "真实 erp 值域不一致：state-machines/generated/ErpSalReceiptApprovalStateMachine.fsm.xml 的 state \"UNSUBMITTED\" 与 ORM 字段 app.erp.sal.dao.entity.ErpSalReceipt.docStatus 指向的字典 erp/doc-status 选项集冲突；erp 声明 docStatus 具体取值由各域 state-machine.md 裁定，但生成 FSM 与硬编码 stateProp/通用字典未同步，须在 erp 上游对齐字典或状态名，KMS 不得静默豁免。"
+    },
+    {
+      "check": "MC-06",
+      "code": "fsm-state-value-not-in-dict",
+      "severity": "warn",
+      "instance": {
+        "file": "state-machines/generated/ErpSalReturnApprovalStateMachine.fsm.xml",
+        "entity": "app.erp.sal.dao.entity.ErpSalReturn",
+        "field": "docStatus",
+        "dict": "erp/doc-status",
+        "state": "APPROVED",
+        "value": "APPROVED"
+      },
+      "category": "erp-defect-awaiting-fix",
+      "epistemic": "measured",
+      "evidence": [
+        "erp:state-machines/generated/ErpSalReturnApprovalStateMachine.fsm.xml:3",
+        "analyzed/erp-orm/indexes.json",
+        "erp:tools/extract-state-machines.mjs:181",
+        "erp:module-common-service/src/main/resources/_vfs/dict/erp/doc-status.dict.yaml:9",
+        "erp:docs/architecture/document-engine.md:28"
+      ],
+      "rationale": "真实 erp 值域不一致：state-machines/generated/ErpSalReturnApprovalStateMachine.fsm.xml 的 state \"APPROVED\" 与 ORM 字段 app.erp.sal.dao.entity.ErpSalReturn.docStatus 指向的字典 erp/doc-status 选项集冲突；erp 声明 docStatus 具体取值由各域 state-machine.md 裁定，但生成 FSM 与硬编码 stateProp/通用字典未同步，须在 erp 上游对齐字典或状态名，KMS 不得静默豁免。"
+    },
+    {
+      "check": "MC-06",
+      "code": "fsm-state-value-not-in-dict",
+      "severity": "warn",
+      "instance": {
+        "file": "state-machines/generated/ErpSalReturnApprovalStateMachine.fsm.xml",
+        "entity": "app.erp.sal.dao.entity.ErpSalReturn",
+        "field": "docStatus",
+        "dict": "erp/doc-status",
+        "state": "REJECTED",
+        "value": "REJECTED"
+      },
+      "category": "erp-defect-awaiting-fix",
+      "epistemic": "measured",
+      "evidence": [
+        "erp:state-machines/generated/ErpSalReturnApprovalStateMachine.fsm.xml:3",
+        "analyzed/erp-orm/indexes.json",
+        "erp:tools/extract-state-machines.mjs:181",
+        "erp:module-common-service/src/main/resources/_vfs/dict/erp/doc-status.dict.yaml:9",
+        "erp:docs/architecture/document-engine.md:28"
+      ],
+      "rationale": "真实 erp 值域不一致：state-machines/generated/ErpSalReturnApprovalStateMachine.fsm.xml 的 state \"REJECTED\" 与 ORM 字段 app.erp.sal.dao.entity.ErpSalReturn.docStatus 指向的字典 erp/doc-status 选项集冲突；erp 声明 docStatus 具体取值由各域 state-machine.md 裁定，但生成 FSM 与硬编码 stateProp/通用字典未同步，须在 erp 上游对齐字典或状态名，KMS 不得静默豁免。"
+    },
+    {
+      "check": "MC-06",
+      "code": "fsm-state-value-not-in-dict",
+      "severity": "warn",
+      "instance": {
+        "file": "state-machines/generated/ErpSalReturnApprovalStateMachine.fsm.xml",
+        "entity": "app.erp.sal.dao.entity.ErpSalReturn",
+        "field": "docStatus",
+        "dict": "erp/doc-status",
+        "state": "SUBMITTED",
+        "value": "SUBMITTED"
+      },
+      "category": "erp-defect-awaiting-fix",
+      "epistemic": "measured",
+      "evidence": [
+        "erp:state-machines/generated/ErpSalReturnApprovalStateMachine.fsm.xml:3",
+        "analyzed/erp-orm/indexes.json",
+        "erp:tools/extract-state-machines.mjs:181",
+        "erp:module-common-service/src/main/resources/_vfs/dict/erp/doc-status.dict.yaml:9",
+        "erp:docs/architecture/document-engine.md:28"
+      ],
+      "rationale": "真实 erp 值域不一致：state-machines/generated/ErpSalReturnApprovalStateMachine.fsm.xml 的 state \"SUBMITTED\" 与 ORM 字段 app.erp.sal.dao.entity.ErpSalReturn.docStatus 指向的字典 erp/doc-status 选项集冲突；erp 声明 docStatus 具体取值由各域 state-machine.md 裁定，但生成 FSM 与硬编码 stateProp/通用字典未同步，须在 erp 上游对齐字典或状态名，KMS 不得静默豁免。"
+    },
+    {
+      "check": "MC-06",
+      "code": "fsm-state-value-not-in-dict",
+      "severity": "warn",
+      "instance": {
+        "file": "state-machines/generated/ErpSalReturnApprovalStateMachine.fsm.xml",
+        "entity": "app.erp.sal.dao.entity.ErpSalReturn",
+        "field": "docStatus",
+        "dict": "erp/doc-status",
+        "state": "UNSUBMITTED",
+        "value": "UNSUBMITTED"
+      },
+      "category": "erp-defect-awaiting-fix",
+      "epistemic": "measured",
+      "evidence": [
+        "erp:state-machines/generated/ErpSalReturnApprovalStateMachine.fsm.xml:3",
+        "analyzed/erp-orm/indexes.json",
+        "erp:tools/extract-state-machines.mjs:181",
+        "erp:module-common-service/src/main/resources/_vfs/dict/erp/doc-status.dict.yaml:9",
+        "erp:docs/architecture/document-engine.md:28"
+      ],
+      "rationale": "真实 erp 值域不一致：state-machines/generated/ErpSalReturnApprovalStateMachine.fsm.xml 的 state \"UNSUBMITTED\" 与 ORM 字段 app.erp.sal.dao.entity.ErpSalReturn.docStatus 指向的字典 erp/doc-status 选项集冲突；erp 声明 docStatus 具体取值由各域 state-machine.md 裁定，但生成 FSM 与硬编码 stateProp/通用字典未同步，须在 erp 上游对齐字典或状态名，KMS 不得静默豁免。"
+    },
+    {
+      "check": "MC-06",
+      "code": "fsm-unknown-entity",
+      "severity": "error",
+      "instance": {
+        "file": "state-machines/inv-move.fsm.xml"
+      },
+      "category": "erp-defect-awaiting-fix",
+      "epistemic": "measured",
+      "evidence": [
+        "erp:state-machines/inv-move.fsm.xml:6",
+        "erp:docs/design/inventory/state-machine.md",
+        "erp:tools/check-model-consistency.mjs"
+      ],
+      "rationale": "真实 erp 模型缺陷：state-machines/inv-move.fsm.xml:6 声明 <var name=\"entity\" type=\"ErpInvMove\">，但 erp 源 ORM 实体全集无 ErpInvMove；MC-06 如实跳过该模型并报 error，须在 erp 上游补全实体或更正 FSM var 声明。"
+    },
+    {
+      "check": "MC-06",
+      "code": "fsm-unknown-state-prop",
+      "severity": "error",
+      "instance": {
+        "file": "state-machines/ct-contract.fsm.xml",
+        "entity": "app.erp.contract.dao.entity.ErpCtContract",
+        "field": "docStatus"
+      },
+      "category": "erp-defect-awaiting-fix",
+      "epistemic": "measured",
+      "evidence": [
+        "erp:state-machines/ct-contract.fsm.xml:4",
+        "erp:tools/extract-state-machines.mjs:181",
+        "erp:docs/architecture/document-engine.md:24",
+        "erp:docs/architecture/entity-state-machine-bean.md:31"
+      ],
+      "rationale": "真实 erp 模型不一致：state-machines/ct-contract.fsm.xml 声明 stateProp=\"docStatus\"（由 erp 生成器 tools/extract-state-machines.mjs:181 硬编码），但 ORM 实体 app.erp.contract.dao.entity.ErpCtContract 的权威状态列为 status/域字典而非 docStatus；KMS MC-06 机械投影如实检出，非工具误报，须在 erp 上游修复生成器或 FSM 声明。"
+    },
+    {
+      "check": "MC-06",
+      "code": "fsm-unknown-state-prop",
+      "severity": "error",
+      "instance": {
+        "file": "state-machines/generated/ErpApsOperationOrderStateMachine.fsm.xml",
+        "entity": "app.erp.aps.dao.entity.ErpApsOperationOrder",
+        "field": "docStatus"
+      },
+      "category": "erp-defect-awaiting-fix",
+      "epistemic": "measured",
+      "evidence": [
+        "erp:state-machines/generated/ErpApsOperationOrderStateMachine.fsm.xml:3",
+        "erp:tools/extract-state-machines.mjs:181",
+        "erp:docs/architecture/document-engine.md:24",
+        "erp:docs/architecture/entity-state-machine-bean.md:31"
+      ],
+      "rationale": "真实 erp 模型不一致：state-machines/generated/ErpApsOperationOrderStateMachine.fsm.xml 声明 stateProp=\"docStatus\"（由 erp 生成器 tools/extract-state-machines.mjs:181 硬编码），但 ORM 实体 app.erp.aps.dao.entity.ErpApsOperationOrder 的权威状态列为 status/域字典而非 docStatus；KMS MC-06 机械投影如实检出，非工具误报，须在 erp 上游修复生成器或 FSM 声明。"
+    },
+    {
+      "check": "MC-06",
+      "code": "fsm-unknown-state-prop",
+      "severity": "error",
+      "instance": {
+        "file": "state-machines/generated/ErpAstAssetStateMachine.fsm.xml",
+        "entity": "app.erp.ast.dao.entity.ErpAstAsset",
+        "field": "docStatus"
+      },
+      "category": "erp-defect-awaiting-fix",
+      "epistemic": "measured",
+      "evidence": [
+        "erp:state-machines/generated/ErpAstAssetStateMachine.fsm.xml:3",
+        "erp:tools/extract-state-machines.mjs:181",
+        "erp:docs/architecture/document-engine.md:24",
+        "erp:docs/architecture/entity-state-machine-bean.md:31"
+      ],
+      "rationale": "真实 erp 模型不一致：state-machines/generated/ErpAstAssetStateMachine.fsm.xml 声明 stateProp=\"docStatus\"（由 erp 生成器 tools/extract-state-machines.mjs:181 硬编码），但 ORM 实体 app.erp.ast.dao.entity.ErpAstAsset 的权威状态列为 status/域字典而非 docStatus；KMS MC-06 机械投影如实检出，非工具误报，须在 erp 上游修复生成器或 FSM 声明。"
+    },
+    {
+      "check": "MC-06",
+      "code": "fsm-unknown-state-prop",
+      "severity": "error",
+      "instance": {
+        "file": "state-machines/generated/ErpAstDepreciationScheduleStateMachine.fsm.xml",
+        "entity": "app.erp.ast.dao.entity.ErpAstDepreciationSchedule",
+        "field": "docStatus"
+      },
+      "category": "erp-defect-awaiting-fix",
+      "epistemic": "measured",
+      "evidence": [
+        "erp:state-machines/generated/ErpAstDepreciationScheduleStateMachine.fsm.xml:3",
+        "erp:tools/extract-state-machines.mjs:181",
+        "erp:docs/architecture/document-engine.md:24",
+        "erp:docs/architecture/entity-state-machine-bean.md:31"
+      ],
+      "rationale": "真实 erp 模型不一致：state-machines/generated/ErpAstDepreciationScheduleStateMachine.fsm.xml 声明 stateProp=\"docStatus\"（由 erp 生成器 tools/extract-state-machines.mjs:181 硬编码），但 ORM 实体 app.erp.ast.dao.entity.ErpAstDepreciationSchedule 的权威状态列为 status/域字典而非 docStatus；KMS MC-06 机械投影如实检出，非工具误报，须在 erp 上游修复生成器或 FSM 声明。"
+    },
+    {
+      "check": "MC-06",
+      "code": "fsm-unknown-state-prop",
+      "severity": "error",
+      "instance": {
+        "file": "state-machines/generated/ErpAstInventoryStateMachine.fsm.xml",
+        "entity": "app.erp.ast.dao.entity.ErpAstInventory",
+        "field": "docStatus"
+      },
+      "category": "erp-defect-awaiting-fix",
+      "epistemic": "measured",
+      "evidence": [
+        "erp:state-machines/generated/ErpAstInventoryStateMachine.fsm.xml:3",
+        "erp:tools/extract-state-machines.mjs:181",
+        "erp:docs/architecture/document-engine.md:24",
+        "erp:docs/architecture/entity-state-machine-bean.md:31"
+      ],
+      "rationale": "真实 erp 模型不一致：state-machines/generated/ErpAstInventoryStateMachine.fsm.xml 声明 stateProp=\"docStatus\"（由 erp 生成器 tools/extract-state-machines.mjs:181 硬编码），但 ORM 实体 app.erp.ast.dao.entity.ErpAstInventory 的权威状态列为 status/域字典而非 docStatus；KMS MC-06 机械投影如实检出，非工具误报，须在 erp 上游修复生成器或 FSM 声明。"
+    },
+    {
+      "check": "MC-06",
+      "code": "fsm-unknown-state-prop",
+      "severity": "error",
+      "instance": {
+        "file": "state-machines/generated/ErpAstMaintenanceStateMachine.fsm.xml",
+        "entity": "app.erp.ast.dao.entity.ErpAstMaintenance",
+        "field": "docStatus"
+      },
+      "category": "erp-defect-awaiting-fix",
+      "epistemic": "measured",
+      "evidence": [
+        "erp:state-machines/generated/ErpAstMaintenanceStateMachine.fsm.xml:3",
+        "erp:tools/extract-state-machines.mjs:181",
+        "erp:docs/architecture/document-engine.md:24",
+        "erp:docs/architecture/entity-state-machine-bean.md:31"
+      ],
+      "rationale": "真实 erp 模型不一致：state-machines/generated/ErpAstMaintenanceStateMachine.fsm.xml 声明 stateProp=\"docStatus\"（由 erp 生成器 tools/extract-state-machines.mjs:181 硬编码），但 ORM 实体 app.erp.ast.dao.entity.ErpAstMaintenance 的权威状态列为 status/域字典而非 docStatus；KMS MC-06 机械投影如实检出，非工具误报，须在 erp 上游修复生成器或 FSM 声明。"
+    },
+    {
+      "check": "MC-06",
+      "code": "fsm-unknown-state-prop",
+      "severity": "error",
+      "instance": {
+        "file": "state-machines/generated/ErpB2bAsnStateMachine.fsm.xml",
+        "entity": "app.erp.b2b.dao.entity.ErpB2bAsn",
+        "field": "docStatus"
+      },
+      "category": "erp-defect-awaiting-fix",
+      "epistemic": "measured",
+      "evidence": [
+        "erp:state-machines/generated/ErpB2bAsnStateMachine.fsm.xml:3",
+        "erp:tools/extract-state-machines.mjs:181",
+        "erp:docs/architecture/document-engine.md:24",
+        "erp:docs/architecture/entity-state-machine-bean.md:31"
+      ],
+      "rationale": "真实 erp 模型不一致：state-machines/generated/ErpB2bAsnStateMachine.fsm.xml 声明 stateProp=\"docStatus\"（由 erp 生成器 tools/extract-state-machines.mjs:181 硬编码），但 ORM 实体 app.erp.b2b.dao.entity.ErpB2bAsn 的权威状态列为 status/域字典而非 docStatus；KMS MC-06 机械投影如实检出，非工具误报，须在 erp 上游修复生成器或 FSM 声明。"
+    },
+    {
+      "check": "MC-06",
+      "code": "fsm-unknown-state-prop",
+      "severity": "error",
+      "instance": {
+        "file": "state-machines/generated/ErpB2bEdiDocStateMachine.fsm.xml",
+        "entity": "app.erp.b2b.dao.entity.ErpB2bEdiDoc",
+        "field": "docStatus"
+      },
+      "category": "erp-defect-awaiting-fix",
+      "epistemic": "measured",
+      "evidence": [
+        "erp:state-machines/generated/ErpB2bEdiDocStateMachine.fsm.xml:3",
+        "erp:tools/extract-state-machines.mjs:181",
+        "erp:docs/architecture/document-engine.md:24",
+        "erp:docs/architecture/entity-state-machine-bean.md:31"
+      ],
+      "rationale": "真实 erp 模型不一致：state-machines/generated/ErpB2bEdiDocStateMachine.fsm.xml 声明 stateProp=\"docStatus\"（由 erp 生成器 tools/extract-state-machines.mjs:181 硬编码），但 ORM 实体 app.erp.b2b.dao.entity.ErpB2bEdiDoc 的权威状态列为 status/域字典而非 docStatus；KMS MC-06 机械投影如实检出，非工具误报，须在 erp 上游修复生成器或 FSM 声明。"
+    },
+    {
+      "check": "MC-06",
+      "code": "fsm-unknown-state-prop",
+      "severity": "error",
+      "instance": {
+        "file": "state-machines/generated/ErpB2bPartnerProfileStateMachine.fsm.xml",
+        "entity": "app.erp.b2b.dao.entity.ErpB2bPartnerProfile",
+        "field": "docStatus"
+      },
+      "category": "erp-defect-awaiting-fix",
+      "epistemic": "measured",
+      "evidence": [
+        "erp:state-machines/generated/ErpB2bPartnerProfileStateMachine.fsm.xml:3",
+        "erp:tools/extract-state-machines.mjs:181",
+        "erp:docs/architecture/document-engine.md:24",
+        "erp:docs/architecture/entity-state-machine-bean.md:31"
+      ],
+      "rationale": "真实 erp 模型不一致：state-machines/generated/ErpB2bPartnerProfileStateMachine.fsm.xml 声明 stateProp=\"docStatus\"（由 erp 生成器 tools/extract-state-machines.mjs:181 硬编码），但 ORM 实体 app.erp.b2b.dao.entity.ErpB2bPartnerProfile 的权威状态列为 status/域字典而非 docStatus；KMS MC-06 机械投影如实检出，非工具误报，须在 erp 上游修复生成器或 FSM 声明。"
+    },
+    {
+      "check": "MC-06",
+      "code": "fsm-unknown-state-prop",
+      "severity": "error",
+      "instance": {
+        "file": "state-machines/generated/ErpCrmEventStateMachine.fsm.xml",
+        "entity": "app.erp.crm.dao.entity.ErpCrmEvent",
+        "field": "docStatus"
+      },
+      "category": "erp-defect-awaiting-fix",
+      "epistemic": "measured",
+      "evidence": [
+        "erp:state-machines/generated/ErpCrmEventStateMachine.fsm.xml:3",
+        "erp:tools/extract-state-machines.mjs:181",
+        "erp:docs/architecture/document-engine.md:24",
+        "erp:docs/architecture/entity-state-machine-bean.md:31"
+      ],
+      "rationale": "真实 erp 模型不一致：state-machines/generated/ErpCrmEventStateMachine.fsm.xml 声明 stateProp=\"docStatus\"（由 erp 生成器 tools/extract-state-machines.mjs:181 硬编码），但 ORM 实体 app.erp.crm.dao.entity.ErpCrmEvent 的权威状态列为 status/域字典而非 docStatus；KMS MC-06 机械投影如实检出，非工具误报，须在 erp 上游修复生成器或 FSM 声明。"
+    },
+    {
+      "check": "MC-06",
+      "code": "fsm-unknown-state-prop",
+      "severity": "error",
+      "instance": {
+        "file": "state-machines/generated/ErpCtContractStateMachine.fsm.xml",
+        "entity": "app.erp.contract.dao.entity.ErpCtContract",
+        "field": "docStatus"
+      },
+      "category": "erp-defect-awaiting-fix",
+      "epistemic": "measured",
+      "evidence": [
+        "erp:state-machines/generated/ErpCtContractStateMachine.fsm.xml:3",
+        "erp:tools/extract-state-machines.mjs:181",
+        "erp:docs/architecture/document-engine.md:24",
+        "erp:docs/architecture/entity-state-machine-bean.md:31"
+      ],
+      "rationale": "真实 erp 模型不一致：state-machines/generated/ErpCtContractStateMachine.fsm.xml 声明 stateProp=\"docStatus\"（由 erp 生成器 tools/extract-state-machines.mjs:181 硬编码），但 ORM 实体 app.erp.contract.dao.entity.ErpCtContract 的权威状态列为 status/域字典而非 docStatus；KMS MC-06 机械投影如实检出，非工具误报，须在 erp 上游修复生成器或 FSM 声明。"
+    },
+    {
+      "check": "MC-06",
+      "code": "fsm-unknown-state-prop",
+      "severity": "error",
+      "instance": {
+        "file": "state-machines/generated/ErpCtContractVersionStateMachine.fsm.xml",
+        "entity": "app.erp.contract.dao.entity.ErpCtContractVersion",
+        "field": "docStatus"
+      },
+      "category": "erp-defect-awaiting-fix",
+      "epistemic": "measured",
+      "evidence": [
+        "erp:state-machines/generated/ErpCtContractVersionStateMachine.fsm.xml:3",
+        "erp:tools/extract-state-machines.mjs:181",
+        "erp:docs/architecture/document-engine.md:24",
+        "erp:docs/architecture/entity-state-machine-bean.md:31"
+      ],
+      "rationale": "真实 erp 模型不一致：state-machines/generated/ErpCtContractVersionStateMachine.fsm.xml 声明 stateProp=\"docStatus\"（由 erp 生成器 tools/extract-state-machines.mjs:181 硬编码），但 ORM 实体 app.erp.contract.dao.entity.ErpCtContractVersion 的权威状态列为 status/域字典而非 docStatus；KMS MC-06 机械投影如实检出，非工具误报，须在 erp 上游修复生成器或 FSM 声明。"
+    },
+    {
+      "check": "MC-06",
+      "code": "fsm-unknown-state-prop",
+      "severity": "error",
+      "instance": {
+        "file": "state-machines/generated/ErpCtRebateAgreementStateMachine.fsm.xml",
+        "entity": "app.erp.contract.dao.entity.ErpCtRebateAgreement",
+        "field": "docStatus"
+      },
+      "category": "erp-defect-awaiting-fix",
+      "epistemic": "measured",
+      "evidence": [
+        "erp:state-machines/generated/ErpCtRebateAgreementStateMachine.fsm.xml:5",
+        "erp:tools/extract-state-machines.mjs:181",
+        "erp:docs/architecture/document-engine.md:24",
+        "erp:docs/architecture/entity-state-machine-bean.md:31"
+      ],
+      "rationale": "真实 erp 模型不一致：state-machines/generated/ErpCtRebateAgreementStateMachine.fsm.xml 声明 stateProp=\"docStatus\"（由 erp 生成器 tools/extract-state-machines.mjs:181 硬编码），但 ORM 实体 app.erp.contract.dao.entity.ErpCtRebateAgreement 的权威状态列为 status/域字典而非 docStatus；KMS MC-06 机械投影如实检出，非工具误报，须在 erp 上游修复生成器或 FSM 声明。"
+    },
+    {
+      "check": "MC-06",
+      "code": "fsm-unknown-state-prop",
+      "severity": "error",
+      "instance": {
+        "file": "state-machines/generated/ErpCtRebateSettlementStateMachine.fsm.xml",
+        "entity": "app.erp.contract.dao.entity.ErpCtRebateSettlement",
+        "field": "docStatus"
+      },
+      "category": "erp-defect-awaiting-fix",
+      "epistemic": "measured",
+      "evidence": [
+        "erp:state-machines/generated/ErpCtRebateSettlementStateMachine.fsm.xml:3",
+        "erp:tools/extract-state-machines.mjs:181",
+        "erp:docs/architecture/document-engine.md:24",
+        "erp:docs/architecture/entity-state-machine-bean.md:31"
+      ],
+      "rationale": "真实 erp 模型不一致：state-machines/generated/ErpCtRebateSettlementStateMachine.fsm.xml 声明 stateProp=\"docStatus\"（由 erp 生成器 tools/extract-state-machines.mjs:181 硬编码），但 ORM 实体 app.erp.contract.dao.entity.ErpCtRebateSettlement 的权威状态列为 status/域字典而非 docStatus；KMS MC-06 机械投影如实检出，非工具误报，须在 erp 上游修复生成器或 FSM 声明。"
+    },
+    {
+      "check": "MC-06",
+      "code": "fsm-unknown-state-prop",
+      "severity": "error",
+      "instance": {
+        "file": "state-machines/generated/ErpDrpLineStateMachine.fsm.xml",
+        "entity": "app.erp.drp.dao.entity.ErpDrpLine",
+        "field": "docStatus"
+      },
+      "category": "erp-defect-awaiting-fix",
+      "epistemic": "measured",
+      "evidence": [
+        "erp:state-machines/generated/ErpDrpLineStateMachine.fsm.xml:3",
+        "erp:tools/extract-state-machines.mjs:181",
+        "erp:docs/architecture/document-engine.md:24",
+        "erp:docs/architecture/entity-state-machine-bean.md:31"
+      ],
+      "rationale": "真实 erp 模型不一致：state-machines/generated/ErpDrpLineStateMachine.fsm.xml 声明 stateProp=\"docStatus\"（由 erp 生成器 tools/extract-state-machines.mjs:181 硬编码），但 ORM 实体 app.erp.drp.dao.entity.ErpDrpLine 的权威状态列为 status/域字典而非 docStatus；KMS MC-06 机械投影如实检出，非工具误报，须在 erp 上游修复生成器或 FSM 声明。"
+    },
+    {
+      "check": "MC-06",
+      "code": "fsm-unknown-state-prop",
+      "severity": "error",
+      "instance": {
+        "file": "state-machines/generated/ErpDrpPlanStateMachine.fsm.xml",
+        "entity": "app.erp.drp.dao.entity.ErpDrpPlan",
+        "field": "docStatus"
+      },
+      "category": "erp-defect-awaiting-fix",
+      "epistemic": "measured",
+      "evidence": [
+        "erp:state-machines/generated/ErpDrpPlanStateMachine.fsm.xml:3",
+        "erp:tools/extract-state-machines.mjs:181",
+        "erp:docs/architecture/document-engine.md:24",
+        "erp:docs/architecture/entity-state-machine-bean.md:31"
+      ],
+      "rationale": "真实 erp 模型不一致：state-machines/generated/ErpDrpPlanStateMachine.fsm.xml 声明 stateProp=\"docStatus\"（由 erp 生成器 tools/extract-state-machines.mjs:181 硬编码），但 ORM 实体 app.erp.drp.dao.entity.ErpDrpPlan 的权威状态列为 status/域字典而非 docStatus；KMS MC-06 机械投影如实检出，非工具误报，须在 erp 上游修复生成器或 FSM 声明。"
+    },
+    {
+      "check": "MC-06",
+      "code": "fsm-unknown-state-prop",
+      "severity": "error",
+      "instance": {
+        "file": "state-machines/generated/ErpFinAccountingPeriodStateMachine.fsm.xml",
+        "entity": "app.erp.fin.dao.entity.ErpFinAccountingPeriod",
+        "field": "docStatus"
+      },
+      "category": "erp-defect-awaiting-fix",
+      "epistemic": "measured",
+      "evidence": [
+        "erp:state-machines/generated/ErpFinAccountingPeriodStateMachine.fsm.xml:3",
+        "erp:tools/extract-state-machines.mjs:181",
+        "erp:docs/architecture/document-engine.md:24",
+        "erp:docs/architecture/entity-state-machine-bean.md:31"
+      ],
+      "rationale": "真实 erp 模型不一致：state-machines/generated/ErpFinAccountingPeriodStateMachine.fsm.xml 声明 stateProp=\"docStatus\"（由 erp 生成器 tools/extract-state-machines.mjs:181 硬编码），但 ORM 实体 app.erp.fin.dao.entity.ErpFinAccountingPeriod 的权威状态列为 status/域字典而非 docStatus；KMS MC-06 机械投影如实检出，非工具误报，须在 erp 上游修复生成器或 FSM 声明。"
+    },
+    {
+      "check": "MC-06",
+      "code": "fsm-unknown-state-prop",
+      "severity": "error",
+      "instance": {
+        "file": "state-machines/generated/ErpFinBadDebtApprovalStateMachine.fsm.xml",
+        "entity": "app.erp.fin.dao.entity.ErpFinBadDebt",
+        "field": "docStatus"
+      },
+      "category": "erp-defect-awaiting-fix",
+      "epistemic": "measured",
+      "evidence": [
+        "erp:state-machines/generated/ErpFinBadDebtApprovalStateMachine.fsm.xml:3",
+        "erp:tools/extract-state-machines.mjs:181",
+        "erp:docs/architecture/document-engine.md:24",
+        "erp:docs/architecture/entity-state-machine-bean.md:31"
+      ],
+      "rationale": "真实 erp 模型不一致：state-machines/generated/ErpFinBadDebtApprovalStateMachine.fsm.xml 声明 stateProp=\"docStatus\"（由 erp 生成器 tools/extract-state-machines.mjs:181 硬编码），但 ORM 实体 app.erp.fin.dao.entity.ErpFinBadDebt 的权威状态列为 status/域字典而非 docStatus；KMS MC-06 机械投影如实检出，非工具误报，须在 erp 上游修复生成器或 FSM 声明。"
+    },
+    {
+      "check": "MC-06",
+      "code": "fsm-unknown-state-prop",
+      "severity": "error",
+      "instance": {
+        "file": "state-machines/generated/ErpFinNotesPayableStateMachine.fsm.xml",
+        "entity": "app.erp.fin.dao.entity.ErpFinNotesPayable",
+        "field": "docStatus"
+      },
+      "category": "erp-defect-awaiting-fix",
+      "epistemic": "measured",
+      "evidence": [
+        "erp:state-machines/generated/ErpFinNotesPayableStateMachine.fsm.xml:3",
+        "erp:tools/extract-state-machines.mjs:181",
+        "erp:docs/architecture/document-engine.md:24",
+        "erp:docs/architecture/entity-state-machine-bean.md:31"
+      ],
+      "rationale": "真实 erp 模型不一致：state-machines/generated/ErpFinNotesPayableStateMachine.fsm.xml 声明 stateProp=\"docStatus\"（由 erp 生成器 tools/extract-state-machines.mjs:181 硬编码），但 ORM 实体 app.erp.fin.dao.entity.ErpFinNotesPayable 的权威状态列为 status/域字典而非 docStatus；KMS MC-06 机械投影如实检出，非工具误报，须在 erp 上游修复生成器或 FSM 声明。"
+    },
+    {
+      "check": "MC-06",
+      "code": "fsm-unknown-state-prop",
+      "severity": "error",
+      "instance": {
+        "file": "state-machines/generated/ErpFinNotesReceivableStateMachine.fsm.xml",
+        "entity": "app.erp.fin.dao.entity.ErpFinNotesReceivable",
+        "field": "docStatus"
+      },
+      "category": "erp-defect-awaiting-fix",
+      "epistemic": "measured",
+      "evidence": [
+        "erp:state-machines/generated/ErpFinNotesReceivableStateMachine.fsm.xml:3",
+        "erp:tools/extract-state-machines.mjs:181",
+        "erp:docs/architecture/document-engine.md:24",
+        "erp:docs/architecture/entity-state-machine-bean.md:31"
+      ],
+      "rationale": "真实 erp 模型不一致：state-machines/generated/ErpFinNotesReceivableStateMachine.fsm.xml 声明 stateProp=\"docStatus\"（由 erp 生成器 tools/extract-state-machines.mjs:181 硬编码），但 ORM 实体 app.erp.fin.dao.entity.ErpFinNotesReceivable 的权威状态列为 status/域字典而非 docStatus；KMS MC-06 机械投影如实检出，非工具误报，须在 erp 上游修复生成器或 FSM 声明。"
+    },
+    {
+      "check": "MC-06",
+      "code": "fsm-unknown-state-prop",
+      "severity": "error",
+      "instance": {
+        "file": "state-machines/generated/ErpHrEmploymentContractStateMachine.fsm.xml",
+        "entity": "app.erp.hr.dao.entity.ErpHrEmploymentContract",
+        "field": "docStatus"
+      },
+      "category": "erp-defect-awaiting-fix",
+      "epistemic": "measured",
+      "evidence": [
+        "erp:state-machines/generated/ErpHrEmploymentContractStateMachine.fsm.xml:3",
+        "erp:tools/extract-state-machines.mjs:181",
+        "erp:docs/architecture/document-engine.md:24",
+        "erp:docs/architecture/entity-state-machine-bean.md:31"
+      ],
+      "rationale": "真实 erp 模型不一致：state-machines/generated/ErpHrEmploymentContractStateMachine.fsm.xml 声明 stateProp=\"docStatus\"（由 erp 生成器 tools/extract-state-machines.mjs:181 硬编码），但 ORM 实体 app.erp.hr.dao.entity.ErpHrEmploymentContract 的权威状态列为 status/域字典而非 docStatus；KMS MC-06 机械投影如实检出，非工具误报，须在 erp 上游修复生成器或 FSM 声明。"
+    },
+    {
+      "check": "MC-06",
+      "code": "fsm-unknown-state-prop",
+      "severity": "error",
+      "instance": {
+        "file": "state-machines/generated/ErpHrLeaveRequestStateMachine.fsm.xml",
+        "entity": "app.erp.hr.dao.entity.ErpHrLeaveRequest",
+        "field": "docStatus"
+      },
+      "category": "erp-defect-awaiting-fix",
+      "epistemic": "measured",
+      "evidence": [
+        "erp:state-machines/generated/ErpHrLeaveRequestStateMachine.fsm.xml:3",
+        "erp:tools/extract-state-machines.mjs:181",
+        "erp:docs/architecture/document-engine.md:24",
+        "erp:docs/architecture/entity-state-machine-bean.md:31"
+      ],
+      "rationale": "真实 erp 模型不一致：state-machines/generated/ErpHrLeaveRequestStateMachine.fsm.xml 声明 stateProp=\"docStatus\"（由 erp 生成器 tools/extract-state-machines.mjs:181 硬编码），但 ORM 实体 app.erp.hr.dao.entity.ErpHrLeaveRequest 的权威状态列为 status/域字典而非 docStatus；KMS MC-06 机械投影如实检出，非工具误报，须在 erp 上游修复生成器或 FSM 声明。"
+    },
+    {
+      "check": "MC-06",
+      "code": "fsm-unknown-state-prop",
+      "severity": "error",
+      "instance": {
+        "file": "state-machines/generated/ErpHrSalaryApprovalStateMachine.fsm.xml",
+        "entity": "app.erp.hr.dao.entity.ErpHrSalary",
+        "field": "docStatus"
+      },
+      "category": "erp-defect-awaiting-fix",
+      "epistemic": "measured",
+      "evidence": [
+        "erp:state-machines/generated/ErpHrSalaryApprovalStateMachine.fsm.xml:3",
+        "erp:tools/extract-state-machines.mjs:181",
+        "erp:docs/architecture/document-engine.md:24",
+        "erp:docs/architecture/entity-state-machine-bean.md:31"
+      ],
+      "rationale": "真实 erp 模型不一致：state-machines/generated/ErpHrSalaryApprovalStateMachine.fsm.xml 声明 stateProp=\"docStatus\"（由 erp 生成器 tools/extract-state-machines.mjs:181 硬编码），但 ORM 实体 app.erp.hr.dao.entity.ErpHrSalary 的权威状态列为 status/域字典而非 docStatus；KMS MC-06 机械投影如实检出，非工具误报，须在 erp 上游修复生成器或 FSM 声明。"
+    },
+    {
+      "check": "MC-06",
+      "code": "fsm-unknown-state-prop",
+      "severity": "error",
+      "instance": {
+        "file": "state-machines/generated/ErpHrTimesheetStateMachine.fsm.xml",
+        "entity": "app.erp.hr.dao.entity.ErpHrTimesheet",
+        "field": "docStatus"
+      },
+      "category": "erp-defect-awaiting-fix",
+      "epistemic": "measured",
+      "evidence": [
+        "erp:state-machines/generated/ErpHrTimesheetStateMachine.fsm.xml:3",
+        "erp:tools/extract-state-machines.mjs:181",
+        "erp:docs/architecture/document-engine.md:24",
+        "erp:docs/architecture/entity-state-machine-bean.md:31"
+      ],
+      "rationale": "真实 erp 模型不一致：state-machines/generated/ErpHrTimesheetStateMachine.fsm.xml 声明 stateProp=\"docStatus\"（由 erp 生成器 tools/extract-state-machines.mjs:181 硬编码），但 ORM 实体 app.erp.hr.dao.entity.ErpHrTimesheet 的权威状态列为 status/域字典而非 docStatus；KMS MC-06 机械投影如实检出，非工具误报，须在 erp 上游修复生成器或 FSM 声明。"
+    },
+    {
+      "check": "MC-06",
+      "code": "fsm-unknown-state-prop",
+      "severity": "error",
+      "instance": {
+        "file": "state-machines/generated/ErpLogShipmentStateMachine.fsm.xml",
+        "entity": "app.erp.log.dao.entity.ErpLogShipment",
+        "field": "docStatus"
+      },
+      "category": "erp-defect-awaiting-fix",
+      "epistemic": "measured",
+      "evidence": [
+        "erp:state-machines/generated/ErpLogShipmentStateMachine.fsm.xml:3",
+        "erp:tools/extract-state-machines.mjs:181",
+        "erp:docs/architecture/document-engine.md:24",
+        "erp:docs/architecture/entity-state-machine-bean.md:31"
+      ],
+      "rationale": "真实 erp 模型不一致：state-machines/generated/ErpLogShipmentStateMachine.fsm.xml 声明 stateProp=\"docStatus\"（由 erp 生成器 tools/extract-state-machines.mjs:181 硬编码），但 ORM 实体 app.erp.log.dao.entity.ErpLogShipment 的权威状态列为 status/域字典而非 docStatus；KMS MC-06 机械投影如实检出，非工具误报，须在 erp 上游修复生成器或 FSM 声明。"
+    },
+    {
+      "check": "MC-06",
+      "code": "fsm-unknown-state-prop",
+      "severity": "error",
+      "instance": {
+        "file": "state-machines/generated/ErpMdSupplierApprovalStateMachine.fsm.xml",
+        "entity": "app.erp.md.dao.entity.ErpMdSupplierApproval",
+        "field": "docStatus"
+      },
+      "category": "erp-defect-awaiting-fix",
+      "epistemic": "measured",
+      "evidence": [
+        "erp:state-machines/generated/ErpMdSupplierApprovalStateMachine.fsm.xml:4",
+        "erp:tools/extract-state-machines.mjs:181",
+        "erp:docs/architecture/document-engine.md:24",
+        "erp:docs/architecture/entity-state-machine-bean.md:31"
+      ],
+      "rationale": "真实 erp 模型不一致：state-machines/generated/ErpMdSupplierApprovalStateMachine.fsm.xml 声明 stateProp=\"docStatus\"（由 erp 生成器 tools/extract-state-machines.mjs:181 硬编码），但 ORM 实体 app.erp.md.dao.entity.ErpMdSupplierApproval 的权威状态列为 status/域字典而非 docStatus；KMS MC-06 机械投影如实检出，非工具误报，须在 erp 上游修复生成器或 FSM 声明。"
+    },
+    {
+      "check": "MC-06",
+      "code": "fsm-unknown-state-prop",
+      "severity": "error",
+      "instance": {
+        "file": "state-machines/generated/ErpMfgForecastStateMachine.fsm.xml",
+        "entity": "app.erp.mfg.dao.entity.ErpMfgForecast",
+        "field": "docStatus"
+      },
+      "category": "erp-defect-awaiting-fix",
+      "epistemic": "measured",
+      "evidence": [
+        "erp:state-machines/generated/ErpMfgForecastStateMachine.fsm.xml:3",
+        "erp:tools/extract-state-machines.mjs:181",
+        "erp:docs/architecture/document-engine.md:24",
+        "erp:docs/architecture/entity-state-machine-bean.md:31"
+      ],
+      "rationale": "真实 erp 模型不一致：state-machines/generated/ErpMfgForecastStateMachine.fsm.xml 声明 stateProp=\"docStatus\"（由 erp 生成器 tools/extract-state-machines.mjs:181 硬编码），但 ORM 实体 app.erp.mfg.dao.entity.ErpMfgForecast 的权威状态列为 status/域字典而非 docStatus；KMS MC-06 机械投影如实检出，非工具误报，须在 erp 上游修复生成器或 FSM 声明。"
+    },
+    {
+      "check": "MC-06",
+      "code": "fsm-unknown-state-prop",
+      "severity": "error",
+      "instance": {
+        "file": "state-machines/generated/ErpMfgJobCardStateMachine.fsm.xml",
+        "entity": "app.erp.mfg.dao.entity.ErpMfgJobCard",
+        "field": "docStatus"
+      },
+      "category": "erp-defect-awaiting-fix",
+      "epistemic": "measured",
+      "evidence": [
+        "erp:state-machines/generated/ErpMfgJobCardStateMachine.fsm.xml:3",
+        "erp:tools/extract-state-machines.mjs:181",
+        "erp:docs/architecture/document-engine.md:24",
+        "erp:docs/architecture/entity-state-machine-bean.md:31"
+      ],
+      "rationale": "真实 erp 模型不一致：state-machines/generated/ErpMfgJobCardStateMachine.fsm.xml 声明 stateProp=\"docStatus\"（由 erp 生成器 tools/extract-state-machines.mjs:181 硬编码），但 ORM 实体 app.erp.mfg.dao.entity.ErpMfgJobCard 的权威状态列为 status/域字典而非 docStatus；KMS MC-06 机械投影如实检出，非工具误报，须在 erp 上游修复生成器或 FSM 声明。"
+    },
+    {
+      "check": "MC-06",
+      "code": "fsm-unknown-state-prop",
+      "severity": "error",
+      "instance": {
+        "file": "state-machines/generated/ErpMfgMrpPlanStateMachine.fsm.xml",
+        "entity": "app.erp.mfg.dao.entity.ErpMfgMrpPlan",
+        "field": "docStatus"
+      },
+      "category": "erp-defect-awaiting-fix",
+      "epistemic": "measured",
+      "evidence": [
+        "erp:state-machines/generated/ErpMfgMrpPlanStateMachine.fsm.xml:3",
+        "erp:tools/extract-state-machines.mjs:181",
+        "erp:docs/architecture/document-engine.md:24",
+        "erp:docs/architecture/entity-state-machine-bean.md:31"
+      ],
+      "rationale": "真实 erp 模型不一致：state-machines/generated/ErpMfgMrpPlanStateMachine.fsm.xml 声明 stateProp=\"docStatus\"（由 erp 生成器 tools/extract-state-machines.mjs:181 硬编码），但 ORM 实体 app.erp.mfg.dao.entity.ErpMfgMrpPlan 的权威状态列为 status/域字典而非 docStatus；KMS MC-06 机械投影如实检出，非工具误报，须在 erp 上游修复生成器或 FSM 声明。"
+    },
+    {
+      "check": "MC-06",
+      "code": "fsm-unknown-state-prop",
+      "severity": "error",
+      "instance": {
+        "file": "state-machines/generated/ErpMntRequestStateMachine.fsm.xml",
+        "entity": "app.erp.mnt.dao.entity.ErpMntRequest",
+        "field": "docStatus"
+      },
+      "category": "erp-defect-awaiting-fix",
+      "epistemic": "measured",
+      "evidence": [
+        "erp:state-machines/generated/ErpMntRequestStateMachine.fsm.xml:3",
+        "erp:tools/extract-state-machines.mjs:181",
+        "erp:docs/architecture/document-engine.md:24",
+        "erp:docs/architecture/entity-state-machine-bean.md:31"
+      ],
+      "rationale": "真实 erp 模型不一致：state-machines/generated/ErpMntRequestStateMachine.fsm.xml 声明 stateProp=\"docStatus\"（由 erp 生成器 tools/extract-state-machines.mjs:181 硬编码），但 ORM 实体 app.erp.mnt.dao.entity.ErpMntRequest 的权威状态列为 status/域字典而非 docStatus；KMS MC-06 机械投影如实检出，非工具误报，须在 erp 上游修复生成器或 FSM 声明。"
+    },
+    {
+      "check": "MC-06",
+      "code": "fsm-unknown-state-prop",
+      "severity": "error",
+      "instance": {
+        "file": "state-machines/generated/ErpMntVisitStateMachine.fsm.xml",
+        "entity": "app.erp.mnt.dao.entity.ErpMntVisit",
+        "field": "docStatus"
+      },
+      "category": "erp-defect-awaiting-fix",
+      "epistemic": "measured",
+      "evidence": [
+        "erp:state-machines/generated/ErpMntVisitStateMachine.fsm.xml:3",
+        "erp:tools/extract-state-machines.mjs:181",
+        "erp:docs/architecture/document-engine.md:24",
+        "erp:docs/architecture/entity-state-machine-bean.md:31"
+      ],
+      "rationale": "真实 erp 模型不一致：state-machines/generated/ErpMntVisitStateMachine.fsm.xml 声明 stateProp=\"docStatus\"（由 erp 生成器 tools/extract-state-machines.mjs:181 硬编码），但 ORM 实体 app.erp.mnt.dao.entity.ErpMntVisit 的权威状态列为 status/域字典而非 docStatus；KMS MC-06 机械投影如实检出，非工具误报，须在 erp 上游修复生成器或 FSM 声明。"
+    },
+    {
+      "check": "MC-06",
+      "code": "fsm-unknown-state-prop",
+      "severity": "error",
+      "instance": {
+        "file": "state-machines/generated/ErpPrjProjectStateMachine.fsm.xml",
+        "entity": "app.erp.prj.dao.entity.ErpPrjProject",
+        "field": "docStatus"
+      },
+      "category": "erp-defect-awaiting-fix",
+      "epistemic": "measured",
+      "evidence": [
+        "erp:state-machines/generated/ErpPrjProjectStateMachine.fsm.xml:3",
+        "erp:tools/extract-state-machines.mjs:181",
+        "erp:docs/architecture/document-engine.md:24",
+        "erp:docs/architecture/entity-state-machine-bean.md:31"
+      ],
+      "rationale": "真实 erp 模型不一致：state-machines/generated/ErpPrjProjectStateMachine.fsm.xml 声明 stateProp=\"docStatus\"（由 erp 生成器 tools/extract-state-machines.mjs:181 硬编码），但 ORM 实体 app.erp.prj.dao.entity.ErpPrjProject 的权威状态列为 status/域字典而非 docStatus；KMS MC-06 机械投影如实检出，非工具误报，须在 erp 上游修复生成器或 FSM 声明。"
+    },
+    {
+      "check": "MC-06",
+      "code": "fsm-unknown-state-prop",
+      "severity": "error",
+      "instance": {
+        "file": "state-machines/generated/ErpPrjTaskStateMachine.fsm.xml",
+        "entity": "app.erp.prj.dao.entity.ErpPrjTask",
+        "field": "docStatus"
+      },
+      "category": "erp-defect-awaiting-fix",
+      "epistemic": "measured",
+      "evidence": [
+        "erp:state-machines/generated/ErpPrjTaskStateMachine.fsm.xml:3",
+        "erp:tools/extract-state-machines.mjs:181",
+        "erp:docs/architecture/document-engine.md:24",
+        "erp:docs/architecture/entity-state-machine-bean.md:31"
+      ],
+      "rationale": "真实 erp 模型不一致：state-machines/generated/ErpPrjTaskStateMachine.fsm.xml 声明 stateProp=\"docStatus\"（由 erp 生成器 tools/extract-state-machines.mjs:181 硬编码），但 ORM 实体 app.erp.prj.dao.entity.ErpPrjTask 的权威状态列为 status/域字典而非 docStatus；KMS MC-06 机械投影如实检出，非工具误报，须在 erp 上游修复生成器或 FSM 声明。"
+    },
+    {
+      "check": "MC-06",
+      "code": "fsm-unknown-state-prop",
+      "severity": "error",
+      "instance": {
+        "file": "state-machines/generated/ErpPrjTimesheetStateMachine.fsm.xml",
+        "entity": "app.erp.prj.dao.entity.ErpPrjTimesheet",
+        "field": "docStatus"
+      },
+      "category": "erp-defect-awaiting-fix",
+      "epistemic": "measured",
+      "evidence": [
+        "erp:state-machines/generated/ErpPrjTimesheetStateMachine.fsm.xml:3",
+        "erp:tools/extract-state-machines.mjs:181",
+        "erp:docs/architecture/document-engine.md:24",
+        "erp:docs/architecture/entity-state-machine-bean.md:31"
+      ],
+      "rationale": "真实 erp 模型不一致：state-machines/generated/ErpPrjTimesheetStateMachine.fsm.xml 声明 stateProp=\"docStatus\"（由 erp 生成器 tools/extract-state-machines.mjs:181 硬编码），但 ORM 实体 app.erp.prj.dao.entity.ErpPrjTimesheet 的权威状态列为 status/域字典而非 docStatus；KMS MC-06 机械投影如实检出，非工具误报，须在 erp 上游修复生成器或 FSM 声明。"
+    },
+    {
+      "check": "MC-06",
+      "code": "fsm-unknown-state-prop",
+      "severity": "error",
+      "instance": {
+        "file": "state-machines/generated/ErpQaNonConformanceStateMachine.fsm.xml",
+        "entity": "app.erp.qa.dao.entity.ErpQaNonConformance",
+        "field": "docStatus"
+      },
+      "category": "erp-defect-awaiting-fix",
+      "epistemic": "measured",
+      "evidence": [
+        "erp:state-machines/generated/ErpQaNonConformanceStateMachine.fsm.xml:3",
+        "erp:tools/extract-state-machines.mjs:181",
+        "erp:docs/architecture/document-engine.md:24",
+        "erp:docs/architecture/entity-state-machine-bean.md:31"
+      ],
+      "rationale": "真实 erp 模型不一致：state-machines/generated/ErpQaNonConformanceStateMachine.fsm.xml 声明 stateProp=\"docStatus\"（由 erp 生成器 tools/extract-state-machines.mjs:181 硬编码），但 ORM 实体 app.erp.qa.dao.entity.ErpQaNonConformance 的权威状态列为 status/域字典而非 docStatus；KMS MC-06 机械投影如实检出，非工具误报，须在 erp 上游修复生成器或 FSM 声明。"
+    },
+    {
+      "check": "MC-06",
+      "code": "fsm-unknown-state-prop",
+      "severity": "error",
+      "instance": {
+        "file": "state-machines/generated/ErpQaRecallApprovalStateMachine.fsm.xml",
+        "entity": "app.erp.qa.dao.entity.ErpQaRecall",
+        "field": "docStatus"
+      },
+      "category": "erp-defect-awaiting-fix",
+      "epistemic": "measured",
+      "evidence": [
+        "erp:state-machines/generated/ErpQaRecallApprovalStateMachine.fsm.xml:3",
+        "erp:tools/extract-state-machines.mjs:181",
+        "erp:docs/architecture/document-engine.md:24",
+        "erp:docs/architecture/entity-state-machine-bean.md:31"
+      ],
+      "rationale": "真实 erp 模型不一致：state-machines/generated/ErpQaRecallApprovalStateMachine.fsm.xml 声明 stateProp=\"docStatus\"（由 erp 生成器 tools/extract-state-machines.mjs:181 硬编码），但 ORM 实体 app.erp.qa.dao.entity.ErpQaRecall 的权威状态列为 status/域字典而非 docStatus；KMS MC-06 机械投影如实检出，非工具误报，须在 erp 上游修复生成器或 FSM 声明。"
+    },
+    {
+      "check": "MC-06",
+      "code": "fsm-unknown-state-prop",
+      "severity": "error",
+      "instance": {
+        "file": "state-machines/generated/ErpQaRecallStateMachine.fsm.xml",
+        "entity": "app.erp.qa.dao.entity.ErpQaRecall",
+        "field": "docStatus"
+      },
+      "category": "erp-defect-awaiting-fix",
+      "epistemic": "measured",
+      "evidence": [
+        "erp:state-machines/generated/ErpQaRecallStateMachine.fsm.xml:3",
+        "erp:tools/extract-state-machines.mjs:181",
+        "erp:docs/architecture/document-engine.md:24",
+        "erp:docs/architecture/entity-state-machine-bean.md:31"
+      ],
+      "rationale": "真实 erp 模型不一致：state-machines/generated/ErpQaRecallStateMachine.fsm.xml 声明 stateProp=\"docStatus\"（由 erp 生成器 tools/extract-state-machines.mjs:181 硬编码），但 ORM 实体 app.erp.qa.dao.entity.ErpQaRecall 的权威状态列为 status/域字典而非 docStatus；KMS MC-06 机械投影如实检出，非工具误报，须在 erp 上游修复生成器或 FSM 声明。"
+    },
+    {
+      "check": "MC-09",
+      "code": "voucher-template-balance-unproven",
+      "severity": "warn",
+      "instance": {
+        "template": "1"
+      },
+      "category": "erp-defect-awaiting-fix",
+      "epistemic": "measured",
+      "evidence": [
+        "erp:app-erp-all/target/classes/_vfs/_init-data/erp_fin_voucher_template.csv:2",
+        "erp:app-erp-all/target/classes/_vfs/_init-data/erp_fin_voucher_template_line.csv:2",
+        "erp:app-erp-all/target/classes/_vfs/_init-data/erp_fin_voucher_template_line.csv:3",
+        "erp:tools/check-model-consistency.mjs"
+      ],
+      "rationale": "真实 erp 种子数据缺陷：模板 1（VT-EXPENSE-CLAIM）DEBIT 行 AMOUNT_KEY=AMOUNT 与 CREDIT 行 AMOUNT_KEY=TOTAL 的多重集不等，按 erp-fin/dc-direction 借贷平衡规则无法证明平衡；须在 erp 上游修正模板行或确认口径，KMS MC-09 如实报 warn。"
+    }
+  ]
+}
