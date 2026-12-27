@@ -1,0 +1,8 @@
+schema: project-profile-v1
+project: kms
+displayName: nop-app-kms
+allowedRoots: ["/Volumes/data2/app/nop-app-kms"]
+dataPlanes: ["analyzed", "docs/architecture", "tools"]
+anchors: ["docs/architecture/project-attribution.md", "docs/architecture/README.md", "AGENTS.md"]
+semanticContracts: []
+readonly: false

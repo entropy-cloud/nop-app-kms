@@ -1,0 +1,13 @@
+{
+  "schema": "project-attribution-check-v1",
+  "project": "erp",
+  "anchor": "erp:docs/architecture/entity-state-machine-bean.md",
+  "targetProject": "erp",
+  "allowed": true,
+  "reasons": [],
+  "summary": {
+    "profileLoaded": true,
+    "anchorChecked": true,
+    "contractChecked": false
+  }
+}

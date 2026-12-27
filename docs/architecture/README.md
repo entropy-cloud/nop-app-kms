@@ -33,3 +33,4 @@ Use `docs/design/` for app-layer feature and business design. Use `docs/architec
 - `system-baseline.md` - current stack and runtime baseline
 - `module-boundaries.md` - package/module/domain ownership boundaries
 - `service-discovery-convention.md` - the cross-service self-description/discovery contract (root banner, capabilities, OpenAPI)
+- `project-attribution.md` - `profiles/<project>.profile.yaml` machine authority, `--project` mandatory first step, `<project>:<anchor>` attribution, `semantic-contract-v1` and `project-attribution-check-v1`

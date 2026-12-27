@@ -1,0 +1,13 @@
+{
+  "schema": "project-attribution-check-v1",
+  "project": "kms",
+  "anchor": "erp:docs/architecture/entity-state-machine-bean.md",
+  "targetProject": null,
+  "allowed": false,
+  "reasons": ["E_CROSS_PROJECT_UNCONTRACTED"],
+  "summary": {
+    "profileLoaded": true,
+    "anchorChecked": false,
+    "contractChecked": false
+  }
+}

@@ -1,0 +1,8 @@
+schema: project-profile-v1
+project: erp
+displayName: nop-app-erp
+allowedRoots: ["/Volumes/data2/app/nop-app-erp"]
+dataPlanes: ["docs/architecture", "state-machines", "app-erp-all"]
+anchors: ["docs/architecture/entity-state-machine-bean.md", "AGENTS.md"]
+semanticContracts: []
+readonly: true

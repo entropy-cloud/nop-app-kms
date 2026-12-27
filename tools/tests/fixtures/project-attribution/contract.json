@@ -1,0 +1,12 @@
+{
+  "schema": "semantic-contract-v1",
+  "from": "kms",
+  "to": "erp",
+  "allowedCrossings": {
+    "anchor": "erp:docs/architecture/entity-state-machine-bean.md",
+    "fields": ["entity", "state"],
+    "symbols": ["NopErpEntityStateMachine"]
+  },
+  "epistemic": "measured",
+  "reason": "Explicit kms-to-erp attribution crossing for the entity state machine bean architecture anchor."
+}

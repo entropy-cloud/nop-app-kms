@@ -1,0 +1,13 @@
+{
+  "schema": "project-attribution-check-v1",
+  "project": "kms",
+  "anchor": "kms:docs/architecture/project-attribution.md",
+  "targetProject": "kms",
+  "allowed": true,
+  "reasons": [],
+  "summary": {
+    "profileLoaded": true,
+    "anchorChecked": true,
+    "contractChecked": false
+  }
+}
