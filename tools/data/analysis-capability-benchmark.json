@@ -1,0 +1,92 @@
+{
+  "schema": "analysis-benchmark-v1",
+  "project": "nop-app-kms",
+  "sourceRecord": "docs/handbook/analysis-query-routing.md",
+  "questions": [
+    {
+      "id": "Q1",
+      "question": "[分母守恒与覆盖门] 五个分析面的分母守恒、sourceHead 标注与 check-coverage --gate-status 的诚实门状态分别是什么？",
+      "evidence": ["D", "G"],
+      "answerForm": "table: surface | total | modeled | unknown | conservation；并附 gateStatus/strictGate/assertion 与当次实测分母与处置量级，unknown 为合法结论，禁止把 --gate-status exit 0 表述为覆盖绿",
+      "replay": "node tools/analysis-denominator.mjs --json | node -e \"let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{const r=JSON.parse(s);const ks=['modeled','exempt-out-of-scope','exempt-legacy','exempt-technical','future','unknown','unmodeled'];const ok=r.denominator.every(x=>x.total===ks.reduce((n,k)=>n+x[k],0));console.log('schema='+r.schema,'runId='+r.runId,'sourceHeadKeys='+Object.keys(r.sourceHead).length,'denominatorRows='+r.summary.denominatorRows,'dispositions='+r.summary.dispositions,'conservation='+(ok?'ok':'violated'),'modeled='+r.summary.modeled,'unknown='+r.summary.unknown)})\" && node tools/check-coverage.mjs --gate-status | node -e \"let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{const r=JSON.parse(s);console.log('schema='+r.schema,'mode='+r.mode,'strictGate='+r.strictGate,'gateStatus='+r.gateStatus,'assertion='+r.assertion,'exitCode='+r.exitCode,'violations='+r.violations.map(v=>v.class+':'+v.count).join(','))})\"",
+      "expect": [
+        "conservation=ok",
+        "sourceHeadKeys=6",
+        "denominatorRows=15",
+        "dispositions=100865",
+        "modeled=18871",
+        "unknown=52965",
+        "strictGate=fail",
+        "gateStatus=violations-recorded",
+        "assertion=truthful-violation-recording-only",
+        "violations=unknown:52965"
+      ]
+    },
+    {
+      "id": "Q2",
+      "question": "[语义四值与 MUS] 封闭域枚举求解器与约束组装在冲突输入上的四值分布、跳过项及最小不可满足子集分别是什么？",
+      "evidence": ["S", "E", "C"],
+      "answerForm": "table: command | proved | violated | unprovable | skipped | musSize；逐条列出 violated 约束与 MUS 身份，unprovable/skipped 为合法结论且不得转 PASS",
+      "replay": "node tools/semantic-core/cli.mjs prove --input tools/tests/fixtures/semantic-core/solvers.json --engine enum | node -e \"let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{const r=JSON.parse(s);console.log('schema='+r.schema,'engine='+r.engine,'verdict='+r.verdict,'proved='+r.summary.proved,'violated='+r.summary.violated,'unprovable='+r.summary.unprovable,'skipped='+r.summary.skipped,'witnessCount='+r.summary.witnessCount)})\" && node tools/semantic-core/cli.mjs assemble --input tools/tests/fixtures/semantic-core/conflict.json | node -e \"let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{const r=JSON.parse(s);console.log('schema='+r.schema,'verdict='+r.verdict,'musSize='+r.summary.musSize,'conditional='+r.summary.conditional,'verdicts='+r.constraints.map(c=>c.id+':'+c.verdict).join(','),'mus='+(r.evidence.find(e=>e.surface==='semantic-mus')?.ref||'none'))})\"",
+      "expect": [
+        "schema=semantic-verdict-v1",
+        "engine=enum",
+        "proved=2",
+        "violated=6",
+        "unprovable=0",
+        "skipped=0",
+        "witnessCount=6",
+        "verdicts=C-01:violated,C-02:violated,C-03:proved,C-04:proved,V-01:proved,V-02:skipped",
+        "musSize=1",
+        "mus=C-02:5a737a8c84bdad7eeb70be971fdcf8c6cc5cb630e4be8c01c70549b1b5a8de8c"
+      ]
+    },
+    {
+      "id": "Q3",
+      "question": "[六态变更与召回] 语义变更六态判定、变更计划启发面与 add-persisted-field 校准召回的分母、残差和手改边界是什么？",
+      "evidence": ["A", "F", "P", "M", "R"],
+      "answerForm": "table: status | dRecall | handEditRecall | residual | missedD；六态与召回分别计分，truth D=0 记 n/a，change-plan heuristic 不冒充证明",
+      "replay": "node tools/semantic-core/cli.mjs analyze-change --input tools/tests/fixtures/semantic-core/change.json | node -e \"let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{const r=JSON.parse(s);console.log('schema='+r.schema,'verdict='+r.verdict,'status='+r.status,'reasons='+(r.reasons.join(',')||'none'),'added='+r.summary.added,'musSize='+r.summary.musSize)})\" && node tools/change-plan.mjs --pattern add-persisted-field --entity ErpMdPartner | node -e \"let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{const r=JSON.parse(s);console.log('planPattern='+r.pattern,'planEpistemic='+r.epistemic,'P='+r.P.length,'D='+r.D.derived.length)})\" && node tools/change-recall-benchmark.mjs --matrix tools/data/change-recall-calibration.json --patterns tools/data/change-patterns --predictor tools/change-plan.mjs --erp /Volumes/data2/app/nop-app-erp --replay Q1 --format text | grep -E \"^(change-recall-benchmark:|Q1 |  7b064d98b)\"",
+      "expect": [
+        "status=compatible-with-switch",
+        "added=1",
+        "planPattern=add-persisted-field",
+        "planEpistemic=heuristic",
+        "Q1 add-persisted-field: dRecall=21/30=70% handEditRecall=6/37=16% residual=31",
+        "7b064d98b ErpMdPartner files=18 dRecall=7/10=70% handEditRecall=2/7=29% residual=5 falsePositives=2 missedD=3"
+      ]
+    },
+    {
+      "id": "Q4",
+      "question": "[字段否定门与合成隔离] 五条件否定门不全通过、全通道通过以及合成探针隔离时，证书 verdict、coverage 与 replay 逐字节一致性分别是什么？",
+      "evidence": ["F", "V", "Y", "G", "R"],
+      "answerForm": "table: case | gate | coverage | verdict | calibration；明确 no-hit 不得转述为 absent/unused，合成输入 calibration=not-rated 且隔离于真实数据面",
+      "replay": "node tools/field-observability/cli.mjs inspect --input tools/tests/fixtures/field-observability/negation-reject.json && node tools/field-observability/cli.mjs certify --input tools/tests/fixtures/field-observability/valid.json | node -e \"let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{const r=JSON.parse(s);for(const c of r.certificates)console.log('cert='+c.verdict,'gate='+c.negationGate.passed,'coverage='+c.axes.coverage,'epistemic='+c.epistemic)})\" && node tools/field-observability/cli.mjs synthetic-check --input tools/tests/fixtures/field-observability/synthetic-valid.json | node -e \"let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{const r=JSON.parse(s);console.log('schema='+r.schema,'declaredState='+r.declaredState,'coverage='+r.axes.coverage,'verdict='+r.verdict,'negationGate='+r.negationGate.passed,'calibration='+r.calibration,'channels='+r.registry.channels.length,'valid='+r.registry.valid)})\" && node tools/field-observability/cli.mjs replay --fixtures tools/tests/fixtures/field-observability/replay | node -e \"let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{const a=JSON.parse(s);console.log('replayFixtures='+a.length,'byteIdentical='+a.filter(x=>x.byteIdentical).length)})\"",
+      "expect": [
+        "gate=fail failed=channelSetComplete,zeroHitsConsistent",
+        "coverage=unknown",
+        "verdict=unknown",
+        "cert=refuted gate=true coverage=not-covered epistemic=proved",
+        "declaredState=absent",
+        "calibration=not-rated",
+        "channels=7 valid=true",
+        "replayFixtures=3 byteIdentical=3"
+      ]
+    },
+    {
+      "id": "Q5",
+      "question": "[AI 草稿八类拒绝与工具 trustStamp] 含八类失败模式的草稿与零错误草稿在 draft-gate-v1 中的错误码分布、accepted 与 trustStamp 分别是什么？",
+      "evidence": ["D", "F", "V"],
+      "answerForm": "table: input | accepted | totalErrors | codes | trustStamp；列出八类封闭错误码，说明 AI 不得自签 approved/trustStamp 且 trustStamp 只能由零错误工具产出",
+      "replay": "node tools/validate-draft.mjs --input tools/tests/fixtures/validate-draft/failures.json | node -e \"let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{const r=JSON.parse(s);console.log('schema='+r.schema,'accepted='+r.accepted,'totalErrors='+r.summary.totalErrors,'codes='+Object.keys(r.summary.byCode).sort().join(','),'trustStamp='+r.trustStamp)})\" && node tools/validate-draft.mjs --input tools/tests/fixtures/validate-draft/valid.json | node -e \"let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{const r=JSON.parse(s);console.log('schema='+r.schema,'accepted='+r.accepted,'totalErrors='+r.summary.totalErrors,'trustStamp='+r.trustStamp)})\"",
+      "expect": [
+        "schema=draft-gate-v1",
+        "accepted=false totalErrors=13",
+        "codes=E_AI_SELF_APPROVAL,E_BUDGET_AS_PROOF,E_CONFIG_AS_BEHAVIOR,E_HALLUCINATED_FIELD,E_ILLEGAL_CONSTRAINT,E_MISSING_EVIDENCE,E_MONEY_ROUNDING,E_WRONG_QUANTIFIER",
+        "trustStamp=null",
+        "accepted=true totalErrors=0",
+        "trustStamp=validate-draft.mjs:dg-0b9501201a0dfa6f"
+      ]
+    }
+  ]
+}
