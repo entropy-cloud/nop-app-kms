@@ -15,7 +15,7 @@
 1. **`<source>` AST 解析平台侧通道存在且可直接复用**：xbiz 经 XDefModel 解析时 `<source>xpl</source>` 由 std domain `xpl` handler（`XplStdDomainHandlers`）编译为 `IEvalAction`；纯 AST 层入口是 `XLangASTParser.parseFromText(loc, text) → io.nop.xlang.ast.Program`（146 个 AST 节点类），编译管线内也有 `XLangCompileTool.parseFullExpr(loc, source) → Program`。**可行**，但属于字面量/结构解析之上的新能力，**超出 2026-12-27 WI4 裁决的"仅字面量级提取"条件，需 plan-first + 新裁决**（§1.4）。
 2. xdef 体系里"参数定义/返回值定义"**不是一种写法，而是 6 类 ≥10 种形态**（§2 核心表）；erp xbiz 实际只用了其中 2 种（`<arg>` + `<return>`/schema），但 entropy xdef 权威集内部形态分化明显。
 3. **建议规范化收敛为 3 种签名形态**（具名 `<arg>` 元素 + 具名 `<return>` 元素 + `xpl-fn:` 内嵌签名值节点），利用 xdef 向后兼容（可选属性/新 `xdef:ref`）分三阶段迁移（§3.1–3.4）。
-4. **§3.5 细化裁定（追加目标驱动）**：取消 `<defaultExpr>`（表达式执行上下文难以确定；所有参数值在调用时由外部传入，不涉及上下文字面量求值）；`defaultValue` 恒为 `string` 字面量域，装载期按 `type` 归一为 `normalizedValue`（复合值解析为 `JObject`/`JArray` 并 `freeze(cascade=true)`）。抽取单一 `ArgModel`，其他 DSL 通过 `xdef:ref` 继承；基本模型与一般程序函数定义对齐，足以支撑 `<source>` 段的类型分析。
+4. **§3.5 细化裁定（追加目标驱动）**：取消 `<defaultExpr>`（表达式执行上下文难以确定；所有参数值在调用时由外部传入，不涉及上下文字面量求值）；`defaultValue` 恒为 `string` 字面量域，装载期按 `type` 归一为 `normalizedValue`（复合值解析为 `JObject`/`JArray` 并 `freeze(cascade=true)`）。抽取单一 `ArgModel`，其他 DSL 通过 **跨文件根 `xdef:ref="/nop/schema/arg.xdef"` 或同文件命名片段 ref** 继承（**跨文件 `#` 命名片段 ref 经实测不可用**，§3.5.4）；基本模型与一般程序函数定义对齐，足以支撑 `<source>` 段的类型分析。`normalizedValue` 由根模型 `INeedInit.init()`/`normalize()` 级联归一（§3.5.6）；rule 的 `computed` 输入与 output 兜底须迁至独立表达通道（§3.5.7）。
 
 ---
 
@@ -181,17 +181,53 @@ normalizedValue : 装载期按参数 type 一次性归一，随后共享
 - **2 个残留注意事项**：① JSON-in-XML 属性需转义，复杂结构可允许 `<defaultValue>` 元素体承载多行文本；② `defaultValue` 与 `xdef` 静态缺省 `!type=默认值` 的优先级须在统一模型注释里钉死（属性级静态缺省是 xdef 层第一通道）。
 - **xlib `$scope` 案例的最终归类**：`biz.xlib:14,49` 的 `<attr name="obj" defaultValue="$scope" runtime="true" optional="true"/>` 按 `XplLibTagCompiler.buildArgExpr:555-556` 就是**字面量字符串 `"$scope"`**；宏标签 `Validator` 在 `<source>` 生成代码中写 `if(obj == '$scope') obj = $scope;`（`docs/dev-guide/xlang/meta-programming.md:204`）是**应用层拿该字面量当标记值使用**，不是平台哨兵协议或特殊语义。统一模型不需登记任何"哨兵变体"。`RunValidator`（非宏，`biz.xlib:49`）未做此替换且全库 0 调用点，仅作观察项登记。
 
-#### 3.5.4 统一 ArgModel 的 `xdef:ref` 继承路径（实测可行）
+#### 3.5.4 统一 ArgModel 的 `xdef:ref` 继承路径（实测修正：仅两条合法路径）
 
-平台 `xdef:ref` 支持**跨文件命名片段引用**：`XDefHelper.buildFullRefPath`（`XDefHelper.java:21-29`）对含 `#` 的引用原样返回，`XDefRefResolver.loadRefNode`（`XDefRefResolver.java:96-112`）从当前 `refCache`（由同文件 `xdef:name` 集合按 `path#name` 预填，`RefResolver.java:88-92`）取命名片段；`mergeDefNode`（:143-205）按"缺省继承、局部覆盖"合并属性与子节点。仓库内跨文件命名引用有实测先例（14 处，如 `test.xdef.resolved.xml:70` `/test/test.xdef#XplTagAttribute`；`.../test.xdef.resolved.xml:85` `/test/test-filter.xdef#FilterCondition`）。
+**先纠正一处先前误判**：`XDefHelper.buildFullRefPath`（`XDefHelper.java:21-29`）虽对含 `#` 的引用原样返回，但 `XDefRefResolver.loadRefNode`（`XDefRefResolver.java:96-112`）对 `XDefHelper.getLocalRef(refPath) != null` **直接抛 `ERR_XDEF_UNKNOWN_DEFINITION_REF`**；`refCache`（`RefResolver.java:88-92`）只预填**当前 xdef 文件**的 `xdef:name` 片段。因此 **`/nop/schema/arg.xdef#ArgModel` 这类跨文件命名片段引用在 `XDefinitionParser` 现行实现下不可用**——`test.xdef.resolved.xml:70` / `filter.xdef.unresolved.xml` 等含 `#` 的 14 处均是 unresolved/xmeta 层测试夹具，不是真实 xdef 声明先例；权威集 117 个 xdef 中跨文件 `#` 引用数为 **0**。此前"14 处先例"的论断撤回。
 
-因此 **统一基础模型可建成独立的 `/nop/schema/arg.xdef`，其根定义或命名片段 `xdef:name="ArgModel"` 被所有 DSL 以 `xdef:ref="/nop/schema/arg.xdef#ArgModel"` 继承**，生成类沿用 xdef 既有派生模式（先例：`excel/font.xdef:2` `xdef:ref="../office/font.xdef"` → `_ExcelFont extends OfficeFont`）。各 DSL 保留自身元素名（`<arg>` / `<input>` / `<attr>` / …），只在 xdef 声明层 `xdef:ref` 到基础模型并追加各自扩展位——**不改实例文件标签名**。
+实测可行的两条继承路径：
+
+1. **同文件命名片段 ref**：如 `batch.xdef:54` `<xdef:define xdef:name="BatchListenersModel">` + :152 `xdef:ref="BatchListenersModel"` → `_gen` 产出 `_BatchProcessorModel extends io.nop.batch.dsl.model.BatchListenersModel`（实测）；`beans.xdef:15` `BeanPropValue` + :129 `xdef:ref="BeanPropValue"` → `_BeanConstructorArgModel extends BeanPropValue`（实测）。`mergeDefNode`（`XDefRefResolver.java:143-205`）按"缺省继承、局部覆盖"合并属性与子节点。
+2. **跨文件根 ref**：如 `excel/font.xdef:2` `xdef:ref="../office/font.xdef"` → `_gen` 产出 `_ExcelFont extends io.nop.office.model.OfficeFont`（实测）；`record/record-file.xdef:13` → `_RecordFileMeta extends RecordDefinitions`（实测）。`XDefMergeLoader.processXDefRef`（`XDefMergeLoader.java:150-215`）仅处理以 `.xdef` 结尾的引用并转成同文件 define 名。
+
+**据此的落地形态**：统一基础 ArgModel 应建成**独立 xdef 文件 `/nop/schema/arg.xdef`，以其根定义作为被继承目标**，DSL 以 `xdef:ref="/nop/schema/arg.xdef"`（跨文件根 ref，路径 2）继承；若需在同一文件内定义多个派生变体，再用路径 1 的同文件命名片段 ref。各 DSL 保留自身元素名（`<arg>` / `<input>` / `<attr>` / …），只在声明层 `xdef:ref` 并追加扩展位——**不改实例文件标签名**。注意 `XDefRefResolver.loadRefNode` 的目标 `xdefBeanClass` 由 `XDefinitionParser.parseNode:335-392` 从 `xdef:bean-class` 或 `xdef:bean-package`+`xdef:name` 推导，故基础 xdef 必须显式给出 `xdef:bean-package` 与 `xdef:name`（如 `ArgModel`），才能生成可供各 DSL 继承的 Java 基类。
 
 **扩展位归属原则**（避免"把所有字段堆在一起"）：基础 ArgModel 只收与函数形参同构的通用字段（`name`、`type`、`schema`、`mandatory`、`defaultValue`、`displayName`、`description`）；`kind`、`graphql:type`、`role`、`persist`、`secret`、`implicit`、`stdDomain`、`deprecated`、`slotType` 等作为**各 DSL 派生层扩展位**，不进基础模型或仅以可选透传登记。IoC `<constructor-arg index>`（位置语义）仍是永久例外，不纳入统一模型。
 
 #### 3.5.5 对 `<source>` 类型分析的直接作用
 
 统一后，源码分析器可按单一路径把任意 xdsl 可执行体投影为"函数签名"：`ArgModel` 列表 → `ParameterDeclaration` 列表（`XLangASTBuilder.paramDecl` 模式，类型由 `type/schema` 得 `IGenericType`）→ `TypeInferenceState.setVariableType` 注入形参类型 → 对 `<source>` 段跑 `TypeInferenceProcessor` → 得到与一般程序函数同级的参数使用/返回值类型核对能力。补齐的正是当前 §1.3 中"无编译 scope、不能做跨文件类型推断"那一层缺口；且该能力落在 entropy 平台侧时属复用既有编译基础设施，在 KMS 侧仍需按 §1.4 另行裁决。
+
+#### 3.5.6 装载期 `normalizedValue` 的挂载点实测
+
+【实测】`DslModelParser.parseFromNode`（`DslModelParser.java:133-134`）**只对根模型调用 `INeedInit.init()`**：
+```java
+if (!disableInit && model instanceof INeedInit)
+    ((INeedInit) model).init();
+```
+`DslBeanModelParser` 对子对象**不调用** `INeedInit` / `normalize`。因此 `normalizedValue` 的归一不能指望在每个 arg 子类上挂 `init()` 自动触发，必须由**根模型显式级联**，与现有先例一致：
+
+| 根模型 | 级联方式（实测锚点） | 对统一 `normalizedValue` 的含义 |
+| --- | --- | --- |
+| `BizActionModel.init()` | 遍历 `getArgs()` 逐条 `argModel.init()`、`getReturn().init()`（`BizActionModel.java:27-33`） | `BizActionArgModel.init()`（`BizActionArgModel.java:23-36`）现为 `type ↔ schema.getType()` 同步，可直接追加 `normalizedValue` 归一；`BizLoaderModel` 亦含 `BizActionArgModel`（`_BizLoaderModel.java:111`），需确认其 init 级联（当前无，须补） |
+| `TaskStepModel.normalize()` | `getInputs().forEach(TaskInputModel::normalize)`（`TaskStepModel.java:69`）；`ChooseTaskStepModel:26` 调 `super.normalize()` | `TaskInputModel.normalize()` 现为空实现（:20），是天然挂载点；`TaskExecutableModel.getInputsAsArgModels():27-38` 已把 input 投影为 `List<? extends IFunctionArgument>`，与 §3.5.1 的函数对齐目标直接吻合 |
+| `SqlLibModel.init()` | 遍历 `getSqls()` 设置 back-ref（`SqlLibModel.java:28-32`） | 可扩展为遍历每个 `SqlItemModel.getArgs()` 归一；当前 `SqlItemArgModel` 无 init 钩子 |
+| `BizModel` / `OrmEntityModel` / `OrmModel` / `RuleModel` / `TaskFlowModel` / `XplTagLib` | 均 `implements INeedInit`（根级） | 均为候选级联点，实际挂载需在 plan 中逐一落实 |
+
+其余 arg 类（`ObjPropArgModel`、`OrmComputeArgModel`、`XplTagSlotArg`、`RuleInputDefineModel`、`PromptInputModel`）**当前均无 init/normalize 钩子**。统一基类若提供 `normalizedValue` 归一方法，根模型侧须逐一补级联调用；这是本次改动的**主要工程工作量所在**，不是改几个 xdef 声明即可完成。
+
+#### 3.5.7 rule `computed` 输入与 output 兜底的迁移通道
+
+【实测】`rule.xdef:39-40` `<input xdef:ref="schema/var-define.xdef" computed="!boolean=false">` 从 `var-define.xdef` 继承 `<defaultExpr>xpl</defaultExpr>`；`NormalizeInputExecutableRule.execute`（`NormalizeInputExecutableRule.java:45-70`）按两分支消费：
+- `computed="true"`：**无条件**执行 `defaultExpr.invoke(ruleRt)`（忽略外部传入值），并在写入 scope 后按 `inputDefine.getType()` 转型（`BeanTool.castBeanToType`）；
+- `computed="false"` 且外部值为 null：才把 `defaultExpr` 当"缺省值"求值；`mandatory` 检查在转型之前。
+
+`NormalizeOutputExecutableRule.getDefaultValue`（同目录:158-168）亦在 `ruleRt` 上下文调用 `output.getDefaultExpr()`。
+
+**结论**：取消 `defaultExpr` 时，计算型输入/out 兜底**必须迁到独立表达通道**而非 `defaultValue`：
+- `rule.xdef` 的 `<input>` 增加可选 `<computeExpr>xpl</computeExpr>`（仅在 `computed="true"` 时生效，语义 = 当前 `computed` 分支）、`<output>` 增加可选 `<fallbackExpr>xpl</fallbackExpr>`（语义 = 当前 output 兜底）；或统一命名为 `<valueExpr>`（注意 `rule.xdef:58` 已有 `<cell><output><valueExpr>xpl</valueExpr>`，语义不同，复用易混淆，**建议独立命名**）。
+- 5 个 rule-selection 测试 rule（`computed/v1.rule.xml:22` 等）+ 1 个 `_cases` 快照须同步迁移；迁移后在 `NormalizeInputExecutableRule` 上跑回归确认 `health[1] == null ? false : health[1].available` 等表达式结果不变。
+- 静态 `defaultValue`（`computed="false"` 分支）则按 §3.5.3 走 `normalizedValue`，语义完全覆盖原字面量缺省。
 
 ---
 
@@ -213,10 +249,10 @@ normalizedValue : 装载期按参数 type 一次性归一，随后共享
 2. erp xlib（3 个真实文件）内 `<return>`/slot 用法未逐文件实测；erp beans.xml 内 constructor-arg 实例数未实测。
 3. `XplModelParser` / XPL 标签树层与 script AST 层的精确边界（§1.2【调查】条）未逐行实读。
 4. 统一 ArgModel 后 `_gen` 再生成的具体破坏面（哪些 Java 代码引用 TaskInputModel 等）未做引用普查。
-5. xdef-to-xdef / XDefModel 的 `xdef:ref` 跨文件解析细节仅凭 xbiz.xdef 用法推断，未实读 `XDefinitionParser` 全文。
+5. xdef-to-xdef / XDefModel 的 `xdef:ref`：已实读 `XDefinitionParser` / `XDefRefResolver` / `RefResolver` / `XDefMergeLoader` 并据以纠正 §3.5.4；`_gen` 生成器源码（xlsx/xgen 驱动）未定位，Java 继承结论来自 `_ExcelFont`/`_RecordFileMeta`/`_BatchProcessorModel`/`_BeanConstructorArgModel` 四个已生成类实证，而非生成器代码实证。
 6. entropy 侧全仓（非 schema 目录）`<arg>`/`<input>` 实例级使用数（.xbiz/.task/.rule 等真实模型文件）未普查——仅 erp xbiz 有实测。
 7. 所有【调查】标注条目：来自本子任务阅读但未运行验证的代码路径。
-8. §3.5 的实现级风险未验证：`/nop/schema/arg.xdef#ArgModel` 跨文件命名 ref 在 `_gen` 生成器上的实际产物（是否产出期望的 Java 继承基类）、`normalizedValue` 归一在装载期各 DSL 的挂载点（哪些模型实现 `INeedInit` / 等价钩子）、以及 5 个 rule-selection 测试规则迁移到独立 `computed` 通道后的回归结果，均需 plan-first 后在 entropy 仓实测。
+8. §3.5 三项实现级风险已实测收口（§3.5.4 继承路径纠正为跨文件根 ref / 同文件命名片段 ref；§3.5.6 装载期 `INeedInit` 根级调用与级联挂载点清单；§3.5.7 rule `computed` 迁移通道）；仍未运行验证的是：新增 `/nop/schema/arg.xdef` 后的 `_gen` 再生成实跑、各根模型补级联后的全量回归、以及 5 个 rule-selection 测试规则迁移后的表达式回归——属 plan-first 执行期验收，不在 analysis-only 范围。
 9. §3.5.2 的 `defaultExpr` 实例计数仅覆盖 xdef 权威集与 erp HEAD + entropy 过滤后真实 DSL 文件；未逐行核对 `state-machine.xdef`/`var-define.xdef` 的全部实例化模型文件（其 `<defaultExpr>` 使用数未专项普查）。
 
 ## 附录 A：实测命令清单
@@ -258,4 +294,11 @@ grep -n 'buildFullRefPath\|getLocalRef' $ENT/.../xdef/impl/XDefHelper.java      
 grep -n 'loadRefNode\|mergeDefNode' $ENT/.../xdef/impl/XDefRefResolver.java      # :96 / :143
 grep -n 'freeze(boolean cascade)' $ENT/.../core/lang/json/JObject.java $ENT/.../JArray.java  # :88 / :93
 grep -n 'checkInputs\|getDefaultValue()' $ENT/.../task/impl/TaskImpl.java        # :353
+# —— §3.5.4/6/7 继承与挂载点实测 ——
+grep -rn 'xdef:ref="[^"]*#' $ENT/.../schema --include='*.xdef' | grep -v '!#' | wc -l  # = 0（跨文件 # 引用不存在）
+grep -n 'getLocalRef\|loadRefNode' $ENT/.../xdef/impl/XDefRefResolver.java        # :97 throws ERR_XDEF_UNKNOWN_DEFINITION_REF
+grep -n 'implements.*INeedInit' $ENT/.../DslModelParser.java                      # :133-134 仅根模型调用 init()
+grep -n 'public void init()\|public void normalize()' $ENT/.../BizActionModel.java $ENT/.../TaskStepModel.java  # :27 / :69
+sed -n '45,70p' $ENT/.../NormalizeInputExecutableRule.java                        # computed / defaultExpr 两分支
+grep -n 'generate from\|public abstract class' $ENT/.../_gen/_ExcelFont.java $ENT/.../_gen/_BatchProcessorModel.java  # 继承实证
 ```
