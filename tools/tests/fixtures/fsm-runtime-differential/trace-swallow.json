@@ -1,0 +1,33 @@
+{
+  "schema": "runtime-trace-v1",
+  "xdefPath": "/Volumes/data2/app/nop-app-erp/_dump/nop-app/nop/schema/biz/state-machine.xdef",
+  "modelPath": "tools/tests/fixtures/fsm-runtime-differential/model-swallow.fsm.xml",
+  "snapshots": [
+    {
+      "stateValue": "A",
+      "expectedNormalized": {
+        "stateValue": "A",
+        "stateValueType": "STRING",
+        "ignoreUnknownTransition": true,
+        "states": [
+          { "fullStateId": "A", "stateValue": "A", "final": false, "initial": null, "onDone": null, "onError": null },
+          { "fullStateId": "B", "stateValue": "B", "final": false, "initial": null, "onDone": null, "onError": null },
+          { "fullStateId": "C", "stateValue": "C", "final": false, "initial": null, "onDone": null, "onError": null }
+        ],
+        "edges": [
+          { "id": "t_go", "from": "A", "container": null, "event": "go", "target": "B", "kind": "sibling" },
+          { "id": "t_guard", "from": "B", "container": null, "event": "approve", "target": "C", "kind": "sibling", "when": "ctx.ok" }
+        ],
+        "findings": [],
+        "unsupported": [],
+        "stats": { "topStates": 3, "compositeStates": 0, "leafStates": 3, "finalLeafStates": 0, "edges": 2 }
+      }
+    }
+  ],
+  "steps": [
+    { "state": "A", "event": "go", "expectedKind": "transition", "transitionId": "t_go" },
+    { "state": "A", "event": "nope", "expectedKind": "ignored" },
+    { "state": "B", "event": "approve", "expectedKind": "guard-error" },
+    { "state": "B", "event": "approve", "expectedKind": "ignored", "guardEvalResult": false }
+  ]
+}

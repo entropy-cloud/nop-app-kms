@@ -1,0 +1,756 @@
+{
+  "schema": "runtime-load-snapshot-v1",
+  "corpus": "/Volumes/data2/app/nop-app-erp/state-machines",
+  "xdefPath": "/Volumes/data2/app/nop-app-erp/_dump/nop-app/nop/schema/biz/state-machine.xdef",
+  "models": {
+    "ct-contract.fsm.xml": {
+      "normalizedHash": "bf3e502735182c91277553cdf67eca03e588222fa3192f02197b1fff3ba7e638",
+      "stateCount": 6,
+      "edges": 8,
+      "initial": "DRAFT",
+      "ignoreUnknownTransition": false
+    },
+    "fin-voucher.fsm.xml": {
+      "normalizedHash": "b023dcf4a2cc4fdc05d5017ed3179ebfe6b9381f535220222ff78b23a63ec5e6",
+      "stateCount": 2,
+      "edges": 1,
+      "initial": "DRAFT",
+      "ignoreUnknownTransition": false
+    },
+    "generated/ErpApsOperationOrderStateMachine.fsm.xml": {
+      "normalizedHash": "25ec61ca8b4ba808da861c8f805a22b2c0cc61198e20e0d55a8939f6f76cb8a1",
+      "stateCount": 8,
+      "edges": 13,
+      "initial": "CANCELLED",
+      "ignoreUnknownTransition": false
+    },
+    "generated/ErpAstAssetCapitalizationApprovalStateMachine.fsm.xml": {
+      "normalizedHash": "4be4a68b440d09feebfd52d8e524951561dc69ce30ec2b21cae00faff8ed30ad",
+      "stateCount": 4,
+      "edges": 6,
+      "initial": "APPROVED",
+      "ignoreUnknownTransition": false
+    },
+    "generated/ErpAstAssetCapitalizationDocumentStateMachine.fsm.xml": {
+      "normalizedHash": "9011ee95b96026ae665582cb534bbf1c721b371abbecab117726c473ae5dd5a4",
+      "stateCount": 3,
+      "edges": 4,
+      "initial": "ACTIVE",
+      "ignoreUnknownTransition": false
+    },
+    "generated/ErpAstAssetStateMachine.fsm.xml": {
+      "normalizedHash": "68775cdeb41efb3791c5a796daa6975e9f879c3389ef7425d72086650e1834dc",
+      "stateCount": 5,
+      "edges": 13,
+      "initial": "DRAFT",
+      "ignoreUnknownTransition": false
+    },
+    "generated/ErpAstDepreciationScheduleStateMachine.fsm.xml": {
+      "normalizedHash": "7aab65663621a06f0461efac2f0c36f7402d45bff2e9e88de08345d065cc7dd5",
+      "stateCount": 4,
+      "edges": 5,
+      "initial": "CANCELLED",
+      "ignoreUnknownTransition": false
+    },
+    "generated/ErpAstDisposalApprovalStateMachine.fsm.xml": {
+      "normalizedHash": "4be4a68b440d09feebfd52d8e524951561dc69ce30ec2b21cae00faff8ed30ad",
+      "stateCount": 4,
+      "edges": 6,
+      "initial": "APPROVED",
+      "ignoreUnknownTransition": false
+    },
+    "generated/ErpAstDisposalDocumentStateMachine.fsm.xml": {
+      "normalizedHash": "87b9623a746fa784853f140025339921b5392921868d292b343dd348921dd81d",
+      "stateCount": 2,
+      "edges": 2,
+      "initial": "ACTIVE",
+      "ignoreUnknownTransition": false
+    },
+    "generated/ErpAstInventoryStateMachine.fsm.xml": {
+      "normalizedHash": "42b7f95f333a65abc0e337c5408ac8fe827289990aa43dbfbb7b0dc2e2f6f4c8",
+      "stateCount": 5,
+      "edges": 7,
+      "initial": "CANCELLED",
+      "ignoreUnknownTransition": false
+    },
+    "generated/ErpAstMaintenanceStateMachine.fsm.xml": {
+      "normalizedHash": "ef3d4001226a213e2f20d5a002f790ee874c9d540aa90134f2009f4f8477ade2",
+      "stateCount": 6,
+      "edges": 8,
+      "initial": "CANCELLED",
+      "ignoreUnknownTransition": false
+    },
+    "generated/ErpAstMergeApprovalStateMachine.fsm.xml": {
+      "normalizedHash": "4be4a68b440d09feebfd52d8e524951561dc69ce30ec2b21cae00faff8ed30ad",
+      "stateCount": 4,
+      "edges": 6,
+      "initial": "APPROVED",
+      "ignoreUnknownTransition": false
+    },
+    "generated/ErpAstMergeDocumentStateMachine.fsm.xml": {
+      "normalizedHash": "87b9623a746fa784853f140025339921b5392921868d292b343dd348921dd81d",
+      "stateCount": 2,
+      "edges": 2,
+      "initial": "ACTIVE",
+      "ignoreUnknownTransition": false
+    },
+    "generated/ErpAstMovementApprovalStateMachine.fsm.xml": {
+      "normalizedHash": "4be4a68b440d09feebfd52d8e524951561dc69ce30ec2b21cae00faff8ed30ad",
+      "stateCount": 4,
+      "edges": 6,
+      "initial": "APPROVED",
+      "ignoreUnknownTransition": false
+    },
+    "generated/ErpAstSplitApprovalStateMachine.fsm.xml": {
+      "normalizedHash": "4be4a68b440d09feebfd52d8e524951561dc69ce30ec2b21cae00faff8ed30ad",
+      "stateCount": 4,
+      "edges": 6,
+      "initial": "APPROVED",
+      "ignoreUnknownTransition": false
+    },
+    "generated/ErpAstSplitDocumentStateMachine.fsm.xml": {
+      "normalizedHash": "87b9623a746fa784853f140025339921b5392921868d292b343dd348921dd81d",
+      "stateCount": 2,
+      "edges": 2,
+      "initial": "ACTIVE",
+      "ignoreUnknownTransition": false
+    },
+    "generated/ErpAstValueAdjustmentApprovalStateMachine.fsm.xml": {
+      "normalizedHash": "4be4a68b440d09feebfd52d8e524951561dc69ce30ec2b21cae00faff8ed30ad",
+      "stateCount": 4,
+      "edges": 6,
+      "initial": "APPROVED",
+      "ignoreUnknownTransition": false
+    },
+    "generated/ErpAstValueAdjustmentDocumentStateMachine.fsm.xml": {
+      "normalizedHash": "bf142de20a274a43650d2cec46c7ab5325786e4c90d1fad4d53ba37ab40c275b",
+      "stateCount": 3,
+      "edges": 3,
+      "initial": "ACTIVE",
+      "ignoreUnknownTransition": false
+    },
+    "generated/ErpB2bAsnStateMachine.fsm.xml": {
+      "normalizedHash": "89cc499f272816c503f01f7ec8a5a4b954118205f045c174b6465a36801c4775",
+      "stateCount": 3,
+      "edges": 2,
+      "initial": "MATCHED",
+      "ignoreUnknownTransition": false
+    },
+    "generated/ErpB2bEdiDocStateMachine.fsm.xml": {
+      "normalizedHash": "9d5567dc1783119dad76c3816b04cbd55ffe0f46982361fb0156a7ce968f0db8",
+      "stateCount": 7,
+      "edges": 11,
+      "initial": "ACKNOWLEDGED",
+      "ignoreUnknownTransition": false
+    },
+    "generated/ErpB2bPartnerProfileStateMachine.fsm.xml": {
+      "normalizedHash": "47c2235bae3c85c3dd884c5968980cd1d11ad4956c11fd623f08333e4af5a874",
+      "stateCount": 6,
+      "edges": 12,
+      "initial": "CERTIFIED",
+      "ignoreUnknownTransition": false
+    },
+    "generated/ErpCrmEventStateMachine.fsm.xml": {
+      "normalizedHash": "cde8194296e2830ec3dda1af99514f17f38a930d063dcb4b4119f57b5faaa673",
+      "stateCount": 3,
+      "edges": 2,
+      "initial": "CANCELLED",
+      "ignoreUnknownTransition": false
+    },
+    "generated/ErpCrmLeadStateMachine.fsm.xml": {
+      "normalizedHash": "94018b2359637b3b713f78f0b1c8cf538fbfd12e9104a011b61dd699a6e457cc",
+      "stateCount": 5,
+      "edges": 9,
+      "initial": "CANCELLED",
+      "ignoreUnknownTransition": false
+    },
+    "generated/ErpCsTicketStateMachine.fsm.xml": {
+      "normalizedHash": "e7a00f3cda0efc08af8313717b05d69becf67772eac8a90f7c855156f969c63b",
+      "stateCount": 6,
+      "edges": 9,
+      "initial": "ASSIGNED",
+      "ignoreUnknownTransition": false
+    },
+    "generated/ErpCtContractStateMachine.fsm.xml": {
+      "normalizedHash": "55afaad49ade5c25e48aee80c3da2d6b74b0f20d379ddfd808c3c3b0589f9d86",
+      "stateCount": 6,
+      "edges": 10,
+      "initial": "ACTIVE",
+      "ignoreUnknownTransition": false
+    },
+    "generated/ErpCtContractVersionStateMachine.fsm.xml": {
+      "normalizedHash": "69f3a241c645577063c70b51771c75776b0e823177743ebd1a535e391c7cb3d5",
+      "stateCount": 3,
+      "edges": 2,
+      "initial": "DRAFT",
+      "ignoreUnknownTransition": false
+    },
+    "generated/ErpCtRebateAgreementStateMachine.fsm.xml": {
+      "normalizedHash": "024a659aecf197fd97322fcf150c14ebecd151445eb6f8d81628ab152dfb09bf",
+      "stateCount": 2,
+      "edges": 1,
+      "initial": "ACTIVE",
+      "ignoreUnknownTransition": false
+    },
+    "generated/ErpCtRebateSettlementStateMachine.fsm.xml": {
+      "normalizedHash": "c57b68e297267cfe4ace191e1e402898d9fd846ec243f093cb5c278d1670fd43",
+      "stateCount": 2,
+      "edges": 1,
+      "initial": "DRAFT",
+      "ignoreUnknownTransition": false
+    },
+    "generated/ErpDrpLineStateMachine.fsm.xml": {
+      "normalizedHash": "f48f9539a9a6e8f09d7d9901562e2b9b9388a7bef2120d0938f212077c2da4b4",
+      "stateCount": 4,
+      "edges": 5,
+      "initial": "APPROVED",
+      "ignoreUnknownTransition": false
+    },
+    "generated/ErpDrpPlanStateMachine.fsm.xml": {
+      "normalizedHash": "db59ddcba7197354c2189ecc6a02c13fc89a1ee504069a22d2170e855736c461",
+      "stateCount": 4,
+      "edges": 5,
+      "initial": "APPROVED",
+      "ignoreUnknownTransition": false
+    },
+    "generated/ErpFinAccountingPeriodStateMachine.fsm.xml": {
+      "normalizedHash": "e3565b1f9a48dc146bb140ac0c3b83f909a604570d927161544dfb9d9b80d2ea",
+      "stateCount": 5,
+      "edges": 6,
+      "initial": "CLOSED",
+      "ignoreUnknownTransition": false
+    },
+    "generated/ErpFinBadDebtApprovalStateMachine.fsm.xml": {
+      "normalizedHash": "76e730a38ac1299f2311d8769667013263015d136e9e3f708a9fdec91dd3b387",
+      "stateCount": 4,
+      "edges": 6,
+      "initial": "APPROVED",
+      "ignoreUnknownTransition": false
+    },
+    "generated/ErpFinBudgetScenarioApprovalStateMachine.fsm.xml": {
+      "normalizedHash": "78ad7fe1b06257bc45d5e3ba63e2b8b55da4a8a1e148be1e6cd5e6b509ef2a03",
+      "stateCount": 4,
+      "edges": 4,
+      "initial": "APPROVED",
+      "ignoreUnknownTransition": false
+    },
+    "generated/ErpFinBudgetScenarioDocumentStateMachine.fsm.xml": {
+      "normalizedHash": "f96f16f5c4e7140a6434146337186b5fc6beca61bde3da95693a9876e27b097d",
+      "stateCount": 6,
+      "edges": 7,
+      "initial": "APPROVED",
+      "ignoreUnknownTransition": false
+    },
+    "generated/ErpFinEmployeeAdvanceApprovalStateMachine.fsm.xml": {
+      "normalizedHash": "ad34fde2f2a61c7aabe73dbd4b4f5483b419bb1ab955b0630e4ff507dc795f38",
+      "stateCount": 4,
+      "edges": 6,
+      "initial": "APPROVED",
+      "ignoreUnknownTransition": false
+    },
+    "generated/ErpFinEmployeeAdvanceDocumentStateMachine.fsm.xml": {
+      "normalizedHash": "59be851ee29a9d3deaac7e70fdaf1d4bf06718139fccb0ca0c76ae7f725dd7b5",
+      "stateCount": 2,
+      "edges": 1,
+      "initial": "CANCELLED",
+      "ignoreUnknownTransition": false
+    },
+    "generated/ErpFinExpenseClaimApprovalStateMachine.fsm.xml": {
+      "normalizedHash": "ad34fde2f2a61c7aabe73dbd4b4f5483b419bb1ab955b0630e4ff507dc795f38",
+      "stateCount": 4,
+      "edges": 6,
+      "initial": "APPROVED",
+      "ignoreUnknownTransition": false
+    },
+    "generated/ErpFinExpenseClaimDocumentStateMachine.fsm.xml": {
+      "normalizedHash": "59be851ee29a9d3deaac7e70fdaf1d4bf06718139fccb0ca0c76ae7f725dd7b5",
+      "stateCount": 2,
+      "edges": 1,
+      "initial": "CANCELLED",
+      "ignoreUnknownTransition": false
+    },
+    "generated/ErpFinNotesPayableStateMachine.fsm.xml": {
+      "normalizedHash": "6c0e6d305a48846debdf635e708a7ac7fa1dfa0689dee9cf4a563d39f2af0404",
+      "stateCount": 4,
+      "edges": 4,
+      "initial": "DISHONORED",
+      "ignoreUnknownTransition": false
+    },
+    "generated/ErpFinNotesReceivableStateMachine.fsm.xml": {
+      "normalizedHash": "a7fe214196e36d061bcb208adca30e6bd262800b113e7e5637654d700473c8e8",
+      "stateCount": 7,
+      "edges": 11,
+      "initial": "COLLECTION_PENDING",
+      "ignoreUnknownTransition": false
+    },
+    "generated/ErpFinReconciliationDocumentStateMachine.fsm.xml": {
+      "normalizedHash": "b34f8b99170232d49f71941d7313016f75ee2b9fac55c3a5734ff9d15c9e1b7e",
+      "stateCount": 3,
+      "edges": 2,
+      "initial": "DRAFT",
+      "ignoreUnknownTransition": false
+    },
+    "generated/ErpFinVoucherDocumentStateMachine.fsm.xml": {
+      "normalizedHash": "824ee86f729054283ad9fb40378fc860d1020d9e2ac7a7a08451ac6bec188489",
+      "stateCount": 2,
+      "edges": 2,
+      "initial": "DRAFT",
+      "ignoreUnknownTransition": false
+    },
+    "generated/ErpHrEmploymentContractStateMachine.fsm.xml": {
+      "normalizedHash": "2404a3c49afa6086d3672cb65b062973e93d5e15d4bf495ed7909922f9dd1a02",
+      "stateCount": 3,
+      "edges": 4,
+      "initial": "ACTIVE",
+      "ignoreUnknownTransition": false
+    },
+    "generated/ErpHrLeaveRequestStateMachine.fsm.xml": {
+      "normalizedHash": "7de519753d2abf4039322ea91f569a154074a576ed2fe97fdfe6041706437981",
+      "stateCount": 5,
+      "edges": 4,
+      "initial": "APPROVED",
+      "ignoreUnknownTransition": false
+    },
+    "generated/ErpHrSalaryApprovalStateMachine.fsm.xml": {
+      "normalizedHash": "6004d136a025b64eaba1b410b1e719dd03dade0d9f02aedfae209212042b6e6b",
+      "stateCount": 4,
+      "edges": 6,
+      "initial": "APPROVED",
+      "ignoreUnknownTransition": false
+    },
+    "generated/ErpHrSalaryPaymentStateMachine.fsm.xml": {
+      "normalizedHash": "4e677eaec773f6f997f3c5b297b0191a9af2d4bececd8f92b0f5de2cb9ee373d",
+      "stateCount": 3,
+      "edges": 3,
+      "initial": "PAID",
+      "ignoreUnknownTransition": false
+    },
+    "generated/ErpHrTimesheetStateMachine.fsm.xml": {
+      "normalizedHash": "3fd9f2e629c53527c382e25daf79d9128ba263f23f3ba0cbc08835bcc4344e5f",
+      "stateCount": 4,
+      "edges": 4,
+      "initial": "APPROVED",
+      "ignoreUnknownTransition": false
+    },
+    "generated/ErpInvCostAdjustStateMachine.fsm.xml": {
+      "normalizedHash": "cfaf4b2fb3cd8c0295e2132eb2c1e52710c8f42e657dd613b1ce69343b497f5a",
+      "stateCount": 3,
+      "edges": 3,
+      "initial": "CONFIRMED",
+      "ignoreUnknownTransition": false
+    },
+    "generated/ErpInvLandedCostStateMachine.fsm.xml": {
+      "normalizedHash": "4f1340965b7ad78551f2038bd4799b6f46c311338948afb7836fd31323bce6a7",
+      "stateCount": 3,
+      "edges": 2,
+      "initial": "CANCELLED",
+      "ignoreUnknownTransition": false
+    },
+    "generated/ErpInvOwnershipTransferStateMachine.fsm.xml": {
+      "normalizedHash": "646b6da4cdee2164b488fba0c22735354cf009e883f2af00eca128d80c1cdaf6",
+      "stateCount": 4,
+      "edges": 4,
+      "initial": "CANCELLED",
+      "ignoreUnknownTransition": false
+    },
+    "generated/ErpInvStockMoveStateMachine.fsm.xml": {
+      "normalizedHash": "a69b30c5a035c376948dc28419bab3a4ce0c8a98b3f7fb65c018973b086a824e",
+      "stateCount": 4,
+      "edges": 4,
+      "initial": "CANCELLED",
+      "ignoreUnknownTransition": false
+    },
+    "generated/ErpInvStockTakeStateMachine.fsm.xml": {
+      "normalizedHash": "5d7a6406c4390ee0b5be1ddb309cec9a4e46b9d4f76c0fa2a8dc196d1631cdcf",
+      "stateCount": 4,
+      "edges": 4,
+      "initial": "CANCELLED",
+      "ignoreUnknownTransition": false
+    },
+    "generated/ErpInvTransferOrderStateMachine.fsm.xml": {
+      "normalizedHash": "2cd1bf77978cf2fa228f01e4701fb0484e3d9b14f253a0c0e7fb44b324cf2769",
+      "stateCount": 2,
+      "edges": 1,
+      "initial": "CONFIRMED",
+      "ignoreUnknownTransition": false
+    },
+    "generated/ErpLogShipmentStateMachine.fsm.xml": {
+      "normalizedHash": "cd14b338e3ad5a3ced056fa41e4cd794b68df0e54034e020bd872fd29d59abed",
+      "stateCount": 6,
+      "edges": 10,
+      "initial": "ADVISED",
+      "ignoreUnknownTransition": false
+    },
+    "generated/ErpMdSupplierApprovalStateMachine.fsm.xml": {
+      "normalizedHash": "9d2d2f8cae110315af06f963d1a23651fb80b1b8cd36eedf7f3f298348f3f968",
+      "stateCount": 5,
+      "edges": 9,
+      "initial": "APPLIED",
+      "ignoreUnknownTransition": false
+    },
+    "generated/ErpMfgForecastStateMachine.fsm.xml": {
+      "normalizedHash": "9c1f221c9843f7bdb7c2fc52538939e4398087d9e01265740d3989addc730e81",
+      "stateCount": 3,
+      "edges": 3,
+      "initial": "APPROVED",
+      "ignoreUnknownTransition": false
+    },
+    "generated/ErpMfgJobCardStateMachine.fsm.xml": {
+      "normalizedHash": "033e17c5579c5145604a94d5dd4cb20e0ba5032b65534c6ae4a23caad8e34bae",
+      "stateCount": 6,
+      "edges": 9,
+      "initial": "CANCELLED",
+      "ignoreUnknownTransition": false
+    },
+    "generated/ErpMfgMaterialIssueStateMachine.fsm.xml": {
+      "normalizedHash": "563d7b4774c8455d8587ec01d075409d21a22dee3fcecaa359fbf035fff51f22",
+      "stateCount": 3,
+      "edges": 2,
+      "initial": "CANCELLED",
+      "ignoreUnknownTransition": false
+    },
+    "generated/ErpMfgMrpPlanStateMachine.fsm.xml": {
+      "normalizedHash": "81f2a02612fb893b322d4965a825d9a35904999af49473c0ed1368b63751ba0e",
+      "stateCount": 4,
+      "edges": 3,
+      "initial": "COMPLETED",
+      "ignoreUnknownTransition": false
+    },
+    "generated/ErpMfgSubcontractOrderApprovalStateMachine.fsm.xml": {
+      "normalizedHash": "3dd271f843bfb867509be87acea11d6c10bd1fe70b4ae697b833f64413c8d1db",
+      "stateCount": 4,
+      "edges": 6,
+      "initial": "APPROVED",
+      "ignoreUnknownTransition": false
+    },
+    "generated/ErpMfgSubcontractOrderDocumentStateMachine.fsm.xml": {
+      "normalizedHash": "ef70833912213ab05e2c4e67bb2ad9d4405ddaf865f73b33b42b66d091efd405",
+      "stateCount": 8,
+      "edges": 11,
+      "initial": "APPROVED",
+      "ignoreUnknownTransition": false
+    },
+    "generated/ErpMfgWorkOrderApprovalStateMachine.fsm.xml": {
+      "normalizedHash": "3dd271f843bfb867509be87acea11d6c10bd1fe70b4ae697b833f64413c8d1db",
+      "stateCount": 4,
+      "edges": 6,
+      "initial": "APPROVED",
+      "ignoreUnknownTransition": false
+    },
+    "generated/ErpMfgWorkOrderDocumentStateMachine.fsm.xml": {
+      "normalizedHash": "e98f79388d0647f67b22ca3f9afa5dde77c666e621f2a5406f2647213ed6aa5b",
+      "stateCount": 10,
+      "edges": 14,
+      "initial": "CANCELLED",
+      "ignoreUnknownTransition": false
+    },
+    "generated/ErpMntRequestStateMachine.fsm.xml": {
+      "normalizedHash": "b34eb4582e5099609ff98214245a0b4657395628ec5df0c29605c0ea241688c5",
+      "stateCount": 6,
+      "edges": 7,
+      "initial": "ACCEPTED",
+      "ignoreUnknownTransition": false
+    },
+    "generated/ErpMntSparePartUsageApprovalStateMachine.fsm.xml": {
+      "normalizedHash": "4312405bad29302000744d15bc76d2e63e1e1c99622af231afb436b6c6c998ca",
+      "stateCount": 2,
+      "edges": 1,
+      "initial": "APPROVED",
+      "ignoreUnknownTransition": false
+    },
+    "generated/ErpMntSparePartUsageDocumentStateMachine.fsm.xml": {
+      "normalizedHash": "c7504abdb8d71ed68886224f87123ba60294b1227ab28a0e8f49d70edea2dac1",
+      "stateCount": 3,
+      "edges": 2,
+      "initial": "ACTIVE",
+      "ignoreUnknownTransition": false
+    },
+    "generated/ErpMntVisitStateMachine.fsm.xml": {
+      "normalizedHash": "1037655ed7e8155aa45e0c750dacdf7a1453370d88ab28226e6107ae73098466",
+      "stateCount": 5,
+      "edges": 6,
+      "initial": "CANCELLED",
+      "ignoreUnknownTransition": false
+    },
+    "generated/ErpPrjProjectSettlementApprovalStateMachine.fsm.xml": {
+      "normalizedHash": "3113bac5e8675bf5bf52ec5ac87e3927d265b8ef559b9ba77933a900f451c299",
+      "stateCount": 4,
+      "edges": 3,
+      "initial": "APPROVED",
+      "ignoreUnknownTransition": false
+    },
+    "generated/ErpPrjProjectSettlementDocumentStateMachine.fsm.xml": {
+      "normalizedHash": "9c1f221c9843f7bdb7c2fc52538939e4398087d9e01265740d3989addc730e81",
+      "stateCount": 3,
+      "edges": 3,
+      "initial": "APPROVED",
+      "ignoreUnknownTransition": false
+    },
+    "generated/ErpPrjProjectStateMachine.fsm.xml": {
+      "normalizedHash": "165946aa0dacc081887cafbf6bcfed8acb067ef661f0a011f30672f41807c66d",
+      "stateCount": 5,
+      "edges": 7,
+      "initial": "CANCELLED",
+      "ignoreUnknownTransition": false
+    },
+    "generated/ErpPrjTaskStateMachine.fsm.xml": {
+      "normalizedHash": "4dbe8a56016ac4f8bd4062932643eeb030c9688601887ae8b7cc3ff17097f294",
+      "stateCount": 4,
+      "edges": 4,
+      "initial": "BLOCKED",
+      "ignoreUnknownTransition": false
+    },
+    "generated/ErpPrjTimesheetStateMachine.fsm.xml": {
+      "normalizedHash": "8b268c065645a2ebefa5cc2891f946ee639cd1a2651fb2409d5b901c2a6ef652",
+      "stateCount": 4,
+      "edges": 7,
+      "initial": "APPROVED",
+      "ignoreUnknownTransition": false
+    },
+    "generated/ErpPurInvoiceApprovalStateMachine.fsm.xml": {
+      "normalizedHash": "3dd271f843bfb867509be87acea11d6c10bd1fe70b4ae697b833f64413c8d1db",
+      "stateCount": 4,
+      "edges": 6,
+      "initial": "APPROVED",
+      "ignoreUnknownTransition": false
+    },
+    "generated/ErpPurInvoiceDocumentStateMachine.fsm.xml": {
+      "normalizedHash": "023b5cae4e8d0fc56bd6407ac5d21cd2739890039a72f76f5c76ea4363cf9e99",
+      "stateCount": 3,
+      "edges": 2,
+      "initial": "ACTIVE",
+      "ignoreUnknownTransition": false
+    },
+    "generated/ErpPurOrderApprovalStateMachine.fsm.xml": {
+      "normalizedHash": "3dd271f843bfb867509be87acea11d6c10bd1fe70b4ae697b833f64413c8d1db",
+      "stateCount": 4,
+      "edges": 6,
+      "initial": "APPROVED",
+      "ignoreUnknownTransition": false
+    },
+    "generated/ErpPurOrderDocumentStateMachine.fsm.xml": {
+      "normalizedHash": "023b5cae4e8d0fc56bd6407ac5d21cd2739890039a72f76f5c76ea4363cf9e99",
+      "stateCount": 3,
+      "edges": 2,
+      "initial": "ACTIVE",
+      "ignoreUnknownTransition": false
+    },
+    "generated/ErpPurPaymentApprovalStateMachine.fsm.xml": {
+      "normalizedHash": "3dd271f843bfb867509be87acea11d6c10bd1fe70b4ae697b833f64413c8d1db",
+      "stateCount": 4,
+      "edges": 6,
+      "initial": "APPROVED",
+      "ignoreUnknownTransition": false
+    },
+    "generated/ErpPurPaymentDocumentStateMachine.fsm.xml": {
+      "normalizedHash": "023b5cae4e8d0fc56bd6407ac5d21cd2739890039a72f76f5c76ea4363cf9e99",
+      "stateCount": 3,
+      "edges": 2,
+      "initial": "ACTIVE",
+      "ignoreUnknownTransition": false
+    },
+    "generated/ErpPurQuotationApprovalStateMachine.fsm.xml": {
+      "normalizedHash": "3dd271f843bfb867509be87acea11d6c10bd1fe70b4ae697b833f64413c8d1db",
+      "stateCount": 4,
+      "edges": 6,
+      "initial": "APPROVED",
+      "ignoreUnknownTransition": false
+    },
+    "generated/ErpPurQuotationDocumentStateMachine.fsm.xml": {
+      "normalizedHash": "023b5cae4e8d0fc56bd6407ac5d21cd2739890039a72f76f5c76ea4363cf9e99",
+      "stateCount": 3,
+      "edges": 2,
+      "initial": "ACTIVE",
+      "ignoreUnknownTransition": false
+    },
+    "generated/ErpPurReceiveApprovalStateMachine.fsm.xml": {
+      "normalizedHash": "3dd271f843bfb867509be87acea11d6c10bd1fe70b4ae697b833f64413c8d1db",
+      "stateCount": 4,
+      "edges": 6,
+      "initial": "APPROVED",
+      "ignoreUnknownTransition": false
+    },
+    "generated/ErpPurReceiveDocumentStateMachine.fsm.xml": {
+      "normalizedHash": "023b5cae4e8d0fc56bd6407ac5d21cd2739890039a72f76f5c76ea4363cf9e99",
+      "stateCount": 3,
+      "edges": 2,
+      "initial": "ACTIVE",
+      "ignoreUnknownTransition": false
+    },
+    "generated/ErpPurRequisitionApprovalStateMachine.fsm.xml": {
+      "normalizedHash": "3dd271f843bfb867509be87acea11d6c10bd1fe70b4ae697b833f64413c8d1db",
+      "stateCount": 4,
+      "edges": 6,
+      "initial": "APPROVED",
+      "ignoreUnknownTransition": false
+    },
+    "generated/ErpPurRequisitionDocumentStateMachine.fsm.xml": {
+      "normalizedHash": "023b5cae4e8d0fc56bd6407ac5d21cd2739890039a72f76f5c76ea4363cf9e99",
+      "stateCount": 3,
+      "edges": 2,
+      "initial": "ACTIVE",
+      "ignoreUnknownTransition": false
+    },
+    "generated/ErpPurReturnApprovalStateMachine.fsm.xml": {
+      "normalizedHash": "3dd271f843bfb867509be87acea11d6c10bd1fe70b4ae697b833f64413c8d1db",
+      "stateCount": 4,
+      "edges": 6,
+      "initial": "APPROVED",
+      "ignoreUnknownTransition": false
+    },
+    "generated/ErpPurReturnDocumentStateMachine.fsm.xml": {
+      "normalizedHash": "023b5cae4e8d0fc56bd6407ac5d21cd2739890039a72f76f5c76ea4363cf9e99",
+      "stateCount": 3,
+      "edges": 2,
+      "initial": "ACTIVE",
+      "ignoreUnknownTransition": false
+    },
+    "generated/ErpPurRfqApprovalStateMachine.fsm.xml": {
+      "normalizedHash": "3dd271f843bfb867509be87acea11d6c10bd1fe70b4ae697b833f64413c8d1db",
+      "stateCount": 4,
+      "edges": 6,
+      "initial": "APPROVED",
+      "ignoreUnknownTransition": false
+    },
+    "generated/ErpPurRfqDocumentStateMachine.fsm.xml": {
+      "normalizedHash": "023b5cae4e8d0fc56bd6407ac5d21cd2739890039a72f76f5c76ea4363cf9e99",
+      "stateCount": 3,
+      "edges": 2,
+      "initial": "ACTIVE",
+      "ignoreUnknownTransition": false
+    },
+    "generated/ErpQaInspectionApprovalStateMachine.fsm.xml": {
+      "normalizedHash": "67bac7b0dafa6abc22e11504f1ae1a591631785736a194d8fe165cf61d0f323c",
+      "stateCount": 2,
+      "edges": 1,
+      "initial": "APPROVED",
+      "ignoreUnknownTransition": false
+    },
+    "generated/ErpQaInspectionResultStateMachine.fsm.xml": {
+      "normalizedHash": "cea9e062d7032399a169ee21628787bbf266f41ca5c41ebde546f0c391596a52",
+      "stateCount": 4,
+      "edges": 5,
+      "initial": "ACCEPTED",
+      "ignoreUnknownTransition": false
+    },
+    "generated/ErpQaNonConformanceStateMachine.fsm.xml": {
+      "normalizedHash": "01db1a44b81a26ee091686decffd014c01d3226bfb2eac3ace2d743267f53859",
+      "stateCount": 5,
+      "edges": 7,
+      "initial": "CANCELLED",
+      "ignoreUnknownTransition": false
+    },
+    "generated/ErpQaRecallApprovalStateMachine.fsm.xml": {
+      "normalizedHash": "3dd271f843bfb867509be87acea11d6c10bd1fe70b4ae697b833f64413c8d1db",
+      "stateCount": 4,
+      "edges": 6,
+      "initial": "APPROVED",
+      "ignoreUnknownTransition": false
+    },
+    "generated/ErpQaRecallStateMachine.fsm.xml": {
+      "normalizedHash": "e75b5e8d2351130261ef581aab2bd6d21395f6a6ca826bd2b848178c2c2a8f44",
+      "stateCount": 5,
+      "edges": 7,
+      "initial": "APPROVED",
+      "ignoreUnknownTransition": false
+    },
+    "generated/ErpSalDeliveryApprovalStateMachine.fsm.xml": {
+      "normalizedHash": "3dd271f843bfb867509be87acea11d6c10bd1fe70b4ae697b833f64413c8d1db",
+      "stateCount": 4,
+      "edges": 6,
+      "initial": "APPROVED",
+      "ignoreUnknownTransition": false
+    },
+    "generated/ErpSalDeliveryDocumentStateMachine.fsm.xml": {
+      "normalizedHash": "023b5cae4e8d0fc56bd6407ac5d21cd2739890039a72f76f5c76ea4363cf9e99",
+      "stateCount": 3,
+      "edges": 2,
+      "initial": "ACTIVE",
+      "ignoreUnknownTransition": false
+    },
+    "generated/ErpSalInvoiceApprovalStateMachine.fsm.xml": {
+      "normalizedHash": "3dd271f843bfb867509be87acea11d6c10bd1fe70b4ae697b833f64413c8d1db",
+      "stateCount": 4,
+      "edges": 6,
+      "initial": "APPROVED",
+      "ignoreUnknownTransition": false
+    },
+    "generated/ErpSalInvoiceDocumentStateMachine.fsm.xml": {
+      "normalizedHash": "023b5cae4e8d0fc56bd6407ac5d21cd2739890039a72f76f5c76ea4363cf9e99",
+      "stateCount": 3,
+      "edges": 2,
+      "initial": "ACTIVE",
+      "ignoreUnknownTransition": false
+    },
+    "generated/ErpSalOrderApprovalStateMachine.fsm.xml": {
+      "normalizedHash": "3dd271f843bfb867509be87acea11d6c10bd1fe70b4ae697b833f64413c8d1db",
+      "stateCount": 4,
+      "edges": 6,
+      "initial": "APPROVED",
+      "ignoreUnknownTransition": false
+    },
+    "generated/ErpSalOrderDocumentStateMachine.fsm.xml": {
+      "normalizedHash": "023b5cae4e8d0fc56bd6407ac5d21cd2739890039a72f76f5c76ea4363cf9e99",
+      "stateCount": 3,
+      "edges": 2,
+      "initial": "ACTIVE",
+      "ignoreUnknownTransition": false
+    },
+    "generated/ErpSalQuotationApprovalStateMachine.fsm.xml": {
+      "normalizedHash": "3dd271f843bfb867509be87acea11d6c10bd1fe70b4ae697b833f64413c8d1db",
+      "stateCount": 4,
+      "edges": 6,
+      "initial": "APPROVED",
+      "ignoreUnknownTransition": false
+    },
+    "generated/ErpSalQuotationDocumentStateMachine.fsm.xml": {
+      "normalizedHash": "023b5cae4e8d0fc56bd6407ac5d21cd2739890039a72f76f5c76ea4363cf9e99",
+      "stateCount": 3,
+      "edges": 2,
+      "initial": "ACTIVE",
+      "ignoreUnknownTransition": false
+    },
+    "generated/ErpSalReceiptApprovalStateMachine.fsm.xml": {
+      "normalizedHash": "3dd271f843bfb867509be87acea11d6c10bd1fe70b4ae697b833f64413c8d1db",
+      "stateCount": 4,
+      "edges": 6,
+      "initial": "APPROVED",
+      "ignoreUnknownTransition": false
+    },
+    "generated/ErpSalReceiptDocumentStateMachine.fsm.xml": {
+      "normalizedHash": "023b5cae4e8d0fc56bd6407ac5d21cd2739890039a72f76f5c76ea4363cf9e99",
+      "stateCount": 3,
+      "edges": 2,
+      "initial": "ACTIVE",
+      "ignoreUnknownTransition": false
+    },
+    "generated/ErpSalReturnApprovalStateMachine.fsm.xml": {
+      "normalizedHash": "3dd271f843bfb867509be87acea11d6c10bd1fe70b4ae697b833f64413c8d1db",
+      "stateCount": 4,
+      "edges": 6,
+      "initial": "APPROVED",
+      "ignoreUnknownTransition": false
+    },
+    "generated/ErpSalReturnDocumentStateMachine.fsm.xml": {
+      "normalizedHash": "023b5cae4e8d0fc56bd6407ac5d21cd2739890039a72f76f5c76ea4363cf9e99",
+      "stateCount": 3,
+      "edges": 2,
+      "initial": "ACTIVE",
+      "ignoreUnknownTransition": false
+    },
+    "inv-move.fsm.xml": {
+      "normalizedHash": "aa59b2fec508311b63b7193cb6c2b07cde842b5ec72efcbf61d4d4b38a916ff0",
+      "stateCount": 4,
+      "edges": 3,
+      "initial": "DRAFT",
+      "ignoreUnknownTransition": false
+    },
+    "sal-approval.fsm.xml": {
+      "normalizedHash": "0227737a0a2ee32f2d70b71599e5122a384bc8d55898d09ecb2941f1eb471c2c",
+      "stateCount": 4,
+      "edges": 6,
+      "initial": "UNSUBMITTED",
+      "ignoreUnknownTransition": false
+    }
+  }
+}

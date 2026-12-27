@@ -96,6 +96,16 @@ mergeDelta({ tenant, layers, base }) → { root: XNode, source, usedXextends, fi
 
 Java 侧 harness 的归属与依赖登记见 roadmap WI8 / WI12；kms 侧只登记结论指针。
 
+### 差分 ①③ harness 契约
+
+以下契约固定封闭键与判定语义，实现不得私改，口径变更先改本文：
+
+- `step()` 六类封闭结果集（不得私改）：`transition | ignored | guard-error | error:no-transition-for-event | error:undefined-state | error:unknown-state-value`。
+- `runtime-trace-v1`（JSON）：顶层封闭键 `{schema, xdefPath, modelPath, snapshots, steps}`；`schema` 常量 `runtime-trace-v1`；`xdefPath` 指向 `state-machine.xdef` 只读路径；`modelPath` 指向 `.fsm.xml`；`snapshots` 为 `{stateValue, expectedNormalized}` 数组（装载一致性对账用，可空数组）；`steps` 为 `{state, event, expectedKind, transitionId?, guardEvalResult?}` 数组，`expectedKind` 必属上述六类封闭集，`guardEvalResult` 布尔值用于注入 `opts.guardEval`。
+- `runtime-load-diff-v1` / `runtime-step-diff-v1` 共同顶层封闭键 `{schema, runId, mode, corpusOrTrace, denominator, verdict, reason, approx, alias, witness, summary}`；`runId = rd- + sha256(canonicalJson(input))[0:16]`（canonicalJson 为 UTF-8 字节序键排序 JSON，无时间戳）；`verdict ∈ proved|violated|unprovable|skipped`；`reason` 封闭集 `non-projectable|no-snapshot|empty-denominator|load-mismatch|step-kind-mismatch|transition-id-mismatch|guard-error-mismatch|bound-exceeded`；`alias` 封闭集 `none|kind-alias|swallow-vs-ignored|unknown-state-vs-undefined-state|guard-exception-vs-guard-error`；`approx ∈ exact|over|under`；`witness` 仅当 `verdict: violated` 时必带 `{state, event, expectedKind, actualKind, transitionId?}` 可由独立重放复核，`unprovable/skipped` 禁带 witness；`summary` 封闭键 `{total, proved, violated, unprovable, skipped, aliasCount, witnessCount}`；零分母或 `snapshots: []` / `steps: []` / 缺受控轨迹一律 `verdict: skipped` + `reason: non-projectable|no-snapshot|empty-denominator`，绝不报出 `proved`；无时间戳、确定性排序、拒写 `analyzed/`。
+- CLI `node tools/fsm-lib/runtime-differential-cli.mjs (load-diff --corpus <dir> --xdef <xdef> --snapshot <snapshot.json> | step-diff --trace <trace.json>) [--strict] [--out <path>]`：usage/缺输入/封闭键错/`--out` 写 `analyzed/` exit 2；`violated` 且 `--strict` exit 1（不带 `--strict` 输出报告 exit 0）；`proved/skipped/unprovable` exit 0。
+- ①③ 登记状态纪律：本 WI **不把 `harness-pending` 改为 `differential-green`**——真实 Java harness 归属 `nop-entropy(nop-fsm test scope)` / `nop-app-erp(WI12)` 且本仓未运行 Java harness；`docs/design/fsm-proof-toolchain.md` 差分登记 ①③ 状态保持 `harness-pending`，仅在结论指针列登记 KMS 侧受控轨迹对账报告路径与 `docs/logs/2026/12-27.md` 结论条目；状态迁移须待满足原转移纪律的跨仓结论指针出现后另行裁决。
+
 ### 差分验收登记
 
 登记状态封闭集：`registered | harness-pending | differential-green | differential-divergent`。转移纪律：无结论指针不改状态——条目状态偏离 `harness-pending` 必须携带 `docs/logs/<date>.md` 结论条目与指针路径，回填本节后状态才生效。
@@ -104,10 +114,10 @@ Java 侧 harness 的归属与依赖登记见 roadmap WI8 / WI12；kms 侧只登�
 
 | 条目 | harness 归属 | 语料口径 | 验收判据 | 结论指针格式 | 状态 |
 | --- | --- | --- | --- | --- | --- |
-| ① 装载一致性 | nop-entropy（nop-fsm test scope） | erp 107 + entropy 2 + `_tmp` 试点 2（`.fsm.xml` 口径） | `xml-loose`（仿 `XNodeParser` loose 模式）与 `xdsl-loader` 规范化结果对运行时逐文件一致 | `docs/logs/<date>.md` WI8 结论条目 + 指针路径回填本节 | harness-pending |
+| ① 装载一致性 | nop-entropy（nop-fsm test scope） | erp 107 + entropy 2 + `_tmp` 试点 2（`.fsm.xml` 口径） | `xml-loose`（仿 `XNodeParser` loose 模式）与 `xdsl-loader` 规范化结果对运行时逐文件一致 | KMS 侧受控轨迹对账报告 _tmp/wi9/load.json（107/107 proved，受控快照 `tools/tests/fixtures/fsm-runtime-differential/load-snapshot.json`）+ `docs/logs/2026/12-27.md` M4-WI9 结论条目；Java harness 实体归属 sibling 仓，状态不变 | harness-pending |
 | ② 语义表钉死 | kms（本仓 `tools/tests/xlang-semantics-table.test.mjs`） | §5(2) 七行语义（行 id 全集） | table-test 对设计文档逐 id 存在性检查通过（每个 id 恰好出现一次），fixture 与表行一一对应 | 同上 | registered |
 | ② 完整差分 | nop-entropy（nop-fsm test scope）+ nop-app-erp（JUnit） | 同 ① 语料 + §5(2) 语义表 | WI9 求值器逐行通过钉死表，且各仓 Java harness 差分一致、差异逐条归因 | 同上 | harness-pending |
-| ③ 执行一致性 | nop-entropy（nop-fsm test scope）与 nop-app-erp（衔接 WI12，owner 指针：nop-app-erp 仓 `state-machine-proof-check.md`） | 同 ① 语料 | Java harness 记录 `(状态, 事件) → 迁移 / 吞没 / 异常`，JS 语义模型逐项预测一致 | 同上 | harness-pending |
+| ③ 执行一致性 | nop-entropy（nop-fsm test scope）与 nop-app-erp（衔接 WI12，owner 指针：nop-app-erp 仓 `state-machine-proof-check.md`） | 同 ① 语料 | Java harness 记录 `(状态, 事件) → 迁移 / 吞没 / 异常`，JS 语义模型逐项预测一致 | KMS 侧受控轨迹对账报告 _tmp/wi9/step.json（受控轨迹 `tools/tests/fixtures/fsm-runtime-differential/trace-valid.json`、`tools/tests/fixtures/fsm-runtime-differential/trace-divergent.json`、`tools/tests/fixtures/fsm-runtime-differential/trace-swallow.json`，六类 step 结果与独立 witness 重放）+ `docs/logs/2026/12-27.md` M4-WI9 结论条目；Java harness 实体归属 sibling 仓，状态不变 | harness-pending |
 
 wf/task 检查器不变式登记（WI14，转移纪律同上）：下表条目在 WI8 differential-green 前一律 WARN 封顶输出（不进 `summary.fail` 与退出码）；control 图性质（wf P1/P2/P4、task `<graph>` DAG 无环与引用解析）按 §6"对给定图精确"不属于本表，保持 FAIL 通道。
 

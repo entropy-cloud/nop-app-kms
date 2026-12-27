@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<state-machine initial="A" stateProp="status" stateValueType="string" ignoreUnknownTransition="false"
+               x:schema="/nop/schema/biz/state-machine.xdef">
+  <var name="ctx" type="ApprovalContext"/>
+  <state id="A">
+    <transition id="t_go" event="go" target="B"/>
+    <transition id="t_targetless" event="ping"/>
+  </state>
+  <state id="B">
+    <transition id="t_guard" event="approve" target="C">
+      <when>ctx.ok</when>
+    </transition>
+  </state>
+  <state id="C">
+    <transition id="t_undef" event="bad" target="NO_SUCH_STATE"/>
+  </state>
+</state-machine>

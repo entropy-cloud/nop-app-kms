@@ -1,0 +1,39 @@
+{
+  "schema": "runtime-trace-v1",
+  "xdefPath": "/Volumes/data2/app/nop-app-erp/_dump/nop-app/nop/schema/biz/state-machine.xdef",
+  "modelPath": "tools/tests/fixtures/fsm-runtime-differential/model-strict.fsm.xml",
+  "snapshots": [
+    {
+      "stateValue": "A",
+      "expectedNormalized": {
+        "stateValue": "A",
+        "stateValueType": "STRING",
+        "ignoreUnknownTransition": false,
+        "states": [
+          { "fullStateId": "A", "stateValue": "A", "final": false, "initial": null, "onDone": null, "onError": null },
+          { "fullStateId": "B", "stateValue": "B", "final": false, "initial": null, "onDone": null, "onError": null },
+          { "fullStateId": "C", "stateValue": "C", "final": false, "initial": null, "onDone": null, "onError": null }
+        ],
+        "edges": [
+          { "id": "t_go", "from": "A", "container": null, "event": "go", "target": "B", "kind": "sibling" },
+          { "id": "t_targetless", "from": "A", "container": null, "event": "ping", "target": null, "kind": "sibling" },
+          { "id": "t_guard", "from": "B", "container": null, "event": "approve", "target": "C", "kind": "sibling", "when": "ctx.ok" },
+          { "id": "t_undef", "from": "C", "container": null, "event": "bad", "target": "NO_SUCH_STATE", "kind": "sibling" }
+        ],
+        "findings": [],
+        "unsupported": [],
+        "stats": { "topStates": 3, "compositeStates": 0, "leafStates": 3, "finalLeafStates": 0, "edges": 4 }
+      }
+    }
+  ],
+  "steps": [
+    { "state": "A", "event": "go", "expectedKind": "transition", "transitionId": "t_go" },
+    { "state": "A", "event": "ping", "expectedKind": "transition", "transitionId": "t_targetless" },
+    { "state": "A", "event": "nope", "expectedKind": "error:no-transition-for-event" },
+    { "state": "B", "event": "approve", "expectedKind": "guard-error" },
+    { "state": "B", "event": "approve", "expectedKind": "transition", "transitionId": "t_guard", "guardEvalResult": true },
+    { "state": "B", "event": "approve", "expectedKind": "error:no-transition-for-event", "guardEvalResult": false },
+    { "state": "C", "event": "bad", "expectedKind": "error:undefined-state" },
+    { "state": "NO_SUCH_STATE", "event": "go", "expectedKind": "error:unknown-state-value" }
+  ]
+}
