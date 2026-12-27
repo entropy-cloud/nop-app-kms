@@ -1,0 +1,70 @@
+{
+  "schema": "resource-graph-completion-fixture-v1",
+  "deps": {
+    "byEdgeType": {
+      "BIZ_REF": 15383,
+      "DELTA_OVERRIDE": 4,
+      "EXPR_REF": 0,
+      "FLOW": 0,
+      "INCLUDE": 3935,
+      "LOADER_REF": 10141,
+      "ORM_REF": 210
+    },
+    "resolvedByEdgeType": {
+      "BIZ_REF": 15377,
+      "DELTA_OVERRIDE": 0,
+      "EXPR_REF": 0,
+      "FLOW": 0,
+      "INCLUDE": 1558,
+      "LOADER_REF": 9580,
+      "ORM_REF": 0
+    },
+    "sourceHead": "2eb13897bbff9144fec1bdf79842a47166d5ced1305b5161d726b2edab212d7b",
+    "sourceArtifact": "nop-app-erp-1798289250293"
+  },
+  "objectGraph": {
+    "objects": 7317,
+    "links": 3342,
+    "resolvedLinks": 3342,
+    "unresolvedRefs": 0,
+    "linkTypes": {
+      "annotates": 3,
+      "covered-by": 1051,
+      "covers": 1051,
+      "documented-in": 135,
+      "evidence-for": 529,
+      "evidenced-by": 529,
+      "tracked-by": 22,
+      "tracks": 22
+    }
+  },
+  "anchors": {
+    "total": 2,
+    "matched": 0,
+    "degraded": 2,
+    "stale": 0,
+    "unresolved": 0
+  },
+  "anchorRows": [
+    {
+      "object_id": "ko_fixture_valid_000000000000000000000001",
+      "kind": "resource-path",
+      "ref": "vfs:erp/aps/model/ErpApsConstraint/ErpApsConstraint.xmeta",
+      "graph_fingerprint": null,
+      "confidence": "exact"
+    },
+    {
+      "object_id": "ko_fixture_valid_000000000000000000000002",
+      "kind": "code-symbol",
+      "ref": "nop-code:bean:app.erp.aps.ErpApsConstraintBizModel",
+      "graph_fingerprint": null,
+      "confidence": "heuristic"
+    }
+  ],
+  "expect": {
+    "zeroLinksResolved": true,
+    "degradedAnchor": 2,
+    "degradedAnchorRemediated": false,
+    "strictExit": 0
+  }
+}

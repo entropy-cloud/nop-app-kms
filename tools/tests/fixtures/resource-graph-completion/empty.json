@@ -1,0 +1,46 @@
+{
+  "schema": "resource-graph-completion-fixture-v1",
+  "deps": {
+    "byEdgeType": {
+      "BIZ_REF": 0,
+      "DELTA_OVERRIDE": 0,
+      "EXPR_REF": 0,
+      "FLOW": 0,
+      "INCLUDE": 0,
+      "LOADER_REF": 0,
+      "ORM_REF": 0
+    },
+    "resolvedByEdgeType": {
+      "BIZ_REF": 0,
+      "DELTA_OVERRIDE": 0,
+      "EXPR_REF": 0,
+      "FLOW": 0,
+      "INCLUDE": 0,
+      "LOADER_REF": 0,
+      "ORM_REF": 0
+    },
+    "sourceHead": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "sourceArtifact": null
+  },
+  "objectGraph": {
+    "objects": 0,
+    "links": 0,
+    "resolvedLinks": 0,
+    "unresolvedRefs": 0,
+    "linkTypes": {}
+  },
+  "anchors": {
+    "total": 0,
+    "matched": 0,
+    "degraded": 0,
+    "stale": 0,
+    "unresolved": 0
+  },
+  "anchorRows": [],
+  "expect": {
+    "zeroLinksResolved": false,
+    "degradedAnchor": 0,
+    "degradedAnchorRemediated": false,
+    "strictExit": 1
+  }
+}
