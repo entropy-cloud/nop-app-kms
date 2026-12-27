@@ -1,0 +1,79 @@
+{
+  "D": [
+    {
+      "artifact": "strict-mode-error",
+      "epistemic": "heuristic",
+      "family": "platform-rule:strict-config",
+      "id": "derived-strict-error",
+      "note": "STRICT mode registers erp.err.* code in Erp*Errors",
+      "provenance": "platform-rule",
+      "regenerate": "conditional",
+      "source": "analyzed/erp-config/config-keys.json#errorCodes"
+    }
+  ],
+  "F": [
+    {
+      "direction": "reverse",
+      "epistemic": "heuristic",
+      "mechanism": "config",
+      "provenance": "structural",
+      "via": "consumer"
+    },
+    {
+      "direction": "forward",
+      "epistemic": "heuristic",
+      "mechanism": "config",
+      "provenance": "structural",
+      "via": "application-defaults"
+    }
+  ],
+  "P": [
+    {
+      "artifact": "config-constant",
+      "epistemic": "heuristic",
+      "locate": "Erp*Constants String CONFIG_* declaration",
+      "provenance": "structural",
+      "source": "analyzed/erp-config/config-keys.json#keys[].declarations"
+    },
+    {
+      "artifact": "config-accessor",
+      "epistemic": "heuristic",
+      "locate": "Erp*Configs accessor reading AppConfig.var(...)",
+      "provenance": "name-match",
+      "source": "analyzed/erp-config/config-keys.json#keys[].consumers"
+    }
+  ],
+  "V": [
+    {
+      "epistemic": "heuristic",
+      "family": "config-check",
+      "ids": [
+        "config-key-no-consumer",
+        "test-yaml-override"
+      ]
+    },
+    {
+      "epistemic": "heuristic",
+      "family": "_cases",
+      "ids": [
+        "entity-_cases"
+      ]
+    }
+  ],
+  "calibration": {
+    "commits": [
+      "bc8de22d3",
+      "cd7136755",
+      "c460a2df6"
+    ],
+    "epistemic": "heuristic"
+  },
+  "epistemic": "heuristic",
+  "id": "add-config-key-switch",
+  "primary": "config-key",
+  "schemaVersion": "change-pattern-v1",
+  "source": [
+    "erp:guide/dev-guide/configuration.md",
+    "analyzed/erp-config/config-keys.json"
+  ]
+}

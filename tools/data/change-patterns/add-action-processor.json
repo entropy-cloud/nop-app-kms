@@ -1,0 +1,93 @@
+{
+  "D": [
+    {
+      "artifact": "auth-label",
+      "epistemic": "heuristic",
+      "family": "platform-rule:default-auth",
+      "id": "derived-auth-label",
+      "note": "new declared action receives E:mutation|E:action default auth label",
+      "provenance": "platform-rule",
+      "regenerate": "conditional",
+      "source": "entropy:nop-service-framework/nop-graphql/nop-graphql-core/src/main/java/io/nop/graphql/core/reflection/ReflectionBizModelBuilder.java:360-366"
+    }
+  ],
+  "F": [
+    {
+      "direction": "forward",
+      "epistemic": "heuristic",
+      "mechanism": "M6",
+      "provenance": "structural",
+      "via": "view-action"
+    },
+    {
+      "direction": "forward",
+      "epistemic": "heuristic",
+      "mechanism": "M12",
+      "provenance": "structural",
+      "via": "grants"
+    },
+    {
+      "direction": "forward",
+      "epistemic": "heuristic",
+      "mechanism": "M6",
+      "provenance": "structural",
+      "via": "injects"
+    },
+    {
+      "direction": "reverse",
+      "epistemic": "heuristic",
+      "mechanism": "M11",
+      "provenance": "structural",
+      "via": "calls"
+    }
+  ],
+  "P": [
+    {
+      "artifact": "processor-java",
+      "epistemic": "heuristic",
+      "locate": "new Processor class + app-service.beans.xml registration",
+      "provenance": "name-match",
+      "source": "analyzed/erp-assembly/beans.json"
+    },
+    {
+      "artifact": "xbiz-mutation",
+      "epistemic": "heuristic",
+      "locate": "Entity.xbiz <mutation name=...> with <source> or BizModel @BizMutation + IEntityBiz",
+      "provenance": "structural",
+      "source": "analyzed/erp-assembly/actions.json"
+    }
+  ],
+  "V": [
+    {
+      "epistemic": "heuristic",
+      "family": "feature-testcase",
+      "ids": [
+        "feat-attr",
+        "test-cases"
+      ]
+    },
+    {
+      "epistemic": "heuristic",
+      "family": "_cases",
+      "ids": [
+        "entity-_cases"
+      ]
+    }
+  ],
+  "calibration": {
+    "commits": [
+      "9b3a1b952",
+      "24f270d82",
+      "b2a2e71e1"
+    ],
+    "epistemic": "heuristic"
+  },
+  "epistemic": "heuristic",
+  "id": "add-action-processor",
+  "primary": "xbiz-action",
+  "schemaVersion": "change-pattern-v1",
+  "source": [
+    "entropy:nop-service-framework/nop-biz/src/main/java/io/nop/biz/impl/BizObjectBuildHelper.java:70-86",
+    "erp:guide/dev-guide/model-first.md"
+  ]
+}

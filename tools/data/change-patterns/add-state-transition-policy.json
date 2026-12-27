@@ -1,0 +1,102 @@
+{
+  "D": [
+    {
+      "artifact": "state-dict",
+      "epistemic": "heuristic",
+      "family": "codegen:dict-from-state-machine",
+      "id": "derived-state-dict",
+      "note": "new enum state values regenerate dictionary entries",
+      "pathTemplate": "{module}/{modulePrefix}-meta/src/main/resources/_vfs/i18n/{lang}/_{modulePrefix}.i18n.yaml",
+      "provenance": "platform-rule",
+      "regenerate": "conditional",
+      "source": "entropy:nop-kernel/nop-codegen/src/main/resources/_vfs/nop/templates/i18n/"
+    }
+  ],
+  "F": [
+    {
+      "direction": "reverse",
+      "epistemic": "heuristic",
+      "mechanism": "M11",
+      "provenance": "structural",
+      "via": "calls"
+    },
+    {
+      "direction": "reverse",
+      "epistemic": "heuristic",
+      "mechanism": "M10",
+      "provenance": "structural",
+      "via": "overrides"
+    },
+    {
+      "direction": "forward",
+      "epistemic": "heuristic",
+      "mechanism": "M5",
+      "provenance": "structural",
+      "via": "binds-by-name"
+    },
+    {
+      "direction": "forward",
+      "epistemic": "heuristic",
+      "mechanism": "M6",
+      "provenance": "structural",
+      "via": "injects"
+    }
+  ],
+  "P": [
+    {
+      "artifact": "state-machine-bean",
+      "epistemic": "heuristic",
+      "locate": "assertCan* / *TargetStatus / transitions() in EntityStateMachine bean",
+      "provenance": "name-match",
+      "source": "analyzed/erp-assembly/beans.json"
+    },
+    {
+      "artifact": "biz-model-java",
+      "epistemic": "heuristic",
+      "locate": "EntityBizModel.java and IEntityBiz.java",
+      "provenance": "name-match",
+      "source": "analyzed/erp-codegraph/symbols.ndjson"
+    },
+    {
+      "artifact": "processor-java",
+      "epistemic": "heuristic",
+      "locate": "Entity<Action>Processor.java and app-service.beans.xml",
+      "provenance": "name-match",
+      "source": "analyzed/erp-assembly/beans.json"
+    }
+  ],
+  "V": [
+    {
+      "epistemic": "heuristic",
+      "family": "state-machine-proof",
+      "ids": [
+        "fsm-check",
+        "MC-06"
+      ]
+    },
+    {
+      "epistemic": "heuristic",
+      "family": "_cases",
+      "ids": [
+        "matrix-test",
+        "entity-_cases"
+      ]
+    }
+  ],
+  "calibration": {
+    "commits": [
+      "b2a2e71e1",
+      "60ccdd636",
+      "9b3a1b952"
+    ],
+    "epistemic": "heuristic"
+  },
+  "epistemic": "heuristic",
+  "id": "add-state-transition-policy",
+  "primary": "state-transition",
+  "schemaVersion": "change-pattern-v1",
+  "source": [
+    "entropy:nop-utils/nop-fsm/src/main/java/io/nop/fsm/execution/StateMachine.java",
+    "erp:guide/dev-guide/state-machine.md"
+  ]
+}

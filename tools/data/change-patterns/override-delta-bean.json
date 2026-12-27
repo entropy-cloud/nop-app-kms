@@ -1,0 +1,79 @@
+{
+  "D": [
+    {
+      "artifact": "delta-layer-override",
+      "epistemic": "heuristic",
+      "family": "VFS:delta-layer",
+      "id": "derived-delta-override",
+      "note": "delta file replaces or x:extends=super merges the base bean declaration",
+      "provenance": "platform-rule",
+      "regenerate": "never",
+      "source": "entropy:nop-kernel/nop-core/src/main/java/io/nop/core/CoreConfigs.java:135-137"
+    }
+  ],
+  "F": [
+    {
+      "direction": "reverse",
+      "epistemic": "heuristic",
+      "mechanism": "M9",
+      "provenance": "structural",
+      "via": "injects"
+    },
+    {
+      "direction": "reverse",
+      "epistemic": "heuristic",
+      "mechanism": "M10",
+      "provenance": "structural",
+      "via": "overrides"
+    },
+    {
+      "direction": "reverse",
+      "epistemic": "heuristic",
+      "mechanism": "M8",
+      "provenance": "structural",
+      "via": "delta-overrides"
+    }
+  ],
+  "P": [
+    {
+      "artifact": "delta-beans-xml",
+      "epistemic": "heuristic",
+      "locate": "_vfs/_delta/<layer>/<same-VFS-path> keyed by bean id",
+      "provenance": "name-match",
+      "source": "analyzed/erp-assembly/beans.json"
+    },
+    {
+      "artifact": "derived-class-java",
+      "epistemic": "heuristic",
+      "locate": "subclass keeping base bean id with overridden class",
+      "provenance": "name-match",
+      "source": "analyzed/erp-codegraph/inheritances.ndjson"
+    }
+  ],
+  "V": [
+    {
+      "epistemic": "heuristic",
+      "family": "override-proof",
+      "ids": [
+        "delta-override-test",
+        "entity-_cases"
+      ]
+    }
+  ],
+  "calibration": {
+    "commits": [
+      "31add582d",
+      "c4fe1859f",
+      "c460a2df6"
+    ],
+    "epistemic": "heuristic"
+  },
+  "epistemic": "heuristic",
+  "id": "override-delta-bean",
+  "primary": "bean",
+  "schemaVersion": "change-pattern-v1",
+  "source": [
+    "entropy:nop-kernel/nop-xlang/src/main/java/io/nop/xlang/xdsl/XDslExtender.java:283-291",
+    "erp:guide/impl-guide/extension.md"
+  ]
+}

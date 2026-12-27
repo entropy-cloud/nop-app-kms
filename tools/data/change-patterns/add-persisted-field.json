@@ -1,0 +1,218 @@
+{
+  "D": [
+    {
+      "artifact": "delta-orm-view",
+      "count": 1,
+      "epistemic": "heuristic",
+      "family": "codegen:orm+meta+crud-api+i18n+orm-web",
+      "id": "derived-delta-orm",
+      "pathTemplate": "{module}/{modulePrefix}-dao/src/main/resources/_vfs/{vfsDir}/orm/_app.orm.xml",
+      "provenance": "platform-rule",
+      "regenerate": "always",
+      "source": "entropy:nop-kernel/nop-codegen/src/main/resources/_vfs/nop/templates/orm/"
+    },
+    {
+      "artifact": "gen-entity-java",
+      "count": 1,
+      "epistemic": "heuristic",
+      "family": "codegen:orm+meta+crud-api+i18n+orm-web",
+      "id": "derived-gen-entity",
+      "pathTemplate": "{module}/{modulePrefix}-dao/src/main/java/app/erp/{domain}/dao/entity/_gen/_{entity}.java",
+      "provenance": "platform-rule",
+      "regenerate": "always",
+      "source": "entropy:nop-kernel/nop-codegen/src/main/resources/_vfs/nop/templates/orm/"
+    },
+    {
+      "artifact": "input-bean-java",
+      "count": 1,
+      "epistemic": "heuristic",
+      "family": "codegen:orm+meta+crud-api+i18n+orm-web",
+      "id": "derived-input-bean",
+      "pathTemplate": "{module}/{modulePrefix}-api/src/main/java/app/erp/{domain}/api/beans/{entity}InputBean.java",
+      "provenance": "platform-rule",
+      "regenerate": "always",
+      "source": "entropy:nop-kernel/nop-codegen/src/main/resources/_vfs/nop/templates/crud-api/"
+    },
+    {
+      "artifact": "output-bean-java",
+      "count": 1,
+      "epistemic": "heuristic",
+      "family": "codegen:orm+meta+crud-api+i18n+orm-web",
+      "id": "derived-output-bean",
+      "pathTemplate": "{module}/{modulePrefix}-api/src/main/java/app/erp/{domain}/api/beans/{entity}OutputBean.java",
+      "provenance": "platform-rule",
+      "regenerate": "always",
+      "source": "entropy:nop-kernel/nop-codegen/src/main/resources/_vfs/nop/templates/crud-api/"
+    },
+    {
+      "artifact": "xmeta",
+      "count": 1,
+      "epistemic": "heuristic",
+      "family": "codegen:orm+meta+crud-api+i18n+orm-web",
+      "id": "derived-xmeta",
+      "pathTemplate": "{module}/{modulePrefix}-meta/src/main/resources/_vfs/{vfsDir}/model/{entity}/_{entity}.xmeta",
+      "provenance": "platform-rule",
+      "regenerate": "always",
+      "source": "entropy:nop-kernel/nop-codegen/src/main/resources/_vfs/nop/templates/meta/"
+    },
+    {
+      "artifact": "xmeta-template-json",
+      "count": 1,
+      "epistemic": "heuristic",
+      "family": "codegen:orm+meta+crud-api+i18n+orm-web",
+      "id": "derived-xmeta-template",
+      "pathTemplate": "{module}/{modulePrefix}-meta/_templates/_{entity}.json",
+      "provenance": "platform-rule",
+      "regenerate": "always",
+      "source": "entropy:nop-kernel/nop-codegen/src/main/resources/_vfs/nop/templates/meta/"
+    },
+    {
+      "artifact": "i18n-yaml",
+      "count": 2,
+      "epistemic": "heuristic",
+      "family": "codegen:orm+meta+crud-api+i18n+orm-web",
+      "id": "derived-i18n",
+      "languages": [
+        "en",
+        "zh-CN"
+      ],
+      "pathTemplate": "{module}/{modulePrefix}-meta/src/main/resources/_vfs/i18n/{lang}/_{modulePrefix}.i18n.yaml",
+      "provenance": "platform-rule",
+      "regenerate": "always",
+      "source": "entropy:nop-kernel/nop-codegen/src/main/resources/_vfs/nop/templates/i18n/_{moduleName}.i18n.yaml.xgen:15-20"
+    },
+    {
+      "artifact": "gen-view-xml",
+      "count": 1,
+      "epistemic": "heuristic",
+      "family": "codegen:orm+meta+crud-api+i18n+orm-web",
+      "id": "derived-gen-view",
+      "pathTemplate": "{module}/{modulePrefix}-web/src/main/resources/_vfs/{vfsDir}/pages/{entity}/_gen/_{entity}.view.xml",
+      "provenance": "platform-rule",
+      "regenerate": "always",
+      "source": "entropy:nop-kernel/nop-codegen/src/main/resources/_vfs/nop/templates/orm-web/…/_gen/_{metaInfo.objName}.view.xml.xgen:56-60"
+    },
+    {
+      "artifact": "deploy-sql",
+      "count": 3,
+      "dialects": [
+        "mysql",
+        "oracle",
+        "postgresql"
+      ],
+      "epistemic": "heuristic",
+      "family": "hand-synced-sql",
+      "id": "hand-synced-sql",
+      "note": "hand-synced DDL; codegen never updates these files",
+      "pathTemplate": "{module}/deploy/sql/{dialect}/_create_{modulePrefix}.sql",
+      "provenance": "platform-rule",
+      "regenerate": "never",
+      "source": "erp:guide/dev-guide/model-first.md"
+    }
+  ],
+  "F": [
+    {
+      "direction": "will-show-after-regen",
+      "epistemic": "heuristic",
+      "mechanism": "M1",
+      "provenance": "platform-rule",
+      "via": "view-col"
+    },
+    {
+      "condition": "hand view layout x:override=replace",
+      "direction": "conditional",
+      "epistemic": "heuristic",
+      "mechanism": "M3",
+      "provenance": "platform-rule",
+      "via": "layout-replace"
+    },
+    {
+      "direction": "not-propagated",
+      "epistemic": "heuristic",
+      "mechanism": "M4",
+      "provenance": "name-match",
+      "via": "shadow-copy"
+    },
+    {
+      "direction": "reverse",
+      "epistemic": "heuristic",
+      "mechanism": "M13",
+      "provenance": "structural",
+      "via": "relations"
+    }
+  ],
+  "P": [
+    {
+      "artifact": "orm-model",
+      "epistemic": "heuristic",
+      "locate": "entity source file",
+      "provenance": "structural",
+      "source": "analyzed/erp-orm/<module>.json#entities[].source.file"
+    }
+  ],
+  "V": [
+    {
+      "epistemic": "heuristic",
+      "family": "MC",
+      "ids": [
+        "MC-01",
+        "MC-02",
+        "MC-03",
+        "MC-04",
+        "MC-05"
+      ]
+    },
+    {
+      "epistemic": "heuristic",
+      "family": "_cases",
+      "ids": [
+        "matrix-test",
+        "entity-_cases"
+      ]
+    }
+  ],
+  "attribution": [
+    {
+      "kind": "independent-hand-edit",
+      "match": "/spi/",
+      "reason": "SPI port declaration; outside P (authoritative orm-model) and D (codegen family + hand-synced sql); independent feature change bundled in the same commit"
+    },
+    {
+      "kind": "independent-hand-edit",
+      "match": "/dao/dto/",
+      "reason": "hand-written DTO beside generated Input/OutputBean; outside P and D; independent feature change bundled in the same commit"
+    },
+    {
+      "kind": "independent-hand-edit",
+      "match": "/dao/biz/",
+      "reason": "hand-written domain biz interface; outside P and D; independent feature change bundled in the same commit"
+    },
+    {
+      "kind": "independent-hand-edit",
+      "match": "BizModel.java",
+      "reason": "BizModel business rule implementation; outside P and D; independent feature change bundled in the same commit"
+    },
+    {
+      "kind": "independent-hand-edit",
+      "match": "Constants.java",
+      "reason": "constants holder for a separate feature; outside P and D; independent feature change bundled in the same commit"
+    }
+  ],
+  "calibration": {
+    "commits": [
+      "7b064d98b",
+      "23b08d0ea",
+      "2944f25ce"
+    ],
+    "epistemic": "heuristic"
+  },
+  "epistemic": "heuristic",
+  "id": "add-persisted-field",
+  "primary": "orm-entity",
+  "schemaVersion": "change-pattern-v1",
+  "source": [
+    "entropy:nop-kernel/nop-codegen/src/main/resources/_vfs/nop/templates/orm/",
+    "entropy:nop-kernel/nop-codegen/src/main/resources/_vfs/nop/templates/orm-web/…/_gen/_{metaInfo.objName}.view.xml.xgen:56-60",
+    "erp:guide/dev-guide/model-first.md"
+  ]
+}
