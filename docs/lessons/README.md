@@ -26,3 +26,4 @@ When a bug, retrospective, or audit reveals a repeatable pattern, consider promo
 - `13-pinned-closed-contract-before-independent-execution.md`
 - `14-honest-gate-vs-green-verification-distinction.md`
 - `15-xgen-does-not-propagate-additive-dict-options.md`
+- `16-parallel-session-cowrite-needs-provenance-convergence.md`
