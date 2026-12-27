@@ -1,0 +1,9 @@
+{
+  "schema": "derived-change-input-v1",
+  "familyModelPath": "tools/data/derived-family-report.json",
+  "change": {
+    "kind": "add-column",
+    "entity": "ErpSalOrder",
+    "field": "newAmount"
+  }
+}
