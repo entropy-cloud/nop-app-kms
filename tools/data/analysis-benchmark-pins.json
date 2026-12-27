@@ -1,0 +1,57 @@
+{
+  "schema": "analysis-benchmark-pin-v1",
+  "pins": [
+    {
+      "id": "pin-0d3792d",
+      "sourceHead": "0d3792d5172c9e28e7a78adf1f7ade740b0e3fcc",
+      "recordedAtCommit": "0d3792d5172c9e28e7a78adf1f7ade740b0e3fcc",
+      "reason": "M7-WI25 live-baseline drift elimination: analysis-benchmark-v1 expect tokens re-bound to this pin. Q1 consumed faces (analysis-denominator-v1 output + coverage-check-v1 gate-status) and the Q3 recall replay face are frozen at this commit; live re-ingest or coverage progress no longer breaks the benchmark — it opens a drift-register entry instead (honest re-pin duty).",
+      "snapshotDir": "tools/data/benchmark-snapshots/pin-0d3792d",
+      "surfaces": {
+        "tools/data/analysis-denominator-v1.json": "hash-pinned (committed denominator face; full 100,865-row content already in-repo at recordedAtCommit — no byte duplicate committed)",
+        "tools/data/benchmark-snapshots/pin-0d3792d/coverage-gate-v1.json": "snapshot-full (coverage-check-v1 gate-status output, byte-frozen copy)",
+        "tools/data/benchmark-snapshots/pin-0d3792d/recall-q1.txt": "snapshot-full (change-recall-benchmark --replay Q1 --format text consumed face, byte-frozen copy)",
+        "tools/tests/fixtures/semantic-core/solvers.json": "hash-pinned (already-committed frozen fixture)",
+        "tools/tests/fixtures/semantic-core/conflict.json": "hash-pinned (already-committed frozen fixture)",
+        "tools/tests/fixtures/semantic-core/change.json": "hash-pinned (already-committed frozen fixture)",
+        "tools/data/change-recall-calibration.json": "hash-pinned (already-committed frozen calibration matrix)",
+        "tools/data/change-patterns/add-action-processor.json": "hash-pinned (already-committed frozen pattern)",
+        "tools/data/change-patterns/add-config-key-switch.json": "hash-pinned (already-committed frozen pattern)",
+        "tools/data/change-patterns/add-persisted-field.json": "hash-pinned (already-committed frozen pattern)",
+        "tools/data/change-patterns/add-state-transition-policy.json": "hash-pinned (already-committed frozen pattern)",
+        "tools/data/change-patterns/override-delta-bean.json": "hash-pinned (already-committed frozen pattern)",
+        "tools/tests/fixtures/field-observability/negation-reject.json": "hash-pinned (already-committed frozen fixture)",
+        "tools/tests/fixtures/field-observability/valid.json": "hash-pinned (already-committed frozen fixture)",
+        "tools/tests/fixtures/field-observability/synthetic-valid.json": "hash-pinned (already-committed frozen fixture)",
+        "tools/tests/fixtures/field-observability/replay/sweep-reject.json": "hash-pinned (already-committed frozen fixture)",
+        "tools/tests/fixtures/field-observability/replay/sweep-valid.json": "hash-pinned (already-committed frozen fixture)",
+        "tools/tests/fixtures/field-observability/replay/synthetic-valid.json": "hash-pinned (already-committed frozen fixture)",
+        "tools/tests/fixtures/validate-draft/failures.json": "hash-pinned (already-committed frozen fixture)",
+        "tools/tests/fixtures/validate-draft/valid.json": "hash-pinned (already-committed frozen fixture)"
+      },
+      "inputs": {
+        "tools/data/analysis-denominator-v1.json": "9d0516c1565c88cac8e800b9d43bc4b58044cb5ece4027499743abf9750e1204",
+        "tools/data/benchmark-snapshots/pin-0d3792d/coverage-gate-v1.json": "cf5c1c19f1de4aac49718af4b77877b44cc9ef71f9d1a4bd2d29a140977dcded",
+        "tools/data/benchmark-snapshots/pin-0d3792d/recall-q1.txt": "5b2d2091abf6964b3c357b412b1816b91101cc839ba30bff840959d40ebd2887",
+        "tools/tests/fixtures/semantic-core/solvers.json": "9df50e6dd61e261129a742b1f6d185c1083ac05d0ae6f59f41d636977d3943da",
+        "tools/tests/fixtures/semantic-core/conflict.json": "81648f66e5af0fb15696d0102220fed4d2ddd000a830077cdc22e87daf4d2286",
+        "tools/tests/fixtures/semantic-core/change.json": "0992e6a9a24ae8d9b2e18c4c7012d2ce4937dff8b2a39046ce65e8d8aed0d1b1",
+        "tools/data/change-recall-calibration.json": "a1374607153c4619491c36b6a2bc19381b8fd44017fd72ca4dfb094a1600d52a",
+        "tools/data/change-patterns/add-action-processor.json": "1b06fd565d03ea66aa62badb821fc874895b45a38dac5e07b73aa4bffdae6338",
+        "tools/data/change-patterns/add-config-key-switch.json": "1cdaeb5fd3b3c976c08f0a11f7383808971d0655e69b2d026d519caa629e8796",
+        "tools/data/change-patterns/add-persisted-field.json": "4189d4705bf7174871390b0a7494e63a980c0f3eff4a8945e256d9b76171bafc",
+        "tools/data/change-patterns/add-state-transition-policy.json": "4ff9f97edb4c5b6d23b5aedc72581f757deaa2c21047824b32c619e0aeea1321",
+        "tools/data/change-patterns/override-delta-bean.json": "46c73aef1653282282076dbc1039d7afa462e07ef969fa38428dc7ba58d59c61",
+        "tools/tests/fixtures/field-observability/negation-reject.json": "68215c5a55542b7096e5aab379ed170048743a678150c5f452aa3995abd77a8f",
+        "tools/tests/fixtures/field-observability/valid.json": "2d5041db0459bb9bcaaa78e398c4787238e53c6e243877f064ba7a3044fd829f",
+        "tools/tests/fixtures/field-observability/synthetic-valid.json": "d3c0276ca9f31d4c867fbf3d228f43d37400beac916ad259e044421394d8144f",
+        "tools/tests/fixtures/field-observability/replay/sweep-reject.json": "e9934a35083c0a602f4fa42252318595bf8f110c26d2c0ef1213488089f5b0ec",
+        "tools/tests/fixtures/field-observability/replay/sweep-valid.json": "b468d1e73172fcdf47524322dca485fccf5493fe51eb5599e73e093007e9d8b7",
+        "tools/tests/fixtures/field-observability/replay/synthetic-valid.json": "47da98f98a26b8b0cb168fcb938f940468ef46d4b40747b5cefb6cba5da9b839",
+        "tools/tests/fixtures/validate-draft/failures.json": "72ca6e5a4a57d47f75af193ae62ca0b6cb79e2519139c62c16fbc8bf6425071f",
+        "tools/tests/fixtures/validate-draft/valid.json": "708e28de62f40dc688f7b16aabc5e8dd1b48697226ea2295f16609e5022426d3"
+      },
+      "driftRegister": []
+    }
+  ]
+}

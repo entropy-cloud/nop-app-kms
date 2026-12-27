@@ -240,28 +240,56 @@ void test('roadmap checkbox consistency: parse, stale tick exit 1, honest reopen
 
 void test('CLI check-roadmap-consistency: real roadmap passes honest reopen; stale tick fails exit 1', () => {
   const d = tmp();
-  // The roadmap's WI10 row is unticked pending the coordinator audit, so consistency
-  // is judged against a pre-closure coverage record (strictGate=fail, unknown>0) built
-  // as a test fixture from the live recorded file — not against the mutable _tmp file.
-  const live = JSON.parse(fs.readFileSync(path.join(REPO, '_tmp/wi2/coverage.json'), 'utf8'));
-  const preClosure = {
-    ...live,
-    strictGate: 'fail', gateStatus: 'violations-recorded', exitCode: 1,
-    denominatorSummary: { ...live.denominatorSummary, unknown: 52963, modeled: 18873 },
-    violations: [{ class: 'unknown', count: 52963, detail: 'unknown dispositions remain unmodeled' }],
+  // Frozen committed coverage fixtures (WI25): the seven disposition buckets come
+  // from these self-contained constants, never from the live _tmp/wi2/coverage.json,
+  // so roadmap-consistency judgments cannot drift with live re-ingest. Buckets sum
+  // to dispositions (conservation holds) in both fixtures.
+  const frozenSummary = {
+    denominatorRows: 15,
+    dispositions: 100865,
+    modeled: 73705,
+    exemptOutOutOfScope: 2605,
+    exemptLegacy: 1,
+    exemptTechnical: 24554,
+    future: 0,
+    unknown: 0,
+    unmodeled: 0,
   };
-  const coverageFixture = path.join(d, 'coverage-pre-wi11.json');
-  fs.writeFileSync(coverageFixture, JSON.stringify(preClosure));
+  const postClosure = {
+    schema: 'coverage-check-v1',
+    runId: 'cc-wi25frozenpostclosure1',
+    mode: 'gate-status',
+    strictGate: 'pass',
+    denominatorRunId: 'ad-fcf2b584ad552b8b',
+    denominatorSummary: frozenSummary,
+    violations: [],
+    gateStatus: 'clean',
+    assertion: 'truthful-violation-recording-only',
+    exitCode: 0,
+  };
+  const preClosure = {
+    ...postClosure,
+    runId: 'cc-wi25frozenpreciiosure1',
+    strictGate: 'fail',
+    denominatorSummary: { ...frozenSummary, modeled: 18873, unknown: 52963 },
+    violations: [{ class: 'unknown', count: 52963, detail: 'unknown dispositions remain unmodeled' }],
+    gateStatus: 'violations-recorded',
+    exitCode: 1,
+  };
+  const coverageFixture = path.join(d, 'coverage-post-wi11.json');
+  fs.writeFileSync(coverageFixture, JSON.stringify(postClosure));
   const real = run(ROADMAP_CLI, ['--roadmap', path.join(REPO, 'docs/roadmaps/erp-analysis-convergence-roadmap.md'), '--coverage', coverageFixture]);
   assert.equal(real.status, 0, real.stderr);
   const realReport = JSON.parse(real.stdout);
-  assert.equal(realReport.strictGate, 'fail');
+  assert.equal(realReport.strictGate, 'pass');
   assert.equal(realReport.convergence.unexplained, 0);
   assert.equal(realReport.erpDefectsAwaitingFix, 0);
   assert.equal(realReport.verdict.consistent, true);
   const stale = path.join(d, 'stale.md');
   fs.writeFileSync(stale, '- [x] WI10 收敛验收：零未解释问题\n');
-  const res = run(ROADMAP_CLI, ['--roadmap', stale, '--coverage', coverageFixture]);
+  const staleFixture = path.join(d, 'coverage-pre-wi11.json');
+  fs.writeFileSync(staleFixture, JSON.stringify(preClosure));
+  const res = run(ROADMAP_CLI, ['--roadmap', stale, '--coverage', staleFixture]);
   assert.equal(res.status, 1, res.stderr);
   assert.equal(JSON.parse(res.stdout).verdict.problemsFound[0].kind, 'stale-ticked-convergence-claim');
 });

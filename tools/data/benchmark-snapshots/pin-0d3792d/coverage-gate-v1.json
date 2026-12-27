@@ -1,0 +1,22 @@
+{
+  "schema": "coverage-check-v1",
+  "runId": "cc-9629c1f3f83cfb6e",
+  "mode": "gate-status",
+  "strictGate": "pass",
+  "denominatorRunId": "ad-35cca770c4a8759d",
+  "denominatorSummary": {
+    "denominatorRows": 15,
+    "dispositions": 100865,
+    "modeled": 73705,
+    "exemptOutOutOfScope": 2605,
+    "exemptLegacy": 1,
+    "exemptTechnical": 24554,
+    "future": 0,
+    "unknown": 0,
+    "unmodeled": 0
+  },
+  "violations": [],
+  "gateStatus": "clean",
+  "assertion": "truthful-violation-recording-only",
+  "exitCode": 0
+}

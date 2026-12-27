@@ -1,0 +1,342 @@
+{
+  "deepAudit": {
+    "auditor": "audit-wi25",
+    "mandate": "independent-per-dimension-recompute",
+    "receiptId": "#audit-wi25-2026-12-28-0230-m7-wi25-adjudication-plan-1-1bbfe21a",
+    "required": true,
+    "revision": "adj-2bad6bf9efe6fd24"
+  },
+  "dimensions": [
+    {
+      "denominator": {
+        "denominatorRows": 15,
+        "dispositions": 100865
+      },
+      "evidence": [
+        {
+          "path": "tools/data/analysis-denominator-v1.json",
+          "runId": "ad-fcf2b584ad552b8b"
+        },
+        {
+          "path": "tools/data/benchmark-snapshots/pin-0d3792d/coverage-gate-v1.json",
+          "runId": "cc-9629c1f3f83cfb6e"
+        }
+      ],
+      "gateStatus": "pass/clean",
+      "id": "M1",
+      "measured": {
+        "gateExitCode": 0,
+        "gateStatus": "clean",
+        "modeled": 73705,
+        "sourceHeadKeys": 6,
+        "strictGate": "pass",
+        "unknown": 0,
+        "unmodeled": 0
+      },
+      "milestone": "M1 denominator & coverage gate",
+      "pending": [],
+      "status": "adjudicated"
+    },
+    {
+      "denominator": {
+        "erpObligations": 3556,
+        "iotObligations": 0,
+        "kmsObligations": 0
+      },
+      "evidence": [
+        {
+          "path": "tools/data/dsl-semantic-view/verdict-library/erp",
+          "runId": "svr-a02d12872c905a1f+svr-d4743317d9a9150d+svr-fd44b1584a63d99e"
+        },
+        {
+          "path": "tools/data/dsl-semantic-view/verdict-library/kms",
+          "runId": "svr-45c51289c6b9f721+svr-5a6d17c04e52034f+svr-fac30e5ced6853fa"
+        },
+        {
+          "path": "tools/data/dsl-semantic-view/verdict-library/iot",
+          "runId": "svr-3c0604182047c92b+svr-6dfe66d5d3317bab+svr-fac30e5ced6853fa"
+        }
+      ],
+      "gateStatus": "pinned-revision-verdict-library",
+      "id": "M2",
+      "measured": {
+        "erp": {
+          "proved": 3555,
+          "skipped": 0,
+          "total": 3556,
+          "unprovable": 1,
+          "violated": 0
+        },
+        "iot": {
+          "proved": 0,
+          "skipped": 0,
+          "total": 0,
+          "unprovable": 0,
+          "violated": 0
+        },
+        "kms": {
+          "proved": 0,
+          "skipped": 0,
+          "total": 0,
+          "unprovable": 0,
+          "violated": 0
+        },
+        "split": "erp adjudicated (six-engine totals from pinned verdict-library); kms/iot gated-pending (no real instances recorded)"
+      },
+      "milestone": "M2 semantic engine verdicts",
+      "pending": [
+        "verdict-library-kms-iot-empty"
+      ],
+      "status": "gated-pending"
+    },
+    {
+      "denominator": {
+        "certificates": 4
+      },
+      "evidence": [
+        {
+          "path": "tools/data/dsl-semantic-view/field-certificates/certificate-bundle-v1.json",
+          "runId": "fc-1e8dd732e263d3d7"
+        }
+      ],
+      "gateStatus": "negation-gate-degradation-applied",
+      "id": "M3",
+      "measured": {
+        "certificates": 4,
+        "coverageNotCovered": 0,
+        "coverageUnknown": 4,
+        "split": "mechanism adjudicated @ pin-0d3792d; channel completeness gated-pending (4/4 certificates coverage=unknown until all seven channels are populated)",
+        "verdictUnknown": 4
+      },
+      "milestone": "M3 field certificates",
+      "pending": [
+        "certificate-channel-completeness"
+      ],
+      "status": "gated-pending"
+    },
+    {
+      "denominator": {
+        "guardBeans": 105,
+        "wftaskObligations": 7
+      },
+      "evidence": [
+        {
+          "path": "tools/data/fsm-runtime/wftask-real-diff.json",
+          "runId": "wtd-6bce46d1e0890044"
+        },
+        {
+          "path": "tools/data/fsm-runtime/bean-guard-table-v1.provenance.json",
+          "runId": "bg-deaa1015a724acca"
+        }
+      ],
+      "gateStatus": "ask-first-gate-recorded",
+      "id": "M4",
+      "measured": {
+        "beanGuard": {
+          "beans": 105,
+          "records": 2136
+        },
+        "harness13": "real Java harness wired but gated behind the ask-first approval gate (5755c2f)",
+        "split": "wftask ④–⑨ and bean-guard adjudicated; harness ①③ gated-pending",
+        "wftask": {
+          "proved": 2,
+          "skipped": 1,
+          "total": 7,
+          "unprovable": 0,
+          "violated": 4
+        }
+      },
+      "milestone": "M4 runtime differential",
+      "pending": [
+        "harness-1-3-ask-first"
+      ],
+      "status": "gated-pending"
+    },
+    {
+      "denominator": {
+        "dRecallTruth": 30,
+        "handEditTruth": 37
+      },
+      "evidence": [
+        {
+          "path": "tools/data/benchmark-snapshots/pin-0d3792d/recall-q1.txt",
+          "runId": "pinsha-bd5ad922b6b84ce5"
+        }
+      ],
+      "gateStatus": "calibration-frozen",
+      "id": "M5",
+      "measured": {
+        "dRecall": "21/30=70%",
+        "handEditRecall": "6/37=16%",
+        "honestLowScore": true,
+        "note": "honest low score recorded; no whitewashing",
+        "recallLine": "Q1 add-persisted-field: dRecall=21/30=70% handEditRecall=6/37=16% residual=31",
+        "residual": 31
+      },
+      "milestone": "M5 change recall",
+      "pending": [
+        "hand-edit-recall-16"
+      ],
+      "status": "adjudicated"
+    },
+    {
+      "denominator": {
+        "archEntries": 146,
+        "archFails": 136
+      },
+      "evidence": [
+        {
+          "path": "docs/analysis/2026-12-28-wi24-arch-attribution.json",
+          "runId": "aa-d5a7d399ccb47cd3"
+        },
+        {
+          "path": "tools/data/convergence-attribution.json",
+          "runId": "ca-9586064d95528d2a"
+        }
+      ],
+      "gateStatus": "arch-gate-exit-0/unexplained-0",
+      "id": "M6",
+      "measured": {
+        "archAttributed": 136,
+        "archByCategory": {
+          "declared-exemption": 77,
+          "erp-defect-awaiting-fix": 30,
+          "exemption-registry-candidate": 39,
+          "tool-scope-boundary": 0
+        },
+        "archGateExit": 0,
+        "archTotal": 136,
+        "archUnexplained": 0,
+        "capabilityProjection": "29 MCP rankings frozen",
+        "checkArchExit": 1,
+        "draftGate": "eight closed failure codes + tool-only trustStamp (draft-gate-v1)",
+        "entriesVsTotal": "entries=146 vs total=136: PROC-03 FAIL rows are expanded per caller→callee reference (one FAIL yields N entries), so 146 attribution entries cover 136 FAIL findings (PROC-01 135 + PROC-03 11); total counts FAIL rows, attributed counts covered FAIL rows"
+      },
+      "milestone": "M6 draft gate, projection & arch attribution",
+      "pending": [
+        "arch-erp-defect-awaiting-fix-30"
+      ],
+      "status": "adjudicated"
+    },
+    {
+      "denominator": {
+        "mc09Obligations": 2
+      },
+      "evidence": [
+        {
+          "path": "tools/data/mc09/mc09-obligation-input.json",
+          "runId": "mc09-obligation-input-v1"
+        },
+        {
+          "path": "tools/data/mc09/mc09-derive-evidence.json",
+          "runId": "m09d-c34b01eec53719f9"
+        },
+        {
+          "path": "docs/analysis/2026-12-28-wi24-arch-attribution.json",
+          "runId": "aa-d5a7d399ccb47cd3"
+        }
+      ],
+      "gateStatus": "convergence-unexplained-0",
+      "id": "M7",
+      "measured": {
+        "convergence": {
+          "exitCode": 0,
+          "problems": 0,
+          "unexplained": 0
+        },
+        "mc09": {
+          "proved": 0,
+          "skipped": 1,
+          "skippedPinnedSourceDrift": 1,
+          "total": 2,
+          "unprovable": 1,
+          "violated": 0
+        }
+      },
+      "milestone": "M7 quantity conservation & production wiring",
+      "pending": [
+        "mc09-skipped-pinned-source-drift"
+      ],
+      "status": "adjudicated"
+    }
+  ],
+  "gates": {
+    "archAttributionGate": {
+      "gateExit": 0,
+      "ledgerRunId": "aa-d5a7d399ccb47cd3",
+      "unexplained": 0
+    },
+    "convergence": {
+      "exitCode": 0,
+      "problems": 0,
+      "runId": "cc-c0c2516de291cc42",
+      "unexplained": 0
+    },
+    "coverageGate": {
+      "exitCode": 0,
+      "gateStatus": "clean",
+      "runId": "cc-9629c1f3f83cfb6e",
+      "strictGate": "pass"
+    }
+  },
+  "pendingRegister": [
+    {
+      "description": "①③ real Java harness wired but gated behind the ask-first approval gate; differential rows stay gated-pending until human approval",
+      "evidence": "tools/data/fsm-runtime/wftask-real-diff.json (harness13 note, 5755c2f ask-first gate)",
+      "id": "harness-1-3-ask-first",
+      "reopeningCondition": "ask-first gate approved by human and harness rerun recorded"
+    },
+    {
+      "description": "② 判定（judgment）语义层义务尚未接入 MC 义务面，保持诚实未决",
+      "evidence": "tools/data/mc09/mc09-obligation-input.json (obligation kinds: quantity-conservation only)",
+      "id": "mc09-judgment-2-pending",
+      "reopeningCondition": "judgment-kind obligations derived, judged and wired into the MC-09 verdict region"
+    },
+    {
+      "description": "④⑨ runtime clauses not yet covered by the wftask differential surface",
+      "evidence": "tools/data/fsm-runtime/wftask-real-diff.json (total=7 surface scope)",
+      "id": "runtime-clauses-4-9-pending",
+      "reopeningCondition": "wftask differential extended to clauses ④⑨ with real witnesses"
+    },
+    {
+      "description": "MC-09 obligation mc09-template-1 recorded skipped(pinned-source-drift): live erp tree hash differs from committed pin c889aab2f",
+      "evidence": "mc09VerdictRegion verdicts (mc09-template-1 skipped pinned-source-drift, approx exact, polarity safety)",
+      "id": "mc09-skipped-pinned-source-drift",
+      "reopeningCondition": "erp checkout re-pinned to c889aab2f (or pin moved deliberately) and MC-09 rerun proves the obligation"
+    },
+    {
+      "description": "kms and iot verdict-library prove/coverage are all zero: no real semantic instances recorded for either project",
+      "evidence": "tools/data/dsl-semantic-view/verdict-library/{kms,iot}/ (all prove-* total=0)",
+      "id": "verdict-library-kms-iot-empty",
+      "reopeningCondition": "real kms/iot semantic instances ingested and six-engine verdicts regenerated"
+    },
+    {
+      "description": "4/4 field certificates carry coverage=unknown / verdict=unknown under the negation-gate degradation until all seven channels are populated",
+      "evidence": "tools/data/dsl-semantic-view/field-certificates/certificate-bundle-v1.json runId fc-1e8dd732e263d3d7",
+      "id": "certificate-channel-completeness",
+      "reopeningCondition": "seven-channel scan extended so each certificate negation gate passes with full channel evidence"
+    },
+    {
+      "description": "handEditRecall=6/37=16% with residual=31: hand-edit files still require human/AI code reading",
+      "evidence": "tools/data/benchmark-snapshots/pin-0d3792d/recall-q1.txt (Q1 add-persisted-field line)",
+      "id": "hand-edit-recall-16",
+      "reopeningCondition": "path-template rules fixed and calibration re-run with higher honest handEditRecall"
+    },
+    {
+      "description": "30 arch attribution entries are real ERP defects awaiting fix, attributed but not fixed (ownerPointer = convergence-roadmap WI10)",
+      "evidence": "docs/analysis/2026-12-28-wi24-arch-attribution.json byCategory.erp-defect-awaiting-fix=30",
+      "id": "arch-erp-defect-awaiting-fix-30",
+      "reopeningCondition": "ERP fixes land and check:arch re-run reduces the category count"
+    }
+  ],
+  "pins": {
+    "manifest": "tools/data/analysis-benchmark-pins.json",
+    "pinIds": [
+      "pin-0d3792d"
+    ]
+  },
+  "runId": "adj-2b94abced12495f2",
+  "schema": "analysis-supremacy-adjudication-v1",
+  "sourceHead": "0d3792d5172c9e28e7a78adf1f7ade740b0e3fcc",
+  "supremacyClaim": "adjudicated-gated"
+}
