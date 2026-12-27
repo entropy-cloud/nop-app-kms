@@ -1,0 +1,12 @@
+{
+  "schema": "semantic-contract-v1",
+  "from": "kms",
+  "to": "erp",
+  "allowedCrossings": {
+    "anchor": "erp:app-erp-all/src/main/resources/_vfs/_init-data/erp_fin_voucher_template.csv",
+    "fields": ["TEMPLATE_ID", "LINE_NO", "SUBJECT_CODE", "DC_DIRECTION", "AMOUNT_KEY"],
+    "symbols": ["MC-09"]
+  },
+  "epistemic": "measured",
+  "reason": "M7-WI21 verdict-library derives erp arithmetic-identity constraints (per-template debit-total = credit-total) from the erp-committed voucher template seed CSVs read via explicit --erp-commit c889aab2f (git show committed content only); only the seed columns actually consumed by the MC-09 projection are declared."
+}

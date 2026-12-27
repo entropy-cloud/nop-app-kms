@@ -1,0 +1,23 @@
+{
+  "denominator": {
+    "denominatorRunId": "ad-fcf2b584ad552b8b",
+    "denominatorSnapshotSha256": "9d0516c1565c88cac8e800b9d43bc4b58044cb5ece4027499743abf9750e1204",
+    "instanceConstraints": 3556,
+    "instanceConstraintsByKind": {
+      "arithmetic-identity": 1,
+      "coverage-disposition": 15,
+      "lifecycle-claim": 254,
+      "required": 3286
+    }
+  },
+  "engine": "interval",
+  "project": "erp",
+  "reason": "no-routed-kind",
+  "routedKinds": [],
+  "runId": "svr-a02d12872c905a1f",
+  "schema": "semantic-verdict-zero-v1",
+  "signoff": {
+    "state": "awaiting-human",
+    "writer": null
+  }
+}

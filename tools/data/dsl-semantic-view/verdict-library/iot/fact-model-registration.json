@@ -1,0 +1,41 @@
+{
+  "denominators": {
+    "dataDictFiles": 0,
+    "emittedConstraints": 0,
+    "emittedEnums": 0,
+    "emittedFields": 0,
+    "fsmXmlFiles": 0,
+    "ormXmlFiles": 30,
+    "trackedFiles": 4470,
+    "vfsFiles": 895,
+    "xbizFiles": 122
+  },
+  "derivation": {
+    "attempted": true,
+    "blocker": [
+      "dsl-fact-model: roadmap corpus-baseline hard cross-check failed: [{\"expected\":368,\"key\":\"entities(distinct FQCN)\",\"measured\":0},{\"expected\":1652,\"key\":\"fieldNames(distinct)\",\"measured\":0},{\"expected\":1208,\"key\":\"relations\",\"measured\":0},{\"expected\":220,\"key\":\"xbizMutations\",\"measured\":0},{\"expected\":107,\"key\":\"fsmFiles\",\"measured\":0},{\"expected\":300,\"key\":\"dictFiles\",\"measured\":68}]"
+    ],
+    "disposition": "zero-derived instance with explicit denominators; tool-level non-erp corpus support is an interface-change candidate for the dsl-semantic-analysis roadmap (this plan does not modify tools/dsl-fact-model.mjs)",
+    "exit": 1
+  },
+  "project": "iot",
+  "readPolicy": "git-show-committed-content-only (explicit commit pin; never the worktree)",
+  "runId": "svf-405f9e9701b86658",
+  "schema": "semantic-fact-model-registration-v1",
+  "schemaRoot": {
+    "candidate": "_dump/nop-app/nop/schema",
+    "existsOnDiskUntracked": true,
+    "provenance": "tracked-vs-untracked verified via git ls-tree at the pinned commit; committed-content-only policy forbids using untracked working files",
+    "trackedFileCount": 0,
+    "trackedInCommit": false,
+    "used": false
+  },
+  "signoff": {
+    "state": "awaiting-human",
+    "writer": null
+  },
+  "sourceHead": {
+    "commit": "3cdbcb21",
+    "rootObservedHead": "3cdbcb2118b06db19a2159fc8d690c10fa55d0c4"
+  }
+}

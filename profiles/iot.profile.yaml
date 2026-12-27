@@ -1,0 +1,8 @@
+schema: project-profile-v1
+project: iot
+displayName: nop-app-iot
+allowedRoots: ["/Volumes/data2/app/nop-app-iot"]
+dataPlanes: ["app-iot-all", "docs"]
+anchors: ["AGENTS.md", "README.md"]
+semanticContracts: ["../erp/semantic-contracts/iot-to-kms-via-kms-catalogs.json"]
+readonly: true

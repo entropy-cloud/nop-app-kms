@@ -1,0 +1,26 @@
+{
+  "schema": "semantic-verdict-v1",
+  "runId": "svr-fd44b1584a63d99e",
+  "engine": "arith",
+  "verdict": "unprovable",
+  "constraints": [
+    {
+      "id": "ARITH-3f800be09ad379a9",
+      "kind": "arithmetic-identity",
+      "subject": "voucher-template:1",
+      "exprHash": "c095ed84cee64314c77cd22ca5d95b4331793f18f84ac00e592548065f4c03d8",
+      "verdict": "unprovable",
+      "reason": "search-bound-exceeded"
+    }
+  ],
+  "summary": {
+    "total": 1,
+    "proved": 0,
+    "violated": 0,
+    "unprovable": 1,
+    "skipped": 0,
+    "witnessCount": 0,
+    "boundExceeded": 1
+  },
+  "reason": "search-bound-exceeded"
+}

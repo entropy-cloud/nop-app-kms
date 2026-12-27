@@ -1,0 +1,212 @@
+{
+  "denominatorSnapshot": {
+    "path": "tools/data/analysis-denominator-v1.json",
+    "runId": "ad-fcf2b584ad552b8b",
+    "sha256": "9d0516c1565c88cac8e800b9d43bc4b58044cb5ece4027499743abf9750e1204"
+  },
+  "determinismScope": "byte-identical reruns are scoped to the pinned revisions above (never a moving HEAD)",
+  "pinnedRevisions": {
+    "erp": {
+      "after": "0a922ee97",
+      "before": "c889aab2f",
+      "root": "/Volumes/data2/app/nop-app-erp"
+    },
+    "iot": {
+      "commit": "3cdbcb21",
+      "root": "/Volumes/data2/app/nop-app-iot"
+    },
+    "kms": {
+      "commit": "9020481",
+      "root": "/Volumes/data2/app/nop-app-kms"
+    }
+  },
+  "projects": [
+    "erp",
+    "kms",
+    "iot"
+  ],
+  "routing": {
+    "arithmetic-identity": "arith",
+    "conditional-requirement": "sat",
+    "coverage-disposition": "enum",
+    "domain": "enum",
+    "inclusion-dependency": "sat",
+    "invariant": "arith",
+    "lifecycle-claim": "fsm",
+    "merge-policy": "enum",
+    "required": "enum",
+    "uniqueness": "sat"
+  },
+  "runId": "svl-87b03bdceb6b38bc",
+  "schema": "semantic-verdict-library-index-v1",
+  "signoff": {
+    "state": "awaiting-human",
+    "writer": null
+  },
+  "writtenFiles": [
+    {
+      "path": "tools/data/dsl-semantic-view/verdict-library/erp/change-after-semantic-input-v1.json",
+      "sha256": "709c21615472621948ef25583ac0c87253216f5d7d6db03a97dc61bbbfcad84a"
+    },
+    {
+      "path": "tools/data/dsl-semantic-view/verdict-library/erp/semantic-input-v1.json",
+      "sha256": "d43bd5c57be0602a822799eba713c9a3ede4eaf50ec00407eaff431087f03df2"
+    },
+    {
+      "path": "tools/data/dsl-semantic-view/verdict-library/erp/semantic-input-evidence.json",
+      "sha256": "be476ac7a11c16b95f1bbf9a8f988273656c3f1f0ba5a168558a8924c66ec395"
+    },
+    {
+      "path": "tools/data/dsl-semantic-view/verdict-library/erp/change-after-semantic-input-evidence.json",
+      "sha256": "e865233ac7928234bdf325eee187f97cbd8162cd928a040adb6213ab2294819b"
+    },
+    {
+      "path": "tools/data/dsl-semantic-view/verdict-library/erp/semantic-assembly-input.json",
+      "sha256": "80dc515d2fd7d8e08b9760161a0e8550e11b650deba8cb0bb766c7410268bc0d"
+    },
+    {
+      "path": "tools/data/dsl-semantic-view/verdict-library/erp/coverage-input.json",
+      "sha256": "2015b7ec8d22c4fdacb2ed1b4c5747d53e3259153f2d556d7c592a02766803df"
+    },
+    {
+      "path": "tools/data/dsl-semantic-view/verdict-library/erp/change-input.json",
+      "sha256": "faa25f9b084ce6595a1cac6a002f247b8217532078e607885b90f975c7dcbe0a"
+    },
+    {
+      "path": "tools/data/dsl-semantic-view/verdict-library/erp/prove-enum.json",
+      "sha256": "5bd7cb2e2496c7eb0d1dddae7b1ee865c844fdcc96b4baf380775b430ea425bb"
+    },
+    {
+      "path": "tools/data/dsl-semantic-view/verdict-library/erp/prove-sat.json",
+      "sha256": "e1c8b7bfdca7ae96ae17bc7217d61727126285cfbbed2a159c26174b338af499"
+    },
+    {
+      "path": "tools/data/dsl-semantic-view/verdict-library/erp/prove-arith.json",
+      "sha256": "e6dcc4fa4f04da1bc26fbd97c37fc125f9e57198a5a6293c1d3d3808d61bf50a"
+    },
+    {
+      "path": "tools/data/dsl-semantic-view/verdict-library/erp/prove-fsm.json",
+      "sha256": "0cafa0396c682ee586637ed234b43e7c830fb69a09c3cdc0d882a54bddfc8786"
+    },
+    {
+      "path": "tools/data/dsl-semantic-view/verdict-library/erp/prove-datalog.json",
+      "sha256": "2be5c3c2d4f11376fa0bd1bf25cc5ddb829dde95808d695fc46ca40e1b0ae32b"
+    },
+    {
+      "path": "tools/data/dsl-semantic-view/verdict-library/erp/prove-interval.json",
+      "sha256": "89d7c2a3a8a9a3f62539d64b36100cd1d11f17c3d50977630e2d0dcc4cdede66"
+    },
+    {
+      "path": "tools/data/dsl-semantic-view/verdict-library/erp/coverage.json",
+      "sha256": "7a0da89773d669949f1a94c92f6869850e961418c1574d2c47489e48530f8f3e"
+    },
+    {
+      "path": "tools/data/dsl-semantic-view/verdict-library/erp/analyze-change.json",
+      "sha256": "182a96c2593b2f79d64f8915ff250eb9b83cb78ed0b59f9838201d426d58d037"
+    },
+    {
+      "path": "tools/data/dsl-semantic-view/verdict-library/kms/fact-model-registration.json",
+      "sha256": "410f845c040245bdceb98af6fc777a2f5aa7f0e3124cc6a7a7183180a628b0a8"
+    },
+    {
+      "path": "tools/data/dsl-semantic-view/verdict-library/kms/semantic-input-v1.json",
+      "sha256": "ad6d4b50ee367734705294052b7f45e29b48f699b3f47ccacad6ce67d149f6d9"
+    },
+    {
+      "path": "tools/data/dsl-semantic-view/verdict-library/kms/semantic-input-evidence.json",
+      "sha256": "86b493499a6a505216c3f273c1f9ccc39ed5a5e69a92717b5853cda7e5ffd858"
+    },
+    {
+      "path": "tools/data/dsl-semantic-view/verdict-library/kms/semantic-assembly-input.json",
+      "sha256": "21aed48fd3335b7bce7860f5fad98fe644faa3b7f83218fd83d9eeb634b73e05"
+    },
+    {
+      "path": "tools/data/dsl-semantic-view/verdict-library/kms/coverage-input.json",
+      "sha256": "9600bf252e0175e00e4910dd015b0c5e302600fffc1456de287e71b8b12de199"
+    },
+    {
+      "path": "tools/data/dsl-semantic-view/verdict-library/kms/change-registration.json",
+      "sha256": "6a2614b813dffc6ca161a79054288482a27181f00deea33bb30b843240582e14"
+    },
+    {
+      "path": "tools/data/dsl-semantic-view/verdict-library/kms/prove-enum.json",
+      "sha256": "0e09fe42082d1c31f977f2f0ba8617777c1aeb7aa5c60cdfa9febd570a356ed5"
+    },
+    {
+      "path": "tools/data/dsl-semantic-view/verdict-library/kms/prove-sat.json",
+      "sha256": "a4952937624df25a5acdaff7f503e6e9f01442f178a0ef731fbe821b12371951"
+    },
+    {
+      "path": "tools/data/dsl-semantic-view/verdict-library/kms/prove-arith.json",
+      "sha256": "110b1b75f259331167c23155b2d6dda15ce5cbce19b32e300d30a7fe899bb2fa"
+    },
+    {
+      "path": "tools/data/dsl-semantic-view/verdict-library/kms/prove-fsm.json",
+      "sha256": "c953fecfa6a04762ea3acf0874bd2d41b7c4dc97764b3a8e2dd51dc87e8a58de"
+    },
+    {
+      "path": "tools/data/dsl-semantic-view/verdict-library/kms/prove-datalog.json",
+      "sha256": "8ce4127da7f6a56894458450fe904316e415669ef4c08b0c023a58948bc7acaa"
+    },
+    {
+      "path": "tools/data/dsl-semantic-view/verdict-library/kms/prove-interval.json",
+      "sha256": "950155b75e411d5498a598afee94c1eae73f9dd248796960080ffdc4a17c20fe"
+    },
+    {
+      "path": "tools/data/dsl-semantic-view/verdict-library/kms/coverage.json",
+      "sha256": "03ec4b41d031c4e663ec38c30bc0e368eefc6455a8429fc15776dc812338c117"
+    },
+    {
+      "path": "tools/data/dsl-semantic-view/verdict-library/iot/fact-model-registration.json",
+      "sha256": "b491cb85e3f7a6b99603585a3490890e5ceeb67173a89e60aea9e3d97aab4132"
+    },
+    {
+      "path": "tools/data/dsl-semantic-view/verdict-library/iot/semantic-input-v1.json",
+      "sha256": "ad6d4b50ee367734705294052b7f45e29b48f699b3f47ccacad6ce67d149f6d9"
+    },
+    {
+      "path": "tools/data/dsl-semantic-view/verdict-library/iot/semantic-input-evidence.json",
+      "sha256": "ae112b7e3b33286a1d415a59db2ba0732d5d9b92eaeabebcc7ad3c19b398b12f"
+    },
+    {
+      "path": "tools/data/dsl-semantic-view/verdict-library/iot/semantic-assembly-input.json",
+      "sha256": "21aed48fd3335b7bce7860f5fad98fe644faa3b7f83218fd83d9eeb634b73e05"
+    },
+    {
+      "path": "tools/data/dsl-semantic-view/verdict-library/iot/coverage-input.json",
+      "sha256": "9600bf252e0175e00e4910dd015b0c5e302600fffc1456de287e71b8b12de199"
+    },
+    {
+      "path": "tools/data/dsl-semantic-view/verdict-library/iot/change-registration.json",
+      "sha256": "66a0432b0da9849245d7c24f9c9385897c61e7f5303b857f4d51c282a1410118"
+    },
+    {
+      "path": "tools/data/dsl-semantic-view/verdict-library/iot/prove-enum.json",
+      "sha256": "0e09fe42082d1c31f977f2f0ba8617777c1aeb7aa5c60cdfa9febd570a356ed5"
+    },
+    {
+      "path": "tools/data/dsl-semantic-view/verdict-library/iot/prove-sat.json",
+      "sha256": "a4952937624df25a5acdaff7f503e6e9f01442f178a0ef731fbe821b12371951"
+    },
+    {
+      "path": "tools/data/dsl-semantic-view/verdict-library/iot/prove-arith.json",
+      "sha256": "110b1b75f259331167c23155b2d6dda15ce5cbce19b32e300d30a7fe899bb2fa"
+    },
+    {
+      "path": "tools/data/dsl-semantic-view/verdict-library/iot/prove-fsm.json",
+      "sha256": "c953fecfa6a04762ea3acf0874bd2d41b7c4dc97764b3a8e2dd51dc87e8a58de"
+    },
+    {
+      "path": "tools/data/dsl-semantic-view/verdict-library/iot/prove-datalog.json",
+      "sha256": "56b6b535f4ba494f01d0cac0fde1dd80a437924e4a7d950f5fa341c46d22a978"
+    },
+    {
+      "path": "tools/data/dsl-semantic-view/verdict-library/iot/prove-interval.json",
+      "sha256": "bc93f4c0216b2377028be0f822a50cc7ce5e78107a33045c93d87660c783c269"
+    },
+    {
+      "path": "tools/data/dsl-semantic-view/verdict-library/iot/coverage.json",
+      "sha256": "03ec4b41d031c4e663ec38c30bc0e368eefc6455a8429fc15776dc812338c117"
+    }
+  ]
+}

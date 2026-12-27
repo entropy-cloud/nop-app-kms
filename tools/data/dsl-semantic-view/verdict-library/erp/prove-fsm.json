@@ -1,0 +1,2811 @@
+{
+  "schema": "semantic-verdict-v1",
+  "runId": "svr-fd44b1584a63d99e",
+  "engine": "fsm",
+  "verdict": "proved",
+  "constraints": [
+    {
+      "id": "LIFE-00d9e02531b7c12a",
+      "kind": "lifecycle-claim",
+      "subject": "entity:app.erp.ast.dao.entity.ErpAstInventory.state:COUNTING",
+      "exprHash": "f65a5eff4a5a00d27bd755453c21928ff8bc381d14157c82679c04c17f8b899f",
+      "verdict": "proved",
+      "approx": "exact",
+      "assumptions": [
+        "minimal projected single-claim XDSL model without guards or composite states"
+      ]
+    },
+    {
+      "id": "LIFE-01ab85370abf209e",
+      "kind": "lifecycle-claim",
+      "subject": "entity:app.erp.contract.dao.entity.ErpCtContract.state:NEGOTIATION",
+      "exprHash": "59cef3553dd54bd0077981f2886c064fdc16c0ede059be956d0f914a84c277d2",
+      "verdict": "proved",
+      "approx": "exact",
+      "assumptions": [
+        "minimal projected single-claim XDSL model without guards or composite states"
+      ]
+    },
+    {
+      "id": "LIFE-03e6f572c1ec5ef2",
+      "kind": "lifecycle-claim",
+      "subject": "entity:app.erp.qa.dao.entity.ErpQaRecall.state:OPEN",
+      "exprHash": "4061fd48e21a1cb08ab854a91db2135b425747f1f4f53cd0133a6fcd00cf967d",
+      "verdict": "proved",
+      "approx": "exact",
+      "assumptions": [
+        "minimal projected single-claim XDSL model without guards or composite states"
+      ]
+    },
+    {
+      "id": "LIFE-052d095261218edd",
+      "kind": "lifecycle-claim",
+      "subject": "entity:app.erp.crm.dao.entity.ErpCrmLead.state:QUALIFIED",
+      "exprHash": "d4a7a16166151b4e6efaa746cd4e1b5c60acde3f86696d4c5126b5b7ea74c8b4",
+      "verdict": "proved",
+      "approx": "exact",
+      "assumptions": [
+        "minimal projected single-claim XDSL model without guards or composite states"
+      ]
+    },
+    {
+      "id": "LIFE-05d2d94a8d9d7eba",
+      "kind": "lifecycle-claim",
+      "subject": "entity:app.erp.fin.dao.entity.ErpFinNotesReceivable.state:RECEIVED",
+      "exprHash": "41223dcac04522ffe26ac7dda06679204b9cad6925a99acbf96e1dbe521e340d",
+      "verdict": "proved",
+      "approx": "exact",
+      "assumptions": [
+        "minimal projected single-claim XDSL model without guards or composite states"
+      ]
+    },
+    {
+      "id": "LIFE-0962235d2a317c55",
+      "kind": "lifecycle-claim",
+      "subject": "entity:app.erp.log.dao.entity.ErpLogShipment.state:ADVISED",
+      "exprHash": "97a24068fbc9d1ba309d7896bc36b0aa74970cfc1677fc316b564579a2ba814a",
+      "verdict": "proved",
+      "approx": "exact",
+      "assumptions": [
+        "minimal projected single-claim XDSL model without guards or composite states"
+      ]
+    },
+    {
+      "id": "LIFE-09b869d479c5db2e",
+      "kind": "lifecycle-claim",
+      "subject": "entity:app.erp.ast.dao.entity.ErpAstAsset.state:IDLE",
+      "exprHash": "2413fedab993acdd352c1a7875f83c250d5029635c7e8383c3d4eb09db3f177f",
+      "verdict": "proved",
+      "approx": "exact",
+      "assumptions": [
+        "minimal projected single-claim XDSL model without guards or composite states"
+      ]
+    },
+    {
+      "id": "LIFE-0aad98f9e6e73a18",
+      "kind": "lifecycle-claim",
+      "subject": "entity:app.erp.cs.dao.entity.ErpCsTicket.state:NEW",
+      "exprHash": "d73756abf26998973c35e08cfee03b7b7792fca8e24b0d261c39dca887002144",
+      "verdict": "proved",
+      "approx": "exact",
+      "assumptions": [
+        "minimal projected single-claim XDSL model without guards or composite states"
+      ]
+    },
+    {
+      "id": "LIFE-0d6aa7d2814bcc22",
+      "kind": "lifecycle-claim",
+      "subject": "entity:app.erp.crm.dao.entity.ErpCrmEvent.state:PLANNED",
+      "exprHash": "fc13cba1a9ab659d0087f94ccdacdc3e69cf41999bbcc8445c25b589eb2d11ba",
+      "verdict": "proved",
+      "approx": "exact",
+      "assumptions": [
+        "minimal projected single-claim XDSL model without guards or composite states"
+      ]
+    },
+    {
+      "id": "LIFE-0efbca02649fd398",
+      "kind": "lifecycle-claim",
+      "subject": "entity:app.erp.md.dao.entity.ErpMdSupplierApproval.state:SUSPENDED",
+      "exprHash": "94a605a1ceaf514f72e7b124473f91b2da26fa649a384f5857d3c16fd487f9cd",
+      "verdict": "proved",
+      "approx": "exact",
+      "assumptions": [
+        "minimal projected single-claim XDSL model without guards or composite states"
+      ]
+    },
+    {
+      "id": "LIFE-0fd1b7e93a04dd23",
+      "kind": "lifecycle-claim",
+      "subject": "entity:app.erp.md.dao.entity.ErpMdSupplierApproval.state:APPLIED",
+      "exprHash": "05e474d56a351e83e9127dba49cfad15fb2179a8de627f372798e8fce0367ef0",
+      "verdict": "proved",
+      "approx": "exact",
+      "assumptions": [
+        "minimal projected single-claim XDSL model without guards or composite states"
+      ]
+    },
+    {
+      "id": "LIFE-11bcb1eea9853919",
+      "kind": "lifecycle-claim",
+      "subject": "entity:app.erp.contract.dao.entity.ErpCtContract.state:ACTIVE",
+      "exprHash": "0e0581323238f79acdc3458bd62cef260e3ed1159d6f99eaff607ff2910f0c1c",
+      "verdict": "proved",
+      "approx": "exact",
+      "assumptions": [
+        "minimal projected single-claim XDSL model without guards or composite states"
+      ]
+    },
+    {
+      "id": "LIFE-11c4bec008135c2e",
+      "kind": "lifecycle-claim",
+      "subject": "entity:app.erp.ast.dao.entity.ErpAstMaintenance.state:COMPLETED",
+      "exprHash": "be725eb2283e80acc6e300a40e88c8b4b59de29152c631c50f0338d3ab66cb02",
+      "verdict": "proved",
+      "approx": "exact",
+      "assumptions": [
+        "minimal projected single-claim XDSL model without guards or composite states"
+      ]
+    },
+    {
+      "id": "LIFE-1444638abbe91552",
+      "kind": "lifecycle-claim",
+      "subject": "entity:app.erp.qa.dao.entity.ErpQaRecall.state:OPEN",
+      "exprHash": "d19661bd71f4e38bb1bbd733d177004bc73d1924b9297f9c386ec0de77860b89",
+      "verdict": "proved",
+      "approx": "exact",
+      "assumptions": [
+        "minimal projected single-claim XDSL model without guards or composite states"
+      ]
+    },
+    {
+      "id": "LIFE-14b539fbadfea1ed",
+      "kind": "lifecycle-claim",
+      "subject": "entity:app.erp.aps.dao.entity.ErpApsOperationOrder.state:IN_PROGRESS",
+      "exprHash": "92ab638e3ceedeb8967716847d4320164207c715a37c8015b02c14655df000fd",
+      "verdict": "proved",
+      "approx": "exact",
+      "assumptions": [
+        "minimal projected single-claim XDSL model without guards or composite states"
+      ]
+    },
+    {
+      "id": "LIFE-17db0f9726d609be",
+      "kind": "lifecycle-claim",
+      "subject": "entity:app.erp.inv.dao.entity.ErpInvOwnershipTransfer.state:CONFIRMED",
+      "exprHash": "d25bb13b6efed7f461b101156e5e4e89591b7410845ea3a8f77f883ebf3f2c08",
+      "verdict": "proved",
+      "approx": "exact",
+      "assumptions": [
+        "minimal projected single-claim XDSL model without guards or composite states"
+      ]
+    },
+    {
+      "id": "LIFE-18056a0752a37ddc",
+      "kind": "lifecycle-claim",
+      "subject": "entity:app.erp.fin.dao.entity.ErpFinNotesReceivable.state:COLLECTION_PENDING",
+      "exprHash": "00636b88f09d89cf741f110de025b3f81ef8546bade2b502493c827993c8104b",
+      "verdict": "proved",
+      "approx": "exact",
+      "assumptions": [
+        "minimal projected single-claim XDSL model without guards or composite states"
+      ]
+    },
+    {
+      "id": "LIFE-191e608076e27343",
+      "kind": "lifecycle-claim",
+      "subject": "entity:app.erp.prj.dao.entity.ErpPrjProject.state:OPEN",
+      "exprHash": "296b84c7c6413d90f3803181d0ca0338aaefe125afe16567ed5215056f7de4c7",
+      "verdict": "proved",
+      "approx": "exact",
+      "assumptions": [
+        "minimal projected single-claim XDSL model without guards or composite states"
+      ]
+    },
+    {
+      "id": "LIFE-19d975f2f6dd205e",
+      "kind": "lifecycle-claim",
+      "subject": "entity:app.erp.fin.dao.entity.ErpFinNotesPayable.state:ISSUED",
+      "exprHash": "71cc5158028a71bea34c1db2087c9a22b15862a8c30da9cb49d2c40f49d67d01",
+      "verdict": "proved",
+      "approx": "exact",
+      "assumptions": [
+        "minimal projected single-claim XDSL model without guards or composite states"
+      ]
+    },
+    {
+      "id": "LIFE-1a71ef0972f03b32",
+      "kind": "lifecycle-claim",
+      "subject": "entity:app.erp.ast.dao.entity.ErpAstDepreciationSchedule.state:CANCELLED",
+      "exprHash": "e2d720299f1e6368def12fb3269874d5a92af271607dd7a51f93e1b4231601c0",
+      "verdict": "proved",
+      "approx": "exact",
+      "assumptions": [
+        "minimal projected single-claim XDSL model without guards or composite states"
+      ]
+    },
+    {
+      "id": "LIFE-1d1a6f1fa2416c6a",
+      "kind": "lifecycle-claim",
+      "subject": "entity:app.erp.aps.dao.entity.ErpApsOperationOrder.state:UNSCHEDULABLE",
+      "exprHash": "a23d6ae3df0d10aad8a2661c1db81af004136f22c37bc31b21695c84c30eefc4",
+      "verdict": "proved",
+      "approx": "exact",
+      "assumptions": [
+        "minimal projected single-claim XDSL model without guards or composite states"
+      ]
+    },
+    {
+      "id": "LIFE-1e17f167116c7249",
+      "kind": "lifecycle-claim",
+      "subject": "entity:app.erp.ast.dao.entity.ErpAstAsset.state:IDLE",
+      "exprHash": "912acd6f23dd5ed6df16152c1199e6f46177d1cfeccdaee6b166e4a1f1d0679b",
+      "verdict": "proved",
+      "approx": "exact",
+      "assumptions": [
+        "minimal projected single-claim XDSL model without guards or composite states"
+      ]
+    },
+    {
+      "id": "LIFE-20f31631a270945f",
+      "kind": "lifecycle-claim",
+      "subject": "entity:app.erp.mnt.dao.entity.ErpMntRequest.state:ACCEPTED",
+      "exprHash": "3b2e88b604ae288be81579edbc8dd4f4339231489d22de07dee8e1abf5bb39d5",
+      "verdict": "proved",
+      "approx": "exact",
+      "assumptions": [
+        "minimal projected single-claim XDSL model without guards or composite states"
+      ]
+    },
+    {
+      "id": "LIFE-21a980e7f2298e99",
+      "kind": "lifecycle-claim",
+      "subject": "entity:app.erp.prj.dao.entity.ErpPrjTimesheet.state:REJECTED",
+      "exprHash": "b9c2d6b1ace7eeaecbf95341da6d40cc19e425b657c27ffcfa9f4521c2166d0d",
+      "verdict": "proved",
+      "approx": "exact",
+      "assumptions": [
+        "minimal projected single-claim XDSL model without guards or composite states"
+      ]
+    },
+    {
+      "id": "LIFE-21b519af5fdfec1f",
+      "kind": "lifecycle-claim",
+      "subject": "entity:app.erp.b2b.dao.entity.ErpB2bPartnerProfile.state:CERTIFIED",
+      "exprHash": "6a732b060ff7b4d02e83cb06c3ac24a4ebc2519d108065371f429e6c1a5b8547",
+      "verdict": "proved",
+      "approx": "exact",
+      "assumptions": [
+        "minimal projected single-claim XDSL model without guards or composite states"
+      ]
+    },
+    {
+      "id": "LIFE-226b014fbdf997de",
+      "kind": "lifecycle-claim",
+      "subject": "entity:app.erp.mfg.dao.entity.ErpMfgMaterialIssue.state:DRAFT",
+      "exprHash": "b58d8ebaf96533a86bb42475126ee635118d0637cb913b0493334d3791bedd09",
+      "verdict": "proved",
+      "approx": "exact",
+      "assumptions": [
+        "minimal projected single-claim XDSL model without guards or composite states"
+      ]
+    },
+    {
+      "id": "LIFE-230820207429c245",
+      "kind": "lifecycle-claim",
+      "subject": "entity:app.erp.contract.dao.entity.ErpCtContract.state:DRAFT",
+      "exprHash": "ad490e66a30dbd5d0456adb506f29844bf93ca545db85143b5ee813a3a198509",
+      "verdict": "proved",
+      "approx": "exact",
+      "assumptions": [
+        "minimal projected single-claim XDSL model without guards or composite states"
+      ]
+    },
+    {
+      "id": "LIFE-23ea6113813857c8",
+      "kind": "lifecycle-claim",
+      "subject": "entity:app.erp.qa.dao.entity.ErpQaRecall.state:IN_PROGRESS",
+      "exprHash": "f660fa8235f5fcdc2245bde99a2f667f909c647d228f8241b12e360459743d36",
+      "verdict": "proved",
+      "approx": "exact",
+      "assumptions": [
+        "minimal projected single-claim XDSL model without guards or composite states"
+      ]
+    },
+    {
+      "id": "LIFE-242b179c963e8513",
+      "kind": "lifecycle-claim",
+      "subject": "entity:app.erp.mfg.dao.entity.ErpMfgJobCard.state:WORK_IN_PROGRESS",
+      "exprHash": "a3a2e7bd7836cbd37443129a2fbe80a9dacd5c6d39259f23107b3d1cea451fc8",
+      "verdict": "proved",
+      "approx": "exact",
+      "assumptions": [
+        "minimal projected single-claim XDSL model without guards or composite states"
+      ]
+    },
+    {
+      "id": "LIFE-253e1f23546b9a94",
+      "kind": "lifecycle-claim",
+      "subject": "entity:app.erp.ast.dao.entity.ErpAstAsset.state:IN_SERVICE",
+      "exprHash": "fb209c188567d7a1eff0fedcb1549d550c5ab5399e08b9a6e11bd4bd37a73e25",
+      "verdict": "proved",
+      "approx": "exact",
+      "assumptions": [
+        "minimal projected single-claim XDSL model without guards or composite states"
+      ]
+    },
+    {
+      "id": "LIFE-25bbeab894471c82",
+      "kind": "lifecycle-claim",
+      "subject": "entity:app.erp.prj.dao.entity.ErpPrjTask.state:IN_PROGRESS",
+      "exprHash": "ccc3094206a447230eff9729e6431df7cfbd88847bc243b912263bef38cbe3b3",
+      "verdict": "proved",
+      "approx": "exact",
+      "assumptions": [
+        "minimal projected single-claim XDSL model without guards or composite states"
+      ]
+    },
+    {
+      "id": "LIFE-266c593a25ef0fa2",
+      "kind": "lifecycle-claim",
+      "subject": "entity:app.erp.qa.dao.entity.ErpQaRecall.state:OPEN",
+      "exprHash": "6eb1730606e44ecdae7ac10ea789a56dd86191538db1912f40711efeeeab4906",
+      "verdict": "proved",
+      "approx": "exact",
+      "assumptions": [
+        "minimal projected single-claim XDSL model without guards or composite states"
+      ]
+    },
+    {
+      "id": "LIFE-280271bf72547686",
+      "kind": "lifecycle-claim",
+      "subject": "entity:app.erp.drp.dao.entity.ErpDrpPlan.state:COMPUTED",
+      "exprHash": "0c84e6c561a92afc4f4e0e6bb5b03c312791e05effdb25dbbc4333e91830e1ad",
+      "verdict": "proved",
+      "approx": "exact",
+      "assumptions": [
+        "minimal projected single-claim XDSL model without guards or composite states"
+      ]
+    },
+    {
+      "id": "LIFE-28f2619058a728d3",
+      "kind": "lifecycle-claim",
+      "subject": "entity:app.erp.prj.dao.entity.ErpPrjProject.state:DRAFT",
+      "exprHash": "8674f90c769cf24d592d72efe1bc0739326ef4ab7371d5ca96721cfb16dbe30c",
+      "verdict": "proved",
+      "approx": "exact",
+      "assumptions": [
+        "minimal projected single-claim XDSL model without guards or composite states"
+      ]
+    },
+    {
+      "id": "LIFE-29a82f30e73795ab",
+      "kind": "lifecycle-claim",
+      "subject": "entity:app.erp.ast.dao.entity.ErpAstMaintenance.state:IN_PROGRESS",
+      "exprHash": "d88d7e8d40c2e9baa264a8c88d731afd968537f75e6d7192c85fcab12c9918c8",
+      "verdict": "proved",
+      "approx": "exact",
+      "assumptions": [
+        "minimal projected single-claim XDSL model without guards or composite states"
+      ]
+    },
+    {
+      "id": "LIFE-2a906a7ad2bd91c6",
+      "kind": "lifecycle-claim",
+      "subject": "entity:app.erp.inv.dao.entity.ErpInvCostAdjust.state:DRAFT",
+      "exprHash": "1f21dec76024e6674a31b28ee3f378b6e45b52473a8e9edaadd6c54f65e83964",
+      "verdict": "proved",
+      "approx": "exact",
+      "assumptions": [
+        "minimal projected single-claim XDSL model without guards or composite states"
+      ]
+    },
+    {
+      "id": "LIFE-2c0f5568b1e21117",
+      "kind": "lifecycle-claim",
+      "subject": "entity:app.erp.md.dao.entity.ErpMdSupplierApproval.state:PROBATION",
+      "exprHash": "28e52c58fc7633b6b7c16f16583ff89f55bbdb93f11604b9400e3c6d8c1f8a04",
+      "verdict": "proved",
+      "approx": "exact",
+      "assumptions": [
+        "minimal projected single-claim XDSL model without guards or composite states"
+      ]
+    },
+    {
+      "id": "LIFE-30d3bac460c4efd0",
+      "kind": "lifecycle-claim",
+      "subject": "entity:app.erp.fin.dao.entity.ErpFinNotesReceivable.state:RECEIVED",
+      "exprHash": "a3c3d6d0f2ce7589fc0ed742081b993a13d01c84c78a99091d3097492fc4d940",
+      "verdict": "proved",
+      "approx": "exact",
+      "assumptions": [
+        "minimal projected single-claim XDSL model without guards or composite states"
+      ]
+    },
+    {
+      "id": "LIFE-3344339ccbc7c172",
+      "kind": "lifecycle-claim",
+      "subject": "entity:app.erp.mfg.dao.entity.ErpMfgMrpPlan.state:COMPLETED",
+      "exprHash": "a452d75439fd7b7de7cb29b21ddfc4f1f5a4155d585622db37346e495c45f77e",
+      "verdict": "proved",
+      "approx": "exact",
+      "assumptions": [
+        "minimal projected single-claim XDSL model without guards or composite states"
+      ]
+    },
+    {
+      "id": "LIFE-3345c32e38b89246",
+      "kind": "lifecycle-claim",
+      "subject": "entity:app.erp.crm.dao.entity.ErpCrmEvent.state:PLANNED",
+      "exprHash": "f1b10b51eadaca7f5d9f9de914f14fa6a10db77de3c70b414fb4917f2fb363c4",
+      "verdict": "proved",
+      "approx": "exact",
+      "assumptions": [
+        "minimal projected single-claim XDSL model without guards or composite states"
+      ]
+    },
+    {
+      "id": "LIFE-34c63a87e1a446c5",
+      "kind": "lifecycle-claim",
+      "subject": "entity:app.erp.crm.dao.entity.ErpCrmLead.state:QUALIFIED",
+      "exprHash": "826fa665cef7799e57a2b447bf34b40d71de0310c1072d1f16a1a6024e7a7ca7",
+      "verdict": "proved",
+      "approx": "exact",
+      "assumptions": [
+        "minimal projected single-claim XDSL model without guards or composite states"
+      ]
+    },
+    {
+      "id": "LIFE-35889bac138de661",
+      "kind": "lifecycle-claim",
+      "subject": "entity:app.erp.aps.dao.entity.ErpApsOperationOrder.state:DRAFT",
+      "exprHash": "a37b72664823472975db812cca233ef941a8fcbc435a0be8b37758dce748c29c",
+      "verdict": "proved",
+      "approx": "exact",
+      "assumptions": [
+        "minimal projected single-claim XDSL model without guards or composite states"
+      ]
+    },
+    {
+      "id": "LIFE-36a290aee57c964c",
+      "kind": "lifecycle-claim",
+      "subject": "entity:app.erp.ast.dao.entity.ErpAstMaintenance.state:POSTED",
+      "exprHash": "d53d4c23baa6f113103f0a92e1b1b6c8a133de72f1cf5520ec2212b1647e56b9",
+      "verdict": "proved",
+      "approx": "exact",
+      "assumptions": [
+        "minimal projected single-claim XDSL model without guards or composite states"
+      ]
+    },
+    {
+      "id": "LIFE-384de91f118b47a9",
+      "kind": "lifecycle-claim",
+      "subject": "entity:app.erp.mnt.dao.entity.ErpMntRequest.state:OPEN",
+      "exprHash": "83353e0e5d0e463283a59072ee274c9631d2e6da79e1b0452fbb2b556f511fb0",
+      "verdict": "proved",
+      "approx": "exact",
+      "assumptions": [
+        "minimal projected single-claim XDSL model without guards or composite states"
+      ]
+    },
+    {
+      "id": "LIFE-3a3367e900671b0b",
+      "kind": "lifecycle-claim",
+      "subject": "entity:app.erp.ast.dao.entity.ErpAstInventory.state:COUNTING",
+      "exprHash": "0d7883a8b0810e955a4559b17ba32ad6e163d44e653fdd87762e71c8cbb43eff",
+      "verdict": "proved",
+      "approx": "exact",
+      "assumptions": [
+        "minimal projected single-claim XDSL model without guards or composite states"
+      ]
+    },
+    {
+      "id": "LIFE-3aa75da9290882c4",
+      "kind": "lifecycle-claim",
+      "subject": "entity:app.erp.md.dao.entity.ErpMdSupplierApproval.state:APPLIED",
+      "exprHash": "134a483a3344eea4d1708a4f6720a97401b27027bf665154505948de802c43d4",
+      "verdict": "proved",
+      "approx": "exact",
+      "assumptions": [
+        "minimal projected single-claim XDSL model without guards or composite states"
+      ]
+    },
+    {
+      "id": "LIFE-3c82b39ecd73768e",
+      "kind": "lifecycle-claim",
+      "subject": "entity:app.erp.hr.dao.entity.ErpHrLeaveRequest.state:SUBMITTED",
+      "exprHash": "17669b4134fd3daa2e03682d938f19c5d912d9671834c66fbb5bca5676939ec4",
+      "verdict": "proved",
+      "approx": "exact",
+      "assumptions": [
+        "minimal projected single-claim XDSL model without guards or composite states"
+      ]
+    },
+    {
+      "id": "LIFE-3e82789f2c168716",
+      "kind": "lifecycle-claim",
+      "subject": "entity:app.erp.b2b.dao.entity.ErpB2bEdiDoc.state:SENT",
+      "exprHash": "c587c2d49d6c7a99cc71590b675c8d2540224e6675eabbd120e98edb918d62a4",
+      "verdict": "proved",
+      "approx": "exact",
+      "assumptions": [
+        "minimal projected single-claim XDSL model without guards or composite states"
+      ]
+    },
+    {
+      "id": "LIFE-3eab85bfab75f8f2",
+      "kind": "lifecycle-claim",
+      "subject": "entity:app.erp.ast.dao.entity.ErpAstMaintenance.state:DRAFT",
+      "exprHash": "d28bf4e6f9ef6804f675f492c0c5d42e9e77d472d330020bdbe2a944c3e1d1c0",
+      "verdict": "proved",
+      "approx": "exact",
+      "assumptions": [
+        "minimal projected single-claim XDSL model without guards or composite states"
+      ]
+    },
+    {
+      "id": "LIFE-410671b71e535637",
+      "kind": "lifecycle-claim",
+      "subject": "entity:app.erp.mnt.dao.entity.ErpMntRequest.state:IN_PROGRESS",
+      "exprHash": "b4c09fbf76cee7a27558f2f9df9ebbd23c53dd25e6b43c4ab4340a54ac993a31",
+      "verdict": "proved",
+      "approx": "exact",
+      "assumptions": [
+        "minimal projected single-claim XDSL model without guards or composite states"
+      ]
+    },
+    {
+      "id": "LIFE-4141e130c0ea9f7e",
+      "kind": "lifecycle-claim",
+      "subject": "entity:app.erp.prj.dao.entity.ErpPrjProject.state:DRAFT",
+      "exprHash": "44dd4de6da7f6d4adf70e8be1d4ccce49f4011f12b2ee6421d1a35eed9e9bfdc",
+      "verdict": "proved",
+      "approx": "exact",
+      "assumptions": [
+        "minimal projected single-claim XDSL model without guards or composite states"
+      ]
+    },
+    {
+      "id": "LIFE-42c440597a1c8b72",
+      "kind": "lifecycle-claim",
+      "subject": "entity:app.erp.contract.dao.entity.ErpCtContract.state:NEGOTIATION",
+      "exprHash": "228d917b816a1b8ce797c6c65ab0abd419ea26ea64862e76224436776a00d608",
+      "verdict": "proved",
+      "approx": "exact",
+      "assumptions": [
+        "minimal projected single-claim XDSL model without guards or composite states"
+      ]
+    },
+    {
+      "id": "LIFE-43e5fce8996a1b38",
+      "kind": "lifecycle-claim",
+      "subject": "entity:app.erp.b2b.dao.entity.ErpB2bAsn.state:MATCHED",
+      "exprHash": "159876a416a0356a519f97073c76c3ee550889248bd7138538560ce7cfc2c16d",
+      "verdict": "proved",
+      "approx": "exact",
+      "assumptions": [
+        "minimal projected single-claim XDSL model without guards or composite states"
+      ]
+    },
+    {
+      "id": "LIFE-4538510eb272d891",
+      "kind": "lifecycle-claim",
+      "subject": "entity:app.erp.drp.dao.entity.ErpDrpLine.state:APPROVED",
+      "exprHash": "c98b0d6bd324778d568bb4126d938aba8f15b7885e74e9e12d58cf036114d671",
+      "verdict": "proved",
+      "approx": "exact",
+      "assumptions": [
+        "minimal projected single-claim XDSL model without guards or composite states"
+      ]
+    },
+    {
+      "id": "LIFE-45b5d588da3c3519",
+      "kind": "lifecycle-claim",
+      "subject": "entity:app.erp.ast.dao.entity.ErpAstAsset.state:IN_SERVICE",
+      "exprHash": "6918afd42d3304ac87cdfd8f3467109d6d2f01c2520e37b158fec66dc6499ee4",
+      "verdict": "proved",
+      "approx": "exact",
+      "assumptions": [
+        "minimal projected single-claim XDSL model without guards or composite states"
+      ]
+    },
+    {
+      "id": "LIFE-4626f82d5a34c663",
+      "kind": "lifecycle-claim",
+      "subject": "entity:app.erp.contract.dao.entity.ErpCtContract.state:NEGOTIATION",
+      "exprHash": "6a1bc578ef65ca5f32e9a9ccaffda67fc75c91cc1f91a00d8d00e7c034478969",
+      "verdict": "proved",
+      "approx": "exact",
+      "assumptions": [
+        "minimal projected single-claim XDSL model without guards or composite states"
+      ]
+    },
+    {
+      "id": "LIFE-49187770eb07872c",
+      "kind": "lifecycle-claim",
+      "subject": "entity:app.erp.qa.dao.entity.ErpQaRecall.state:APPROVED",
+      "exprHash": "e2a34438863473eb4597c46ccde3730f7eab4f2c18c0322b2c5c5959d378f8a2",
+      "verdict": "proved",
+      "approx": "exact",
+      "assumptions": [
+        "minimal projected single-claim XDSL model without guards or composite states"
+      ]
+    },
+    {
+      "id": "LIFE-49e5bcb5701b693f",
+      "kind": "lifecycle-claim",
+      "subject": "entity:app.erp.mfg.dao.entity.ErpMfgJobCard.state:OPEN",
+      "exprHash": "802f28402d387a5750eb8c589fbdf5ab17a365a7fb2919c0f22ff86b0c69198d",
+      "verdict": "proved",
+      "approx": "exact",
+      "assumptions": [
+        "minimal projected single-claim XDSL model without guards or composite states"
+      ]
+    },
+    {
+      "id": "LIFE-4a70f362de57f1b8",
+      "kind": "lifecycle-claim",
+      "subject": "entity:app.erp.ast.dao.entity.ErpAstInventory.state:POSTED",
+      "exprHash": "3c1d0bc87122b16465bd475b82d9d336cda1b1e23918380c810714d789b1f84d",
+      "verdict": "proved",
+      "approx": "exact",
+      "assumptions": [
+        "minimal projected single-claim XDSL model without guards or composite states"
+      ]
+    },
+    {
+      "id": "LIFE-4e58697cb66debf5",
+      "kind": "lifecycle-claim",
+      "subject": "entity:app.erp.inv.dao.entity.ErpInvStockMove.state:CONFIRMED",
+      "exprHash": "b1ba2f71c8f3effb470a2a658bb80800f1be732aedc0be39947f01952fba77fb",
+      "verdict": "proved",
+      "approx": "exact",
+      "assumptions": [
+        "minimal projected single-claim XDSL model without guards or composite states"
+      ]
+    },
+    {
+      "id": "LIFE-4e5be84e47fc64de",
+      "kind": "lifecycle-claim",
+      "subject": "entity:app.erp.mfg.dao.entity.ErpMfgMrpPlan.state:RUNNING",
+      "exprHash": "8512015f657a2244a47216d78741beacd2c01665897bfcffbc2fdb05084daa33",
+      "verdict": "proved",
+      "approx": "exact",
+      "assumptions": [
+        "minimal projected single-claim XDSL model without guards or composite states"
+      ]
+    },
+    {
+      "id": "LIFE-508e96267200ecf9",
+      "kind": "lifecycle-claim",
+      "subject": "entity:app.erp.contract.dao.entity.ErpCtRebateSettlement.state:DRAFT",
+      "exprHash": "0d3d1bd58e14a41f449ca7f5c2dc3af1848f031d506af1e6ceea3d034c5421b9",
+      "verdict": "proved",
+      "approx": "exact",
+      "assumptions": [
+        "minimal projected single-claim XDSL model without guards or composite states"
+      ]
+    },
+    {
+      "id": "LIFE-514b1a51bce49a59",
+      "kind": "lifecycle-claim",
+      "subject": "entity:app.erp.mfg.dao.entity.ErpMfgForecast.state:APPROVED",
+      "exprHash": "8dd6a06da3117cd91f5c6a4b94befd2365e777755b03f6befdf25ad27a9af964",
+      "verdict": "proved",
+      "approx": "exact",
+      "assumptions": [
+        "minimal projected single-claim XDSL model without guards or composite states"
+      ]
+    },
+    {
+      "id": "LIFE-51fb033021140ab3",
+      "kind": "lifecycle-claim",
+      "subject": "entity:app.erp.sal.dao.entity.ErpSalOrder.state:SUBMITTED",
+      "exprHash": "8f8b1cf23f5ed540f14cf6ae6a978c30c18dd9811de26264ce987d1d20e5d281",
+      "verdict": "proved",
+      "approx": "exact",
+      "assumptions": [
+        "minimal projected single-claim XDSL model without guards or composite states"
+      ]
+    },
+    {
+      "id": "LIFE-52e3592ac552cc75",
+      "kind": "lifecycle-claim",
+      "subject": "entity:app.erp.hr.dao.entity.ErpHrLeaveRequest.state:SUBMITTED",
+      "exprHash": "074a6ea855235221d5f2b7f98f7a788b51ad3b787f250012628b07d750f5df8c",
+      "verdict": "proved",
+      "approx": "exact",
+      "assumptions": [
+        "minimal projected single-claim XDSL model without guards or composite states"
+      ]
+    },
+    {
+      "id": "LIFE-5393f953cde80446",
+      "kind": "lifecycle-claim",
+      "subject": "entity:app.erp.hr.dao.entity.ErpHrLeaveRequest.state:APPROVED",
+      "exprHash": "fda1b7bc04fc7e18c69ca292bfa5f4ea955712f9c68d15a5f6f02ae7d1123cf2",
+      "verdict": "proved",
+      "approx": "exact",
+      "assumptions": [
+        "minimal projected single-claim XDSL model without guards or composite states"
+      ]
+    },
+    {
+      "id": "LIFE-53aaea101a1b9b4a",
+      "kind": "lifecycle-claim",
+      "subject": "entity:app.erp.prj.dao.entity.ErpPrjTimesheet.state:SUBMITTED",
+      "exprHash": "69f4a214144798eb3e87b27fea872882e2f52af94759f04b658f8d0c9db0f114",
+      "verdict": "proved",
+      "approx": "exact",
+      "assumptions": [
+        "minimal projected single-claim XDSL model without guards or composite states"
+      ]
+    },
+    {
+      "id": "LIFE-546d582f8b463b27",
+      "kind": "lifecycle-claim",
+      "subject": "entity:app.erp.qa.dao.entity.ErpQaNonConformance.state:OPEN",
+      "exprHash": "55b80edf40386404e341870ce2b61d025a8287b9da5d160f7ad1f87ae51269a0",
+      "verdict": "proved",
+      "approx": "exact",
+      "assumptions": [
+        "minimal projected single-claim XDSL model without guards or composite states"
+      ]
+    },
+    {
+      "id": "LIFE-56ddb23b1e16af8b",
+      "kind": "lifecycle-claim",
+      "subject": "entity:app.erp.contract.dao.entity.ErpCtContract.state:ACTIVE",
+      "exprHash": "849e696da6515f5f0884f4710005380c323fc606d5ecde6426127989dcd5eb8c",
+      "verdict": "proved",
+      "approx": "exact",
+      "assumptions": [
+        "minimal projected single-claim XDSL model without guards or composite states"
+      ]
+    },
+    {
+      "id": "LIFE-56ebb79b53e4c582",
+      "kind": "lifecycle-claim",
+      "subject": "entity:app.erp.ast.dao.entity.ErpAstAsset.state:IDLE",
+      "exprHash": "497745bd4fe187a15710ce973080e6ca7b8bfcf4b40f6c0e7dd6631c867d0133",
+      "verdict": "proved",
+      "approx": "exact",
+      "assumptions": [
+        "minimal projected single-claim XDSL model without guards or composite states"
+      ]
+    },
+    {
+      "id": "LIFE-5721fface1ba8b0f",
+      "kind": "lifecycle-claim",
+      "subject": "entity:app.erp.log.dao.entity.ErpLogShipment.state:IN_TRANSIT",
+      "exprHash": "40db94147cabae6af9ba8e2ab871ea5f8bad79000d75805454db4bf148800408",
+      "verdict": "proved",
+      "approx": "exact",
+      "assumptions": [
+        "minimal projected single-claim XDSL model without guards or composite states"
+      ]
+    },
+    {
+      "id": "LIFE-578f3a7d13adc368",
+      "kind": "lifecycle-claim",
+      "subject": "entity:app.erp.crm.dao.entity.ErpCrmLead.state:LOST",
+      "exprHash": "5e26b867443947b7ecd3c7541dc0b7c320b33396fa429900167b590b667bcb6a",
+      "verdict": "proved",
+      "approx": "exact",
+      "assumptions": [
+        "minimal projected single-claim XDSL model without guards or composite states"
+      ]
+    },
+    {
+      "id": "LIFE-5864c55233ffa2a9",
+      "kind": "lifecycle-claim",
+      "subject": "entity:app.erp.fin.dao.entity.ErpFinAccountingPeriod.state:CLOSED_FINAL",
+      "exprHash": "429b601c9c617a73303846dbbeffb2daeba5807a1a3540536f691e456b029e23",
+      "verdict": "proved",
+      "approx": "exact",
+      "assumptions": [
+        "minimal projected single-claim XDSL model without guards or composite states"
+      ]
+    },
+    {
+      "id": "LIFE-59d1aec55ae4e41c",
+      "kind": "lifecycle-claim",
+      "subject": "entity:app.erp.contract.dao.entity.ErpCtContract.state:DRAFT",
+      "exprHash": "2181e12b3fe6653058ee9dfd52d8af8c38ce513a0be98bd4b5702daa10a144d6",
+      "verdict": "proved",
+      "approx": "exact",
+      "assumptions": [
+        "minimal projected single-claim XDSL model without guards or composite states"
+      ]
+    },
+    {
+      "id": "LIFE-5b064984a546a995",
+      "kind": "lifecycle-claim",
+      "subject": "entity:app.erp.sal.dao.entity.ErpSalOrder.state:REJECTED",
+      "exprHash": "127b6fdbfab1532567962939522301887c6f0ce47b0145cb72fc75784a135bec",
+      "verdict": "proved",
+      "approx": "exact",
+      "assumptions": [
+        "minimal projected single-claim XDSL model without guards or composite states"
+      ]
+    },
+    {
+      "id": "LIFE-5c1a760c644845c0",
+      "kind": "lifecycle-claim",
+      "subject": "entity:app.erp.mnt.dao.entity.ErpMntVisit.state:DRAFT",
+      "exprHash": "deebfe1627dcc354e830132ba6bb6a80451d8be879fe329d3ace9e6c522b7b8a",
+      "verdict": "proved",
+      "approx": "exact",
+      "assumptions": [
+        "minimal projected single-claim XDSL model without guards or composite states"
+      ]
+    },
+    {
+      "id": "LIFE-5d0de6abece24347",
+      "kind": "lifecycle-claim",
+      "subject": "entity:app.erp.b2b.dao.entity.ErpB2bEdiDoc.state:TO_SEND",
+      "exprHash": "3f62354a3df9765f5f54c3b91050f44a9c19e76058de5bd81ef65069bb186640",
+      "verdict": "proved",
+      "approx": "exact",
+      "assumptions": [
+        "minimal projected single-claim XDSL model without guards or composite states"
+      ]
+    },
+    {
+      "id": "LIFE-5ecc8f82d2db0048",
+      "kind": "lifecycle-claim",
+      "subject": "entity:app.erp.inv.dao.entity.ErpInvCostAdjust.state:DONE",
+      "exprHash": "d118c2c59abf27fae9adf4e2bdc1242b89a49e91782fb9c6f0a84f37132515e6",
+      "verdict": "proved",
+      "approx": "exact",
+      "assumptions": [
+        "minimal projected single-claim XDSL model without guards or composite states"
+      ]
+    },
+    {
+      "id": "LIFE-5ecd6dcf8bf78788",
+      "kind": "lifecycle-claim",
+      "subject": "entity:app.erp.contract.dao.entity.ErpCtContract.state:DRAFT",
+      "exprHash": "aba146b948fb4ef164a39ecd6ec5e666fbaa9f8220ee97be975ff07ffbd12aec",
+      "verdict": "proved",
+      "approx": "exact",
+      "assumptions": [
+        "minimal projected single-claim XDSL model without guards or composite states"
+      ]
+    },
+    {
+      "id": "LIFE-5f5b2450a55fceb0",
+      "kind": "lifecycle-claim",
+      "subject": "entity:app.erp.ast.dao.entity.ErpAstDepreciationSchedule.state:PENDING",
+      "exprHash": "0bc7d3be83e2cccd8a09953dfe4059ab193a00a328b544dd8eae406fe3337c1c",
+      "verdict": "proved",
+      "approx": "exact",
+      "assumptions": [
+        "minimal projected single-claim XDSL model without guards or composite states"
+      ]
+    },
+    {
+      "id": "LIFE-5fafc5e50e9a370b",
+      "kind": "lifecycle-claim",
+      "subject": "entity:app.erp.b2b.dao.entity.ErpB2bEdiDoc.state:ERROR",
+      "exprHash": "00f7fefb4ae57d85658033ab3f79b059b4bd277eef21074e12ecda83d2fde8c0",
+      "verdict": "proved",
+      "approx": "exact",
+      "assumptions": [
+        "minimal projected single-claim XDSL model without guards or composite states"
+      ]
+    },
+    {
+      "id": "LIFE-5ffb76d053c926a2",
+      "kind": "lifecycle-claim",
+      "subject": "entity:app.erp.fin.dao.entity.ErpFinVoucher.state:DRAFT",
+      "exprHash": "f9181f031643812cbc02812aaf28d01b32a0778111cf44d7ee2eea6a00ca6a07",
+      "verdict": "proved",
+      "approx": "exact",
+      "assumptions": [
+        "minimal projected single-claim XDSL model without guards or composite states"
+      ]
+    },
+    {
+      "id": "LIFE-606da0718d648947",
+      "kind": "lifecycle-claim",
+      "subject": "entity:app.erp.mnt.dao.entity.ErpMntVisit.state:SCHEDULED",
+      "exprHash": "0d794a08466dd426612b94ca6bac8ea12ede78c7e5dd5f1da8d32adf10dabb75",
+      "verdict": "proved",
+      "approx": "exact",
+      "assumptions": [
+        "minimal projected single-claim XDSL model without guards or composite states"
+      ]
+    },
+    {
+      "id": "LIFE-62b51eaab36b9c22",
+      "kind": "lifecycle-claim",
+      "subject": "entity:app.erp.fin.dao.entity.ErpFinNotesReceivable.state:COLLECTION_PENDING",
+      "exprHash": "42082f2caef8385a0370ce8f9b2e7a3a389be544f2969c337753095dd16c0ece",
+      "verdict": "proved",
+      "approx": "exact",
+      "assumptions": [
+        "minimal projected single-claim XDSL model without guards or composite states"
+      ]
+    },
+    {
+      "id": "LIFE-63779c50794c883f",
+      "kind": "lifecycle-claim",
+      "subject": "entity:app.erp.crm.dao.entity.ErpCrmLead.state:NEW",
+      "exprHash": "2d3b2e87704da116d79552a687372c0a3683011d64ff92f70848b39ab9d291c7",
+      "verdict": "proved",
+      "approx": "exact",
+      "assumptions": [
+        "minimal projected single-claim XDSL model without guards or composite states"
+      ]
+    },
+    {
+      "id": "LIFE-63c6829b41c59105",
+      "kind": "lifecycle-claim",
+      "subject": "entity:app.erp.prj.dao.entity.ErpPrjTimesheet.state:UNSUBMITTED",
+      "exprHash": "0bccf8ad908e488a59f8d1cdbd86812b0b67d8fba51ca9875d33a657ae49cb9f",
+      "verdict": "proved",
+      "approx": "exact",
+      "assumptions": [
+        "minimal projected single-claim XDSL model without guards or composite states"
+      ]
+    },
+    {
+      "id": "LIFE-651f0f83c07ea9d9",
+      "kind": "lifecycle-claim",
+      "subject": "entity:app.erp.log.dao.entity.ErpLogShipment.state:DISPATCHED",
+      "exprHash": "37e6d676fca6fb3cf5b950f63674b5c350e102c0f51c1f23ccc15abfd991cf9d",
+      "verdict": "proved",
+      "approx": "exact",
+      "assumptions": [
+        "minimal projected single-claim XDSL model without guards or composite states"
+      ]
+    },
+    {
+      "id": "LIFE-65c188179a19782b",
+      "kind": "lifecycle-claim",
+      "subject": "entity:app.erp.fin.dao.entity.ErpFinNotesReceivable.state:RECEIVED",
+      "exprHash": "56cd789e3185105733ef834cfe64c0dab95410327197dc51c2fcafc354e4b175",
+      "verdict": "proved",
+      "approx": "exact",
+      "assumptions": [
+        "minimal projected single-claim XDSL model without guards or composite states"
+      ]
+    },
+    {
+      "id": "LIFE-65fe9dd47d1b287f",
+      "kind": "lifecycle-claim",
+      "subject": "entity:app.erp.fin.dao.entity.ErpFinNotesPayable.state:ISSUED",
+      "exprHash": "25572e1e48b640647b5ec450c6388660b0d93121500651433c745e0e20dd03f4",
+      "verdict": "proved",
+      "approx": "exact",
+      "assumptions": [
+        "minimal projected single-claim XDSL model without guards or composite states"
+      ]
+    },
+    {
+      "id": "LIFE-67957c9a4ed1acbf",
+      "kind": "lifecycle-claim",
+      "subject": "entity:app.erp.hr.dao.entity.ErpHrEmploymentContract.state:EXPIRED",
+      "exprHash": "b9607bc0f6343d656fef2bb4847580d659e9576d73bd8f54b712fb8eb574831f",
+      "verdict": "proved",
+      "approx": "exact",
+      "assumptions": [
+        "minimal projected single-claim XDSL model without guards or composite states"
+      ]
+    },
+    {
+      "id": "LIFE-67f3e257b2cff4ae",
+      "kind": "lifecycle-claim",
+      "subject": "entity:app.erp.cs.dao.entity.ErpCsTicket.state:IN_PROGRESS",
+      "exprHash": "310b11d0abd80000fd725abfe5cba89a06107efe3fe7d3437493dd99fa8bd417",
+      "verdict": "proved",
+      "approx": "exact",
+      "assumptions": [
+        "minimal projected single-claim XDSL model without guards or composite states"
+      ]
+    },
+    {
+      "id": "LIFE-685457e01ad13421",
+      "kind": "lifecycle-claim",
+      "subject": "entity:app.erp.ast.dao.entity.ErpAstInventory.state:RECONCILING",
+      "exprHash": "48137d23d3dd0c078518b76a11af8f2abdb0f328e9aaa9b9b59e556707c20539",
+      "verdict": "proved",
+      "approx": "exact",
+      "assumptions": [
+        "minimal projected single-claim XDSL model without guards or composite states"
+      ]
+    },
+    {
+      "id": "LIFE-686cbaa237d053ea",
+      "kind": "lifecycle-claim",
+      "subject": "entity:app.erp.inv.dao.entity.ErpInvTransferOrder.state:DRAFT",
+      "exprHash": "34bf879d76a624f1da9e5a5b77ddc351a5c5c5dbdcfa6d700c08ba4a0d793ea3",
+      "verdict": "proved",
+      "approx": "exact",
+      "assumptions": [
+        "minimal projected single-claim XDSL model without guards or composite states"
+      ]
+    },
+    {
+      "id": "LIFE-68c316227799bf55",
+      "kind": "lifecycle-claim",
+      "subject": "entity:app.erp.inv.dao.entity.ErpInvCostAdjust.state:CONFIRMED",
+      "exprHash": "3f96429c8d59b648655f0e567c93c5c6eab7a23302a76d9e589ab0678c85d254",
+      "verdict": "proved",
+      "approx": "exact",
+      "assumptions": [
+        "minimal projected single-claim XDSL model without guards or composite states"
+      ]
+    },
+    {
+      "id": "LIFE-69a9478ffbb59074",
+      "kind": "lifecycle-claim",
+      "subject": "entity:app.erp.hr.dao.entity.ErpHrTimesheet.state:SUBMITTED",
+      "exprHash": "4d2e43af6cdfc2aa2736466a364011cf52298c15e1d8ae8f03cd3258f2c9fca0",
+      "verdict": "proved",
+      "approx": "exact",
+      "assumptions": [
+        "minimal projected single-claim XDSL model without guards or composite states"
+      ]
+    },
+    {
+      "id": "LIFE-6a37d91c993e2342",
+      "kind": "lifecycle-claim",
+      "subject": "entity:app.erp.hr.dao.entity.ErpHrTimesheet.state:REJECTED",
+      "exprHash": "ce8e4cffd7da241b683a9c2a7c6d3be774dd730ade28050925209d21f1dc7452",
+      "verdict": "proved",
+      "approx": "exact",
+      "assumptions": [
+        "minimal projected single-claim XDSL model without guards or composite states"
+      ]
+    },
+    {
+      "id": "LIFE-6dcfdaa76c84c61c",
+      "kind": "lifecycle-claim",
+      "subject": "entity:app.erp.ast.dao.entity.ErpAstAsset.state:IN_SERVICE",
+      "exprHash": "345a40456f020b4309bc379e464191e1cfe00ef199c86214580b33bff2069a7d",
+      "verdict": "proved",
+      "approx": "exact",
+      "assumptions": [
+        "minimal projected single-claim XDSL model without guards or composite states"
+      ]
+    },
+    {
+      "id": "LIFE-6dd1e6806e7b9f00",
+      "kind": "lifecycle-claim",
+      "subject": "entity:app.erp.contract.dao.entity.ErpCtContract.state:NEGOTIATION",
+      "exprHash": "378b9e596db6b54dbcf404004d7122ca7c3d604cd36cd87e8082d291d1a97d39",
+      "verdict": "proved",
+      "approx": "exact",
+      "assumptions": [
+        "minimal projected single-claim XDSL model without guards or composite states"
+      ]
+    },
+    {
+      "id": "LIFE-6dd7fef72a7846dd",
+      "kind": "lifecycle-claim",
+      "subject": "entity:app.erp.b2b.dao.entity.ErpB2bEdiDoc.state:ERROR",
+      "exprHash": "19ba6e2ac45dbac90ffa03ea8c311c6c2387514e89f0d22f0ec8ecc7accac9f7",
+      "verdict": "proved",
+      "approx": "exact",
+      "assumptions": [
+        "minimal projected single-claim XDSL model without guards or composite states"
+      ]
+    },
+    {
+      "id": "LIFE-6e83db57d93dba8d",
+      "kind": "lifecycle-claim",
+      "subject": "entity:app.erp.prj.dao.entity.ErpPrjProject.state:ON_HOLD",
+      "exprHash": "1c354efe6eb4c3408543605ce1cb5cbabe2c8f9bcade6e70bce4182c072e08f3",
+      "verdict": "proved",
+      "approx": "exact",
+      "assumptions": [
+        "minimal projected single-claim XDSL model without guards or composite states"
+      ]
+    },
+    {
+      "id": "LIFE-6f2c9ad7b8630d8e",
+      "kind": "lifecycle-claim",
+      "subject": "entity:app.erp.hr.dao.entity.ErpHrEmploymentContract.state:ACTIVE",
+      "exprHash": "8b7a2e55a8b16b21ce34ebafba012338e7371145fc8e03d1dd51f2d66a70b056",
+      "verdict": "proved",
+      "approx": "exact",
+      "assumptions": [
+        "minimal projected single-claim XDSL model without guards or composite states"
+      ]
+    },
+    {
+      "id": "LIFE-724d10c510dcaef9",
+      "kind": "lifecycle-claim",
+      "subject": "entity:app.erp.inv.dao.entity.ErpInvLandedCost.state:DONE",
+      "exprHash": "61c970c4464f7ef8c1311d1776e3519ac1c39f25a965ccc6425e13e9bfed4e34",
+      "verdict": "proved",
+      "approx": "exact",
+      "assumptions": [
+        "minimal projected single-claim XDSL model without guards or composite states"
+      ]
+    },
+    {
+      "id": "LIFE-7259d316c55fb2f2",
+      "kind": "lifecycle-claim",
+      "subject": "entity:app.erp.aps.dao.entity.ErpApsOperationOrder.state:IN_PROGRESS",
+      "exprHash": "4d3ab21823234cdc80ef7a18a722489e9c2caf0faa492a20f126a6e6001a0d22",
+      "verdict": "proved",
+      "approx": "exact",
+      "assumptions": [
+        "minimal projected single-claim XDSL model without guards or composite states"
+      ]
+    },
+    {
+      "id": "LIFE-732a7639bbf24600",
+      "kind": "lifecycle-claim",
+      "subject": "entity:app.erp.aps.dao.entity.ErpApsOperationOrder.state:HOLD",
+      "exprHash": "edb073bc28a87b1c7eafae0ccedbad914f7f80d0dc5f6c4f16c262b4799092c3",
+      "verdict": "proved",
+      "approx": "exact",
+      "assumptions": [
+        "minimal projected single-claim XDSL model without guards or composite states"
+      ]
+    },
+    {
+      "id": "LIFE-732b10b3c414bfb0",
+      "kind": "lifecycle-claim",
+      "subject": "entity:app.erp.log.dao.entity.ErpLogShipment.state:ADVISED",
+      "exprHash": "54392f55ef4375e63b474daf276c818c70f3be612b370175f57b673a7ea9cb5a",
+      "verdict": "proved",
+      "approx": "exact",
+      "assumptions": [
+        "minimal projected single-claim XDSL model without guards or composite states"
+      ]
+    },
+    {
+      "id": "LIFE-74d85b1c3beacf26",
+      "kind": "lifecycle-claim",
+      "subject": "entity:app.erp.b2b.dao.entity.ErpB2bPartnerProfile.state:CERTIFIED",
+      "exprHash": "40bba1b6a79b6c588754279a2d98424417fc4b4ed1754cf369848eafcaa8e472",
+      "verdict": "proved",
+      "approx": "exact",
+      "assumptions": [
+        "minimal projected single-claim XDSL model without guards or composite states"
+      ]
+    },
+    {
+      "id": "LIFE-754a828083939b6d",
+      "kind": "lifecycle-claim",
+      "subject": "entity:app.erp.fin.dao.entity.ErpFinNotesPayable.state:ISSUED",
+      "exprHash": "7a763322441fc80c38e3b3feff49ce273373597c927580bdee2b954303fe1d0d",
+      "verdict": "proved",
+      "approx": "exact",
+      "assumptions": [
+        "minimal projected single-claim XDSL model without guards or composite states"
+      ]
+    },
+    {
+      "id": "LIFE-755a1d07c92b2a10",
+      "kind": "lifecycle-claim",
+      "subject": "entity:app.erp.mnt.dao.entity.ErpMntRequest.state:OPEN",
+      "exprHash": "217c23d8b16b41ff80eaa6dd6329c983a7f77b2b48aa44c020b27e1cb08b6061",
+      "verdict": "proved",
+      "approx": "exact",
+      "assumptions": [
+        "minimal projected single-claim XDSL model without guards or composite states"
+      ]
+    },
+    {
+      "id": "LIFE-7561b5385bc22daf",
+      "kind": "lifecycle-claim",
+      "subject": "entity:app.erp.hr.dao.entity.ErpHrTimesheet.state:SUBMITTED",
+      "exprHash": "a0693997aed39264483c959be37ecc207f12792b0685772cc6085ed6429d0808",
+      "verdict": "proved",
+      "approx": "exact",
+      "assumptions": [
+        "minimal projected single-claim XDSL model without guards or composite states"
+      ]
+    },
+    {
+      "id": "LIFE-75e9f427a10f1060",
+      "kind": "lifecycle-claim",
+      "subject": "entity:app.erp.ast.dao.entity.ErpAstAsset.state:IN_SERVICE",
+      "exprHash": "e7f82880514fafa9faf13b1d6609ec85617cc7d078d71a08361eb5885a5d46cf",
+      "verdict": "proved",
+      "approx": "exact",
+      "assumptions": [
+        "minimal projected single-claim XDSL model without guards or composite states"
+      ]
+    },
+    {
+      "id": "LIFE-76d8e5545b3dbaac",
+      "kind": "lifecycle-claim",
+      "subject": "entity:app.erp.b2b.dao.entity.ErpB2bEdiDoc.state:SENT",
+      "exprHash": "73d54c09dc13c48ca1d92ec4d5d9dc8fac8f1a0cb9f597a387b4a626142c2c1a",
+      "verdict": "proved",
+      "approx": "exact",
+      "assumptions": [
+        "minimal projected single-claim XDSL model without guards or composite states"
+      ]
+    },
+    {
+      "id": "LIFE-771c25fcd354275d",
+      "kind": "lifecycle-claim",
+      "subject": "entity:app.erp.aps.dao.entity.ErpApsOperationOrder.state:PLANNED",
+      "exprHash": "576f118506565b430b99d22b6e2b070de6b61f4e38f5403868f1c9c4ac8152a5",
+      "verdict": "proved",
+      "approx": "exact",
+      "assumptions": [
+        "minimal projected single-claim XDSL model without guards or composite states"
+      ]
+    },
+    {
+      "id": "LIFE-784e2b63a1b3a7a8",
+      "kind": "lifecycle-claim",
+      "subject": "entity:app.erp.log.dao.entity.ErpLogShipment.state:DRAFT",
+      "exprHash": "abfe6ad40d75a8d79aaf23fdaefa9f5e04c7f1fe5a2ba75d85e7fba68897affc",
+      "verdict": "proved",
+      "approx": "exact",
+      "assumptions": [
+        "minimal projected single-claim XDSL model without guards or composite states"
+      ]
+    },
+    {
+      "id": "LIFE-785ac4f062d6d730",
+      "kind": "lifecycle-claim",
+      "subject": "entity:app.erp.ast.dao.entity.ErpAstInventory.state:DRAFT",
+      "exprHash": "f220e9c9159572e82b72f2d8c271be330b93204967f6d8d82350e5f47cf19013",
+      "verdict": "proved",
+      "approx": "exact",
+      "assumptions": [
+        "minimal projected single-claim XDSL model without guards or composite states"
+      ]
+    },
+    {
+      "id": "LIFE-7ba0e232d0b25987",
+      "kind": "lifecycle-claim",
+      "subject": "entity:app.erp.mfg.dao.entity.ErpMfgJobCard.state:ON_HOLD",
+      "exprHash": "57699e860d8bbf8fd2a3de96f2c8148c05438f52b09da6f668c85883d9a5bd46",
+      "verdict": "proved",
+      "approx": "exact",
+      "assumptions": [
+        "minimal projected single-claim XDSL model without guards or composite states"
+      ]
+    },
+    {
+      "id": "LIFE-7bdf8289b424922e",
+      "kind": "lifecycle-claim",
+      "subject": "entity:app.erp.inv.dao.entity.ErpInvLandedCost.state:DRAFT",
+      "exprHash": "8ad0428f35c3c23d5f90c46ec47bfaa7399f221966e1c8dc76eb1d0c5c2df882",
+      "verdict": "proved",
+      "approx": "exact",
+      "assumptions": [
+        "minimal projected single-claim XDSL model without guards or composite states"
+      ]
+    },
+    {
+      "id": "LIFE-7c23290f7031f74d",
+      "kind": "lifecycle-claim",
+      "subject": "entity:app.erp.ast.dao.entity.ErpAstDepreciationSchedule.state:PENDING",
+      "exprHash": "935177bd466e760abeafede330bc03f766e3c1b963f5d61781016fe8d94de42f",
+      "verdict": "proved",
+      "approx": "exact",
+      "assumptions": [
+        "minimal projected single-claim XDSL model without guards or composite states"
+      ]
+    },
+    {
+      "id": "LIFE-7ced5892a418fc44",
+      "kind": "lifecycle-claim",
+      "subject": "entity:app.erp.b2b.dao.entity.ErpB2bPartnerProfile.state:PRODUCTION",
+      "exprHash": "52dbdfe50ad50aa951741c0fadf567f87434f866924ab2892079ed642e5af005",
+      "verdict": "proved",
+      "approx": "exact",
+      "assumptions": [
+        "minimal projected single-claim XDSL model without guards or composite states"
+      ]
+    },
+    {
+      "id": "LIFE-7d7b7f93fa700c1e",
+      "kind": "lifecycle-claim",
+      "subject": "entity:app.erp.crm.dao.entity.ErpCrmLead.state:NEW",
+      "exprHash": "52836896ddede5072d5547a1cd075a80ce0f65658953cdb439c28aae7388cba0",
+      "verdict": "proved",
+      "approx": "exact",
+      "assumptions": [
+        "minimal projected single-claim XDSL model without guards or composite states"
+      ]
+    },
+    {
+      "id": "LIFE-7f4dafe83964509a",
+      "kind": "lifecycle-claim",
+      "subject": "entity:app.erp.mnt.dao.entity.ErpMntVisit.state:IN_PROGRESS",
+      "exprHash": "5538ca6658644b89a107d993fb7347734608862b8b11ea549336a019458acb4a",
+      "verdict": "proved",
+      "approx": "exact",
+      "assumptions": [
+        "minimal projected single-claim XDSL model without guards or composite states"
+      ]
+    },
+    {
+      "id": "LIFE-7ffaa117de3f0972",
+      "kind": "lifecycle-claim",
+      "subject": "entity:app.erp.contract.dao.entity.ErpCtContract.state:ACTIVE",
+      "exprHash": "810e4a54f7ac4b00ef428dcf55365373a7b9e8ae14bc9860925f589c12110249",
+      "verdict": "proved",
+      "approx": "exact",
+      "assumptions": [
+        "minimal projected single-claim XDSL model without guards or composite states"
+      ]
+    },
+    {
+      "id": "LIFE-8073537c095adf53",
+      "kind": "lifecycle-claim",
+      "subject": "entity:app.erp.b2b.dao.entity.ErpB2bEdiDoc.state:TO_SEND",
+      "exprHash": "2dc9f0c5ad2154d9b1f047f4f6e2df0b7357d8b30670538cb1095fcb9f94d35c",
+      "verdict": "proved",
+      "approx": "exact",
+      "assumptions": [
+        "minimal projected single-claim XDSL model without guards or composite states"
+      ]
+    },
+    {
+      "id": "LIFE-809daae106b0fd9f",
+      "kind": "lifecycle-claim",
+      "subject": "entity:app.erp.inv.dao.entity.ErpInvStockTake.state:CONFIRMED",
+      "exprHash": "8a533cd3a2f9eac86ef4d1ec26bd43d896bfd9c8f8ab8961a1c388e8c9590e84",
+      "verdict": "proved",
+      "approx": "exact",
+      "assumptions": [
+        "minimal projected single-claim XDSL model without guards or composite states"
+      ]
+    },
+    {
+      "id": "LIFE-80ba330277e7a137",
+      "kind": "lifecycle-claim",
+      "subject": "entity:app.erp.drp.dao.entity.ErpDrpPlan.state:APPROVED",
+      "exprHash": "4b9d4115d962ffadc86764ee08c495a12eff8397333c5cd646626c9d0ddb5cbc",
+      "verdict": "proved",
+      "approx": "exact",
+      "assumptions": [
+        "minimal projected single-claim XDSL model without guards or composite states"
+      ]
+    },
+    {
+      "id": "LIFE-82ac539b95e91a60",
+      "kind": "lifecycle-claim",
+      "subject": "entity:app.erp.aps.dao.entity.ErpApsOperationOrder.state:DRAFT",
+      "exprHash": "83188e05dbc59f54a27c357233657994ef4588f7cfa102d3b83df02d68d213f1",
+      "verdict": "proved",
+      "approx": "exact",
+      "assumptions": [
+        "minimal projected single-claim XDSL model without guards or composite states"
+      ]
+    },
+    {
+      "id": "LIFE-84e1daa6cd55222b",
+      "kind": "lifecycle-claim",
+      "subject": "entity:app.erp.log.dao.entity.ErpLogShipment.state:ADVISED",
+      "exprHash": "5f7e41888a71df23aea6688d3aab45b6848a30262684e13d12a7bcaa4991b10d",
+      "verdict": "proved",
+      "approx": "exact",
+      "assumptions": [
+        "minimal projected single-claim XDSL model without guards or composite states"
+      ]
+    },
+    {
+      "id": "LIFE-85092f7742e3e576",
+      "kind": "lifecycle-claim",
+      "subject": "entity:app.erp.mfg.dao.entity.ErpMfgMrpPlan.state:DRAFT",
+      "exprHash": "40b67d248198eebfa47b8d42ec110b2f53848c85b058ff7ad876f58a681e0059",
+      "verdict": "proved",
+      "approx": "exact",
+      "assumptions": [
+        "minimal projected single-claim XDSL model without guards or composite states"
+      ]
+    },
+    {
+      "id": "LIFE-8625e9b1aa974625",
+      "kind": "lifecycle-claim",
+      "subject": "entity:app.erp.ast.dao.entity.ErpAstInventory.state:DRAFT",
+      "exprHash": "94604e1b67a3f87bb50be42531b22b11c71947fc3ea914d6f486bb74f5975626",
+      "verdict": "proved",
+      "approx": "exact",
+      "assumptions": [
+        "minimal projected single-claim XDSL model without guards or composite states"
+      ]
+    },
+    {
+      "id": "LIFE-86c18f60a04b73b9",
+      "kind": "lifecycle-claim",
+      "subject": "entity:app.erp.md.dao.entity.ErpMdSupplierApproval.state:REJECTED",
+      "exprHash": "314eb6af83d0e785e70a44eff4d09eb702841d3eb419bd7a4258279069dac2f2",
+      "verdict": "proved",
+      "approx": "exact",
+      "assumptions": [
+        "minimal projected single-claim XDSL model without guards or composite states"
+      ]
+    },
+    {
+      "id": "LIFE-887d614e1775e306",
+      "kind": "lifecycle-claim",
+      "subject": "entity:app.erp.crm.dao.entity.ErpCrmLead.state:NEW",
+      "exprHash": "780aaf967b0f0fce3fbf37ac4b20d4583768cf2403d13ea2fb4e5f5c8d6398e0",
+      "verdict": "proved",
+      "approx": "exact",
+      "assumptions": [
+        "minimal projected single-claim XDSL model without guards or composite states"
+      ]
+    },
+    {
+      "id": "LIFE-88e234d98b622132",
+      "kind": "lifecycle-claim",
+      "subject": "entity:app.erp.aps.dao.entity.ErpApsOperationOrder.state:ON_HOLD",
+      "exprHash": "1e99d69bddd23d2abcb6495dc9df74118bdec8c42fc73c3fdeb4dee15869a57f",
+      "verdict": "proved",
+      "approx": "exact",
+      "assumptions": [
+        "minimal projected single-claim XDSL model without guards or composite states"
+      ]
+    },
+    {
+      "id": "LIFE-897d1ce38af57d63",
+      "kind": "lifecycle-claim",
+      "subject": "entity:app.erp.cs.dao.entity.ErpCsTicket.state:IN_PROGRESS",
+      "exprHash": "3db2c35baf0d1a6eb2aac714e1088dd5bcf10d3be207ed2b3f87264b9403cb51",
+      "verdict": "proved",
+      "approx": "exact",
+      "assumptions": [
+        "minimal projected single-claim XDSL model without guards or composite states"
+      ]
+    },
+    {
+      "id": "LIFE-8a58ed7b68cf1e21",
+      "kind": "lifecycle-claim",
+      "subject": "entity:app.erp.contract.dao.entity.ErpCtContract.state:ACTIVE",
+      "exprHash": "008889d12859011eb09c656f9398cf3021019c44403cd391ed92710654db4aa1",
+      "verdict": "proved",
+      "approx": "exact",
+      "assumptions": [
+        "minimal projected single-claim XDSL model without guards or composite states"
+      ]
+    },
+    {
+      "id": "LIFE-8ab9183c934227f2",
+      "kind": "lifecycle-claim",
+      "subject": "entity:app.erp.b2b.dao.entity.ErpB2bPartnerProfile.state:TESTING",
+      "exprHash": "8b1068b7a5e3944158f421a6bf00f890d02f8c1a1f336319cfca4603c40547bf",
+      "verdict": "proved",
+      "approx": "exact",
+      "assumptions": [
+        "minimal projected single-claim XDSL model without guards or composite states"
+      ]
+    },
+    {
+      "id": "LIFE-8acf78552bed04de",
+      "kind": "lifecycle-claim",
+      "subject": "entity:app.erp.inv.dao.entity.ErpInvOwnershipTransfer.state:CONFIRMED",
+      "exprHash": "70fdf2e3224fdb63eaa820482dc72f69fa5ece1fae8f953a833991d4070858fc",
+      "verdict": "proved",
+      "approx": "exact",
+      "assumptions": [
+        "minimal projected single-claim XDSL model without guards or composite states"
+      ]
+    },
+    {
+      "id": "LIFE-8b863aefc0028caf",
+      "kind": "lifecycle-claim",
+      "subject": "entity:app.erp.mnt.dao.entity.ErpMntVisit.state:DRAFT",
+      "exprHash": "f9e9c5f85ec38a45aed052f8ee1a8f3fba78520d648954b304762ddcf387eeb3",
+      "verdict": "proved",
+      "approx": "exact",
+      "assumptions": [
+        "minimal projected single-claim XDSL model without guards or composite states"
+      ]
+    },
+    {
+      "id": "LIFE-8c70fa0d1591bff8",
+      "kind": "lifecycle-claim",
+      "subject": "entity:app.erp.inv.dao.entity.ErpInvStockTake.state:DRAFT",
+      "exprHash": "fee26dce524a37a1a42db3aa45a604ca7f99a9d586f18a7612ab44abcd754fb2",
+      "verdict": "proved",
+      "approx": "exact",
+      "assumptions": [
+        "minimal projected single-claim XDSL model without guards or composite states"
+      ]
+    },
+    {
+      "id": "LIFE-8dc7f67d574a2bc1",
+      "kind": "lifecycle-claim",
+      "subject": "entity:app.erp.ast.dao.entity.ErpAstAsset.state:DRAFT",
+      "exprHash": "7b3ee12fa9d385504c0b56aa64dec0c2daeff642b1ce49f9dd2f8f18f0986ba8",
+      "verdict": "proved",
+      "approx": "exact",
+      "assumptions": [
+        "minimal projected single-claim XDSL model without guards or composite states"
+      ]
+    },
+    {
+      "id": "LIFE-91585c31c7f1da12",
+      "kind": "lifecycle-claim",
+      "subject": "entity:app.erp.md.dao.entity.ErpMdSupplierApproval.state:APPROVED",
+      "exprHash": "8832eadddeaf404912d30d3b0a4e60794dcb2a016d413d3a8855aa900509291c",
+      "verdict": "proved",
+      "approx": "exact",
+      "assumptions": [
+        "minimal projected single-claim XDSL model without guards or composite states"
+      ]
+    },
+    {
+      "id": "LIFE-923a19b0cbd7357e",
+      "kind": "lifecycle-claim",
+      "subject": "entity:app.erp.hr.dao.entity.ErpHrTimesheet.state:DRAFT",
+      "exprHash": "694f191ce4f827e16ecc8b72da73bef7dca9eb8b42b6453a7bb511b19a3762dc",
+      "verdict": "proved",
+      "approx": "exact",
+      "assumptions": [
+        "minimal projected single-claim XDSL model without guards or composite states"
+      ]
+    },
+    {
+      "id": "LIFE-92e81880ef98e7cc",
+      "kind": "lifecycle-claim",
+      "subject": "entity:app.erp.ast.dao.entity.ErpAstMaintenance.state:DRAFT",
+      "exprHash": "910225bf17cb62deeae256a65f62ac9bf24682962d1cf6d8ad52da8112ec12fa",
+      "verdict": "proved",
+      "approx": "exact",
+      "assumptions": [
+        "minimal projected single-claim XDSL model without guards or composite states"
+      ]
+    },
+    {
+      "id": "LIFE-934b89b0c3220b28",
+      "kind": "lifecycle-claim",
+      "subject": "entity:app.erp.qa.dao.entity.ErpQaRecall.state:APPROVED",
+      "exprHash": "715c84aa173c67a9991a3eac206d0518502a32b7e5422777834965c1638759a6",
+      "verdict": "proved",
+      "approx": "exact",
+      "assumptions": [
+        "minimal projected single-claim XDSL model without guards or composite states"
+      ]
+    },
+    {
+      "id": "LIFE-950e58c6e81e71cf",
+      "kind": "lifecycle-claim",
+      "subject": "entity:app.erp.md.dao.entity.ErpMdSupplierApproval.state:PROBATION",
+      "exprHash": "055b00cd6b28995fa56de6bf12e8e9c3f3284440bf32c116cf90bb1c216fdd36",
+      "verdict": "proved",
+      "approx": "exact",
+      "assumptions": [
+        "minimal projected single-claim XDSL model without guards or composite states"
+      ]
+    },
+    {
+      "id": "LIFE-966c81b511bada07",
+      "kind": "lifecycle-claim",
+      "subject": "entity:app.erp.qa.dao.entity.ErpQaNonConformance.state:OPEN",
+      "exprHash": "42168f648d53a2b0ee35e2bd7e4f17c9a6693fda6a1be684fbe0d9c7792cab25",
+      "verdict": "proved",
+      "approx": "exact",
+      "assumptions": [
+        "minimal projected single-claim XDSL model without guards or composite states"
+      ]
+    },
+    {
+      "id": "LIFE-969ce7bb54e9f843",
+      "kind": "lifecycle-claim",
+      "subject": "entity:app.erp.aps.dao.entity.ErpApsOperationOrder.state:PLANNED",
+      "exprHash": "96d173e7280d1232d204274271ada995354b4ac33bd88650823135409280268b",
+      "verdict": "proved",
+      "approx": "exact",
+      "assumptions": [
+        "minimal projected single-claim XDSL model without guards or composite states"
+      ]
+    },
+    {
+      "id": "LIFE-97237847009b12fb",
+      "kind": "lifecycle-claim",
+      "subject": "entity:app.erp.log.dao.entity.ErpLogShipment.state:DRAFT",
+      "exprHash": "3918d607f544be7c12cb6ca31335281ff97abc760dfa1f708df656b738480c58",
+      "verdict": "proved",
+      "approx": "exact",
+      "assumptions": [
+        "minimal projected single-claim XDSL model without guards or composite states"
+      ]
+    },
+    {
+      "id": "LIFE-97363a24da09f78a",
+      "kind": "lifecycle-claim",
+      "subject": "entity:app.erp.mnt.dao.entity.ErpMntRequest.state:ACCEPTED",
+      "exprHash": "8d22b41171008d27cea8fa74630000ec4f0595c75cc4b434daa7ac4bbf546a9e",
+      "verdict": "proved",
+      "approx": "exact",
+      "assumptions": [
+        "minimal projected single-claim XDSL model without guards or composite states"
+      ]
+    },
+    {
+      "id": "LIFE-9a3afd4957d23f2d",
+      "kind": "lifecycle-claim",
+      "subject": "entity:app.erp.fin.dao.entity.ErpFinNotesReceivable.state:ENDORSED",
+      "exprHash": "f6732620edca78e1b99d5e27ba22e384a1ca1f32579cf4b734857681f6534df5",
+      "verdict": "proved",
+      "approx": "exact",
+      "assumptions": [
+        "minimal projected single-claim XDSL model without guards or composite states"
+      ]
+    },
+    {
+      "id": "LIFE-9bdcb8fa16601982",
+      "kind": "lifecycle-claim",
+      "subject": "entity:app.erp.aps.dao.entity.ErpApsOperationOrder.state:PLANNED",
+      "exprHash": "ce58e2b5496e8e30fc607754b966c64c3bba9009366cb7e411b20fd0df610cae",
+      "verdict": "proved",
+      "approx": "exact",
+      "assumptions": [
+        "minimal projected single-claim XDSL model without guards or composite states"
+      ]
+    },
+    {
+      "id": "LIFE-9c42a715bebbec09",
+      "kind": "lifecycle-claim",
+      "subject": "entity:app.erp.mfg.dao.entity.ErpMfgMaterialIssue.state:DONE",
+      "exprHash": "9eb2b5e106f7a6163a3a2ba86e7435e987402e0baee3921833707c14c41976d8",
+      "verdict": "proved",
+      "approx": "exact",
+      "assumptions": [
+        "minimal projected single-claim XDSL model without guards or composite states"
+      ]
+    },
+    {
+      "id": "LIFE-9e4ba1adf5a1ed22",
+      "kind": "lifecycle-claim",
+      "subject": "entity:app.erp.mnt.dao.entity.ErpMntRequest.state:OPEN",
+      "exprHash": "be691034aa81938f1ee55dc8c919527d0e869a323c04ee059733192d463159b0",
+      "verdict": "proved",
+      "approx": "exact",
+      "assumptions": [
+        "minimal projected single-claim XDSL model without guards or composite states"
+      ]
+    },
+    {
+      "id": "LIFE-9e9cccc9e64ec9dd",
+      "kind": "lifecycle-claim",
+      "subject": "entity:app.erp.aps.dao.entity.ErpApsOperationOrder.state:PLANNED",
+      "exprHash": "ee1f7a300b5eec47aad0ed4e38f6efb27a5e010b5f6485308c4f4aa5659474b5",
+      "verdict": "proved",
+      "approx": "exact",
+      "assumptions": [
+        "minimal projected single-claim XDSL model without guards or composite states"
+      ]
+    },
+    {
+      "id": "LIFE-9ebcc851e20600ae",
+      "kind": "lifecycle-claim",
+      "subject": "entity:app.erp.prj.dao.entity.ErpPrjProject.state:OPEN",
+      "exprHash": "220fd33340b19afd7471b3253fbde93ca7b8a0e7701cb369a3a62e1b3a4456cf",
+      "verdict": "proved",
+      "approx": "exact",
+      "assumptions": [
+        "minimal projected single-claim XDSL model without guards or composite states"
+      ]
+    },
+    {
+      "id": "LIFE-9f1ac6aada744226",
+      "kind": "lifecycle-claim",
+      "subject": "entity:app.erp.aps.dao.entity.ErpApsOperationOrder.state:DRAFT",
+      "exprHash": "33c3516bbcd138b55cb98ca8a3bd27b13b655772d8da5838be3a32298a5eb51e",
+      "verdict": "proved",
+      "approx": "exact",
+      "assumptions": [
+        "minimal projected single-claim XDSL model without guards or composite states"
+      ]
+    },
+    {
+      "id": "LIFE-9f4b731e63fb39a9",
+      "kind": "lifecycle-claim",
+      "subject": "entity:app.erp.ast.dao.entity.ErpAstAsset.state:SOLD",
+      "exprHash": "514d472185dce82eb13fdde011b078d65c636a621b10b6c171302653b2df8b4f",
+      "verdict": "proved",
+      "approx": "exact",
+      "assumptions": [
+        "minimal projected single-claim XDSL model without guards or composite states"
+      ]
+    },
+    {
+      "id": "LIFE-9f8520b662079c4d",
+      "kind": "lifecycle-claim",
+      "subject": "entity:app.erp.fin.dao.entity.ErpFinNotesReceivable.state:DISCOUNTED",
+      "exprHash": "25c5ebdaac32d795cd00ad104b83a20a47571974cc3b53e6b0a2b3a046a85756",
+      "verdict": "proved",
+      "approx": "exact",
+      "assumptions": [
+        "minimal projected single-claim XDSL model without guards or composite states"
+      ]
+    },
+    {
+      "id": "LIFE-a02f679495674dd9",
+      "kind": "lifecycle-claim",
+      "subject": "entity:app.erp.inv.dao.entity.ErpInvStockMove.state:CONFIRMED",
+      "exprHash": "4a84f8f9c7f9edfd5849ab475f4bc2bb19606adbb43d4a196ecd5e2be9441655",
+      "verdict": "proved",
+      "approx": "exact",
+      "assumptions": [
+        "minimal projected single-claim XDSL model without guards or composite states"
+      ]
+    },
+    {
+      "id": "LIFE-a3b31784f2fb2131",
+      "kind": "lifecycle-claim",
+      "subject": "entity:app.erp.sal.dao.entity.ErpSalOrder.state:APPROVED",
+      "exprHash": "f10d065bc1366d122ae0e0c9c22eaa6c5d8d3d5ae207fe959b1171871ede807d",
+      "verdict": "proved",
+      "approx": "exact",
+      "assumptions": [
+        "minimal projected single-claim XDSL model without guards or composite states"
+      ]
+    },
+    {
+      "id": "LIFE-a45f3139f8daa834",
+      "kind": "lifecycle-claim",
+      "subject": "entity:app.erp.fin.dao.entity.ErpFinAccountingPeriod.state:OPEN",
+      "exprHash": "7b547fef3c609e50afb334a2f5f7f547ace09992420ab8afcd7a6f499e8d163e",
+      "verdict": "proved",
+      "approx": "exact",
+      "assumptions": [
+        "minimal projected single-claim XDSL model without guards or composite states"
+      ]
+    },
+    {
+      "id": "LIFE-a50d35e3a7c8066d",
+      "kind": "lifecycle-claim",
+      "subject": "entity:app.erp.mnt.dao.entity.ErpMntVisit.state:SCHEDULED",
+      "exprHash": "8dec68ec01c8cc313bd0e004520d41a298ecc275eebaca35ec86c72d151e236c",
+      "verdict": "proved",
+      "approx": "exact",
+      "assumptions": [
+        "minimal projected single-claim XDSL model without guards or composite states"
+      ]
+    },
+    {
+      "id": "LIFE-a59fa53148cbfe37",
+      "kind": "lifecycle-claim",
+      "subject": "entity:app.erp.cs.dao.entity.ErpCsTicket.state:RESOLVED",
+      "exprHash": "069e62b03a3e3f1afb3a2dc57d78c37c1f6fc2e62cec363775814fa4877b602e",
+      "verdict": "proved",
+      "approx": "exact",
+      "assumptions": [
+        "minimal projected single-claim XDSL model without guards or composite states"
+      ]
+    },
+    {
+      "id": "LIFE-a5b160b00a2e884c",
+      "kind": "lifecycle-claim",
+      "subject": "entity:app.erp.fin.dao.entity.ErpFinAccountingPeriod.state:OPEN",
+      "exprHash": "7723c667e49d69d489999eda4fa6907b5d3ec474efb1896d4a96e75bd4570786",
+      "verdict": "proved",
+      "approx": "exact",
+      "assumptions": [
+        "minimal projected single-claim XDSL model without guards or composite states"
+      ]
+    },
+    {
+      "id": "LIFE-a65f4538f5c3d112",
+      "kind": "lifecycle-claim",
+      "subject": "entity:app.erp.fin.dao.entity.ErpFinNotesReceivable.state:RECEIVED",
+      "exprHash": "6d8a63fd4022a6b5f6af53038d81a8cbf5dc4b7a198b2e06f2cbdae507b361d2",
+      "verdict": "proved",
+      "approx": "exact",
+      "assumptions": [
+        "minimal projected single-claim XDSL model without guards or composite states"
+      ]
+    },
+    {
+      "id": "LIFE-a6851314cc16446d",
+      "kind": "lifecycle-claim",
+      "subject": "entity:app.erp.ast.dao.entity.ErpAstAsset.state:SCRAPPED",
+      "exprHash": "26fb15f24c65ca8275803280547010a6584304e9468c59bda24fab61f44d906a",
+      "verdict": "proved",
+      "approx": "exact",
+      "assumptions": [
+        "minimal projected single-claim XDSL model without guards or composite states"
+      ]
+    },
+    {
+      "id": "LIFE-a7185231ba33ceda",
+      "kind": "lifecycle-claim",
+      "subject": "entity:app.erp.cs.dao.entity.ErpCsTicket.state:ASSIGNED",
+      "exprHash": "564747b2657c43e9db6976e3fc366bf9ccb38bf8550e6e041100059b30a82086",
+      "verdict": "proved",
+      "approx": "exact",
+      "assumptions": [
+        "minimal projected single-claim XDSL model without guards or composite states"
+      ]
+    },
+    {
+      "id": "LIFE-ab948f486d6968d4",
+      "kind": "lifecycle-claim",
+      "subject": "entity:app.erp.b2b.dao.entity.ErpB2bPartnerProfile.state:REGISTERED",
+      "exprHash": "efab61321ce20c74cabbf9c923211d9d84e69345024f6e86a51d0d464af0d513",
+      "verdict": "proved",
+      "approx": "exact",
+      "assumptions": [
+        "minimal projected single-claim XDSL model without guards or composite states"
+      ]
+    },
+    {
+      "id": "LIFE-ac1fcf5bff1cb79d",
+      "kind": "lifecycle-claim",
+      "subject": "entity:app.erp.ast.dao.entity.ErpAstMaintenance.state:SUBMITTED",
+      "exprHash": "b7c6a1779ac36736dfedeae231b39e63c107cb2f7a81dc6a1634841b3d0b3f96",
+      "verdict": "proved",
+      "approx": "exact",
+      "assumptions": [
+        "minimal projected single-claim XDSL model without guards or composite states"
+      ]
+    },
+    {
+      "id": "LIFE-b0c607453a4e6e42",
+      "kind": "lifecycle-claim",
+      "subject": "entity:app.erp.b2b.dao.entity.ErpB2bPartnerProfile.state:REGISTERED",
+      "exprHash": "01cae669c9f3e3212036db964fdedf7b40306011bf5df7bf85b8bcfa2f57bfdb",
+      "verdict": "proved",
+      "approx": "exact",
+      "assumptions": [
+        "minimal projected single-claim XDSL model without guards or composite states"
+      ]
+    },
+    {
+      "id": "LIFE-b1f0c4a159ebc853",
+      "kind": "lifecycle-claim",
+      "subject": "entity:app.erp.crm.dao.entity.ErpCrmLead.state:QUALIFIED",
+      "exprHash": "9dadb06d81f5af24ac117c7cdef2f4cd206e6f7cd359b922e9229d65beb22366",
+      "verdict": "proved",
+      "approx": "exact",
+      "assumptions": [
+        "minimal projected single-claim XDSL model without guards or composite states"
+      ]
+    },
+    {
+      "id": "LIFE-b2577e9f8e7efd34",
+      "kind": "lifecycle-claim",
+      "subject": "entity:app.erp.b2b.dao.entity.ErpB2bPartnerProfile.state:TESTING",
+      "exprHash": "c0be8fc4f12beec45d35d71be751f65abf4ca1c01cd843a62f7b00f7324fde4c",
+      "verdict": "proved",
+      "approx": "exact",
+      "assumptions": [
+        "minimal projected single-claim XDSL model without guards or composite states"
+      ]
+    },
+    {
+      "id": "LIFE-b331548bd27802ac",
+      "kind": "lifecycle-claim",
+      "subject": "entity:app.erp.b2b.dao.entity.ErpB2bEdiDoc.state:ERROR",
+      "exprHash": "ce48c6eb80c9aaa0dd6829f441c2508d137534d3eb70ca747cd079b2c6d6020b",
+      "verdict": "proved",
+      "approx": "exact",
+      "assumptions": [
+        "minimal projected single-claim XDSL model without guards or composite states"
+      ]
+    },
+    {
+      "id": "LIFE-b3cec010efe22609",
+      "kind": "lifecycle-claim",
+      "subject": "entity:app.erp.fin.dao.entity.ErpFinAccountingPeriod.state:CLOSED",
+      "exprHash": "f2df1396feb3bff3e463138045d0c2587a5275a2f1627cbf57e2799c1ea8cce5",
+      "verdict": "proved",
+      "approx": "exact",
+      "assumptions": [
+        "minimal projected single-claim XDSL model without guards or composite states"
+      ]
+    },
+    {
+      "id": "LIFE-b6d05baa83196619",
+      "kind": "lifecycle-claim",
+      "subject": "entity:app.erp.b2b.dao.entity.ErpB2bAsn.state:RECEIVED",
+      "exprHash": "e868d7504f45789f807d168324b92c6d15fec98c48b36aa812d6b2e33e84165d",
+      "verdict": "proved",
+      "approx": "exact",
+      "assumptions": [
+        "minimal projected single-claim XDSL model without guards or composite states"
+      ]
+    },
+    {
+      "id": "LIFE-b79ccd8c7b863bdb",
+      "kind": "lifecycle-claim",
+      "subject": "entity:app.erp.contract.dao.entity.ErpCtContract.state:SUSPENDED",
+      "exprHash": "6e8849840a6a483f60725dd218f217e50a19288642f70791fa5e5c93cb48e69c",
+      "verdict": "proved",
+      "approx": "exact",
+      "assumptions": [
+        "minimal projected single-claim XDSL model without guards or composite states"
+      ]
+    },
+    {
+      "id": "LIFE-b7afc9c24af347f2",
+      "kind": "lifecycle-claim",
+      "subject": "entity:app.erp.fin.dao.entity.ErpFinNotesReceivable.state:DISCOUNTED",
+      "exprHash": "7d3fb9fc06ef9f2a9f3f63d93e03951fa8729fc4e0b984fb0d5fd8ad92c4534f",
+      "verdict": "proved",
+      "approx": "exact",
+      "assumptions": [
+        "minimal projected single-claim XDSL model without guards or composite states"
+      ]
+    },
+    {
+      "id": "LIFE-b907d0dccc42a7a3",
+      "kind": "lifecycle-claim",
+      "subject": "entity:app.erp.mfg.dao.entity.ErpMfgForecast.state:DRAFT",
+      "exprHash": "52973dd7df60dbd0f33b588ae956edb878bc33d01e8238af1a5d432827ee5192",
+      "verdict": "proved",
+      "approx": "exact",
+      "assumptions": [
+        "minimal projected single-claim XDSL model without guards or composite states"
+      ]
+    },
+    {
+      "id": "LIFE-ba4214bb530c1414",
+      "kind": "lifecycle-claim",
+      "subject": "entity:app.erp.contract.dao.entity.ErpCtContract.state:NEGOTIATION",
+      "exprHash": "bd974c650974b4fdf5f6abc085b17f9fa1377ccab6de3f27b3044425ff77f7f7",
+      "verdict": "proved",
+      "approx": "exact",
+      "assumptions": [
+        "minimal projected single-claim XDSL model without guards or composite states"
+      ]
+    },
+    {
+      "id": "LIFE-bad50fe570ae8091",
+      "kind": "lifecycle-claim",
+      "subject": "entity:app.erp.contract.dao.entity.ErpCtContract.state:ACTIVE",
+      "exprHash": "21c6777d8be5c9355b7bc85b89f0d710b1b29e177f2309dbbe6e4256aba1e487",
+      "verdict": "proved",
+      "approx": "exact",
+      "assumptions": [
+        "minimal projected single-claim XDSL model without guards or composite states"
+      ]
+    },
+    {
+      "id": "LIFE-bb47db0ec7c7b422",
+      "kind": "lifecycle-claim",
+      "subject": "entity:app.erp.log.dao.entity.ErpLogShipment.state:DISPATCHED",
+      "exprHash": "fd5ef9fba8c6c605ec5cb3049db905fdba1dc314b0215705ba09fced4063ce1d",
+      "verdict": "proved",
+      "approx": "exact",
+      "assumptions": [
+        "minimal projected single-claim XDSL model without guards or composite states"
+      ]
+    },
+    {
+      "id": "LIFE-bbd32efd4c09515e",
+      "kind": "lifecycle-claim",
+      "subject": "entity:app.erp.drp.dao.entity.ErpDrpLine.state:SUGGESTED",
+      "exprHash": "77fe34ec6155ee4670d51d48692269147adb0f08a9bd1e5bf1240799519a7f3d",
+      "verdict": "proved",
+      "approx": "exact",
+      "assumptions": [
+        "minimal projected single-claim XDSL model without guards or composite states"
+      ]
+    },
+    {
+      "id": "LIFE-bd54f8b7295c2a97",
+      "kind": "lifecycle-claim",
+      "subject": "entity:app.erp.b2b.dao.entity.ErpB2bPartnerProfile.state:REGISTERED",
+      "exprHash": "5823ce29934b172168855a62a3adf054bedbf1800f1de16b4379eebab3d0dbca",
+      "verdict": "proved",
+      "approx": "exact",
+      "assumptions": [
+        "minimal projected single-claim XDSL model without guards or composite states"
+      ]
+    },
+    {
+      "id": "LIFE-c04c7072e77246a0",
+      "kind": "lifecycle-claim",
+      "subject": "entity:app.erp.b2b.dao.entity.ErpB2bPartnerProfile.state:CERTIFIED",
+      "exprHash": "a833aefc2355d3cf89f1ff5a9423bfa79ce11af03cea3b9295649b559df469e5",
+      "verdict": "proved",
+      "approx": "exact",
+      "assumptions": [
+        "minimal projected single-claim XDSL model without guards or composite states"
+      ]
+    },
+    {
+      "id": "LIFE-c21cebe38189eaa6",
+      "kind": "lifecycle-claim",
+      "subject": "entity:app.erp.ast.dao.entity.ErpAstDepreciationSchedule.state:PENDING",
+      "exprHash": "681c04c875705ad2705d20603fbd6cbad1fa37a046f8e4b6a419f5141d68b9dc",
+      "verdict": "proved",
+      "approx": "exact",
+      "assumptions": [
+        "minimal projected single-claim XDSL model without guards or composite states"
+      ]
+    },
+    {
+      "id": "LIFE-c3db24089a61ac39",
+      "kind": "lifecycle-claim",
+      "subject": "entity:app.erp.drp.dao.entity.ErpDrpPlan.state:COMPUTED",
+      "exprHash": "c29f9f7836e81979cba06453eebef65b0961465988268c1e99e5aa83b77f2159",
+      "verdict": "proved",
+      "approx": "exact",
+      "assumptions": [
+        "minimal projected single-claim XDSL model without guards or composite states"
+      ]
+    },
+    {
+      "id": "LIFE-c52ee122c4567e40",
+      "kind": "lifecycle-claim",
+      "subject": "entity:app.erp.drp.dao.entity.ErpDrpLine.state:APPROVED",
+      "exprHash": "fed642bb37c8ab41c5a47561133ba3b7f93d6bd653c7ab112666a279d58d4c4c",
+      "verdict": "proved",
+      "approx": "exact",
+      "assumptions": [
+        "minimal projected single-claim XDSL model without guards or composite states"
+      ]
+    },
+    {
+      "id": "LIFE-c5e52da4a05a2959",
+      "kind": "lifecycle-claim",
+      "subject": "entity:app.erp.drp.dao.entity.ErpDrpPlan.state:DRAFT",
+      "exprHash": "e49f9222ba9a450a5f2a57136a90f46624da4d84dacf89b423a618f523eb33f6",
+      "verdict": "proved",
+      "approx": "exact",
+      "assumptions": [
+        "minimal projected single-claim XDSL model without guards or composite states"
+      ]
+    },
+    {
+      "id": "LIFE-c795f2b3ac490eba",
+      "kind": "lifecycle-claim",
+      "subject": "entity:app.erp.inv.dao.entity.ErpInvStockTake.state:CONFIRMED",
+      "exprHash": "9f9070b33573f4c457f4fafbc4c7f95df1d69ee50379c1a56547856f32e3b5bb",
+      "verdict": "proved",
+      "approx": "exact",
+      "assumptions": [
+        "minimal projected single-claim XDSL model without guards or composite states"
+      ]
+    },
+    {
+      "id": "LIFE-cb4a876b99573835",
+      "kind": "lifecycle-claim",
+      "subject": "entity:app.erp.b2b.dao.entity.ErpB2bEdiDoc.state:RECEIVED",
+      "exprHash": "fb8251b8ce017450c53ff7bdd1ce3b6bdc4c6a6bd2f576fa9d7936c5eb1c6782",
+      "verdict": "proved",
+      "approx": "exact",
+      "assumptions": [
+        "minimal projected single-claim XDSL model without guards or composite states"
+      ]
+    },
+    {
+      "id": "LIFE-ccb213aaedc62e0d",
+      "kind": "lifecycle-claim",
+      "subject": "entity:app.erp.mfg.dao.entity.ErpMfgJobCard.state:SUBMITTED",
+      "exprHash": "23e31d792d99b175161289fec5ab24ee81b16c2cc82a8657bf210b3fdfea15fc",
+      "verdict": "proved",
+      "approx": "exact",
+      "assumptions": [
+        "minimal projected single-claim XDSL model without guards or composite states"
+      ]
+    },
+    {
+      "id": "LIFE-cdb25ab591a68abb",
+      "kind": "lifecycle-claim",
+      "subject": "entity:app.erp.fin.dao.entity.ErpFinAccountingPeriod.state:NEVER_OPENED",
+      "exprHash": "03cd42ea1e0e23632665020a774fbcc4b889f9bf5a4f99f49fdd9caedd32de3f",
+      "verdict": "proved",
+      "approx": "exact",
+      "assumptions": [
+        "minimal projected single-claim XDSL model without guards or composite states"
+      ]
+    },
+    {
+      "id": "LIFE-cdf489a80613f5ef",
+      "kind": "lifecycle-claim",
+      "subject": "entity:app.erp.qa.dao.entity.ErpQaRecall.state:IN_PROGRESS",
+      "exprHash": "f9b68d0577951705efbc1bb9881d0c4c6d990c0b2b93d5176ff99b9b8a19611d",
+      "verdict": "proved",
+      "approx": "exact",
+      "assumptions": [
+        "minimal projected single-claim XDSL model without guards or composite states"
+      ]
+    },
+    {
+      "id": "LIFE-cf62e5707c534a69",
+      "kind": "lifecycle-claim",
+      "subject": "entity:app.erp.b2b.dao.entity.ErpB2bEdiDoc.state:SENT",
+      "exprHash": "693509c52b87eaf41c6d4ad90fb8837133d2465945c6a06472bd2882d6c4405c",
+      "verdict": "proved",
+      "approx": "exact",
+      "assumptions": [
+        "minimal projected single-claim XDSL model without guards or composite states"
+      ]
+    },
+    {
+      "id": "LIFE-d0503252aec586a3",
+      "kind": "lifecycle-claim",
+      "subject": "entity:app.erp.cs.dao.entity.ErpCsTicket.state:RESOLVED",
+      "exprHash": "14165969bad8300c14e8913f49b4f8db0edc67e64ecea5b949d989b4d1be714f",
+      "verdict": "proved",
+      "approx": "exact",
+      "assumptions": [
+        "minimal projected single-claim XDSL model without guards or composite states"
+      ]
+    },
+    {
+      "id": "LIFE-d0853a83c5f53e7d",
+      "kind": "lifecycle-claim",
+      "subject": "entity:app.erp.ast.dao.entity.ErpAstAsset.state:IN_SERVICE",
+      "exprHash": "c440b55615ccf4b3548147bc49e4115f274406df1dcd913a17118ae3cb9e76ef",
+      "verdict": "proved",
+      "approx": "exact",
+      "assumptions": [
+        "minimal projected single-claim XDSL model without guards or composite states"
+      ]
+    },
+    {
+      "id": "LIFE-d0fcc0a07c163b9b",
+      "kind": "lifecycle-claim",
+      "subject": "entity:app.erp.mfg.dao.entity.ErpMfgJobCard.state:OPEN",
+      "exprHash": "6918c219d6fd7f025b5f7fc485241c9769b9fa0b73a773ffaacbb1507c781c68",
+      "verdict": "proved",
+      "approx": "exact",
+      "assumptions": [
+        "minimal projected single-claim XDSL model without guards or composite states"
+      ]
+    },
+    {
+      "id": "LIFE-d2afe08ae5a04f3e",
+      "kind": "lifecycle-claim",
+      "subject": "entity:app.erp.inv.dao.entity.ErpInvStockTake.state:DRAFT",
+      "exprHash": "c17aa825f52dd8f52e7101b9e22d4e3dd4e4362f1879163254ccc59dba667c61",
+      "verdict": "proved",
+      "approx": "exact",
+      "assumptions": [
+        "minimal projected single-claim XDSL model without guards or composite states"
+      ]
+    },
+    {
+      "id": "LIFE-d34d78aa4bdf4482",
+      "kind": "lifecycle-claim",
+      "subject": "entity:app.erp.hr.dao.entity.ErpHrEmploymentContract.state:ACTIVE",
+      "exprHash": "8cd8c1f2bb5e69e5b60751734c0124e23cf3a75197095b475added28568c4db7",
+      "verdict": "proved",
+      "approx": "exact",
+      "assumptions": [
+        "minimal projected single-claim XDSL model without guards or composite states"
+      ]
+    },
+    {
+      "id": "LIFE-d375ae9bb9df54e8",
+      "kind": "lifecycle-claim",
+      "subject": "entity:app.erp.contract.dao.entity.ErpCtContractVersion.state:FINALIZED",
+      "exprHash": "821cf014d785a816a5223b9d6e892739d013d7ef69779403be29f6dd759d4ba1",
+      "verdict": "proved",
+      "approx": "exact",
+      "assumptions": [
+        "minimal projected single-claim XDSL model without guards or composite states"
+      ]
+    },
+    {
+      "id": "LIFE-d6c1623ae35875cb",
+      "kind": "lifecycle-claim",
+      "subject": "entity:app.erp.hr.dao.entity.ErpHrLeaveRequest.state:DRAFT",
+      "exprHash": "a2da57dadd129f45ba0fe50171a8fc28c68b41ba749465cbf076d1605adfa3ce",
+      "verdict": "proved",
+      "approx": "exact",
+      "assumptions": [
+        "minimal projected single-claim XDSL model without guards or composite states"
+      ]
+    },
+    {
+      "id": "LIFE-d82365803e87640c",
+      "kind": "lifecycle-claim",
+      "subject": "entity:app.erp.contract.dao.entity.ErpCtContract.state:ACTIVE",
+      "exprHash": "5f29c905f876c5b74fdad69b3c7afac0e66fb0558f8f774c8dfa735c658a74f2",
+      "verdict": "proved",
+      "approx": "exact",
+      "assumptions": [
+        "minimal projected single-claim XDSL model without guards or composite states"
+      ]
+    },
+    {
+      "id": "LIFE-d82749c5c777683d",
+      "kind": "lifecycle-claim",
+      "subject": "entity:app.erp.sal.dao.entity.ErpSalOrder.state:SUBMITTED",
+      "exprHash": "4ae6f2316c75417ac84f305b580213f68f040e8c551f2f3f241ac104fc8caf2a",
+      "verdict": "proved",
+      "approx": "exact",
+      "assumptions": [
+        "minimal projected single-claim XDSL model without guards or composite states"
+      ]
+    },
+    {
+      "id": "LIFE-d859b2f85df3ec2e",
+      "kind": "lifecycle-claim",
+      "subject": "entity:app.erp.inv.dao.entity.ErpInvStockMove.state:DRAFT",
+      "exprHash": "37d639e47fcbb2f28702130b82d30fdd65cf5767dabaceef5484ecf79de8aeae",
+      "verdict": "proved",
+      "approx": "exact",
+      "assumptions": [
+        "minimal projected single-claim XDSL model without guards or composite states"
+      ]
+    },
+    {
+      "id": "LIFE-d878632dd5af93c7",
+      "kind": "lifecycle-claim",
+      "subject": "entity:app.erp.cs.dao.entity.ErpCsTicket.state:NEW",
+      "exprHash": "fb7b1fa0b20ef34a7d2dad5b779e9005a783e32b6db2756950812b66ecc35b21",
+      "verdict": "proved",
+      "approx": "exact",
+      "assumptions": [
+        "minimal projected single-claim XDSL model without guards or composite states"
+      ]
+    },
+    {
+      "id": "LIFE-da1e976c05922e30",
+      "kind": "lifecycle-claim",
+      "subject": "entity:app.erp.b2b.dao.entity.ErpB2bPartnerProfile.state:TESTING",
+      "exprHash": "4a2d5aaf52250b24d3235b53c855dbb78dac81d3f372d73773541e0b241f5adf",
+      "verdict": "proved",
+      "approx": "exact",
+      "assumptions": [
+        "minimal projected single-claim XDSL model without guards or composite states"
+      ]
+    },
+    {
+      "id": "LIFE-da9e4fba51952291",
+      "kind": "lifecycle-claim",
+      "subject": "entity:app.erp.b2b.dao.entity.ErpB2bEdiDoc.state:TO_SEND",
+      "exprHash": "e743200502215ec425c90e41ec91b1232b6741a94f15e89f81b886923cc3c331",
+      "verdict": "proved",
+      "approx": "exact",
+      "assumptions": [
+        "minimal projected single-claim XDSL model without guards or composite states"
+      ]
+    },
+    {
+      "id": "LIFE-dde088aa23ea8a2c",
+      "kind": "lifecycle-claim",
+      "subject": "entity:app.erp.contract.dao.entity.ErpCtContract.state:DRAFT",
+      "exprHash": "3e82494bd807ad24ab1a52d19c9ca617040795fe881f4229b6c8b0818df66c00",
+      "verdict": "proved",
+      "approx": "exact",
+      "assumptions": [
+        "minimal projected single-claim XDSL model without guards or composite states"
+      ]
+    },
+    {
+      "id": "LIFE-deb4048dd7f7e613",
+      "kind": "lifecycle-claim",
+      "subject": "entity:app.erp.mfg.dao.entity.ErpMfgJobCard.state:WORK_IN_PROGRESS",
+      "exprHash": "384cde459fca991f55c6b818d9c87097d086dc536f8638ab4c216a72fd70751c",
+      "verdict": "proved",
+      "approx": "exact",
+      "assumptions": [
+        "minimal projected single-claim XDSL model without guards or composite states"
+      ]
+    },
+    {
+      "id": "LIFE-df68cb2b41d469dc",
+      "kind": "lifecycle-claim",
+      "subject": "entity:app.erp.contract.dao.entity.ErpCtContract.state:ACTIVE",
+      "exprHash": "52984d2ae7e94e879d0c268c749580f91a918be74fe1dc662024c79ad04c66b7",
+      "verdict": "proved",
+      "approx": "exact",
+      "assumptions": [
+        "minimal projected single-claim XDSL model without guards or composite states"
+      ]
+    },
+    {
+      "id": "LIFE-e09f819f7f772b87",
+      "kind": "lifecycle-claim",
+      "subject": "entity:app.erp.ast.dao.entity.ErpAstAsset.state:IDLE",
+      "exprHash": "cf873ddb527401ff453b8d4612b03779e42a1c661f32b79e065da214f4010fd9",
+      "verdict": "proved",
+      "approx": "exact",
+      "assumptions": [
+        "minimal projected single-claim XDSL model without guards or composite states"
+      ]
+    },
+    {
+      "id": "LIFE-e1b5f1b058383df8",
+      "kind": "lifecycle-claim",
+      "subject": "entity:app.erp.ast.dao.entity.ErpAstDepreciationSchedule.state:EXECUTED",
+      "exprHash": "a1f971aeeda6d6ac2ca901af9a793d5415be33bd8479f90003d176d5ffe0c50a",
+      "verdict": "proved",
+      "approx": "exact",
+      "assumptions": [
+        "minimal projected single-claim XDSL model without guards or composite states"
+      ]
+    },
+    {
+      "id": "LIFE-e21e3cd692e6bd82",
+      "kind": "lifecycle-claim",
+      "subject": "entity:app.erp.contract.dao.entity.ErpCtContractVersion.state:DRAFT",
+      "exprHash": "117e3e3116064853006607c9ba9d1f2f5edd75bffd286d87d851776987ca0c46",
+      "verdict": "proved",
+      "approx": "exact",
+      "assumptions": [
+        "minimal projected single-claim XDSL model without guards or composite states"
+      ]
+    },
+    {
+      "id": "LIFE-e2817dd2ddcc9097",
+      "kind": "lifecycle-claim",
+      "subject": "entity:app.erp.fin.dao.entity.ErpFinAccountingPeriod.state:CLOSING",
+      "exprHash": "b7e86460a1d24d1734cbb9c96b188ab1964fc91a1bbb6b1c31f0345d09e5841c",
+      "verdict": "proved",
+      "approx": "exact",
+      "assumptions": [
+        "minimal projected single-claim XDSL model without guards or composite states"
+      ]
+    },
+    {
+      "id": "LIFE-e338c890f9348536",
+      "kind": "lifecycle-claim",
+      "subject": "entity:app.erp.b2b.dao.entity.ErpB2bPartnerProfile.state:SUSPENDED",
+      "exprHash": "bc929355a6b233abccf266a14dfaf257d97afad2409ee00b235a14363c766adc",
+      "verdict": "proved",
+      "approx": "exact",
+      "assumptions": [
+        "minimal projected single-claim XDSL model without guards or composite states"
+      ]
+    },
+    {
+      "id": "LIFE-e36bc24189669737",
+      "kind": "lifecycle-claim",
+      "subject": "entity:app.erp.crm.dao.entity.ErpCrmLead.state:NEW",
+      "exprHash": "2f327b0ed1b01543155f5b16b213e190c9c0a3bafbbf26a40d96eec502d28f05",
+      "verdict": "proved",
+      "approx": "exact",
+      "assumptions": [
+        "minimal projected single-claim XDSL model without guards or composite states"
+      ]
+    },
+    {
+      "id": "LIFE-e3acb0c02385ae6f",
+      "kind": "lifecycle-claim",
+      "subject": "entity:app.erp.fin.dao.entity.ErpFinNotesReceivable.state:COLLECTION_PENDING",
+      "exprHash": "91a5c52c2accf307efe50bbe25b32800554d36fba83a1ee6f73916f979e57cfd",
+      "verdict": "proved",
+      "approx": "exact",
+      "assumptions": [
+        "minimal projected single-claim XDSL model without guards or composite states"
+      ]
+    },
+    {
+      "id": "LIFE-e409d4faf933da15",
+      "kind": "lifecycle-claim",
+      "subject": "entity:app.erp.contract.dao.entity.ErpCtContract.state:SUSPENDED",
+      "exprHash": "2e160fe35c48d96e9925a52baa30f826599997ff875284a8a673ae70cfd29fb0",
+      "verdict": "proved",
+      "approx": "exact",
+      "assumptions": [
+        "minimal projected single-claim XDSL model without guards or composite states"
+      ]
+    },
+    {
+      "id": "LIFE-e4b70bedc05f6622",
+      "kind": "lifecycle-claim",
+      "subject": "entity:app.erp.prj.dao.entity.ErpPrjTimesheet.state:APPROVED",
+      "exprHash": "05d140e737e965753f66bb7f90a08e9b9afa1cdcf2bc965a8576f109b3d329c6",
+      "verdict": "proved",
+      "approx": "exact",
+      "assumptions": [
+        "minimal projected single-claim XDSL model without guards or composite states"
+      ]
+    },
+    {
+      "id": "LIFE-e59a34798f79b7f5",
+      "kind": "lifecycle-claim",
+      "subject": "entity:app.erp.mfg.dao.entity.ErpMfgJobCard.state:ON_HOLD",
+      "exprHash": "e70347c72fdd339dd5fc3562b821619f3bd7d10f587e03780cf685ad8487d7e7",
+      "verdict": "proved",
+      "approx": "exact",
+      "assumptions": [
+        "minimal projected single-claim XDSL model without guards or composite states"
+      ]
+    },
+    {
+      "id": "LIFE-e5ad9e035cd3e046",
+      "kind": "lifecycle-claim",
+      "subject": "entity:app.erp.aps.dao.entity.ErpApsOperationOrder.state:PLANNED",
+      "exprHash": "09cd142ada52c1d84326f15b4d4a05640d91ae114b4577865b0cfdb895f54d59",
+      "verdict": "proved",
+      "approx": "exact",
+      "assumptions": [
+        "minimal projected single-claim XDSL model without guards or composite states"
+      ]
+    },
+    {
+      "id": "LIFE-e7388e0f091e2869",
+      "kind": "lifecycle-claim",
+      "subject": "entity:app.erp.inv.dao.entity.ErpInvOwnershipTransfer.state:DRAFT",
+      "exprHash": "798c9b5ded385d6fd0f6b3fb60da4d84274ebbcf9629ae064ef8503a607a7317",
+      "verdict": "proved",
+      "approx": "exact",
+      "assumptions": [
+        "minimal projected single-claim XDSL model without guards or composite states"
+      ]
+    },
+    {
+      "id": "LIFE-e967f17d0c35cf4f",
+      "kind": "lifecycle-claim",
+      "subject": "entity:app.erp.prj.dao.entity.ErpPrjProject.state:ON_HOLD",
+      "exprHash": "a9a036bce80c27f187c6235b0375c4ce7a13561d7d397e9259e99646321eda1b",
+      "verdict": "proved",
+      "approx": "exact",
+      "assumptions": [
+        "minimal projected single-claim XDSL model without guards or composite states"
+      ]
+    },
+    {
+      "id": "LIFE-ea63c39f9ec4410c",
+      "kind": "lifecycle-claim",
+      "subject": "entity:app.erp.log.dao.entity.ErpLogShipment.state:IN_TRANSIT",
+      "exprHash": "492e996ccdd2fc23714354c78786ebcaa40f5d25966257f9dd7e58f20c9867ad",
+      "verdict": "proved",
+      "approx": "exact",
+      "assumptions": [
+        "minimal projected single-claim XDSL model without guards or composite states"
+      ]
+    },
+    {
+      "id": "LIFE-eb2bcc24ca343ef4",
+      "kind": "lifecycle-claim",
+      "subject": "entity:app.erp.drp.dao.entity.ErpDrpLine.state:SUGGESTED",
+      "exprHash": "6b5665043ad37ad3766efbe032474e6f5c725bbb1a3cd27f7c5eaf0476248efe",
+      "verdict": "proved",
+      "approx": "exact",
+      "assumptions": [
+        "minimal projected single-claim XDSL model without guards or composite states"
+      ]
+    },
+    {
+      "id": "LIFE-ebbdc156f25ec143",
+      "kind": "lifecycle-claim",
+      "subject": "entity:app.erp.ast.dao.entity.ErpAstMaintenance.state:SUBMITTED",
+      "exprHash": "3049f34a411f33a2450aa46cb3bcfd4d5112868457372c2e28a29785218c4d83",
+      "verdict": "proved",
+      "approx": "exact",
+      "assumptions": [
+        "minimal projected single-claim XDSL model without guards or composite states"
+      ]
+    },
+    {
+      "id": "LIFE-ebcb526e39ddb92c",
+      "kind": "lifecycle-claim",
+      "subject": "entity:app.erp.sal.dao.entity.ErpSalOrder.state:SUBMITTED",
+      "exprHash": "01e860029c251ebfc514a8b0f6843746aefcfb9f5436ca84aca98cc2bce69ce8",
+      "verdict": "proved",
+      "approx": "exact",
+      "assumptions": [
+        "minimal projected single-claim XDSL model without guards or composite states"
+      ]
+    },
+    {
+      "id": "LIFE-ec0218312a9d1d1f",
+      "kind": "lifecycle-claim",
+      "subject": "entity:app.erp.inv.dao.entity.ErpInvOwnershipTransfer.state:DRAFT",
+      "exprHash": "9ca8bbffb76b61a209638c136086396e335130129e7ea87507230555e04d32c1",
+      "verdict": "proved",
+      "approx": "exact",
+      "assumptions": [
+        "minimal projected single-claim XDSL model without guards or composite states"
+      ]
+    },
+    {
+      "id": "LIFE-ef18165d15d6de0e",
+      "kind": "lifecycle-claim",
+      "subject": "entity:app.erp.prj.dao.entity.ErpPrjTimesheet.state:SUBMITTED",
+      "exprHash": "755b356412643995ddd43a0e81b849c840f4787fb16f4eebb0dad0cf3ac675ef",
+      "verdict": "proved",
+      "approx": "exact",
+      "assumptions": [
+        "minimal projected single-claim XDSL model without guards or composite states"
+      ]
+    },
+    {
+      "id": "LIFE-efafeef3b1c102ff",
+      "kind": "lifecycle-claim",
+      "subject": "entity:app.erp.mnt.dao.entity.ErpMntRequest.state:ACCEPTED",
+      "exprHash": "5f92a683dc71933c5d1dcf82a1ef4a2362467a68a0a38c731f2f0fb8b109db8f",
+      "verdict": "proved",
+      "approx": "exact",
+      "assumptions": [
+        "minimal projected single-claim XDSL model without guards or composite states"
+      ]
+    },
+    {
+      "id": "LIFE-f193df0d64e7f8e3",
+      "kind": "lifecycle-claim",
+      "subject": "entity:app.erp.prj.dao.entity.ErpPrjProject.state:OPEN",
+      "exprHash": "0a0048dab6af0c96dca1d33b3057f456355147f33a789d8220ba6ebd7b8d3c33",
+      "verdict": "proved",
+      "approx": "exact",
+      "assumptions": [
+        "minimal projected single-claim XDSL model without guards or composite states"
+      ]
+    },
+    {
+      "id": "LIFE-f22c8fa8a34489f4",
+      "kind": "lifecycle-claim",
+      "subject": "entity:app.erp.qa.dao.entity.ErpQaNonConformance.state:IN_REVIEW",
+      "exprHash": "feff82174d808be2f669c27d986304d35728a8b61128462c264555bc352347a0",
+      "verdict": "proved",
+      "approx": "exact",
+      "assumptions": [
+        "minimal projected single-claim XDSL model without guards or composite states"
+      ]
+    },
+    {
+      "id": "LIFE-f30d139c797942e5",
+      "kind": "lifecycle-claim",
+      "subject": "entity:app.erp.mfg.dao.entity.ErpMfgForecast.state:DRAFT",
+      "exprHash": "0794f653779e3b7493340033b46b1740d92a7fdb211acd03f44147cdb0e979f2",
+      "verdict": "proved",
+      "approx": "exact",
+      "assumptions": [
+        "minimal projected single-claim XDSL model without guards or composite states"
+      ]
+    },
+    {
+      "id": "LIFE-f43d3fd426911a32",
+      "kind": "lifecycle-claim",
+      "subject": "entity:app.erp.mfg.dao.entity.ErpMfgJobCard.state:ON_HOLD",
+      "exprHash": "6ea241af2232311fedd3921d287a46ac40ca2ee577d788fcb4d0a7d072696707",
+      "verdict": "proved",
+      "approx": "exact",
+      "assumptions": [
+        "minimal projected single-claim XDSL model without guards or composite states"
+      ]
+    },
+    {
+      "id": "LIFE-f4f89218ca4d3c56",
+      "kind": "lifecycle-claim",
+      "subject": "entity:app.erp.mnt.dao.entity.ErpMntVisit.state:IN_PROGRESS",
+      "exprHash": "94acf39371346a4c8eacddda400afe719f6cb7ee07f02c9d28784955ae3f213f",
+      "verdict": "proved",
+      "approx": "exact",
+      "assumptions": [
+        "minimal projected single-claim XDSL model without guards or composite states"
+      ]
+    },
+    {
+      "id": "LIFE-f5231c9fd2ad9023",
+      "kind": "lifecycle-claim",
+      "subject": "entity:app.erp.md.dao.entity.ErpMdSupplierApproval.state:APPLIED",
+      "exprHash": "2c5d370c5f4f620bd45d4a2f6bd296dc8f60d8f468acf00e0ff71917b04f50f8",
+      "verdict": "proved",
+      "approx": "exact",
+      "assumptions": [
+        "minimal projected single-claim XDSL model without guards or composite states"
+      ]
+    },
+    {
+      "id": "LIFE-f60d954e6ac4d9cb",
+      "kind": "lifecycle-claim",
+      "subject": "entity:app.erp.drp.dao.entity.ErpDrpLine.state:APPROVED",
+      "exprHash": "9488fe2f4995ce92b4db8b4de69768f6276e20feb15df5023e632b9f8f6b5642",
+      "verdict": "proved",
+      "approx": "exact",
+      "assumptions": [
+        "minimal projected single-claim XDSL model without guards or composite states"
+      ]
+    },
+    {
+      "id": "LIFE-f648fef69452e6e3",
+      "kind": "lifecycle-claim",
+      "subject": "entity:app.erp.contract.dao.entity.ErpCtRebateAgreement.state:DRAFT",
+      "exprHash": "8b61d952dc128ca81d3d3953906619dc3861a2f518954c6e9cb72dc65efbd160",
+      "verdict": "proved",
+      "approx": "exact",
+      "assumptions": [
+        "minimal projected single-claim XDSL model without guards or composite states"
+      ]
+    },
+    {
+      "id": "LIFE-f752ae19e637a827",
+      "kind": "lifecycle-claim",
+      "subject": "entity:app.erp.sal.dao.entity.ErpSalOrder.state:UNSUBMITTED",
+      "exprHash": "cecf9974b565cc82ce763e4a9fb2d09dfc7cd0b18c041dd0f322033ee0402b6a",
+      "verdict": "proved",
+      "approx": "exact",
+      "assumptions": [
+        "minimal projected single-claim XDSL model without guards or composite states"
+      ]
+    },
+    {
+      "id": "LIFE-f77426acfca54769",
+      "kind": "lifecycle-claim",
+      "subject": "entity:app.erp.qa.dao.entity.ErpQaNonConformance.state:IN_REVIEW",
+      "exprHash": "5e1af7f30d10e2e0815183cec2dae57bc5c2d53dc0a5196504db2abd7f23bd49",
+      "verdict": "proved",
+      "approx": "exact",
+      "assumptions": [
+        "minimal projected single-claim XDSL model without guards or composite states"
+      ]
+    },
+    {
+      "id": "LIFE-f893d7200c87d593",
+      "kind": "lifecycle-claim",
+      "subject": "entity:app.erp.crm.dao.entity.ErpCrmLead.state:CANCELLED",
+      "exprHash": "2db620a70917c6988c29883c109f5785127a5d55720a117228c4ed6b9e0927d3",
+      "verdict": "proved",
+      "approx": "exact",
+      "assumptions": [
+        "minimal projected single-claim XDSL model without guards or composite states"
+      ]
+    },
+    {
+      "id": "LIFE-f954785eec752133",
+      "kind": "lifecycle-claim",
+      "subject": "entity:app.erp.md.dao.entity.ErpMdSupplierApproval.state:APPROVED",
+      "exprHash": "ccb76deb1e743cebe1865860d347ed44a49facb00cdb7fb8e47d5de0781e0edf",
+      "verdict": "proved",
+      "approx": "exact",
+      "assumptions": [
+        "minimal projected single-claim XDSL model without guards or composite states"
+      ]
+    },
+    {
+      "id": "LIFE-fa029faa23d6a63e",
+      "kind": "lifecycle-claim",
+      "subject": "entity:app.erp.prj.dao.entity.ErpPrjTask.state:BLOCKED",
+      "exprHash": "345b25219c8adc1e520e60b33c82d8bdddaa0164cc8c3f97d9d3fc68eb772080",
+      "verdict": "proved",
+      "approx": "exact",
+      "assumptions": [
+        "minimal projected single-claim XDSL model without guards or composite states"
+      ]
+    },
+    {
+      "id": "LIFE-fadf19d0ab27fc3c",
+      "kind": "lifecycle-claim",
+      "subject": "entity:app.erp.b2b.dao.entity.ErpB2bEdiDoc.state:RECEIVED",
+      "exprHash": "6fdc3e99635145dd465281b78993f67f6390825b00b2c133c70c228662c1d68b",
+      "verdict": "proved",
+      "approx": "exact",
+      "assumptions": [
+        "minimal projected single-claim XDSL model without guards or composite states"
+      ]
+    },
+    {
+      "id": "LIFE-faf2dc921426664b",
+      "kind": "lifecycle-claim",
+      "subject": "entity:app.erp.mfg.dao.entity.ErpMfgJobCard.state:WORK_IN_PROGRESS",
+      "exprHash": "c4fd16a1152cb4b49dd753ea3008d3049f5cee45bc84984138ca9247904cf16e",
+      "verdict": "proved",
+      "approx": "exact",
+      "assumptions": [
+        "minimal projected single-claim XDSL model without guards or composite states"
+      ]
+    },
+    {
+      "id": "LIFE-fb4855a3207c80fc",
+      "kind": "lifecycle-claim",
+      "subject": "entity:app.erp.cs.dao.entity.ErpCsTicket.state:RESOLVED",
+      "exprHash": "033a4088c18f89b8b49712cef14bf94c872c69d5f051f75299720b0ecc41d7a1",
+      "verdict": "proved",
+      "approx": "exact",
+      "assumptions": [
+        "minimal projected single-claim XDSL model without guards or composite states"
+      ]
+    },
+    {
+      "id": "LIFE-fbafc34abd3ce362",
+      "kind": "lifecycle-claim",
+      "subject": "entity:app.erp.prj.dao.entity.ErpPrjTask.state:IN_PROGRESS",
+      "exprHash": "8c9669a9d278986e19dfac88d4da935e4497cf2238391a4ebfc76aa3033b4dba",
+      "verdict": "proved",
+      "approx": "exact",
+      "assumptions": [
+        "minimal projected single-claim XDSL model without guards or composite states"
+      ]
+    },
+    {
+      "id": "LIFE-fc011d90a5999e18",
+      "kind": "lifecycle-claim",
+      "subject": "entity:app.erp.prj.dao.entity.ErpPrjTask.state:TODO",
+      "exprHash": "0ea430cf9d35da0ed91535d710ef13102376593bc50a795ba1e4c7e3bbf3d470",
+      "verdict": "proved",
+      "approx": "exact",
+      "assumptions": [
+        "minimal projected single-claim XDSL model without guards or composite states"
+      ]
+    },
+    {
+      "id": "LIFE-fcabe9f2d3238fc4",
+      "kind": "lifecycle-claim",
+      "subject": "entity:app.erp.qa.dao.entity.ErpQaNonConformance.state:IN_REVIEW",
+      "exprHash": "cbbe37722b46fabe13169733308f7423a5241cae3f2f6d99aee8a7824354b2c7",
+      "verdict": "proved",
+      "approx": "exact",
+      "assumptions": [
+        "minimal projected single-claim XDSL model without guards or composite states"
+      ]
+    },
+    {
+      "id": "LIFE-fcc90d13e307daee",
+      "kind": "lifecycle-claim",
+      "subject": "entity:app.erp.cs.dao.entity.ErpCsTicket.state:ASSIGNED",
+      "exprHash": "17c3ed11b6b383f4aa5016e334d3c0ef37e56bffc9d9ac73b4ee397486466d24",
+      "verdict": "proved",
+      "approx": "exact",
+      "assumptions": [
+        "minimal projected single-claim XDSL model without guards or composite states"
+      ]
+    },
+    {
+      "id": "LIFE-fcf5f8a8b2162bdd",
+      "kind": "lifecycle-claim",
+      "subject": "entity:app.erp.prj.dao.entity.ErpPrjTimesheet.state:SUBMITTED",
+      "exprHash": "de8bd6db7a115453f618e14bba3b87cb9f268a4a3d5f5beef79848e590ca1ff5",
+      "verdict": "proved",
+      "approx": "exact",
+      "assumptions": [
+        "minimal projected single-claim XDSL model without guards or composite states"
+      ]
+    },
+    {
+      "id": "LIFE-fe759100ff8eaf0f",
+      "kind": "lifecycle-claim",
+      "subject": "entity:app.erp.b2b.dao.entity.ErpB2bPartnerProfile.state:PRODUCTION",
+      "exprHash": "ccd273b905ed7ad756a33ddb9667306fc83bc0edb2909dd29b6ddd316a77ac87",
+      "verdict": "proved",
+      "approx": "exact",
+      "assumptions": [
+        "minimal projected single-claim XDSL model without guards or composite states"
+      ]
+    },
+    {
+      "id": "LIFE-fee130f9c0ef4298",
+      "kind": "lifecycle-claim",
+      "subject": "entity:app.erp.drp.dao.entity.ErpDrpPlan.state:APPROVED",
+      "exprHash": "d2713e45bab1bf70e0be6c6f2cfa87dac22695057a3af605ada141585adfceb9",
+      "verdict": "proved",
+      "approx": "exact",
+      "assumptions": [
+        "minimal projected single-claim XDSL model without guards or composite states"
+      ]
+    },
+    {
+      "id": "LIFE-fee6de43b3e37c15",
+      "kind": "lifecycle-claim",
+      "subject": "entity:app.erp.ast.dao.entity.ErpAstAsset.state:IN_SERVICE",
+      "exprHash": "cf28d9bc0440c627f87768ccbc4fc8411794b15bd2bdce00d6e206479f62148d",
+      "verdict": "proved",
+      "approx": "exact",
+      "assumptions": [
+        "minimal projected single-claim XDSL model without guards or composite states"
+      ]
+    },
+    {
+      "id": "LIFE-ff39341b8e3dbf34",
+      "kind": "lifecycle-claim",
+      "subject": "entity:app.erp.log.dao.entity.ErpLogShipment.state:DISPATCHED",
+      "exprHash": "9e2c353a0451ec97d8e621035ffddee81720732dc08ace001bc563668e434bf9",
+      "verdict": "proved",
+      "approx": "exact",
+      "assumptions": [
+        "minimal projected single-claim XDSL model without guards or composite states"
+      ]
+    },
+    {
+      "id": "LIFE-ff6e8047ef2a2094",
+      "kind": "lifecycle-claim",
+      "subject": "entity:app.erp.inv.dao.entity.ErpInvStockMove.state:DRAFT",
+      "exprHash": "050f63d2020c89f262eadb7297122facdbc3fce95a3e946bb264e07ae9854f99",
+      "verdict": "proved",
+      "approx": "exact",
+      "assumptions": [
+        "minimal projected single-claim XDSL model without guards or composite states"
+      ]
+    }
+  ],
+  "summary": {
+    "total": 254,
+    "proved": 254,
+    "violated": 0,
+    "unprovable": 0,
+    "skipped": 0,
+    "witnessCount": 0,
+    "boundExceeded": 0
+  }
+}

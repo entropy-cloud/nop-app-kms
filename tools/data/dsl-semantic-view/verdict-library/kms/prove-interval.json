@@ -1,0 +1,18 @@
+{
+  "denominator": {
+    "denominatorRunId": "ad-fcf2b584ad552b8b",
+    "denominatorSnapshotSha256": "9d0516c1565c88cac8e800b9d43bc4b58044cb5ece4027499743abf9750e1204",
+    "instanceConstraints": 0,
+    "instanceConstraintsByKind": {}
+  },
+  "engine": "interval",
+  "project": "kms",
+  "reason": "no-routed-kind",
+  "routedKinds": [],
+  "runId": "svr-45c51289c6b9f721",
+  "schema": "semantic-verdict-zero-v1",
+  "signoff": {
+    "state": "awaiting-human",
+    "writer": null
+  }
+}

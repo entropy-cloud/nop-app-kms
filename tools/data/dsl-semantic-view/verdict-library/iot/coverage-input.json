@@ -1,0 +1,10 @@
+{
+  "base": {
+    "constraints": [],
+    "enums": {},
+    "fields": {},
+    "schema": "semantic-input-v1"
+  },
+  "denominator": "tools/data/analysis-denominator-v1.json",
+  "schema": "semantic-assembly-input-v1"
+}

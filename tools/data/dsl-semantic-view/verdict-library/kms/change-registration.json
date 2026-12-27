@@ -1,0 +1,11 @@
+{
+  "project": "kms",
+  "reason": "single committed baseline within this work item; analyze-change before/after pair not fabricated",
+  "runId": "svc-1a69ae66fc869657",
+  "schema": "semantic-change-registration-v1",
+  "signoff": {
+    "state": "awaiting-human",
+    "writer": null
+  },
+  "status": "no-pair"
+}

@@ -1,0 +1,12 @@
+{
+  "schema": "semantic-contract-v1",
+  "from": "iot",
+  "to": "kms",
+  "allowedCrossings": {
+    "anchor": "kms:tools/data/dsl-semantic-view/xdef-catalog.json",
+    "fields": [],
+    "symbols": ["dsl-fact-model"]
+  },
+  "epistemic": "measured",
+  "reason": "The iot fact-model derivation attempt (M7-WI21, pinned iot commit 3cdbcb21) is driven by tools/dsl-fact-model.mjs, whose fixed WI1/WI2 inputs xdef-catalog.json and xtend-merged-view.json are erp-derived catalogs resident in the kms repo; the crossing covers exactly those consumed kms-resident catalog inputs and the tool surface, no iot corpus fields or symbols are claimed."
+}

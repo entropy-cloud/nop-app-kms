@@ -1,0 +1,13 @@
+{
+  "base": {
+    "constraints": [],
+    "enums": {},
+    "fields": {},
+    "schema": "semantic-input-v1"
+  },
+  "schema": "semantic-assembly-input-v1",
+  "signoff": {
+    "state": "awaiting-human",
+    "writer": null
+  }
+}

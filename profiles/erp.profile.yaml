@@ -4,5 +4,5 @@ displayName: nop-app-erp
 allowedRoots: ["/Volumes/data2/app/nop-app-erp"]
 dataPlanes: ["docs/architecture", "state-machines", "app-erp-all"]
 anchors: ["docs/architecture/entity-state-machine-bean.md", "AGENTS.md"]
-semanticContracts: []
+semanticContracts: ["semantic-contracts/kms-to-erp-voucher-seed.json", "semantic-contracts/iot-to-kms-via-kms-catalogs.json"]
 readonly: true

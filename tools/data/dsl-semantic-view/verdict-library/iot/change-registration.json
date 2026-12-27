@@ -1,0 +1,11 @@
+{
+  "project": "iot",
+  "reason": "single committed baseline within this work item; analyze-change before/after pair not fabricated",
+  "runId": "svc-940e38f2079cf95f",
+  "schema": "semantic-change-registration-v1",
+  "signoff": {
+    "state": "awaiting-human",
+    "writer": null
+  },
+  "status": "no-pair"
+}

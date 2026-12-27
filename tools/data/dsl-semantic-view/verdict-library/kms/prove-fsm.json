@@ -1,0 +1,17 @@
+{
+  "schema": "semantic-verdict-v1",
+  "runId": "svr-fac30e5ced6853fa",
+  "engine": "fsm",
+  "verdict": "skipped",
+  "constraints": [],
+  "summary": {
+    "total": 0,
+    "proved": 0,
+    "violated": 0,
+    "unprovable": 0,
+    "skipped": 0,
+    "witnessCount": 0,
+    "boundExceeded": 0
+  },
+  "reason": "no-projectable-input"
+}

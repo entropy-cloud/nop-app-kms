@@ -4,5 +4,5 @@ displayName: nop-app-kms
 allowedRoots: ["/Volumes/data2/app/nop-app-kms"]
 dataPlanes: ["analyzed", "docs/architecture", "tools"]
 anchors: ["docs/architecture/project-attribution.md", "docs/architecture/README.md", "AGENTS.md"]
-semanticContracts: []
+semanticContracts: ["../erp/semantic-contracts/kms-to-erp-voucher-seed.json"]
 readonly: false

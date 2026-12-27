@@ -1,0 +1,34 @@
+{
+  "denominators": {
+    "dataDictFiles": 0,
+    "emittedConstraints": 0,
+    "emittedEnums": 0,
+    "emittedFields": 0,
+    "fsmXmlFiles": 2,
+    "ormXmlFiles": 0,
+    "trackedFiles": 1462,
+    "vfsFiles": 0,
+    "xbizFiles": 0
+  },
+  "derivation": {
+    "attempted": true,
+    "blocker": [
+      "dsl-fact-model: roadmap corpus-baseline hard cross-check failed: [{\"expected\":368,\"key\":\"entities(distinct FQCN)\",\"measured\":0},{\"expected\":1652,\"key\":\"fieldNames(distinct)\",\"measured\":0},{\"expected\":1208,\"key\":\"relations\",\"measured\":0},{\"expected\":220,\"key\":\"xbizMutations\",\"measured\":0},{\"expected\":107,\"key\":\"fsmFiles\",\"measured\":2},{\"expected\":300,\"key\":\"dictFiles\",\"measured\":0}]"
+    ],
+    "disposition": "zero-derived instance with explicit denominators; tool-level non-erp corpus support is an interface-change candidate for the dsl-semantic-analysis roadmap (this plan does not modify tools/dsl-fact-model.mjs)",
+    "exit": 1
+  },
+  "project": "kms",
+  "readPolicy": "git-show-committed-content-only (explicit commit pin; never the worktree)",
+  "runId": "svf-7ddf07a658f3c447",
+  "schema": "semantic-fact-model-registration-v1",
+  "schemaRoot": null,
+  "signoff": {
+    "state": "awaiting-human",
+    "writer": null
+  },
+  "sourceHead": {
+    "commit": "9020481",
+    "rootObservedHead": "72f89fd7ad60296ee66952bff3826f79380c1d57"
+  }
+}

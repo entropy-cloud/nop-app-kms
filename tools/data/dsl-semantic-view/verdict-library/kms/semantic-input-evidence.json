@@ -1,0 +1,69 @@
+{
+  "denominators": {
+    "derived": {
+      "constraintsByKind": {},
+      "emittedTotal": 0,
+      "enums": 0,
+      "fields": 0,
+      "instanceSha256": "ad6d4b50ee367734705294052b7f45e29b48f699b3f47ccacad6ce67d149f6d9",
+      "rulesTotal": 0
+    },
+    "factModel": {
+      "blocked": true,
+      "denominators": {
+        "dataDictFiles": 0,
+        "fsmXmlFiles": 2,
+        "ormXmlFiles": 0,
+        "trackedFiles": 1462,
+        "vfsFiles": 0,
+        "xbizFiles": 0
+      },
+      "exit": 1
+    },
+    "reconciliation": {
+      "note": "zero-derived by measured tool outcome; denominator registered, never washed"
+    }
+  },
+  "factModelRunId": null,
+  "profile": {
+    "allowedRoots": [
+      "/Volumes/data2/app/nop-app-kms"
+    ],
+    "project": "kms",
+    "readonly": true
+  },
+  "project": "kms",
+  "rules": [],
+  "runId": "sve-a7970a9b12bba3a5",
+  "schema": "semantic-input-evidence-v1",
+  "signoff": {
+    "state": "awaiting-human",
+    "writer": null
+  },
+  "unrepresentable": [
+    {
+      "denominator": 1462,
+      "emitted": 0,
+      "groupId": "kms-fact-model-derivation-blocked",
+      "reason": "dsl-fact-model.mjs hard corpus-baseline cross-check is erp-calibrated and fails for kms at pinned commit 9020481; honest zero registration, no fabricated JSON",
+      "surface": "P1-P8"
+    }
+  ],
+  "verdictLibrary": {
+    "changePair": {
+      "reason": "no second committed baseline projected for this project in this work item; before/after pair not fabricated",
+      "status": "no-pair"
+    },
+    "denominatorRunId": "ad-fcf2b584ad552b8b",
+    "denominatorSnapshotSha256": "9d0516c1565c88cac8e800b9d43bc4b58044cb5ece4027499743abf9750e1204",
+    "project": "kms",
+    "schema": "semantic-verdict-library-registration-v1",
+    "signoff": {
+      "state": "awaiting-human",
+      "writer": null
+    },
+    "sourceHead": {
+      "commit": "9020481"
+    }
+  }
+}
