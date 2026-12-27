@@ -56,6 +56,19 @@ export const EDGE_KINDS = [
   'nop-module-dep',
   'nop-delta-override',
   'nop-resource-of',
+  // WI5 (erp-artifact-graph-v1): derived artifact graph edge kinds — additive, see
+  // the loader comment below for the provenance/epistemic contract.
+  'derives-from',
+  'binds-by-name',
+  'injects',
+  'calls',
+  'overrides',
+  'delta-overrides',
+  'displays',
+  'validates-by-dict',
+  'grants',
+  'tested-by',
+  'covers',
 ] as const;
 
 export interface GraphQuery {
@@ -249,6 +262,113 @@ function readNopResourceDb(dbPath: string): LoadedGraph | null {
         if (!nodes.has(id)) nodes.set(id, { id, label: id, kind: 'section' });
       }
     }
+    return { file: dbPath, nodes, adj };
+  } catch {
+    return null;
+  } finally {
+    try {
+      db?.close();
+    } catch {
+      /* ignore */
+    }
+  }
+}
+
+// ---- derived artifact graph source (WI5, erp-artifact-graph-v1) ------------------
+//
+// Read-only loader over the ARTIFACT_GRAPH_SCHEMA tables in the builder's own db
+// file (default `<index root>/artifact-graph.sqlite` — a sibling of kb.sqlite
+// because the corpus rebuild swaps kb.sqlite wholesale). Same mtime-keyed cache and
+// silent-null degradation contract as the nop-resource loader. Per ruling 5: every
+// edge keeps its `provenance` in `evidence` and its `epistemic` in `confidence`;
+// name-match edges are ALWAYS `heuristic` and query-filterable — they carry the
+// `library: 'name-match'` tag, so filterEdgesForLibrary scopes them out of any real
+// library view while unfiltered navigation still sees them (measured edges stay
+// untagged = visible everywhere). Edges with unresolved=1 and a missing endpoint
+// are dropped here (the unresolved fact lives in the db row + builder report), like
+// the curated loader dropping undeclared endpoints.
+const artifactGraphCache = new Map<string, { key: string; graph: LoadedGraph | null }>();
+
+/** Artifact graph db path implied by a config tree: `<index root>/artifact-graph.sqlite`. */
+export function artifactGraphDbPath(config: any): string {
+  const root = config?.index?.root
+    ? resolvePath(String(config.index.root), PACKAGE_ROOT)
+    : path.join(PACKAGE_ROOT, 'index-data');
+  return path.join(root, 'artifact-graph.sqlite');
+}
+
+export function loadArtifactGraph(dbPath: string): LoadedGraph | null {
+  if (!dbPath || !existsSync(dbPath)) return null;
+  let st: { mtimeMs: number; size: number };
+  try {
+    st = statSync(dbPath);
+  } catch {
+    return null;
+  }
+  const key = `${st.mtimeMs}:${st.size}`;
+  const hit = artifactGraphCache.get(dbPath);
+  if (hit && hit.key === key) return hit.graph;
+  const graph = readArtifactGraphDb(dbPath);
+  artifactGraphCache.set(dbPath, { key, graph });
+  return graph;
+}
+
+// test hook: reset the artifact-graph mtime-keyed cache
+export function resetArtifactGraphCache(): void {
+  artifactGraphCache.clear();
+}
+
+function readArtifactGraphDb(dbPath: string): LoadedGraph | null {
+  let db: DatabaseSync | undefined;
+  try {
+    db = new DatabaseSync(dbPath, { readOnly: true });
+    const tables = db
+      .prepare("SELECT name FROM sqlite_master WHERE type='table' AND name IN (?,?)")
+      .all('artifact_nodes', 'artifact_edges') as unknown as { name: string }[];
+    if (tables.length < 2) return null;
+    const nodes = new Map<string, GraphNode>();
+    const nodeRows = db
+      .prepare('SELECT id, type, label FROM artifact_nodes ORDER BY id')
+      .all() as unknown as Array<{ id: string; type: string; label: string }>;
+    for (const row of nodeRows) {
+      if (!nodes.has(row.id))
+        nodes.set(row.id, { id: row.id, label: row.label || row.id, kind: row.type });
+    }
+    const edgeRows = db
+      .prepare(
+        `SELECT from_id, to_id, edge_kind, via, provenance, epistemic, unresolved
+         FROM artifact_edges ORDER BY from_id, to_id, edge_kind, id`,
+      )
+      .all() as unknown as Array<{
+      from_id: string;
+      to_id: string;
+      edge_kind: string;
+      via: string;
+      provenance: string;
+      epistemic: string;
+      unresolved: number;
+    }>;
+    const adj = new Map<string, GraphEdge[]>();
+    const add = (a: string, e: GraphEdge) => {
+      const list = adj.get(a) ?? [];
+      list.push(e);
+      adj.set(a, list);
+    };
+    for (const row of edgeRows) {
+      if (row.from_id === row.to_id) continue;
+      if (row.unresolved && (!nodes.has(row.from_id) || !nodes.has(row.to_id))) continue;
+      const edge: GraphEdge = {
+        from: row.from_id,
+        to: row.to_id,
+        kind: row.edge_kind,
+        evidence: row.provenance,
+        confidence: row.epistemic,
+        ...(row.epistemic === 'heuristic' ? { library: 'name-match' } : {}),
+      };
+      add(row.from_id, edge);
+      add(row.to_id, { ...edge, from: row.to_id, to: row.from_id });
+    }
+    if (!nodes.size) return null;
     return { file: dbPath, nodes, adj };
   } catch {
     return null;
@@ -458,13 +578,18 @@ export function loadConfigGraph(config: any): LoadedGraph | null {
   // served even when the curated concept map is off (`enabled !== true`, matching the
   // documented boolean semantics). Absent nop data still degrades to null.
   const nopGraph = loadNopResourceGraph(nopIndexDbPath(config));
-  if (cfg?.enabled !== true) return nopGraph;
-  // Enabled: merge so graphNeighbors/graphPath/resolveNodeId navigate both without
-  // special-casing; an absent nop table leaves the curated map unchanged.
-  return mergeGraphs(
-    loadFullGraph(resolveGlossaryPath(String(cfg.path || ''))),
-    nopGraph,
-  );
+  // WI5: the derived artifact graph joins the same navigation path — merged so
+  // graphNeighbors/graphPath/resolveNodeId traverse it without special-casing.
+  // Absent artifact data degrades to null (same contract as the nop graph).
+  const artifactGraph = loadArtifactGraph(artifactGraphDbPath(config));
+   if (cfg?.enabled !== true) return mergeGraphs(nopGraph, artifactGraph);
+   // Enabled: merge so graphNeighbors/graphPath/resolveNodeId navigate both without
+   // special-casing; an absent nop table leaves the curated map unchanged.
+   return mergeGraphs(
+     loadFullGraph(resolveGlossaryPath(String(cfg.path || ''))),
+     nopGraph,
+    artifactGraph,
+   );
 }
 
 // shared query-side context: match the query against structure-node LABELS (label grip:

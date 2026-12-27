@@ -20,7 +20,7 @@ audit-rounds: 0
 ### M2 — 需裁决 / 跨仓 / 后续面（均未立项，承接前需人工裁决或独立 plan）
 
 - [x] WI4 xbiz `<source>` 与 view url 字符串绑定边 (Autonomy: plan-first; audit E-4; ruling: dual-agent adjudicated allow-with-conditions 2026-12-27，条件见 `docs/discussions/2026-12-27-0900-dual-agent-adjudication-wi4-wi5.md` 与 owner doc §String-Binding Edges——仅字面量级、unresolved 显式、additive 派生边表、不进 packages/kms-search、保持 plan-first; plan: `docs/plans/erp-change-impact/2026-12-27-1000-wi4-string-bindings-plan.md`, closure audit #audit-r1-2026-12-27-1000-wi4-string-bindings-plan-1-6f0f25b6)
-- [ ] WI5 统一工件图 `erp-artifact-graph-v1` (Autonomy: plan-first; audit E-5; ruling: dual-agent adjudicated allow-with-conditions 2026-12-27，条件见 discussion note 与 owner doc §Derived Artifact Graph——独立派生存储（不细化 nop_resource_edges）、join-only、逐边 provenance/epistemic、name-match 恒 heuristic 可过滤、确定性整表替换)
+- [x] WI5 统一工件图 `erp-artifact-graph-v1` (Autonomy: plan-first; audit E-5; ruling: dual-agent adjudicated allow-with-conditions 2026-12-27，条件见 discussion note 与 owner doc §Derived Artifact Graph——独立派生存储（不细化 nop_resource_edges）、join-only、逐边 provenance/epistemic、name-match 恒 heuristic 可过滤、确定性整表替换; plan: `docs/plans/erp-change-impact/2026-12-27-1100-wi5-artifact-graph-plan.md`, closure audit #audit-r1-2026-12-27-1100-wi5-artifact-graph-plan-1-c7e99734)
 - [ ] WI6 变更模式库与 `change-plan` 工具 (Autonomy: plan-first; audit E-6; deps: WI1)
 - [ ] WI7 触发并摄入 nop-code `resource-deps` (Autonomy: plan-first（跨仓，执行在 entropy 仓）; audit E-7)
 - [ ] WI8 变更集召回基准（git 历史校准） (Autonomy: research-only 起步; audit E-8; deps: WI6)
@@ -60,6 +60,7 @@ graph TD
 - accepted #audit-r1-2026-12-27-0720-wi3-config-surface-fixes-plan-1-9c41bd7e findings=none: 56 个零消费键三分类（dead-key 46 / inline-read 9 / non-java-consumer 1）、审计三抽验键归 dead-key 候选、yaml 主源/测试源分流与 consumer method/role 落地、`--report` 拒绝 `analyzed/` 路径、owner doc 同步为现在时；`analyzed/` 未动。
 - accepted #audit-r1-2026-12-27-0800-wi11-feature-registry-ingest-plan-1-d8e43656 findings=none: `erp-knowledge` 重摄入 1,553 对象 / 3,342 链接 / TC 986 / RUN 3（sourceCommit f7ca276d 透传，重跑字节幂等）；新数据面 `erp-feature-registry` 135 特性 / 986 用例 / 54 绑定（committed HEAD 口径，worktree 漂移按 Deferred 条款裁定）；ErpSalOrder recipe → SAL-ORDER-002（21 TC）+ SAL-STATE-006（5 TC）非 0；两包字节级确定性复现；`analyzed/` 仅经两个 pipeline 工具触写。
 - accepted #audit-r1-2026-12-27-1000-wi4-string-bindings-plan-1-6f0f25b6 findings=none: 边表 636（action-bean 141 / action-action 90 / view-action 325 / feature-action 80），gap 109（dangling-view-ref 0）；ErpSalOrder entry-chain 贯通至 assertCanApprove（5/5 审批族动作 complete）；committed HEAD 计数逐项复测一致；三段式 view 解析（144 xbiz-declared / 126 bizmodel-annotation / 55 codegen-crud，逐边 resolutionTier 可过滤）裁定为符合裁决条件 2（不冒充 measured xbiz 边）；P2 残余（tier 间 epistemic 词表细分）并入 WI5 边表设计。
+- accepted #audit-r1-2026-12-27-1100-wi5-artifact-graph-plan-1-c7e99734 findings=none: 七条裁决条件逐条复验（独立 DDL `tables.ts:163-219` + `store.ts:402` 单事务整表替换、join-only 源码审读、nop_* 表零写入哨兵 + 实库 0 行、确定性双库 diff、name-match 1,274 边 100% heuristic 且经 filterEdgesForLibrary 可过滤、tier 映射 fail-fast、owner doc 现在时）；建图 103,040 节点 / 183,117 边（16 节点类全 populated，delta-overrides=0 诚实 inputs-absent），unresolved 249 显式入库；三跳 walk 验收通过（displays/validates-by-dict 1 跳、java-method 5 跳 join）；kq typecheck/test 全绿（800 tests）。P3 备注：log 叙事中 name-match 384 仅计 string-binding 子集，全库真值 1,274（实质结论不变）。
 
 ## Cross-Cutting
 

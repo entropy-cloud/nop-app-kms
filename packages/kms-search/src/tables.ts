@@ -146,6 +146,79 @@ export function ensureNopResourceTables(db: DatabaseSync): void {
   ).run('schema_version', NOP_RESOURCE_SCHEMA_VERSION);
 }
 
+// ---- derived artifact graph tables (erp-change-impact M2-WI5) ------------------
+//
+// `erp-artifact-graph-v1`: the third derived edge store (ruling 2026-12-27
+// docs/discussions/2026-12-27-0900-dual-agent-adjudication-wi4-wi5.md 裁决二; owner
+// doc knowledge-query.md §Derived Artifact Graph). A deterministic, rebuild-only
+// projection joined from the registered analyzed/ data faces by
+// tools/build-artifact-graph.mjs — it is NOT an authority: single source of truth
+// stays in the source faces, these tables hold no fingerprint and encode no new
+// facts. Physically separate from `nop_*` (disjoint lifecycle: the corpus index
+// build wholesale-swaps kb.sqlite, which would wipe artifact tables living inside
+// it, so the builder targets a sibling artifact-graph.sqlite file) and from
+// `knowledge_object_*`; no cross-table foreign keys into either (ruling 6). Every
+// edge carries per-edge `provenance` and `epistemic`; `unresolved=1` marks a join
+// whose endpoint node was never materialized (recorded explicitly, never guessed).
+export const ARTIFACT_GRAPH_SCHEMA = `
+CREATE TABLE IF NOT EXISTS artifact_nodes (
+  id TEXT PRIMARY KEY,
+  type TEXT NOT NULL,
+  label TEXT NOT NULL,
+  source_ref TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_artifact_nodes_type ON artifact_nodes(type);
+
+CREATE TABLE IF NOT EXISTS artifact_edges (
+  id TEXT PRIMARY KEY,
+  from_id TEXT NOT NULL,
+  to_id TEXT NOT NULL,
+  edge_kind TEXT NOT NULL,
+  via TEXT NOT NULL DEFAULT '',
+  provenance TEXT NOT NULL,
+  epistemic TEXT NOT NULL,
+  unresolved INTEGER NOT NULL DEFAULT 0
+);
+CREATE INDEX IF NOT EXISTS idx_artifact_edges_from ON artifact_edges(from_id);
+CREATE INDEX IF NOT EXISTS idx_artifact_edges_to ON artifact_edges(to_id);
+CREATE INDEX IF NOT EXISTS idx_artifact_edges_epistemic ON artifact_edges(epistemic);
+
+CREATE TABLE IF NOT EXISTS artifact_graph_meta (
+  key TEXT PRIMARY KEY,
+  value TEXT
+);
+`;
+
+export const ARTIFACT_GRAPH_SCHEMA_VERSION = '1';
+
+/** One artifact graph node row as the builder emits it. */
+export interface ArtifactNodeRow {
+  id: string;
+  type: string;
+  label: string;
+  sourceRef: string | null;
+}
+
+/** One artifact graph edge row (per-edge provenance/epistemic; unresolved explicit). */
+export interface ArtifactEdgeRow {
+  id: string;
+  fromId: string;
+  toId: string;
+  edgeKind: string;
+  via: string;
+  provenance: string;
+  epistemic: string;
+  unresolved: number;
+}
+
+/** Idempotent: safe to run on every open; never migrates or drops existing rows. */
+export function ensureArtifactGraphTables(db: DatabaseSync): void {
+  db.exec(ARTIFACT_GRAPH_SCHEMA);
+  db.prepare(
+    'INSERT INTO artifact_graph_meta(key, value) VALUES (?, ?) ON CONFLICT(key) DO NOTHING',
+  ).run('schema_version', ARTIFACT_GRAPH_SCHEMA_VERSION);
+}
+
 export interface TableDoc {
   target: string;
   chunks: ChunkInput[];

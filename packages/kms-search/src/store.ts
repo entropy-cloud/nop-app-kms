@@ -21,8 +21,9 @@ import { mkdirSync, readdirSync, renameSync, rmSync } from 'node:fs';
 import path from 'node:path';
 import type { ChunkInput, DocRow } from './types.ts';
 import { embedCacheKeyForChunk } from './embed.ts';
-import { ensureNopResourceTables } from './tables.ts';
+import { ensureArtifactGraphTables, ensureNopResourceTables } from './tables.ts';
 import type { NopResource, NopResourceEdge } from './nop-resources.ts';
+import type { ArtifactEdgeRow, ArtifactNodeRow } from './tables.ts';
 import { stderrLine } from './log.ts';
 
 export const TOKENIZER_SQL: Record<string, string> = {
@@ -138,6 +139,11 @@ export function openStore(
     // index file; a writable open (including the rebuild tmp db) ensures them so the
     // atomic swap always ships the schema the graph loader expects.
     ensureNopResourceTables(db);
+    // WI5: the derived artifact graph rides its own db file (artifact-graph.sqlite
+    // next to the index db — the corpus rebuild swaps kb.sqlite wholesale and would
+    // wipe artifact tables living inside it). A writable open still ensures the
+    // tables so the builder's openStore call always lands on initialized schema.
+    ensureArtifactGraphTables(db);
     if (bulkFts) {
       // Bulk-load mode (full rebuild): without the row triggers each chunk insert pays FTS5
       // tokenization plus a pending-list flush per doc commit. The triggers are dropped and
@@ -384,6 +390,29 @@ export class Store implements StorePort {
          VALUES (?,?,?,?)`,
       );
       for (const e of edges) edgeStmt.run(e.fromId, e.toId, e.edgeKind, e.granularity);
+    });
+  }
+
+  // WI5: wholesale replacement of the derived artifact graph projection
+  // (erp-artifact-graph-v1, ruling condition 1/4). Same one-transaction pattern as
+  // replaceNopResources; touches ONLY the artifact_* tables — the builder that calls
+  // this never writes nop_resources/nop_resource_edges (ruling condition 6, asserted
+  // in tools/tests/artifact-graph.test.mjs). Re-running with identical rows is
+  // idempotent by construction (content-addressed edge ids).
+  replaceArtifactGraph(nodes: ArtifactNodeRow[], edges: ArtifactEdgeRow[]): void {
+    this.transaction(() => {
+      this.#db.exec('DELETE FROM artifact_edges');
+      this.#db.exec('DELETE FROM artifact_nodes');
+      const nodeStmt = this.#db.prepare(
+        'INSERT INTO artifact_nodes(id, type, label, source_ref) VALUES (?,?,?,?)',
+      );
+      for (const n of nodes) nodeStmt.run(n.id, n.type, n.label, n.sourceRef);
+      const edgeStmt = this.#db.prepare(
+        `INSERT INTO artifact_edges(id, from_id, to_id, edge_kind, via, provenance, epistemic, unresolved)
+         VALUES (?,?,?,?,?,?,?,?)`,
+      );
+      for (const e of edges)
+        edgeStmt.run(e.id, e.fromId, e.toId, e.edgeKind, e.via, e.provenance, e.epistemic, e.unresolved);
     });
   }
 
