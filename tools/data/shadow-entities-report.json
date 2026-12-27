@@ -1,0 +1,4811 @@
+{
+  "domain": "erp-change-impact",
+  "edges": [
+    {
+      "edge": "shadow-of",
+      "epistemic": "measured",
+      "missingCount": 11,
+      "missingFromShadow": [
+        "code",
+        "createTime",
+        "createdBy",
+        "delVersion",
+        "functionalCurrencyId",
+        "orgType",
+        "parentId",
+        "status",
+        "updateTime",
+        "updatedBy",
+        "version"
+      ],
+      "noPropagation": true,
+      "provenance": "structural",
+      "shadow": {
+        "entity": "app.erp.md.dao.entity.ErpMdOrganization",
+        "fieldCount": 2,
+        "fields": [
+          "id",
+          "name"
+        ],
+        "file": "module-aps/model/app-erp-aps.orm.xml",
+        "line": 367,
+        "tableName": "erp_md_organization"
+      },
+      "target": {
+        "entity": "app.erp.md.dao.entity.ErpMdOrganization",
+        "fieldCount": 13,
+        "file": "module-master-data/model/app-erp-master-data.orm.xml",
+        "tableName": "erp_md_organization"
+      }
+    },
+    {
+      "edge": "shadow-of",
+      "epistemic": "measured",
+      "missingCount": 7,
+      "missingFromShadow": [
+        "createTime",
+        "createdBy",
+        "delVersion",
+        "functionalCurrencyId",
+        "updateTime",
+        "updatedBy",
+        "version"
+      ],
+      "noPropagation": true,
+      "provenance": "structural",
+      "shadow": {
+        "entity": "app.erp.md.dao.entity.ErpMdOrganization",
+        "fieldCount": 6,
+        "fields": [
+          "code",
+          "id",
+          "name",
+          "orgType",
+          "parentId",
+          "status"
+        ],
+        "file": "module-assets/model/app-erp-assets.orm.xml",
+        "line": 1513,
+        "tableName": "erp_md_organization"
+      },
+      "target": {
+        "entity": "app.erp.md.dao.entity.ErpMdOrganization",
+        "fieldCount": 13,
+        "file": "module-master-data/model/app-erp-master-data.orm.xml",
+        "tableName": "erp_md_organization"
+      }
+    },
+    {
+      "edge": "shadow-of",
+      "epistemic": "measured",
+      "missingCount": 7,
+      "missingFromShadow": [
+        "createTime",
+        "createdBy",
+        "delVersion",
+        "isActive",
+        "updateTime",
+        "updatedBy",
+        "version"
+      ],
+      "noPropagation": true,
+      "provenance": "structural",
+      "shadow": {
+        "entity": "app.erp.md.dao.entity.ErpMdCurrency",
+        "fieldCount": 6,
+        "fields": [
+          "code",
+          "decimalPlaces",
+          "id",
+          "isFunctional",
+          "name",
+          "symbol"
+        ],
+        "file": "module-assets/model/app-erp-assets.orm.xml",
+        "line": 1525,
+        "tableName": "erp_md_currency"
+      },
+      "target": {
+        "entity": "app.erp.md.dao.entity.ErpMdCurrency",
+        "fieldCount": 13,
+        "file": "module-master-data/model/app-erp-master-data.orm.xml",
+        "tableName": "erp_md_currency"
+      }
+    },
+    {
+      "edge": "shadow-of",
+      "epistemic": "measured",
+      "missingCount": 10,
+      "missingFromShadow": [
+        "createTime",
+        "createdBy",
+        "delVersion",
+        "email",
+        "partnerId",
+        "phone",
+        "position",
+        "updateTime",
+        "updatedBy",
+        "version"
+      ],
+      "noPropagation": true,
+      "provenance": "structural",
+      "shadow": {
+        "entity": "app.erp.md.dao.entity.ErpMdEmployee",
+        "fieldCount": 5,
+        "fields": [
+          "code",
+          "id",
+          "name",
+          "orgId",
+          "status"
+        ],
+        "file": "module-assets/model/app-erp-assets.orm.xml",
+        "line": 1537,
+        "tableName": "erp_md_employee"
+      },
+      "target": {
+        "entity": "app.erp.md.dao.entity.ErpMdEmployee",
+        "fieldCount": 15,
+        "file": "module-master-data/model/app-erp-master-data.orm.xml",
+        "tableName": "erp_md_employee"
+      }
+    },
+    {
+      "edge": "shadow-of",
+      "epistemic": "measured",
+      "missingCount": 7,
+      "missingFromShadow": [
+        "createTime",
+        "createdBy",
+        "delVersion",
+        "isActive",
+        "updateTime",
+        "updatedBy",
+        "version"
+      ],
+      "noPropagation": true,
+      "provenance": "structural",
+      "shadow": {
+        "entity": "app.erp.md.dao.entity.ErpMdLocation",
+        "fieldCount": 5,
+        "fields": [
+          "code",
+          "id",
+          "name",
+          "parentId",
+          "warehouseId"
+        ],
+        "file": "module-assets/model/app-erp-assets.orm.xml",
+        "line": 1548,
+        "tableName": "erp_md_location"
+      },
+      "target": {
+        "entity": "app.erp.md.dao.entity.ErpMdLocation",
+        "fieldCount": 12,
+        "file": "module-master-data/model/app-erp-master-data.orm.xml",
+        "tableName": "erp_md_location"
+      }
+    },
+    {
+      "edge": "shadow-of",
+      "epistemic": "measured",
+      "missingCount": 8,
+      "missingFromShadow": [
+        "createTime",
+        "createdBy",
+        "delVersion",
+        "priceValidationLevel",
+        "sortNum",
+        "updateTime",
+        "updatedBy",
+        "version"
+      ],
+      "noPropagation": true,
+      "provenance": "structural",
+      "shadow": {
+        "entity": "app.erp.md.dao.entity.ErpMdMaterialCategory",
+        "fieldCount": 4,
+        "fields": [
+          "code",
+          "id",
+          "name",
+          "parentId"
+        ],
+        "file": "module-assets/model/app-erp-assets.orm.xml",
+        "line": 1559,
+        "tableName": "erp_md_material_category"
+      },
+      "target": {
+        "entity": "app.erp.md.dao.entity.ErpMdMaterialCategory",
+        "fieldCount": 12,
+        "file": "module-master-data/model/app-erp-master-data.orm.xml",
+        "tableName": "erp_md_material_category"
+      }
+    },
+    {
+      "edge": "shadow-of",
+      "epistemic": "measured",
+      "missingCount": 19,
+      "missingFromShadow": [
+        "balanceType",
+        "cashFlowType",
+        "createTime",
+        "createdBy",
+        "currencyId",
+        "delVersion",
+        "isAuxiliaryCostCenter",
+        "isAuxiliaryDepartment",
+        "isAuxiliaryPartner",
+        "isAuxiliaryProduct",
+        "isAuxiliaryProject",
+        "isAuxiliaryWarehouse",
+        "isBudgetable",
+        "isLeaf",
+        "remark",
+        "status",
+        "updateTime",
+        "updatedBy",
+        "version"
+      ],
+      "noPropagation": true,
+      "provenance": "structural",
+      "shadow": {
+        "entity": "app.erp.md.dao.entity.ErpMdSubject",
+        "fieldCount": 6,
+        "fields": [
+          "code",
+          "direction",
+          "id",
+          "name",
+          "parentId",
+          "subjectClass"
+        ],
+        "file": "module-assets/model/app-erp-assets.orm.xml",
+        "line": 1569,
+        "tableName": "erp_md_subject"
+      },
+      "target": {
+        "entity": "app.erp.md.dao.entity.ErpMdSubject",
+        "fieldCount": 25,
+        "file": "module-master-data/model/app-erp-master-data.orm.xml",
+        "tableName": "erp_md_subject"
+      }
+    },
+    {
+      "edge": "shadow-of",
+      "epistemic": "measured",
+      "missingCount": 20,
+      "missingFromShadow": [
+        "address",
+        "code",
+        "contactPerson",
+        "createTime",
+        "createdBy",
+        "creditLimit",
+        "creditPeriodDays",
+        "customerGroup",
+        "delVersion",
+        "email",
+        "partnerType",
+        "payableBalance",
+        "phone",
+        "receivableBalance",
+        "remark",
+        "status",
+        "taxNo",
+        "updateTime",
+        "updatedBy",
+        "version"
+      ],
+      "noPropagation": true,
+      "provenance": "structural",
+      "shadow": {
+        "entity": "app.erp.md.dao.entity.ErpMdPartner",
+        "fieldCount": 2,
+        "fields": [
+          "id",
+          "name"
+        ],
+        "file": "module-b2b/model/app-erp-b2b.orm.xml",
+        "line": 664,
+        "tableName": "erp_md_partner"
+      },
+      "target": {
+        "entity": "app.erp.md.dao.entity.ErpMdPartner",
+        "fieldCount": 22,
+        "file": "module-master-data/model/app-erp-master-data.orm.xml",
+        "tableName": "erp_md_partner"
+      }
+    },
+    {
+      "edge": "shadow-of",
+      "epistemic": "measured",
+      "missingCount": 11,
+      "missingFromShadow": [
+        "code",
+        "createTime",
+        "createdBy",
+        "delVersion",
+        "functionalCurrencyId",
+        "orgType",
+        "parentId",
+        "status",
+        "updateTime",
+        "updatedBy",
+        "version"
+      ],
+      "noPropagation": true,
+      "provenance": "structural",
+      "shadow": {
+        "entity": "app.erp.md.dao.entity.ErpMdOrganization",
+        "fieldCount": 2,
+        "fields": [
+          "id",
+          "name"
+        ],
+        "file": "module-b2b/model/app-erp-b2b.orm.xml",
+        "line": 671,
+        "tableName": "erp_md_organization"
+      },
+      "target": {
+        "entity": "app.erp.md.dao.entity.ErpMdOrganization",
+        "fieldCount": 13,
+        "file": "module-master-data/model/app-erp-master-data.orm.xml",
+        "tableName": "erp_md_organization"
+      }
+    },
+    {
+      "edge": "shadow-of",
+      "epistemic": "measured",
+      "missingCount": 32,
+      "missingFromShadow": [
+        "categoryId",
+        "code",
+        "costMethod",
+        "countryOfOrigin",
+        "createTime",
+        "createdBy",
+        "customsHS",
+        "customsNameCn",
+        "customsNameEn",
+        "declarationUnit",
+        "defaultTaxRateId",
+        "defaultWarehouseId",
+        "delVersion",
+        "drawbackRate",
+        "isBatchManaged",
+        "isSerialManaged",
+        "leadTimeDays",
+        "materialType",
+        "maxStock",
+        "minStock",
+        "preferenceCode",
+        "remark",
+        "safetyStock",
+        "status",
+        "supervisionCondition",
+        "uoMId",
+        "updateTime",
+        "updatedBy",
+        "vatRate",
+        "version",
+        "volume",
+        "weight"
+      ],
+      "noPropagation": true,
+      "provenance": "structural",
+      "shadow": {
+        "entity": "app.erp.md.dao.entity.ErpMdMaterial",
+        "fieldCount": 2,
+        "fields": [
+          "id",
+          "name"
+        ],
+        "file": "module-b2b/model/app-erp-b2b.orm.xml",
+        "line": 678,
+        "tableName": "erp_md_material"
+      },
+      "target": {
+        "entity": "app.erp.md.dao.entity.ErpMdMaterial",
+        "fieldCount": 34,
+        "file": "module-master-data/model/app-erp-master-data.orm.xml",
+        "tableName": "erp_md_material"
+      }
+    },
+    {
+      "edge": "shadow-of",
+      "epistemic": "measured",
+      "missingCount": 20,
+      "missingFromShadow": [
+        "address",
+        "code",
+        "contactPerson",
+        "createTime",
+        "createdBy",
+        "creditLimit",
+        "creditPeriodDays",
+        "customerGroup",
+        "delVersion",
+        "email",
+        "partnerType",
+        "payableBalance",
+        "phone",
+        "receivableBalance",
+        "remark",
+        "status",
+        "taxNo",
+        "updateTime",
+        "updatedBy",
+        "version"
+      ],
+      "noPropagation": true,
+      "provenance": "structural",
+      "shadow": {
+        "entity": "app.erp.md.dao.entity.ErpMdPartner",
+        "fieldCount": 2,
+        "fields": [
+          "id",
+          "name"
+        ],
+        "file": "module-contract/model/app-erp-contract.orm.xml",
+        "line": 747,
+        "tableName": "erp_md_partner"
+      },
+      "target": {
+        "entity": "app.erp.md.dao.entity.ErpMdPartner",
+        "fieldCount": 22,
+        "file": "module-master-data/model/app-erp-master-data.orm.xml",
+        "tableName": "erp_md_partner"
+      }
+    },
+    {
+      "edge": "shadow-of",
+      "epistemic": "measured",
+      "missingCount": 11,
+      "missingFromShadow": [
+        "code",
+        "createTime",
+        "createdBy",
+        "delVersion",
+        "functionalCurrencyId",
+        "orgType",
+        "parentId",
+        "status",
+        "updateTime",
+        "updatedBy",
+        "version"
+      ],
+      "noPropagation": true,
+      "provenance": "structural",
+      "shadow": {
+        "entity": "app.erp.md.dao.entity.ErpMdOrganization",
+        "fieldCount": 2,
+        "fields": [
+          "id",
+          "name"
+        ],
+        "file": "module-contract/model/app-erp-contract.orm.xml",
+        "line": 754,
+        "tableName": "erp_md_organization"
+      },
+      "target": {
+        "entity": "app.erp.md.dao.entity.ErpMdOrganization",
+        "fieldCount": 13,
+        "file": "module-master-data/model/app-erp-master-data.orm.xml",
+        "tableName": "erp_md_organization"
+      }
+    },
+    {
+      "edge": "shadow-of",
+      "epistemic": "measured",
+      "missingCount": 10,
+      "missingFromShadow": [
+        "createTime",
+        "createdBy",
+        "decimalPlaces",
+        "delVersion",
+        "isActive",
+        "isFunctional",
+        "symbol",
+        "updateTime",
+        "updatedBy",
+        "version"
+      ],
+      "noPropagation": true,
+      "provenance": "structural",
+      "shadow": {
+        "entity": "app.erp.md.dao.entity.ErpMdCurrency",
+        "fieldCount": 3,
+        "fields": [
+          "code",
+          "id",
+          "name"
+        ],
+        "file": "module-contract/model/app-erp-contract.orm.xml",
+        "line": 761,
+        "tableName": "erp_md_currency"
+      },
+      "target": {
+        "entity": "app.erp.md.dao.entity.ErpMdCurrency",
+        "fieldCount": 13,
+        "file": "module-master-data/model/app-erp-master-data.orm.xml",
+        "tableName": "erp_md_currency"
+      }
+    },
+    {
+      "edge": "shadow-of",
+      "epistemic": "measured",
+      "missingCount": 31,
+      "missingFromShadow": [
+        "categoryId",
+        "costMethod",
+        "countryOfOrigin",
+        "createTime",
+        "createdBy",
+        "customsHS",
+        "customsNameCn",
+        "customsNameEn",
+        "declarationUnit",
+        "defaultTaxRateId",
+        "defaultWarehouseId",
+        "delVersion",
+        "drawbackRate",
+        "isBatchManaged",
+        "isSerialManaged",
+        "leadTimeDays",
+        "materialType",
+        "maxStock",
+        "minStock",
+        "preferenceCode",
+        "remark",
+        "safetyStock",
+        "status",
+        "supervisionCondition",
+        "uoMId",
+        "updateTime",
+        "updatedBy",
+        "vatRate",
+        "version",
+        "volume",
+        "weight"
+      ],
+      "noPropagation": true,
+      "provenance": "structural",
+      "shadow": {
+        "entity": "app.erp.md.dao.entity.ErpMdMaterial",
+        "fieldCount": 3,
+        "fields": [
+          "code",
+          "id",
+          "name"
+        ],
+        "file": "module-contract/model/app-erp-contract.orm.xml",
+        "line": 770,
+        "tableName": "erp_md_material"
+      },
+      "target": {
+        "entity": "app.erp.md.dao.entity.ErpMdMaterial",
+        "fieldCount": 34,
+        "file": "module-master-data/model/app-erp-master-data.orm.xml",
+        "tableName": "erp_md_material"
+      }
+    },
+    {
+      "edge": "shadow-of",
+      "epistemic": "measured",
+      "missingCount": 7,
+      "missingFromShadow": [
+        "createTime",
+        "createdBy",
+        "delVersion",
+        "functionalCurrencyId",
+        "updateTime",
+        "updatedBy",
+        "version"
+      ],
+      "noPropagation": true,
+      "provenance": "structural",
+      "shadow": {
+        "entity": "app.erp.md.dao.entity.ErpMdOrganization",
+        "fieldCount": 6,
+        "fields": [
+          "code",
+          "id",
+          "name",
+          "orgType",
+          "parentId",
+          "status"
+        ],
+        "file": "module-crm/model/app-erp-crm.orm.xml",
+        "line": 1559,
+        "tableName": "erp_md_organization"
+      },
+      "target": {
+        "entity": "app.erp.md.dao.entity.ErpMdOrganization",
+        "fieldCount": 13,
+        "file": "module-master-data/model/app-erp-master-data.orm.xml",
+        "tableName": "erp_md_organization"
+      }
+    },
+    {
+      "edge": "shadow-of",
+      "epistemic": "measured",
+      "missingCount": 16,
+      "missingFromShadow": [
+        "address",
+        "contactPerson",
+        "createTime",
+        "createdBy",
+        "creditPeriodDays",
+        "customerGroup",
+        "delVersion",
+        "email",
+        "payableBalance",
+        "phone",
+        "receivableBalance",
+        "remark",
+        "taxNo",
+        "updateTime",
+        "updatedBy",
+        "version"
+      ],
+      "noPropagation": true,
+      "provenance": "structural",
+      "shadow": {
+        "entity": "app.erp.md.dao.entity.ErpMdPartner",
+        "fieldCount": 6,
+        "fields": [
+          "code",
+          "creditLimit",
+          "id",
+          "name",
+          "partnerType",
+          "status"
+        ],
+        "file": "module-crm/model/app-erp-crm.orm.xml",
+        "line": 1571,
+        "tableName": "erp_md_partner"
+      },
+      "target": {
+        "entity": "app.erp.md.dao.entity.ErpMdPartner",
+        "fieldCount": 22,
+        "file": "module-master-data/model/app-erp-master-data.orm.xml",
+        "tableName": "erp_md_partner"
+      }
+    },
+    {
+      "edge": "shadow-of",
+      "epistemic": "measured",
+      "missingCount": 10,
+      "missingFromShadow": [
+        "createTime",
+        "createdBy",
+        "delVersion",
+        "isDefault",
+        "partnerId",
+        "position",
+        "remark",
+        "updateTime",
+        "updatedBy",
+        "version"
+      ],
+      "noPropagation": true,
+      "provenance": "structural",
+      "shadow": {
+        "entity": "app.erp.md.dao.entity.ErpMdPartnerContact",
+        "fieldCount": 5,
+        "fields": [
+          "contactName",
+          "contactPerson",
+          "email",
+          "id",
+          "phone"
+        ],
+        "file": "module-crm/model/app-erp-crm.orm.xml",
+        "line": 1583,
+        "tableName": "erp_md_partner_contact"
+      },
+      "target": {
+        "entity": "app.erp.md.dao.entity.ErpMdPartnerContact",
+        "fieldCount": 14,
+        "file": "module-master-data/model/app-erp-master-data.orm.xml",
+        "tableName": "erp_md_partner_contact"
+      }
+    },
+    {
+      "edge": "shadow-of",
+      "epistemic": "measured",
+      "missingCount": 10,
+      "missingFromShadow": [
+        "createTime",
+        "createdBy",
+        "decimalPlaces",
+        "delVersion",
+        "isActive",
+        "isFunctional",
+        "symbol",
+        "updateTime",
+        "updatedBy",
+        "version"
+      ],
+      "noPropagation": true,
+      "provenance": "structural",
+      "shadow": {
+        "entity": "app.erp.md.dao.entity.ErpMdCurrency",
+        "fieldCount": 3,
+        "fields": [
+          "code",
+          "id",
+          "name"
+        ],
+        "file": "module-crm/model/app-erp-crm.orm.xml",
+        "line": 1593,
+        "tableName": "erp_md_currency"
+      },
+      "target": {
+        "entity": "app.erp.md.dao.entity.ErpMdCurrency",
+        "fieldCount": 13,
+        "file": "module-master-data/model/app-erp-master-data.orm.xml",
+        "tableName": "erp_md_currency"
+      }
+    },
+    {
+      "edge": "shadow-of",
+      "epistemic": "measured",
+      "missingCount": 31,
+      "missingFromShadow": [
+        "categoryId",
+        "costMethod",
+        "countryOfOrigin",
+        "createTime",
+        "createdBy",
+        "customsHS",
+        "customsNameCn",
+        "customsNameEn",
+        "declarationUnit",
+        "defaultTaxRateId",
+        "defaultWarehouseId",
+        "delVersion",
+        "drawbackRate",
+        "isBatchManaged",
+        "isSerialManaged",
+        "leadTimeDays",
+        "materialType",
+        "maxStock",
+        "minStock",
+        "preferenceCode",
+        "remark",
+        "safetyStock",
+        "status",
+        "supervisionCondition",
+        "uoMId",
+        "updateTime",
+        "updatedBy",
+        "vatRate",
+        "version",
+        "volume",
+        "weight"
+      ],
+      "noPropagation": true,
+      "provenance": "structural",
+      "shadow": {
+        "entity": "app.erp.md.dao.entity.ErpMdMaterial",
+        "fieldCount": 3,
+        "fields": [
+          "code",
+          "id",
+          "name"
+        ],
+        "file": "module-crm/model/app-erp-crm.orm.xml",
+        "line": 1602,
+        "tableName": "erp_md_material"
+      },
+      "target": {
+        "entity": "app.erp.md.dao.entity.ErpMdMaterial",
+        "fieldCount": 34,
+        "file": "module-master-data/model/app-erp-master-data.orm.xml",
+        "tableName": "erp_md_material"
+      }
+    },
+    {
+      "edge": "shadow-of",
+      "epistemic": "measured",
+      "missingCount": 20,
+      "missingFromShadow": [
+        "address",
+        "code",
+        "contactPerson",
+        "createTime",
+        "createdBy",
+        "creditLimit",
+        "creditPeriodDays",
+        "customerGroup",
+        "delVersion",
+        "email",
+        "partnerType",
+        "payableBalance",
+        "phone",
+        "receivableBalance",
+        "remark",
+        "status",
+        "taxNo",
+        "updateTime",
+        "updatedBy",
+        "version"
+      ],
+      "noPropagation": true,
+      "provenance": "structural",
+      "shadow": {
+        "entity": "app.erp.md.dao.entity.ErpMdPartner",
+        "fieldCount": 2,
+        "fields": [
+          "id",
+          "name"
+        ],
+        "file": "module-cs/model/app-erp-cs.orm.xml",
+        "line": 952,
+        "tableName": "erp_md_partner"
+      },
+      "target": {
+        "entity": "app.erp.md.dao.entity.ErpMdPartner",
+        "fieldCount": 22,
+        "file": "module-master-data/model/app-erp-master-data.orm.xml",
+        "tableName": "erp_md_partner"
+      }
+    },
+    {
+      "edge": "shadow-of",
+      "epistemic": "measured",
+      "missingCount": 11,
+      "missingFromShadow": [
+        "code",
+        "createTime",
+        "createdBy",
+        "delVersion",
+        "functionalCurrencyId",
+        "orgType",
+        "parentId",
+        "status",
+        "updateTime",
+        "updatedBy",
+        "version"
+      ],
+      "noPropagation": true,
+      "provenance": "structural",
+      "shadow": {
+        "entity": "app.erp.md.dao.entity.ErpMdOrganization",
+        "fieldCount": 2,
+        "fields": [
+          "id",
+          "name"
+        ],
+        "file": "module-cs/model/app-erp-cs.orm.xml",
+        "line": 959,
+        "tableName": "erp_md_organization"
+      },
+      "target": {
+        "entity": "app.erp.md.dao.entity.ErpMdOrganization",
+        "fieldCount": 13,
+        "file": "module-master-data/model/app-erp-master-data.orm.xml",
+        "tableName": "erp_md_organization"
+      }
+    },
+    {
+      "edge": "shadow-of",
+      "epistemic": "measured",
+      "missingCount": 11,
+      "missingFromShadow": [
+        "code",
+        "createTime",
+        "createdBy",
+        "delVersion",
+        "functionalCurrencyId",
+        "orgType",
+        "parentId",
+        "status",
+        "updateTime",
+        "updatedBy",
+        "version"
+      ],
+      "noPropagation": true,
+      "provenance": "structural",
+      "shadow": {
+        "entity": "app.erp.md.dao.entity.ErpMdOrganization",
+        "fieldCount": 2,
+        "fields": [
+          "id",
+          "name"
+        ],
+        "file": "module-drp/model/app-erp-drp.orm.xml",
+        "line": 616,
+        "tableName": "erp_md_organization"
+      },
+      "target": {
+        "entity": "app.erp.md.dao.entity.ErpMdOrganization",
+        "fieldCount": 13,
+        "file": "module-master-data/model/app-erp-master-data.orm.xml",
+        "tableName": "erp_md_organization"
+      }
+    },
+    {
+      "edge": "shadow-of",
+      "epistemic": "measured",
+      "missingCount": 23,
+      "missingFromShadow": [
+        "approveStatus",
+        "businessDate",
+        "createTime",
+        "createdBy",
+        "delVersion",
+        "destLocationId",
+        "destWarehouseId",
+        "docStatus",
+        "moveType",
+        "orgId",
+        "originMoveId",
+        "originReturnedMoveId",
+        "posted",
+        "postedAt",
+        "postedBy",
+        "relatedBillCode",
+        "relatedBillType",
+        "remark",
+        "sourceLocationId",
+        "sourceWarehouseId",
+        "updateTime",
+        "updatedBy",
+        "version"
+      ],
+      "noPropagation": true,
+      "provenance": "structural",
+      "shadow": {
+        "entity": "app.erp.inv.dao.entity.ErpInvStockMove",
+        "fieldCount": 3,
+        "fields": [
+          "code",
+          "id",
+          "name"
+        ],
+        "file": "module-drp/model/app-erp-drp.orm.xml",
+        "line": 624,
+        "tableName": "erp_inv_stock_move"
+      },
+      "target": {
+        "entity": "app.erp.inv.dao.entity.ErpInvStockMove",
+        "fieldCount": 25,
+        "file": "module-inventory/model/app-erp-inventory.orm.xml",
+        "tableName": "erp_inv_stock_move"
+      }
+    },
+    {
+      "edge": "shadow-of",
+      "epistemic": "measured",
+      "missingCount": 9,
+      "missingFromShadow": [
+        "createTime",
+        "createdBy",
+        "delVersion",
+        "isActive",
+        "parentId",
+        "updateTime",
+        "updatedBy",
+        "version",
+        "warehouseId"
+      ],
+      "noPropagation": true,
+      "provenance": "structural",
+      "shadow": {
+        "entity": "app.erp.md.dao.entity.ErpMdLocation",
+        "fieldCount": 3,
+        "fields": [
+          "code",
+          "id",
+          "name"
+        ],
+        "file": "module-drp/model/app-erp-drp.orm.xml",
+        "line": 632,
+        "tableName": "erp_md_location"
+      },
+      "target": {
+        "entity": "app.erp.md.dao.entity.ErpMdLocation",
+        "fieldCount": 12,
+        "file": "module-master-data/model/app-erp-master-data.orm.xml",
+        "tableName": "erp_md_location"
+      }
+    },
+    {
+      "edge": "shadow-of",
+      "epistemic": "measured",
+      "missingCount": 31,
+      "missingFromShadow": [
+        "categoryId",
+        "costMethod",
+        "countryOfOrigin",
+        "createTime",
+        "createdBy",
+        "customsHS",
+        "customsNameCn",
+        "customsNameEn",
+        "declarationUnit",
+        "defaultTaxRateId",
+        "defaultWarehouseId",
+        "delVersion",
+        "drawbackRate",
+        "isBatchManaged",
+        "isSerialManaged",
+        "leadTimeDays",
+        "materialType",
+        "maxStock",
+        "minStock",
+        "preferenceCode",
+        "remark",
+        "safetyStock",
+        "status",
+        "supervisionCondition",
+        "uoMId",
+        "updateTime",
+        "updatedBy",
+        "vatRate",
+        "version",
+        "volume",
+        "weight"
+      ],
+      "noPropagation": true,
+      "provenance": "structural",
+      "shadow": {
+        "entity": "app.erp.md.dao.entity.ErpMdMaterial",
+        "fieldCount": 3,
+        "fields": [
+          "code",
+          "id",
+          "name"
+        ],
+        "file": "module-drp/model/app-erp-drp.orm.xml",
+        "line": 641,
+        "tableName": "erp_md_material"
+      },
+      "target": {
+        "entity": "app.erp.md.dao.entity.ErpMdMaterial",
+        "fieldCount": 34,
+        "file": "module-master-data/model/app-erp-master-data.orm.xml",
+        "tableName": "erp_md_material"
+      }
+    },
+    {
+      "edge": "shadow-of",
+      "epistemic": "measured",
+      "missingCount": 19,
+      "missingFromShadow": [
+        "address",
+        "contactPerson",
+        "createTime",
+        "createdBy",
+        "creditLimit",
+        "creditPeriodDays",
+        "customerGroup",
+        "delVersion",
+        "email",
+        "partnerType",
+        "payableBalance",
+        "phone",
+        "receivableBalance",
+        "remark",
+        "status",
+        "taxNo",
+        "updateTime",
+        "updatedBy",
+        "version"
+      ],
+      "noPropagation": true,
+      "provenance": "structural",
+      "shadow": {
+        "entity": "app.erp.md.dao.entity.ErpMdPartner",
+        "fieldCount": 3,
+        "fields": [
+          "code",
+          "id",
+          "name"
+        ],
+        "file": "module-drp/model/app-erp-drp.orm.xml",
+        "line": 650,
+        "tableName": "erp_md_partner"
+      },
+      "target": {
+        "entity": "app.erp.md.dao.entity.ErpMdPartner",
+        "fieldCount": 22,
+        "file": "module-master-data/model/app-erp-master-data.orm.xml",
+        "tableName": "erp_md_partner"
+      }
+    },
+    {
+      "edge": "shadow-of",
+      "epistemic": "measured",
+      "missingCount": 13,
+      "missingFromShadow": [
+        "address",
+        "batchSelectionStrategy",
+        "createTime",
+        "createdBy",
+        "delVersion",
+        "managerId",
+        "orgId",
+        "remark",
+        "status",
+        "updateTime",
+        "updatedBy",
+        "version",
+        "warehouseType"
+      ],
+      "noPropagation": true,
+      "provenance": "structural",
+      "shadow": {
+        "entity": "app.erp.md.dao.entity.ErpMdWarehouse",
+        "fieldCount": 3,
+        "fields": [
+          "code",
+          "id",
+          "name"
+        ],
+        "file": "module-drp/model/app-erp-drp.orm.xml",
+        "line": 659,
+        "tableName": "erp_md_warehouse"
+      },
+      "target": {
+        "entity": "app.erp.md.dao.entity.ErpMdWarehouse",
+        "fieldCount": 16,
+        "file": "module-master-data/model/app-erp-master-data.orm.xml",
+        "tableName": "erp_md_warehouse"
+      }
+    },
+    {
+      "edge": "shadow-of",
+      "epistemic": "measured",
+      "missingCount": 19,
+      "missingFromShadow": [
+        "balanceType",
+        "cashFlowType",
+        "createTime",
+        "createdBy",
+        "currencyId",
+        "delVersion",
+        "isAuxiliaryCostCenter",
+        "isAuxiliaryDepartment",
+        "isAuxiliaryPartner",
+        "isAuxiliaryProduct",
+        "isAuxiliaryProject",
+        "isAuxiliaryWarehouse",
+        "isBudgetable",
+        "isLeaf",
+        "remark",
+        "status",
+        "updateTime",
+        "updatedBy",
+        "version"
+      ],
+      "noPropagation": true,
+      "provenance": "structural",
+      "shadow": {
+        "entity": "app.erp.md.dao.entity.ErpMdSubject",
+        "fieldCount": 6,
+        "fields": [
+          "code",
+          "direction",
+          "id",
+          "name",
+          "parentId",
+          "subjectClass"
+        ],
+        "file": "module-finance/model/app-erp-finance.orm.xml",
+        "line": 2355,
+        "tableName": "erp_md_subject"
+      },
+      "target": {
+        "entity": "app.erp.md.dao.entity.ErpMdSubject",
+        "fieldCount": 25,
+        "file": "module-master-data/model/app-erp-master-data.orm.xml",
+        "tableName": "erp_md_subject"
+      }
+    },
+    {
+      "edge": "shadow-of",
+      "epistemic": "measured",
+      "missingCount": 12,
+      "missingFromShadow": [
+        "costingMethod",
+        "createTime",
+        "createdBy",
+        "delVersion",
+        "functionalCurrencyId",
+        "isAdjustCurrency",
+        "isPropagate",
+        "orgId",
+        "status",
+        "updateTime",
+        "updatedBy",
+        "version"
+      ],
+      "noPropagation": true,
+      "provenance": "structural",
+      "shadow": {
+        "entity": "app.erp.md.dao.entity.ErpMdAcctSchema",
+        "fieldCount": 5,
+        "fields": [
+          "code",
+          "currencyId",
+          "id",
+          "name",
+          "nature"
+        ],
+        "file": "module-finance/model/app-erp-finance.orm.xml",
+        "line": 2367,
+        "tableName": "erp_md_acct_schema"
+      },
+      "target": {
+        "entity": "app.erp.md.dao.entity.ErpMdAcctSchema",
+        "fieldCount": 16,
+        "file": "module-master-data/model/app-erp-master-data.orm.xml",
+        "tableName": "erp_md_acct_schema"
+      }
+    },
+    {
+      "edge": "shadow-of",
+      "epistemic": "measured",
+      "missingCount": 7,
+      "missingFromShadow": [
+        "createTime",
+        "createdBy",
+        "delVersion",
+        "isActive",
+        "updateTime",
+        "updatedBy",
+        "version"
+      ],
+      "noPropagation": true,
+      "provenance": "structural",
+      "shadow": {
+        "entity": "app.erp.md.dao.entity.ErpMdCurrency",
+        "fieldCount": 6,
+        "fields": [
+          "code",
+          "decimalPlaces",
+          "id",
+          "isFunctional",
+          "name",
+          "symbol"
+        ],
+        "file": "module-finance/model/app-erp-finance.orm.xml",
+        "line": 2378,
+        "tableName": "erp_md_currency"
+      },
+      "target": {
+        "entity": "app.erp.md.dao.entity.ErpMdCurrency",
+        "fieldCount": 13,
+        "file": "module-master-data/model/app-erp-master-data.orm.xml",
+        "tableName": "erp_md_currency"
+      }
+    },
+    {
+      "edge": "shadow-of",
+      "epistemic": "measured",
+      "missingCount": 16,
+      "missingFromShadow": [
+        "address",
+        "contactPerson",
+        "createTime",
+        "createdBy",
+        "creditPeriodDays",
+        "customerGroup",
+        "delVersion",
+        "email",
+        "payableBalance",
+        "phone",
+        "receivableBalance",
+        "remark",
+        "taxNo",
+        "updateTime",
+        "updatedBy",
+        "version"
+      ],
+      "noPropagation": true,
+      "provenance": "structural",
+      "shadow": {
+        "entity": "app.erp.md.dao.entity.ErpMdPartner",
+        "fieldCount": 6,
+        "fields": [
+          "code",
+          "creditLimit",
+          "id",
+          "name",
+          "partnerType",
+          "status"
+        ],
+        "file": "module-finance/model/app-erp-finance.orm.xml",
+        "line": 2390,
+        "tableName": "erp_md_partner"
+      },
+      "target": {
+        "entity": "app.erp.md.dao.entity.ErpMdPartner",
+        "fieldCount": 22,
+        "file": "module-master-data/model/app-erp-master-data.orm.xml",
+        "tableName": "erp_md_partner"
+      }
+    },
+    {
+      "edge": "shadow-of",
+      "epistemic": "measured",
+      "missingCount": 9,
+      "missingFromShadow": [
+        "createTime",
+        "createdBy",
+        "delVersion",
+        "email",
+        "phone",
+        "position",
+        "updateTime",
+        "updatedBy",
+        "version"
+      ],
+      "noPropagation": true,
+      "provenance": "structural",
+      "shadow": {
+        "entity": "app.erp.md.dao.entity.ErpMdEmployee",
+        "fieldCount": 6,
+        "fields": [
+          "code",
+          "id",
+          "name",
+          "orgId",
+          "partnerId",
+          "status"
+        ],
+        "file": "module-finance/model/app-erp-finance.orm.xml",
+        "line": 2402,
+        "tableName": "erp_md_employee"
+      },
+      "target": {
+        "entity": "app.erp.md.dao.entity.ErpMdEmployee",
+        "fieldCount": 15,
+        "file": "module-master-data/model/app-erp-master-data.orm.xml",
+        "tableName": "erp_md_employee"
+      }
+    },
+    {
+      "edge": "shadow-of",
+      "epistemic": "measured",
+      "missingCount": 11,
+      "missingFromShadow": [
+        "createTime",
+        "createdBy",
+        "delVersion",
+        "isBudgetable",
+        "managerId",
+        "parentId",
+        "remark",
+        "status",
+        "updateTime",
+        "updatedBy",
+        "version"
+      ],
+      "noPropagation": true,
+      "provenance": "structural",
+      "shadow": {
+        "entity": "app.erp.md.dao.entity.ErpMdCostCenter",
+        "fieldCount": 4,
+        "fields": [
+          "code",
+          "id",
+          "name",
+          "orgId"
+        ],
+        "file": "module-finance/model/app-erp-finance.orm.xml",
+        "line": 2414,
+        "tableName": "erp_md_cost_center"
+      },
+      "target": {
+        "entity": "app.erp.md.dao.entity.ErpMdCostCenter",
+        "fieldCount": 15,
+        "file": "module-master-data/model/app-erp-master-data.orm.xml",
+        "tableName": "erp_md_cost_center"
+      }
+    },
+    {
+      "edge": "shadow-of",
+      "epistemic": "measured",
+      "missingCount": 7,
+      "missingFromShadow": [
+        "createTime",
+        "createdBy",
+        "delVersion",
+        "functionalCurrencyId",
+        "updateTime",
+        "updatedBy",
+        "version"
+      ],
+      "noPropagation": true,
+      "provenance": "structural",
+      "shadow": {
+        "entity": "app.erp.md.dao.entity.ErpMdOrganization",
+        "fieldCount": 6,
+        "fields": [
+          "code",
+          "id",
+          "name",
+          "orgType",
+          "parentId",
+          "status"
+        ],
+        "file": "module-finance/model/app-erp-finance.orm.xml",
+        "line": 2424,
+        "tableName": "erp_md_organization"
+      },
+      "target": {
+        "entity": "app.erp.md.dao.entity.ErpMdOrganization",
+        "fieldCount": 13,
+        "file": "module-master-data/model/app-erp-master-data.orm.xml",
+        "tableName": "erp_md_organization"
+      }
+    },
+    {
+      "edge": "shadow-of",
+      "epistemic": "measured",
+      "missingCount": 10,
+      "missingFromShadow": [
+        "address",
+        "batchSelectionStrategy",
+        "createTime",
+        "createdBy",
+        "delVersion",
+        "managerId",
+        "remark",
+        "updateTime",
+        "updatedBy",
+        "version"
+      ],
+      "noPropagation": true,
+      "provenance": "structural",
+      "shadow": {
+        "entity": "app.erp.md.dao.entity.ErpMdWarehouse",
+        "fieldCount": 6,
+        "fields": [
+          "code",
+          "id",
+          "name",
+          "orgId",
+          "status",
+          "warehouseType"
+        ],
+        "file": "module-finance/model/app-erp-finance.orm.xml",
+        "line": 2436,
+        "tableName": "erp_md_warehouse"
+      },
+      "target": {
+        "entity": "app.erp.md.dao.entity.ErpMdWarehouse",
+        "fieldCount": 16,
+        "file": "module-master-data/model/app-erp-master-data.orm.xml",
+        "tableName": "erp_md_warehouse"
+      }
+    },
+    {
+      "edge": "shadow-of",
+      "epistemic": "measured",
+      "missingCount": 29,
+      "missingFromShadow": [
+        "categoryId",
+        "costMethod",
+        "countryOfOrigin",
+        "createTime",
+        "createdBy",
+        "customsHS",
+        "customsNameCn",
+        "customsNameEn",
+        "declarationUnit",
+        "defaultTaxRateId",
+        "defaultWarehouseId",
+        "delVersion",
+        "drawbackRate",
+        "isBatchManaged",
+        "isSerialManaged",
+        "leadTimeDays",
+        "maxStock",
+        "minStock",
+        "preferenceCode",
+        "remark",
+        "safetyStock",
+        "supervisionCondition",
+        "uoMId",
+        "updateTime",
+        "updatedBy",
+        "vatRate",
+        "version",
+        "volume",
+        "weight"
+      ],
+      "noPropagation": true,
+      "provenance": "structural",
+      "shadow": {
+        "entity": "app.erp.md.dao.entity.ErpMdMaterial",
+        "fieldCount": 5,
+        "fields": [
+          "code",
+          "id",
+          "materialType",
+          "name",
+          "status"
+        ],
+        "file": "module-finance/model/app-erp-finance.orm.xml",
+        "line": 2448,
+        "tableName": "erp_md_material"
+      },
+      "target": {
+        "entity": "app.erp.md.dao.entity.ErpMdMaterial",
+        "fieldCount": 34,
+        "file": "module-master-data/model/app-erp-master-data.orm.xml",
+        "tableName": "erp_md_material"
+      }
+    },
+    {
+      "edge": "shadow-of",
+      "epistemic": "measured",
+      "missingCount": 8,
+      "missingFromShadow": [
+        "createTime",
+        "createdBy",
+        "delVersion",
+        "priceValidationLevel",
+        "sortNum",
+        "updateTime",
+        "updatedBy",
+        "version"
+      ],
+      "noPropagation": true,
+      "provenance": "structural",
+      "shadow": {
+        "entity": "app.erp.md.dao.entity.ErpMdMaterialCategory",
+        "fieldCount": 4,
+        "fields": [
+          "code",
+          "id",
+          "name",
+          "parentId"
+        ],
+        "file": "module-finance/model/app-erp-finance.orm.xml",
+        "line": 2460,
+        "tableName": "erp_md_material_category"
+      },
+      "target": {
+        "entity": "app.erp.md.dao.entity.ErpMdMaterialCategory",
+        "fieldCount": 12,
+        "file": "module-master-data/model/app-erp-master-data.orm.xml",
+        "tableName": "erp_md_material_category"
+      }
+    },
+    {
+      "edge": "shadow-of",
+      "epistemic": "measured",
+      "missingCount": 17,
+      "missingFromShadow": [
+        "actualCost",
+        "billedAmount",
+        "budget",
+        "committedCost",
+        "createTime",
+        "createdBy",
+        "currencyId",
+        "delVersion",
+        "endDate",
+        "managerId",
+        "orgId",
+        "projectTypeId",
+        "remark",
+        "startDate",
+        "updateTime",
+        "updatedBy",
+        "version"
+      ],
+      "noPropagation": true,
+      "provenance": "structural",
+      "shadow": {
+        "entity": "app.erp.prj.dao.entity.ErpPrjProject",
+        "fieldCount": 5,
+        "fields": [
+          "code",
+          "customerId",
+          "id",
+          "name",
+          "status"
+        ],
+        "file": "module-finance/model/app-erp-finance.orm.xml",
+        "line": 2470,
+        "tableName": "erp_prj_project"
+      },
+      "target": {
+        "entity": "app.erp.prj.dao.entity.ErpPrjProject",
+        "fieldCount": 22,
+        "file": "module-projects/model/app-erp-projects.orm.xml",
+        "tableName": "erp_prj_project"
+      }
+    },
+    {
+      "edge": "shadow-of",
+      "epistemic": "measured",
+      "missingCount": 26,
+      "missingFromShadow": [
+        "accumulatedDepreciation",
+        "acquisitionDate",
+        "brandModel",
+        "categoryId",
+        "createTime",
+        "createdBy",
+        "currencyId",
+        "currentValue",
+        "delVersion",
+        "departmentId",
+        "depreciationMethod",
+        "depreciationRate",
+        "employeeId",
+        "extFieldValues",
+        "locationId",
+        "modelId",
+        "netBookValue",
+        "orgId",
+        "originalValue",
+        "remark",
+        "residualValue",
+        "staffId",
+        "updateTime",
+        "updatedBy",
+        "usefulLifeMonths",
+        "version"
+      ],
+      "noPropagation": true,
+      "provenance": "structural",
+      "shadow": {
+        "entity": "app.erp.ast.dao.entity.ErpAstAsset",
+        "fieldCount": 5,
+        "fields": [
+          "assetType",
+          "code",
+          "id",
+          "name",
+          "status"
+        ],
+        "file": "module-finance/model/app-erp-finance.orm.xml",
+        "line": 2481,
+        "tableName": "erp_ast_asset"
+      },
+      "target": {
+        "entity": "app.erp.ast.dao.entity.ErpAstAsset",
+        "fieldCount": 30,
+        "file": "module-assets/model/app-erp-assets.orm.xml",
+        "tableName": "erp_ast_asset"
+      }
+    },
+    {
+      "edge": "shadow-of",
+      "epistemic": "measured",
+      "missingCount": 11,
+      "missingFromShadow": [
+        "code",
+        "createTime",
+        "createdBy",
+        "delVersion",
+        "functionalCurrencyId",
+        "orgType",
+        "parentId",
+        "status",
+        "updateTime",
+        "updatedBy",
+        "version"
+      ],
+      "noPropagation": true,
+      "provenance": "structural",
+      "shadow": {
+        "entity": "app.erp.md.dao.entity.ErpMdOrganization",
+        "fieldCount": 2,
+        "fields": [
+          "id",
+          "name"
+        ],
+        "file": "module-hr/model/app-erp-hr.orm.xml",
+        "line": 1825,
+        "tableName": "erp_md_organization"
+      },
+      "target": {
+        "entity": "app.erp.md.dao.entity.ErpMdOrganization",
+        "fieldCount": 13,
+        "file": "module-master-data/model/app-erp-master-data.orm.xml",
+        "tableName": "erp_md_organization"
+      }
+    },
+    {
+      "edge": "shadow-of",
+      "epistemic": "measured",
+      "missingCount": 12,
+      "missingFromShadow": [
+        "accountHolder",
+        "accountType",
+        "bankAccount",
+        "bankBranch",
+        "createTime",
+        "createdBy",
+        "delVersion",
+        "isDefault",
+        "partnerId",
+        "updateTime",
+        "updatedBy",
+        "version"
+      ],
+      "noPropagation": true,
+      "provenance": "structural",
+      "shadow": {
+        "entity": "app.erp.md.dao.entity.ErpMdBankAccount",
+        "fieldCount": 3,
+        "fields": [
+          "bankName",
+          "code",
+          "id"
+        ],
+        "file": "module-hr/model/app-erp-hr.orm.xml",
+        "line": 1833,
+        "tableName": "erp_md_bank_account"
+      },
+      "target": {
+        "entity": "app.erp.md.dao.entity.ErpMdBankAccount",
+        "fieldCount": 14,
+        "file": "module-master-data/model/app-erp-master-data.orm.xml",
+        "tableName": "erp_md_bank_account"
+      }
+    },
+    {
+      "edge": "shadow-of",
+      "epistemic": "measured",
+      "missingCount": 12,
+      "missingFromShadow": [
+        "createTime",
+        "createdBy",
+        "delVersion",
+        "isBudgetable",
+        "managerId",
+        "orgId",
+        "parentId",
+        "remark",
+        "status",
+        "updateTime",
+        "updatedBy",
+        "version"
+      ],
+      "noPropagation": true,
+      "provenance": "structural",
+      "shadow": {
+        "entity": "app.erp.md.dao.entity.ErpMdCostCenter",
+        "fieldCount": 3,
+        "fields": [
+          "code",
+          "id",
+          "name"
+        ],
+        "file": "module-hr/model/app-erp-hr.orm.xml",
+        "line": 1842,
+        "tableName": "erp_md_cost_center"
+      },
+      "target": {
+        "entity": "app.erp.md.dao.entity.ErpMdCostCenter",
+        "fieldCount": 15,
+        "file": "module-master-data/model/app-erp-master-data.orm.xml",
+        "tableName": "erp_md_cost_center"
+      }
+    },
+    {
+      "edge": "shadow-of",
+      "epistemic": "measured",
+      "missingCount": 10,
+      "missingFromShadow": [
+        "createTime",
+        "createdBy",
+        "decimalPlaces",
+        "delVersion",
+        "isActive",
+        "isFunctional",
+        "symbol",
+        "updateTime",
+        "updatedBy",
+        "version"
+      ],
+      "noPropagation": true,
+      "provenance": "structural",
+      "shadow": {
+        "entity": "app.erp.md.dao.entity.ErpMdCurrency",
+        "fieldCount": 3,
+        "fields": [
+          "code",
+          "id",
+          "name"
+        ],
+        "file": "module-hr/model/app-erp-hr.orm.xml",
+        "line": 1851,
+        "tableName": "erp_md_currency"
+      },
+      "target": {
+        "entity": "app.erp.md.dao.entity.ErpMdCurrency",
+        "fieldCount": 13,
+        "file": "module-master-data/model/app-erp-master-data.orm.xml",
+        "tableName": "erp_md_currency"
+      }
+    },
+    {
+      "edge": "shadow-of",
+      "epistemic": "measured",
+      "missingCount": 19,
+      "missingFromShadow": [
+        "actualCost",
+        "billedAmount",
+        "budget",
+        "committedCost",
+        "createTime",
+        "createdBy",
+        "currencyId",
+        "customerId",
+        "delVersion",
+        "endDate",
+        "managerId",
+        "orgId",
+        "projectTypeId",
+        "remark",
+        "startDate",
+        "status",
+        "updateTime",
+        "updatedBy",
+        "version"
+      ],
+      "noPropagation": true,
+      "provenance": "structural",
+      "shadow": {
+        "entity": "app.erp.prj.dao.entity.ErpPrjProject",
+        "fieldCount": 3,
+        "fields": [
+          "code",
+          "id",
+          "name"
+        ],
+        "file": "module-hr/model/app-erp-hr.orm.xml",
+        "line": 1860,
+        "tableName": "erp_prj_project"
+      },
+      "target": {
+        "entity": "app.erp.prj.dao.entity.ErpPrjProject",
+        "fieldCount": 22,
+        "file": "module-projects/model/app-erp-projects.orm.xml",
+        "tableName": "erp_prj_project"
+      }
+    },
+    {
+      "edge": "shadow-of",
+      "epistemic": "measured",
+      "missingCount": 21,
+      "missingFromShadow": [
+        "actualEndDate",
+        "actualHours",
+        "actualStartDate",
+        "assigneeId",
+        "blockReason",
+        "createTime",
+        "createdBy",
+        "delVersion",
+        "dependsOnId",
+        "estimatedHours",
+        "parentTaskId",
+        "plannedEndDate",
+        "plannedStartDate",
+        "priority",
+        "projectId",
+        "remark",
+        "sortNum",
+        "status",
+        "updateTime",
+        "updatedBy",
+        "version"
+      ],
+      "noPropagation": true,
+      "provenance": "structural",
+      "shadow": {
+        "entity": "app.erp.prj.dao.entity.ErpPrjTask",
+        "fieldCount": 4,
+        "fields": [
+          "code",
+          "id",
+          "name",
+          "title"
+        ],
+        "file": "module-hr/model/app-erp-hr.orm.xml",
+        "line": 1869,
+        "tableName": "erp_prj_task"
+      },
+      "target": {
+        "entity": "app.erp.prj.dao.entity.ErpPrjTask",
+        "fieldCount": 23,
+        "file": "module-projects/model/app-erp-projects.orm.xml",
+        "tableName": "erp_prj_task"
+      }
+    },
+    {
+      "edge": "shadow-of",
+      "epistemic": "measured",
+      "missingCount": 29,
+      "missingFromShadow": [
+        "categoryId",
+        "costMethod",
+        "countryOfOrigin",
+        "createTime",
+        "createdBy",
+        "customsHS",
+        "customsNameCn",
+        "customsNameEn",
+        "declarationUnit",
+        "defaultTaxRateId",
+        "defaultWarehouseId",
+        "delVersion",
+        "drawbackRate",
+        "isBatchManaged",
+        "isSerialManaged",
+        "leadTimeDays",
+        "maxStock",
+        "minStock",
+        "preferenceCode",
+        "remark",
+        "safetyStock",
+        "supervisionCondition",
+        "uoMId",
+        "updateTime",
+        "updatedBy",
+        "vatRate",
+        "version",
+        "volume",
+        "weight"
+      ],
+      "noPropagation": true,
+      "provenance": "structural",
+      "shadow": {
+        "entity": "app.erp.md.dao.entity.ErpMdMaterial",
+        "fieldCount": 5,
+        "fields": [
+          "code",
+          "id",
+          "materialType",
+          "name",
+          "status"
+        ],
+        "file": "module-inventory/model/app-erp-inventory.orm.xml",
+        "line": 1113,
+        "tableName": "erp_md_material"
+      },
+      "target": {
+        "entity": "app.erp.md.dao.entity.ErpMdMaterial",
+        "fieldCount": 34,
+        "file": "module-master-data/model/app-erp-master-data.orm.xml",
+        "tableName": "erp_md_material"
+      }
+    },
+    {
+      "edge": "shadow-of",
+      "epistemic": "measured",
+      "missingCount": 15,
+      "missingFromShadow": [
+        "conversionRate",
+        "createTime",
+        "createdBy",
+        "delVersion",
+        "isDefault",
+        "purchasePrice",
+        "retailPrice",
+        "salePrice",
+        "status",
+        "taxRateId",
+        "uoMId",
+        "updateTime",
+        "updatedBy",
+        "version",
+        "wholesalePrice"
+      ],
+      "noPropagation": true,
+      "provenance": "structural",
+      "shadow": {
+        "entity": "app.erp.md.dao.entity.ErpMdMaterialSku",
+        "fieldCount": 5,
+        "fields": [
+          "barcode",
+          "id",
+          "materialId",
+          "name",
+          "skuCode"
+        ],
+        "file": "module-inventory/model/app-erp-inventory.orm.xml",
+        "line": 1124,
+        "tableName": "erp_md_material_sku"
+      },
+      "target": {
+        "entity": "app.erp.md.dao.entity.ErpMdMaterialSku",
+        "fieldCount": 19,
+        "file": "module-master-data/model/app-erp-master-data.orm.xml",
+        "tableName": "erp_md_material_sku"
+      }
+    },
+    {
+      "edge": "shadow-of",
+      "epistemic": "measured",
+      "missingCount": 10,
+      "missingFromShadow": [
+        "address",
+        "batchSelectionStrategy",
+        "createTime",
+        "createdBy",
+        "delVersion",
+        "managerId",
+        "remark",
+        "updateTime",
+        "updatedBy",
+        "version"
+      ],
+      "noPropagation": true,
+      "provenance": "structural",
+      "shadow": {
+        "entity": "app.erp.md.dao.entity.ErpMdWarehouse",
+        "fieldCount": 6,
+        "fields": [
+          "code",
+          "id",
+          "name",
+          "orgId",
+          "status",
+          "warehouseType"
+        ],
+        "file": "module-inventory/model/app-erp-inventory.orm.xml",
+        "line": 1135,
+        "tableName": "erp_md_warehouse"
+      },
+      "target": {
+        "entity": "app.erp.md.dao.entity.ErpMdWarehouse",
+        "fieldCount": 16,
+        "file": "module-master-data/model/app-erp-master-data.orm.xml",
+        "tableName": "erp_md_warehouse"
+      }
+    },
+    {
+      "edge": "shadow-of",
+      "epistemic": "measured",
+      "missingCount": 7,
+      "missingFromShadow": [
+        "createTime",
+        "createdBy",
+        "delVersion",
+        "isActive",
+        "updateTime",
+        "updatedBy",
+        "version"
+      ],
+      "noPropagation": true,
+      "provenance": "structural",
+      "shadow": {
+        "entity": "app.erp.md.dao.entity.ErpMdLocation",
+        "fieldCount": 5,
+        "fields": [
+          "code",
+          "id",
+          "name",
+          "parentId",
+          "warehouseId"
+        ],
+        "file": "module-inventory/model/app-erp-inventory.orm.xml",
+        "line": 1147,
+        "tableName": "erp_md_location"
+      },
+      "target": {
+        "entity": "app.erp.md.dao.entity.ErpMdLocation",
+        "fieldCount": 12,
+        "file": "module-master-data/model/app-erp-master-data.orm.xml",
+        "tableName": "erp_md_location"
+      }
+    },
+    {
+      "edge": "shadow-of",
+      "epistemic": "measured",
+      "missingCount": 6,
+      "missingFromShadow": [
+        "createTime",
+        "createdBy",
+        "delVersion",
+        "updateTime",
+        "updatedBy",
+        "version"
+      ],
+      "noPropagation": true,
+      "provenance": "structural",
+      "shadow": {
+        "entity": "app.erp.md.dao.entity.ErpMdUoM",
+        "fieldCount": 5,
+        "fields": [
+          "code",
+          "id",
+          "isBase",
+          "name",
+          "uoMGroup"
+        ],
+        "file": "module-inventory/model/app-erp-inventory.orm.xml",
+        "line": 1158,
+        "tableName": "erp_md_uom"
+      },
+      "target": {
+        "entity": "app.erp.md.dao.entity.ErpMdUoM",
+        "fieldCount": 11,
+        "file": "module-master-data/model/app-erp-master-data.orm.xml",
+        "tableName": "erp_md_uom"
+      }
+    },
+    {
+      "edge": "shadow-of",
+      "epistemic": "measured",
+      "missingCount": 7,
+      "missingFromShadow": [
+        "createTime",
+        "createdBy",
+        "delVersion",
+        "isActive",
+        "updateTime",
+        "updatedBy",
+        "version"
+      ],
+      "noPropagation": true,
+      "provenance": "structural",
+      "shadow": {
+        "entity": "app.erp.md.dao.entity.ErpMdCurrency",
+        "fieldCount": 6,
+        "fields": [
+          "code",
+          "decimalPlaces",
+          "id",
+          "isFunctional",
+          "name",
+          "symbol"
+        ],
+        "file": "module-inventory/model/app-erp-inventory.orm.xml",
+        "line": 1169,
+        "tableName": "erp_md_currency"
+      },
+      "target": {
+        "entity": "app.erp.md.dao.entity.ErpMdCurrency",
+        "fieldCount": 13,
+        "file": "module-master-data/model/app-erp-master-data.orm.xml",
+        "tableName": "erp_md_currency"
+      }
+    },
+    {
+      "edge": "shadow-of",
+      "epistemic": "measured",
+      "missingCount": 7,
+      "missingFromShadow": [
+        "createTime",
+        "createdBy",
+        "delVersion",
+        "functionalCurrencyId",
+        "updateTime",
+        "updatedBy",
+        "version"
+      ],
+      "noPropagation": true,
+      "provenance": "structural",
+      "shadow": {
+        "entity": "app.erp.md.dao.entity.ErpMdOrganization",
+        "fieldCount": 6,
+        "fields": [
+          "code",
+          "id",
+          "name",
+          "orgType",
+          "parentId",
+          "status"
+        ],
+        "file": "module-inventory/model/app-erp-inventory.orm.xml",
+        "line": 1181,
+        "tableName": "erp_md_organization"
+      },
+      "target": {
+        "entity": "app.erp.md.dao.entity.ErpMdOrganization",
+        "fieldCount": 13,
+        "file": "module-master-data/model/app-erp-master-data.orm.xml",
+        "tableName": "erp_md_organization"
+      }
+    },
+    {
+      "edge": "shadow-of",
+      "epistemic": "measured",
+      "missingCount": 12,
+      "missingFromShadow": [
+        "costingMethod",
+        "createTime",
+        "createdBy",
+        "delVersion",
+        "functionalCurrencyId",
+        "isAdjustCurrency",
+        "isPropagate",
+        "orgId",
+        "status",
+        "updateTime",
+        "updatedBy",
+        "version"
+      ],
+      "noPropagation": true,
+      "provenance": "structural",
+      "shadow": {
+        "entity": "app.erp.md.dao.entity.ErpMdAcctSchema",
+        "fieldCount": 5,
+        "fields": [
+          "code",
+          "currencyId",
+          "id",
+          "name",
+          "nature"
+        ],
+        "file": "module-inventory/model/app-erp-inventory.orm.xml",
+        "line": 1193,
+        "tableName": "erp_md_acct_schema"
+      },
+      "target": {
+        "entity": "app.erp.md.dao.entity.ErpMdAcctSchema",
+        "fieldCount": 16,
+        "file": "module-master-data/model/app-erp-master-data.orm.xml",
+        "tableName": "erp_md_acct_schema"
+      }
+    },
+    {
+      "edge": "shadow-of",
+      "epistemic": "measured",
+      "missingCount": 18,
+      "missingFromShadow": [
+        "address",
+        "contactPerson",
+        "createTime",
+        "createdBy",
+        "creditLimit",
+        "creditPeriodDays",
+        "customerGroup",
+        "delVersion",
+        "email",
+        "payableBalance",
+        "phone",
+        "receivableBalance",
+        "remark",
+        "status",
+        "taxNo",
+        "updateTime",
+        "updatedBy",
+        "version"
+      ],
+      "noPropagation": true,
+      "provenance": "structural",
+      "shadow": {
+        "entity": "app.erp.md.dao.entity.ErpMdPartner",
+        "fieldCount": 4,
+        "fields": [
+          "code",
+          "id",
+          "name",
+          "partnerType"
+        ],
+        "file": "module-inventory/model/app-erp-inventory.orm.xml",
+        "line": 1204,
+        "tableName": "erp_md_partner"
+      },
+      "target": {
+        "entity": "app.erp.md.dao.entity.ErpMdPartner",
+        "fieldCount": 22,
+        "file": "module-master-data/model/app-erp-master-data.orm.xml",
+        "tableName": "erp_md_partner"
+      }
+    },
+    {
+      "edge": "shadow-of",
+      "epistemic": "measured",
+      "missingCount": 12,
+      "missingFromShadow": [
+        "createTime",
+        "createdBy",
+        "delVersion",
+        "email",
+        "orgId",
+        "partnerId",
+        "phone",
+        "position",
+        "status",
+        "updateTime",
+        "updatedBy",
+        "version"
+      ],
+      "noPropagation": true,
+      "provenance": "structural",
+      "shadow": {
+        "entity": "app.erp.md.dao.entity.ErpMdEmployee",
+        "fieldCount": 3,
+        "fields": [
+          "code",
+          "id",
+          "name"
+        ],
+        "file": "module-inventory/model/app-erp-inventory.orm.xml",
+        "line": 1214,
+        "tableName": "erp_md_employee"
+      },
+      "target": {
+        "entity": "app.erp.md.dao.entity.ErpMdEmployee",
+        "fieldCount": 15,
+        "file": "module-master-data/model/app-erp-master-data.orm.xml",
+        "tableName": "erp_md_employee"
+      }
+    },
+    {
+      "edge": "shadow-of",
+      "epistemic": "measured",
+      "missingCount": 20,
+      "missingFromShadow": [
+        "address",
+        "code",
+        "contactPerson",
+        "createTime",
+        "createdBy",
+        "creditLimit",
+        "creditPeriodDays",
+        "customerGroup",
+        "delVersion",
+        "email",
+        "partnerType",
+        "payableBalance",
+        "phone",
+        "receivableBalance",
+        "remark",
+        "status",
+        "taxNo",
+        "updateTime",
+        "updatedBy",
+        "version"
+      ],
+      "noPropagation": true,
+      "provenance": "structural",
+      "shadow": {
+        "entity": "app.erp.md.dao.entity.ErpMdPartner",
+        "fieldCount": 2,
+        "fields": [
+          "id",
+          "name"
+        ],
+        "file": "module-logistics/model/app-erp-logistics.orm.xml",
+        "line": 442,
+        "tableName": "erp_md_partner"
+      },
+      "target": {
+        "entity": "app.erp.md.dao.entity.ErpMdPartner",
+        "fieldCount": 22,
+        "file": "module-master-data/model/app-erp-master-data.orm.xml",
+        "tableName": "erp_md_partner"
+      }
+    },
+    {
+      "edge": "shadow-of",
+      "epistemic": "measured",
+      "missingCount": 11,
+      "missingFromShadow": [
+        "code",
+        "createTime",
+        "createdBy",
+        "delVersion",
+        "functionalCurrencyId",
+        "orgType",
+        "parentId",
+        "status",
+        "updateTime",
+        "updatedBy",
+        "version"
+      ],
+      "noPropagation": true,
+      "provenance": "structural",
+      "shadow": {
+        "entity": "app.erp.md.dao.entity.ErpMdOrganization",
+        "fieldCount": 2,
+        "fields": [
+          "id",
+          "name"
+        ],
+        "file": "module-logistics/model/app-erp-logistics.orm.xml",
+        "line": 449,
+        "tableName": "erp_md_organization"
+      },
+      "target": {
+        "entity": "app.erp.md.dao.entity.ErpMdOrganization",
+        "fieldCount": 13,
+        "file": "module-master-data/model/app-erp-master-data.orm.xml",
+        "tableName": "erp_md_organization"
+      }
+    },
+    {
+      "edge": "shadow-of",
+      "epistemic": "measured",
+      "missingCount": 13,
+      "missingFromShadow": [
+        "code",
+        "createTime",
+        "createdBy",
+        "delVersion",
+        "email",
+        "orgId",
+        "partnerId",
+        "phone",
+        "position",
+        "status",
+        "updateTime",
+        "updatedBy",
+        "version"
+      ],
+      "noPropagation": true,
+      "provenance": "structural",
+      "shadow": {
+        "entity": "app.erp.md.dao.entity.ErpMdEmployee",
+        "fieldCount": 2,
+        "fields": [
+          "id",
+          "name"
+        ],
+        "file": "module-logistics/model/app-erp-logistics.orm.xml",
+        "line": 456,
+        "tableName": "erp_md_employee"
+      },
+      "target": {
+        "entity": "app.erp.md.dao.entity.ErpMdEmployee",
+        "fieldCount": 15,
+        "file": "module-master-data/model/app-erp-master-data.orm.xml",
+        "tableName": "erp_md_employee"
+      }
+    },
+    {
+      "edge": "shadow-of",
+      "epistemic": "measured",
+      "missingCount": 32,
+      "missingFromShadow": [
+        "categoryId",
+        "code",
+        "costMethod",
+        "countryOfOrigin",
+        "createTime",
+        "createdBy",
+        "customsHS",
+        "customsNameCn",
+        "customsNameEn",
+        "declarationUnit",
+        "defaultTaxRateId",
+        "defaultWarehouseId",
+        "delVersion",
+        "drawbackRate",
+        "isBatchManaged",
+        "isSerialManaged",
+        "leadTimeDays",
+        "materialType",
+        "maxStock",
+        "minStock",
+        "preferenceCode",
+        "remark",
+        "safetyStock",
+        "status",
+        "supervisionCondition",
+        "uoMId",
+        "updateTime",
+        "updatedBy",
+        "vatRate",
+        "version",
+        "volume",
+        "weight"
+      ],
+      "noPropagation": true,
+      "provenance": "structural",
+      "shadow": {
+        "entity": "app.erp.md.dao.entity.ErpMdMaterial",
+        "fieldCount": 2,
+        "fields": [
+          "id",
+          "name"
+        ],
+        "file": "module-logistics/model/app-erp-logistics.orm.xml",
+        "line": 463,
+        "tableName": "erp_md_material"
+      },
+      "target": {
+        "entity": "app.erp.md.dao.entity.ErpMdMaterial",
+        "fieldCount": 34,
+        "file": "module-master-data/model/app-erp-master-data.orm.xml",
+        "tableName": "erp_md_material"
+      }
+    },
+    {
+      "edge": "shadow-of",
+      "epistemic": "measured",
+      "missingCount": 10,
+      "missingFromShadow": [
+        "createTime",
+        "createdBy",
+        "decimalPlaces",
+        "delVersion",
+        "isActive",
+        "isFunctional",
+        "symbol",
+        "updateTime",
+        "updatedBy",
+        "version"
+      ],
+      "noPropagation": true,
+      "provenance": "structural",
+      "shadow": {
+        "entity": "app.erp.md.dao.entity.ErpMdCurrency",
+        "fieldCount": 3,
+        "fields": [
+          "code",
+          "id",
+          "name"
+        ],
+        "file": "module-logistics/model/app-erp-logistics.orm.xml",
+        "line": 470,
+        "tableName": "erp_md_currency"
+      },
+      "target": {
+        "entity": "app.erp.md.dao.entity.ErpMdCurrency",
+        "fieldCount": 13,
+        "file": "module-master-data/model/app-erp-master-data.orm.xml",
+        "tableName": "erp_md_currency"
+      }
+    },
+    {
+      "edge": "shadow-of",
+      "epistemic": "measured",
+      "missingCount": 7,
+      "missingFromShadow": [
+        "createTime",
+        "createdBy",
+        "delVersion",
+        "functionalCurrencyId",
+        "updateTime",
+        "updatedBy",
+        "version"
+      ],
+      "noPropagation": true,
+      "provenance": "structural",
+      "shadow": {
+        "entity": "app.erp.md.dao.entity.ErpMdOrganization",
+        "fieldCount": 6,
+        "fields": [
+          "code",
+          "id",
+          "name",
+          "orgType",
+          "parentId",
+          "status"
+        ],
+        "file": "module-maintenance/model/app-erp-maintenance.orm.xml",
+        "line": 780,
+        "tableName": "erp_md_organization"
+      },
+      "target": {
+        "entity": "app.erp.md.dao.entity.ErpMdOrganization",
+        "fieldCount": 13,
+        "file": "module-master-data/model/app-erp-master-data.orm.xml",
+        "tableName": "erp_md_organization"
+      }
+    },
+    {
+      "edge": "shadow-of",
+      "epistemic": "measured",
+      "missingCount": 7,
+      "missingFromShadow": [
+        "createTime",
+        "createdBy",
+        "delVersion",
+        "isActive",
+        "updateTime",
+        "updatedBy",
+        "version"
+      ],
+      "noPropagation": true,
+      "provenance": "structural",
+      "shadow": {
+        "entity": "app.erp.md.dao.entity.ErpMdLocation",
+        "fieldCount": 5,
+        "fields": [
+          "code",
+          "id",
+          "name",
+          "parentId",
+          "warehouseId"
+        ],
+        "file": "module-maintenance/model/app-erp-maintenance.orm.xml",
+        "line": 792,
+        "tableName": "erp_md_location"
+      },
+      "target": {
+        "entity": "app.erp.md.dao.entity.ErpMdLocation",
+        "fieldCount": 12,
+        "file": "module-master-data/model/app-erp-master-data.orm.xml",
+        "tableName": "erp_md_location"
+      }
+    },
+    {
+      "edge": "shadow-of",
+      "epistemic": "measured",
+      "missingCount": 8,
+      "missingFromShadow": [
+        "createTime",
+        "createdBy",
+        "delVersion",
+        "priceValidationLevel",
+        "sortNum",
+        "updateTime",
+        "updatedBy",
+        "version"
+      ],
+      "noPropagation": true,
+      "provenance": "structural",
+      "shadow": {
+        "entity": "app.erp.md.dao.entity.ErpMdMaterialCategory",
+        "fieldCount": 4,
+        "fields": [
+          "code",
+          "id",
+          "name",
+          "parentId"
+        ],
+        "file": "module-maintenance/model/app-erp-maintenance.orm.xml",
+        "line": 803,
+        "tableName": "erp_md_material_category"
+      },
+      "target": {
+        "entity": "app.erp.md.dao.entity.ErpMdMaterialCategory",
+        "fieldCount": 12,
+        "file": "module-master-data/model/app-erp-master-data.orm.xml",
+        "tableName": "erp_md_material_category"
+      }
+    },
+    {
+      "edge": "shadow-of",
+      "epistemic": "measured",
+      "missingCount": 10,
+      "missingFromShadow": [
+        "createTime",
+        "createdBy",
+        "delVersion",
+        "email",
+        "partnerId",
+        "phone",
+        "position",
+        "updateTime",
+        "updatedBy",
+        "version"
+      ],
+      "noPropagation": true,
+      "provenance": "structural",
+      "shadow": {
+        "entity": "app.erp.md.dao.entity.ErpMdEmployee",
+        "fieldCount": 5,
+        "fields": [
+          "code",
+          "id",
+          "name",
+          "orgId",
+          "status"
+        ],
+        "file": "module-maintenance/model/app-erp-maintenance.orm.xml",
+        "line": 813,
+        "tableName": "erp_md_employee"
+      },
+      "target": {
+        "entity": "app.erp.md.dao.entity.ErpMdEmployee",
+        "fieldCount": 15,
+        "file": "module-master-data/model/app-erp-master-data.orm.xml",
+        "tableName": "erp_md_employee"
+      }
+    },
+    {
+      "edge": "shadow-of",
+      "epistemic": "measured",
+      "missingCount": 29,
+      "missingFromShadow": [
+        "categoryId",
+        "costMethod",
+        "countryOfOrigin",
+        "createTime",
+        "createdBy",
+        "customsHS",
+        "customsNameCn",
+        "customsNameEn",
+        "declarationUnit",
+        "defaultTaxRateId",
+        "defaultWarehouseId",
+        "delVersion",
+        "drawbackRate",
+        "isBatchManaged",
+        "isSerialManaged",
+        "leadTimeDays",
+        "maxStock",
+        "minStock",
+        "preferenceCode",
+        "remark",
+        "safetyStock",
+        "supervisionCondition",
+        "uoMId",
+        "updateTime",
+        "updatedBy",
+        "vatRate",
+        "version",
+        "volume",
+        "weight"
+      ],
+      "noPropagation": true,
+      "provenance": "structural",
+      "shadow": {
+        "entity": "app.erp.md.dao.entity.ErpMdMaterial",
+        "fieldCount": 5,
+        "fields": [
+          "code",
+          "id",
+          "materialType",
+          "name",
+          "status"
+        ],
+        "file": "module-maintenance/model/app-erp-maintenance.orm.xml",
+        "line": 824,
+        "tableName": "erp_md_material"
+      },
+      "target": {
+        "entity": "app.erp.md.dao.entity.ErpMdMaterial",
+        "fieldCount": 34,
+        "file": "module-master-data/model/app-erp-master-data.orm.xml",
+        "tableName": "erp_md_material"
+      }
+    },
+    {
+      "edge": "shadow-of",
+      "epistemic": "measured",
+      "missingCount": 6,
+      "missingFromShadow": [
+        "createTime",
+        "createdBy",
+        "delVersion",
+        "updateTime",
+        "updatedBy",
+        "version"
+      ],
+      "noPropagation": true,
+      "provenance": "structural",
+      "shadow": {
+        "entity": "app.erp.md.dao.entity.ErpMdUoM",
+        "fieldCount": 5,
+        "fields": [
+          "code",
+          "id",
+          "isBase",
+          "name",
+          "uoMGroup"
+        ],
+        "file": "module-maintenance/model/app-erp-maintenance.orm.xml",
+        "line": 835,
+        "tableName": "erp_md_uom"
+      },
+      "target": {
+        "entity": "app.erp.md.dao.entity.ErpMdUoM",
+        "fieldCount": 11,
+        "file": "module-master-data/model/app-erp-master-data.orm.xml",
+        "tableName": "erp_md_uom"
+      }
+    },
+    {
+      "edge": "shadow-of",
+      "epistemic": "measured",
+      "missingCount": 10,
+      "missingFromShadow": [
+        "address",
+        "batchSelectionStrategy",
+        "createTime",
+        "createdBy",
+        "delVersion",
+        "managerId",
+        "remark",
+        "updateTime",
+        "updatedBy",
+        "version"
+      ],
+      "noPropagation": true,
+      "provenance": "structural",
+      "shadow": {
+        "entity": "app.erp.md.dao.entity.ErpMdWarehouse",
+        "fieldCount": 6,
+        "fields": [
+          "code",
+          "id",
+          "name",
+          "orgId",
+          "status",
+          "warehouseType"
+        ],
+        "file": "module-maintenance/model/app-erp-maintenance.orm.xml",
+        "line": 846,
+        "tableName": "erp_md_warehouse"
+      },
+      "target": {
+        "entity": "app.erp.md.dao.entity.ErpMdWarehouse",
+        "fieldCount": 16,
+        "file": "module-master-data/model/app-erp-master-data.orm.xml",
+        "tableName": "erp_md_warehouse"
+      }
+    },
+    {
+      "edge": "shadow-of",
+      "epistemic": "measured",
+      "missingCount": 27,
+      "missingFromShadow": [
+        "accumulatedDepreciation",
+        "acquisitionDate",
+        "brandModel",
+        "categoryId",
+        "createTime",
+        "createdBy",
+        "currencyId",
+        "currentValue",
+        "delVersion",
+        "departmentId",
+        "depreciationMethod",
+        "depreciationRate",
+        "employeeId",
+        "extFieldValues",
+        "locationId",
+        "modelId",
+        "netBookValue",
+        "orgId",
+        "originalValue",
+        "remark",
+        "residualValue",
+        "staffId",
+        "status",
+        "updateTime",
+        "updatedBy",
+        "usefulLifeMonths",
+        "version"
+      ],
+      "noPropagation": true,
+      "provenance": "structural",
+      "shadow": {
+        "entity": "app.erp.ast.dao.entity.ErpAstAsset",
+        "fieldCount": 3,
+        "fields": [
+          "code",
+          "id",
+          "name"
+        ],
+        "file": "module-maintenance/model/app-erp-maintenance.orm.xml",
+        "line": 857,
+        "tableName": "erp_ast_asset"
+      },
+      "target": {
+        "entity": "app.erp.ast.dao.entity.ErpAstAsset",
+        "fieldCount": 30,
+        "file": "module-assets/model/app-erp-assets.orm.xml",
+        "tableName": "erp_ast_asset"
+      }
+    },
+    {
+      "edge": "shadow-of",
+      "epistemic": "measured",
+      "missingCount": 29,
+      "missingFromShadow": [
+        "categoryId",
+        "costMethod",
+        "countryOfOrigin",
+        "createTime",
+        "createdBy",
+        "customsHS",
+        "customsNameCn",
+        "customsNameEn",
+        "declarationUnit",
+        "defaultTaxRateId",
+        "defaultWarehouseId",
+        "delVersion",
+        "drawbackRate",
+        "isBatchManaged",
+        "isSerialManaged",
+        "leadTimeDays",
+        "maxStock",
+        "minStock",
+        "preferenceCode",
+        "remark",
+        "safetyStock",
+        "supervisionCondition",
+        "uoMId",
+        "updateTime",
+        "updatedBy",
+        "vatRate",
+        "version",
+        "volume",
+        "weight"
+      ],
+      "noPropagation": true,
+      "provenance": "structural",
+      "shadow": {
+        "entity": "app.erp.md.dao.entity.ErpMdMaterial",
+        "fieldCount": 5,
+        "fields": [
+          "code",
+          "id",
+          "materialType",
+          "name",
+          "status"
+        ],
+        "file": "module-manufacturing/model/app-erp-manufacturing.orm.xml",
+        "line": 1791,
+        "tableName": "erp_md_material"
+      },
+      "target": {
+        "entity": "app.erp.md.dao.entity.ErpMdMaterial",
+        "fieldCount": 34,
+        "file": "module-master-data/model/app-erp-master-data.orm.xml",
+        "tableName": "erp_md_material"
+      }
+    },
+    {
+      "edge": "shadow-of",
+      "epistemic": "measured",
+      "missingCount": 15,
+      "missingFromShadow": [
+        "conversionRate",
+        "createTime",
+        "createdBy",
+        "delVersion",
+        "isDefault",
+        "purchasePrice",
+        "retailPrice",
+        "salePrice",
+        "status",
+        "taxRateId",
+        "uoMId",
+        "updateTime",
+        "updatedBy",
+        "version",
+        "wholesalePrice"
+      ],
+      "noPropagation": true,
+      "provenance": "structural",
+      "shadow": {
+        "entity": "app.erp.md.dao.entity.ErpMdMaterialSku",
+        "fieldCount": 5,
+        "fields": [
+          "barcode",
+          "id",
+          "materialId",
+          "name",
+          "skuCode"
+        ],
+        "file": "module-manufacturing/model/app-erp-manufacturing.orm.xml",
+        "line": 1802,
+        "tableName": "erp_md_material_sku"
+      },
+      "target": {
+        "entity": "app.erp.md.dao.entity.ErpMdMaterialSku",
+        "fieldCount": 19,
+        "file": "module-master-data/model/app-erp-master-data.orm.xml",
+        "tableName": "erp_md_material_sku"
+      }
+    },
+    {
+      "edge": "shadow-of",
+      "epistemic": "measured",
+      "missingCount": 6,
+      "missingFromShadow": [
+        "createTime",
+        "createdBy",
+        "delVersion",
+        "updateTime",
+        "updatedBy",
+        "version"
+      ],
+      "noPropagation": true,
+      "provenance": "structural",
+      "shadow": {
+        "entity": "app.erp.md.dao.entity.ErpMdUoM",
+        "fieldCount": 5,
+        "fields": [
+          "code",
+          "id",
+          "isBase",
+          "name",
+          "uoMGroup"
+        ],
+        "file": "module-manufacturing/model/app-erp-manufacturing.orm.xml",
+        "line": 1813,
+        "tableName": "erp_md_uom"
+      },
+      "target": {
+        "entity": "app.erp.md.dao.entity.ErpMdUoM",
+        "fieldCount": 11,
+        "file": "module-master-data/model/app-erp-master-data.orm.xml",
+        "tableName": "erp_md_uom"
+      }
+    },
+    {
+      "edge": "shadow-of",
+      "epistemic": "measured",
+      "missingCount": 10,
+      "missingFromShadow": [
+        "address",
+        "batchSelectionStrategy",
+        "createTime",
+        "createdBy",
+        "delVersion",
+        "managerId",
+        "remark",
+        "updateTime",
+        "updatedBy",
+        "version"
+      ],
+      "noPropagation": true,
+      "provenance": "structural",
+      "shadow": {
+        "entity": "app.erp.md.dao.entity.ErpMdWarehouse",
+        "fieldCount": 6,
+        "fields": [
+          "code",
+          "id",
+          "name",
+          "orgId",
+          "status",
+          "warehouseType"
+        ],
+        "file": "module-manufacturing/model/app-erp-manufacturing.orm.xml",
+        "line": 1824,
+        "tableName": "erp_md_warehouse"
+      },
+      "target": {
+        "entity": "app.erp.md.dao.entity.ErpMdWarehouse",
+        "fieldCount": 16,
+        "file": "module-master-data/model/app-erp-master-data.orm.xml",
+        "tableName": "erp_md_warehouse"
+      }
+    },
+    {
+      "edge": "shadow-of",
+      "epistemic": "measured",
+      "missingCount": 7,
+      "missingFromShadow": [
+        "createTime",
+        "createdBy",
+        "delVersion",
+        "isActive",
+        "updateTime",
+        "updatedBy",
+        "version"
+      ],
+      "noPropagation": true,
+      "provenance": "structural",
+      "shadow": {
+        "entity": "app.erp.md.dao.entity.ErpMdLocation",
+        "fieldCount": 5,
+        "fields": [
+          "code",
+          "id",
+          "name",
+          "parentId",
+          "warehouseId"
+        ],
+        "file": "module-manufacturing/model/app-erp-manufacturing.orm.xml",
+        "line": 1836,
+        "tableName": "erp_md_location"
+      },
+      "target": {
+        "entity": "app.erp.md.dao.entity.ErpMdLocation",
+        "fieldCount": 12,
+        "file": "module-master-data/model/app-erp-master-data.orm.xml",
+        "tableName": "erp_md_location"
+      }
+    },
+    {
+      "edge": "shadow-of",
+      "epistemic": "measured",
+      "missingCount": 7,
+      "missingFromShadow": [
+        "createTime",
+        "createdBy",
+        "delVersion",
+        "functionalCurrencyId",
+        "updateTime",
+        "updatedBy",
+        "version"
+      ],
+      "noPropagation": true,
+      "provenance": "structural",
+      "shadow": {
+        "entity": "app.erp.md.dao.entity.ErpMdOrganization",
+        "fieldCount": 6,
+        "fields": [
+          "code",
+          "id",
+          "name",
+          "orgType",
+          "parentId",
+          "status"
+        ],
+        "file": "module-manufacturing/model/app-erp-manufacturing.orm.xml",
+        "line": 1847,
+        "tableName": "erp_md_organization"
+      },
+      "target": {
+        "entity": "app.erp.md.dao.entity.ErpMdOrganization",
+        "fieldCount": 13,
+        "file": "module-master-data/model/app-erp-master-data.orm.xml",
+        "tableName": "erp_md_organization"
+      }
+    },
+    {
+      "edge": "shadow-of",
+      "epistemic": "measured",
+      "missingCount": 7,
+      "missingFromShadow": [
+        "createTime",
+        "createdBy",
+        "delVersion",
+        "isActive",
+        "updateTime",
+        "updatedBy",
+        "version"
+      ],
+      "noPropagation": true,
+      "provenance": "structural",
+      "shadow": {
+        "entity": "app.erp.md.dao.entity.ErpMdCurrency",
+        "fieldCount": 6,
+        "fields": [
+          "code",
+          "decimalPlaces",
+          "id",
+          "isFunctional",
+          "name",
+          "symbol"
+        ],
+        "file": "module-manufacturing/model/app-erp-manufacturing.orm.xml",
+        "line": 1859,
+        "tableName": "erp_md_currency"
+      },
+      "target": {
+        "entity": "app.erp.md.dao.entity.ErpMdCurrency",
+        "fieldCount": 13,
+        "file": "module-master-data/model/app-erp-master-data.orm.xml",
+        "tableName": "erp_md_currency"
+      }
+    },
+    {
+      "edge": "shadow-of",
+      "epistemic": "measured",
+      "missingCount": 16,
+      "missingFromShadow": [
+        "address",
+        "contactPerson",
+        "createTime",
+        "createdBy",
+        "creditPeriodDays",
+        "customerGroup",
+        "delVersion",
+        "email",
+        "payableBalance",
+        "phone",
+        "receivableBalance",
+        "remark",
+        "taxNo",
+        "updateTime",
+        "updatedBy",
+        "version"
+      ],
+      "noPropagation": true,
+      "provenance": "structural",
+      "shadow": {
+        "entity": "app.erp.md.dao.entity.ErpMdPartner",
+        "fieldCount": 6,
+        "fields": [
+          "code",
+          "creditLimit",
+          "id",
+          "name",
+          "partnerType",
+          "status"
+        ],
+        "file": "module-manufacturing/model/app-erp-manufacturing.orm.xml",
+        "line": 1871,
+        "tableName": "erp_md_partner"
+      },
+      "target": {
+        "entity": "app.erp.md.dao.entity.ErpMdPartner",
+        "fieldCount": 22,
+        "file": "module-master-data/model/app-erp-master-data.orm.xml",
+        "tableName": "erp_md_partner"
+      }
+    },
+    {
+      "edge": "shadow-of",
+      "epistemic": "measured",
+      "missingCount": 18,
+      "missingFromShadow": [
+        "availableQuantity",
+        "batchNo",
+        "createTime",
+        "createdBy",
+        "delVersion",
+        "expiryDate",
+        "materialId",
+        "orgId",
+        "productionDate",
+        "remark",
+        "shelfLifeDays",
+        "skuId",
+        "status",
+        "totalQuantity",
+        "updateTime",
+        "updatedBy",
+        "version",
+        "warehouseId"
+      ],
+      "noPropagation": true,
+      "provenance": "structural",
+      "shadow": {
+        "entity": "app.erp.inv.dao.entity.ErpInvBatch",
+        "fieldCount": 3,
+        "fields": [
+          "code",
+          "id",
+          "name"
+        ],
+        "file": "module-manufacturing/model/app-erp-manufacturing.orm.xml",
+        "line": 1882,
+        "tableName": "erp_inv_batch"
+      },
+      "target": {
+        "entity": "app.erp.inv.dao.entity.ErpInvBatch",
+        "fieldCount": 19,
+        "file": "module-inventory/model/app-erp-inventory.orm.xml",
+        "tableName": "erp_inv_batch"
+      }
+    },
+    {
+      "edge": "shadow-of",
+      "epistemic": "measured",
+      "missingCount": 12,
+      "missingFromShadow": [
+        "createTime",
+        "createdBy",
+        "delVersion",
+        "email",
+        "orgId",
+        "partnerId",
+        "phone",
+        "position",
+        "status",
+        "updateTime",
+        "updatedBy",
+        "version"
+      ],
+      "noPropagation": true,
+      "provenance": "structural",
+      "shadow": {
+        "entity": "app.erp.md.dao.entity.ErpMdEmployee",
+        "fieldCount": 3,
+        "fields": [
+          "code",
+          "id",
+          "name"
+        ],
+        "file": "module-manufacturing/model/app-erp-manufacturing.orm.xml",
+        "line": 1891,
+        "tableName": "erp_md_employee"
+      },
+      "target": {
+        "entity": "app.erp.md.dao.entity.ErpMdEmployee",
+        "fieldCount": 15,
+        "file": "module-master-data/model/app-erp-master-data.orm.xml",
+        "tableName": "erp_md_employee"
+      }
+    },
+    {
+      "edge": "shadow-of",
+      "epistemic": "measured",
+      "missingCount": 7,
+      "missingFromShadow": [
+        "createTime",
+        "createdBy",
+        "delVersion",
+        "functionalCurrencyId",
+        "updateTime",
+        "updatedBy",
+        "version"
+      ],
+      "noPropagation": true,
+      "provenance": "structural",
+      "shadow": {
+        "entity": "app.erp.md.dao.entity.ErpMdOrganization",
+        "fieldCount": 6,
+        "fields": [
+          "code",
+          "id",
+          "name",
+          "orgType",
+          "parentId",
+          "status"
+        ],
+        "file": "module-projects/model/app-erp-projects.orm.xml",
+        "line": 913,
+        "tableName": "erp_md_organization"
+      },
+      "target": {
+        "entity": "app.erp.md.dao.entity.ErpMdOrganization",
+        "fieldCount": 13,
+        "file": "module-master-data/model/app-erp-master-data.orm.xml",
+        "tableName": "erp_md_organization"
+      }
+    },
+    {
+      "edge": "shadow-of",
+      "epistemic": "measured",
+      "missingCount": 7,
+      "missingFromShadow": [
+        "createTime",
+        "createdBy",
+        "delVersion",
+        "isActive",
+        "updateTime",
+        "updatedBy",
+        "version"
+      ],
+      "noPropagation": true,
+      "provenance": "structural",
+      "shadow": {
+        "entity": "app.erp.md.dao.entity.ErpMdCurrency",
+        "fieldCount": 6,
+        "fields": [
+          "code",
+          "decimalPlaces",
+          "id",
+          "isFunctional",
+          "name",
+          "symbol"
+        ],
+        "file": "module-projects/model/app-erp-projects.orm.xml",
+        "line": 925,
+        "tableName": "erp_md_currency"
+      },
+      "target": {
+        "entity": "app.erp.md.dao.entity.ErpMdCurrency",
+        "fieldCount": 13,
+        "file": "module-master-data/model/app-erp-master-data.orm.xml",
+        "tableName": "erp_md_currency"
+      }
+    },
+    {
+      "edge": "shadow-of",
+      "epistemic": "measured",
+      "missingCount": 10,
+      "missingFromShadow": [
+        "createTime",
+        "createdBy",
+        "delVersion",
+        "email",
+        "partnerId",
+        "phone",
+        "position",
+        "updateTime",
+        "updatedBy",
+        "version"
+      ],
+      "noPropagation": true,
+      "provenance": "structural",
+      "shadow": {
+        "entity": "app.erp.md.dao.entity.ErpMdEmployee",
+        "fieldCount": 5,
+        "fields": [
+          "code",
+          "id",
+          "name",
+          "orgId",
+          "status"
+        ],
+        "file": "module-projects/model/app-erp-projects.orm.xml",
+        "line": 937,
+        "tableName": "erp_md_employee"
+      },
+      "target": {
+        "entity": "app.erp.md.dao.entity.ErpMdEmployee",
+        "fieldCount": 15,
+        "file": "module-master-data/model/app-erp-master-data.orm.xml",
+        "tableName": "erp_md_employee"
+      }
+    },
+    {
+      "edge": "shadow-of",
+      "epistemic": "measured",
+      "missingCount": 16,
+      "missingFromShadow": [
+        "address",
+        "contactPerson",
+        "createTime",
+        "createdBy",
+        "creditPeriodDays",
+        "customerGroup",
+        "delVersion",
+        "email",
+        "payableBalance",
+        "phone",
+        "receivableBalance",
+        "remark",
+        "taxNo",
+        "updateTime",
+        "updatedBy",
+        "version"
+      ],
+      "noPropagation": true,
+      "provenance": "structural",
+      "shadow": {
+        "entity": "app.erp.md.dao.entity.ErpMdPartner",
+        "fieldCount": 6,
+        "fields": [
+          "code",
+          "creditLimit",
+          "id",
+          "name",
+          "partnerType",
+          "status"
+        ],
+        "file": "module-projects/model/app-erp-projects.orm.xml",
+        "line": 948,
+        "tableName": "erp_md_partner"
+      },
+      "target": {
+        "entity": "app.erp.md.dao.entity.ErpMdPartner",
+        "fieldCount": 22,
+        "file": "module-master-data/model/app-erp-master-data.orm.xml",
+        "tableName": "erp_md_partner"
+      }
+    },
+    {
+      "edge": "shadow-of",
+      "epistemic": "measured",
+      "missingCount": 19,
+      "missingFromShadow": [
+        "balanceType",
+        "cashFlowType",
+        "createTime",
+        "createdBy",
+        "currencyId",
+        "delVersion",
+        "isAuxiliaryCostCenter",
+        "isAuxiliaryDepartment",
+        "isAuxiliaryPartner",
+        "isAuxiliaryProduct",
+        "isAuxiliaryProject",
+        "isAuxiliaryWarehouse",
+        "isBudgetable",
+        "isLeaf",
+        "remark",
+        "status",
+        "updateTime",
+        "updatedBy",
+        "version"
+      ],
+      "noPropagation": true,
+      "provenance": "structural",
+      "shadow": {
+        "entity": "app.erp.md.dao.entity.ErpMdSubject",
+        "fieldCount": 6,
+        "fields": [
+          "code",
+          "direction",
+          "id",
+          "name",
+          "parentId",
+          "subjectClass"
+        ],
+        "file": "module-projects/model/app-erp-projects.orm.xml",
+        "line": 960,
+        "tableName": "erp_md_subject"
+      },
+      "target": {
+        "entity": "app.erp.md.dao.entity.ErpMdSubject",
+        "fieldCount": 25,
+        "file": "module-master-data/model/app-erp-master-data.orm.xml",
+        "tableName": "erp_md_subject"
+      }
+    },
+    {
+      "edge": "shadow-of",
+      "epistemic": "measured",
+      "missingCount": 29,
+      "missingFromShadow": [
+        "categoryId",
+        "costMethod",
+        "countryOfOrigin",
+        "createTime",
+        "createdBy",
+        "customsHS",
+        "customsNameCn",
+        "customsNameEn",
+        "declarationUnit",
+        "defaultTaxRateId",
+        "defaultWarehouseId",
+        "delVersion",
+        "drawbackRate",
+        "isBatchManaged",
+        "isSerialManaged",
+        "leadTimeDays",
+        "maxStock",
+        "minStock",
+        "preferenceCode",
+        "remark",
+        "safetyStock",
+        "supervisionCondition",
+        "uoMId",
+        "updateTime",
+        "updatedBy",
+        "vatRate",
+        "version",
+        "volume",
+        "weight"
+      ],
+      "noPropagation": true,
+      "provenance": "structural",
+      "shadow": {
+        "entity": "app.erp.md.dao.entity.ErpMdMaterial",
+        "fieldCount": 5,
+        "fields": [
+          "code",
+          "id",
+          "materialType",
+          "name",
+          "status"
+        ],
+        "file": "module-purchase/model/app-erp-purchase.orm.xml",
+        "line": 1157,
+        "tableName": "erp_md_material"
+      },
+      "target": {
+        "entity": "app.erp.md.dao.entity.ErpMdMaterial",
+        "fieldCount": 34,
+        "file": "module-master-data/model/app-erp-master-data.orm.xml",
+        "tableName": "erp_md_material"
+      }
+    },
+    {
+      "edge": "shadow-of",
+      "epistemic": "measured",
+      "missingCount": 15,
+      "missingFromShadow": [
+        "conversionRate",
+        "createTime",
+        "createdBy",
+        "delVersion",
+        "isDefault",
+        "purchasePrice",
+        "retailPrice",
+        "salePrice",
+        "status",
+        "taxRateId",
+        "uoMId",
+        "updateTime",
+        "updatedBy",
+        "version",
+        "wholesalePrice"
+      ],
+      "noPropagation": true,
+      "provenance": "structural",
+      "shadow": {
+        "entity": "app.erp.md.dao.entity.ErpMdMaterialSku",
+        "fieldCount": 5,
+        "fields": [
+          "barcode",
+          "id",
+          "materialId",
+          "name",
+          "skuCode"
+        ],
+        "file": "module-purchase/model/app-erp-purchase.orm.xml",
+        "line": 1168,
+        "tableName": "erp_md_material_sku"
+      },
+      "target": {
+        "entity": "app.erp.md.dao.entity.ErpMdMaterialSku",
+        "fieldCount": 19,
+        "file": "module-master-data/model/app-erp-master-data.orm.xml",
+        "tableName": "erp_md_material_sku"
+      }
+    },
+    {
+      "edge": "shadow-of",
+      "epistemic": "measured",
+      "missingCount": 16,
+      "missingFromShadow": [
+        "address",
+        "contactPerson",
+        "createTime",
+        "createdBy",
+        "creditPeriodDays",
+        "customerGroup",
+        "delVersion",
+        "email",
+        "payableBalance",
+        "phone",
+        "receivableBalance",
+        "remark",
+        "taxNo",
+        "updateTime",
+        "updatedBy",
+        "version"
+      ],
+      "noPropagation": true,
+      "provenance": "structural",
+      "shadow": {
+        "entity": "app.erp.md.dao.entity.ErpMdPartner",
+        "fieldCount": 6,
+        "fields": [
+          "code",
+          "creditLimit",
+          "id",
+          "name",
+          "partnerType",
+          "status"
+        ],
+        "file": "module-purchase/model/app-erp-purchase.orm.xml",
+        "line": 1179,
+        "tableName": "erp_md_partner"
+      },
+      "target": {
+        "entity": "app.erp.md.dao.entity.ErpMdPartner",
+        "fieldCount": 22,
+        "file": "module-master-data/model/app-erp-master-data.orm.xml",
+        "tableName": "erp_md_partner"
+      }
+    },
+    {
+      "edge": "shadow-of",
+      "epistemic": "measured",
+      "missingCount": 10,
+      "missingFromShadow": [
+        "address",
+        "batchSelectionStrategy",
+        "createTime",
+        "createdBy",
+        "delVersion",
+        "managerId",
+        "remark",
+        "updateTime",
+        "updatedBy",
+        "version"
+      ],
+      "noPropagation": true,
+      "provenance": "structural",
+      "shadow": {
+        "entity": "app.erp.md.dao.entity.ErpMdWarehouse",
+        "fieldCount": 6,
+        "fields": [
+          "code",
+          "id",
+          "name",
+          "orgId",
+          "status",
+          "warehouseType"
+        ],
+        "file": "module-purchase/model/app-erp-purchase.orm.xml",
+        "line": 1191,
+        "tableName": "erp_md_warehouse"
+      },
+      "target": {
+        "entity": "app.erp.md.dao.entity.ErpMdWarehouse",
+        "fieldCount": 16,
+        "file": "module-master-data/model/app-erp-master-data.orm.xml",
+        "tableName": "erp_md_warehouse"
+      }
+    },
+    {
+      "edge": "shadow-of",
+      "epistemic": "measured",
+      "missingCount": 6,
+      "missingFromShadow": [
+        "createTime",
+        "createdBy",
+        "delVersion",
+        "updateTime",
+        "updatedBy",
+        "version"
+      ],
+      "noPropagation": true,
+      "provenance": "structural",
+      "shadow": {
+        "entity": "app.erp.md.dao.entity.ErpMdUoM",
+        "fieldCount": 5,
+        "fields": [
+          "code",
+          "id",
+          "isBase",
+          "name",
+          "uoMGroup"
+        ],
+        "file": "module-purchase/model/app-erp-purchase.orm.xml",
+        "line": 1203,
+        "tableName": "erp_md_uom"
+      },
+      "target": {
+        "entity": "app.erp.md.dao.entity.ErpMdUoM",
+        "fieldCount": 11,
+        "file": "module-master-data/model/app-erp-master-data.orm.xml",
+        "tableName": "erp_md_uom"
+      }
+    },
+    {
+      "edge": "shadow-of",
+      "epistemic": "measured",
+      "missingCount": 7,
+      "missingFromShadow": [
+        "createTime",
+        "createdBy",
+        "delVersion",
+        "isActive",
+        "updateTime",
+        "updatedBy",
+        "version"
+      ],
+      "noPropagation": true,
+      "provenance": "structural",
+      "shadow": {
+        "entity": "app.erp.md.dao.entity.ErpMdCurrency",
+        "fieldCount": 6,
+        "fields": [
+          "code",
+          "decimalPlaces",
+          "id",
+          "isFunctional",
+          "name",
+          "symbol"
+        ],
+        "file": "module-purchase/model/app-erp-purchase.orm.xml",
+        "line": 1214,
+        "tableName": "erp_md_currency"
+      },
+      "target": {
+        "entity": "app.erp.md.dao.entity.ErpMdCurrency",
+        "fieldCount": 13,
+        "file": "module-master-data/model/app-erp-master-data.orm.xml",
+        "tableName": "erp_md_currency"
+      }
+    },
+    {
+      "edge": "shadow-of",
+      "epistemic": "measured",
+      "missingCount": 7,
+      "missingFromShadow": [
+        "createTime",
+        "createdBy",
+        "delVersion",
+        "functionalCurrencyId",
+        "updateTime",
+        "updatedBy",
+        "version"
+      ],
+      "noPropagation": true,
+      "provenance": "structural",
+      "shadow": {
+        "entity": "app.erp.md.dao.entity.ErpMdOrganization",
+        "fieldCount": 6,
+        "fields": [
+          "code",
+          "id",
+          "name",
+          "orgType",
+          "parentId",
+          "status"
+        ],
+        "file": "module-purchase/model/app-erp-purchase.orm.xml",
+        "line": 1226,
+        "tableName": "erp_md_organization"
+      },
+      "target": {
+        "entity": "app.erp.md.dao.entity.ErpMdOrganization",
+        "fieldCount": 13,
+        "file": "module-master-data/model/app-erp-master-data.orm.xml",
+        "tableName": "erp_md_organization"
+      }
+    },
+    {
+      "edge": "shadow-of",
+      "epistemic": "measured",
+      "missingCount": 11,
+      "missingFromShadow": [
+        "createTime",
+        "createdBy",
+        "delVersion",
+        "isExempt",
+        "isZeroRated",
+        "status",
+        "updateTime",
+        "updatedBy",
+        "validFrom",
+        "validTo",
+        "version"
+      ],
+      "noPropagation": true,
+      "provenance": "structural",
+      "shadow": {
+        "entity": "app.erp.md.dao.entity.ErpMdTaxRate",
+        "fieldCount": 5,
+        "fields": [
+          "code",
+          "id",
+          "name",
+          "rate",
+          "taxType"
+        ],
+        "file": "module-purchase/model/app-erp-purchase.orm.xml",
+        "line": 1238,
+        "tableName": "erp_md_tax_rate"
+      },
+      "target": {
+        "entity": "app.erp.md.dao.entity.ErpMdTaxRate",
+        "fieldCount": 16,
+        "file": "module-master-data/model/app-erp-master-data.orm.xml",
+        "tableName": "erp_md_tax_rate"
+      }
+    },
+    {
+      "edge": "shadow-of",
+      "epistemic": "measured",
+      "missingCount": 8,
+      "missingFromShadow": [
+        "createTime",
+        "createdBy",
+        "defaultDays",
+        "defaultFundAccountId",
+        "delVersion",
+        "updateTime",
+        "updatedBy",
+        "version"
+      ],
+      "noPropagation": true,
+      "provenance": "structural",
+      "shadow": {
+        "entity": "app.erp.md.dao.entity.ErpMdSettlementMethod",
+        "fieldCount": 5,
+        "fields": [
+          "code",
+          "id",
+          "name",
+          "settlementType",
+          "status"
+        ],
+        "file": "module-purchase/model/app-erp-purchase.orm.xml",
+        "line": 1249,
+        "tableName": "erp_md_settlement_method"
+      },
+      "target": {
+        "entity": "app.erp.md.dao.entity.ErpMdSettlementMethod",
+        "fieldCount": 13,
+        "file": "module-master-data/model/app-erp-master-data.orm.xml",
+        "tableName": "erp_md_settlement_method"
+      }
+    },
+    {
+      "edge": "shadow-of",
+      "epistemic": "measured",
+      "missingCount": 9,
+      "missingFromShadow": [
+        "accountHolder",
+        "bankBranch",
+        "createTime",
+        "createdBy",
+        "delVersion",
+        "isDefault",
+        "updateTime",
+        "updatedBy",
+        "version"
+      ],
+      "noPropagation": true,
+      "provenance": "structural",
+      "shadow": {
+        "entity": "app.erp.md.dao.entity.ErpMdBankAccount",
+        "fieldCount": 5,
+        "fields": [
+          "accountType",
+          "bankAccount",
+          "bankName",
+          "id",
+          "partnerId"
+        ],
+        "file": "module-purchase/model/app-erp-purchase.orm.xml",
+        "line": 1260,
+        "tableName": "erp_md_bank_account"
+      },
+      "target": {
+        "entity": "app.erp.md.dao.entity.ErpMdBankAccount",
+        "fieldCount": 14,
+        "file": "module-master-data/model/app-erp-master-data.orm.xml",
+        "tableName": "erp_md_bank_account"
+      }
+    },
+    {
+      "edge": "shadow-of",
+      "epistemic": "measured",
+      "missingCount": 18,
+      "missingFromShadow": [
+        "actualCost",
+        "billedAmount",
+        "budget",
+        "committedCost",
+        "createTime",
+        "createdBy",
+        "currencyId",
+        "customerId",
+        "delVersion",
+        "endDate",
+        "managerId",
+        "orgId",
+        "projectTypeId",
+        "remark",
+        "startDate",
+        "updateTime",
+        "updatedBy",
+        "version"
+      ],
+      "noPropagation": true,
+      "provenance": "structural",
+      "shadow": {
+        "entity": "app.erp.prj.dao.entity.ErpPrjProject",
+        "fieldCount": 4,
+        "fields": [
+          "code",
+          "id",
+          "name",
+          "status"
+        ],
+        "file": "module-purchase/model/app-erp-purchase.orm.xml",
+        "line": 1271,
+        "tableName": "erp_prj_project"
+      },
+      "target": {
+        "entity": "app.erp.prj.dao.entity.ErpPrjProject",
+        "fieldCount": 22,
+        "file": "module-projects/model/app-erp-projects.orm.xml",
+        "tableName": "erp_prj_project"
+      }
+    },
+    {
+      "edge": "shadow-of",
+      "epistemic": "measured",
+      "missingCount": 12,
+      "missingFromShadow": [
+        "createTime",
+        "createdBy",
+        "delVersion",
+        "email",
+        "orgId",
+        "partnerId",
+        "phone",
+        "position",
+        "status",
+        "updateTime",
+        "updatedBy",
+        "version"
+      ],
+      "noPropagation": true,
+      "provenance": "structural",
+      "shadow": {
+        "entity": "app.erp.md.dao.entity.ErpMdEmployee",
+        "fieldCount": 3,
+        "fields": [
+          "code",
+          "id",
+          "name"
+        ],
+        "file": "module-purchase/model/app-erp-purchase.orm.xml",
+        "line": 1280,
+        "tableName": "erp_md_employee"
+      },
+      "target": {
+        "entity": "app.erp.md.dao.entity.ErpMdEmployee",
+        "fieldCount": 15,
+        "file": "module-master-data/model/app-erp-master-data.orm.xml",
+        "tableName": "erp_md_employee"
+      }
+    },
+    {
+      "edge": "shadow-of",
+      "epistemic": "measured",
+      "missingCount": 9,
+      "missingFromShadow": [
+        "amount",
+        "createTime",
+        "createdBy",
+        "delVersion",
+        "description",
+        "remark",
+        "updateTime",
+        "updatedBy",
+        "version"
+      ],
+      "noPropagation": true,
+      "provenance": "structural",
+      "shadow": {
+        "entity": "app.erp.contract.dao.entity.ErpCtContractLine",
+        "fieldCount": 6,
+        "fields": [
+          "contractId",
+          "id",
+          "lineNo",
+          "materialId",
+          "quantity",
+          "unitPrice"
+        ],
+        "file": "module-purchase/model/app-erp-purchase.orm.xml",
+        "line": 1289,
+        "tableName": "erp_ct_contract_line"
+      },
+      "target": {
+        "entity": "app.erp.contract.dao.entity.ErpCtContractLine",
+        "fieldCount": 15,
+        "file": "module-contract/model/app-erp-contract.orm.xml",
+        "tableName": "erp_ct_contract_line"
+      }
+    },
+    {
+      "edge": "shadow-of",
+      "epistemic": "measured",
+      "missingCount": 7,
+      "missingFromShadow": [
+        "createTime",
+        "createdBy",
+        "delVersion",
+        "functionalCurrencyId",
+        "updateTime",
+        "updatedBy",
+        "version"
+      ],
+      "noPropagation": true,
+      "provenance": "structural",
+      "shadow": {
+        "entity": "app.erp.md.dao.entity.ErpMdOrganization",
+        "fieldCount": 6,
+        "fields": [
+          "code",
+          "id",
+          "name",
+          "orgType",
+          "parentId",
+          "status"
+        ],
+        "file": "module-quality/model/app-erp-quality.orm.xml",
+        "line": 924,
+        "tableName": "erp_md_organization"
+      },
+      "target": {
+        "entity": "app.erp.md.dao.entity.ErpMdOrganization",
+        "fieldCount": 13,
+        "file": "module-master-data/model/app-erp-master-data.orm.xml",
+        "tableName": "erp_md_organization"
+      }
+    },
+    {
+      "edge": "shadow-of",
+      "epistemic": "measured",
+      "missingCount": 29,
+      "missingFromShadow": [
+        "categoryId",
+        "costMethod",
+        "countryOfOrigin",
+        "createTime",
+        "createdBy",
+        "customsHS",
+        "customsNameCn",
+        "customsNameEn",
+        "declarationUnit",
+        "defaultTaxRateId",
+        "defaultWarehouseId",
+        "delVersion",
+        "drawbackRate",
+        "isBatchManaged",
+        "isSerialManaged",
+        "leadTimeDays",
+        "maxStock",
+        "minStock",
+        "preferenceCode",
+        "remark",
+        "safetyStock",
+        "supervisionCondition",
+        "uoMId",
+        "updateTime",
+        "updatedBy",
+        "vatRate",
+        "version",
+        "volume",
+        "weight"
+      ],
+      "noPropagation": true,
+      "provenance": "structural",
+      "shadow": {
+        "entity": "app.erp.md.dao.entity.ErpMdMaterial",
+        "fieldCount": 5,
+        "fields": [
+          "code",
+          "id",
+          "materialType",
+          "name",
+          "status"
+        ],
+        "file": "module-quality/model/app-erp-quality.orm.xml",
+        "line": 936,
+        "tableName": "erp_md_material"
+      },
+      "target": {
+        "entity": "app.erp.md.dao.entity.ErpMdMaterial",
+        "fieldCount": 34,
+        "file": "module-master-data/model/app-erp-master-data.orm.xml",
+        "tableName": "erp_md_material"
+      }
+    },
+    {
+      "edge": "shadow-of",
+      "epistemic": "measured",
+      "missingCount": 16,
+      "missingFromShadow": [
+        "address",
+        "contactPerson",
+        "createTime",
+        "createdBy",
+        "creditPeriodDays",
+        "customerGroup",
+        "delVersion",
+        "email",
+        "payableBalance",
+        "phone",
+        "receivableBalance",
+        "remark",
+        "taxNo",
+        "updateTime",
+        "updatedBy",
+        "version"
+      ],
+      "noPropagation": true,
+      "provenance": "structural",
+      "shadow": {
+        "entity": "app.erp.md.dao.entity.ErpMdPartner",
+        "fieldCount": 6,
+        "fields": [
+          "code",
+          "creditLimit",
+          "id",
+          "name",
+          "partnerType",
+          "status"
+        ],
+        "file": "module-quality/model/app-erp-quality.orm.xml",
+        "line": 947,
+        "tableName": "erp_md_partner"
+      },
+      "target": {
+        "entity": "app.erp.md.dao.entity.ErpMdPartner",
+        "fieldCount": 22,
+        "file": "module-master-data/model/app-erp-master-data.orm.xml",
+        "tableName": "erp_md_partner"
+      }
+    },
+    {
+      "edge": "shadow-of",
+      "epistemic": "measured",
+      "missingCount": 10,
+      "missingFromShadow": [
+        "address",
+        "batchSelectionStrategy",
+        "createTime",
+        "createdBy",
+        "delVersion",
+        "managerId",
+        "remark",
+        "updateTime",
+        "updatedBy",
+        "version"
+      ],
+      "noPropagation": true,
+      "provenance": "structural",
+      "shadow": {
+        "entity": "app.erp.md.dao.entity.ErpMdWarehouse",
+        "fieldCount": 6,
+        "fields": [
+          "code",
+          "id",
+          "name",
+          "orgId",
+          "status",
+          "warehouseType"
+        ],
+        "file": "module-quality/model/app-erp-quality.orm.xml",
+        "line": 959,
+        "tableName": "erp_md_warehouse"
+      },
+      "target": {
+        "entity": "app.erp.md.dao.entity.ErpMdWarehouse",
+        "fieldCount": 16,
+        "file": "module-master-data/model/app-erp-master-data.orm.xml",
+        "tableName": "erp_md_warehouse"
+      }
+    },
+    {
+      "edge": "shadow-of",
+      "epistemic": "measured",
+      "missingCount": 10,
+      "missingFromShadow": [
+        "createTime",
+        "createdBy",
+        "delVersion",
+        "email",
+        "partnerId",
+        "phone",
+        "position",
+        "updateTime",
+        "updatedBy",
+        "version"
+      ],
+      "noPropagation": true,
+      "provenance": "structural",
+      "shadow": {
+        "entity": "app.erp.md.dao.entity.ErpMdEmployee",
+        "fieldCount": 5,
+        "fields": [
+          "code",
+          "id",
+          "name",
+          "orgId",
+          "status"
+        ],
+        "file": "module-quality/model/app-erp-quality.orm.xml",
+        "line": 970,
+        "tableName": "erp_md_employee"
+      },
+      "target": {
+        "entity": "app.erp.md.dao.entity.ErpMdEmployee",
+        "fieldCount": 15,
+        "file": "module-master-data/model/app-erp-master-data.orm.xml",
+        "tableName": "erp_md_employee"
+      }
+    },
+    {
+      "edge": "shadow-of",
+      "epistemic": "measured",
+      "missingCount": 29,
+      "missingFromShadow": [
+        "categoryId",
+        "costMethod",
+        "countryOfOrigin",
+        "createTime",
+        "createdBy",
+        "customsHS",
+        "customsNameCn",
+        "customsNameEn",
+        "declarationUnit",
+        "defaultTaxRateId",
+        "defaultWarehouseId",
+        "delVersion",
+        "drawbackRate",
+        "isBatchManaged",
+        "isSerialManaged",
+        "leadTimeDays",
+        "maxStock",
+        "minStock",
+        "preferenceCode",
+        "remark",
+        "safetyStock",
+        "supervisionCondition",
+        "uoMId",
+        "updateTime",
+        "updatedBy",
+        "vatRate",
+        "version",
+        "volume",
+        "weight"
+      ],
+      "noPropagation": true,
+      "provenance": "structural",
+      "shadow": {
+        "entity": "app.erp.md.dao.entity.ErpMdMaterial",
+        "fieldCount": 5,
+        "fields": [
+          "code",
+          "id",
+          "materialType",
+          "name",
+          "status"
+        ],
+        "file": "module-sales/model/app-erp-sales.orm.xml",
+        "line": 1199,
+        "tableName": "erp_md_material"
+      },
+      "target": {
+        "entity": "app.erp.md.dao.entity.ErpMdMaterial",
+        "fieldCount": 34,
+        "file": "module-master-data/model/app-erp-master-data.orm.xml",
+        "tableName": "erp_md_material"
+      }
+    },
+    {
+      "edge": "shadow-of",
+      "epistemic": "measured",
+      "missingCount": 15,
+      "missingFromShadow": [
+        "conversionRate",
+        "createTime",
+        "createdBy",
+        "delVersion",
+        "isDefault",
+        "purchasePrice",
+        "retailPrice",
+        "salePrice",
+        "status",
+        "taxRateId",
+        "uoMId",
+        "updateTime",
+        "updatedBy",
+        "version",
+        "wholesalePrice"
+      ],
+      "noPropagation": true,
+      "provenance": "structural",
+      "shadow": {
+        "entity": "app.erp.md.dao.entity.ErpMdMaterialSku",
+        "fieldCount": 5,
+        "fields": [
+          "barcode",
+          "id",
+          "materialId",
+          "name",
+          "skuCode"
+        ],
+        "file": "module-sales/model/app-erp-sales.orm.xml",
+        "line": 1210,
+        "tableName": "erp_md_material_sku"
+      },
+      "target": {
+        "entity": "app.erp.md.dao.entity.ErpMdMaterialSku",
+        "fieldCount": 19,
+        "file": "module-master-data/model/app-erp-master-data.orm.xml",
+        "tableName": "erp_md_material_sku"
+      }
+    },
+    {
+      "edge": "shadow-of",
+      "epistemic": "measured",
+      "missingCount": 16,
+      "missingFromShadow": [
+        "address",
+        "contactPerson",
+        "createTime",
+        "createdBy",
+        "creditPeriodDays",
+        "customerGroup",
+        "delVersion",
+        "email",
+        "payableBalance",
+        "phone",
+        "receivableBalance",
+        "remark",
+        "taxNo",
+        "updateTime",
+        "updatedBy",
+        "version"
+      ],
+      "noPropagation": true,
+      "provenance": "structural",
+      "shadow": {
+        "entity": "app.erp.md.dao.entity.ErpMdPartner",
+        "fieldCount": 6,
+        "fields": [
+          "code",
+          "creditLimit",
+          "id",
+          "name",
+          "partnerType",
+          "status"
+        ],
+        "file": "module-sales/model/app-erp-sales.orm.xml",
+        "line": 1221,
+        "tableName": "erp_md_partner"
+      },
+      "target": {
+        "entity": "app.erp.md.dao.entity.ErpMdPartner",
+        "fieldCount": 22,
+        "file": "module-master-data/model/app-erp-master-data.orm.xml",
+        "tableName": "erp_md_partner"
+      }
+    },
+    {
+      "edge": "shadow-of",
+      "epistemic": "measured",
+      "missingCount": 10,
+      "missingFromShadow": [
+        "address",
+        "batchSelectionStrategy",
+        "createTime",
+        "createdBy",
+        "delVersion",
+        "managerId",
+        "remark",
+        "updateTime",
+        "updatedBy",
+        "version"
+      ],
+      "noPropagation": true,
+      "provenance": "structural",
+      "shadow": {
+        "entity": "app.erp.md.dao.entity.ErpMdWarehouse",
+        "fieldCount": 6,
+        "fields": [
+          "code",
+          "id",
+          "name",
+          "orgId",
+          "status",
+          "warehouseType"
+        ],
+        "file": "module-sales/model/app-erp-sales.orm.xml",
+        "line": 1233,
+        "tableName": "erp_md_warehouse"
+      },
+      "target": {
+        "entity": "app.erp.md.dao.entity.ErpMdWarehouse",
+        "fieldCount": 16,
+        "file": "module-master-data/model/app-erp-master-data.orm.xml",
+        "tableName": "erp_md_warehouse"
+      }
+    },
+    {
+      "edge": "shadow-of",
+      "epistemic": "measured",
+      "missingCount": 6,
+      "missingFromShadow": [
+        "createTime",
+        "createdBy",
+        "delVersion",
+        "updateTime",
+        "updatedBy",
+        "version"
+      ],
+      "noPropagation": true,
+      "provenance": "structural",
+      "shadow": {
+        "entity": "app.erp.md.dao.entity.ErpMdUoM",
+        "fieldCount": 5,
+        "fields": [
+          "code",
+          "id",
+          "isBase",
+          "name",
+          "uoMGroup"
+        ],
+        "file": "module-sales/model/app-erp-sales.orm.xml",
+        "line": 1245,
+        "tableName": "erp_md_uom"
+      },
+      "target": {
+        "entity": "app.erp.md.dao.entity.ErpMdUoM",
+        "fieldCount": 11,
+        "file": "module-master-data/model/app-erp-master-data.orm.xml",
+        "tableName": "erp_md_uom"
+      }
+    },
+    {
+      "edge": "shadow-of",
+      "epistemic": "measured",
+      "missingCount": 7,
+      "missingFromShadow": [
+        "createTime",
+        "createdBy",
+        "delVersion",
+        "isActive",
+        "updateTime",
+        "updatedBy",
+        "version"
+      ],
+      "noPropagation": true,
+      "provenance": "structural",
+      "shadow": {
+        "entity": "app.erp.md.dao.entity.ErpMdCurrency",
+        "fieldCount": 6,
+        "fields": [
+          "code",
+          "decimalPlaces",
+          "id",
+          "isFunctional",
+          "name",
+          "symbol"
+        ],
+        "file": "module-sales/model/app-erp-sales.orm.xml",
+        "line": 1256,
+        "tableName": "erp_md_currency"
+      },
+      "target": {
+        "entity": "app.erp.md.dao.entity.ErpMdCurrency",
+        "fieldCount": 13,
+        "file": "module-master-data/model/app-erp-master-data.orm.xml",
+        "tableName": "erp_md_currency"
+      }
+    },
+    {
+      "edge": "shadow-of",
+      "epistemic": "measured",
+      "missingCount": 7,
+      "missingFromShadow": [
+        "createTime",
+        "createdBy",
+        "delVersion",
+        "functionalCurrencyId",
+        "updateTime",
+        "updatedBy",
+        "version"
+      ],
+      "noPropagation": true,
+      "provenance": "structural",
+      "shadow": {
+        "entity": "app.erp.md.dao.entity.ErpMdOrganization",
+        "fieldCount": 6,
+        "fields": [
+          "code",
+          "id",
+          "name",
+          "orgType",
+          "parentId",
+          "status"
+        ],
+        "file": "module-sales/model/app-erp-sales.orm.xml",
+        "line": 1268,
+        "tableName": "erp_md_organization"
+      },
+      "target": {
+        "entity": "app.erp.md.dao.entity.ErpMdOrganization",
+        "fieldCount": 13,
+        "file": "module-master-data/model/app-erp-master-data.orm.xml",
+        "tableName": "erp_md_organization"
+      }
+    },
+    {
+      "edge": "shadow-of",
+      "epistemic": "measured",
+      "missingCount": 11,
+      "missingFromShadow": [
+        "createTime",
+        "createdBy",
+        "delVersion",
+        "isExempt",
+        "isZeroRated",
+        "status",
+        "updateTime",
+        "updatedBy",
+        "validFrom",
+        "validTo",
+        "version"
+      ],
+      "noPropagation": true,
+      "provenance": "structural",
+      "shadow": {
+        "entity": "app.erp.md.dao.entity.ErpMdTaxRate",
+        "fieldCount": 5,
+        "fields": [
+          "code",
+          "id",
+          "name",
+          "rate",
+          "taxType"
+        ],
+        "file": "module-sales/model/app-erp-sales.orm.xml",
+        "line": 1280,
+        "tableName": "erp_md_tax_rate"
+      },
+      "target": {
+        "entity": "app.erp.md.dao.entity.ErpMdTaxRate",
+        "fieldCount": 16,
+        "file": "module-master-data/model/app-erp-master-data.orm.xml",
+        "tableName": "erp_md_tax_rate"
+      }
+    },
+    {
+      "edge": "shadow-of",
+      "epistemic": "measured",
+      "missingCount": 8,
+      "missingFromShadow": [
+        "createTime",
+        "createdBy",
+        "defaultDays",
+        "defaultFundAccountId",
+        "delVersion",
+        "updateTime",
+        "updatedBy",
+        "version"
+      ],
+      "noPropagation": true,
+      "provenance": "structural",
+      "shadow": {
+        "entity": "app.erp.md.dao.entity.ErpMdSettlementMethod",
+        "fieldCount": 5,
+        "fields": [
+          "code",
+          "id",
+          "name",
+          "settlementType",
+          "status"
+        ],
+        "file": "module-sales/model/app-erp-sales.orm.xml",
+        "line": 1291,
+        "tableName": "erp_md_settlement_method"
+      },
+      "target": {
+        "entity": "app.erp.md.dao.entity.ErpMdSettlementMethod",
+        "fieldCount": 13,
+        "file": "module-master-data/model/app-erp-master-data.orm.xml",
+        "tableName": "erp_md_settlement_method"
+      }
+    },
+    {
+      "edge": "shadow-of",
+      "epistemic": "measured",
+      "missingCount": 9,
+      "missingFromShadow": [
+        "accountHolder",
+        "bankBranch",
+        "createTime",
+        "createdBy",
+        "delVersion",
+        "isDefault",
+        "updateTime",
+        "updatedBy",
+        "version"
+      ],
+      "noPropagation": true,
+      "provenance": "structural",
+      "shadow": {
+        "entity": "app.erp.md.dao.entity.ErpMdBankAccount",
+        "fieldCount": 5,
+        "fields": [
+          "accountType",
+          "bankAccount",
+          "bankName",
+          "id",
+          "partnerId"
+        ],
+        "file": "module-sales/model/app-erp-sales.orm.xml",
+        "line": 1302,
+        "tableName": "erp_md_bank_account"
+      },
+      "target": {
+        "entity": "app.erp.md.dao.entity.ErpMdBankAccount",
+        "fieldCount": 14,
+        "file": "module-master-data/model/app-erp-master-data.orm.xml",
+        "tableName": "erp_md_bank_account"
+      }
+    },
+    {
+      "edge": "shadow-of",
+      "epistemic": "measured",
+      "missingCount": 18,
+      "missingFromShadow": [
+        "actualCost",
+        "billedAmount",
+        "budget",
+        "committedCost",
+        "createTime",
+        "createdBy",
+        "currencyId",
+        "customerId",
+        "delVersion",
+        "endDate",
+        "managerId",
+        "orgId",
+        "projectTypeId",
+        "remark",
+        "startDate",
+        "updateTime",
+        "updatedBy",
+        "version"
+      ],
+      "noPropagation": true,
+      "provenance": "structural",
+      "shadow": {
+        "entity": "app.erp.prj.dao.entity.ErpPrjProject",
+        "fieldCount": 4,
+        "fields": [
+          "code",
+          "id",
+          "name",
+          "status"
+        ],
+        "file": "module-sales/model/app-erp-sales.orm.xml",
+        "line": 1313,
+        "tableName": "erp_prj_project"
+      },
+      "target": {
+        "entity": "app.erp.prj.dao.entity.ErpPrjProject",
+        "fieldCount": 22,
+        "file": "module-projects/model/app-erp-projects.orm.xml",
+        "tableName": "erp_prj_project"
+      }
+    },
+    {
+      "edge": "shadow-of",
+      "epistemic": "measured",
+      "missingCount": 9,
+      "missingFromShadow": [
+        "amount",
+        "createTime",
+        "createdBy",
+        "delVersion",
+        "description",
+        "remark",
+        "updateTime",
+        "updatedBy",
+        "version"
+      ],
+      "noPropagation": true,
+      "provenance": "structural",
+      "shadow": {
+        "entity": "app.erp.contract.dao.entity.ErpCtContractLine",
+        "fieldCount": 6,
+        "fields": [
+          "contractId",
+          "id",
+          "lineNo",
+          "materialId",
+          "quantity",
+          "unitPrice"
+        ],
+        "file": "module-sales/model/app-erp-sales.orm.xml",
+        "line": 1324,
+        "tableName": "erp_ct_contract_line"
+      },
+      "target": {
+        "entity": "app.erp.contract.dao.entity.ErpCtContractLine",
+        "fieldCount": 15,
+        "file": "module-contract/model/app-erp-contract.orm.xml",
+        "tableName": "erp_ct_contract_line"
+      }
+    }
+  ],
+  "erpHead": "c889aab2f",
+  "schema": "shadow-entities-report-v1",
+  "summary": {
+    "epistemic": "measured",
+    "multiDeclarationGroups": 23,
+    "notGenCodeDeclarations": 113,
+    "provenance": "structural",
+    "shadowEdges": 113,
+    "targets": 23,
+    "unresolved": 0
+  },
+  "targets": [
+    "app.erp.ast.dao.entity.ErpAstAsset",
+    "app.erp.contract.dao.entity.ErpCtContractLine",
+    "app.erp.inv.dao.entity.ErpInvBatch",
+    "app.erp.inv.dao.entity.ErpInvStockMove",
+    "app.erp.md.dao.entity.ErpMdAcctSchema",
+    "app.erp.md.dao.entity.ErpMdBankAccount",
+    "app.erp.md.dao.entity.ErpMdCostCenter",
+    "app.erp.md.dao.entity.ErpMdCurrency",
+    "app.erp.md.dao.entity.ErpMdEmployee",
+    "app.erp.md.dao.entity.ErpMdLocation",
+    "app.erp.md.dao.entity.ErpMdMaterial",
+    "app.erp.md.dao.entity.ErpMdMaterialCategory",
+    "app.erp.md.dao.entity.ErpMdMaterialSku",
+    "app.erp.md.dao.entity.ErpMdOrganization",
+    "app.erp.md.dao.entity.ErpMdPartner",
+    "app.erp.md.dao.entity.ErpMdPartnerContact",
+    "app.erp.md.dao.entity.ErpMdSettlementMethod",
+    "app.erp.md.dao.entity.ErpMdSubject",
+    "app.erp.md.dao.entity.ErpMdTaxRate",
+    "app.erp.md.dao.entity.ErpMdUoM",
+    "app.erp.md.dao.entity.ErpMdWarehouse",
+    "app.erp.prj.dao.entity.ErpPrjProject",
+    "app.erp.prj.dao.entity.ErpPrjTask"
+  ]
+}
