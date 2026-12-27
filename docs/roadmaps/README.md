@@ -35,5 +35,7 @@ A roadmap is a milestone index and a work-item status surface — the planning l
 | `nop-platform-proof-completion-roadmap.md` | nop 声明式 DSL 证明校验工具链 v2：语义模型、普查、求值器、task/wf 检查器与 Bean 守卫对账，设计权威 `docs/design/fsm-proof-toolchain.md` |
 | `erp-change-impact-roadmap.md` | 关闭 2026-12-26 ERP 变更影响能力审计（E-1…E-14）：代码图判定口径修正与反向遍历工具、registry 来源漂移修复、配置面修补；需裁决/跨仓项（字符串绑定边、统一工件图、resource-deps、召回基准、查询服务接线等）单列待裁 |
 | `service-discovery-roadmap.md` | 统一服务自描述/发现约定：pdf-pipeline capabilities/OpenAPI 补逐端点 usage+example，knowledge-query 单一操作目录 + capabilities/OpenAPI 端点并废弃自研 `/api`，nop-entropy Java 侧服务端 capabilities/openapi/banner + xbiz·注解元数据汇聚 + 确定性排序门；约定权威 `docs/architecture/service-discovery-convention.md` |
+| `analysis-capability-supremacy-roadmap.md` | 把 KMS 推进为完整分析判定平台：封闭分母与覆盖门、类型化语义模型与多引擎判定、证书化字段否定与字段级影响、运行时语义差分与量守恒、派生家族与 git 真值召回基准、AI 草稿防伪造与全能力服务投影 |
+| `dsl-semantic-analysis-roadmap.md` | 在真实 Nop DSL（flux/page.yaml/view.xml/xbiz/orm.xml/xmeta/fsm/dict/delta/i18n）之上做跨层一致性与业务消费判定：DSL→semantic-core 投影接缝、DB↔页面↔业务 CRUD/非 CRUD 分类、flux 控件语义、状态/权限四向、平台侧源码类型裁决与全量分母收敛 |
 
 When adding a roadmap, create `docs/plans/<slug>/` in the same change and add the row here.
