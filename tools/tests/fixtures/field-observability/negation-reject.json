@@ -1,0 +1,37 @@
+{
+  "schema": "field-certificate-input-v1",
+  "certificates": [
+    {
+      "proposition": "ErpPurOrder.taxRate is unused across the system",
+      "axes": {
+        "observation": "not-observed",
+        "mappingResolution": "resolved",
+        "coverage": "not-covered",
+        "runtimeActivation": "inactive",
+        "proposedBy": "ai",
+        "signoff": "pending"
+      },
+      "evidence": {
+        "surface": "erp-codegraph",
+        "scope": "data-plane: analyzed/erp-codegraph; range: ErpPurOrder.taxRate",
+        "pattern": "ErpPurOrder.taxRate exact search",
+        "channelSet": [
+          "java-accessor"
+        ],
+        "hitCount": 0,
+        "sweepEvidence": [
+          { "channel": "java-accessor", "hits": 0, "source": "erp-codegraph/symbols.ndjson" }
+        ],
+        "targetId": "erp-model/ErpPurOrder",
+        "targetField": "taxRate",
+        "sourcePath": "analyzed/erp-codegraph/symbols.ndjson",
+        "sourceLine": 9,
+        "mappingRule": "xmeta-props-to-orm-stdDataType",
+        "runtimeEvidence": "no-runtime-evidence-recorded",
+        "proposer": "ai:field-analysis",
+        "signoffActor": "pending:human"
+      },
+      "epistemic": "measured"
+    }
+  ]
+}

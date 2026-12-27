@@ -1,0 +1,115 @@
+{
+  "schema": "field-certificate-input-v1",
+  "certificates": [
+    {
+      "proposition": "ErpSalOrder.amount is not-covered across all declared channels",
+      "axes": {
+        "observation": "not-observed",
+        "mappingResolution": "resolved",
+        "coverage": "not-covered",
+        "runtimeActivation": "inactive",
+        "proposedBy": "tool",
+        "signoff": "approved"
+      },
+      "evidence": {
+        "surface": "erp-model+erp-orm+erp-codegraph",
+        "scope": "data-plane: analyzed/erp-model+erp-orm+erp-config+erp-codegraph; range: ErpSalOrder.amount across all modules",
+        "pattern": "ErpSalOrder.amount exact-identifier census over declared channel universe",
+        "channelSet": [
+          "java-accessor",
+          "property-copy",
+          "mybatis-mapper-xml",
+          "xbiz-xpl",
+          "view-binding",
+          "config-key-consumer",
+          "runtime-activation"
+        ],
+        "hitCount": 0,
+        "sweepEvidence": [
+          { "channel": "java-accessor", "hits": 0, "source": "erp-codegraph/symbols.ndjson#java-accessor" },
+          { "channel": "property-copy", "hits": 0, "source": "erp-codegraph/calls.ndjson#property-copy" },
+          { "channel": "mybatis-mapper-xml", "hits": 0, "source": "erp-orm/mapper-xml-sweep.json" },
+          { "channel": "xbiz-xpl", "hits": 0, "source": "erp-biz/xpl-sweep.json" },
+          { "channel": "view-binding", "hits": 0, "source": "erp-view/view-sweep.json" },
+          { "channel": "config-key-consumer", "hits": 0, "source": "erp-config/config-keys.json" },
+          { "channel": "runtime-activation", "hits": 0, "source": "runtime-activation-evidence.json" }
+        ],
+        "targetId": "erp-model/ErpSalOrder",
+        "targetField": "amount",
+        "sourcePath": "tools/tests/fixtures/field-observability/valid.json",
+        "sourceLine": 1,
+        "mappingRule": "xmeta-props-to-orm-stdDataType",
+        "runtimeEvidence": "runtime-activation-evidence.json:zero-activation",
+        "proposer": "tool:field-sweep",
+        "signoffActor": "human:maintainer"
+      },
+      "epistemic": "proved",
+      "expectedVerdict": "refuted"
+    },
+    {
+      "proposition": "ErpSalOrder.orderNo is covered by declared view and ORM mapping",
+      "axes": {
+        "observation": "observed",
+        "mappingResolution": "resolved",
+        "coverage": "covered",
+        "runtimeActivation": "active",
+        "proposedBy": "ai",
+        "signoff": "approved"
+      },
+      "evidence": {
+        "surface": "erp-model+erp-orm+erp-view",
+        "scope": "data-plane: analyzed/erp-model+erp-orm+erp-view; range: ErpSalOrder.orderNo across all modules",
+        "pattern": "ErpSalOrder.orderNo declared xmeta prop with ORM and grid binding",
+        "channelSet": [
+          "java-accessor",
+          "view-binding"
+        ],
+        "hitCount": 3,
+        "sweepEvidence": [
+          { "channel": "java-accessor", "hits": 1, "source": "erp-codegraph/symbols.ndjson" },
+          { "channel": "view-binding", "hits": 2, "source": "erp-view/grids.json" }
+        ],
+        "targetId": "erp-model/ErpSalOrder",
+        "targetField": "orderNo",
+        "sourcePath": "analyzed/erp-xmeta/ErpSalOrder.xmeta.xml",
+        "sourceLine": 12,
+        "mappingRule": "xmeta-props-to-orm-stdDataType",
+        "runtimeEvidence": "runtime-activation-evidence.json:active",
+        "proposer": "ai:field-analysis",
+        "signoffActor": "human:maintainer"
+      },
+      "epistemic": "measured",
+      "expectedVerdict": "proved"
+    },
+    {
+      "proposition": "ErpFinVoucher.voucherCode is absent from runtime usage",
+      "axes": {
+        "observation": "not-observed",
+        "mappingResolution": "unresolved",
+        "coverage": "not-covered",
+        "runtimeActivation": "indeterminate",
+        "proposedBy": "ai",
+        "signoff": "pending"
+      },
+      "evidence": {
+        "surface": "erp-config",
+        "scope": "data-plane: analyzed/erp-config; range: config keys for ErpFinVoucher.voucherCode",
+        "pattern": "ErpFinVoucher.voucherCode keyword search in config keys",
+        "channelSet": [
+          "config-key-consumer"
+        ],
+        "hitCount": 0,
+        "sweepEvidence": [],
+        "targetId": "erp-model/ErpFinVoucher",
+        "targetField": "voucherCode",
+        "sourcePath": "analyzed/erp-config/config-keys.json",
+        "sourceLine": 4,
+        "mappingRule": "config-key-consumer-lookup",
+        "runtimeEvidence": "no-runtime-evidence-recorded",
+        "proposer": "ai:field-analysis",
+        "signoffActor": "pending:human"
+      },
+      "epistemic": "measured"
+    }
+  ]
+}
