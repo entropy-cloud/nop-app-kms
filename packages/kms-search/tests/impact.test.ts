@@ -450,3 +450,64 @@ void test('canonical /r/NopKmsSearchApi__impactAnalysis face over a seeded servi
   assert.deepEqual(good.data.warnings, [IMPACT_WARNING_GRAPH_EDGES]);
 
 });
+
+// ---- M2-WI9: `artifact:` scheme (artifact-graph traversal start points) ----------
+
+import { loadArtifactGraph, resetArtifactGraphCache } from '../src/graph.ts';
+import { DatabaseSync } from 'node:sqlite';
+import { ensureArtifactGraphTables } from '../src/tables.ts';
+
+function fixtureArtifactGraph(dir: string): string {
+  const dbPath = path.join(dir, 'artifact-graph.sqlite');
+  const db = new DatabaseSync(dbPath);
+  ensureArtifactGraphTables(db);
+  const nodes = [
+    ['orm-entity:app.erp.sal.dao.entity.ErpSalOrder', 'orm-entity', 'ErpSalOrder'],
+    ['orm-field:app.erp.sal.dao.entity.ErpSalOrder.approveStatus', 'orm-field', 'approveStatus'],
+    ['xbiz-action:ErpSalOrder#approve', 'xbiz-action', 'approve'],
+  ];
+  for (const [id, type, label] of nodes)
+    db.prepare('INSERT INTO artifact_nodes (id, type, label) VALUES (?,?,?)').run(id, type, label);
+  db.prepare(
+    'INSERT INTO artifact_edges (id, from_id, to_id, edge_kind, via, provenance, epistemic) VALUES (?,?,?,?,?,?,?)',
+  ).run('ag-e1', 'xbiz-action:ErpSalOrder#approve', 'orm-field:app.erp.sal.dao.entity.ErpSalOrder.approveStatus', 'binds-by-name', '', 'structural', 'measured');
+  db.prepare(
+    'INSERT INTO artifact_edges (id, from_id, to_id, edge_kind, via, provenance, epistemic) VALUES (?,?,?,?,?,?,?)',
+  ).run('ag-e2', 'orm-entity:app.erp.sal.dao.entity.ErpSalOrder', 'xbiz-action:ErpSalOrder#approve', 'binds-by-name', '', 'structural', 'measured');
+  db.close();
+  return dbPath;
+}
+
+void test('wi9: artifact: refs traverse the injected artifact graph, misses are gaps', async () => {
+  resetArtifactGraphCache();
+  const dir = mkdtempSync(path.join(tmpdir(), 'kqs-impact-ag-'));
+  const dbPath = fixtureArtifactGraph(dir);
+  const g = loadArtifactGraph(dbPath)!;
+  assert.ok(g);
+
+  // depth 0 semantics: the start node alone is reported at depth 0 with depth budget 1
+  const hit = await impactAnalysisFor(null as any, { refs: ['artifact:orm-entity:app.erp.sal.dao.entity.ErpSalOrder'], depth: 2 }, { artifactGraph: g });
+  assert.ok(hit.affectedArtifacts, 'affectedArtifacts present when non-empty');
+  assert.deepEqual(hit.affectedArtifacts.map((a) => [a.id, a.depth]).sort(), [
+    ['orm-entity:app.erp.sal.dao.entity.ErpSalOrder', 0],
+    ['orm-field:app.erp.sal.dao.entity.ErpSalOrder.approveStatus', 2],
+    ['xbiz-action:ErpSalOrder#approve', 1],
+  ]);
+  // the missing endpoint of the fixture edge is not fabricated (loader drops it)
+  assert.equal(hit.gaps.length, 0);
+
+  // unknown node → honest gap, empty traversal
+  const miss = await impactAnalysisFor(null as any, { refs: ['artifact:orm-entity:nope'] }, { artifactGraph: g });
+  assert.equal(miss.affectedArtifacts, undefined);
+  assert.equal(miss.gaps.length, 1);
+  assert.match(miss.gaps[0].reason, /artifact node not found/);
+
+  // no graph at all → honest gap naming the absent surface
+  const noGraph = await impactAnalysisFor(null as any, { refs: ['artifact:orm-entity:app.erp.sal.dao.entity.ErpSalOrder'] });
+  assert.equal(noGraph.affectedArtifacts, undefined);
+  assert.match(noGraph.gaps[0].reason, /no artifact graph available/);
+
+  // the scheme is accepted by the wire regex; legacy behavior untouched
+  assert.doesNotThrow(() => parseImpactParams({ refs: ['artifact:x'] }));
+  assert.throws(() => parseImpactParams({ refs: ['ko_x'] }), (e: unknown) => e instanceof ImpactParameterError);
+});

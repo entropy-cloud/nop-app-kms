@@ -53,8 +53,38 @@ export type NopCodeLookup = NopCodeSymbolHit | NopCodeSymbolMiss;
  * `null` (absent mode). Tests inject a stub at THIS boundary and nowhere else; a stub
  * behind this interface can never masquerade as the shipped default path.
  */
+export interface NopCodeRelation {
+  direction: 'caller' | 'callee' | 'subtype';
+  symbolId: string;
+  qualifiedName: string;
+  /** `exact` = graph-edge row; `upper` = declared/name-based resolution (WI4/WI5 convention) */
+  approx: 'exact' | 'upper';
+}
+
+export interface NopCodeRelations {
+  found: boolean;
+  ref: string;
+  relations: NopCodeRelation[];
+}
+
+/**
+ * The ONLY seam through which nop-code GraphQL is ever called. The shipped default is
+ * `null` (absent mode). Tests inject a stub at THIS boundary and nowhere else; a stub
+ * behind this interface can never masquerade as the shipped default path.
+ *
+ * M2-WI9 (additive, audit E-9d): the interface may also carry `callers` / `callees` /
+ * `subtypes`. The methods are OPTIONAL — the shipped absent mode stays `null`, every
+ * existing consumer keeps `lookupSymbol`-only semantics, and an absent method means the
+ * relation surface is absent (callers must treat it as `{ found: false }` semantics, never
+ * a fabricated answer). The local default implementation lives in
+ * `src/local-code-graph.ts` (`createLocalCodeGraphResolver`) and is opt-in, never
+ * auto-wired into the shipped path.
+ */
 export interface NopCodeResolver {
   lookupSymbol(ref: string): Promise<NopCodeLookup>;
+  callers?(ref: string, limit?: number): Promise<NopCodeRelations>;
+  callees?(ref: string, limit?: number): Promise<NopCodeRelations>;
+  subtypes?(ref: string, limit?: number): Promise<NopCodeRelations>;
 }
 
 /**

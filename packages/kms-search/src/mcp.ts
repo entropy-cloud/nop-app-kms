@@ -38,6 +38,14 @@ import {
   normalizeKey,
 } from './glossary.ts';
 import { readState, isS5Done } from './walk.ts';
+import {
+  graphNeighbors,
+  graphPath,
+  loadConfigGraph,
+  loadLibraryGraph,
+  type GraphQuery,
+  type LoadedGraph,
+} from './graph.ts';
 import { loadClaims } from './claims.ts';
 import { checkVisibility, corpusPathFor, resolveLibraryArg } from './library.ts';
 import { lookupWikiKey, lookupWikiPage, wikiStatus } from './wiki.ts';
@@ -293,8 +301,8 @@ const TOOL_DEFINITIONS = [
       },
     },
   },
-  {
-    name: 'derived_knowledge',
+{
+  name: 'derived_knowledge',
     description:
       'READ-ONLY derived-knowledge retrieval (M3-WI9) over the knowledge-object store: ' +
       'entries ingested from knowledge-report-v1 (checks|facts|signals|judgments) with ' +
@@ -308,6 +316,49 @@ const TOOL_DEFINITIONS = [
     // path (single source, same rule as the traceability tools) — the flat query
     // parameters are already flat argument names.
     inputSchema: TRACEABILITY_TOOL_SCHEMAS['derived_knowledge'].inputSchema,
+  },
+  {
+    name: 'graph_neighbors',
+    description:
+      'READ-ONLY deterministic neighbours of one node in the structure graph (curated ' +
+      'concept map + nop-resource graph + derived artifact graph, the same loader the ' +
+      'canonical __graphNeighbors operation uses). id is a graph node id (e.g. a WI5 ' +
+      'artifact node like orm-field:app.erp.sal.dao.entity.ErpSalOrder.approveStatus or a ' +
+      'page:<vfs path>). Undirected BFS; artifact-graph edges carry a `direction` field ' +
+      '(out=in stored direction, in=reversed) while curated edges carry none. kinds is a ' +
+      'comma-separated edge-kind filter. Optional library scopes the view; graph-unavailable ' +
+      'is the single error case.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        id: { type: 'string', description: 'graph node id' },
+        depth: { type: 'integer', minimum: 1, maximum: 5, description: 'BFS depth (default 1)' },
+        limit: { type: 'integer', minimum: 1, maximum: 200, description: 'per-level cap (default 20)' },
+        kinds: { type: 'string', description: 'comma-separated edge-kind filter' },
+        library: { type: 'string', description: 'registered library id (default: unscoped)' },
+      },
+      required: ['id'],
+    },
+  },
+  {
+    name: 'graph_path',
+    description:
+      'READ-ONLY shortest paths between two graph nodes over the same merged structure ' +
+      'graph as graph_neighbors (the canonical __graphPath engine). from/to are graph node ' +
+      'ids; returns {found, hops, paths[{path, edges}]} with ties resolved deterministically. ' +
+      'Undirected traversal; artifact-graph edges carry `direction`. A missing endpoint or ' +
+      'no path is found:false, never an error.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        from: { type: 'string', description: 'start graph node id' },
+        to: { type: 'string', description: 'target graph node id' },
+        maxHops: { type: 'integer', minimum: 1, maximum: 10, description: 'default 4' },
+        limit: { type: 'integer', minimum: 1, maximum: 50, description: 'max equal-length paths (default 5)' },
+        library: { type: 'string', description: 'registered library id (default: unscoped)' },
+      },
+      required: ['from', 'to'],
+    },
   },
 ];
 
@@ -627,6 +678,47 @@ async function callImpactAnalysis(state: any, args: any) {
   );
 }
 
+// M2-WI9: forward to the same graph engine the canonical __graphNeighbors/__graphPath
+// operations use (flat arguments, same defaults, same not-found error when no graph is
+// configured). The optional library argument resolves through the same registry and
+// visibility gate as the canonical face.
+function mcpRpcGraph(state: any, library?: string | null): LoadedGraph | null {
+  const curated = loadConfigGraph(state.config);
+  if (!curated) return null;
+  if (library === undefined || library === null || library === '') return curated;
+  const lib = resolveLibraryArg(state.registry, library);
+  if (checkVisibility(state.registry, lib.id, 'graph', null, []) !== 'allow')
+    throw new RpcError('nop.err.kq.auth.permission-denied', `library not visible: ${lib.id}`);
+  return loadLibraryGraph(curated, lib.id, corpusPathFor(lib, state.root));
+}
+
+function callGraphNeighbors(state: any, args: any) {
+  const g = mcpRpcGraph(state, args.library);
+  if (!g) throw new RpcError('nop.err.kq.doc.not-found', 'concept map not available');
+  const kindsRaw = args.kinds;
+  return (
+    graphNeighbors(g, String(args.id), {
+      depth: Number(args.depth ?? 1),
+      limit: Number(args.limit ?? 20),
+      kinds: kindsRaw
+        ? new Set(String(kindsRaw).split(',').map((k: string) => k.trim()))
+        : undefined,
+    } as GraphQuery) ?? { node: null, nodes: [], edges: [], truncated: false }
+  );
+}
+
+function callGraphPath(state: any, args: any) {
+  const g = mcpRpcGraph(state, args.library);
+  if (!g) throw new RpcError('nop.err.kq.doc.not-found', 'concept map not available');
+  return graphPath(
+    g,
+    String(args.from ?? ''),
+    String(args.to ?? ''),
+    Number(args.maxHops ?? 4),
+    Number(args.limit ?? 5),
+  );
+}
+
 // M-K6: forward to the shared check-results helper (same zero-logic-here rule); filters
 // are plain strings — an unknown status just filters to the honest empty set.
 function callModelChecks(state: any, args: any) {
@@ -735,6 +827,10 @@ export function createMcpHandler({
               return textResult(id, await callSymbolTrace(state, args));
             case 'impact_analysis':
               return textResult(id, await callImpactAnalysis(state, args));
+            case 'graph_neighbors':
+              return textResult(id, callGraphNeighbors(state, args));
+            case 'graph_path':
+              return textResult(id, callGraphPath(state, args));
             case 'model_checks':
               return textResult(id, callModelChecks(state, args));
             case 'derived_knowledge':

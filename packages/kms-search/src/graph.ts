@@ -32,6 +32,13 @@ export interface GraphEdge {
   confidence?: string;
   /** optional library scope (WI15): untagged curated edges stay visible to all libraries */
   library?: string;
+  /**
+   * M2-WI9: stored edge direction, reported ONLY for artifact-graph-sourced edges
+   * (`out` = traversal direction matches the stored from→to; `in` = reversed). The
+   * curated/nop/published loaders never set it, so conformance/canonical fixture deepEqual
+   * key sets are unchanged (their runs see no artifact store). Traversal stays undirected.
+   */
+  direction?: 'out' | 'in';
 }
 
 export interface LoadedGraph {
@@ -365,8 +372,11 @@ function readArtifactGraphDb(dbPath: string): LoadedGraph | null {
         confidence: row.epistemic,
         ...(row.epistemic === 'heuristic' ? { library: 'name-match' } : {}),
       };
-      add(row.from_id, edge);
-      add(row.to_id, { ...edge, from: row.to_id, to: row.from_id });
+      // M2-WI9: artifact edges keep their db-layer direction truthfully — the from-side
+      // incidence reports `out`, the to-side `in` (mergeGraphs dedups per directed copy,
+      // and only this loader sets the field).
+      add(row.from_id, { ...edge, direction: 'out' });
+      add(row.to_id, { ...edge, from: row.to_id, to: row.from_id, direction: 'in' });
     }
     if (!nodes.size) return null;
     return { file: dbPath, nodes, adj };

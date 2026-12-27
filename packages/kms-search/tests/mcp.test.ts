@@ -139,6 +139,8 @@ void test('MCP handshake: initialize -> tools/list -> tools/call runs a real sea
       'impact_analysis',
       'model_checks',
       'derived_knowledge',
+      'graph_neighbors',
+      'graph_path',
     ],
   );
   assert.equal(tools.result.tools[0].inputSchema.required[0], 'q');
@@ -713,7 +715,7 @@ void test('T4 impact_analysis: mirror parity, honest gaps, parameter errors', as
   assert.equal(notArray.error.code, -32602);
   const badScheme = await fx.call('impact_analysis', { refs: ['ko_' + 'a'.repeat(32)] });
   assert.equal(badScheme.error.code, -32602);
-  assert.match(badScheme.error.message, /nop-code:<symbolId> or vfs:<path>/);
+  assert.match(badScheme.error.message, /nop-code:<symbolId>, vfs:<path> or artifact:<nodeId>/);
 });
 
 void test('WI12 absent-store honesty: empty envelopes, never errors', async (t) => {

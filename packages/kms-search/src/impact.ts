@@ -25,10 +25,15 @@ import {
   type ResourcePathResolver,
 } from './code-anchor.ts';
 import { resolveAnchorRef, type TraceabilityGap } from './traceability.ts';
+import type { LoadedGraph } from './graph.ts';
 
 // ---- wire contract constants ----------------------------------------------------
 
-export const IMPACT_REF_SCHEME = /^(nop-code|vfs):.+/;
+// M2-WI9: `artifact:` joins the accepted schemes additively — the ref targets a WI5
+// artifact-graph node id verbatim (e.g. `artifact:java-method:app.erp.…`), and impact
+// traverses the artifact graph edges from that node (same depth budget, same honest-gap
+// rule). The old schemes keep their exact behavior.
+export const IMPACT_REF_SCHEME = /^(nop-code|vfs|artifact):.+/;
 
 export const IMPACT_DEPTH_MIN = 1;
 export const IMPACT_DEPTH_MAX = 3;
@@ -67,11 +72,26 @@ export interface ImpactRegressionTest {
   rawEvidence: string;
 }
 
+/** M2-WI9: one artifact-graph node reachable from an `artifact:` start ref. */
+export interface ImpactArtifactHit {
+  id: string;
+  kind: string;
+  label: string;
+  /** BFS hop distance from the start node (0 = the start node itself) */
+  depth: number;
+}
+
 export interface ImpactAnalysisResult {
   refs: string[];
   affectedRequirements: ImpactAffectedRequirement[];
   dependentRequirements: ImpactDependentRequirement[];
   regressionTests: ImpactRegressionTest[];
+  /**
+   * M2-WI9 (additive): artifact-graph traversal result for `artifact:` refs. Present
+   * ONLY when non-empty (the `unresolvedRefs` precedent), so responses without artifact
+   * refs keep the exact pre-WI9 field set (the canonical-parity fixture pins it).
+   */
+  affectedArtifacts?: ImpactArtifactHit[];
   gaps: TraceabilityGap[];
   dependencyCycles: string[][];
   fingerprintState: GraphFingerprintState;
@@ -113,12 +133,15 @@ function compareUtf8(a: string, b: string): number {
 export function parseImpactParams(params: ImpactAnalysisParams): { refs: string[]; depth: number } {
   const raw = params.refs;
   if (!Array.isArray(raw) || raw.length === 0)
-    throw new ImpactParameterError('refs must be a non-empty array of nop-code:/vfs: refs', 'refs');
+    throw new ImpactParameterError(
+      'refs must be a non-empty array of nop-code:/vfs:/artifact: refs',
+      'refs',
+    );
   const seen = new Set<string>();
   for (const item of raw) {
     if (typeof item !== 'string' || !IMPACT_REF_SCHEME.test(item))
       throw new ImpactParameterError(
-        `invalid ref '${String(item)}': must be nop-code:<symbolId> or vfs:<path>`,
+        `invalid ref '${String(item)}': must be nop-code:<symbolId>, vfs:<path> or artifact:<nodeId>`,
         'refs',
       );
     seen.add(item);
@@ -154,6 +177,69 @@ function anchorGap(
   };
 }
 
+/** M2-WI9: BFS over artifact-graph incident edges from every `artifact:` ref (hop budget
+ *  = `depth`, deterministic id order, 200-node cap). Hits/gaps are facts of the ref, not of
+ *  the ko store, so this runs BEFORE the absent-store early return; the returned refHit
+ *  seeds rule 5 so a traversed ref never becomes a false "unmatched" gap. */
+function traverseArtifactRefs(
+  refs: string[],
+  depth: number,
+  artifactGraph: LoadedGraph | null,
+  pushGap: (gap: TraceabilityGap) => void,
+  refHit: Set<string>,
+): Map<string, ImpactArtifactHit> {
+  const affectedArtifacts = new Map<string, ImpactArtifactHit>();
+  const ARTIFACT_NODE_CAP = 200;
+  for (const ref of refs) {
+    if (!ref.startsWith('artifact:')) continue;
+    const startId = ref.slice('artifact:'.length);
+    const startNode = artifactGraph?.nodes.get(startId);
+    if (!artifactGraph || !startNode) {
+      pushGap({
+        kind: 'unresolved-link',
+        leg: 'code-symbol-anchor',
+        expectedTarget: 'code-symbol-anchor',
+        reason: artifactGraph
+          ? `artifact node not found in the artifact graph: ${ref}`
+          : `no artifact graph available to resolve this ref: ${ref}`,
+        ref,
+      });
+      continue;
+    }
+    refHit.add(ref);
+    affectedArtifacts.set(startId, {
+      id: startId,
+      kind: startNode.kind,
+      label: startNode.label,
+      depth: 0,
+    });
+    let frontier = [startId];
+    for (let d = 1; d <= depth && frontier.length; d++) {
+      const next: string[] = [];
+      const levelIds = new Set<string>();
+      for (const cur of frontier) {
+        for (const e of artifactGraph.adj.get(cur) ?? []) {
+          if (affectedArtifacts.has(e.to) || levelIds.has(e.to)) continue;
+          levelIds.add(e.to);
+        }
+      }
+      for (const id of [...levelIds].sort(compareUtf8)) {
+        if (affectedArtifacts.size >= ARTIFACT_NODE_CAP) break;
+        const node = artifactGraph.nodes.get(id);
+        if (!node) continue;
+        affectedArtifacts.set(id, { id, kind: node.kind, label: node.label, depth: d });
+        next.push(id);
+      }
+      frontier = next;
+    }
+  }
+  return affectedArtifacts;
+}
+
+function sortArtifacts(m: Map<string, ImpactArtifactHit>): ImpactArtifactHit[] {
+  return [...m.values()].sort((a, b) => a.depth - b.depth || compareUtf8(a.id, b.id));
+}
+
 /**
  * T4 impact analysis (§5.5). Absent store → the honest empty envelope (parameter errors
  * still fire first — they are caller mistakes, not store facts).
@@ -164,17 +250,26 @@ export async function impactAnalysisFor(
   opts: {
     resolver?: NopCodeResolver | null;
     resourcePathResolver?: ResourcePathResolver | null;
+    /** M2-WI9: merged-or-plain artifact graph; null/absent = no artifact traversal */
+    artifactGraph?: LoadedGraph | null;
   } = {},
 ): Promise<ImpactAnalysisResult> {
   const { refs, depth } = parseImpactParams(params);
   const warnings = [IMPACT_WARNING_GRAPH_EDGES];
+  const artifactGraph = opts.artifactGraph ?? null;
+  const preGaps: TraceabilityGap[] = [];
+  const preHit = new Set<string>();
+  const affectedArtifacts = traverseArtifactRefs(refs, depth, artifactGraph, (gap) => {
+    if (!preGaps.some((g) => JSON.stringify(g) === JSON.stringify(gap))) preGaps.push(gap);
+  }, preHit);
   if (!store) {
     return {
       refs,
       affectedRequirements: [],
       dependentRequirements: [],
       regressionTests: [],
-      gaps: [],
+      ...(affectedArtifacts.size > 0 ? { affectedArtifacts: sortArtifacts(affectedArtifacts) } : {}),
+      gaps: preGaps,
       dependencyCycles: [],
       fingerprintState: 'absent',
       truncated: false,
@@ -186,6 +281,11 @@ export async function impactAnalysisFor(
 
   const gaps: TraceabilityGap[] = [];
   const gapSeen = new Set<string>();
+  for (const gap of preGaps) {
+    gapSeen.add(JSON.stringify(gap));
+    gaps.push(gap);
+  }
+  const refHit = new Set<string>(preHit);
   const pushGap = (gap: TraceabilityGap): void => {
     const key = JSON.stringify(gap);
     if (gapSeen.has(key)) return;
@@ -245,7 +345,6 @@ export async function impactAnalysisFor(
     entry.via.set(JSON.stringify([via.kind, via.ref, via.sourceObjectId ?? '']), via);
     affected.set(obj.id, entry);
   };
-  const refHit = new Set<string>();
 
   const requirements = store.list({ type: 'requirement' });
 
@@ -457,6 +556,7 @@ export async function impactAnalysisFor(
     affectedRequirements,
     dependentRequirements,
     regressionTests,
+    ...(affectedArtifacts.size > 0 ? { affectedArtifacts: sortArtifacts(affectedArtifacts) } : {}),
     gaps,
     dependencyCycles,
     fingerprintState: aggregateFingerprintState(fingerprintStates),

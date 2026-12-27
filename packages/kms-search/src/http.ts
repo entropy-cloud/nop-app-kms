@@ -34,6 +34,8 @@ import {
   graphPath,
   loadConfigGraph,
   loadLibraryGraph,
+  loadArtifactGraph,
+  artifactGraphDbPath,
   type LoadedGraph,
 } from './graph.ts';
 import { createEmbedder, probeEmbedder } from './embed.ts';
@@ -3308,6 +3310,10 @@ export async function impactAnalysisData(
     return await impactAnalysisFor(state.koStoreFor(), params, {
       resolver: opts.nopCodeResolver ?? null,
       resourcePathResolver: opts.resourcePathResolver ?? null,
+      // M2-WI9: `artifact:` refs traverse the derived artifact graph (the WI5 sibling db
+      // behind the same loader the graph RPC uses). Absent db degrades to null — the
+      // ref then lands in gaps[], never an error.
+      artifactGraph: loadArtifactGraph(artifactGraphDbPath(state.config)),
     });
   } catch (e) {
     if (e instanceof ImpactParameterError)

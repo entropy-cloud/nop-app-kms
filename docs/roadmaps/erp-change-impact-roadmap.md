@@ -24,7 +24,7 @@ audit-rounds: 0
 - [ ] WI6 变更模式库与 `change-plan` 工具 (Autonomy: plan-first; audit E-6; deps: WI1)
 - [ ] WI7 触发并摄入 nop-code `resource-deps` (Autonomy: plan-first（跨仓，执行在 entropy 仓）; audit E-7)
 - [ ] WI8 变更集召回基准（git 历史校准） (Autonomy: research-only 起步; audit E-8; deps: WI6)
-- [ ] WI9 查询服务接线 (Autonomy: plan-first（契约面）; audit E-9; deps: WI5 落地)
+- [x] WI9 查询服务接线 (Autonomy: plan-first（契约面）; audit E-9; deps: WI5 落地; plan: `docs/plans/erp-change-impact/2026-12-27-1200-wi9-query-wiring-plan.md`, closure audit #audit-r1-2026-12-27-1200-wi9-query-wiring-plan-1-2738bce4)
 - [ ] WI10 派生家族、影子实体、布局覆盖建模 (Autonomy: plan-first; audit E-10)
 - [x] WI11 特性 / 测试 / 知识包重摄入（数据面） (Autonomy: implement; audit E-12 第 0/1 步; Deliverable: `erp-knowledge` 重摄入（TC 986 对齐 erp 当前导出）+ 新数据面 `analyzed/erp-feature-registry/`（features.yaml 135 特性、test-cases.yaml 986 用例、xbiz `feat:featId` 54 处）+ action→feat→TC 配方可验证; note: `analyzed/` 为 protected research-only，仅经 pipeline 再生成; plan: `docs/plans/erp-change-impact/2026-12-27-0800-wi11-feature-registry-ingest-plan.md`, closure audit #audit-r1-2026-12-27-0800-wi11-feature-registry-ingest-plan-1-d8e43656)
 - [ ] WI13 erp-knowledge 对象与链接铸入对象图 (Autonomy: plan-first; audit E-12 第 2 步 = K-12 路径; deps: WI11; note: 触及 knowledge-query 对象库存储面，先立独立 plan)
@@ -61,6 +61,7 @@ graph TD
 - accepted #audit-r1-2026-12-27-0800-wi11-feature-registry-ingest-plan-1-d8e43656 findings=none: `erp-knowledge` 重摄入 1,553 对象 / 3,342 链接 / TC 986 / RUN 3（sourceCommit f7ca276d 透传，重跑字节幂等）；新数据面 `erp-feature-registry` 135 特性 / 986 用例 / 54 绑定（committed HEAD 口径，worktree 漂移按 Deferred 条款裁定）；ErpSalOrder recipe → SAL-ORDER-002（21 TC）+ SAL-STATE-006（5 TC）非 0；两包字节级确定性复现；`analyzed/` 仅经两个 pipeline 工具触写。
 - accepted #audit-r1-2026-12-27-1000-wi4-string-bindings-plan-1-6f0f25b6 findings=none: 边表 636（action-bean 141 / action-action 90 / view-action 325 / feature-action 80），gap 109（dangling-view-ref 0）；ErpSalOrder entry-chain 贯通至 assertCanApprove（5/5 审批族动作 complete）；committed HEAD 计数逐项复测一致；三段式 view 解析（144 xbiz-declared / 126 bizmodel-annotation / 55 codegen-crud，逐边 resolutionTier 可过滤）裁定为符合裁决条件 2（不冒充 measured xbiz 边）；P2 残余（tier 间 epistemic 词表细分）并入 WI5 边表设计。
 - accepted #audit-r1-2026-12-27-1100-wi5-artifact-graph-plan-1-c7e99734 findings=none: 七条裁决条件逐条复验（独立 DDL `tables.ts:163-219` + `store.ts:402` 单事务整表替换、join-only 源码审读、nop_* 表零写入哨兵 + 实库 0 行、确定性双库 diff、name-match 1,274 边 100% heuristic 且经 filterEdgesForLibrary 可过滤、tier 映射 fail-fast、owner doc 现在时）；建图 103,040 节点 / 183,117 边（16 节点类全 populated，delta-overrides=0 诚实 inputs-absent），unresolved 249 显式入库；三跳 walk 验收通过（displays/validates-by-dict 1 跳、java-method 5 跳 join）；kq typecheck/test 全绿（800 tests）。P3 备注：log 叙事中 name-match 384 仅计 string-binding 子集，全库真值 1,274（实质结论不变）。
+- accepted #audit-r1-2026-12-27-1200-wi9-query-wiring-plan-1-2738bce4 findings=none: 三冻结夹具字节不变（sha256 逐一对账 + mcp.test 字节门 + conformance/canonical 重跑绿）；12 新 kind 真实入库且可检索（assembly-bean 1678 / config-key 433 / runtime-page 690…，基线 0 行）；MCP 14→16（前 14 位不变）；direction 仅在 artifact-graph 来源边（真实响应 80 artifact 边全带 out/in，curated 边 never 测试绿）；`artifact:` impact 对 assertCanApprove 返回 26 行非空、legacy 路径回归不变；kq typecheck/test 全绿（808 tests）。P3 备注：closure 回执记录两处回执精度 nit（lint HEAD 计数、 Deviation 2 断言处数）与 mcp.ts:671 报错文案未含 artifact:（message-only）。
 
 ## Cross-Cutting
 

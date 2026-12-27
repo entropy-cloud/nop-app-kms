@@ -11,9 +11,18 @@ import { createHash } from 'node:crypto';
 import { readFile, readdir, stat } from 'node:fs/promises';
 import { loadConfig, REPO_ROOT, PACKAGE_ROOT, resolvePath, readYamlFile } from './src/config.ts';
 import { parseArgs, isEntrypoint, runMain } from './src/cli.ts';
-import { walkDocs, walkPackages, annotationChunk, ormPackageChunks, modelPackageChunks } from './src/walk.ts';
+import {
+  walkDocs,
+  walkPackages,
+  annotationChunk,
+  ormPackageChunks,
+  modelPackageChunks,
+  MODEL_PACKAGE_PIPELINE,
+  RUNTIME_PACKAGE_PIPELINE,
+} from './src/walk.ts';
 import { configPackageChunks } from './src/config-corpus.ts';
 import { assemblyPackageChunks } from './src/assembly-corpus.ts';
+import { runtimePackageChunks } from './src/runtime-corpus.ts';
 import { openStore, rebuildAtomically } from './src/store.ts';
 import { chunkDoc } from './src/chunk.ts';
 import { corpusPathFor, loadRegistry } from './src/library.ts';
@@ -225,7 +234,12 @@ export async function main(argv: string[] = process.argv.slice(2)) {
     // document target, so the package sweep is skipped there.
     if (!onlyTarget) {
       const seenPackages = new Set<string>();
-      for await (const { dir, manifest } of walkPackages(corpus)) {
+      // M2-WI9: the runtime capture pipeline joins the model-package sweep so
+      // runtimePackageChunks finally has a caller (audit E-9b). Both pipelines share
+      // the same dispatch/stale-drop semantics below.
+      for await (const { dir, manifest } of walkPackages(corpus, {
+        pipelines: [MODEL_PACKAGE_PIPELINE, RUNTIME_PACKAGE_PIPELINE],
+      })) {
         const target = path.relative(corpus, dir);
         if (seenTargets.has(target)) continue; // never both a doc root and a package root
         summary.packages.walked += 1;
@@ -259,6 +273,16 @@ export async function main(argv: string[] = process.argv.slice(2)) {
             const chunksBuilt = await assemblyPackageChunks(dir, manifest);
             contentVersion = createHash('sha256').update(JSON.stringify(chunksBuilt)).digest('hex').slice(0, 16);
             chunks = chunksBuilt;
+          } else if (packageKind === 'runtime') {
+            const built = await runtimePackageChunks(dir, manifest);
+            contentVersion = createHash('sha256').update(JSON.stringify(built.chunks)).digest('hex').slice(0, 16);
+            chunks = built.chunks;
+            if (built.incompleteReasons.length > 0) {
+              // Same incomplete semantics as a failed package: reported, indexed chunks
+              // stay, indexComplete flips off below via packages.failed.
+              log(`package ${target}: incomplete: ${built.incompleteReasons.join('; ')}`);
+              summary.packages.failed += 1;
+            }
           } else {
             throw new Error(`unknown manifest.packageKind "${packageKind}"`);
           }
@@ -286,7 +310,7 @@ export async function main(argv: string[] = process.argv.slice(2)) {
       }
       // stale package targets (package dir vanished or lost its manifest) drop like docs do
       for (const d of store.listDocs()) {
-        if (['annotation', 'orm', 'model', 'config', 'assembly'].includes(String(d.class)) && !seenPackages.has(d.target)) {
+          if (['annotation', 'orm', 'model', 'config', 'assembly', 'runtime'].includes(String(d.class)) && !seenPackages.has(d.target)) {
           store.dropDoc(d.target);
           summary.packages.dropped += 1;
           log(`package ${d.target}: dropped (no longer a model-package-v1 corpus entry)`);
