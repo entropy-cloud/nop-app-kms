@@ -130,17 +130,74 @@ primary  := '(' expr ')' | STRING | INT | DECIMAL | DATE | BOOL | ENUM_LIT | IDE
 
 报告不含时间戳；UTF-8、LF 结尾、2 空格缩进、对象键按上述声明顺序序列化；同一输入重复运行逐字节一致。
 
-## 8. CLI 契约
+## 8. 求解引擎与四值 verdict 契约
 
-`node tools/semantic-core/cli.mjs validate --input <json> [--strict] [--out <file>]` 是本内核当前唯一子命令。
+本内核的求解层消费 §5 规范 IR（`canonicalIR`、`exprHash`、规范 AST）与 §1 声明域，输出 `semantic-verdict-v1`。求解层不扩展 §1 顶层输入键、不改写 §7 校验报告，表达式求值仍只走规范 AST 的纯数据解释（精确 BigInt 有理数），永不 eval、永不调用 `Function`、不使用宿主时钟或环境变量。
 
-- `assemble`、`prove`、`coverage`、`analyze-change` 属后续装配/求解工作项，传入即 fail-loud 退出 2，本 CLI 不实现。
-- 缺失 `--input`、输入文件不存在、输入 JSON 非法或参数越界：fail-loud 退出 2，不写出报告。
+### 8.1 封闭四值 verdict 与封闭 reason 集
+
+逐约束与聚合 verdict 的封闭集恰为 `proved | violated | unprovable | skipped`：
+
+| verdict | 含义 | witness | reason |
+| --- | --- | --- | --- |
+| `proved` | 在枚举的封闭世界有限域内，全部候选赋值满足该约束；精确推导，`approx: exact` 且必须列出 `assumptions` | 禁止携带 | 禁止携带 |
+| `violated` | 存在可复核的反例赋值或迁移轨迹，使该约束被违反 | **必带**可独立重放的 witness | 禁止携带 |
+| `unprovable` | 引擎能力或显式上界不足，未作全称结论；不得静默截断为 `proved` | 禁止携带 | **必带**，取自封闭 reason 集 |
+| `skipped` | 输入不可投影到该引擎或无关，未参与判定 | 禁止携带 | **必带**，取自封闭 reason 集 |
+
+封闭 reason 集恰为：`bound-exceeded`、`domain-too-large`、`search-bound-exceeded`、`iteration-bound-exceeded`、`clause-bound-exceeded`、`non-projectable`、`unsupported-expression`、`unsupported-kind`、`no-projectable-input`、`empty-domain`、`approx-only`、`undefined-state`、`unknown-state-value`、`guard-error`、`invalid-witness`。越界 reason 构造即 fail-loud 抛错。
+
+聚合 verdict 优先序：`violated`（取首条可复核 witness）→ `proved`（约束非空且全部 `proved`）→ `unprovable`（取首条 reason）→ `skipped`（取首条 reason）；零约束输入聚合为 `skipped(no-projectable-input)`。
+
+### 8.2 witness 与独立重放自检
+
+`violated` 的 witness 封闭键为 `{engine, constraintId, exprHash, model, trace?}`：`model` 为字段名到规范字面量的赋值映射（或 `fsm` 的受控投影数据），`trace` 为引擎特定的可复核轨迹。构造器在产出每条 `violated` 前必须调用**独立重放器** `replayWitness`：重放器不复用产出引擎的判定路径，而是从 `canonicalIR` 重新解析规范 AST、以精确 BigInt 有理数重新求值赋值（对 `datalog` 重新计算投影闭包违例事实；对 `interval` 校验赋值点落在保守外近似区间内；对 `fsm` 直接用 `tools/fsm-lib/semantics.mjs` 的 `normalizeModel` + `step` 重放 `trace`），并要求至少一条约束确被违反。重放不通过即 fail-loud 抛 `E_WITNESS_REPLAY`，绝不写出不可复核的 `violated`；`unprovable` 与 `skipped` 携带 witness 同样 fail-loud。
+
+### 8.3 六引擎能力、上界与近似纪律
+
+统一入口 `solve(engine, { input, constraints, options })`，引擎名封闭集为 `enum | sat | datalog | arith | interval | fsm`，全部确定性、无时间戳、无外部求解器依赖：
+
+- `enum`：从字段声明域与表达式字面量构造有限候选集，显式上界 `maxDomainProduct` / `maxModels`；穷举赋值并用精确有理数解释规范 AST。超上界返回 `unprovable(bound-exceeded)`，永不静默截断为 `proved`。
+- `sat`：纯 JS DPLL（变量、子句、单元传播、纯字面量、确定性分支，无 `eval`）；把有限域一热编码与 Tseitin CNF 子句化，对每条约束的 `¬expr` 求可满足性，显式 `maxClauses` / `maxDecisions` 上界；超上界返回 `unprovable(clause-bound-exceeded | bound-exceeded)`。
+- `datalog`：从 §8.4 投影的封闭事实与分层 Horn 规则做单调不动点闭包，显式 `maxIterations` 上界；未收敛返回 `unprovable(iteration-bound-exceeded)`，无投影输入返回 `skipped(no-projectable-input)`。
+- `arith`：BigInt 精确有理数（分子/分母约分、正分母）加有界线性搜索；**永不输出 `proved`**，反例给 `violated`，其余至多 `unprovable(search-bound-exceeded)`。
+- `interval`：区间算术保守外近似（数值端点为 BigInt 有理数，布尔比较采用三值 Kleene 逻辑）；**永不输出 `proved`**，仅在区间确证违例时给 `violated`，其余 `unprovable(approx-only | bound-exceeded)`。
+- `fsm`：委托适配器，委托 `tools/fsm-lib/semantics.mjs` 的 `normalizeModel` + `step()`，不复制 FSM 规则；六类结果按 §8.5 映射四值。
+
+### 8.4 从 WI3 规范 IR 到 `datalog` 的确定性投影
+
+投影输入是 §5 规范 IR 的 `structural` 与 `expr`，输出 `{facts, rules, strata, skippedIds}`，按 UTF-8 字节序排序、无时间戳：
+
+- `domain(field, literal)` ← `domain.target` 与 `domain.allowed` 的每个规范化字面量；
+- `required(field)` ← `required.target`；
+- `mapping(sourceLiteral, targetLiteral)` ← `inclusion-dependency.mapping` 每项 `from` 与每个 `to` 的笛卡尔积；
+- `domain_field(field)` ← `domain.target`；`expr_atom(constraintId, op, arg...)` ← 布尔 `expr` AST 中的比较/布尔节点；
+- 规则（Horn，分层 Negation）：`allowed_target(X, Y) :- mapping(X, Y)`；`domain_violation(CID, F, V) :- field_value(F, V), domain_field(F), not domain(F, V)`；`required_missing(CID, F) :- required(F), not present(F)`；`inclusion_violation(CID, S, T) :- mapping_source(S), field_value(S, SVal), field_value(T, TVal), not allowed_target(SVal, TVal)`。
+- 分层顺序： stratum 0 = 基础事实与正规则（`mapping`、`allowed_target`）；stratum 1 = 带否定规则（`domain_violation`、`required_missing`、`inclusion_violation`）。每 stratum 单调不动点闭包至显式迭代上界。
+- 赋值作为 `field_value(field, literal)` / `present(field)` 输入事实注入；`structural` 与 `expr` 不属于上述可投影形态（如集合类型字段、无字面量候选、复杂嵌套算术恒等式）的约束标 `skipped(non-projectable | unsupported-expression)`，不猜型、不私造输入键。
+
+### 8.5 `lifecycle-claim` 到 `fsm` 的确定性投影与 step 映射
+
+对每条 `lifecycle-claim(entity, stateField, from, to, claim)`，按 `enums[stateField]` 的声明序构造最小受控 XDSL data：顶层 `state` 对象含 `from`、`to` 两个状态，键为枚举成员名，`stateValue` 取 `"<EnumName>.<member>"`，`from` 带 `initial: true`、`to` 带 `final: true`；`from` 状态的 `transition` 数组含唯一迁移 `{ id: <constraintId>, event: <claim>, target: <to-member> }`；`stateValueType: "STRING"`、`ignoreUnknownTransition: false`。非 `lifecycle-claim` 约束一律 `skipped(non-projectable)`；无 `lifecycle-claim` 输入聚合为 `skipped(no-projectable-input)`。
+
+调用 `step(normalizeModel(xdslData), fromStateValue, claim)` 的六类结果映射：`transition` 且 `to === toStateValue` → `proved`；`transition` 且 `to !== toStateValue`、`ignored`、`error:no-transition-for-event` → `violated`（带含 `trace` 的 witness）；`error:undefined-state` → `unprovable(undefined-state)`；`error:unknown-state-value` → `unprovable(unknown-state-value)`；`guard-error` → `unprovable(guard-error)`。
+
+### 8.6 `semantic-verdict-v1` 报告与 CLI 所有权
+
+报告顶层封闭键恰为 `{schema, runId, engine, verdict, constraints, summary, reason?, witness?}`；`runId = "svr-" + sha256(UTF-8(canonicalJson(输入文档)))[0:16]`，不含时间戳或环境值。每条 `constraints` 项按 `(id, exprHash)` UTF-8 字节序升序，键集恰为 `{id, kind, subject, exprHash, verdict, reason?, approx?, assumptions?, witness?}`；`summary` 键集恰为 `{total, proved, violated, unprovable, skipped, witnessCount, boundExceeded}`。UTF-8、LF 结尾、2 空格缩进、声明键序序列化，同输入逐字节一致。
+
+`check-report-v1`（`docs/design/fsm-proof-toolchain.md` §8）与 `knowledge-report-v1`（`docs/design/knowledge-surface-epistemics.md` §4）保持独立合法，本契约不互改字段、不互改认识论类别；`semantic-verdict-v1` 是求解层新报告面。
+
+## 9. CLI 契约
+
+- `node tools/semantic-core/cli.mjs validate --input <json> [--strict] [--out <file>]`：WI3 实现的校验子命令；错误 `errors.length > 0` 且 `--strict` 退出 1，不带 `--strict` 退出 0 并如实输出 `valid: false`。
+- `node tools/semantic-core/cli.mjs prove --engine <name> --input <json> [--strict] [--out <file>]`：本 WI4 实现的求解子命令，`<name>` 取自 §8.3 六引擎封闭集；输出 `semantic-verdict-v1`。`--strict` 下聚合 verdict 非 `proved` 退出 1，否则退出 0；不带 `--strict` 一律退出 0 并如实呈现 verdict。
+- `assemble`、`coverage`、`analyze-change` 属 WI5 语义层装配工作项，传入即 fail-loud 退出 2，本 CLI 不实现。
+- 缺失 `--input` 或 `--engine`、输入文件不存在、输入 JSON 非法、引擎越界或参数越界：fail-loud 退出 2，不写出报告。
 - `--out` 解析后的绝对路径任一分量等于 `analyzed`：立即拒绝（`E_OUT_PROTECTED`）并退出 2，不创建目录、不写任何文件。
-- `errors.length > 0` 且指定 `--strict`：输出报告并退出 1；不带 `--strict`：输出报告并退出 0，报告 `valid: false` 如实呈现。
-- 合法输入退出 0；未给 `--out` 时报告写到 stdout，给 `--out` 时报告写到该文件并在 stdout 输出一行摘要。
+- 未给 `--out` 时报告写到 stdout，给 `--out` 时报告写到该文件并在 stdout 输出一行摘要。
 - 源码与测试静态禁止 `eval(`、`new Function`、`Function(`；实现仅使用 `node:crypto` 的 `sha256` 与纯数据解析，不执行表达式。
 
-## 9. 与知识信封的边界
+## 10. 与知识信封的边界
 
 本报告是 `semantic-validation-v1` 结构校验面，不冒充 `knowledge-report-v1` 四通道报告，也不改写 `proved|measured|heuristic|judged` 类别。后续装配与求解工作项消费本内核的规范 IR 与 `exprHash` 时，仍按 `docs/design/knowledge-surface-epistemics.md` 的准入测试登记类别、理由与假定。

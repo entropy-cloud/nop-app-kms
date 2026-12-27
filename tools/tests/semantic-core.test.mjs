@@ -30,9 +30,11 @@ function runCli(args) {
 
 test('static check: no eval / Function / new Function in semantic-core sources', () => {
   const files = fs.readdirSync(CORE).filter((f) => f.endsWith('.mjs')).sort();
-  assert.deepEqual(files, ['cli.mjs', 'ir.mjs', 'lexer.mjs', 'parser.mjs', 'types.mjs', 'validate.mjs']);
-  for (const f of files) {
-    const text = fs.readFileSync(path.join(CORE, f), 'utf8');
+  assert.deepEqual(files, ['cli.mjs', 'ir.mjs', 'lexer.mjs', 'parser.mjs', 'types.mjs', 'validate.mjs', 'verdict.mjs']);
+  const engineFiles = fs.readdirSync(path.join(CORE, 'engines')).filter((f) => f.endsWith('.mjs')).sort();
+  assert.deepEqual(engineFiles, ['arith.mjs', 'datalog.mjs', 'enum.mjs', 'fsm.mjs', 'interval.mjs', 'sat.mjs']);
+  for (const f of [...files.map((n) => path.join(CORE, n)), ...engineFiles.map((n) => path.join(CORE, 'engines', n))]) {
+    const text = fs.readFileSync(f, 'utf8');
     assert.doesNotMatch(text, /eval\s*\(/, `${f} contains eval call`);
     assert.doesNotMatch(text, /new\s+Function\b/, `${f} contains new Function`);
     assert.doesNotMatch(text, /Function\s*\(/, `${f} contains Function call`);
@@ -195,11 +197,14 @@ test('CLI exit semantics: valid 0, invalid --strict 1, invalid without --strict 
   assert.match(missing.stderr, /missing required input file/);
   assert.equal(runCli([]).status, 2);
   assert.equal(runCli(['validate']).status, 2);
-  for (const cmd of ['assemble', 'prove', 'coverage', 'analyze-change']) {
+  for (const cmd of ['assemble', 'coverage', 'analyze-change']) {
     const res = runCli([cmd, '--input', VALID_FIXTURE]);
     assert.equal(res.status, 2, `${cmd} must not be implemented`);
     assert.match(res.stderr, /WI5/);
   }
+  const prove = runCli(['prove', '--engine', 'enum', '--input', VALID_FIXTURE]);
+  assert.equal(prove.status, 0, prove.stderr);
+  assert.equal(JSON.parse(prove.stdout).schema, 'semantic-verdict-v1');
 });
 
 test('CLI refuses --out under analyzed/ and never writes protected data plane', () => {

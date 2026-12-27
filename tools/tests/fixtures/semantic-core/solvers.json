@@ -1,0 +1,89 @@
+{
+  "schema": "semantic-input-v1",
+  "enums": {
+    "OrderStatus": ["draft", "approved"],
+    "Region": ["east", "west"]
+  },
+  "fields": {
+    "status": "OrderStatus",
+    "region": "Region",
+    "approved": "boolean",
+    "quantity": "int",
+    "amount": "decimal",
+    "taxRate": "decimal",
+    "name": "string"
+  },
+  "constraints": [
+    {
+      "id": "DOM-POS",
+      "kind": "domain",
+      "subject": "Order.status",
+      "target": "status",
+      "allowed": ["OrderStatus.draft", "OrderStatus.approved"],
+      "expr": "status == OrderStatus.draft || status == OrderStatus.approved"
+    },
+    {
+      "id": "DOM-NEG",
+      "kind": "domain",
+      "subject": "Order.region",
+      "target": "region",
+      "allowed": ["Region.east"],
+      "expr": "region != Region.west"
+    },
+    {
+      "id": "INCL-POS",
+      "kind": "inclusion-dependency",
+      "subject": "Order.status->region",
+      "source": "status",
+      "target": "region",
+      "mapping": [
+        { "from": "OrderStatus.draft", "to": ["Region.east", "Region.west"] },
+        { "from": "OrderStatus.approved", "to": ["Region.east"] }
+      ],
+      "expr": "status != OrderStatus.approved || region == Region.east"
+    },
+    {
+      "id": "INV-TAUT",
+      "kind": "invariant",
+      "subject": "Order.approved-tautology",
+      "scope": ["approved"],
+      "expr": "approved == true || approved == false"
+    },
+    {
+      "id": "INV-FALSE",
+      "kind": "invariant",
+      "subject": "Order.zero-mul-false",
+      "scope": ["amount"],
+      "expr": "amount * 0.0 > 0.0"
+    },
+    {
+      "id": "ARITH-POS",
+      "kind": "arithmetic-identity",
+      "subject": "Order.amount-identity",
+      "target": "amount",
+      "inputs": ["taxRate"],
+      "expr": "taxRate * 2.0"
+    },
+    {
+      "id": "LIFE-POS",
+      "kind": "lifecycle-claim",
+      "subject": "OrderStatus.draft->approved",
+      "entity": "Order",
+      "stateField": "status",
+      "from": "OrderStatus.draft",
+      "to": "OrderStatus.approved",
+      "claim": "submit",
+      "expr": "quantity >= 0"
+    },
+    {
+      "id": "COV-POS",
+      "kind": "coverage-disposition",
+      "subject": "MC-06/submit",
+      "surface": "check-model-consistency",
+      "checkId": "MC-06",
+      "disposition": "modeled",
+      "denominator": 3,
+      "expr": "quantity >= 0"
+    }
+  ]
+}
