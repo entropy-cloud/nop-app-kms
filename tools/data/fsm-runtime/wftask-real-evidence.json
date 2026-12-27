@@ -1,0 +1,4493 @@
+{
+  "schema": "wftask-real-derive-evidence-v1",
+  "runId": "wtd-6bce46d1e0890044",
+  "erp": {
+    "head": "0a922ee97036fe9db8cfc6186b6d277273b58743",
+    "pin": "0a922ee97036fe9db8cfc6186b6d277273b58743",
+    "command": "git rev-parse HEAD",
+    "root": "/Volumes/data2/app/nop-app-erp"
+  },
+  "entropy": {
+    "head": "5b0e96ca2489a6df411fd9bd87d782e1d67149e2",
+    "pin": "5b0e96ca2489a6df411fd9bd87d782e1d67149e2",
+    "command": "git rev-parse HEAD",
+    "root": "/Users/abc/app/nop-entropy-wt/nop-entropy-master"
+  },
+  "scope": "src/main/resources + src/test/resources 下的 *.xwf / *.task.xml；排除 target/、_dump/、_tmp/、.git/、node_modules/；按 resources/ 后身份键去重（同身份保留 UTF-8 序最小全路径）。",
+  "counts": {
+    "erpXwf": 4,
+    "erpTask": 0,
+    "entropyXwf": 84,
+    "entropyTask": 159,
+    "models": 247,
+    "loadExcluded": 1,
+    "splitExcludedNoTargets": 16
+  },
+  "loadExclusionNote": "装载失败模型（0 字节/解析错误，如 entropy nop-task-core …/test/test/throttle-01/v1.task.xml 0 字节）按 load-failure finding 口径逐文件登记于 models[].extraction.loadError 并排除出 facts 分母，不静默、不冒充可判定。",
+  "models": [
+    {
+      "repo": "erp",
+      "path": "module-assets/erp-ast-service/src/main/resources/_vfs/nop/wf/asset-disposal-approval/v1.xwf",
+      "identity": "_vfs/nop/wf/asset-disposal-approval/v1.xwf",
+      "kind": "xwf",
+      "sha256": "7d6f4e848a97625a6942fad846bed15976660476ec6e5c42357862775760d3d0",
+      "gitHead": "0a922ee97036fe9db8cfc6186b6d277273b58743",
+      "extraction": {
+        "nodes": 3,
+        "edges": 2,
+        "joins": 0,
+        "splits": 0,
+        "signalEmitters": 0,
+        "steps": 3,
+        "chooses": null,
+        "ifs": null
+      }
+    },
+    {
+      "repo": "erp",
+      "path": "module-hr/erp-hr-service/src/main/resources/_vfs/nop/wf/salary-approval/v1.xwf",
+      "identity": "_vfs/nop/wf/salary-approval/v1.xwf",
+      "kind": "xwf",
+      "sha256": "59ae0cbe1677fe1d71b9b3831fa9b3027ce2d0336c385e88fca8ae82c4ab20e9",
+      "gitHead": "0a922ee97036fe9db8cfc6186b6d277273b58743",
+      "extraction": {
+        "nodes": 5,
+        "edges": 4,
+        "joins": 0,
+        "splits": 0,
+        "signalEmitters": 0,
+        "steps": 5,
+        "chooses": null,
+        "ifs": null
+      }
+    },
+    {
+      "repo": "erp",
+      "path": "module-purchase/erp-pur-service/src/main/resources/_vfs/nop/wf/payment-approval/v1.xwf",
+      "identity": "_vfs/nop/wf/payment-approval/v1.xwf",
+      "kind": "xwf",
+      "sha256": "e56a2495b4c20c8133656ef85ff809ffe69a20e801c5320183ba69016e2f7512",
+      "gitHead": "0a922ee97036fe9db8cfc6186b6d277273b58743",
+      "extraction": {
+        "nodes": 3,
+        "edges": 2,
+        "joins": 0,
+        "splits": 0,
+        "signalEmitters": 0,
+        "steps": 3,
+        "chooses": null,
+        "ifs": null
+      }
+    },
+    {
+      "repo": "erp",
+      "path": "module-sales/erp-sal-service/src/main/resources/_vfs/nop/wf/receipt-approval/v1.xwf",
+      "identity": "_vfs/nop/wf/receipt-approval/v1.xwf",
+      "kind": "xwf",
+      "sha256": "ea9dab95da6d14ec48b1313719d8f50cf7aa85504d67e4fc1c8298b25a3832a2",
+      "gitHead": "0a922ee97036fe9db8cfc6186b6d277273b58743",
+      "extraction": {
+        "nodes": 3,
+        "edges": 2,
+        "joins": 0,
+        "splits": 0,
+        "signalEmitters": 0,
+        "steps": 3,
+        "chooses": null,
+        "ifs": null
+      }
+    },
+    {
+      "repo": "entropy",
+      "path": "nop-ai/nop-ai-coder/src/main/resources/_vfs/nop/ai/tasks/ai-analyze-images.task.xml",
+      "identity": "_vfs/nop/ai/tasks/ai-analyze-images.task.xml",
+      "kind": "task",
+      "sha256": "4d84380b3825f2be06c42da53b349619889a7ccbf0785cc5db95040709c584a1",
+      "gitHead": "5b0e96ca2489a6df411fd9bd87d782e1d67149e2",
+      "extraction": {
+        "nodes": null,
+        "edges": null,
+        "joins": null,
+        "splits": null,
+        "signalEmitters": null,
+        "steps": null,
+        "chooses": 0,
+        "ifs": 0
+      }
+    },
+    {
+      "repo": "entropy",
+      "path": "nop-ai/nop-ai-coder/src/main/resources/_vfs/nop/ai/tasks/ai-api-design.task.xml",
+      "identity": "_vfs/nop/ai/tasks/ai-api-design.task.xml",
+      "kind": "task",
+      "sha256": "458ba2b014555e360621b9c0bb295147f304203c0784b001539c5509ec603a88",
+      "gitHead": "5b0e96ca2489a6df411fd9bd87d782e1d67149e2",
+      "extraction": {
+        "nodes": null,
+        "edges": null,
+        "joins": null,
+        "splits": null,
+        "signalEmitters": null,
+        "steps": null,
+        "chooses": 0,
+        "ifs": 0
+      }
+    },
+    {
+      "repo": "entropy",
+      "path": "nop-ai/nop-ai-coder/src/main/resources/_vfs/nop/ai/tasks/ai-biz-analyzer.task.xml",
+      "identity": "_vfs/nop/ai/tasks/ai-biz-analyzer.task.xml",
+      "kind": "task",
+      "sha256": "0c3e6048bab82575145e957062ece07e345d567d3a63d3f87407866358aa4a25",
+      "gitHead": "5b0e96ca2489a6df411fd9bd87d782e1d67149e2",
+      "extraction": {
+        "nodes": null,
+        "edges": null,
+        "joins": null,
+        "splits": null,
+        "signalEmitters": null,
+        "steps": null,
+        "chooses": 0,
+        "ifs": 0
+      }
+    },
+    {
+      "repo": "entropy",
+      "path": "nop-ai/nop-ai-coder/src/main/resources/_vfs/nop/ai/tasks/ai-code-summary.task.xml",
+      "identity": "_vfs/nop/ai/tasks/ai-code-summary.task.xml",
+      "kind": "task",
+      "sha256": "19421e7f552409a04bc488c9d7ccd6c123736aa31675456f6d5110b89fcb262e",
+      "gitHead": "5b0e96ca2489a6df411fd9bd87d782e1d67149e2",
+      "extraction": {
+        "nodes": null,
+        "edges": null,
+        "joins": null,
+        "splits": null,
+        "signalEmitters": null,
+        "steps": null,
+        "chooses": 0,
+        "ifs": 0
+      }
+    },
+    {
+      "repo": "entropy",
+      "path": "nop-ai/nop-ai-coder/src/main/resources/_vfs/nop/ai/tasks/ai-coder.task.xml",
+      "identity": "_vfs/nop/ai/tasks/ai-coder.task.xml",
+      "kind": "task",
+      "sha256": "d16bc8b51247f919c3b3058bc258331b59ce44b0a77479d5a11d51167c127453",
+      "gitHead": "5b0e96ca2489a6df411fd9bd87d782e1d67149e2",
+      "extraction": {
+        "nodes": null,
+        "edges": null,
+        "joins": null,
+        "splits": null,
+        "signalEmitters": null,
+        "steps": null,
+        "chooses": 0,
+        "ifs": 0
+      }
+    },
+    {
+      "repo": "entropy",
+      "path": "nop-ai/nop-ai-coder/src/main/resources/_vfs/nop/ai/tasks/ai-convert-docx.task.xml",
+      "identity": "_vfs/nop/ai/tasks/ai-convert-docx.task.xml",
+      "kind": "task",
+      "sha256": "f07c7663075645364116077b0ec150e302ba5becd128329d349615bdf1d46f77",
+      "gitHead": "5b0e96ca2489a6df411fd9bd87d782e1d67149e2",
+      "extraction": {
+        "nodes": null,
+        "edges": null,
+        "joins": null,
+        "splits": null,
+        "signalEmitters": null,
+        "steps": null,
+        "chooses": 0,
+        "ifs": 0
+      }
+    },
+    {
+      "repo": "entropy",
+      "path": "nop-ai/nop-ai-coder/src/main/resources/_vfs/nop/ai/tasks/ai-create-project.task.xml",
+      "identity": "_vfs/nop/ai/tasks/ai-create-project.task.xml",
+      "kind": "task",
+      "sha256": "c5381fba99949db326342106a1cdd5bfc99f82f26654325f64ad046c49fdfd95",
+      "gitHead": "5b0e96ca2489a6df411fd9bd87d782e1d67149e2",
+      "extraction": {
+        "nodes": null,
+        "edges": null,
+        "joins": null,
+        "splits": null,
+        "signalEmitters": null,
+        "steps": null,
+        "chooses": 0,
+        "ifs": 0
+      }
+    },
+    {
+      "repo": "entropy",
+      "path": "nop-ai/nop-ai-coder/src/main/resources/_vfs/nop/ai/tasks/ai-data-falsification.task.xml",
+      "identity": "_vfs/nop/ai/tasks/ai-data-falsification.task.xml",
+      "kind": "task",
+      "sha256": "7839ad705097c8edc4f3c3c2b008a2387a5a207d21f0e6011edb75b14818a27d",
+      "gitHead": "5b0e96ca2489a6df411fd9bd87d782e1d67149e2",
+      "extraction": {
+        "nodes": null,
+        "edges": null,
+        "joins": null,
+        "splits": null,
+        "signalEmitters": null,
+        "steps": null,
+        "chooses": 0,
+        "ifs": 0
+      }
+    },
+    {
+      "repo": "entropy",
+      "path": "nop-ai/nop-ai-coder/src/main/resources/_vfs/nop/ai/tasks/ai-extract-report-tpl.task.xml",
+      "identity": "_vfs/nop/ai/tasks/ai-extract-report-tpl.task.xml",
+      "kind": "task",
+      "sha256": "b8388c37aa3114c6a7822ffb2807e9a84ff42d5e71c48a54bd3cbc5d4b67eba1",
+      "gitHead": "5b0e96ca2489a6df411fd9bd87d782e1d67149e2",
+      "extraction": {
+        "nodes": null,
+        "edges": null,
+        "joins": null,
+        "splits": null,
+        "signalEmitters": null,
+        "steps": null,
+        "chooses": 0,
+        "ifs": 0
+      }
+    },
+    {
+      "repo": "entropy",
+      "path": "nop-ai/nop-ai-coder/src/main/resources/_vfs/nop/ai/tasks/ai-file-dir-summary.task.xml",
+      "identity": "_vfs/nop/ai/tasks/ai-file-dir-summary.task.xml",
+      "kind": "task",
+      "sha256": "19968570bee820b5f64e0eecb4bdf8f5efca2f8529777863b4602054f7960786",
+      "gitHead": "5b0e96ca2489a6df411fd9bd87d782e1d67149e2",
+      "extraction": {
+        "nodes": null,
+        "edges": null,
+        "joins": null,
+        "splits": null,
+        "signalEmitters": null,
+        "steps": null,
+        "chooses": 0,
+        "ifs": 0
+      }
+    },
+    {
+      "repo": "entropy",
+      "path": "nop-ai/nop-ai-coder/src/main/resources/_vfs/nop/ai/tasks/ai-file-simple-summary.task.xml",
+      "identity": "_vfs/nop/ai/tasks/ai-file-simple-summary.task.xml",
+      "kind": "task",
+      "sha256": "3b23f386eb93cb899d5278a71d8b24a9045fce1936fac0a5787737899a013777",
+      "gitHead": "5b0e96ca2489a6df411fd9bd87d782e1d67149e2",
+      "extraction": {
+        "nodes": null,
+        "edges": null,
+        "joins": null,
+        "splits": null,
+        "signalEmitters": null,
+        "steps": null,
+        "chooses": 0,
+        "ifs": 0
+      }
+    },
+    {
+      "repo": "entropy",
+      "path": "nop-ai/nop-ai-coder/src/main/resources/_vfs/nop/ai/tasks/ai-file-summary.task.xml",
+      "identity": "_vfs/nop/ai/tasks/ai-file-summary.task.xml",
+      "kind": "task",
+      "sha256": "7ac544bc2fd56d3f7231ee36c07c8942069b38fb2f38d92e2008c2608bc3ff32",
+      "gitHead": "5b0e96ca2489a6df411fd9bd87d782e1d67149e2",
+      "extraction": {
+        "nodes": null,
+        "edges": null,
+        "joins": null,
+        "splits": null,
+        "signalEmitters": null,
+        "steps": null,
+        "chooses": 0,
+        "ifs": 1
+      }
+    },
+    {
+      "repo": "entropy",
+      "path": "nop-ai/nop-ai-coder/src/main/resources/_vfs/nop/ai/tasks/ai-gen-test-for-record-mapping.task.xml",
+      "identity": "_vfs/nop/ai/tasks/ai-gen-test-for-record-mapping.task.xml",
+      "kind": "task",
+      "sha256": "2cce07d6391b1f9f46c8f1a240dec8c097343665435c2758d3ac06a72cc0f923",
+      "gitHead": "5b0e96ca2489a6df411fd9bd87d782e1d67149e2",
+      "extraction": {
+        "nodes": null,
+        "edges": null,
+        "joins": null,
+        "splits": null,
+        "signalEmitters": null,
+        "steps": null,
+        "chooses": 0,
+        "ifs": 0
+      }
+    },
+    {
+      "repo": "entropy",
+      "path": "nop-ai/nop-ai-coder/src/main/resources/_vfs/nop/ai/tasks/ai-menu-design.task.xml",
+      "identity": "_vfs/nop/ai/tasks/ai-menu-design.task.xml",
+      "kind": "task",
+      "sha256": "bd320803337ac140be87b67e4390e0ae9fdddc79f8edbdf6905eb3b20b0cf4f6",
+      "gitHead": "5b0e96ca2489a6df411fd9bd87d782e1d67149e2",
+      "extraction": {
+        "nodes": null,
+        "edges": null,
+        "joins": null,
+        "splits": null,
+        "signalEmitters": null,
+        "steps": null,
+        "chooses": 0,
+        "ifs": 0
+      }
+    },
+    {
+      "repo": "entropy",
+      "path": "nop-ai/nop-ai-coder/src/main/resources/_vfs/nop/ai/tasks/ai-orm-design.task.xml",
+      "identity": "_vfs/nop/ai/tasks/ai-orm-design.task.xml",
+      "kind": "task",
+      "sha256": "06b6f997b047a0e93b5c381bf2d51b2d45ee7bc767a1ba07b188b30241a5b3a8",
+      "gitHead": "5b0e96ca2489a6df411fd9bd87d782e1d67149e2",
+      "extraction": {
+        "nodes": null,
+        "edges": null,
+        "joins": null,
+        "splits": null,
+        "signalEmitters": null,
+        "steps": null,
+        "chooses": 0,
+        "ifs": 0
+      }
+    },
+    {
+      "repo": "entropy",
+      "path": "nop-ai/nop-ai-coder/src/main/resources/_vfs/nop/ai/tasks/ai-service-design.task.xml",
+      "identity": "_vfs/nop/ai/tasks/ai-service-design.task.xml",
+      "kind": "task",
+      "sha256": "8f59fa2e6e680693d01af48143abc16e77fa11ffad6c08040702bbd9d679dcb7",
+      "gitHead": "5b0e96ca2489a6df411fd9bd87d782e1d67149e2",
+      "extraction": {
+        "nodes": null,
+        "edges": null,
+        "joins": null,
+        "splits": null,
+        "signalEmitters": null,
+        "steps": null,
+        "chooses": 0,
+        "ifs": 0
+      }
+    },
+    {
+      "repo": "entropy",
+      "path": "nop-ai/nop-ai-coder/src/main/resources/_vfs/nop/ai/tasks/ai-ui-designer.task.xml",
+      "identity": "_vfs/nop/ai/tasks/ai-ui-designer.task.xml",
+      "kind": "task",
+      "sha256": "94f7a4eb6996eb5a2e465ca6f93adee06fa2fa5b16bd80a11eec552d353c34f7",
+      "gitHead": "5b0e96ca2489a6df411fd9bd87d782e1d67149e2",
+      "extraction": {
+        "nodes": null,
+        "edges": null,
+        "joins": null,
+        "splits": null,
+        "signalEmitters": null,
+        "steps": null,
+        "chooses": 0,
+        "ifs": 0
+      }
+    },
+    {
+      "repo": "entropy",
+      "path": "nop-ai/nop-ai-coder/src/test/resources/_vfs/test/ai/ai-execute-wiring.task.xml",
+      "identity": "_vfs/test/ai/ai-execute-wiring.task.xml",
+      "kind": "task",
+      "sha256": "67dfbc0cf924a7ad5af6cb43e3cf8b94913473502bb5f54ff8aaddbe5c711b17",
+      "gitHead": "5b0e96ca2489a6df411fd9bd87d782e1d67149e2",
+      "extraction": {
+        "nodes": null,
+        "edges": null,
+        "joins": null,
+        "splits": null,
+        "signalEmitters": null,
+        "steps": null,
+        "chooses": 0,
+        "ifs": 0
+      }
+    },
+    {
+      "repo": "entropy",
+      "path": "nop-ai/nop-ai-coder/src/test/resources/_vfs/test/ai/api-xml-wiring.task.xml",
+      "identity": "_vfs/test/ai/api-xml-wiring.task.xml",
+      "kind": "task",
+      "sha256": "25e035e30d87100258d65a7ebfeb4800f9022319c17052e007e3de1d16fc65f7",
+      "gitHead": "5b0e96ca2489a6df411fd9bd87d782e1d67149e2",
+      "extraction": {
+        "nodes": null,
+        "edges": null,
+        "joins": null,
+        "splits": null,
+        "signalEmitters": null,
+        "steps": null,
+        "chooses": 0,
+        "ifs": 0
+      }
+    },
+    {
+      "repo": "entropy",
+      "path": "nop-ai/nop-ai-core/src/main/resources/_vfs/nop/ai/tasks/ai-translate-dir.task.xml",
+      "identity": "_vfs/nop/ai/tasks/ai-translate-dir.task.xml",
+      "kind": "task",
+      "sha256": "e6421f7005466e158f6ac54eaaa30697c018d2930c718161694168dd3aaecb4a",
+      "gitHead": "5b0e96ca2489a6df411fd9bd87d782e1d67149e2",
+      "extraction": {
+        "nodes": null,
+        "edges": null,
+        "joins": null,
+        "splits": null,
+        "signalEmitters": null,
+        "steps": null,
+        "chooses": 0,
+        "ifs": 0
+      }
+    },
+    {
+      "repo": "entropy",
+      "path": "nop-batch/nop-batch-dsl/src/main/resources/_vfs/nop/task/lib/batch-common.task.xml",
+      "identity": "_vfs/nop/task/lib/batch-common.task.xml",
+      "kind": "task",
+      "sha256": "d352da52efd4bb055c4223c536c1699b0f2c5e73ff3f4e123cc696ad36825d66",
+      "gitHead": "5b0e96ca2489a6df411fd9bd87d782e1d67149e2",
+      "extraction": {
+        "nodes": null,
+        "edges": null,
+        "joins": null,
+        "splits": null,
+        "signalEmitters": null,
+        "steps": null,
+        "chooses": 0,
+        "ifs": 0
+      }
+    },
+    {
+      "repo": "entropy",
+      "path": "nop-batch/nop-batch-dsl/src/test/resources/_vfs/test/batch/process-item.task.xml",
+      "identity": "_vfs/test/batch/process-item.task.xml",
+      "kind": "task",
+      "sha256": "c900143eeb3b47a382453d2ace1a16d741c6ac5e6bb012a2d39e32d580ee623a",
+      "gitHead": "5b0e96ca2489a6df411fd9bd87d782e1d67149e2",
+      "extraction": {
+        "nodes": null,
+        "edges": null,
+        "joins": null,
+        "splits": null,
+        "signalEmitters": null,
+        "steps": null,
+        "chooses": 0,
+        "ifs": 0
+      }
+    },
+    {
+      "repo": "entropy",
+      "path": "nop-batch/nop-batch-dsl/src/test/resources/_vfs/test/batch/test-batch.task.xml",
+      "identity": "_vfs/test/batch/test-batch.task.xml",
+      "kind": "task",
+      "sha256": "6d4fb35b4e7c3313215a70a3988770a93d79dae74fee97bdbe1ecf811fe407f9",
+      "gitHead": "5b0e96ca2489a6df411fd9bd87d782e1d67149e2",
+      "extraction": {
+        "nodes": null,
+        "edges": null,
+        "joins": null,
+        "splits": null,
+        "signalEmitters": null,
+        "steps": null,
+        "chooses": 0,
+        "ifs": 0
+      }
+    },
+    {
+      "repo": "entropy",
+      "path": "nop-batch/nop-batch-dsl/src/test/resources/_vfs/test/sync/csv-to-jdbc.task.xml",
+      "identity": "_vfs/test/sync/csv-to-jdbc.task.xml",
+      "kind": "task",
+      "sha256": "bbaa1bf0f7f855ab65828a90450d0fd9176bb975503c4052568b090e64bb1ba3",
+      "gitHead": "5b0e96ca2489a6df411fd9bd87d782e1d67149e2",
+      "extraction": {
+        "nodes": null,
+        "edges": null,
+        "joins": null,
+        "splits": null,
+        "signalEmitters": null,
+        "steps": null,
+        "chooses": 0,
+        "ifs": 0
+      }
+    },
+    {
+      "repo": "entropy",
+      "path": "nop-batch/nop-batch-dsl/src/test/resources/_vfs/test/sync/jdbc-to-csv.task.xml",
+      "identity": "_vfs/test/sync/jdbc-to-csv.task.xml",
+      "kind": "task",
+      "sha256": "e47c7816e326de0892027b347b5a44858d46cb85254ed063b65f21d6d2355aa1",
+      "gitHead": "5b0e96ca2489a6df411fd9bd87d782e1d67149e2",
+      "extraction": {
+        "nodes": null,
+        "edges": null,
+        "joins": null,
+        "splits": null,
+        "signalEmitters": null,
+        "steps": null,
+        "chooses": 0,
+        "ifs": 0
+      }
+    },
+    {
+      "repo": "entropy",
+      "path": "nop-batch/nop-batch-dsl/src/test/resources/_vfs/test/sync/jdbc-to-jdbc.task.xml",
+      "identity": "_vfs/test/sync/jdbc-to-jdbc.task.xml",
+      "kind": "task",
+      "sha256": "60a722942772f64370ffed401f068982e73cef5e3c1f242ead02d3e168a59f82",
+      "gitHead": "5b0e96ca2489a6df411fd9bd87d782e1d67149e2",
+      "extraction": {
+        "nodes": null,
+        "edges": null,
+        "joins": null,
+        "splits": null,
+        "signalEmitters": null,
+        "steps": null,
+        "chooses": 0,
+        "ifs": 0
+      }
+    },
+    {
+      "repo": "entropy",
+      "path": "nop-demo/nop-quarkus-demo/src/main/resources/_vfs/nop/task/test/DemoTask/v1.task.xml",
+      "identity": "_vfs/nop/task/test/DemoTask/v1.task.xml",
+      "kind": "task",
+      "sha256": "dc191586ae0139fe66145a148cb3a05e5f5082020d497cf90a5c21c3c5c11783",
+      "gitHead": "5b0e96ca2489a6df411fd9bd87d782e1d67149e2",
+      "extraction": {
+        "nodes": null,
+        "edges": null,
+        "joins": null,
+        "splits": null,
+        "signalEmitters": null,
+        "steps": null,
+        "chooses": 0,
+        "ifs": 0
+      }
+    },
+    {
+      "repo": "entropy",
+      "path": "nop-dev-tools/nop-xlang-debug-web/src/test/resources/_vfs/nop/task/DebugDemoTask/v1.task.xml",
+      "identity": "_vfs/nop/task/DebugDemoTask/v1.task.xml",
+      "kind": "task",
+      "sha256": "93f5e8eeeb3f2425b697121e105de8bdded326f94b47b78fa2baca6fd0a8e48f",
+      "gitHead": "5b0e96ca2489a6df411fd9bd87d782e1d67149e2",
+      "extraction": {
+        "nodes": null,
+        "edges": null,
+        "joins": null,
+        "splits": null,
+        "signalEmitters": null,
+        "steps": null,
+        "chooses": 0,
+        "ifs": 0
+      }
+    },
+    {
+      "repo": "entropy",
+      "path": "nop-duckdb/src/test/resources/_vfs/nop/duckdb/task/broken-native.task.xml",
+      "identity": "_vfs/nop/duckdb/task/broken-native.task.xml",
+      "kind": "task",
+      "sha256": "b4ae5eb8e22f942bc51722c6f762f698e17746d2926ef28fb93e5796e18f8a5d",
+      "gitHead": "5b0e96ca2489a6df411fd9bd87d782e1d67149e2",
+      "extraction": {
+        "nodes": null,
+        "edges": null,
+        "joins": null,
+        "splits": null,
+        "signalEmitters": null,
+        "steps": null,
+        "chooses": 0,
+        "ifs": 0
+      }
+    },
+    {
+      "repo": "entropy",
+      "path": "nop-duckdb/src/test/resources/_vfs/nop/duckdb/task/ctas-retry.task.xml",
+      "identity": "_vfs/nop/duckdb/task/ctas-retry.task.xml",
+      "kind": "task",
+      "sha256": "52288433f27ed609a492b87b5a86e47c002413b40660f2448865b18a9312426b",
+      "gitHead": "5b0e96ca2489a6df411fd9bd87d782e1d67149e2",
+      "extraction": {
+        "nodes": null,
+        "edges": null,
+        "joins": null,
+        "splits": null,
+        "signalEmitters": null,
+        "steps": null,
+        "chooses": 0,
+        "ifs": 0
+      }
+    },
+    {
+      "repo": "entropy",
+      "path": "nop-duckdb/src/test/resources/_vfs/nop/duckdb/task/deep-spill.task.xml",
+      "identity": "_vfs/nop/duckdb/task/deep-spill.task.xml",
+      "kind": "task",
+      "sha256": "1ab9f77608ab22fbecef1484cce617590a2f15a872d04bfe05785742b22f55fd",
+      "gitHead": "5b0e96ca2489a6df411fd9bd87d782e1d67149e2",
+      "extraction": {
+        "nodes": null,
+        "edges": null,
+        "joins": null,
+        "splits": null,
+        "signalEmitters": null,
+        "steps": null,
+        "chooses": 0,
+        "ifs": 0
+      }
+    },
+    {
+      "repo": "entropy",
+      "path": "nop-duckdb/src/test/resources/_vfs/nop/duckdb/task/e2e-pipeline.task.xml",
+      "identity": "_vfs/nop/duckdb/task/e2e-pipeline.task.xml",
+      "kind": "task",
+      "sha256": "e81bbc93b22e493efd82476609b8b9bfc0f98329d2ade99212b7b6308c02f216",
+      "gitHead": "5b0e96ca2489a6df411fd9bd87d782e1d67149e2",
+      "extraction": {
+        "nodes": null,
+        "edges": null,
+        "joins": null,
+        "splits": null,
+        "signalEmitters": null,
+        "steps": null,
+        "chooses": 0,
+        "ifs": 0
+      }
+    },
+    {
+      "repo": "entropy",
+      "path": "nop-duckdb/src/test/resources/_vfs/nop/duckdb/task/fault-spill-control.task.xml",
+      "identity": "_vfs/nop/duckdb/task/fault-spill-control.task.xml",
+      "kind": "task",
+      "sha256": "16d1cc5a2d14fe99f200bb70bc1918e6ddc5b755259ab81750f7c68bfd5ef489",
+      "gitHead": "5b0e96ca2489a6df411fd9bd87d782e1d67149e2",
+      "extraction": {
+        "nodes": null,
+        "edges": null,
+        "joins": null,
+        "splits": null,
+        "signalEmitters": null,
+        "steps": null,
+        "chooses": 0,
+        "ifs": 0
+      }
+    },
+    {
+      "repo": "entropy",
+      "path": "nop-duckdb/src/test/resources/_vfs/nop/duckdb/task/fault-spill.task.xml",
+      "identity": "_vfs/nop/duckdb/task/fault-spill.task.xml",
+      "kind": "task",
+      "sha256": "99442334658853b04c236b56ef4c42ab9b260a54bb9f0a3e749cb78d94ebc15b",
+      "gitHead": "5b0e96ca2489a6df411fd9bd87d782e1d67149e2",
+      "extraction": {
+        "nodes": null,
+        "edges": null,
+        "joins": null,
+        "splits": null,
+        "signalEmitters": null,
+        "steps": null,
+        "chooses": 0,
+        "ifs": 0
+      }
+    },
+    {
+      "repo": "entropy",
+      "path": "nop-duckdb/src/test/resources/_vfs/nop/duckdb/task/filelocked-retry.task.xml",
+      "identity": "_vfs/nop/duckdb/task/filelocked-retry.task.xml",
+      "kind": "task",
+      "sha256": "c586102c278f9f980148d6fb9e7b972749db45db8b44161a40398ff6f3739c01",
+      "gitHead": "5b0e96ca2489a6df411fd9bd87d782e1d67149e2",
+      "extraction": {
+        "nodes": null,
+        "edges": null,
+        "joins": null,
+        "splits": null,
+        "signalEmitters": null,
+        "steps": null,
+        "chooses": 0,
+        "ifs": 0
+      }
+    },
+    {
+      "repo": "entropy",
+      "path": "nop-duckdb/src/test/resources/_vfs/nop/duckdb/task/invalid-missing-sql.task.xml",
+      "identity": "_vfs/nop/duckdb/task/invalid-missing-sql.task.xml",
+      "kind": "task",
+      "sha256": "9c1e6ee16fdacf080cfb81e6a36e5293ec2164cefc91422d5a2f495d1b02f53b",
+      "gitHead": "5b0e96ca2489a6df411fd9bd87d782e1d67149e2",
+      "extraction": {
+        "nodes": null,
+        "edges": null,
+        "joins": null,
+        "splits": null,
+        "signalEmitters": null,
+        "steps": null,
+        "chooses": 0,
+        "ifs": 0
+      }
+    },
+    {
+      "repo": "entropy",
+      "path": "nop-duckdb/src/test/resources/_vfs/nop/duckdb/task/locked-file.task.xml",
+      "identity": "_vfs/nop/duckdb/task/locked-file.task.xml",
+      "kind": "task",
+      "sha256": "343b5868362b312e6bf383f92691844ff8795426f7c85f690c48cd1030ce22d6",
+      "gitHead": "5b0e96ca2489a6df411fd9bd87d782e1d67149e2",
+      "extraction": {
+        "nodes": null,
+        "edges": null,
+        "joins": null,
+        "splits": null,
+        "signalEmitters": null,
+        "steps": null,
+        "chooses": 0,
+        "ifs": 0
+      }
+    },
+    {
+      "repo": "entropy",
+      "path": "nop-duckdb/src/test/resources/_vfs/nop/duckdb/task/params.task.xml",
+      "identity": "_vfs/nop/duckdb/task/params.task.xml",
+      "kind": "task",
+      "sha256": "dcb48e2c08bff9e04f463bbb5dce4f6b9e5c3de34b942cca5b2627b354fcae5b",
+      "gitHead": "5b0e96ca2489a6df411fd9bd87d782e1d67149e2",
+      "extraction": {
+        "nodes": null,
+        "edges": null,
+        "joins": null,
+        "splits": null,
+        "signalEmitters": null,
+        "steps": null,
+        "chooses": 0,
+        "ifs": 0
+      }
+    },
+    {
+      "repo": "entropy",
+      "path": "nop-duckdb/src/test/resources/_vfs/nop/duckdb/task/pipeline.task.xml",
+      "identity": "_vfs/nop/duckdb/task/pipeline.task.xml",
+      "kind": "task",
+      "sha256": "65801530976167231dd5d23c5e4d08d3f074193fe2dbcc52050e9347d306c85b",
+      "gitHead": "5b0e96ca2489a6df411fd9bd87d782e1d67149e2",
+      "extraction": {
+        "nodes": null,
+        "edges": null,
+        "joins": null,
+        "splits": null,
+        "signalEmitters": null,
+        "steps": null,
+        "chooses": 0,
+        "ifs": 0
+      }
+    },
+    {
+      "repo": "entropy",
+      "path": "nop-duckdb/src/test/resources/_vfs/nop/duckdb/task/resume.task.xml",
+      "identity": "_vfs/nop/duckdb/task/resume.task.xml",
+      "kind": "task",
+      "sha256": "5ba8dd870132822869d055f744207abf1c99cb8618fa1c1f6601fdb7914a791a",
+      "gitHead": "5b0e96ca2489a6df411fd9bd87d782e1d67149e2",
+      "extraction": {
+        "nodes": null,
+        "edges": null,
+        "joins": null,
+        "splits": null,
+        "signalEmitters": null,
+        "steps": null,
+        "chooses": 0,
+        "ifs": 0
+      }
+    },
+    {
+      "repo": "entropy",
+      "path": "nop-duckdb/src/test/resources/_vfs/nop/duckdb/task/retry.task.xml",
+      "identity": "_vfs/nop/duckdb/task/retry.task.xml",
+      "kind": "task",
+      "sha256": "1731106cc68e5851fa2fe7f9d0a15b6d57ab6bafde956b227ffc7068b69c4010",
+      "gitHead": "5b0e96ca2489a6df411fd9bd87d782e1d67149e2",
+      "extraction": {
+        "nodes": null,
+        "edges": null,
+        "joins": null,
+        "splits": null,
+        "signalEmitters": null,
+        "steps": null,
+        "chooses": 0,
+        "ifs": 0
+      }
+    },
+    {
+      "repo": "entropy",
+      "path": "nop-metadata/nop-metadata-service/src/main/resources/_vfs/nop/wf/metaDataContractApproval/v1.xwf",
+      "identity": "_vfs/nop/wf/metaDataContractApproval/v1.xwf",
+      "kind": "xwf",
+      "sha256": "cd518d5ac9d624ca52b713eaa7a164ca842187efbb112080061e5bc383c48e5c",
+      "gitHead": "5b0e96ca2489a6df411fd9bd87d782e1d67149e2",
+      "extraction": {
+        "nodes": 3,
+        "edges": 2,
+        "joins": 0,
+        "splits": 2,
+        "signalEmitters": 0,
+        "steps": 3,
+        "chooses": null,
+        "ifs": null
+      }
+    },
+    {
+      "repo": "entropy",
+      "path": "nop-metadata/nop-metadata-service/src/main/resources/_vfs/nop/wf/qualityBreachApproval/v1.xwf",
+      "identity": "_vfs/nop/wf/qualityBreachApproval/v1.xwf",
+      "kind": "xwf",
+      "sha256": "59de91ca8fc755bd51fa3deab5a1c3df8b2f58438ce2f52fba0502048954a9a3",
+      "gitHead": "5b0e96ca2489a6df411fd9bd87d782e1d67149e2",
+      "extraction": {
+        "nodes": 2,
+        "edges": 2,
+        "joins": 0,
+        "splits": 2,
+        "signalEmitters": 0,
+        "steps": 2,
+        "chooses": null,
+        "ifs": null
+      }
+    },
+    {
+      "repo": "entropy",
+      "path": "nop-metadata/nop-metadata-service/src/main/resources/_vfs/nop/wf/tagLabelConfirmApproval/v1.xwf",
+      "identity": "_vfs/nop/wf/tagLabelConfirmApproval/v1.xwf",
+      "kind": "xwf",
+      "sha256": "459e2c914a557f6de4966ab10f6fb8bd5fef00e12d949273bc4369b16acba957",
+      "gitHead": "5b0e96ca2489a6df411fd9bd87d782e1d67149e2",
+      "extraction": {
+        "nodes": 2,
+        "edges": 1,
+        "joins": 0,
+        "splits": 1,
+        "signalEmitters": 0,
+        "steps": 2,
+        "chooses": null,
+        "ifs": null
+      }
+    },
+    {
+      "repo": "entropy",
+      "path": "nop-runner/nop-cli-core/src/test/resources/task/gen-report.task.xml",
+      "identity": "task/gen-report.task.xml",
+      "kind": "task",
+      "sha256": "9a1d43d126306e871cefdcfea199ac13acc5dd902b6f36e199ef6cef2b39143a",
+      "gitHead": "5b0e96ca2489a6df411fd9bd87d782e1d67149e2",
+      "extraction": {
+        "nodes": null,
+        "edges": null,
+        "joins": null,
+        "splits": null,
+        "signalEmitters": null,
+        "steps": null,
+        "chooses": 0,
+        "ifs": 0
+      }
+    },
+    {
+      "repo": "entropy",
+      "path": "nop-runner/nop-cli-core/src/test/resources/task/test.task.xml",
+      "identity": "task/test.task.xml",
+      "kind": "task",
+      "sha256": "c361aa5130931363375fb9b2db589e5417a54dc4edd80f1cd326cf399dc9c733",
+      "gitHead": "5b0e96ca2489a6df411fd9bd87d782e1d67149e2",
+      "extraction": {
+        "nodes": null,
+        "edges": null,
+        "joins": null,
+        "splits": null,
+        "signalEmitters": null,
+        "steps": null,
+        "chooses": 0,
+        "ifs": 0
+      }
+    },
+    {
+      "repo": "entropy",
+      "path": "nop-task/nop-task-core/src/main/resources/_vfs/nop/task/lib/common.task.xml",
+      "identity": "_vfs/nop/task/lib/common.task.xml",
+      "kind": "task",
+      "sha256": "750c53bafa3d39ccb830754e292e55c8a26ffa0f4637c59a91922e70d7ddebe4",
+      "gitHead": "5b0e96ca2489a6df411fd9bd87d782e1d67149e2",
+      "extraction": {
+        "nodes": null,
+        "edges": null,
+        "joins": null,
+        "splits": null,
+        "signalEmitters": null,
+        "steps": null,
+        "chooses": 0,
+        "ifs": 0
+      }
+    },
+    {
+      "repo": "entropy",
+      "path": "nop-task/nop-task-core/src/test/resources/_vfs/nop/task/test/call-step-01/v1.task.xml",
+      "identity": "_vfs/nop/task/test/call-step-01/v1.task.xml",
+      "kind": "task",
+      "sha256": "1e3b1e14635aebc5d778110fe4c6d778e67beaea006df71a0d9356320694b18f",
+      "gitHead": "5b0e96ca2489a6df411fd9bd87d782e1d67149e2",
+      "extraction": {
+        "nodes": null,
+        "edges": null,
+        "joins": null,
+        "splits": null,
+        "signalEmitters": null,
+        "steps": null,
+        "chooses": 0,
+        "ifs": 0
+      }
+    },
+    {
+      "repo": "entropy",
+      "path": "nop-task/nop-task-core/src/test/resources/_vfs/nop/task/test/call-task-01/v1.task.xml",
+      "identity": "_vfs/nop/task/test/call-task-01/v1.task.xml",
+      "kind": "task",
+      "sha256": "810c5adc28e636f002b8b2c461693d938eb62d8cf59d7faf474e9725fd0187b3",
+      "gitHead": "5b0e96ca2489a6df411fd9bd87d782e1d67149e2",
+      "extraction": {
+        "nodes": null,
+        "edges": null,
+        "joins": null,
+        "splits": null,
+        "signalEmitters": null,
+        "steps": null,
+        "chooses": 0,
+        "ifs": 0
+      }
+    },
+    {
+      "repo": "entropy",
+      "path": "nop-task/nop-task-core/src/test/resources/_vfs/nop/task/test/choose-01/v1.task.xml",
+      "identity": "_vfs/nop/task/test/choose-01/v1.task.xml",
+      "kind": "task",
+      "sha256": "77423d0b6a5a74055df16d9fdb57407df039e4edf2ad190fc3f78b0ce3610b95",
+      "gitHead": "5b0e96ca2489a6df411fd9bd87d782e1d67149e2",
+      "extraction": {
+        "nodes": null,
+        "edges": null,
+        "joins": null,
+        "splits": null,
+        "signalEmitters": null,
+        "steps": null,
+        "chooses": 1,
+        "ifs": 0
+      }
+    },
+    {
+      "repo": "entropy",
+      "path": "nop-task/nop-task-core/src/test/resources/_vfs/nop/task/test/continuation-skip-reader/v1.task.xml",
+      "identity": "_vfs/nop/task/test/continuation-skip-reader/v1.task.xml",
+      "kind": "task",
+      "sha256": "6d17c1e848463076595c3a72195201dbe8e64a8288cd813526352eacc30259a8",
+      "gitHead": "5b0e96ca2489a6df411fd9bd87d782e1d67149e2",
+      "extraction": {
+        "nodes": null,
+        "edges": null,
+        "joins": null,
+        "splits": null,
+        "signalEmitters": null,
+        "steps": null,
+        "chooses": 0,
+        "ifs": 0
+      }
+    },
+    {
+      "repo": "entropy",
+      "path": "nop-task/nop-task-core/src/test/resources/_vfs/nop/task/test/custom-type-01/v1.task.xml",
+      "identity": "_vfs/nop/task/test/custom-type-01/v1.task.xml",
+      "kind": "task",
+      "sha256": "e04cc8debd9492ed4a7889a5fc73338f4aba0704d584156ba049ed8c5f99702e",
+      "gitHead": "5b0e96ca2489a6df411fd9bd87d782e1d67149e2",
+      "extraction": {
+        "nodes": null,
+        "edges": null,
+        "joins": null,
+        "splits": null,
+        "signalEmitters": null,
+        "steps": null,
+        "chooses": 0,
+        "ifs": 0
+      }
+    },
+    {
+      "repo": "entropy",
+      "path": "nop-task/nop-task-core/src/test/resources/_vfs/nop/task/test/delay-01/v1.task.xml",
+      "identity": "_vfs/nop/task/test/delay-01/v1.task.xml",
+      "kind": "task",
+      "sha256": "d3927e72301208969812911fa98a2b27a27f72405d1a942a01e613bd26978ffe",
+      "gitHead": "5b0e96ca2489a6df411fd9bd87d782e1d67149e2",
+      "extraction": {
+        "nodes": null,
+        "edges": null,
+        "joins": null,
+        "splits": null,
+        "signalEmitters": null,
+        "steps": null,
+        "chooses": 0,
+        "ifs": 0
+      }
+    },
+    {
+      "repo": "entropy",
+      "path": "nop-task/nop-task-core/src/test/resources/_vfs/nop/task/test/exit-01/v1.task.xml",
+      "identity": "_vfs/nop/task/test/exit-01/v1.task.xml",
+      "kind": "task",
+      "sha256": "3e54d2dd1c316d9517382b08fe7f1cc6f2e217c13530e63f571e8693dfdc48ae",
+      "gitHead": "5b0e96ca2489a6df411fd9bd87d782e1d67149e2",
+      "extraction": {
+        "nodes": null,
+        "edges": null,
+        "joins": null,
+        "splits": null,
+        "signalEmitters": null,
+        "steps": null,
+        "chooses": 0,
+        "ifs": 0
+      }
+    },
+    {
+      "repo": "entropy",
+      "path": "nop-task/nop-task-core/src/test/resources/_vfs/nop/task/test/fc-ratelimit-nonpositive/v1.task.xml",
+      "identity": "_vfs/nop/task/test/fc-ratelimit-nonpositive/v1.task.xml",
+      "kind": "task",
+      "sha256": "6f62e880698e66e072858cb95f2a614e8798b6d95670bd5297ff1103b19422dc",
+      "gitHead": "5b0e96ca2489a6df411fd9bd87d782e1d67149e2",
+      "extraction": {
+        "nodes": null,
+        "edges": null,
+        "joins": null,
+        "splits": null,
+        "signalEmitters": null,
+        "steps": null,
+        "chooses": 0,
+        "ifs": 0
+      }
+    },
+    {
+      "repo": "entropy",
+      "path": "nop-task/nop-task-core/src/test/resources/_vfs/nop/task/test/fc-retry-negative/v1.task.xml",
+      "identity": "_vfs/nop/task/test/fc-retry-negative/v1.task.xml",
+      "kind": "task",
+      "sha256": "ba34f4c0514376efc1ffc363e2aa5516597702837a233545f86eb25aa90efaa5",
+      "gitHead": "5b0e96ca2489a6df411fd9bd87d782e1d67149e2",
+      "extraction": {
+        "nodes": null,
+        "edges": null,
+        "joins": null,
+        "splits": null,
+        "signalEmitters": null,
+        "steps": null,
+        "chooses": 0,
+        "ifs": 0
+      }
+    },
+    {
+      "repo": "entropy",
+      "path": "nop-task/nop-task-core/src/test/resources/_vfs/nop/task/test/fc-throttle-maxconcurrency-nonpositive/v1.task.xml",
+      "identity": "_vfs/nop/task/test/fc-throttle-maxconcurrency-nonpositive/v1.task.xml",
+      "kind": "task",
+      "sha256": "f8d8c8e838b8a7fc3506322024551f4d7a621ea3fb38346edc2b38d22fd09a79",
+      "gitHead": "5b0e96ca2489a6df411fd9bd87d782e1d67149e2",
+      "extraction": {
+        "nodes": null,
+        "edges": null,
+        "joins": null,
+        "splits": null,
+        "signalEmitters": null,
+        "steps": null,
+        "chooses": 0,
+        "ifs": 0
+      }
+    },
+    {
+      "repo": "entropy",
+      "path": "nop-task/nop-task-core/src/test/resources/_vfs/nop/task/test/fc-throttle-maxwait-negative/v1.task.xml",
+      "identity": "_vfs/nop/task/test/fc-throttle-maxwait-negative/v1.task.xml",
+      "kind": "task",
+      "sha256": "5082e90288d0f1f44431faa0041bce755b3c41f733fabe301b4450a99d4908cb",
+      "gitHead": "5b0e96ca2489a6df411fd9bd87d782e1d67149e2",
+      "extraction": {
+        "nodes": null,
+        "edges": null,
+        "joins": null,
+        "splits": null,
+        "signalEmitters": null,
+        "steps": null,
+        "chooses": 0,
+        "ifs": 0
+      }
+    },
+    {
+      "repo": "entropy",
+      "path": "nop-task/nop-task-core/src/test/resources/_vfs/nop/task/test/fc-timeout-negative/v1.task.xml",
+      "identity": "_vfs/nop/task/test/fc-timeout-negative/v1.task.xml",
+      "kind": "task",
+      "sha256": "40dab0a2844ab8227c2333a34a855861605b79b90f6cc7df715df1cb8c3d6ef4",
+      "gitHead": "5b0e96ca2489a6df411fd9bd87d782e1d67149e2",
+      "extraction": {
+        "nodes": null,
+        "edges": null,
+        "joins": null,
+        "splits": null,
+        "signalEmitters": null,
+        "steps": null,
+        "chooses": 0,
+        "ifs": 0
+      }
+    },
+    {
+      "repo": "entropy",
+      "path": "nop-task/nop-task-core/src/test/resources/_vfs/nop/task/test/fc-timeout-zero/v1.task.xml",
+      "identity": "_vfs/nop/task/test/fc-timeout-zero/v1.task.xml",
+      "kind": "task",
+      "sha256": "4eca29e8b29f5571dc3e669733866635fad21dc1650e46113539ad545451b335",
+      "gitHead": "5b0e96ca2489a6df411fd9bd87d782e1d67149e2",
+      "extraction": {
+        "nodes": null,
+        "edges": null,
+        "joins": null,
+        "splits": null,
+        "signalEmitters": null,
+        "steps": null,
+        "chooses": 0,
+        "ifs": 0
+      }
+    },
+    {
+      "repo": "entropy",
+      "path": "nop-task/nop-task-core/src/test/resources/_vfs/nop/task/test/fork-01/v1.task.xml",
+      "identity": "_vfs/nop/task/test/fork-01/v1.task.xml",
+      "kind": "task",
+      "sha256": "f72e69316e5144e75313f7c4594c70db5c16dfd953d7c4ae764d01816bb95086",
+      "gitHead": "5b0e96ca2489a6df411fd9bd87d782e1d67149e2",
+      "extraction": {
+        "nodes": null,
+        "edges": null,
+        "joins": null,
+        "splits": null,
+        "signalEmitters": null,
+        "steps": null,
+        "chooses": 0,
+        "ifs": 0
+      }
+    },
+    {
+      "repo": "entropy",
+      "path": "nop-task/nop-task-core/src/test/resources/_vfs/nop/task/test/fork-ignore-error/v1.task.xml",
+      "identity": "_vfs/nop/task/test/fork-ignore-error/v1.task.xml",
+      "kind": "task",
+      "sha256": "3637351842ad5be5834fcbbbca90d3ffff4a719957a25d7025f04ba436f23ebe",
+      "gitHead": "5b0e96ca2489a6df411fd9bd87d782e1d67149e2",
+      "extraction": {
+        "nodes": null,
+        "edges": null,
+        "joins": null,
+        "splits": null,
+        "signalEmitters": null,
+        "steps": null,
+        "chooses": 0,
+        "ifs": 0
+      }
+    },
+    {
+      "repo": "entropy",
+      "path": "nop-task/nop-task-core/src/test/resources/_vfs/nop/task/test/fork-n-01/v1.task.xml",
+      "identity": "_vfs/nop/task/test/fork-n-01/v1.task.xml",
+      "kind": "task",
+      "sha256": "836b22e1d1291e479c346cabf2c895b4917a9bf552e73abac88b3b2c681ed61d",
+      "gitHead": "5b0e96ca2489a6df411fd9bd87d782e1d67149e2",
+      "extraction": {
+        "nodes": null,
+        "edges": null,
+        "joins": null,
+        "splits": null,
+        "signalEmitters": null,
+        "steps": null,
+        "chooses": 0,
+        "ifs": 0
+      }
+    },
+    {
+      "repo": "entropy",
+      "path": "nop-task/nop-task-core/src/test/resources/_vfs/nop/task/test/fork-n-zero/v1.task.xml",
+      "identity": "_vfs/nop/task/test/fork-n-zero/v1.task.xml",
+      "kind": "task",
+      "sha256": "b8cb7fe7d88f1d42cc27f041c18365751f0298fe3f0f110e8bf4c083dc4ccd3b",
+      "gitHead": "5b0e96ca2489a6df411fd9bd87d782e1d67149e2",
+      "extraction": {
+        "nodes": null,
+        "edges": null,
+        "joins": null,
+        "splits": null,
+        "signalEmitters": null,
+        "steps": null,
+        "chooses": 0,
+        "ifs": 0
+      }
+    },
+    {
+      "repo": "entropy",
+      "path": "nop-task/nop-task-core/src/test/resources/_vfs/nop/task/test/fork-null-producer/v1.task.xml",
+      "identity": "_vfs/nop/task/test/fork-null-producer/v1.task.xml",
+      "kind": "task",
+      "sha256": "b93a33a1401e370980dde4ea27b0abbe11b83e1c1228f26a68ba3dd077fe2bc5",
+      "gitHead": "5b0e96ca2489a6df411fd9bd87d782e1d67149e2",
+      "extraction": {
+        "nodes": null,
+        "edges": null,
+        "joins": null,
+        "splits": null,
+        "signalEmitters": null,
+        "steps": null,
+        "chooses": 0,
+        "ifs": 0
+      }
+    },
+    {
+      "repo": "entropy",
+      "path": "nop-task/nop-task-core/src/test/resources/_vfs/nop/task/test/graph-01/v1.task.xml",
+      "identity": "_vfs/nop/task/test/graph-01/v1.task.xml",
+      "kind": "task",
+      "sha256": "49ae4da6c100127aceb9d0dd27df61da35268da845d2ea38d3104ab2f0832b01",
+      "gitHead": "5b0e96ca2489a6df411fd9bd87d782e1d67149e2",
+      "extraction": {
+        "nodes": null,
+        "edges": null,
+        "joins": null,
+        "splits": null,
+        "signalEmitters": null,
+        "steps": null,
+        "chooses": 0,
+        "ifs": 0
+      }
+    },
+    {
+      "repo": "entropy",
+      "path": "nop-task/nop-task-core/src/test/resources/_vfs/nop/task/test/graph-enter-wait-overlap/v1.task.xml",
+      "identity": "_vfs/nop/task/test/graph-enter-wait-overlap/v1.task.xml",
+      "kind": "task",
+      "sha256": "c210f3c461648e5aed903e2860add042e0c3046dd3233c0bd8d7c8dcc3e0721a",
+      "gitHead": "5b0e96ca2489a6df411fd9bd87d782e1d67149e2",
+      "extraction": {
+        "nodes": null,
+        "edges": null,
+        "joins": null,
+        "splits": null,
+        "signalEmitters": null,
+        "steps": null,
+        "chooses": 0,
+        "ifs": 0
+      }
+    },
+    {
+      "repo": "entropy",
+      "path": "nop-task/nop-task-core/src/test/resources/_vfs/nop/task/test/graph-error-01/v1.task.xml",
+      "identity": "_vfs/nop/task/test/graph-error-01/v1.task.xml",
+      "kind": "task",
+      "sha256": "405ca169eb11ec831094738cbfca56df8609f6dfb5ee50918850f4f19ae9e1d5",
+      "gitHead": "5b0e96ca2489a6df411fd9bd87d782e1d67149e2",
+      "extraction": {
+        "nodes": null,
+        "edges": null,
+        "joins": null,
+        "splits": null,
+        "signalEmitters": null,
+        "steps": null,
+        "chooses": 0,
+        "ifs": 0
+      }
+    },
+    {
+      "repo": "entropy",
+      "path": "nop-task/nop-task-core/src/test/resources/_vfs/nop/task/test/graph-error-skip-01/v1.task.xml",
+      "identity": "_vfs/nop/task/test/graph-error-skip-01/v1.task.xml",
+      "kind": "task",
+      "sha256": "40711230241738e0c15bfac7b45c9c016301144f4daa3930bf932cf35e7e49d7",
+      "gitHead": "5b0e96ca2489a6df411fd9bd87d782e1d67149e2",
+      "extraction": {
+        "nodes": null,
+        "edges": null,
+        "joins": null,
+        "splits": null,
+        "signalEmitters": null,
+        "steps": null,
+        "chooses": 0,
+        "ifs": 0
+      }
+    },
+    {
+      "repo": "entropy",
+      "path": "nop-task/nop-task-core/src/test/resources/_vfs/nop/task/test/graph-fail-fast/v1.task.xml",
+      "identity": "_vfs/nop/task/test/graph-fail-fast/v1.task.xml",
+      "kind": "task",
+      "sha256": "ebbae3a5d371493e8923afab0db4a359ae676b74da611ca34fba4c39e5c42a8d",
+      "gitHead": "5b0e96ca2489a6df411fd9bd87d782e1d67149e2",
+      "extraction": {
+        "nodes": null,
+        "edges": null,
+        "joins": null,
+        "splits": null,
+        "signalEmitters": null,
+        "steps": null,
+        "chooses": 0,
+        "ifs": 0
+      }
+    },
+    {
+      "repo": "entropy",
+      "path": "nop-task/nop-task-core/src/test/resources/_vfs/nop/task/test/graph-on-error/v1.task.xml",
+      "identity": "_vfs/nop/task/test/graph-on-error/v1.task.xml",
+      "kind": "task",
+      "sha256": "701f514aae85fa3a6895cc02074623baa4845acfe355d5f0ec1463a2e5143eaa",
+      "gitHead": "5b0e96ca2489a6df411fd9bd87d782e1d67149e2",
+      "extraction": {
+        "nodes": null,
+        "edges": null,
+        "joins": null,
+        "splits": null,
+        "signalEmitters": null,
+        "steps": null,
+        "chooses": 0,
+        "ifs": 0
+      }
+    },
+    {
+      "repo": "entropy",
+      "path": "nop-task/nop-task-core/src/test/resources/_vfs/nop/task/test/graph-unknown-enter/v1.task.xml",
+      "identity": "_vfs/nop/task/test/graph-unknown-enter/v1.task.xml",
+      "kind": "task",
+      "sha256": "ede96ce3c102578fc1d96ed6564cc2d6e056cdceaa1d28901f2c445fc194bffb",
+      "gitHead": "5b0e96ca2489a6df411fd9bd87d782e1d67149e2",
+      "extraction": {
+        "nodes": null,
+        "edges": null,
+        "joins": null,
+        "splits": null,
+        "signalEmitters": null,
+        "steps": null,
+        "chooses": 0,
+        "ifs": 0
+      }
+    },
+    {
+      "repo": "entropy",
+      "path": "nop-task/nop-task-core/src/test/resources/_vfs/nop/task/test/graph-unknown-exit/v1.task.xml",
+      "identity": "_vfs/nop/task/test/graph-unknown-exit/v1.task.xml",
+      "kind": "task",
+      "sha256": "40819b353574314f50eb9d3e49404ea0f53c931587fd65b5548f10a9008b35fe",
+      "gitHead": "5b0e96ca2489a6df411fd9bd87d782e1d67149e2",
+      "extraction": {
+        "nodes": null,
+        "edges": null,
+        "joins": null,
+        "splits": null,
+        "signalEmitters": null,
+        "steps": null,
+        "chooses": 0,
+        "ifs": 0
+      }
+    },
+    {
+      "repo": "entropy",
+      "path": "nop-task/nop-task-core/src/test/resources/_vfs/nop/task/test/if-nested-badref/v1.task.xml",
+      "identity": "_vfs/nop/task/test/if-nested-badref/v1.task.xml",
+      "kind": "task",
+      "sha256": "dfafad6d400c5cf55b96fcc602b0fe8ccd4031523307bdcb0fc44875fb96053e",
+      "gitHead": "5b0e96ca2489a6df411fd9bd87d782e1d67149e2",
+      "extraction": {
+        "nodes": null,
+        "edges": null,
+        "joins": null,
+        "splits": null,
+        "signalEmitters": null,
+        "steps": null,
+        "chooses": 0,
+        "ifs": 1
+      }
+    },
+    {
+      "repo": "entropy",
+      "path": "nop-task/nop-task-core/src/test/resources/_vfs/nop/task/test/invoke-01/v1.task.xml",
+      "identity": "_vfs/nop/task/test/invoke-01/v1.task.xml",
+      "kind": "task",
+      "sha256": "ac5c4b57d662f2ef28f073bc3fee531b5bd9af59e54a4595547540caa4deba68",
+      "gitHead": "5b0e96ca2489a6df411fd9bd87d782e1d67149e2",
+      "extraction": {
+        "nodes": null,
+        "edges": null,
+        "joins": null,
+        "splits": null,
+        "signalEmitters": null,
+        "steps": null,
+        "chooses": 0,
+        "ifs": 0
+      }
+    },
+    {
+      "repo": "entropy",
+      "path": "nop-task/nop-task-core/src/test/resources/_vfs/nop/task/test/invoke-static/v1.task.xml",
+      "identity": "_vfs/nop/task/test/invoke-static/v1.task.xml",
+      "kind": "task",
+      "sha256": "69574f4202a22c3f18a383e31bfaecd918e415f2107482960355b43ac829fdb0",
+      "gitHead": "5b0e96ca2489a6df411fd9bd87d782e1d67149e2",
+      "extraction": {
+        "nodes": null,
+        "edges": null,
+        "joins": null,
+        "splits": null,
+        "signalEmitters": null,
+        "steps": null,
+        "chooses": 0,
+        "ifs": 0
+      }
+    },
+    {
+      "repo": "entropy",
+      "path": "nop-task/nop-task-core/src/test/resources/_vfs/nop/task/test/loop-01/v1.task.xml",
+      "identity": "_vfs/nop/task/test/loop-01/v1.task.xml",
+      "kind": "task",
+      "sha256": "c9a5498acbe62df97821620339894138d150f9577f1ea29dd8da7cad8caec8a2",
+      "gitHead": "5b0e96ca2489a6df411fd9bd87d782e1d67149e2",
+      "extraction": {
+        "nodes": null,
+        "edges": null,
+        "joins": null,
+        "splits": null,
+        "signalEmitters": null,
+        "steps": null,
+        "chooses": 0,
+        "ifs": 0
+      }
+    },
+    {
+      "repo": "entropy",
+      "path": "nop-task/nop-task-core/src/test/resources/_vfs/nop/task/test/loop-n-01/v1.task.xml",
+      "identity": "_vfs/nop/task/test/loop-n-01/v1.task.xml",
+      "kind": "task",
+      "sha256": "d9e4777c830acecda67ea9d3b66ec6939d6a2d1d4f0832528ffba1e63915c7ba",
+      "gitHead": "5b0e96ca2489a6df411fd9bd87d782e1d67149e2",
+      "extraction": {
+        "nodes": null,
+        "edges": null,
+        "joins": null,
+        "splits": null,
+        "signalEmitters": null,
+        "steps": null,
+        "chooses": 0,
+        "ifs": 0
+      }
+    },
+    {
+      "repo": "entropy",
+      "path": "nop-task/nop-task-core/src/test/resources/_vfs/nop/task/test/mandatory-input-01/v1.task.xml",
+      "identity": "_vfs/nop/task/test/mandatory-input-01/v1.task.xml",
+      "kind": "task",
+      "sha256": "df0f282323ee7ce3d3b73e77d0a48ce1d0047b6dd56bdbe25f2567b06ea64c16",
+      "gitHead": "5b0e96ca2489a6df411fd9bd87d782e1d67149e2",
+      "extraction": {
+        "nodes": null,
+        "edges": null,
+        "joins": null,
+        "splits": null,
+        "signalEmitters": null,
+        "steps": null,
+        "chooses": 0,
+        "ifs": 0
+      }
+    },
+    {
+      "repo": "entropy",
+      "path": "nop-task/nop-task-core/src/test/resources/_vfs/nop/task/test/mandatory-input-empty-01/v1.task.xml",
+      "identity": "_vfs/nop/task/test/mandatory-input-empty-01/v1.task.xml",
+      "kind": "task",
+      "sha256": "4b865e7646a483859ce0dc4575dddf61c8860335187056425aa9814abe054501",
+      "gitHead": "5b0e96ca2489a6df411fd9bd87d782e1d67149e2",
+      "extraction": {
+        "nodes": null,
+        "edges": null,
+        "joins": null,
+        "splits": null,
+        "signalEmitters": null,
+        "steps": null,
+        "chooses": 0,
+        "ifs": 0
+      }
+    },
+    {
+      "repo": "entropy",
+      "path": "nop-task/nop-task-core/src/test/resources/_vfs/nop/task/test/metrics-off-failed/v1.task.xml",
+      "identity": "_vfs/nop/task/test/metrics-off-failed/v1.task.xml",
+      "kind": "task",
+      "sha256": "9166837d923eb8dab4ff04c69f3e86ac612404399302dadf30c1bf471ea88fea",
+      "gitHead": "5b0e96ca2489a6df411fd9bd87d782e1d67149e2",
+      "extraction": {
+        "nodes": null,
+        "edges": null,
+        "joins": null,
+        "splits": null,
+        "signalEmitters": null,
+        "steps": null,
+        "chooses": 0,
+        "ifs": 0
+      }
+    },
+    {
+      "repo": "entropy",
+      "path": "nop-task/nop-task-core/src/test/resources/_vfs/nop/task/test/nested-if-bad-ref/v1.task.xml",
+      "identity": "_vfs/nop/task/test/nested-if-bad-ref/v1.task.xml",
+      "kind": "task",
+      "sha256": "e04325b7af372d665e86456fe244994d24074f5308d31b76cd6a82ff026f3305",
+      "gitHead": "5b0e96ca2489a6df411fd9bd87d782e1d67149e2",
+      "extraction": {
+        "nodes": null,
+        "edges": null,
+        "joins": null,
+        "splits": null,
+        "signalEmitters": null,
+        "steps": null,
+        "chooses": 0,
+        "ifs": 2
+      }
+    },
+    {
+      "repo": "entropy",
+      "path": "nop-task/nop-task-core/src/test/resources/_vfs/nop/task/test/next-jump-01/v1.task.xml",
+      "identity": "_vfs/nop/task/test/next-jump-01/v1.task.xml",
+      "kind": "task",
+      "sha256": "11cadd864d919efc25847018d312b1cadfea95649f61cfa75a5d268ff49133f5",
+      "gitHead": "5b0e96ca2489a6df411fd9bd87d782e1d67149e2",
+      "extraction": {
+        "nodes": null,
+        "edges": null,
+        "joins": null,
+        "splits": null,
+        "signalEmitters": null,
+        "steps": null,
+        "chooses": 0,
+        "ifs": 0
+      }
+    },
+    {
+      "repo": "entropy",
+      "path": "nop-task/nop-task-core/src/test/resources/_vfs/nop/task/test/next-step-error/v1.task.xml",
+      "identity": "_vfs/nop/task/test/next-step-error/v1.task.xml",
+      "kind": "task",
+      "sha256": "953367fa90628be27810ac1c4d8bfbd8eaa2c218f62ae518563dd3f120f7d614",
+      "gitHead": "5b0e96ca2489a6df411fd9bd87d782e1d67149e2",
+      "extraction": {
+        "nodes": null,
+        "edges": null,
+        "joins": null,
+        "splits": null,
+        "signalEmitters": null,
+        "steps": null,
+        "chooses": 0,
+        "ifs": 0
+      }
+    },
+    {
+      "repo": "entropy",
+      "path": "nop-task/nop-task-core/src/test/resources/_vfs/nop/task/test/parallel-01/v1.task.xml",
+      "identity": "_vfs/nop/task/test/parallel-01/v1.task.xml",
+      "kind": "task",
+      "sha256": "b0ecac28bcd0addd4e819f7e17e5d45b888400b704cde54eb4b04295197b31de",
+      "gitHead": "5b0e96ca2489a6df411fd9bd87d782e1d67149e2",
+      "extraction": {
+        "nodes": null,
+        "edges": null,
+        "joins": null,
+        "splits": null,
+        "signalEmitters": null,
+        "steps": null,
+        "chooses": 0,
+        "ifs": 0
+      }
+    },
+    {
+      "repo": "entropy",
+      "path": "nop-task/nop-task-core/src/test/resources/_vfs/nop/task/test/parallel-any-placeholder/v1.task.xml",
+      "identity": "_vfs/nop/task/test/parallel-any-placeholder/v1.task.xml",
+      "kind": "task",
+      "sha256": "3aa32a01214d2a78c10e04387188164aeb25477aa59f16a1a9bff965c371b57a",
+      "gitHead": "5b0e96ca2489a6df411fd9bd87d782e1d67149e2",
+      "extraction": {
+        "nodes": null,
+        "edges": null,
+        "joins": null,
+        "splits": null,
+        "signalEmitters": null,
+        "steps": null,
+        "chooses": 0,
+        "ifs": 0
+      }
+    },
+    {
+      "repo": "entropy",
+      "path": "nop-task/nop-task-core/src/test/resources/_vfs/nop/task/test/r408-error-throw-step/v1.task.xml",
+      "identity": "_vfs/nop/task/test/r408-error-throw-step/v1.task.xml",
+      "kind": "task",
+      "sha256": "ab1191e418994061a52aec332888b9871e06709b2bf18a54e29e90842fc50b59",
+      "gitHead": "5b0e96ca2489a6df411fd9bd87d782e1d67149e2",
+      "extraction": {
+        "nodes": null,
+        "edges": null,
+        "joins": null,
+        "splits": null,
+        "signalEmitters": null,
+        "steps": null,
+        "chooses": 0,
+        "ifs": 0
+      }
+    },
+    {
+      "repo": "entropy",
+      "path": "nop-task/nop-task-core/src/test/resources/_vfs/nop/task/test/r408-forkn-over-limit/v1.task.xml",
+      "identity": "_vfs/nop/task/test/r408-forkn-over-limit/v1.task.xml",
+      "kind": "task",
+      "sha256": "f0f6332192903534a60bfc01e83d4e05f248f3594e8a59b09c5f55bcc89eae1a",
+      "gitHead": "5b0e96ca2489a6df411fd9bd87d782e1d67149e2",
+      "extraction": {
+        "nodes": null,
+        "edges": null,
+        "joins": null,
+        "splits": null,
+        "signalEmitters": null,
+        "steps": null,
+        "chooses": 0,
+        "ifs": 0
+      }
+    },
+    {
+      "repo": "entropy",
+      "path": "nop-task/nop-task-core/src/test/resources/_vfs/nop/task/test/r408-loopn-over-limit/v1.task.xml",
+      "identity": "_vfs/nop/task/test/r408-loopn-over-limit/v1.task.xml",
+      "kind": "task",
+      "sha256": "4b10feaaa165ccd206782dde8f3f29e96fe4e7df4e3b98372d7679fd4b2bee2a",
+      "gitHead": "5b0e96ca2489a6df411fd9bd87d782e1d67149e2",
+      "extraction": {
+        "nodes": null,
+        "edges": null,
+        "joins": null,
+        "splits": null,
+        "signalEmitters": null,
+        "steps": null,
+        "chooses": 0,
+        "ifs": 0
+      }
+    },
+    {
+      "repo": "entropy",
+      "path": "nop-task/nop-task-core/src/test/resources/_vfs/nop/task/test/r408-sleep-over-limit/v1.task.xml",
+      "identity": "_vfs/nop/task/test/r408-sleep-over-limit/v1.task.xml",
+      "kind": "task",
+      "sha256": "d5d659853cc7debc13ef3250c56c75973d7df737feb41eecaf72a06376d63287",
+      "gitHead": "5b0e96ca2489a6df411fd9bd87d782e1d67149e2",
+      "extraction": {
+        "nodes": null,
+        "edges": null,
+        "joins": null,
+        "splits": null,
+        "signalEmitters": null,
+        "steps": null,
+        "chooses": 0,
+        "ifs": 0
+      }
+    },
+    {
+      "repo": "entropy",
+      "path": "nop-task/nop-task-core/src/test/resources/_vfs/nop/task/test/r408-throttle-fork-siblings/v1.task.xml",
+      "identity": "_vfs/nop/task/test/r408-throttle-fork-siblings/v1.task.xml",
+      "kind": "task",
+      "sha256": "ff889ba22eabc8bc0aa611548cb25ed10681532769a374fb79019b31cb8e3ebb",
+      "gitHead": "5b0e96ca2489a6df411fd9bd87d782e1d67149e2",
+      "extraction": {
+        "nodes": null,
+        "edges": null,
+        "joins": null,
+        "splits": null,
+        "signalEmitters": null,
+        "steps": null,
+        "chooses": 0,
+        "ifs": 0
+      }
+    },
+    {
+      "repo": "entropy",
+      "path": "nop-task/nop-task-core/src/test/resources/_vfs/nop/task/test/r408-throttle-selfcall/v1.task.xml",
+      "identity": "_vfs/nop/task/test/r408-throttle-selfcall/v1.task.xml",
+      "kind": "task",
+      "sha256": "86532a7a26253ac3d86342580de5cb846a275b5a2395603d942aa9f7c6dfe55d",
+      "gitHead": "5b0e96ca2489a6df411fd9bd87d782e1d67149e2",
+      "extraction": {
+        "nodes": null,
+        "edges": null,
+        "joins": null,
+        "splits": null,
+        "signalEmitters": null,
+        "steps": null,
+        "chooses": 0,
+        "ifs": 0
+      }
+    },
+    {
+      "repo": "entropy",
+      "path": "nop-task/nop-task-core/src/test/resources/_vfs/nop/task/test/r408-throttle-shared-key-nested/v1.task.xml",
+      "identity": "_vfs/nop/task/test/r408-throttle-shared-key-nested/v1.task.xml",
+      "kind": "task",
+      "sha256": "ea9a99b03fd673376d865a29b62123c0fe6afa5c07fd05d2a5f2eb83ce20cd37",
+      "gitHead": "5b0e96ca2489a6df411fd9bd87d782e1d67149e2",
+      "extraction": {
+        "nodes": null,
+        "edges": null,
+        "joins": null,
+        "splits": null,
+        "signalEmitters": null,
+        "steps": null,
+        "chooses": 0,
+        "ifs": 0
+      }
+    },
+    {
+      "repo": "entropy",
+      "path": "nop-task/nop-task-core/src/test/resources/_vfs/nop/task/test/r409-loop-fork-scope/v1.task.xml",
+      "identity": "_vfs/nop/task/test/r409-loop-fork-scope/v1.task.xml",
+      "kind": "task",
+      "sha256": "2daa256f0af40bc41844ebca13c0ac2d2d1ef3dd4185eede55df80887e6086c4",
+      "gitHead": "5b0e96ca2489a6df411fd9bd87d782e1d67149e2",
+      "extraction": {
+        "nodes": null,
+        "edges": null,
+        "joins": null,
+        "splits": null,
+        "signalEmitters": null,
+        "steps": null,
+        "chooses": 0,
+        "ifs": 0
+      }
+    },
+    {
+      "repo": "entropy",
+      "path": "nop-task/nop-task-core/src/test/resources/_vfs/nop/task/test/r409-loop-key-scope/v1.task.xml",
+      "identity": "_vfs/nop/task/test/r409-loop-key-scope/v1.task.xml",
+      "kind": "task",
+      "sha256": "00bf1ed775252e792948133def4ab33ea34662cd49154313330268e68095754e",
+      "gitHead": "5b0e96ca2489a6df411fd9bd87d782e1d67149e2",
+      "extraction": {
+        "nodes": null,
+        "edges": null,
+        "joins": null,
+        "splits": null,
+        "signalEmitters": null,
+        "steps": null,
+        "chooses": 0,
+        "ifs": 0
+      }
+    },
+    {
+      "repo": "entropy",
+      "path": "nop-task/nop-task-core/src/test/resources/_vfs/nop/task/test/run-on-context-01/v1.task.xml",
+      "identity": "_vfs/nop/task/test/run-on-context-01/v1.task.xml",
+      "kind": "task",
+      "sha256": "5d2691c551864fe40fa4739234c73fb3b9eb7eb98c245eaa30e5f47008b188ac",
+      "gitHead": "5b0e96ca2489a6df411fd9bd87d782e1d67149e2",
+      "extraction": {
+        "nodes": null,
+        "edges": null,
+        "joins": null,
+        "splits": null,
+        "signalEmitters": null,
+        "steps": null,
+        "chooses": 0,
+        "ifs": 0
+      }
+    },
+    {
+      "repo": "entropy",
+      "path": "nop-task/nop-task-core/src/test/resources/_vfs/nop/task/test/scope/v1.task.xml",
+      "identity": "_vfs/nop/task/test/scope/v1.task.xml",
+      "kind": "task",
+      "sha256": "f47cad16e9185b185b52b330834341da2b248e17d7a316733b970b964d445a10",
+      "gitHead": "5b0e96ca2489a6df411fd9bd87d782e1d67149e2",
+      "extraction": {
+        "nodes": null,
+        "edges": null,
+        "joins": null,
+        "splits": null,
+        "signalEmitters": null,
+        "steps": null,
+        "chooses": 0,
+        "ifs": 0
+      }
+    },
+    {
+      "repo": "entropy",
+      "path": "nop-task/nop-task-core/src/test/resources/_vfs/nop/task/test/sequential-01/v1.task.xml",
+      "identity": "_vfs/nop/task/test/sequential-01/v1.task.xml",
+      "kind": "task",
+      "sha256": "dc85a6c420ca8cb25840c7bc18b215c4ff7755948081d73a9633aebaf53fcc01",
+      "gitHead": "5b0e96ca2489a6df411fd9bd87d782e1d67149e2",
+      "extraction": {
+        "nodes": null,
+        "edges": null,
+        "joins": null,
+        "splits": null,
+        "signalEmitters": null,
+        "steps": null,
+        "chooses": 0,
+        "ifs": 0
+      }
+    },
+    {
+      "repo": "entropy",
+      "path": "nop-task/nop-task-core/src/test/resources/_vfs/nop/task/test/simple-01/v1.task.xml",
+      "identity": "_vfs/nop/task/test/simple-01/v1.task.xml",
+      "kind": "task",
+      "sha256": "d06c60e20554a8b715ec789d06dba0815c78c55b450886b9505a6cf8b1bf15cd",
+      "gitHead": "5b0e96ca2489a6df411fd9bd87d782e1d67149e2",
+      "extraction": {
+        "nodes": null,
+        "edges": null,
+        "joins": null,
+        "splits": null,
+        "signalEmitters": null,
+        "steps": null,
+        "chooses": 0,
+        "ifs": 0
+      }
+    },
+    {
+      "repo": "entropy",
+      "path": "nop-task/nop-task-core/src/test/resources/_vfs/nop/task/test/sleep-01/v1.task.xml",
+      "identity": "_vfs/nop/task/test/sleep-01/v1.task.xml",
+      "kind": "task",
+      "sha256": "9e675b4345ad3b1bb6b84c057042cde4b2541773993cc1a5fc968feab064380a",
+      "gitHead": "5b0e96ca2489a6df411fd9bd87d782e1d67149e2",
+      "extraction": {
+        "nodes": null,
+        "edges": null,
+        "joins": null,
+        "splits": null,
+        "signalEmitters": null,
+        "steps": null,
+        "chooses": 0,
+        "ifs": 0
+      }
+    },
+    {
+      "repo": "entropy",
+      "path": "nop-task/nop-task-core/src/test/resources/_vfs/nop/task/test/sub-task/v1.task.xml",
+      "identity": "_vfs/nop/task/test/sub-task/v1.task.xml",
+      "kind": "task",
+      "sha256": "b8772cb8864e42080f1bdf29faaf5bc0920aa8d7a722edea3f72f72f3e97d939",
+      "gitHead": "5b0e96ca2489a6df411fd9bd87d782e1d67149e2",
+      "extraction": {
+        "nodes": null,
+        "edges": null,
+        "joins": null,
+        "splits": null,
+        "signalEmitters": null,
+        "steps": null,
+        "chooses": 0,
+        "ifs": 0
+      }
+    },
+    {
+      "repo": "entropy",
+      "path": "nop-task/nop-task-core/src/test/resources/_vfs/nop/task/test/suspend-01/v1.task.xml",
+      "identity": "_vfs/nop/task/test/suspend-01/v1.task.xml",
+      "kind": "task",
+      "sha256": "0ff9bf42716db2319aa7138390e47860f2902f00e242abc74aa7dec87dda8314",
+      "gitHead": "5b0e96ca2489a6df411fd9bd87d782e1d67149e2",
+      "extraction": {
+        "nodes": null,
+        "edges": null,
+        "joins": null,
+        "splits": null,
+        "signalEmitters": null,
+        "steps": null,
+        "chooses": 0,
+        "ifs": 0
+      }
+    },
+    {
+      "repo": "entropy",
+      "path": "nop-task/nop-task-core/src/test/resources/_vfs/nop/task/test/suspend-fork/v1.task.xml",
+      "identity": "_vfs/nop/task/test/suspend-fork/v1.task.xml",
+      "kind": "task",
+      "sha256": "be0bc937329c0d445804dc8b09757b870415894804d7edaaee104ee693fa4f9b",
+      "gitHead": "5b0e96ca2489a6df411fd9bd87d782e1d67149e2",
+      "extraction": {
+        "nodes": null,
+        "edges": null,
+        "joins": null,
+        "splits": null,
+        "signalEmitters": null,
+        "steps": null,
+        "chooses": 0,
+        "ifs": 0
+      }
+    },
+    {
+      "repo": "entropy",
+      "path": "nop-task/nop-task-core/src/test/resources/_vfs/nop/task/test/suspend-graph/v1.task.xml",
+      "identity": "_vfs/nop/task/test/suspend-graph/v1.task.xml",
+      "kind": "task",
+      "sha256": "3ab668593de15c1cdfbe02d93e2b9aedd77480cc5c1be5a4b1be05b3c1564616",
+      "gitHead": "5b0e96ca2489a6df411fd9bd87d782e1d67149e2",
+      "extraction": {
+        "nodes": null,
+        "edges": null,
+        "joins": null,
+        "splits": null,
+        "signalEmitters": null,
+        "steps": null,
+        "chooses": 0,
+        "ifs": 0
+      }
+    },
+    {
+      "repo": "entropy",
+      "path": "nop-task/nop-task-core/src/test/resources/_vfs/nop/task/test/suspend-parallel/v1.task.xml",
+      "identity": "_vfs/nop/task/test/suspend-parallel/v1.task.xml",
+      "kind": "task",
+      "sha256": "72236afee33ad25c61686eae6c3fa1daa0e54cd5bf05b792073136fe86c7e23c",
+      "gitHead": "5b0e96ca2489a6df411fd9bd87d782e1d67149e2",
+      "extraction": {
+        "nodes": null,
+        "edges": null,
+        "joins": null,
+        "splits": null,
+        "signalEmitters": null,
+        "steps": null,
+        "chooses": 0,
+        "ifs": 0
+      }
+    },
+    {
+      "repo": "entropy",
+      "path": "nop-task/nop-task-core/src/test/resources/_vfs/nop/task/test/suspend-plain/v1.task.xml",
+      "identity": "_vfs/nop/task/test/suspend-plain/v1.task.xml",
+      "kind": "task",
+      "sha256": "11f571952e76b7975678648beec1aab012c330010fdf3f6a92ff6e11013c6b76",
+      "gitHead": "5b0e96ca2489a6df411fd9bd87d782e1d67149e2",
+      "extraction": {
+        "nodes": null,
+        "edges": null,
+        "joins": null,
+        "splits": null,
+        "signalEmitters": null,
+        "steps": null,
+        "chooses": 0,
+        "ifs": 0
+      }
+    },
+    {
+      "repo": "entropy",
+      "path": "nop-task/nop-task-core/src/test/resources/_vfs/nop/task/test/suspend-selector-async/v1.task.xml",
+      "identity": "_vfs/nop/task/test/suspend-selector-async/v1.task.xml",
+      "kind": "task",
+      "sha256": "16d1f883467426f2b94fbcb15c29438ab9d4f06e32c8d3d9e6a4559647be9319",
+      "gitHead": "5b0e96ca2489a6df411fd9bd87d782e1d67149e2",
+      "extraction": {
+        "nodes": null,
+        "edges": null,
+        "joins": null,
+        "splits": null,
+        "signalEmitters": null,
+        "steps": null,
+        "chooses": 0,
+        "ifs": 0
+      }
+    },
+    {
+      "repo": "entropy",
+      "path": "nop-task/nop-task-core/src/test/resources/_vfs/nop/task/test/suspend-sequential-async/v1.task.xml",
+      "identity": "_vfs/nop/task/test/suspend-sequential-async/v1.task.xml",
+      "kind": "task",
+      "sha256": "a79fca68a7c88dd5427fb82f9233529954540c0fb70a9f54483d962dc16d3ab6",
+      "gitHead": "5b0e96ca2489a6df411fd9bd87d782e1d67149e2",
+      "extraction": {
+        "nodes": null,
+        "edges": null,
+        "joins": null,
+        "splits": null,
+        "signalEmitters": null,
+        "steps": null,
+        "chooses": 0,
+        "ifs": 0
+      }
+    },
+    {
+      "repo": "entropy",
+      "path": "nop-task/nop-task-core/src/test/resources/_vfs/nop/task/test/suspend-with-output/v1.task.xml",
+      "identity": "_vfs/nop/task/test/suspend-with-output/v1.task.xml",
+      "kind": "task",
+      "sha256": "69c15dd6fa24a11a1e1d17a0f4ca70a4305110202bd100528f67acc36d9db71a",
+      "gitHead": "5b0e96ca2489a6df411fd9bd87d782e1d67149e2",
+      "extraction": {
+        "nodes": null,
+        "edges": null,
+        "joins": null,
+        "splits": null,
+        "signalEmitters": null,
+        "steps": null,
+        "chooses": 0,
+        "ifs": 0
+      }
+    },
+    {
+      "repo": "entropy",
+      "path": "nop-task/nop-task-core/src/test/resources/_vfs/nop/task/test/task-mandatory-input-empty/v1.task.xml",
+      "identity": "_vfs/nop/task/test/task-mandatory-input-empty/v1.task.xml",
+      "kind": "task",
+      "sha256": "5071467953db46d22684a63fc7dbaf52a5a44a82d5f066f62168edcdecfa56aa",
+      "gitHead": "5b0e96ca2489a6df411fd9bd87d782e1d67149e2",
+      "extraction": {
+        "nodes": null,
+        "edges": null,
+        "joins": null,
+        "splits": null,
+        "signalEmitters": null,
+        "steps": null,
+        "chooses": 0,
+        "ifs": 0
+      }
+    },
+    {
+      "repo": "entropy",
+      "path": "nop-task/nop-task-core/src/test/resources/_vfs/nop/task/test/terminal-state-cancel-kill/v1.task.xml",
+      "identity": "_vfs/nop/task/test/terminal-state-cancel-kill/v1.task.xml",
+      "kind": "task",
+      "sha256": "bb59c9244a561fde7be6201c5bf0b0ee02c9232514207ef91501162c1666b355",
+      "gitHead": "5b0e96ca2489a6df411fd9bd87d782e1d67149e2",
+      "extraction": {
+        "nodes": null,
+        "edges": null,
+        "joins": null,
+        "splits": null,
+        "signalEmitters": null,
+        "steps": null,
+        "chooses": 0,
+        "ifs": 0
+      }
+    },
+    {
+      "repo": "entropy",
+      "path": "nop-task/nop-task-core/src/test/resources/_vfs/nop/task/test/terminal-state-cancel-timeout/v1.task.xml",
+      "identity": "_vfs/nop/task/test/terminal-state-cancel-timeout/v1.task.xml",
+      "kind": "task",
+      "sha256": "8854417e957400e884b4d48c89e1564c3397b1d604a3403d4b47937671cbdccf",
+      "gitHead": "5b0e96ca2489a6df411fd9bd87d782e1d67149e2",
+      "extraction": {
+        "nodes": null,
+        "edges": null,
+        "joins": null,
+        "splits": null,
+        "signalEmitters": null,
+        "steps": null,
+        "chooses": 0,
+        "ifs": 0
+      }
+    },
+    {
+      "repo": "entropy",
+      "path": "nop-task/nop-task-core/src/test/resources/_vfs/nop/task/test/terminal-state-persist-failed/v1.task.xml",
+      "identity": "_vfs/nop/task/test/terminal-state-persist-failed/v1.task.xml",
+      "kind": "task",
+      "sha256": "d86e108b64fd1863c12fd7417e1e3371e75512354c2754a5cd9dd5012a2a6b35",
+      "gitHead": "5b0e96ca2489a6df411fd9bd87d782e1d67149e2",
+      "extraction": {
+        "nodes": null,
+        "edges": null,
+        "joins": null,
+        "splits": null,
+        "signalEmitters": null,
+        "steps": null,
+        "chooses": 0,
+        "ifs": 0
+      }
+    },
+    {
+      "repo": "entropy",
+      "path": "nop-task/nop-task-core/src/test/resources/_vfs/nop/task/test/terminal-state-persist-success/v1.task.xml",
+      "identity": "_vfs/nop/task/test/terminal-state-persist-success/v1.task.xml",
+      "kind": "task",
+      "sha256": "5ee8e67d5bea81acabdf17d6ebbc0878eedd0c2e7086ba069bb2121b8bc4920a",
+      "gitHead": "5b0e96ca2489a6df411fd9bd87d782e1d67149e2",
+      "extraction": {
+        "nodes": null,
+        "edges": null,
+        "joins": null,
+        "splits": null,
+        "signalEmitters": null,
+        "steps": null,
+        "chooses": 0,
+        "ifs": 0
+      }
+    },
+    {
+      "repo": "entropy",
+      "path": "nop-task/nop-task-core/src/test/resources/_vfs/nop/task/test/test/throttle-01/v1.task.xml",
+      "identity": "_vfs/nop/task/test/test/throttle-01/v1.task.xml",
+      "kind": "task",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "gitHead": "5b0e96ca2489a6df411fd9bd87d782e1d67149e2",
+      "extraction": {
+        "loadError": "XML parse error (line 1): no root element found"
+      }
+    },
+    {
+      "repo": "entropy",
+      "path": "nop-task/nop-task-core/src/test/resources/_vfs/nop/task/test/throttle-01/v1.task.xml",
+      "identity": "_vfs/nop/task/test/throttle-01/v1.task.xml",
+      "kind": "task",
+      "sha256": "4cae337a8d20625f18cdc216f9d79174327d5c555ffe5ad8eea7034d0f0fc22d",
+      "gitHead": "5b0e96ca2489a6df411fd9bd87d782e1d67149e2",
+      "extraction": {
+        "nodes": null,
+        "edges": null,
+        "joins": null,
+        "splits": null,
+        "signalEmitters": null,
+        "steps": null,
+        "chooses": 0,
+        "ifs": 0
+      }
+    },
+    {
+      "repo": "entropy",
+      "path": "nop-task/nop-task-core/src/test/resources/_vfs/nop/task/test/transform/base.task.xml",
+      "identity": "_vfs/nop/task/test/transform/base.task.xml",
+      "kind": "task",
+      "sha256": "e33ecc1e2efdac705966bc358c0711c5d71e90355d037a4c0bda324ce33d5926",
+      "gitHead": "5b0e96ca2489a6df411fd9bd87d782e1d67149e2",
+      "extraction": {
+        "nodes": null,
+        "edges": null,
+        "joins": null,
+        "splits": null,
+        "signalEmitters": null,
+        "steps": null,
+        "chooses": 0,
+        "ifs": 0
+      }
+    },
+    {
+      "repo": "entropy",
+      "path": "nop-task/nop-task-core/src/test/resources/_vfs/nop/task/test/transform/v1.task.xml",
+      "identity": "_vfs/nop/task/test/transform/v1.task.xml",
+      "kind": "task",
+      "sha256": "0b5fb826a0600530b18005d42aed98b2bdb66f48f3856def627b98bee330fe67",
+      "gitHead": "5b0e96ca2489a6df411fd9bd87d782e1d67149e2",
+      "extraction": {
+        "nodes": null,
+        "edges": null,
+        "joins": null,
+        "splits": null,
+        "signalEmitters": null,
+        "steps": null,
+        "chooses": 0,
+        "ifs": 0
+      }
+    },
+    {
+      "repo": "entropy",
+      "path": "nop-task/nop-task-core/src/test/resources/_vfs/nop/task/test/xpl-01/v1.task.xml",
+      "identity": "_vfs/nop/task/test/xpl-01/v1.task.xml",
+      "kind": "task",
+      "sha256": "5d51553c2a0f5a1666e2601f8e1819133f5a68a566f8b60ce59d594dda661295",
+      "gitHead": "5b0e96ca2489a6df411fd9bd87d782e1d67149e2",
+      "extraction": {
+        "nodes": null,
+        "edges": null,
+        "joins": null,
+        "splits": null,
+        "signalEmitters": null,
+        "steps": null,
+        "chooses": 0,
+        "ifs": 0
+      }
+    },
+    {
+      "repo": "entropy",
+      "path": "nop-task/nop-task-core/src/test/resources/io/nop/task/impl/test-json.task.xml",
+      "identity": "io/nop/task/impl/test-json.task.xml",
+      "kind": "task",
+      "sha256": "f4dc2f538960748efb9324c00c4a46656cad1639b1e53921756866369bd188d4",
+      "gitHead": "5b0e96ca2489a6df411fd9bd87d782e1d67149e2",
+      "extraction": {
+        "nodes": null,
+        "edges": null,
+        "joins": null,
+        "splits": null,
+        "signalEmitters": null,
+        "steps": null,
+        "chooses": 0,
+        "ifs": 0
+      }
+    },
+    {
+      "repo": "entropy",
+      "path": "nop-task/nop-task-ext/src/test/resources/_vfs/nop/demo/task/discount-01.task.xml",
+      "identity": "_vfs/nop/demo/task/discount-01.task.xml",
+      "kind": "task",
+      "sha256": "d8ff902a34cf80d7fd27fb5226b2181d6ea3a4b8031987bc27f6dc26911856f7",
+      "gitHead": "5b0e96ca2489a6df411fd9bd87d782e1d67149e2",
+      "extraction": {
+        "nodes": null,
+        "edges": null,
+        "joins": null,
+        "splits": null,
+        "signalEmitters": null,
+        "steps": null,
+        "chooses": 0,
+        "ifs": 0
+      }
+    },
+    {
+      "repo": "entropy",
+      "path": "nop-task/nop-task-ext/src/test/resources/_vfs/nop/demo/task/discount-rule.task.xml",
+      "identity": "_vfs/nop/demo/task/discount-rule.task.xml",
+      "kind": "task",
+      "sha256": "5087fdd9af61ac8616c08dededf09503dc4db9885fc621959c06ea04b2469a92",
+      "gitHead": "5b0e96ca2489a6df411fd9bd87d782e1d67149e2",
+      "extraction": {
+        "nodes": null,
+        "edges": null,
+        "joins": null,
+        "splits": null,
+        "signalEmitters": null,
+        "steps": null,
+        "chooses": 0,
+        "ifs": 0
+      }
+    },
+    {
+      "repo": "entropy",
+      "path": "nop-task/nop-task-ext/src/test/resources/_vfs/nop/task/test/cancelled-step/v1.task.xml",
+      "identity": "_vfs/nop/task/test/cancelled-step/v1.task.xml",
+      "kind": "task",
+      "sha256": "00d6f0b343c9a58aa2e37579ea163ca0336fcd53142fc844342f6f8aa291e7ec",
+      "gitHead": "5b0e96ca2489a6df411fd9bd87d782e1d67149e2",
+      "extraction": {
+        "nodes": null,
+        "edges": null,
+        "joins": null,
+        "splits": null,
+        "signalEmitters": null,
+        "steps": null,
+        "chooses": 0,
+        "ifs": 0
+      }
+    },
+    {
+      "repo": "entropy",
+      "path": "nop-task/nop-task-ext/src/test/resources/_vfs/nop/task/test/combo-decorators-retry-timeout/v1.task.xml",
+      "identity": "_vfs/nop/task/test/combo-decorators-retry-timeout/v1.task.xml",
+      "kind": "task",
+      "sha256": "fcf2882057bab41081b02e439c3d49b9389b072e43120266c08f15c7dbbd4a64",
+      "gitHead": "5b0e96ca2489a6df411fd9bd87d782e1d67149e2",
+      "extraction": {
+        "nodes": null,
+        "edges": null,
+        "joins": null,
+        "splits": null,
+        "signalEmitters": null,
+        "steps": null,
+        "chooses": 0,
+        "ifs": 0
+      }
+    },
+    {
+      "repo": "entropy",
+      "path": "nop-task/nop-task-ext/src/test/resources/_vfs/nop/task/test/composite-loop-failure/v1.task.xml",
+      "identity": "_vfs/nop/task/test/composite-loop-failure/v1.task.xml",
+      "kind": "task",
+      "sha256": "4f4570f0f8e449a3e03df2ce94854b88eea81cb88dbeb1dc314f334e389b713e",
+      "gitHead": "5b0e96ca2489a6df411fd9bd87d782e1d67149e2",
+      "extraction": {
+        "nodes": null,
+        "edges": null,
+        "joins": null,
+        "splits": null,
+        "signalEmitters": null,
+        "steps": null,
+        "chooses": 0,
+        "ifs": 0
+      }
+    },
+    {
+      "repo": "entropy",
+      "path": "nop-task/nop-task-ext/src/test/resources/_vfs/nop/task/test/composite-loop-success/v1.task.xml",
+      "identity": "_vfs/nop/task/test/composite-loop-success/v1.task.xml",
+      "kind": "task",
+      "sha256": "3b5e726496a348403ea24bb59132b7ec01c2a1b50145144b0aba8be530c903d0",
+      "gitHead": "5b0e96ca2489a6df411fd9bd87d782e1d67149e2",
+      "extraction": {
+        "nodes": null,
+        "edges": null,
+        "joins": null,
+        "splits": null,
+        "signalEmitters": null,
+        "steps": null,
+        "chooses": 0,
+        "ifs": 0
+      }
+    },
+    {
+      "repo": "entropy",
+      "path": "nop-task/nop-task-ext/src/test/resources/_vfs/nop/task/test/composite-selector-cancelled/v1.task.xml",
+      "identity": "_vfs/nop/task/test/composite-selector-cancelled/v1.task.xml",
+      "kind": "task",
+      "sha256": "e093dd4e05e9a516dc06d8db5c138e41ae09d3414adf5684be7605a6385f96fa",
+      "gitHead": "5b0e96ca2489a6df411fd9bd87d782e1d67149e2",
+      "extraction": {
+        "nodes": null,
+        "edges": null,
+        "joins": null,
+        "splits": null,
+        "signalEmitters": null,
+        "steps": null,
+        "chooses": 0,
+        "ifs": 0
+      }
+    },
+    {
+      "repo": "entropy",
+      "path": "nop-task/nop-task-ext/src/test/resources/_vfs/nop/task/test/composite-selector-failure/v1.task.xml",
+      "identity": "_vfs/nop/task/test/composite-selector-failure/v1.task.xml",
+      "kind": "task",
+      "sha256": "f0886b6d347a73a6dda24e604a6851c1f145888a73d7a33f8fcccb508b931c61",
+      "gitHead": "5b0e96ca2489a6df411fd9bd87d782e1d67149e2",
+      "extraction": {
+        "nodes": null,
+        "edges": null,
+        "joins": null,
+        "splits": null,
+        "signalEmitters": null,
+        "steps": null,
+        "chooses": 0,
+        "ifs": 0
+      }
+    },
+    {
+      "repo": "entropy",
+      "path": "nop-task/nop-task-ext/src/test/resources/_vfs/nop/task/test/composite-selector-success/v1.task.xml",
+      "identity": "_vfs/nop/task/test/composite-selector-success/v1.task.xml",
+      "kind": "task",
+      "sha256": "ea4139d88938239e350ddb98358aa2430ad8fdde7175199c12d5fa5f03d1a1f7",
+      "gitHead": "5b0e96ca2489a6df411fd9bd87d782e1d67149e2",
+      "extraction": {
+        "nodes": null,
+        "edges": null,
+        "joins": null,
+        "splits": null,
+        "signalEmitters": null,
+        "steps": null,
+        "chooses": 0,
+        "ifs": 0
+      }
+    },
+    {
+      "repo": "entropy",
+      "path": "nop-task/nop-task-ext/src/test/resources/_vfs/nop/task/test/composite-sequential-failure/v1.task.xml",
+      "identity": "_vfs/nop/task/test/composite-sequential-failure/v1.task.xml",
+      "kind": "task",
+      "sha256": "856dcf46aa4277791e42f92dab3490395f7255a8c0d65613ea61095d15fbb469",
+      "gitHead": "5b0e96ca2489a6df411fd9bd87d782e1d67149e2",
+      "extraction": {
+        "nodes": null,
+        "edges": null,
+        "joins": null,
+        "splits": null,
+        "signalEmitters": null,
+        "steps": null,
+        "chooses": 0,
+        "ifs": 0
+      }
+    },
+    {
+      "repo": "entropy",
+      "path": "nop-task/nop-task-ext/src/test/resources/_vfs/nop/task/test/composite-sequential-success/v1.task.xml",
+      "identity": "_vfs/nop/task/test/composite-sequential-success/v1.task.xml",
+      "kind": "task",
+      "sha256": "c053a468d7f0ef0e7f54175883919951c591eb4e92a01e324cb3d74874f3634c",
+      "gitHead": "5b0e96ca2489a6df411fd9bd87d782e1d67149e2",
+      "extraction": {
+        "nodes": null,
+        "edges": null,
+        "joins": null,
+        "splits": null,
+        "signalEmitters": null,
+        "steps": null,
+        "chooses": 0,
+        "ifs": 0
+      }
+    },
+    {
+      "repo": "entropy",
+      "path": "nop-task/nop-task-ext/src/test/resources/_vfs/nop/task/test/composite-try-cancelled/v1.task.xml",
+      "identity": "_vfs/nop/task/test/composite-try-cancelled/v1.task.xml",
+      "kind": "task",
+      "sha256": "2ff6a0b2c82d3f25f05976366046a567dfb9724990f058f9d2af4b21cea9a9d9",
+      "gitHead": "5b0e96ca2489a6df411fd9bd87d782e1d67149e2",
+      "extraction": {
+        "nodes": null,
+        "edges": null,
+        "joins": null,
+        "splits": null,
+        "signalEmitters": null,
+        "steps": null,
+        "chooses": 0,
+        "ifs": 0
+      }
+    },
+    {
+      "repo": "entropy",
+      "path": "nop-task/nop-task-ext/src/test/resources/_vfs/nop/task/test/e2e-all-three-decorators/v1.task.xml",
+      "identity": "_vfs/nop/task/test/e2e-all-three-decorators/v1.task.xml",
+      "kind": "task",
+      "sha256": "b91153507428f5dfa0fd385a813191f7440fa7d13944f61ba649ed2500560673",
+      "gitHead": "5b0e96ca2489a6df411fd9bd87d782e1d67149e2",
+      "extraction": {
+        "nodes": null,
+        "edges": null,
+        "joins": null,
+        "splits": null,
+        "signalEmitters": null,
+        "steps": null,
+        "chooses": 0,
+        "ifs": 0
+      }
+    },
+    {
+      "repo": "entropy",
+      "path": "nop-task/nop-task-ext/src/test/resources/_vfs/nop/task/test/honest-fail-rate-limit-missing/v1.task.xml",
+      "identity": "_vfs/nop/task/test/honest-fail-rate-limit-missing/v1.task.xml",
+      "kind": "task",
+      "sha256": "bc7af5e9cb8f1cf5351301e59f94051437ff2236452bf376501df974db545407",
+      "gitHead": "5b0e96ca2489a6df411fd9bd87d782e1d67149e2",
+      "extraction": {
+        "nodes": null,
+        "edges": null,
+        "joins": null,
+        "splits": null,
+        "signalEmitters": null,
+        "steps": null,
+        "chooses": 0,
+        "ifs": 0
+      }
+    },
+    {
+      "repo": "entropy",
+      "path": "nop-task/nop-task-ext/src/test/resources/_vfs/nop/task/test/honest-fail-rate-limit-zero/v1.task.xml",
+      "identity": "_vfs/nop/task/test/honest-fail-rate-limit-zero/v1.task.xml",
+      "kind": "task",
+      "sha256": "ad1f9f0bd7a9bbc972ebf3e31423f2fcc8bb2143d61ed08390acbd4059e97116",
+      "gitHead": "5b0e96ca2489a6df411fd9bd87d782e1d67149e2",
+      "extraction": {
+        "nodes": null,
+        "edges": null,
+        "joins": null,
+        "splits": null,
+        "signalEmitters": null,
+        "steps": null,
+        "chooses": 0,
+        "ifs": 0
+      }
+    },
+    {
+      "repo": "entropy",
+      "path": "nop-task/nop-task-ext/src/test/resources/_vfs/nop/task/test/honest-fail-retry-missing/v1.task.xml",
+      "identity": "_vfs/nop/task/test/honest-fail-retry-missing/v1.task.xml",
+      "kind": "task",
+      "sha256": "bf6fed9ae0c8b151cf47db5c13360faea31fa555b6ded0faeae7beb591603c15",
+      "gitHead": "5b0e96ca2489a6df411fd9bd87d782e1d67149e2",
+      "extraction": {
+        "nodes": null,
+        "edges": null,
+        "joins": null,
+        "splits": null,
+        "signalEmitters": null,
+        "steps": null,
+        "chooses": 0,
+        "ifs": 0
+      }
+    },
+    {
+      "repo": "entropy",
+      "path": "nop-task/nop-task-ext/src/test/resources/_vfs/nop/task/test/honest-fail-retry-negative/v1.task.xml",
+      "identity": "_vfs/nop/task/test/honest-fail-retry-negative/v1.task.xml",
+      "kind": "task",
+      "sha256": "b4f8677314fafac496be0a4c2be6e131657d05224c06ad3a6376d02238030062",
+      "gitHead": "5b0e96ca2489a6df411fd9bd87d782e1d67149e2",
+      "extraction": {
+        "nodes": null,
+        "edges": null,
+        "joins": null,
+        "splits": null,
+        "signalEmitters": null,
+        "steps": null,
+        "chooses": 0,
+        "ifs": 0
+      }
+    },
+    {
+      "repo": "entropy",
+      "path": "nop-task/nop-task-ext/src/test/resources/_vfs/nop/task/test/honest-fail-timeout-missing/v1.task.xml",
+      "identity": "_vfs/nop/task/test/honest-fail-timeout-missing/v1.task.xml",
+      "kind": "task",
+      "sha256": "6c555b545c6f7d7ccf48c26d303813afaec97e798fbde61dd2ffd2221b1ee0f8",
+      "gitHead": "5b0e96ca2489a6df411fd9bd87d782e1d67149e2",
+      "extraction": {
+        "nodes": null,
+        "edges": null,
+        "joins": null,
+        "splits": null,
+        "signalEmitters": null,
+        "steps": null,
+        "chooses": 0,
+        "ifs": 0
+      }
+    },
+    {
+      "repo": "entropy",
+      "path": "nop-task/nop-task-ext/src/test/resources/_vfs/nop/task/test/honest-fail-timeout-zero/v1.task.xml",
+      "identity": "_vfs/nop/task/test/honest-fail-timeout-zero/v1.task.xml",
+      "kind": "task",
+      "sha256": "625a8b5286f340bec75b71b9ab1d485c810720a3e5270736ce17f3db2d2f3ffd",
+      "gitHead": "5b0e96ca2489a6df411fd9bd87d782e1d67149e2",
+      "extraction": {
+        "nodes": null,
+        "edges": null,
+        "joins": null,
+        "splits": null,
+        "signalEmitters": null,
+        "steps": null,
+        "chooses": 0,
+        "ifs": 0
+      }
+    },
+    {
+      "repo": "entropy",
+      "path": "nop-task/nop-task-ext/src/test/resources/_vfs/nop/task/test/mainstep-envelope-resume/v1.task.xml",
+      "identity": "_vfs/nop/task/test/mainstep-envelope-resume/v1.task.xml",
+      "kind": "task",
+      "sha256": "a042ea733e6d8acfac5e7f74882b74347a21457185ace8f2df3b082677ae9260",
+      "gitHead": "5b0e96ca2489a6df411fd9bd87d782e1d67149e2",
+      "extraction": {
+        "nodes": null,
+        "edges": null,
+        "joins": null,
+        "splits": null,
+        "signalEmitters": null,
+        "steps": null,
+        "chooses": 0,
+        "ifs": 0
+      }
+    },
+    {
+      "repo": "entropy",
+      "path": "nop-task/nop-task-ext/src/test/resources/_vfs/nop/task/test/nested-decorator-and-attr/v1.task.xml",
+      "identity": "_vfs/nop/task/test/nested-decorator-and-attr/v1.task.xml",
+      "kind": "task",
+      "sha256": "afed06c4d0be81fb384c0d488599ed80bbc81b003fe2068508d84b9ca59e8c63",
+      "gitHead": "5b0e96ca2489a6df411fd9bd87d782e1d67149e2",
+      "extraction": {
+        "nodes": null,
+        "edges": null,
+        "joins": null,
+        "splits": null,
+        "signalEmitters": null,
+        "steps": null,
+        "chooses": 0,
+        "ifs": 0
+      }
+    },
+    {
+      "repo": "entropy",
+      "path": "nop-task/nop-task-ext/src/test/resources/_vfs/nop/task/test/next-step-on-error-failure/v1.task.xml",
+      "identity": "_vfs/nop/task/test/next-step-on-error-failure/v1.task.xml",
+      "kind": "task",
+      "sha256": "bd18b24960b92a7b4625008a9eb7db2d68711aadf30ce99b68457ff4ed0232bd",
+      "gitHead": "5b0e96ca2489a6df411fd9bd87d782e1d67149e2",
+      "extraction": {
+        "nodes": null,
+        "edges": null,
+        "joins": null,
+        "splits": null,
+        "signalEmitters": null,
+        "steps": null,
+        "chooses": 0,
+        "ifs": 0
+      }
+    },
+    {
+      "repo": "entropy",
+      "path": "nop-task/nop-task-ext/src/test/resources/_vfs/nop/task/test/no-decorator-baseline/v1.task.xml",
+      "identity": "_vfs/nop/task/test/no-decorator-baseline/v1.task.xml",
+      "kind": "task",
+      "sha256": "b661b1cdf6e5b56fd9b746a0b67563e996e4a2f86d788ed7e7607f530984736e",
+      "gitHead": "5b0e96ca2489a6df411fd9bd87d782e1d67149e2",
+      "extraction": {
+        "nodes": null,
+        "edges": null,
+        "joins": null,
+        "splits": null,
+        "signalEmitters": null,
+        "steps": null,
+        "chooses": 0,
+        "ifs": 0
+      }
+    },
+    {
+      "repo": "entropy",
+      "path": "nop-task/nop-task-ext/src/test/resources/_vfs/nop/task/test/r409-concurrent-resume/v1.task.xml",
+      "identity": "_vfs/nop/task/test/r409-concurrent-resume/v1.task.xml",
+      "kind": "task",
+      "sha256": "94ea55ad18a86da3bed8585f38fbe9e8df3a7eab9546294abcebb272fc067791",
+      "gitHead": "5b0e96ca2489a6df411fd9bd87d782e1d67149e2",
+      "extraction": {
+        "nodes": null,
+        "edges": null,
+        "joins": null,
+        "splits": null,
+        "signalEmitters": null,
+        "steps": null,
+        "chooses": 0,
+        "ifs": 0
+      }
+    },
+    {
+      "repo": "entropy",
+      "path": "nop-task/nop-task-ext/src/test/resources/_vfs/nop/task/test/rate-limit-decorator-fires/v1.task.xml",
+      "identity": "_vfs/nop/task/test/rate-limit-decorator-fires/v1.task.xml",
+      "kind": "task",
+      "sha256": "0c2e16f3d52ff3461c74e9b396ab9348ab6d878b25ef98568a3a8d502c6bfad7",
+      "gitHead": "5b0e96ca2489a6df411fd9bd87d782e1d67149e2",
+      "extraction": {
+        "nodes": null,
+        "edges": null,
+        "joins": null,
+        "splits": null,
+        "signalEmitters": null,
+        "steps": null,
+        "chooses": 0,
+        "ifs": 0
+      }
+    },
+    {
+      "repo": "entropy",
+      "path": "nop-task/nop-task-ext/src/test/resources/_vfs/nop/task/test/resume-failed-step/v1.task.xml",
+      "identity": "_vfs/nop/task/test/resume-failed-step/v1.task.xml",
+      "kind": "task",
+      "sha256": "bb7e4583aab86320467a07d4eef481500675993ac6e2cab2c1484df8bb6549f7",
+      "gitHead": "5b0e96ca2489a6df411fd9bd87d782e1d67149e2",
+      "extraction": {
+        "nodes": null,
+        "edges": null,
+        "joins": null,
+        "splits": null,
+        "signalEmitters": null,
+        "steps": null,
+        "chooses": 0,
+        "ifs": 0
+      }
+    },
+    {
+      "repo": "entropy",
+      "path": "nop-task/nop-task-ext/src/test/resources/_vfs/nop/task/test/retry-decorator-async-success/v1.task.xml",
+      "identity": "_vfs/nop/task/test/retry-decorator-async-success/v1.task.xml",
+      "kind": "task",
+      "sha256": "0a86264206e34c857ca13942d8b90cdc1355544c9b93b01b4a4e8be86a9d60e5",
+      "gitHead": "5b0e96ca2489a6df411fd9bd87d782e1d67149e2",
+      "extraction": {
+        "nodes": null,
+        "edges": null,
+        "joins": null,
+        "splits": null,
+        "signalEmitters": null,
+        "steps": null,
+        "chooses": 0,
+        "ifs": 0
+      }
+    },
+    {
+      "repo": "entropy",
+      "path": "nop-task/nop-task-ext/src/test/resources/_vfs/nop/task/test/retry-decorator-attr-bizfatal-failfast/v1.task.xml",
+      "identity": "_vfs/nop/task/test/retry-decorator-attr-bizfatal-failfast/v1.task.xml",
+      "kind": "task",
+      "sha256": "098e622e67b01c7c83e8ab34fc9b200877a44994d5130a543c7ad6d9cbae88ec",
+      "gitHead": "5b0e96ca2489a6df411fd9bd87d782e1d67149e2",
+      "extraction": {
+        "nodes": null,
+        "edges": null,
+        "joins": null,
+        "splits": null,
+        "signalEmitters": null,
+        "steps": null,
+        "chooses": 0,
+        "ifs": 0
+      }
+    },
+    {
+      "repo": "entropy",
+      "path": "nop-task/nop-task-ext/src/test/resources/_vfs/nop/task/test/retry-decorator-bizfatal-failfast/v1.task.xml",
+      "identity": "_vfs/nop/task/test/retry-decorator-bizfatal-failfast/v1.task.xml",
+      "kind": "task",
+      "sha256": "c5d4368777fdd1eed716c80970e2333856419c622f93d442beefedef0d28b816",
+      "gitHead": "5b0e96ca2489a6df411fd9bd87d782e1d67149e2",
+      "extraction": {
+        "nodes": null,
+        "edges": null,
+        "joins": null,
+        "splits": null,
+        "signalEmitters": null,
+        "steps": null,
+        "chooses": 0,
+        "ifs": 0
+      }
+    },
+    {
+      "repo": "entropy",
+      "path": "nop-task/nop-task-ext/src/test/resources/_vfs/nop/task/test/retry-decorator-delay-exhausted/v1.task.xml",
+      "identity": "_vfs/nop/task/test/retry-decorator-delay-exhausted/v1.task.xml",
+      "kind": "task",
+      "sha256": "8a0e52ef3108009b2465f03035f5ca240e09405347a51ce93fdc1892b3bee7e1",
+      "gitHead": "5b0e96ca2489a6df411fd9bd87d782e1d67149e2",
+      "extraction": {
+        "nodes": null,
+        "edges": null,
+        "joins": null,
+        "splits": null,
+        "signalEmitters": null,
+        "steps": null,
+        "chooses": 0,
+        "ifs": 0
+      }
+    },
+    {
+      "repo": "entropy",
+      "path": "nop-task/nop-task-ext/src/test/resources/_vfs/nop/task/test/retry-decorator-delay-success/v1.task.xml",
+      "identity": "_vfs/nop/task/test/retry-decorator-delay-success/v1.task.xml",
+      "kind": "task",
+      "sha256": "8c55bbb1de8a11d97dd585694ffbf85a0de8fe0e8da8b0239ec0882f7f5fb8d5",
+      "gitHead": "5b0e96ca2489a6df411fd9bd87d782e1d67149e2",
+      "extraction": {
+        "nodes": null,
+        "edges": null,
+        "joins": null,
+        "splits": null,
+        "signalEmitters": null,
+        "steps": null,
+        "chooses": 0,
+        "ifs": 0
+      }
+    },
+    {
+      "repo": "entropy",
+      "path": "nop-task/nop-task-ext/src/test/resources/_vfs/nop/task/test/retry-decorator-exhausted/v1.task.xml",
+      "identity": "_vfs/nop/task/test/retry-decorator-exhausted/v1.task.xml",
+      "kind": "task",
+      "sha256": "685f973e9c6bff899cbdf7935d700f60fd7b2aa6b8dc184580784732ae28c2ec",
+      "gitHead": "5b0e96ca2489a6df411fd9bd87d782e1d67149e2",
+      "extraction": {
+        "nodes": null,
+        "edges": null,
+        "joins": null,
+        "splits": null,
+        "signalEmitters": null,
+        "steps": null,
+        "chooses": 0,
+        "ifs": 0
+      }
+    },
+    {
+      "repo": "entropy",
+      "path": "nop-task/nop-task-ext/src/test/resources/_vfs/nop/task/test/retry-decorator-prop-bizfatal-failfast/v1.task.xml",
+      "identity": "_vfs/nop/task/test/retry-decorator-prop-bizfatal-failfast/v1.task.xml",
+      "kind": "task",
+      "sha256": "410660417776895f1ab0a8d91d17f7f47f4d3aec312ae599835d7fd1a1ad431c",
+      "gitHead": "5b0e96ca2489a6df411fd9bd87d782e1d67149e2",
+      "extraction": {
+        "nodes": null,
+        "edges": null,
+        "joins": null,
+        "splits": null,
+        "signalEmitters": null,
+        "steps": null,
+        "chooses": 0,
+        "ifs": 0
+      }
+    },
+    {
+      "repo": "entropy",
+      "path": "nop-task/nop-task-ext/src/test/resources/_vfs/nop/task/test/retry-decorator-recoverable/v1.task.xml",
+      "identity": "_vfs/nop/task/test/retry-decorator-recoverable/v1.task.xml",
+      "kind": "task",
+      "sha256": "a815cd98a9cc7342b0bec3cce6ba00d2b174ec66dd918e0b53dcc7e9f6f0daa9",
+      "gitHead": "5b0e96ca2489a6df411fd9bd87d782e1d67149e2",
+      "extraction": {
+        "nodes": null,
+        "edges": null,
+        "joins": null,
+        "splits": null,
+        "signalEmitters": null,
+        "steps": null,
+        "chooses": 0,
+        "ifs": 0
+      }
+    },
+    {
+      "repo": "entropy",
+      "path": "nop-task/nop-task-ext/src/test/resources/_vfs/nop/task/test/retry-decorator-success/v1.task.xml",
+      "identity": "_vfs/nop/task/test/retry-decorator-success/v1.task.xml",
+      "kind": "task",
+      "sha256": "8dcdc5bc4dd57d1e0a62a62e4eb3a89c8f4195fbeb03c7e315a0f2a73a6c321a",
+      "gitHead": "5b0e96ca2489a6df411fd9bd87d782e1d67149e2",
+      "extraction": {
+        "nodes": null,
+        "edges": null,
+        "joins": null,
+        "splits": null,
+        "signalEmitters": null,
+        "steps": null,
+        "chooses": 0,
+        "ifs": 0
+      }
+    },
+    {
+      "repo": "entropy",
+      "path": "nop-task/nop-task-ext/src/test/resources/_vfs/nop/task/test/retry-decorator-sync-success/v1.task.xml",
+      "identity": "_vfs/nop/task/test/retry-decorator-sync-success/v1.task.xml",
+      "kind": "task",
+      "sha256": "aabf90bfb01c954e6b50d2536ea7fa55b3ceb9477b6ff137a424d4f4df9c58eb",
+      "gitHead": "5b0e96ca2489a6df411fd9bd87d782e1d67149e2",
+      "extraction": {
+        "nodes": null,
+        "edges": null,
+        "joins": null,
+        "splits": null,
+        "signalEmitters": null,
+        "steps": null,
+        "chooses": 0,
+        "ifs": 0
+      }
+    },
+    {
+      "repo": "entropy",
+      "path": "nop-task/nop-task-ext/src/test/resources/_vfs/nop/task/test/simple-xpl-failure/v1.task.xml",
+      "identity": "_vfs/nop/task/test/simple-xpl-failure/v1.task.xml",
+      "kind": "task",
+      "sha256": "4b3d2fba10052fd64f456793452dc53eb0ca175fabe1f97c9f2317c726f53ee2",
+      "gitHead": "5b0e96ca2489a6df411fd9bd87d782e1d67149e2",
+      "extraction": {
+        "nodes": null,
+        "edges": null,
+        "joins": null,
+        "splits": null,
+        "signalEmitters": null,
+        "steps": null,
+        "chooses": 0,
+        "ifs": 0
+      }
+    },
+    {
+      "repo": "entropy",
+      "path": "nop-task/nop-task-ext/src/test/resources/_vfs/nop/task/test/step-save-state-off/v1.task.xml",
+      "identity": "_vfs/nop/task/test/step-save-state-off/v1.task.xml",
+      "kind": "task",
+      "sha256": "9ba96f7663658ffc80386ca8ce11fca77e92cc767b94a0c0c437f11f5be68e59",
+      "gitHead": "5b0e96ca2489a6df411fd9bd87d782e1d67149e2",
+      "extraction": {
+        "nodes": null,
+        "edges": null,
+        "joins": null,
+        "splits": null,
+        "signalEmitters": null,
+        "steps": null,
+        "chooses": 0,
+        "ifs": 0
+      }
+    },
+    {
+      "repo": "entropy",
+      "path": "nop-task/nop-task-ext/src/test/resources/_vfs/nop/task/test/timeout-decorator-fires/v1.task.xml",
+      "identity": "_vfs/nop/task/test/timeout-decorator-fires/v1.task.xml",
+      "kind": "task",
+      "sha256": "7f55d4edfd8da37224b9ae77666d8fca325ef11ec262c24ba212294d99a58507",
+      "gitHead": "5b0e96ca2489a6df411fd9bd87d782e1d67149e2",
+      "extraction": {
+        "nodes": null,
+        "edges": null,
+        "joins": null,
+        "splits": null,
+        "signalEmitters": null,
+        "steps": null,
+        "chooses": 0,
+        "ifs": 0
+      }
+    },
+    {
+      "repo": "entropy",
+      "path": "nop-task/nop-task-ext/src/test/resources/_vfs/nop/task/test/timeout-decorator-no-fire/v1.task.xml",
+      "identity": "_vfs/nop/task/test/timeout-decorator-no-fire/v1.task.xml",
+      "kind": "task",
+      "sha256": "456aa069e1fc58a9dc6fa4abe66c91543ddb5a56d0522d63198ba4bbf1f29f3e",
+      "gitHead": "5b0e96ca2489a6df411fd9bd87d782e1d67149e2",
+      "extraction": {
+        "nodes": null,
+        "edges": null,
+        "joins": null,
+        "splits": null,
+        "signalEmitters": null,
+        "steps": null,
+        "chooses": 0,
+        "ifs": 0
+      }
+    },
+    {
+      "repo": "entropy",
+      "path": "nop-task/nop-task-ext/src/test/resources/_vfs/nop/task/test/transaction-01/v1.task.xml",
+      "identity": "_vfs/nop/task/test/transaction-01/v1.task.xml",
+      "kind": "task",
+      "sha256": "b490b043be13c92b80a4b029df8f397ad520ca036d400eca368139ade4388bda",
+      "gitHead": "5b0e96ca2489a6df411fd9bd87d782e1d67149e2",
+      "extraction": {
+        "nodes": null,
+        "edges": null,
+        "joins": null,
+        "splits": null,
+        "signalEmitters": null,
+        "steps": null,
+        "chooses": 0,
+        "ifs": 0
+      }
+    },
+    {
+      "repo": "entropy",
+      "path": "nop-task/nop-task-service/src/test/resources/_vfs/nop/task/test/custom-container-01/v1.task.xml",
+      "identity": "_vfs/nop/task/test/custom-container-01/v1.task.xml",
+      "kind": "task",
+      "sha256": "0509b45c165b0bd3e5e00e6ade7519a0973e94fe091c2b87e53b74a65438752c",
+      "gitHead": "5b0e96ca2489a6df411fd9bd87d782e1d67149e2",
+      "extraction": {
+        "nodes": null,
+        "edges": null,
+        "joins": null,
+        "splits": null,
+        "signalEmitters": null,
+        "steps": null,
+        "chooses": 0,
+        "ifs": 0
+      }
+    },
+    {
+      "repo": "entropy",
+      "path": "nop-wf/nop-wf-core/src/main/resources/_vfs/nop/wf/base/oa.xwf",
+      "identity": "_vfs/nop/wf/base/oa.xwf",
+      "kind": "xwf",
+      "sha256": "d4316cd4b173c0b76b700fc5b828e368de42f760975b5ac187eb07e07f30217e",
+      "gitHead": "5b0e96ca2489a6df411fd9bd87d782e1d67149e2",
+      "extraction": {
+        "nodes": 8,
+        "edges": 0,
+        "joins": 0,
+        "splits": 0,
+        "signalEmitters": 0,
+        "steps": 1,
+        "chooses": null,
+        "ifs": null
+      }
+    },
+    {
+      "repo": "entropy",
+      "path": "nop-wf/nop-wf-core/src/test/resources/_vfs/nop/wf/test/engineConcurrent/v1.xwf",
+      "identity": "_vfs/nop/wf/test/engineConcurrent/v1.xwf",
+      "kind": "xwf",
+      "sha256": "d4fc341edf292204d536ea7ac7da6575823c4aa259e421bc78d79128589bb004",
+      "gitHead": "5b0e96ca2489a6df411fd9bd87d782e1d67149e2",
+      "extraction": {
+        "nodes": 6,
+        "edges": 2,
+        "joins": 0,
+        "splits": 0,
+        "signalEmitters": 0,
+        "steps": 3,
+        "chooses": null,
+        "ifs": null
+      }
+    },
+    {
+      "repo": "entropy",
+      "path": "nop-wf/nop-wf-core/src/test/resources/_vfs/nop/wf/test/engineFlow/v1.xwf",
+      "identity": "_vfs/nop/wf/test/engineFlow/v1.xwf",
+      "kind": "xwf",
+      "sha256": "a3c5d38907124a644d617e5834adfcb4d835d31765876e9a02875fd9821a5d6a",
+      "gitHead": "5b0e96ca2489a6df411fd9bd87d782e1d67149e2",
+      "extraction": {
+        "nodes": 6,
+        "edges": 1,
+        "joins": 0,
+        "splits": 0,
+        "signalEmitters": 0,
+        "steps": 2,
+        "chooses": null,
+        "ifs": null
+      }
+    },
+    {
+      "repo": "entropy",
+      "path": "nop-wf/nop-wf-core/src/test/resources/_vfs/nop/wf/test/engineJoinConcurrent/v1.xwf",
+      "identity": "_vfs/nop/wf/test/engineJoinConcurrent/v1.xwf",
+      "kind": "xwf",
+      "sha256": "651bce38b00754147e3fc42a7b2076459e219ecfd19ea0caccce1a526006f68f",
+      "gitHead": "5b0e96ca2489a6df411fd9bd87d782e1d67149e2",
+      "extraction": {
+        "nodes": 8,
+        "edges": 4,
+        "joins": 1,
+        "splits": 0,
+        "signalEmitters": 0,
+        "steps": 4,
+        "chooses": null,
+        "ifs": null
+      }
+    },
+    {
+      "repo": "entropy",
+      "path": "nop-wf/nop-wf-core/src/test/resources/_vfs/nop/wf/test/engineJoinReject/v1.xwf",
+      "identity": "_vfs/nop/wf/test/engineJoinReject/v1.xwf",
+      "kind": "xwf",
+      "sha256": "c9009fd316343bf1a534920d4575959fb23f765f90fd0fd08f8747e1de60019f",
+      "gitHead": "5b0e96ca2489a6df411fd9bd87d782e1d67149e2",
+      "extraction": {
+        "nodes": 9,
+        "edges": 4,
+        "joins": 1,
+        "splits": 0,
+        "signalEmitters": 0,
+        "steps": 4,
+        "chooses": null,
+        "ifs": null
+      }
+    },
+    {
+      "repo": "entropy",
+      "path": "nop-wf/nop-wf-core/src/test/resources/_vfs/nop/wf/test/engineSubFlowChild/v1.xwf",
+      "identity": "_vfs/nop/wf/test/engineSubFlowChild/v1.xwf",
+      "kind": "xwf",
+      "sha256": "173685edc1491a67eece64fd5f0c24a699f34374798abe9bc8b81b7c565a6a22",
+      "gitHead": "5b0e96ca2489a6df411fd9bd87d782e1d67149e2",
+      "extraction": {
+        "nodes": 2,
+        "edges": 0,
+        "joins": 0,
+        "splits": 0,
+        "signalEmitters": 0,
+        "steps": 1,
+        "chooses": null,
+        "ifs": null
+      }
+    },
+    {
+      "repo": "entropy",
+      "path": "nop-wf/nop-wf-core/src/test/resources/_vfs/nop/wf/test/engineSubFlowParent/v1.xwf",
+      "identity": "_vfs/nop/wf/test/engineSubFlowParent/v1.xwf",
+      "kind": "xwf",
+      "sha256": "a9b662dc4077ab26640dd7c55026ff242f71f6e08f29f4fa9bc806e3fb9d2e3c",
+      "gitHead": "5b0e96ca2489a6df411fd9bd87d782e1d67149e2",
+      "extraction": {
+        "nodes": 2,
+        "edges": 1,
+        "joins": 0,
+        "splits": 0,
+        "signalEmitters": 0,
+        "steps": 1,
+        "chooses": null,
+        "ifs": null
+      }
+    },
+    {
+      "repo": "entropy",
+      "path": "nop-wf/nop-wf-core/src/test/resources/_vfs/nop/wf/test/errDupRef/v1.xwf",
+      "identity": "_vfs/nop/wf/test/errDupRef/v1.xwf",
+      "kind": "xwf",
+      "sha256": "1067e2ff6cfaa535b475f9665b56fcb7652bab62077f81e5f9b911920a843cf0",
+      "gitHead": "5b0e96ca2489a6df411fd9bd87d782e1d67149e2",
+      "extraction": {
+        "nodes": 3,
+        "edges": 0,
+        "joins": 0,
+        "splits": 0,
+        "signalEmitters": 0,
+        "steps": 2,
+        "chooses": null,
+        "ifs": null
+      }
+    },
+    {
+      "repo": "entropy",
+      "path": "nop-wf/nop-wf-core/src/test/resources/_vfs/nop/wf/test/errLoop/v1.xwf",
+      "identity": "_vfs/nop/wf/test/errLoop/v1.xwf",
+      "kind": "xwf",
+      "sha256": "8add2dc6668c722027178f7398316987891087341eb5451e3973b5e2fb460189",
+      "gitHead": "5b0e96ca2489a6df411fd9bd87d782e1d67149e2",
+      "extraction": {
+        "nodes": 7,
+        "edges": 3,
+        "joins": 0,
+        "splits": 0,
+        "signalEmitters": 0,
+        "steps": 3,
+        "chooses": null,
+        "ifs": null
+      }
+    },
+    {
+      "repo": "entropy",
+      "path": "nop-wf/nop-wf-core/src/test/resources/_vfs/nop/wf/test/errNotEndable/v1.xwf",
+      "identity": "_vfs/nop/wf/test/errNotEndable/v1.xwf",
+      "kind": "xwf",
+      "sha256": "eb14389d586e14f3df98f258bd4c9ed40b1a2e883d08d171ea3266da9e6b0c1d",
+      "gitHead": "5b0e96ca2489a6df411fd9bd87d782e1d67149e2",
+      "extraction": {
+        "nodes": 5,
+        "edges": 2,
+        "joins": 0,
+        "splits": 0,
+        "signalEmitters": 0,
+        "steps": 3,
+        "chooses": null,
+        "ifs": null
+      }
+    },
+    {
+      "repo": "entropy",
+      "path": "nop-wf/nop-wf-core/src/test/resources/_vfs/nop/wf/test/errRefCommon/v1.xwf",
+      "identity": "_vfs/nop/wf/test/errRefCommon/v1.xwf",
+      "kind": "xwf",
+      "sha256": "2c4a7b04c463ab145ab59aeddcd9b574d95426dc6b18aafe7a84c445f0785ad5",
+      "gitHead": "5b0e96ca2489a6df411fd9bd87d782e1d67149e2",
+      "extraction": {
+        "nodes": 2,
+        "edges": 0,
+        "joins": 0,
+        "splits": 0,
+        "signalEmitters": 0,
+        "steps": 1,
+        "chooses": null,
+        "ifs": null
+      }
+    },
+    {
+      "repo": "entropy",
+      "path": "nop-wf/nop-wf-core/src/test/resources/_vfs/nop/wf/test/errRootLoop/v1.xwf",
+      "identity": "_vfs/nop/wf/test/errRootLoop/v1.xwf",
+      "kind": "xwf",
+      "sha256": "e942e75f7a627636d197488556e05e802203edd863d6b7bd075e00dac73593ef",
+      "gitHead": "5b0e96ca2489a6df411fd9bd87d782e1d67149e2",
+      "extraction": {
+        "nodes": 6,
+        "edges": 2,
+        "joins": 0,
+        "splits": 0,
+        "signalEmitters": 0,
+        "steps": 2,
+        "chooses": null,
+        "ifs": null
+      }
+    },
+    {
+      "repo": "entropy",
+      "path": "nop-wf/nop-wf-core/src/test/resources/_vfs/nop/wf/test/errUnknownStart/v1.xwf",
+      "identity": "_vfs/nop/wf/test/errUnknownStart/v1.xwf",
+      "kind": "xwf",
+      "sha256": "8bb91c26b92f048bcd86f76f0afa5d6b65948e53518f6bf116ea6b65f62c8dab",
+      "gitHead": "5b0e96ca2489a6df411fd9bd87d782e1d67149e2",
+      "extraction": {
+        "nodes": 1,
+        "edges": 0,
+        "joins": 0,
+        "splits": 0,
+        "signalEmitters": 0,
+        "steps": 1,
+        "chooses": null,
+        "ifs": null
+      }
+    },
+    {
+      "repo": "entropy",
+      "path": "nop-wf/nop-wf-core/src/test/resources/_vfs/nop/wf/test/errUnknownToStep/v1.xwf",
+      "identity": "_vfs/nop/wf/test/errUnknownToStep/v1.xwf",
+      "kind": "xwf",
+      "sha256": "6dea21bda8f6bba4aac942f817817c319bbce7a2ed86934a5f31dca29e62bfed",
+      "gitHead": "5b0e96ca2489a6df411fd9bd87d782e1d67149e2",
+      "extraction": {
+        "nodes": 3,
+        "edges": 1,
+        "joins": 0,
+        "splits": 0,
+        "signalEmitters": 0,
+        "steps": 1,
+        "chooses": null,
+        "ifs": null
+      }
+    },
+    {
+      "repo": "entropy",
+      "path": "nop-wf/nop-wf-core/src/test/resources/_vfs/nop/wf/test/parserBackLink/v1.xwf",
+      "identity": "_vfs/nop/wf/test/parserBackLink/v1.xwf",
+      "kind": "xwf",
+      "sha256": "b3e672c4013b72e00030dbc7a7303111cafc2ec2aa961e6b5c6924e128c6c8bd",
+      "gitHead": "5b0e96ca2489a6df411fd9bd87d782e1d67149e2",
+      "extraction": {
+        "nodes": 6,
+        "edges": 2,
+        "joins": 0,
+        "splits": 0,
+        "signalEmitters": 0,
+        "steps": 2,
+        "chooses": null,
+        "ifs": null
+      }
+    },
+    {
+      "repo": "entropy",
+      "path": "nop-wf/nop-wf-core/src/test/resources/_vfs/nop/wf/test/parserCommonAction/v1.xwf",
+      "identity": "_vfs/nop/wf/test/parserCommonAction/v1.xwf",
+      "kind": "xwf",
+      "sha256": "9b4361925144eaa3c09c13ff3eeaf2eb52be8746b95163cd8460b5532ff3cd10",
+      "gitHead": "5b0e96ca2489a6df411fd9bd87d782e1d67149e2",
+      "extraction": {
+        "nodes": 3,
+        "edges": 0,
+        "joins": 0,
+        "splits": 0,
+        "signalEmitters": 0,
+        "steps": 1,
+        "chooses": null,
+        "ifs": null
+      }
+    },
+    {
+      "repo": "entropy",
+      "path": "nop-wf/nop-wf-core/src/test/resources/_vfs/nop/wf/test/parserJoin/v1.xwf",
+      "identity": "_vfs/nop/wf/test/parserJoin/v1.xwf",
+      "kind": "xwf",
+      "sha256": "ae902265d32c424a3990a3c3953a9ec537338d116dccd21b10de15e7952733f1",
+      "gitHead": "5b0e96ca2489a6df411fd9bd87d782e1d67149e2",
+      "extraction": {
+        "nodes": 4,
+        "edges": 2,
+        "joins": 1,
+        "splits": 0,
+        "signalEmitters": 0,
+        "steps": 2,
+        "chooses": null,
+        "ifs": null
+      }
+    },
+    {
+      "repo": "entropy",
+      "path": "nop-wf/nop-wf-core/src/test/resources/_vfs/nop/wf/test/parserMeta/v1.xwf",
+      "identity": "_vfs/nop/wf/test/parserMeta/v1.xwf",
+      "kind": "xwf",
+      "sha256": "f964fa5322e915db47472ebdeebc55fb098beaca596a976b453df2bb10aaa52b",
+      "gitHead": "5b0e96ca2489a6df411fd9bd87d782e1d67149e2",
+      "extraction": {
+        "nodes": 2,
+        "edges": 0,
+        "joins": 0,
+        "splits": 0,
+        "signalEmitters": 0,
+        "steps": 1,
+        "chooses": null,
+        "ifs": null
+      }
+    },
+    {
+      "repo": "entropy",
+      "path": "nop-wf/nop-wf-core/src/test/resources/_vfs/nop/wf/test/parserSimple/v1.xwf",
+      "identity": "_vfs/nop/wf/test/parserSimple/v1.xwf",
+      "kind": "xwf",
+      "sha256": "eb6012f8a57313ccee3f72463561e483cf0de1f07de80921f3f5c7b9f4ea176f",
+      "gitHead": "5b0e96ca2489a6df411fd9bd87d782e1d67149e2",
+      "extraction": {
+        "nodes": 2,
+        "edges": 1,
+        "joins": 0,
+        "splits": 0,
+        "signalEmitters": 0,
+        "steps": 2,
+        "chooses": null,
+        "ifs": null
+      }
+    },
+    {
+      "repo": "entropy",
+      "path": "nop-wf/nop-wf-core/src/test/resources/_vfs/nop/wf/test/parserSpecial/v1.xwf",
+      "identity": "_vfs/nop/wf/test/parserSpecial/v1.xwf",
+      "kind": "xwf",
+      "sha256": "feaee0d051c9814f06d8cbf1a2090956fb3344e959f4b7d4ff8ea7de4af97d3c",
+      "gitHead": "5b0e96ca2489a6df411fd9bd87d782e1d67149e2",
+      "extraction": {
+        "nodes": 5,
+        "edges": 1,
+        "joins": 0,
+        "splits": 0,
+        "signalEmitters": 0,
+        "steps": 2,
+        "chooses": null,
+        "ifs": null
+      }
+    },
+    {
+      "repo": "entropy",
+      "path": "nop-wf/nop-wf-core/src/test/resources/_vfs/nop/wf/test/parserSplitOr/v1.xwf",
+      "identity": "_vfs/nop/wf/test/parserSplitOr/v1.xwf",
+      "kind": "xwf",
+      "sha256": "c1c9c33763ba28a1bd732a8f28b7e42d76340bc3b1a19075f0f1cc9ebe628a71",
+      "gitHead": "5b0e96ca2489a6df411fd9bd87d782e1d67149e2",
+      "extraction": {
+        "nodes": 4,
+        "edges": 2,
+        "joins": 0,
+        "splits": 0,
+        "signalEmitters": 0,
+        "steps": 3,
+        "chooses": null,
+        "ifs": null
+      }
+    },
+    {
+      "repo": "entropy",
+      "path": "nop-wf/nop-wf-core/src/test/resources/_vfs/nop/wf/test/parserStartArgs/v1.xwf",
+      "identity": "_vfs/nop/wf/test/parserStartArgs/v1.xwf",
+      "kind": "xwf",
+      "sha256": "48c0ab60ba690e43da4a98e7620db5e9e4646474db8d8ee1e197dcce02644ba1",
+      "gitHead": "5b0e96ca2489a6df411fd9bd87d782e1d67149e2",
+      "extraction": {
+        "nodes": 1,
+        "edges": 0,
+        "joins": 0,
+        "splits": 0,
+        "signalEmitters": 0,
+        "steps": 1,
+        "chooses": null,
+        "ifs": null
+      }
+    },
+    {
+      "repo": "entropy",
+      "path": "nop-wf/nop-wf-core/src/test/resources/_vfs/nop/wf/test/parserSubFlow/v1.xwf",
+      "identity": "_vfs/nop/wf/test/parserSubFlow/v1.xwf",
+      "kind": "xwf",
+      "sha256": "124b68d622bbe8d4c573c55c69e7157090beae7bb6b19b303b57d403a4076884",
+      "gitHead": "5b0e96ca2489a6df411fd9bd87d782e1d67149e2",
+      "extraction": {
+        "nodes": 2,
+        "edges": 1,
+        "joins": 0,
+        "splits": 0,
+        "signalEmitters": 0,
+        "steps": 1,
+        "chooses": null,
+        "ifs": null
+      }
+    },
+    {
+      "repo": "entropy",
+      "path": "nop-wf/nop-wf-service/src/main/resources/_vfs/nop/wf/examples/cc-notify/v1.xwf",
+      "identity": "_vfs/nop/wf/examples/cc-notify/v1.xwf",
+      "kind": "xwf",
+      "sha256": "771362456b39cfb2317e184a22133e537ab565efee647a684f8bc6366e04ed59",
+      "gitHead": "5b0e96ca2489a6df411fd9bd87d782e1d67149e2",
+      "extraction": {
+        "nodes": 3,
+        "edges": 2,
+        "joins": 0,
+        "splits": 2,
+        "signalEmitters": 0,
+        "steps": 3,
+        "chooses": null,
+        "ifs": null
+      }
+    },
+    {
+      "repo": "entropy",
+      "path": "nop-wf/nop-wf-service/src/main/resources/_vfs/nop/wf/examples/comprehensive-leave/v1.xwf",
+      "identity": "_vfs/nop/wf/examples/comprehensive-leave/v1.xwf",
+      "kind": "xwf",
+      "sha256": "117f0873320de0923c6ea361e3847f81cb0a79e7b16dbd599070cc3e37355bf5",
+      "gitHead": "5b0e96ca2489a6df411fd9bd87d782e1d67149e2",
+      "extraction": {
+        "nodes": 9,
+        "edges": 6,
+        "joins": 0,
+        "splits": 3,
+        "signalEmitters": 0,
+        "steps": 5,
+        "chooses": null,
+        "ifs": null
+      }
+    },
+    {
+      "repo": "entropy",
+      "path": "nop-wf/nop-wf-service/src/main/resources/_vfs/nop/wf/examples/conditional-branch/v1.xwf",
+      "identity": "_vfs/nop/wf/examples/conditional-branch/v1.xwf",
+      "kind": "xwf",
+      "sha256": "49c9ac66277eb0e10bf4d582fc997088c603b882f36aca70cf82ae1a3c2f8162",
+      "gitHead": "5b0e96ca2489a6df411fd9bd87d782e1d67149e2",
+      "extraction": {
+        "nodes": 3,
+        "edges": 3,
+        "joins": 0,
+        "splits": 2,
+        "signalEmitters": 0,
+        "steps": 3,
+        "chooses": null,
+        "ifs": null
+      }
+    },
+    {
+      "repo": "entropy",
+      "path": "nop-wf/nop-wf-service/src/main/resources/_vfs/nop/wf/examples/countersign/v1.xwf",
+      "identity": "_vfs/nop/wf/examples/countersign/v1.xwf",
+      "kind": "xwf",
+      "sha256": "ddb2653440eccda17582c861c199dbfb173d7620f08054d619ab885c33c17ef1",
+      "gitHead": "5b0e96ca2489a6df411fd9bd87d782e1d67149e2",
+      "extraction": {
+        "nodes": 4,
+        "edges": 2,
+        "joins": 0,
+        "splits": 1,
+        "signalEmitters": 0,
+        "steps": 3,
+        "chooses": null,
+        "ifs": null
+      }
+    },
+    {
+      "repo": "entropy",
+      "path": "nop-wf/nop-wf-service/src/main/resources/_vfs/nop/wf/examples/inclusive-branch/v1.xwf",
+      "identity": "_vfs/nop/wf/examples/inclusive-branch/v1.xwf",
+      "kind": "xwf",
+      "sha256": "0931d5eef61f4ee19f14bc3a42612c6f05bd21b21e53e74f8e85523fb0475ce4",
+      "gitHead": "5b0e96ca2489a6df411fd9bd87d782e1d67149e2",
+      "extraction": {
+        "nodes": 4,
+        "edges": 5,
+        "joins": 1,
+        "splits": 3,
+        "signalEmitters": 0,
+        "steps": 4,
+        "chooses": null,
+        "ifs": null
+      }
+    },
+    {
+      "repo": "entropy",
+      "path": "nop-wf/nop-wf-service/src/main/resources/_vfs/nop/wf/examples/or-sign/v1.xwf",
+      "identity": "_vfs/nop/wf/examples/or-sign/v1.xwf",
+      "kind": "xwf",
+      "sha256": "1e413a9c94ecaef6295ab7f21f64d57a06b63523bf3c286fe180010737a91fee",
+      "gitHead": "5b0e96ca2489a6df411fd9bd87d782e1d67149e2",
+      "extraction": {
+        "nodes": 4,
+        "edges": 2,
+        "joins": 0,
+        "splits": 1,
+        "signalEmitters": 0,
+        "steps": 3,
+        "chooses": null,
+        "ifs": null
+      }
+    },
+    {
+      "repo": "entropy",
+      "path": "nop-wf/nop-wf-service/src/main/resources/_vfs/nop/wf/examples/parallel-branch/v1.xwf",
+      "identity": "_vfs/nop/wf/examples/parallel-branch/v1.xwf",
+      "kind": "xwf",
+      "sha256": "d0cdb384c058cf1b0eaf383eafd936e8ae615a0aab76d1a34f2c430733e2011a",
+      "gitHead": "5b0e96ca2489a6df411fd9bd87d782e1d67149e2",
+      "extraction": {
+        "nodes": 4,
+        "edges": 4,
+        "joins": 1,
+        "splits": 3,
+        "signalEmitters": 0,
+        "steps": 4,
+        "chooses": null,
+        "ifs": null
+      }
+    },
+    {
+      "repo": "entropy",
+      "path": "nop-wf/nop-wf-service/src/main/resources/_vfs/nop/wf/examples/reject-withdraw/v1.xwf",
+      "identity": "_vfs/nop/wf/examples/reject-withdraw/v1.xwf",
+      "kind": "xwf",
+      "sha256": "03d34786f43094746223b738ccc47ec46e4a4521f27737ee82991861f2311fa5",
+      "gitHead": "5b0e96ca2489a6df411fd9bd87d782e1d67149e2",
+      "extraction": {
+        "nodes": 5,
+        "edges": 2,
+        "joins": 0,
+        "splits": 2,
+        "signalEmitters": 0,
+        "steps": 3,
+        "chooses": null,
+        "ifs": null
+      }
+    },
+    {
+      "repo": "entropy",
+      "path": "nop-wf/nop-wf-service/src/main/resources/_vfs/nop/wf/examples/sequential-approval/v1.xwf",
+      "identity": "_vfs/nop/wf/examples/sequential-approval/v1.xwf",
+      "kind": "xwf",
+      "sha256": "9488a154746bac5c5d85992034b9cf3c49a04bbbc57d159594d4fbfc9948ef78",
+      "gitHead": "5b0e96ca2489a6df411fd9bd87d782e1d67149e2",
+      "extraction": {
+        "nodes": 3,
+        "edges": 1,
+        "joins": 0,
+        "splits": 1,
+        "signalEmitters": 0,
+        "steps": 2,
+        "chooses": null,
+        "ifs": null
+      }
+    },
+    {
+      "repo": "entropy",
+      "path": "nop-wf/nop-wf-service/src/main/resources/_vfs/nop/wf/examples/simple-approval/v1.xwf",
+      "identity": "_vfs/nop/wf/examples/simple-approval/v1.xwf",
+      "kind": "xwf",
+      "sha256": "ca6f624626e386b9eeee93c131dea2562c5ecee021092f640595261e7eef5bec",
+      "gitHead": "5b0e96ca2489a6df411fd9bd87d782e1d67149e2",
+      "extraction": {
+        "nodes": 2,
+        "edges": 1,
+        "joins": 0,
+        "splits": 1,
+        "signalEmitters": 0,
+        "steps": 2,
+        "chooses": null,
+        "ifs": null
+      }
+    },
+    {
+      "repo": "entropy",
+      "path": "nop-wf/nop-wf-service/src/main/resources/_vfs/nop/wf/examples/subprocess/sub-workflow/v1.xwf",
+      "identity": "_vfs/nop/wf/examples/subprocess/sub-workflow/v1.xwf",
+      "kind": "xwf",
+      "sha256": "93fa19de627998c020500102b217d1317976aa04cffcba3e449bce58bbf0838e",
+      "gitHead": "5b0e96ca2489a6df411fd9bd87d782e1d67149e2",
+      "extraction": {
+        "nodes": 2,
+        "edges": 1,
+        "joins": 0,
+        "splits": 1,
+        "signalEmitters": 0,
+        "steps": 2,
+        "chooses": null,
+        "ifs": null
+      }
+    },
+    {
+      "repo": "entropy",
+      "path": "nop-wf/nop-wf-service/src/main/resources/_vfs/nop/wf/examples/subprocess/v1.xwf",
+      "identity": "_vfs/nop/wf/examples/subprocess/v1.xwf",
+      "kind": "xwf",
+      "sha256": "5809351bb89b75751dd9c28b939ca6f25e697f4d378d4c82b9576fdc239853e1",
+      "gitHead": "5b0e96ca2489a6df411fd9bd87d782e1d67149e2",
+      "extraction": {
+        "nodes": 3,
+        "edges": 3,
+        "joins": 0,
+        "splits": 2,
+        "signalEmitters": 0,
+        "steps": 3,
+        "chooses": null,
+        "ifs": null
+      }
+    },
+    {
+      "repo": "entropy",
+      "path": "nop-wf/nop-wf-service/src/main/resources/_vfs/nop/wf/examples/timeout-auto/v1.xwf",
+      "identity": "_vfs/nop/wf/examples/timeout-auto/v1.xwf",
+      "kind": "xwf",
+      "sha256": "baff9a851c5c6b355d4da2dc081756a739bb3c052573ec3129cf9ef4dafa8afd",
+      "gitHead": "5b0e96ca2489a6df411fd9bd87d782e1d67149e2",
+      "extraction": {
+        "nodes": 4,
+        "edges": 2,
+        "joins": 0,
+        "splits": 2,
+        "signalEmitters": 0,
+        "steps": 3,
+        "chooses": null,
+        "ifs": null
+      }
+    },
+    {
+      "repo": "entropy",
+      "path": "nop-wf/nop-wf-service/src/main/resources/_vfs/nop/wf/examples/transfer-delegate/v1.xwf",
+      "identity": "_vfs/nop/wf/examples/transfer-delegate/v1.xwf",
+      "kind": "xwf",
+      "sha256": "f6a319ef46c7ee093bebbc306450515709af37eccf9e3123b7e17017fcaf7a32",
+      "gitHead": "5b0e96ca2489a6df411fd9bd87d782e1d67149e2",
+      "extraction": {
+        "nodes": 5,
+        "edges": 2,
+        "joins": 0,
+        "splits": 2,
+        "signalEmitters": 0,
+        "steps": 3,
+        "chooses": null,
+        "ifs": null
+      }
+    },
+    {
+      "repo": "entropy",
+      "path": "nop-wf/nop-wf-service/src/main/resources/_vfs/nop/wf/examples/vote-sign/v1.xwf",
+      "identity": "_vfs/nop/wf/examples/vote-sign/v1.xwf",
+      "kind": "xwf",
+      "sha256": "b4c37b018183440991f0f609550a900250c4d184f3d5f9c6380f8d66a367478d",
+      "gitHead": "5b0e96ca2489a6df411fd9bd87d782e1d67149e2",
+      "extraction": {
+        "nodes": 4,
+        "edges": 2,
+        "joins": 0,
+        "splits": 1,
+        "signalEmitters": 0,
+        "steps": 3,
+        "chooses": null,
+        "ifs": null
+      }
+    },
+    {
+      "repo": "entropy",
+      "path": "nop-wf/nop-wf-service/src/test/resources/_vfs/nop/wf/beeflow/payment-application/v1.xwf",
+      "identity": "_vfs/nop/wf/beeflow/payment-application/v1.xwf",
+      "kind": "xwf",
+      "sha256": "5a8180361c1353c3bd0b16d2288544b455e2e34b4cfa5db0a2ec6fea7f1b78ec",
+      "gitHead": "5b0e96ca2489a6df411fd9bd87d782e1d67149e2",
+      "extraction": {
+        "nodes": 9,
+        "edges": 4,
+        "joins": 0,
+        "splits": 0,
+        "signalEmitters": 0,
+        "steps": 5,
+        "chooses": null,
+        "ifs": null
+      }
+    },
+    {
+      "repo": "entropy",
+      "path": "nop-wf/nop-wf-service/src/test/resources/_vfs/nop/wf/beeflow/salary-adjustment/v1.xwf",
+      "identity": "_vfs/nop/wf/beeflow/salary-adjustment/v1.xwf",
+      "kind": "xwf",
+      "sha256": "c500758406f336bf184871e1f043cf01ec430f53fabe69d203c989990801712b",
+      "gitHead": "5b0e96ca2489a6df411fd9bd87d782e1d67149e2",
+      "extraction": {
+        "nodes": 8,
+        "edges": 10,
+        "joins": 1,
+        "splits": 2,
+        "signalEmitters": 0,
+        "steps": 8,
+        "chooses": null,
+        "ifs": null
+      }
+    },
+    {
+      "repo": "entropy",
+      "path": "nop-wf/nop-wf-service/src/test/resources/_vfs/nop/wf/test/ai-decide/v1.xwf",
+      "identity": "_vfs/nop/wf/test/ai-decide/v1.xwf",
+      "kind": "xwf",
+      "sha256": "83e8b1008f9ad624ec7dca45aac8a8ce5194f05ca01a8c2740378dbdaff72f29",
+      "gitHead": "5b0e96ca2489a6df411fd9bd87d782e1d67149e2",
+      "extraction": {
+        "nodes": 1,
+        "edges": 0,
+        "joins": 0,
+        "splits": 0,
+        "signalEmitters": 0,
+        "steps": 1,
+        "chooses": null,
+        "ifs": null
+      }
+    },
+    {
+      "repo": "entropy",
+      "path": "nop-wf/nop-wf-service/src/test/resources/_vfs/nop/wf/test/ai-route/v1.xwf",
+      "identity": "_vfs/nop/wf/test/ai-route/v1.xwf",
+      "kind": "xwf",
+      "sha256": "c341d7c4e05d8a5af659491ffe4badfcebe4d22117e20e7e8303f38029ee3af7",
+      "gitHead": "5b0e96ca2489a6df411fd9bd87d782e1d67149e2",
+      "extraction": {
+        "nodes": 3,
+        "edges": 2,
+        "joins": 0,
+        "splits": 1,
+        "signalEmitters": 0,
+        "steps": 3,
+        "chooses": null,
+        "ifs": null
+      }
+    },
+    {
+      "repo": "entropy",
+      "path": "nop-wf/nop-wf-service/src/test/resources/_vfs/nop/wf/test/approval-form/v1.xwf",
+      "identity": "_vfs/nop/wf/test/approval-form/v1.xwf",
+      "kind": "xwf",
+      "sha256": "cf12ce6ce5d4933083cf4adb6713f143d82ea5253b6968f08974b65c620da72a",
+      "gitHead": "5b0e96ca2489a6df411fd9bd87d782e1d67149e2",
+      "extraction": {
+        "nodes": 2,
+        "edges": 1,
+        "joins": 0,
+        "splits": 0,
+        "signalEmitters": 0,
+        "steps": 2,
+        "chooses": null,
+        "ifs": null
+      }
+    },
+    {
+      "repo": "entropy",
+      "path": "nop-wf/nop-wf-service/src/test/resources/_vfs/nop/wf/test/assign/v1.xwf",
+      "identity": "_vfs/nop/wf/test/assign/v1.xwf",
+      "kind": "xwf",
+      "sha256": "b2a8febce3141f11ef1a4bfa465a4d415e54bfec22f3681d563b14578ca9ac7e",
+      "gitHead": "5b0e96ca2489a6df411fd9bd87d782e1d67149e2",
+      "extraction": {
+        "nodes": 11,
+        "edges": 5,
+        "joins": 0,
+        "splits": 0,
+        "signalEmitters": 0,
+        "steps": 6,
+        "chooses": null,
+        "ifs": null
+      }
+    },
+    {
+      "repo": "entropy",
+      "path": "nop-wf/nop-wf-service/src/test/resources/_vfs/nop/wf/test/assignAnd/v1.xwf",
+      "identity": "_vfs/nop/wf/test/assignAnd/v1.xwf",
+      "kind": "xwf",
+      "sha256": "abc97c39cb4ab3ab4526ea781a634ae15ffa375a2eb354b04a22508ebdd73a22",
+      "gitHead": "5b0e96ca2489a6df411fd9bd87d782e1d67149e2",
+      "extraction": {
+        "nodes": 6,
+        "edges": 2,
+        "joins": 0,
+        "splits": 0,
+        "signalEmitters": 0,
+        "steps": 3,
+        "chooses": null,
+        "ifs": null
+      }
+    },
+    {
+      "repo": "entropy",
+      "path": "nop-wf/nop-wf-service/src/test/resources/_vfs/nop/wf/test/commonAction/v1.xwf",
+      "identity": "_vfs/nop/wf/test/commonAction/v1.xwf",
+      "kind": "xwf",
+      "sha256": "2ff121958430a889752a30b0ca68421cfad378166745db283d5120336d4a1675",
+      "gitHead": "5b0e96ca2489a6df411fd9bd87d782e1d67149e2",
+      "extraction": {
+        "nodes": 3,
+        "edges": 0,
+        "joins": 0,
+        "splits": 0,
+        "signalEmitters": 0,
+        "steps": 1,
+        "chooses": null,
+        "ifs": null
+      }
+    },
+    {
+      "repo": "entropy",
+      "path": "nop-wf/nop-wf-service/src/test/resources/_vfs/nop/wf/test/cosign/v1.xwf",
+      "identity": "_vfs/nop/wf/test/cosign/v1.xwf",
+      "kind": "xwf",
+      "sha256": "8014dae118f7f7a9a5fd3769f4824354ecfef56d3d2a3da2b2f79290335dedca",
+      "gitHead": "5b0e96ca2489a6df411fd9bd87d782e1d67149e2",
+      "extraction": {
+        "nodes": 4,
+        "edges": 1,
+        "joins": 1,
+        "splits": 0,
+        "signalEmitters": 0,
+        "steps": 2,
+        "chooses": null,
+        "ifs": null
+      }
+    },
+    {
+      "repo": "entropy",
+      "path": "nop-wf/nop-wf-service/src/test/resources/_vfs/nop/wf/test/cosign1/v1.xwf",
+      "identity": "_vfs/nop/wf/test/cosign1/v1.xwf",
+      "kind": "xwf",
+      "sha256": "71240f7a7da00653c1f7ef4c31be1dae0c936e59209429cf7b78844fd7b9b79f",
+      "gitHead": "5b0e96ca2489a6df411fd9bd87d782e1d67149e2",
+      "extraction": {
+        "nodes": 5,
+        "edges": 2,
+        "joins": 1,
+        "splits": 0,
+        "signalEmitters": 0,
+        "steps": 3,
+        "chooses": null,
+        "ifs": null
+      }
+    },
+    {
+      "repo": "entropy",
+      "path": "nop-wf/nop-wf-service/src/test/resources/_vfs/nop/wf/test/dynamicActor/v1.xwf",
+      "identity": "_vfs/nop/wf/test/dynamicActor/v1.xwf",
+      "kind": "xwf",
+      "sha256": "dae46f284a55c6658ba9744fae6a9d23d0d44aae8d1aba0095412c4e3ae7ca71",
+      "gitHead": "5b0e96ca2489a6df411fd9bd87d782e1d67149e2",
+      "extraction": {
+        "nodes": 3,
+        "edges": 1,
+        "joins": 0,
+        "splits": 0,
+        "signalEmitters": 0,
+        "steps": 2,
+        "chooses": null,
+        "ifs": null
+      }
+    },
+    {
+      "repo": "entropy",
+      "path": "nop-wf/nop-wf-service/src/test/resources/_vfs/nop/wf/test/emptyStep/v1.xwf",
+      "identity": "_vfs/nop/wf/test/emptyStep/v1.xwf",
+      "kind": "xwf",
+      "sha256": "de9d1aeff4aedfd6764b45d62f2ba2fce9afd5bce3399a4f3ba825998a55aca6",
+      "gitHead": "5b0e96ca2489a6df411fd9bd87d782e1d67149e2",
+      "extraction": {
+        "nodes": 6,
+        "edges": 3,
+        "joins": 0,
+        "splits": 0,
+        "signalEmitters": 0,
+        "steps": 4,
+        "chooses": null,
+        "ifs": null
+      }
+    },
+    {
+      "repo": "entropy",
+      "path": "nop-wf/nop-wf-service/src/test/resources/_vfs/nop/wf/test/execGroupAnd/v1.xwf",
+      "identity": "_vfs/nop/wf/test/execGroupAnd/v1.xwf",
+      "kind": "xwf",
+      "sha256": "2f7a54d832cbea200ed8c3a9733f335d3801abf5a5c689bee74733408ba23434",
+      "gitHead": "5b0e96ca2489a6df411fd9bd87d782e1d67149e2",
+      "extraction": {
+        "nodes": 4,
+        "edges": 1,
+        "joins": 0,
+        "splits": 0,
+        "signalEmitters": 0,
+        "steps": 2,
+        "chooses": null,
+        "ifs": null
+      }
+    },
+    {
+      "repo": "entropy",
+      "path": "nop-wf/nop-wf-service/src/test/resources/_vfs/nop/wf/test/execGroupOr/v1.xwf",
+      "identity": "_vfs/nop/wf/test/execGroupOr/v1.xwf",
+      "kind": "xwf",
+      "sha256": "364962fa01c258f7f63d0e494ed69574186b8b271625123622a4b905db20dbf2",
+      "gitHead": "5b0e96ca2489a6df411fd9bd87d782e1d67149e2",
+      "extraction": {
+        "nodes": 4,
+        "edges": 1,
+        "joins": 0,
+        "splits": 0,
+        "signalEmitters": 0,
+        "steps": 2,
+        "chooses": null,
+        "ifs": null
+      }
+    },
+    {
+      "repo": "entropy",
+      "path": "nop-wf/nop-wf-service/src/test/resources/_vfs/nop/wf/test/execGroupSeq/v1.xwf",
+      "identity": "_vfs/nop/wf/test/execGroupSeq/v1.xwf",
+      "kind": "xwf",
+      "sha256": "013dd198bf1953b0def65d809255d72eac3f6fe15eef63bdc01b50f3d4839010",
+      "gitHead": "5b0e96ca2489a6df411fd9bd87d782e1d67149e2",
+      "extraction": {
+        "nodes": 4,
+        "edges": 1,
+        "joins": 0,
+        "splits": 0,
+        "signalEmitters": 0,
+        "steps": 2,
+        "chooses": null,
+        "ifs": null
+      }
+    },
+    {
+      "repo": "entropy",
+      "path": "nop-wf/nop-wf-service/src/test/resources/_vfs/nop/wf/test/execGroupVote/v1.xwf",
+      "identity": "_vfs/nop/wf/test/execGroupVote/v1.xwf",
+      "kind": "xwf",
+      "sha256": "ed7a6503dec93cb4954e4dd1fbfe8b935663741d228aa0932da12ac257bc3699",
+      "gitHead": "5b0e96ca2489a6df411fd9bd87d782e1d67149e2",
+      "extraction": {
+        "nodes": 4,
+        "edges": 1,
+        "joins": 0,
+        "splits": 0,
+        "signalEmitters": 0,
+        "steps": 2,
+        "chooses": null,
+        "ifs": null
+      }
+    },
+    {
+      "repo": "entropy",
+      "path": "nop-wf/nop-wf-service/src/test/resources/_vfs/nop/wf/test/execGroupVoteRejectRuntime/v1.xwf",
+      "identity": "_vfs/nop/wf/test/execGroupVoteRejectRuntime/v1.xwf",
+      "kind": "xwf",
+      "sha256": "dda95073572c244ad16868792327b7cce32d53924e00122f65b0b20cf122c04b",
+      "gitHead": "5b0e96ca2489a6df411fd9bd87d782e1d67149e2",
+      "extraction": {
+        "nodes": 5,
+        "edges": 1,
+        "joins": 0,
+        "splits": 0,
+        "signalEmitters": 0,
+        "steps": 2,
+        "chooses": null,
+        "ifs": null
+      }
+    },
+    {
+      "repo": "entropy",
+      "path": "nop-wf/nop-wf-service/src/test/resources/_vfs/nop/wf/test/execGroupVoteRejectSlot/v1.xwf",
+      "identity": "_vfs/nop/wf/test/execGroupVoteRejectSlot/v1.xwf",
+      "kind": "xwf",
+      "sha256": "01cd082b0ba282c85f948c7d5a85b19c8c7134d5c67e873a4bda2964796a1bba",
+      "gitHead": "5b0e96ca2489a6df411fd9bd87d782e1d67149e2",
+      "extraction": {
+        "nodes": 5,
+        "edges": 1,
+        "joins": 0,
+        "splits": 0,
+        "signalEmitters": 0,
+        "steps": 2,
+        "chooses": null,
+        "ifs": null
+      }
+    },
+    {
+      "repo": "entropy",
+      "path": "nop-wf/nop-wf-service/src/test/resources/_vfs/nop/wf/test/execGroupVoteSlot/v1.xwf",
+      "identity": "_vfs/nop/wf/test/execGroupVoteSlot/v1.xwf",
+      "kind": "xwf",
+      "sha256": "52f0d78b9c9e39d91f2a22d5696d60c3168e9f214314432ebfbbc6eae983e1d6",
+      "gitHead": "5b0e96ca2489a6df411fd9bd87d782e1d67149e2",
+      "extraction": {
+        "nodes": 4,
+        "edges": 1,
+        "joins": 0,
+        "splits": 0,
+        "signalEmitters": 0,
+        "steps": 2,
+        "chooses": null,
+        "ifs": null
+      }
+    },
+    {
+      "repo": "entropy",
+      "path": "nop-wf/nop-wf-service/src/test/resources/_vfs/nop/wf/test/flow/v1.xwf",
+      "identity": "_vfs/nop/wf/test/flow/v1.xwf",
+      "kind": "xwf",
+      "sha256": "3dacf65cb83fc544080060e4a4c57fcb5d5cd7a32d042cce91a7d6d0e41e94f7",
+      "gitHead": "5b0e96ca2489a6df411fd9bd87d782e1d67149e2",
+      "extraction": {
+        "nodes": 1,
+        "edges": 1,
+        "joins": 0,
+        "splits": 0,
+        "signalEmitters": 0,
+        "steps": 1,
+        "chooses": null,
+        "ifs": null
+      }
+    },
+    {
+      "repo": "entropy",
+      "path": "nop-wf/nop-wf-service/src/test/resources/_vfs/nop/wf/test/join/v1.xwf",
+      "identity": "_vfs/nop/wf/test/join/v1.xwf",
+      "kind": "xwf",
+      "sha256": "92df8f1f1a48fe71781f628e319842146200784b92a00d4b0e0603260577c29e",
+      "gitHead": "5b0e96ca2489a6df411fd9bd87d782e1d67149e2",
+      "extraction": {
+        "nodes": 7,
+        "edges": 4,
+        "joins": 1,
+        "splits": 0,
+        "signalEmitters": 0,
+        "steps": 4,
+        "chooses": null,
+        "ifs": null
+      }
+    },
+    {
+      "repo": "entropy",
+      "path": "nop-wf/nop-wf-service/src/test/resources/_vfs/nop/wf/test/joinGroup/v1.xwf",
+      "identity": "_vfs/nop/wf/test/joinGroup/v1.xwf",
+      "kind": "xwf",
+      "sha256": "73aa57332923c942bd06ca3299a076f87c393480899aba61fc8b899085714a10",
+      "gitHead": "5b0e96ca2489a6df411fd9bd87d782e1d67149e2",
+      "extraction": {
+        "nodes": 5,
+        "edges": 2,
+        "joins": 1,
+        "splits": 0,
+        "signalEmitters": 0,
+        "steps": 3,
+        "chooses": null,
+        "ifs": null
+      }
+    },
+    {
+      "repo": "entropy",
+      "path": "nop-wf/nop-wf-service/src/test/resources/_vfs/nop/wf/test/joinGroupExpr/v1.xwf",
+      "identity": "_vfs/nop/wf/test/joinGroupExpr/v1.xwf",
+      "kind": "xwf",
+      "sha256": "7514c469aecfc07382234c6e08f7425088e5cb965dfa2d45e41f1f209cd164c3",
+      "gitHead": "5b0e96ca2489a6df411fd9bd87d782e1d67149e2",
+      "extraction": {
+        "nodes": 7,
+        "edges": 4,
+        "joins": 1,
+        "splits": 0,
+        "signalEmitters": 0,
+        "steps": 4,
+        "chooses": null,
+        "ifs": null
+      }
+    },
+    {
+      "repo": "entropy",
+      "path": "nop-wf/nop-wf-service/src/test/resources/_vfs/nop/wf/test/joinStart/v1.xwf",
+      "identity": "_vfs/nop/wf/test/joinStart/v1.xwf",
+      "kind": "xwf",
+      "sha256": "9ad647e06f38d4a9a9284d15517636aefe646deaf9371fbf3304c26a247008f6",
+      "gitHead": "5b0e96ca2489a6df411fd9bd87d782e1d67149e2",
+      "extraction": {
+        "nodes": 1,
+        "edges": 0,
+        "joins": 1,
+        "splits": 0,
+        "signalEmitters": 0,
+        "steps": 1,
+        "chooses": null,
+        "ifs": null
+      }
+    },
+    {
+      "repo": "entropy",
+      "path": "nop-wf/nop-wf-service/src/test/resources/_vfs/nop/wf/test/loop/v1.xwf",
+      "identity": "_vfs/nop/wf/test/loop/v1.xwf",
+      "kind": "xwf",
+      "sha256": "c3a87a459d18afa6fac5d86a22921d3629263b6da11df7063d4406a9171c7d70",
+      "gitHead": "5b0e96ca2489a6df411fd9bd87d782e1d67149e2",
+      "extraction": {
+        "nodes": 8,
+        "edges": 5,
+        "joins": 0,
+        "splits": 0,
+        "signalEmitters": 0,
+        "steps": 5,
+        "chooses": null,
+        "ifs": null
+      }
+    },
+    {
+      "repo": "entropy",
+      "path": "nop-wf/nop-wf-service/src/test/resources/_vfs/nop/wf/test/multiTransition/v1.xwf",
+      "identity": "_vfs/nop/wf/test/multiTransition/v1.xwf",
+      "kind": "xwf",
+      "sha256": "10f2818fb778c0e7885b77110534c12a40c7eb21cf7181ff2dcb3cc426e9b9d5",
+      "gitHead": "5b0e96ca2489a6df411fd9bd87d782e1d67149e2",
+      "extraction": {
+        "nodes": 3,
+        "edges": 2,
+        "joins": 0,
+        "splits": 0,
+        "signalEmitters": 0,
+        "steps": 3,
+        "chooses": null,
+        "ifs": null
+      }
+    },
+    {
+      "repo": "entropy",
+      "path": "nop-wf/nop-wf-service/src/test/resources/_vfs/nop/wf/test/noaction/v1.xwf",
+      "identity": "_vfs/nop/wf/test/noaction/v1.xwf",
+      "kind": "xwf",
+      "sha256": "75aadd8b546f01dde2576ef987c847ace98c6372f409f7b21cfec1126b6824c6",
+      "gitHead": "5b0e96ca2489a6df411fd9bd87d782e1d67149e2",
+      "extraction": {
+        "nodes": 2,
+        "edges": 1,
+        "joins": 0,
+        "splits": 0,
+        "signalEmitters": 0,
+        "steps": 2,
+        "chooses": null,
+        "ifs": null
+      }
+    },
+    {
+      "repo": "entropy",
+      "path": "nop-wf/nop-wf-service/src/test/resources/_vfs/nop/wf/test/onErrorThrows/v1.xwf",
+      "identity": "_vfs/nop/wf/test/onErrorThrows/v1.xwf",
+      "kind": "xwf",
+      "sha256": "266b93f5f44e540f0066eb5f3451baf884a557991b2fb1d04f808d1f853106f2",
+      "gitHead": "5b0e96ca2489a6df411fd9bd87d782e1d67149e2",
+      "extraction": {
+        "nodes": 3,
+        "edges": 1,
+        "joins": 0,
+        "splits": 0,
+        "signalEmitters": 0,
+        "steps": 2,
+        "chooses": null,
+        "ifs": null
+      }
+    },
+    {
+      "repo": "entropy",
+      "path": "nop-wf/nop-wf-service/src/test/resources/_vfs/nop/wf/test/reject/v1.xwf",
+      "identity": "_vfs/nop/wf/test/reject/v1.xwf",
+      "kind": "xwf",
+      "sha256": "b132346357a7bc2be13e35bff066bff4847787409e680ac105162bad4f8dc7c0",
+      "gitHead": "5b0e96ca2489a6df411fd9bd87d782e1d67149e2",
+      "extraction": {
+        "nodes": 6,
+        "edges": 2,
+        "joins": 0,
+        "splits": 0,
+        "signalEmitters": 0,
+        "steps": 3,
+        "chooses": null,
+        "ifs": null
+      }
+    },
+    {
+      "repo": "entropy",
+      "path": "nop-wf/nop-wf-service/src/test/resources/_vfs/nop/wf/test/simpleJoin/v1.xwf",
+      "identity": "_vfs/nop/wf/test/simpleJoin/v1.xwf",
+      "kind": "xwf",
+      "sha256": "8e8ad0dc6417fc21f35770628f33171ca15fad8ca2d0734aeb3a55e10efd93aa",
+      "gitHead": "5b0e96ca2489a6df411fd9bd87d782e1d67149e2",
+      "extraction": {
+        "nodes": 6,
+        "edges": 2,
+        "joins": 1,
+        "splits": 0,
+        "signalEmitters": 0,
+        "steps": 3,
+        "chooses": null,
+        "ifs": null
+      }
+    },
+    {
+      "repo": "entropy",
+      "path": "nop-wf/nop-wf-service/src/test/resources/_vfs/nop/wf/test/sourceBlocked/v1.xwf",
+      "identity": "_vfs/nop/wf/test/sourceBlocked/v1.xwf",
+      "kind": "xwf",
+      "sha256": "05fc56dc9ab7da65298d867e9736c77204331d6678f1c3af5599dd469d9f3e4d",
+      "gitHead": "5b0e96ca2489a6df411fd9bd87d782e1d67149e2",
+      "extraction": {
+        "nodes": 3,
+        "edges": 1,
+        "joins": 0,
+        "splits": 0,
+        "signalEmitters": 0,
+        "steps": 2,
+        "chooses": null,
+        "ifs": null
+      }
+    },
+    {
+      "repo": "entropy",
+      "path": "nop-wf/nop-wf-service/src/test/resources/_vfs/nop/wf/test/sourceRetry/v1.xwf",
+      "identity": "_vfs/nop/wf/test/sourceRetry/v1.xwf",
+      "kind": "xwf",
+      "sha256": "81a954b1dbd9eba77e5798193915bb9d9043ed5f974a51147c93894443862ae9",
+      "gitHead": "5b0e96ca2489a6df411fd9bd87d782e1d67149e2",
+      "extraction": {
+        "nodes": 3,
+        "edges": 1,
+        "joins": 0,
+        "splits": 0,
+        "signalEmitters": 0,
+        "steps": 2,
+        "chooses": null,
+        "ifs": null
+      }
+    },
+    {
+      "repo": "entropy",
+      "path": "nop-wf/nop-wf-service/src/test/resources/_vfs/nop/wf/test/sourceRetryExhausted/v1.xwf",
+      "identity": "_vfs/nop/wf/test/sourceRetryExhausted/v1.xwf",
+      "kind": "xwf",
+      "sha256": "8652aea1931568312ba20bf54e11e486f86f19ad73de1c4240961980bd192461",
+      "gitHead": "5b0e96ca2489a6df411fd9bd87d782e1d67149e2",
+      "extraction": {
+        "nodes": 3,
+        "edges": 1,
+        "joins": 0,
+        "splits": 0,
+        "signalEmitters": 0,
+        "steps": 2,
+        "chooses": null,
+        "ifs": null
+      }
+    },
+    {
+      "repo": "entropy",
+      "path": "nop-wf/nop-wf-service/src/test/resources/_vfs/nop/wf/test/sourceRetryFilter/v1.xwf",
+      "identity": "_vfs/nop/wf/test/sourceRetryFilter/v1.xwf",
+      "kind": "xwf",
+      "sha256": "b2e816452cc2fba1e96a67dcb598f79307cad26e116d98c2096a24368c957fde",
+      "gitHead": "5b0e96ca2489a6df411fd9bd87d782e1d67149e2",
+      "extraction": {
+        "nodes": 3,
+        "edges": 1,
+        "joins": 0,
+        "splits": 0,
+        "signalEmitters": 0,
+        "steps": 2,
+        "chooses": null,
+        "ifs": null
+      }
+    },
+    {
+      "repo": "entropy",
+      "path": "nop-wf/nop-wf-service/src/test/resources/_vfs/nop/wf/test/split_and/v1.xwf",
+      "identity": "_vfs/nop/wf/test/split_and/v1.xwf",
+      "kind": "xwf",
+      "sha256": "2539eb00658f636335575d89a541348cc53cc8c311d40554a85ed5a622a90383",
+      "gitHead": "5b0e96ca2489a6df411fd9bd87d782e1d67149e2",
+      "extraction": {
+        "nodes": 4,
+        "edges": 2,
+        "joins": 0,
+        "splits": 0,
+        "signalEmitters": 0,
+        "steps": 3,
+        "chooses": null,
+        "ifs": null
+      }
+    },
+    {
+      "repo": "entropy",
+      "path": "nop-wf/nop-wf-service/src/test/resources/_vfs/nop/wf/test/split_or/v1.xwf",
+      "identity": "_vfs/nop/wf/test/split_or/v1.xwf",
+      "kind": "xwf",
+      "sha256": "f5e99622c8fd19ecc0d552b64c10d2c3cf7b9f6fc9803da65c711597dd8369e4",
+      "gitHead": "5b0e96ca2489a6df411fd9bd87d782e1d67149e2",
+      "extraction": {
+        "nodes": 4,
+        "edges": 2,
+        "joins": 0,
+        "splits": 0,
+        "signalEmitters": 0,
+        "steps": 3,
+        "chooses": null,
+        "ifs": null
+      }
+    },
+    {
+      "repo": "entropy",
+      "path": "nop-wf/nop-wf-service/src/test/resources/_vfs/nop/wf/test/startNoAssign/v1.xwf",
+      "identity": "_vfs/nop/wf/test/startNoAssign/v1.xwf",
+      "kind": "xwf",
+      "sha256": "99be98860cb82eaa40f68b51965135a5c8c759a1e6af5ceb15d9b68fe5a464e4",
+      "gitHead": "5b0e96ca2489a6df411fd9bd87d782e1d67149e2",
+      "extraction": {
+        "nodes": 1,
+        "edges": 0,
+        "joins": 0,
+        "splits": 0,
+        "signalEmitters": 0,
+        "steps": 1,
+        "chooses": null,
+        "ifs": null
+      }
+    },
+    {
+      "repo": "entropy",
+      "path": "nop-wf/nop-wf-service/src/test/resources/_vfs/nop/wf/test/subflow/v1.xwf",
+      "identity": "_vfs/nop/wf/test/subflow/v1.xwf",
+      "kind": "xwf",
+      "sha256": "36c78e8d8f48bf1ebe68e4734aee5fec67c1fe472f625fe0e2407303a8d184d9",
+      "gitHead": "5b0e96ca2489a6df411fd9bd87d782e1d67149e2",
+      "extraction": {
+        "nodes": 3,
+        "edges": 1,
+        "joins": 0,
+        "splits": 0,
+        "signalEmitters": 0,
+        "steps": 2,
+        "chooses": null,
+        "ifs": null
+      }
+    },
+    {
+      "repo": "entropy",
+      "path": "nop-wf/nop-wf-service/src/test/resources/_vfs/nop/wf/test/testActor/v1.xwf",
+      "identity": "_vfs/nop/wf/test/testActor/v1.xwf",
+      "kind": "xwf",
+      "sha256": "449b429278ce060cf588c4aec5a880a81c33e97106727e71ff9ad20363972f36",
+      "gitHead": "5b0e96ca2489a6df411fd9bd87d782e1d67149e2",
+      "extraction": {
+        "nodes": 2,
+        "edges": 0,
+        "joins": 0,
+        "splits": 0,
+        "signalEmitters": 0,
+        "steps": 1,
+        "chooses": null,
+        "ifs": null
+      }
+    },
+    {
+      "repo": "entropy",
+      "path": "nop-wf/nop-wf-service/src/test/resources/_vfs/nop/wf/test/testBasic/v1.xwf",
+      "identity": "_vfs/nop/wf/test/testBasic/v1.xwf",
+      "kind": "xwf",
+      "sha256": "49cecc4a22adfa82525215783702fe28f448de65489f67cffb5580b2a523ff09",
+      "gitHead": "5b0e96ca2489a6df411fd9bd87d782e1d67149e2",
+      "extraction": {
+        "nodes": 3,
+        "edges": 1,
+        "joins": 0,
+        "splits": 0,
+        "signalEmitters": 0,
+        "steps": 2,
+        "chooses": null,
+        "ifs": null
+      }
+    },
+    {
+      "repo": "entropy",
+      "path": "nop-wf/nop-wf-service/src/test/resources/_vfs/nop/wf/test/testParser/v1.xwf",
+      "identity": "_vfs/nop/wf/test/testParser/v1.xwf",
+      "kind": "xwf",
+      "sha256": "7bfff3a6a2fee05149884f0dbb6045f960bf13e8af59c0a0baee27cd84c95cf5",
+      "gitHead": "5b0e96ca2489a6df411fd9bd87d782e1d67149e2",
+      "extraction": {
+        "nodes": 4,
+        "edges": 2,
+        "joins": 1,
+        "splits": 0,
+        "signalEmitters": 0,
+        "steps": 2,
+        "chooses": null,
+        "ifs": null
+      }
+    },
+    {
+      "repo": "entropy",
+      "path": "nop-wf/nop-wf-service/src/test/resources/_vfs/nop/wf/test/waitSignal/v1.xwf",
+      "identity": "_vfs/nop/wf/test/waitSignal/v1.xwf",
+      "kind": "xwf",
+      "sha256": "87d9ad848a7f2a6c4c8f8f021c373d20b7e1f38adbaf8b706d68928552a626c6",
+      "gitHead": "5b0e96ca2489a6df411fd9bd87d782e1d67149e2",
+      "extraction": {
+        "nodes": 4,
+        "edges": 1,
+        "joins": 0,
+        "splits": 0,
+        "signalEmitters": 0,
+        "steps": 2,
+        "chooses": null,
+        "ifs": null
+      }
+    },
+    {
+      "repo": "entropy",
+      "path": "nop-wf/nop-wf-service/src/test/resources/_vfs/nop/wf/test/withdraw/v1.xwf",
+      "identity": "_vfs/nop/wf/test/withdraw/v1.xwf",
+      "kind": "xwf",
+      "sha256": "9dae0e65d35f492938ccaf25f82247feaed09a56dca8d8ac8daca57703e36fa1",
+      "gitHead": "5b0e96ca2489a6df411fd9bd87d782e1d67149e2",
+      "extraction": {
+        "nodes": 6,
+        "edges": 2,
+        "joins": 0,
+        "splits": 0,
+        "signalEmitters": 0,
+        "steps": 3,
+        "chooses": null,
+        "ifs": null
+      }
+    }
+  ],
+  "derivationRules": [
+    "WFD-04: join waitStepNames 显式声明（逗号分隔）与直接图前驱（step/join/action + to-step + ref-actions 间接边，去重）互证；expected = effective（显式 ?? 推导）；不一致即声明面 violated。",
+    "WFD-05: transition splitType and/or；targets = to-step 目标（限定名）；splitType 且零 to-step 目标的过渡不入 facts（no-op，逐条计数于 evidence）；expected = effectiveTargets/shadowed 机械推导。",
+    "WFD-06: signalEmitters = 步骤内显式 <signal>/<emit-signal> name；waitSignals = join/transition waitStepNames/waitSignals；发出面 0 → 引擎忠实 skipped(no-signal-emitters)。",
+    "WFD-07: declaredActors = 全语料 actorModelId 并集（声明面注册表）；steps[].assignment = 步骤 assignment 内 actorModelId；human = 无 specialType 的 <step> 且模型无 x:extends（有基座默认值的模型排除，approx=over 如实近似）；expected = 完全性期望（dangling=[]、missingAssignment=[]）。",
+    "TFD-08: choose 有 otherwise、if 有 else、case match 无重复（恒遮蔽声明面）；expected = 完全性期望（全空），真实缺陷如实 violated。",
+    "TFD-09: retry:maxRetryCount/maxRetryCount 逐元素数值化，facts.maxRetryCount = 语料最小值（负值即 violated）；persistVars ⊆ declared <input>；saveState = defaultSaveState 或显式 saveState=true；mandatoryInputs/persistedInputs = []（运行时调用面未知，B2 边界）。",
+    "限定名口径: `${repo}/${modelIdentity}#${原名}`（跨模型聚合去碰撞）。"
+  ],
+  "boundary": {
+    "wfd04RuntimeClause": "harness-pending",
+    "tfd09RuntimeClause": "harness-pending",
+    "declarationFaceOnly": true,
+    "approxOverItems": [
+      "WFD-04",
+      "WFD-07",
+      "TFD-09"
+    ],
+    "note": "真实 ④–⑨ verdict 只覆盖声明面；④⑨ 运行时一致性子句保持 harness-pending（rev-wi23 B2），绝不声称运行时一致性已差分。"
+  },
+  "guardTable": {
+    "path": "/Volumes/data2/app/nop-app-kms/tools/data/fsm-runtime/bean-guard-table-v1.json",
+    "records": 2136,
+    "beans": 105
+  }
+}

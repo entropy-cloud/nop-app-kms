@@ -1,0 +1,37 @@
+{
+  "schema": "wf-task-differential-v1",
+  "runId": "wtd-6bce46d1e0890044",
+  "mode": "diff",
+  "denominator": 7,
+  "verdict": "violated",
+  "reason": "model-mismatch",
+  "approx": "over",
+  "polarity": "safety",
+  "alias": "warn-cap-removed",
+  "witness": {
+    "state": "entropy/_vfs/nop/wf/examples/inclusive-branch/v1.xwf#final-review",
+    "expected": {
+      "derived": [
+        "entropy/_vfs/nop/wf/examples/inclusive-branch/v1.xwf#compliance-review",
+        "entropy/_vfs/nop/wf/examples/inclusive-branch/v1.xwf#security-review",
+        "entropy/_vfs/nop/wf/examples/inclusive-branch/v1.xwf#submit"
+      ]
+    },
+    "actual": {
+      "explicit": [
+        "entropy/_vfs/nop/wf/examples/inclusive-branch/v1.xwf#compliance-review",
+        "entropy/_vfs/nop/wf/examples/inclusive-branch/v1.xwf#security-review"
+      ]
+    },
+    "itemId": "WFD-04"
+  },
+  "summary": {
+    "total": 7,
+    "proved": 2,
+    "violated": 4,
+    "unprovable": 0,
+    "skipped": 1,
+    "aliasCount": 4,
+    "witnessCount": 1
+  }
+}

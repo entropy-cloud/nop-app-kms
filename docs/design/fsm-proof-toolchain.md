@@ -21,6 +21,32 @@
 
 治理设计"不在 KMS 内实现代码解析/索引"非目标约束 KMS 知识服务（roadmap WI1，人工裁决已定）：nop-code 已提供的代码解析/索引/代码图能力一律锚点引用复用，不重复建设；本文工具链是独立离线工具链、不属于知识服务，其对声明式 DSL 模型的轻量解析不受该非目标约束，但不得重建 nop-code 的代码图能力。
 
+### 真实真值输入与 provenance（M7-WI23）
+
+本节钉死差分登记 ①③④–⑨ 的真实真值输入契约、provenance 侧账字段与跨仓 ask-first 门；既有 WI9/WI10 封闭契约（`runtime-trace-v1` / `runtime-load-diff-v1` / `runtime-step-diff-v1` / `wf-task-differential-input-v1` / `wf-task-differential-v1`）照录不变，本节不私改其键与判定语义。
+
+**bean-guard-table-v1（KMS 侧真实守卫真值表，封闭键）**
+
+- 顶层封闭键 `{schema, beans, records}`；`schema` 常量 `bean-guard-table-v1`；`beans` 为非空字符串数组；`records[]` 封闭键 `{bean, method, state, outcome, errorCode?}`，`state ∈ string|null`，`outcome ∈ allowed|denied`，`errorCode` 仅 `denied` 且源记录携带字符串错误码时携带（`allowed` 不得带 `errorCode`）。
+- erp 源格式 `erp-state-machine-guard-table/1`（`D.json`，顶层 `{schema, generatedBy, segments, beans}`）→ `bean-guard-table-v1` 机械转换规则：`beans` = 源 `beans[].bean` 全限定名去重后按 UTF-8 序排序；每条源记录（`{status, action, outcome, errorCode?, errorCodeParams?}`）→ `{bean: 源 bean 全限定名, method: action 原名, state: status（null 保持 null）, outcome, errorCode?}`；`errorCodeParams` 不入封闭键、丢弃；`denied` 无字符串 `errorCode` 的源记录忠实地转为不带 `errorCode` 的 `denied` 记录（守卫对账 `indexGuardTable` 的 invalid 面按既有契约只约束 `assertCan*` 方法域）；records 全集按 `(bean, method, state(null 在前), outcome)` UTF-8 序确定性排序，输出无时间戳。
+- 源完整性：逐 `segment` 对 `segment.file`（erp 仓根相对路径）字节做 sha256 校验，与 `segment.sha256` 不一致即 fail-loud exit 2；执行中源文件字节变化即 exit 2；**KMS 侧按原样消费 `D.json`，不得为再生守卫真值而实跑 erp 仓 `mvn`（erp harness 实体归属 erp 仓，重新生成属独立 ask-first）**。
+- provenance 侧账（独立文件，不入 `bean-guard-table-v1` 封闭键、不入 runId 哈希）：封闭键 `{schema:'bean-guard-provenance-v1', runId, source, erpHead, erpHeadCommand, segments, records}`；`source` 记录所消费 `D.json` 的绝对路径、整体 sha256 与文件 mtime；`erpHead` 为转换时实测 `git rev-parse HEAD`；`runId = bg- + sha256(canonicalJson(转换产物))[0:16]`。
+- 转换输出落 `tools/data/fsm-runtime/`，拒写 `analyzed/`；重跑逐字节一致。
+
+**真实轨迹/快照 provenance 侧账字段**
+
+- 真实 `.fsm.xml` 语料、xwf/task 模型、采集轨迹的 provenance 字段：`erpCommit` / `entropyHead`（采集时实测 sibling 仓 `git rev-parse HEAD`）、采集命令、模型逐文件 sha256 与 file:line 证据；provenance 走侧账文件，**不入 runId 哈希**（runId 仍为输入 canonicalJson 哈希前缀，无时间戳）。
+- sibling 读操作必须带 observed-HEAD 溯源：预期 pin（执行时钉定）与实测 HEAD 不一致 → fail-loud exit 2，不静默换基线。
+
+**真实 ④–⑨ 判定边界（声明面）**
+
+- 真实语料 ④–⑨ 判定是**声明面机械判定**：`expected` 由声明面机械推导（显式声明 ↔ 图推导互证），heuristic 项（WFD-07 assignment、含 or 多目标的 WFD-05）与 ④/⑨（WFD-04/TFD-09）如实标 `approx: over`——④（与运行时调度一致）与 ⑨（恢复语义与运行时一致）的**运行时一致性子句保持 `harness-pending`**，真实语料 verdict 只覆盖声明面，不得声称运行时一致性已差分。
+- ③ `signalEmitters` 发出面为 0 时忠实 `skipped(no-signal-emitters)`；守卫表穷举对账只对 `assertCan*` 方法域生效，erp 真实守卫表为状态机 action 面（无 `assertCan*`），穷举域为空时不冒充运行时守卫差分。
+
+**跨仓 ask-first 门**
+
+- 运行时差分 harness（nop-fsm test scope）归 nop-entropy，Bean 守卫穷举 harness（JUnit）归 nop-app-erp；KMS 不重写、不搬移 Java harness 实体。真实装载快照与 step 轨迹采集必须发生在 entropy 仓，属 ask-first/plan-first：KMS 侧只产出契约与就绪的 harness 提案（staging 于本仓 `_tmp/`）；实体落仓与 `mvn` 执行须经 lead/人批准；批准落仓路径必须使用全新 entropy worktree + 新分支（基于 pin 的提交，一目录一分支），entropy master worktree 仅只读。未批准时诚实输出 `skipped(non-projectable)`，①③ 登记状态保持 `harness-pending` 不动。
+
 ## 3. `tools/fsm-lib/` 布局
 
 | 模块 | 职责 |
@@ -123,112 +149,12 @@ wf/task 检查器不变式登记（WI14，转移纪律同上）：下表条目�
 
 | 条目 | harness 归属 | 语料口径 | 验收判据 | 结论指针格式 | 状态 |
 | --- | --- | --- | --- | --- | --- |
-| ④ wf join waitStepNames 缺省图依赖推导 | nop-entropy（nop-wf test scope） | xwf 88（erp 4 + entropy 84） | 缺省 join 的等待集与图直接前驱推导一致，且与运行时调度一致（显式 waitStepNames 与推导不一致 → WARN 直至差分） | KMS 侧差分包络报告 _tmp/wi10/diff.json（`WFD-04`）+ `docs/logs/2026/12-27.md` M4-WI10 结论条目；Java harness 实体归属 sibling 仓，状态不变 | harness-pending |
-| ⑤ wf splitType and/or 与多出边组合 | nop-entropy（nop-wf test scope） | 同 ④ | and 全评 / or 首匹配语义与多出边图判定一致（or 多目标遮蔽 → WARN 直至差分） | KMS 侧差分包络报告 _tmp/wi10/diff.json（`WFD-05`）+ `docs/logs/2026/12-27.md` M4-WI10 结论条目；Java harness 实体归属 sibling 仓，状态不变 | harness-pending |
-| ⑥ wf on-signal↔waitSignals 对账 | nop-entropy（nop-wf test scope） | 同 ④ | 信号发出面与等待面逐模型对账（现语料发出面 0 → NOT-APPLICABLE(no-signal-emitters)） | KMS 侧差分包络报告 _tmp/wi10/diff.json（`WFD-06`，`skipped(no-signal-emitters)`）+ `docs/logs/2026/12-27.md` M4-WI10 结论条目；Java harness 实体归属 sibling 仓，状态不变 | harness-pending |
-| ⑦ wf assignment 完整性 | nop-entropy（nop-wf test scope） | 同 ④ | assignment/actors 引用与声明对账、人工步骤 assignment 完备（heuristic，WARN） | KMS 侧差分包络报告 _tmp/wi10/diff.json（`WFD-07`，`assignment-heuristic`）+ `docs/logs/2026/12-27.md` M4-WI10 结论条目；Java harness 实体归属 sibling 仓，状态不变 | harness-pending |
-| ⑧ task choose/if 完全性 | nop-entropy（nop-task test scope） | task.xml 163（erp 0 + entropy 163） | choose 有 otherwise、if 有 else、case match 无恒遮蔽（WARN） | KMS 侧差分包络报告 _tmp/wi10/diff.json（`TFD-08`）+ `docs/logs/2026/12-27.md` M4-WI10 结论条目；Java harness 实体归属 sibling 仓，状态不变 | harness-pending |
-| ⑨ task retry/persistVars/saveState 恢复一致性 | nop-entropy（nop-task test scope） | 同 ⑧ | maxRetryCount 非负、persistVars/saveState 中断恢复语义与运行时一致（WARN） | KMS 侧差分包络报告 _tmp/wi10/diff.json（`TFD-09`）+ `docs/logs/2026/12-27.md` M4-WI10 结论条目；Java harness 实体归属 sibling 仓，状态不变 | harness-pending |
+| ④ wf join waitStepNames 缺省图依赖推导 | nop-entropy（nop-wf test scope） | xwf 88（erp 4 + entropy 84） | 缺省 join 的等待集与图直接前驱推导一致，且与运行时调度一致（显式 waitStepNames 与推导不一致 → WARN 直至差分） | KMS 侧差分包络报告 _tmp/wi10/diff.json（`WFD-04`）+ `docs/logs/2026/12-27.md` M4-WI10 结论条目；Java harness 实体归属 sibling 仓，状态不变；M7-WI23 真实语料指针：`tools/data/fsm-runtime/wftask-real-diff.json` runId `wtd-6bce46d1e0890044`（violated，model-mismatch，approx over）+ `docs/logs/2026/12-28.md` M7-WI23 结论条目，B2 边界 declarationFaceOnly=true（运行时一致性子句保持 pending） | harness-pending |
+| ⑤ wf splitType and/or 与多出边组合 | nop-entropy（nop-wf test scope） | 同 ④ | and 全评 / or 首匹配语义与多出边图判定一致（or 多目标遮蔽 → WARN 直至差分） | KMS 侧差分包络报告 _tmp/wi10/diff.json（`WFD-05`（proved over）;M7-WI23 真实语料指针：`tools/data/fsm-runtime/wftask-real-diff.json` runId `wtd-6bce46d1e0890044`）+ `docs/logs/2026/12-27.md` M4-WI10 结论条目；Java harness 实体归属 sibling 仓，状态不变 | harness-pending |
+| ⑥ wf on-signal↔waitSignals 对账 | nop-entropy（nop-wf test scope） | 同 ④ | 信号发出面与等待面逐模型对账（现语料发出面 0 → NOT-APPLICABLE(no-signal-emitters)） | KMS 侧差分包络报告 _tmp/wi10/diff.json（`WFD-06`（skipped no-signal-emitters）;M7-WI23 真实语料指针：`tools/data/fsm-runtime/wftask-real-diff.json` runId `wtd-6bce46d1e0890044`，`skipped(no-signal-emitters)`）+ `docs/logs/2026/12-27.md` M4-WI10 结论条目；Java harness 实体归属 sibling 仓，状态不变 | harness-pending |
+| ⑦ wf assignment 完整性 | nop-entropy（nop-wf test scope） | 同 ④ | assignment/actors 引用与声明对账、人工步骤 assignment 完备（heuristic，WARN） | KMS 侧差分包络报告 _tmp/wi10/diff.json（`WFD-07`（violated expected-mismatch，approx over）;M7-WI23 真实语料指针：`tools/data/fsm-runtime/wftask-real-diff.json` runId `wtd-6bce46d1e0890044`，`assignment-heuristic`）+ `docs/logs/2026/12-27.md` M4-WI10 结论条目；Java harness 实体归属 sibling 仓，状态不变 | harness-pending |
+| ⑧ task choose/if 完全性 | nop-entropy（nop-task test scope） | task.xml 163（erp 0 + entropy 163） | choose 有 otherwise、if 有 else、case match 无恒遮蔽（WARN） | KMS 侧差分包络报告 _tmp/wi10/diff.json（`TFD-08`（violated：3 个真实 if 缺 else）;M7-WI23 真实语料指针：`tools/data/fsm-runtime/wftask-real-diff.json` runId `wtd-6bce46d1e0890044`）+ `docs/logs/2026/12-27.md` M4-WI10 结论条目；Java harness 实体归属 sibling 仓，状态不变 | harness-pending |
+| ⑨ task retry/persistVars/saveState 恢复一致性 | nop-entropy（nop-task test scope） | 同 ⑧ | maxRetryCount 非负、persistVars/saveState 中断恢复语义与运行时一致（WARN） | KMS 侧差分包络报告 _tmp/wi10/diff.json（`TFD-09`（violated：真实 min maxRetryCount=-1，approx over）;M7-WI23 真实语料指针：`tools/data/fsm-runtime/wftask-real-diff.json` runId `wtd-6bce46d1e0890044`）+ `docs/logs/2026/12-27.md` M4-WI10 结论条目；Java harness 实体归属 sibling 仓，状态不变 | harness-pending |
 
-### 差分 ④–⑨ 与 Bean 守卫穷举对账契约
 
-以下契约固定封闭键与判定语义，实现不得私改，口径变更先改本文：
-
-- 六项差分封闭标识与判据：`WFD-04`（join `waitStepNames` 缺省图依赖推导）、`WFD-05`（splitType `and/or` 与多出边组合）、`WFD-06`（on-signal↔waitSignals 对账，现语料发出面 0 → `skipped(no-signal-emitters)`）、`WFD-07`（assignment/actors 引用与人工步骤完备，heuristic `approx=over`）、`TFD-08`（task choose 有 otherwise、if 有 else、case match 无恒遮蔽）、`TFD-09`（maxRetryCount 非负、persistVars/saveState 恢复语义与运行时一致）。
-- `wf-task-differential-input-v1`：顶层封闭键 `{schema, items, guardTable?}`；`items` 为 `{id, modelPath, expected, approx?, polarity?}` 数组（`id ∈ WFD-04..WFD-07|TFD-08|TFD-09`，`expected` 为每题期望差分结果对象，`polarity ∈ safety|reach`，`approx ∈ exact|over|under`）；`guardTable?` 为 `bean-guard-table-v1` 导出（`{schema, beans, records}`，每记录 `{bean, method, state, outcome∈allowed|denied, errorCode?}`）。
-- `wf-task-differential-v1` 报告顶层封闭键 `{schema, runId, mode, denominator, verdict, reason, approx, polarity, alias, witness, summary}`；`runId = wtd- + sha256(canonicalJson(input))[0:16]`（UTF-8 字节序键排序 JSON，无时间戳）；`verdict ∈ proved|violated|unprovable|skipped`；`reason` 封闭集 `non-projectable|empty-denominator|no-signal-emitters|guard-table-absent|model-mismatch|expected-mismatch|guard-mismatch|bound-exceeded`；`alias` 封闭集 `none|warn-cap-removed|assignment-heuristic|signal-emitters-empty|guard-polarity-inverted`；`witness` 仅 `verdict: violated` 时必带 `{itemId, state?, event?, expected, actual}` 可独立重放，`unprovable/skipped` 禁带；`summary` 封闭键 `{total, proved, violated, unprovable, skipped, aliasCount, witnessCount}`；零分母/缺 model/缺守卫表一律 `skipped`，绝不报 `proved`。
-- 取消 WARN 封顶：差分报告以四态 verdict + `approx`/`polarity` 门禁呈现；`violated ∧ approx:exact` 才可阻塞，其余不阻塞但如实呈现；`guardTable` 对账覆盖全部 `assertCan*` × (状态域 ∪ {null})，缺 `guardTable` 忠实 `skipped(guard-table-absent)`。
-- 状态轴普查双口径（含/不含豁免）纳入 `nop-census-v1`：`census-dual-scope-v1` 为 `{schema, runId, total, withExemptions, withoutExemptions, delta}` 封闭键，`runId = cds- + sha256(canonicalJson(input))[0:16]`，两口径差值逐项可解释，禁止以单口径冒充完整。
-- CLI `node tools/fsm-lib/wf-task-differential-cli.mjs (diff --input <input.json> | census-dual --input <census.json>) [--strict] [--out <path>]`：usage/缺输入/封闭键错/`--out` 写 `analyzed/` exit 2；`violated` 且 `--strict` exit 1（不带 `--strict` 输出报告 exit 0）；其余 exit 0。
-
-## 6. 求值与判定分层
-
-- **control 层**：`graph-proofs.mjs` 五个图性质（可达、无死锁（无汇）、终态封闭、可终结、迁移 id 唯一），对**给定图**精确；图构造必须经第 4 节归一化，否则无方向保证（嵌套迁移不进图时"不可达"不可信）。
-- **control 层 P1 may-reachable 口径（钉死）**：图中存在带守卫边时，守卫真值不可静态判定——可达性 PASS/FAIL 统一标 `approx=over`（may-reachable：PASS 只保证"域内任意值下可能可达"，FAIL witness 同样只是 candidate-counterexample）。witness 文本与 approx 一致化：凡 witness 声明"守卫按域内任意值处理"，approx 必须为 over，不得标 exact；图中无守卫边时 P1 仍为 exact。
-- **extended 层**：变量均为有限域（boolean / 枚举 / 显式值集）时，施加守卫完全（析取永真或显式拒绝；**含死迁移与首匹配遮蔽**两种 finding）、终态吸收（对全部边含开边）、may-reachable（approx=over：守卫在显式域上枚举，结论仍是"域内存在使迁移可走的环境值"方向的过近似）；判定方式为有限域显式枚举，此时对相同性质与显式状态判定一致。
-- **domain-resolver 契约（钉死；WI16 起契约启用）**：接受 var 声明中两类显式域——① 显式 `boolean` 域（`boolean` / `java.lang.Boolean`）；② WI16 显式有限值集声明（entropy state-machine.xdef `<var valueSet="csv-set">`，装载形态 Java `Set<String>` / 本仓 xdsl-loader `string[]`，字面集；entropy 侧权威注释与本条互引，任一变更同步复核）。守卫字面量反推域不权威，禁用；其余 var 一律 `nondomain:<var>`。域积上限：枚举环境数超过工具上限（1024）时 `unprovable(domain-too-large)`，不截断枚举。
-- **`after` 时间迁移语义（声明层钉死，WI16）**：`after` 语义 = 进入当前状态后经过指定时长仍未被其他事件迁出则触发（XState after / SCXML delay 一致的时间迁移意图）。当前 nop-fsm 运行时不实现、schema 不声明 `after` 属性（entropy state-machine.xdef transition 注释权威钉死，与本条及 §10 互引）；检查器遇到 `after` 声明一律标 `unsupported`（不冒充可判定）。运行时实现归 fsm 运行时配套，另行立项（§10）。
-- **守卫位置白名单方法近似方向（钉死）**：守卫（when）中的方法调用返回值未知 → 该守卫 `nondomain`（保守方向 (a)：不可判定即不判定，不冒充 PASS）。(b) 方向（白名单方法布尔域变量化近似）不做，留 WI8 差分背书后的后续裁决。
-- **EQ-05 open 登记**：§5(2) 整数溢出行的回绕位宽为 open——求值器按 JS Number 语义实现（无固定位宽回绕），wrap 模拟待 WI8 差分确认位宽后补；差分结论回填前，求值器对该行按"已登记 open 的已知偏差"显式标注，不伪装通过。
-- **其余**：`unprovable(nondomain:<var>)` 等封闭分型，不冒充 PASS。量恒等式 / 线性不变量证书、时序与活性义务、多实体与编排健全性属后续扩展面，登记于 roadmap，不在本轮封闭集内。
-- **unprovable 分型映射（§8 同步）**：extended 层的 `unprovable(nondomain:<var>)` 与 `unprovable(domain-too-large)` 在判定报告中输出为 `NOT-APPLICABLE(reason)`（reason = `nondomain:<var>` / `domain-too-large`），不计入 pass，不冒充可判定。
-- **公开声明口径**（对三处旧表述的替代）："control 层五图性质，对图精确；extended 层在变量均为有限域时与显式状态判定一致；其余 unprovable。"不出现无限定的"与 TLC 等价（完备判定）"。
-- **现行落地（WI9，收窄版）**：extended 判定随 `fsm-check --extended` 落地（E1–E5，判定单位 = (叶子状态, 事件等价类) 域积枚举；恒假守卫死迁移与首匹配遮蔽两种 finding 补 control P5"同组全无守卫"判定的漏检面）；显式 `ignoreUnknownTransition` 吞没时 E1 记 `NOT-APPLICABLE(guard-completeness-swallowed)` 不冒充完全、E2 死迁移降级 WARN；变异类判据见 `tools/tests/extended.test.mjs`（§9.2）。
-- **`meta.invariants` 消费面（I1–I3，现行落地）**：`meta` 是 xdef 的 `xjson-map`，保留键 `invariants` 是数组，每条为对象且封闭键 `{id, description, assert}`——`id` 非空且在同一 scope 内唯一，`description` 可选字符串，`assert` 非空字符串；字段名钉死为 `assert`，别名 `expression` 报 `invariant-unknown-field`。scope 为 `root` 或 `state:<fullStateId>`（递归子状态，避免跨父碰撞）。封闭 finding 集恰好四个：`invariant-shape` / `invariant-unknown-field` / `invariant-parse` / `invariant-unknown-ident`（AST identifier ∉ 声明变量 ∪ 内建作用域，与 S2 同口径，状态 id 不是标识符）。`fsm-check` 每模型每 code 有实例时恰好输出一条聚合 legacy check（I1 shape / I2 parse / I3 identifier scope），零实例完全省略（不记 PASS/NA）；`toKnowledgeReport` 把它们投影为 `scope=control`、`epistemic=proved` 的 checks。I1/I2 为 FAIL ∧ exact ∧ safety（携带封闭世界假设），经 `gateDecision` 阻塞；I3 为 FAIL ∧ under，只 advisory。声明统计始终投影为 `invariant-declarations` measured fact（`{declared, perScope}`，零声明也记录）。本面只做声明合法性、AST 解析与作用域检查，不证明断言在所有可达状态成立（模型级语义求值不在本轮封闭集内）。
-- **`ignoreUnknownTransition` 互引确认（WI16）**：吞没语义的权威描述 = entropy state-machine.xdef 根属性注释（true 吞没 / false 抛 `ERR_FSM_STATE_NO_TRANSITION_FOR_EVENT`），与本节 E1/E2 降级分型及第 4 节事实 8 互引一致，两处任一变更必须同步复核另一处（WI16 已双向核对）。
-- **现行验收（WI11 实测口径）**：真实语料清单（erp 4 手写 + `_tmp` 试点 2，erp 白名单 `--methods`）落地于 `tools/tests/corpus-inventory.test.mjs`（fixture 固化 + 漂移即红）：control 层 4 手写全 PASS（sal-approval P3/P4 空态、submit() 走 WARN）；extended 可判定面 = ct-contract 空守卫平凡 PASS，其余逐 var `NOT-APPLICABLE(nondomain:…)`；试点 2 为真实语料缺陷结论（approval-axis S FAIL 未声明 `audit`、creditcard-lifecycle P1/P2/P4 结构 FAIL），非判定器偏差。
-
-## 量守恒、活性与多实体编排判定
-
-本节为独立只读研究判定面，不改 `tools/check-model-consistency.mjs` MC-09 生产检查器的判定口径，不改 `check-report-v1` 封闭键，不写 `analyzed/`。以下契约照录 `docs/plans/analysis-capability-supremacy/2026-12-27-1720-m4-wi11-quantity-conservation-plan.md` `## Current Baseline` 钉死文本，实现不得改写；口径变更先改该 authority 与本段同步。
-
-- 五类可判定义务封闭集：`quantity-conservation`（全域量守恒带乘子归纳不变量证书；乘子为 BigInt 有理数，零乘子不得冒充证书）、`liveness-fairness`（活性/公平/时序性质，限有限状态图上 CTL/LTL 子集的可判定片段）、`multi-entity-atomicity`（多实体交错原子性）、`authorization-segregation`（授权与职责分离）、`wf-net-soundness`（WF-net 编排健全性：可达终态、无死迁移、无死锁、良性Completed-token 消耗）。
-- `obligation-input-v1` 顶层封闭键 `{schema, obligations}`；每项 `{id, kind, subject, model, claim, initial, invariant?}`，`kind` 必属上述五类，`model` 为图/多重集声明，`claim` 为规范断言，`initial` 为初始状态，`invariant?` 为量守恒候选乘子向量（`{stateKey, multipliers, balance}`）。
-- `obligation-verdict-v1` 顶层封闭键 `{schema, runId, obligations, summary}`；`runId = qc- + sha256(canonicalJson(input))[0:16]`（UTF-8 字节序键排序 JSON，无时间戳）；每行封闭键 `{id, kind, verdict, reason, approx, polarity, certificate?, witness?}`：`verdict ∈ proved|violated|unprovable|skipped`，`reason` 封闭集 `missing-model|empty-domain|bound-exceeded|non-inductive-invariant|zero-multiplier|counterexample-found|liveness-failed|atomicity-broken|segregation-violated|wf-net-unsound|unsupported-claim`；`approx ∈ exact|over|under`，`polarity ∈ safety|reach`；`certificate` 仅 `proved` 时可带（量守恒归纳证书含非负非零乘子向量与归纳步骤证明；其余类别不得带量守恒证书）；`witness` 仅 `violated` 时可带可独立重放反例（状态/迁移序列或 token 多重集），`unprovable/skipped` 禁带 witness；`summary` 封闭键 `{total, proved, violated, unprovable, skipped, certificateCount, witnessCount}`；零分母/缺 model 一律 `skipped`，绝不报 `proved`。
-- CLI `node tools/quantity-obligations.mjs --input <json> [--strict] [--out <path>]`：usage/缺输入/封闭键错/`--out` 写 `analyzed/` exit 2；`violated ∧ approx:exact` 且 `--strict` exit 1（不带 `--strict` 输出报告 exit 0）；其余 exit 0。
-
-判定纪律与 WI4 四值 verdict、BigInt 精确有理数、独立 witness 重放及 WI9/WI10 `approx`/`polarity` 门禁保持一致：量守恒的归纳步骤逐边以 BigInt 有理数乘子核算 `Σ multiplier * Δbalance ≥ 0` 与守恒等式，零乘子与非归纳候选不得产出证书；所有 `violated` 反例经独立重放器 fail-loud 复核，重放不符即抛错、绝不降级输出。
-
-## 7. 普查账本（`census.mjs` 输出，封闭键）
-
-```yaml example
-schema: nop-census-v1
-generatedAt: <命令重算即变，不人工维护>
-scopes: [xdef-native-files, runtime-loaded-business-models]
-artifacts:
-  - kind: state-machine | task | wf | xbiz | xmeta
-    repo: nop-app-erp | nop-entropy
-    count: <n>
-    deltaLayers: [base, "<layer>..."]
-    dualCount: { withExclusions: <n>, withoutExclusions: <n> }
-    provenance: <命令与排除口径>
-hypotheses: []   # 封闭世界假设清单：{ id, statement, verified: bool, evidence }
-```
-
-复用 nop-entropy 日志已有的业务普查（150 状态轴 → 105 Bean、"三轴分离"）作为业务面输入，不重复普查。凡"0 / 全部 / 无任何"断言必须由全量机械扫描背书。
-
-现行落地（WI6）：`tools/fsm-lib/census.mjs` 已实现 nop-census-v1 封闭键（`validateCensus`：顶层封闭键含 `businessCensus`/`notes` 两个登记面键，kind/repo 枚举、dualCount 恒等式 withExclusions ≥ withoutExclusions、hypothesis 封闭键 `{ id, statement, verified, evidence }`），CLI 入口 `tools/census.mjs`（`--erp-dir`/`--entropy-dir` 必填，`--out` 缺省落 `_tmp/census/` 运行产物目录（可再生、不入库）；退出码 0=成功非空 / 1=语料为 0 或 schema 校验失败 / 2=参数 IO 错误）。排除口径四类：a 生成投影（target/）/ b `_tmp` 试点 / c 测试资源（保留计数）/ d `_dump` 副本——base 层计数无条件排除 `target/`、`_dump/`、`_tmp/`，且 `_delta/` 目录内容计入 delta 层不计 base（`enumerateDelta` 仅枚举证明空/非空，合并语义归 WI7）；宽口径 `withExclusions` 另含 `_dump`，仅作对照。xwf 双口径：withoutExclusions=88（erp 4 + entropy 84，检查器语料面精确值）/ withExclusions=148（另含 `_dump` 副本，对照口径）；entropy `_tmp` 试点 2 个 `.fsm.xml` 以 repo=`_tmp` 独立登记（未纳管，重跑数字可能变化），第 3 个试点文件 `creditcard-lifecycle.xml` 非 `.fsm` 后缀，登记为形态偏差。业务面常量（18 域 / 495 实体 / 150 轴 / 105 Bean / erp 退化 2 Bean）登记于 `businessCensus`，provenance 指向 nop-entropy 日志路径。roadmap 基线数字不动（88 即 excl 口径精确值）。
-
-## 8. 判定报告 schema v2（封闭键）
-
-```text
-check-report-v1 顶层: { schema, domain, models[], summary }
-models[] 每模型:      { model, checks[], summary }
-checks[] 每检查:      { id, verdict, reason?, approx?, polarity?, witness?, message, assumptions?[] }
-verdict 封闭四态:     PASS | FAIL | NOT-APPLICABLE(reason) | VACUOUS-BY-CONSTRUCTION(reason)
-summary 满足:         applicable = pass + fail；not-applicable 与 vacuous 分别计数
-approx 封闭三值:      exact（须列出所依赖封闭世界假设条目） | over | under
-polarity 封闭二值:    safety（坏性质违例可靠的方向取决于 approx） | reach
-witness:              仅 FAIL 且 polarity=reach 时为 candidate-counterexample（过近似下伪报可能），文本标注
-```
-
-- **非空性**：判定对象为空（如守恒矩阵全零、无终态）时 `VACUOUS-BY-CONSTRUCTION` 或 `NOT-APPLICABLE`，不记 PASS。
-- **零输出即失败**：被检模型数为 0 时退出码非 0。
-- 与旧 PASS/FAIL 文本输出的映射：`PASS→PASS`、`FAIL→FAIL`、`not-applicable→NOT-APPLICABLE`、结构推断属性依赖的检查→`VACUOUS-BY-CONSTRUCTION`。
-- **unprovable 分型映射（WI9）**：`unprovable(nondomain:<var>)` / `unprovable(domain-too-large)` → `NOT-APPLICABLE(reason)`（reason 取分型本体），不计入 pass。
-- **现行口径（WI4 落地）**：check-report-v1 已随 `fsm-check` 落地（`tools/fsm-lib/report.mjs` 承担封闭键校验、summary 恒等式与文本渲染），`graph-proofs` 五图性质输出显式四态判定；机械抽取模型的推断 final 以生成文件头部 `<!-- final: inferred -->` XML 注释为约定（xml-loose 保留注释、装载忽略），检查器对带该标记的模型把依赖推断 final 的 P2/P3/P4 PASS 改标 `VACUOUS-BY-CONSTRUCTION(inferred-final)`（approx=under），真实 FAIL 不因四态化消失。
-- **load-failure finding 形态（WI14 落地）**：0 字节或解析失败的模型不静默跳过——按每模型一条 FAIL 检查登记（check id `load-failure`，message 携带失败原因），进入 `summary.fail`；任一模型存在 load-failure 即退出码 1。该 finding 属装载面判定（文件内容即证据），不依赖运行时差分。
-
-check 通道的类别（`epistemic`）与报告信封外层归 `docs/design/knowledge-surface-epistemics.md`；本节只拥有领域判定语义与 `check-report-v1` 的形状。`fsm-check` 另经 `tools/knowledge-report.mjs` 产出 `knowledge-report-v1`（信封权威同上 §4）；`check-report-v1` 仍是合法格式。`fsm-check` 的退出码由 `tools/knowledge-report.mjs` 的 `gateDecision` 决定（只阻塞非空 `checks` 中 `proved ∧ approx: exact` 的 `FAIL`）；FAIL 文本仍全量输出。
-
-## 9. 纪律（跨工作项）
-
-1. **独立第二路径**：门与被检对象不得共用唯一实现；生成器兼任判据时保留独立通道至差分为零。
-2. **判定完备性由测试背书**：判定器每个分支被自己的变异类证明会失败（恒假守卫、先声明的永真守卫遮蔽、嵌套状态、悬空引用）。
-3. **vendor 纪律**：AGE 移交文件头注记录来源提交；上游更新走对照而非覆盖。
-4. **义务充分性**：义务集对模型单元的覆盖有账可查（单位 × 是否得到 exact 非空判定）；义务登记权在人，工具只核算与建议。
-
-## 10. 不重建清单
-
-- 不重建 nop-fsm 运行时语义的权威（从 `StateMachine.java` 推导并差分，不另立口径）；不重建 nop-code 代码索引（锚点引用走治理链路）；不重建 TLC 差分通道（tla2tools 已打通，试点全绿，常态角色是差分验证）；Lean 语义证明按 entropy 日志定案"按需"启动，本文不排期；`after` 时间迁移实现归 fsm 运行时配套，本文只要求其语义被钉死后检查器标 `unsupported` 或纳入判定。
-
-## 11. 开放决策（登记于 roadmap，人工裁决）
-
-- 治理非目标"不解析代码"的范围（WI1）——已裁决：仅约束知识服务，见 §2。
-- 统一遍历工具按实际误报放行（WI2，nop-app-erp M5.2）——已裁决：接受 nop-app-erp 侧结论，kms 只登记指针。
-- `.fsm.xml → TLA+` 翻译器归属与排期（WI17）——已裁决：归 nop-entropy 后续立项（与 nop-fsm/tla2tools/WI16 同仓），本仓消费其产物做差分；当前维持 fsm-check 与 TLC 人工互证。义务盘点（不可判定/未判定义务清单）登记于 2026-12-20 日志 WI17 条目。
-- `always` 自动触发是否实现（WI16 附带）——决定其进判定还是维持 `unsupported`。
-
-## 验收口径
-
-逐工作项验收见 `docs/roadmaps/nop-platform-proof-completion-roadmap.md`（WI3–WI17）；本文 §5–§8 的封闭集即各 WI 的判定依据，实现不得私改口径，口径变更先改本文。
+（M7-WI23 回填注记：④–⑨ 各行「M7-WI23 真实语料指针」为声明面判定指针（`declarationFaceOnly=true`，heuristic 项 approx over），各条目状态仍为 `harness-pending`——运行时一致性子句（④⑨）与 Java 差分 harness 待 ask-first 批准/运行时轨迹后另行裁决；见 `docs/logs/2026/12-28.md` M7-WI23 结论条目。）

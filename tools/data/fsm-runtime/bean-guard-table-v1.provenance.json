@@ -1,0 +1,15 @@
+{
+  "schema": "bean-guard-provenance-v1",
+  "runId": "bg-deaa1015a724acca",
+  "source": {
+    "path": "/Volumes/data2/app/nop-app-erp/_tmp/guard-table/D.json",
+    "sha256": "53377e49cce23c6c116bc5c27f62f41e69ec1f2149645442ea22b250b5f742c4",
+    "mtimeMs": 1797781521734.2227,
+    "mtimeIso": "2026-12-20T15:45:21.734Z"
+  },
+  "erpHead": "0a922ee97036fe9db8cfc6186b6d277273b58743",
+  "erpHeadCommand": "git rev-parse HEAD",
+  "erpRoot": "/Volumes/data2/app/nop-app-erp",
+  "segments": 18,
+  "records": 2136
+}
