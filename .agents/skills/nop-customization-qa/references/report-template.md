@@ -7,6 +7,8 @@
 ## 1. 定制面归类
 
 - 需求原文：
+- 实体解析（先于匹配）：`entity-resolution=resolved|unresolved`，`entity=`、`module=`、`config-prefix=`、`action=`；`unresolved` 时追问「针对哪个实体？」且不输出 C/S 候选
+- 变更模式候选（`--classify`，`epistemic: heuristic`）：
 - 首选手段 / 备选手段：
 - 结论：
 - Evidence (K): `<path>` exists
@@ -31,9 +33,11 @@
 ## 4. 影响面
 
 - upgradeImpact（level / basis）：
-- 装配依赖（`beanToDependents`）：
+- WI6 `tools/change-plan.mjs` 的 `F` 集合（模式 + 实体真实调用；逐项 `via` / `direction` / `epistemic` / `provenance`；缺输入写 `measured (state: absent, reason: ...)`）：
+- WI8 残差指针（`tools/change-recall-benchmark.mjs`、`tools/data/change-recall-calibration.json`、`docs/analysis/2026-12-27-1145-change-set-recall-benchmark.json`；D 召回与手改召回分开计分）：
+- 装配依赖交叉核对（`analyzed/erp-assembly/indexes.json#beanToDependents`）：
 - 升级后处置：
-- Evidence (S): `<path>` exists
+- Evidence (S): `tools/change-plan.mjs`、`analyzed/erp-assembly/indexes.json` exists
 - Epistemic: measured | heuristic | judged | proved
 
 ## 5. 完备性证明引用

@@ -1,0 +1,354 @@
+{
+  "domain": "erp-change-impact",
+  "epistemic": "labeled benchmark for human scoring; tool predictions are heuristic, never self-scored as measured",
+  "humanScoring": "AI leaves humanScore=pending; a human must score each classification result and backfill humanScore",
+  "items": [
+    {
+      "evidence": [
+        "M",
+        "O",
+        "C"
+      ],
+      "humanScore": "pending",
+      "id": "C01",
+      "label": "add-persisted-field",
+      "requirement": "给销售订单增加一个信用额度检查等级字段并入库",
+      "source": "audit 2026-12-26-2350 §1.2 / §2.7 / §6 E-13; tools/data/change-patterns/add-persisted-field.json"
+    },
+    {
+      "evidence": [
+        "M",
+        "O",
+        "S"
+      ],
+      "humanScore": "pending",
+      "id": "C02",
+      "label": "add-persisted-field",
+      "requirement": "为采购订单新增一个持久化字段 supplierGroup 并生成列表列",
+      "source": "audit 2026-12-26-2350 §1.2 / §2.7 / §6 E-13; tools/data/change-patterns/add-persisted-field.json"
+    },
+    {
+      "evidence": [
+        "M",
+        "O"
+      ],
+      "humanScore": "pending",
+      "id": "C03",
+      "label": "add-persisted-field",
+      "requirement": "客户要求给 ErpMdPartner 增加 customerGroup 持久化字段",
+      "source": "audit 2026-12-26-2350 §1.2 / §2.7 / §6 E-13; tools/data/change-patterns/add-persisted-field.json"
+    },
+    {
+      "evidence": [
+        "M",
+        "O",
+        "X"
+      ],
+      "humanScore": "pending",
+      "id": "C04",
+      "label": "add-persisted-field",
+      "requirement": "主数据物料新增一个需要入库的扩展列",
+      "source": "audit 2026-12-26-2350 §1.2 / §2.7 / §6 E-13; tools/data/change-patterns/add-persisted-field.json"
+    },
+    {
+      "evidence": [
+        "M",
+        "O"
+      ],
+      "humanScore": "pending",
+      "id": "C05",
+      "label": "add-persisted-field",
+      "requirement": "资产卡片新增一个持久化字段用于记录折旧类别",
+      "source": "audit 2026-12-26-2350 §1.2 / §2.7 / §6 E-13; tools/data/change-patterns/add-persisted-field.json"
+    },
+    {
+      "evidence": [
+        "M",
+        "O",
+        "X"
+      ],
+      "humanScore": "pending",
+      "id": "C06",
+      "label": "add-persisted-field",
+      "requirement": "给销售订单行增加一个可入库的税额字段",
+      "source": "audit 2026-12-26-2350 §1.2 / §2.7 / §6 E-13; tools/data/change-patterns/add-persisted-field.json"
+    },
+    {
+      "evidence": [
+        "S",
+        "F",
+        "K"
+      ],
+      "humanScore": "pending",
+      "id": "C07",
+      "label": "add-state-transition-policy",
+      "requirement": "采购订单增加一个重新打开的状态迁移",
+      "source": "audit 2026-12-26-2350 §1.2 / §2.7 / §6 E-13; tools/data/change-patterns/add-state-transition-policy.json"
+    },
+    {
+      "evidence": [
+        "S",
+        "F",
+        "K"
+      ],
+      "humanScore": "pending",
+      "id": "C08",
+      "label": "add-state-transition-policy",
+      "requirement": "销售订单审批规则增加金额上限校验",
+      "source": "audit 2026-12-26-2350 §1.2 / §2.7 / §6 E-13; tools/data/change-patterns/add-state-transition-policy.json"
+    },
+    {
+      "evidence": [
+        "S",
+        "F"
+      ],
+      "humanScore": "pending",
+      "id": "C09",
+      "label": "add-state-transition-policy",
+      "requirement": "合同增加 submit 与 rejectAmend 状态迁移",
+      "source": "audit 2026-12-26-2350 §1.2 / §2.7 / §6 E-13; tools/data/change-patterns/add-state-transition-policy.json"
+    },
+    {
+      "evidence": [
+        "S",
+        "F",
+        "K"
+      ],
+      "humanScore": "pending",
+      "id": "C10",
+      "label": "add-state-transition-policy",
+      "requirement": "调整资产折旧凭证的状态流转与终态分类",
+      "source": "audit 2026-12-26-2350 §1.2 / §2.7 / §6 E-13; tools/data/change-patterns/add-state-transition-policy.json"
+    },
+    {
+      "evidence": [
+        "S",
+        "F"
+      ],
+      "humanScore": "pending",
+      "id": "C11",
+      "label": "add-state-transition-policy",
+      "requirement": "销售订单增加驳回守卫与状态迁移条件",
+      "source": "audit 2026-12-26-2350 §1.2 / §2.7 / §6 E-13; tools/data/change-patterns/add-state-transition-policy.json"
+    },
+    {
+      "evidence": [
+        "S",
+        "F",
+        "K"
+      ],
+      "humanScore": "pending",
+      "id": "C12",
+      "label": "add-state-transition-policy",
+      "requirement": "修改发票审批规则并增加金额上限守卫",
+      "source": "audit 2026-12-26-2350 §1.2 / §2.7 / §6 E-13; tools/data/change-patterns/add-state-transition-policy.json"
+    },
+    {
+      "evidence": [
+        "S",
+        "K"
+      ],
+      "humanScore": "pending",
+      "id": "C13",
+      "label": "add-action-processor",
+      "requirement": "新增一个自定义动作与 Processor 处理计算逻辑",
+      "source": "audit 2026-12-26-2350 §1.2 / §2.7 / §6 E-13; tools/data/change-patterns/add-action-processor.json"
+    },
+    {
+      "evidence": [
+        "S",
+        "K"
+      ],
+      "humanScore": "pending",
+      "id": "C14",
+      "label": "add-action-processor",
+      "requirement": "为采购订单新增后端动作端点和对应 Processor",
+      "source": "audit 2026-12-26-2350 §1.2 / §2.7 / §6 E-13; tools/data/change-patterns/add-action-processor.json"
+    },
+    {
+      "evidence": [
+        "S",
+        "K"
+      ],
+      "humanScore": "pending",
+      "id": "C15",
+      "label": "add-action-processor",
+      "requirement": "在销售订单页面增加一个按钮触发新动作",
+      "source": "audit 2026-12-26-2350 §1.2 / §2.7 / §6 E-13; tools/data/change-patterns/add-action-processor.json"
+    },
+    {
+      "evidence": [
+        "S",
+        "K"
+      ],
+      "humanScore": "pending",
+      "id": "C16",
+      "label": "add-action-processor",
+      "requirement": "新增动作 exportSummary 并注册 Processor",
+      "source": "audit 2026-12-26-2350 §1.2 / §2.7 / §6 E-13; tools/data/change-patterns/add-action-processor.json"
+    },
+    {
+      "evidence": [
+        "S",
+        "K"
+      ],
+      "humanScore": "pending",
+      "id": "C17",
+      "label": "add-action-processor",
+      "requirement": "为新操作新增 @BizMutation 动作与权限端点",
+      "source": "audit 2026-12-26-2350 §1.2 / §2.7 / §6 E-13; tools/data/change-patterns/add-action-processor.json"
+    },
+    {
+      "evidence": [
+        "S",
+        "K"
+      ],
+      "humanScore": "pending",
+      "id": "C18",
+      "label": "add-action-processor",
+      "requirement": "增加自定义接口动作及其 Processor 实现",
+      "source": "audit 2026-12-26-2350 §1.2 / §2.7 / §6 E-13; tools/data/change-patterns/add-action-processor.json"
+    },
+    {
+      "evidence": [
+        "S",
+        "K"
+      ],
+      "humanScore": "pending",
+      "id": "C19",
+      "label": "override-delta-bean",
+      "requirement": "用 Delta 覆写 ErpCsTicketStateMachine 的状态机 Bean",
+      "source": "audit 2026-12-26-2350 §1.2 / §2.7 / §6 E-13; tools/data/change-patterns/override-delta-bean.json"
+    },
+    {
+      "evidence": [
+        "S",
+        "K"
+      ],
+      "humanScore": "pending",
+      "id": "C20",
+      "label": "override-delta-bean",
+      "requirement": "通过 delta 差量覆盖替换默认审批 Bean",
+      "source": "audit 2026-12-26-2350 §1.2 / §2.7 / §6 E-13; tools/data/change-patterns/override-delta-bean.json"
+    },
+    {
+      "evidence": [
+        "S",
+        "K"
+      ],
+      "humanScore": "pending",
+      "id": "C21",
+      "label": "override-delta-bean",
+      "requirement": "在保留层用 Delta 覆写生成 Bean 的注入实现",
+      "source": "audit 2026-12-26-2350 §1.2 / §2.7 / §6 E-13; tools/data/change-patterns/override-delta-bean.json"
+    },
+    {
+      "evidence": [
+        "S",
+        "K"
+      ],
+      "humanScore": "pending",
+      "id": "C22",
+      "label": "override-delta-bean",
+      "requirement": "覆盖 delta 层的 Bean 并保持 x:extends=\"super\"",
+      "source": "audit 2026-12-26-2350 §1.2 / §2.7 / §6 E-13; tools/data/change-patterns/override-delta-bean.json"
+    },
+    {
+      "evidence": [
+        "S",
+        "K"
+      ],
+      "humanScore": "pending",
+      "id": "C23",
+      "label": "override-delta-bean",
+      "requirement": "以 Delta 方式覆写业务 Bean 不修改基线源码",
+      "source": "audit 2026-12-26-2350 §1.2 / §2.7 / §6 E-13; tools/data/change-patterns/override-delta-bean.json"
+    },
+    {
+      "evidence": [
+        "S",
+        "K"
+      ],
+      "humanScore": "pending",
+      "id": "C24",
+      "label": "override-delta-bean",
+      "requirement": "对目标实体做 Delta 自动合并覆盖以定制状态机",
+      "source": "audit 2026-12-26-2350 §1.2 / §2.7 / §6 E-13; tools/data/change-patterns/override-delta-bean.json"
+    },
+    {
+      "evidence": [
+        "C",
+        "K"
+      ],
+      "humanScore": "pending",
+      "id": "C25",
+      "label": "add-config-key-switch",
+      "requirement": "按配置开关控制负库存是否允许",
+      "source": "audit 2026-12-26-2350 §1.2 / §2.7 / §6 E-13; tools/data/change-patterns/add-config-key-switch.json"
+    },
+    {
+      "evidence": [
+        "C",
+        "K"
+      ],
+      "humanScore": "pending",
+      "id": "C26",
+      "label": "add-config-key-switch",
+      "requirement": "资产折旧凭证的科目取值规则改为按资产类别配置",
+      "source": "audit 2026-12-26-2350 §1.2 / §2.7 / §6 E-13; tools/data/change-patterns/add-config-key-switch.json"
+    },
+    {
+      "evidence": [
+        "C",
+        "K"
+      ],
+      "humanScore": "pending",
+      "id": "C27",
+      "label": "add-config-key-switch",
+      "requirement": "新增业务开关参数控制审批阈值",
+      "source": "audit 2026-12-26-2350 §1.2 / §2.7 / §6 E-13; tools/data/change-patterns/add-config-key-switch.json"
+    },
+    {
+      "evidence": [
+        "C",
+        "K"
+      ],
+      "humanScore": "pending",
+      "id": "C28",
+      "label": "add-config-key-switch",
+      "requirement": "通过配置键启用自动过账开关",
+      "source": "audit 2026-12-26-2350 §1.2 / §2.7 / §6 E-13; tools/data/change-patterns/add-config-key-switch.json"
+    },
+    {
+      "evidence": [
+        "C",
+        "K"
+      ],
+      "humanScore": "pending",
+      "id": "C29",
+      "label": "add-config-key-switch",
+      "requirement": "把信用检查等级改成按配置项取值",
+      "source": "audit 2026-12-26-2350 §1.2 / §2.7 / §6 E-13; tools/data/change-patterns/add-config-key-switch.json"
+    },
+    {
+      "evidence": [
+        "C",
+        "K"
+      ],
+      "humanScore": "pending",
+      "id": "C30",
+      "label": "add-config-key-switch",
+      "requirement": "增加可配置项控制账龄计算口径",
+      "source": "audit 2026-12-26-2350 §1.2 / §2.7 / §6 E-13; tools/data/change-patterns/add-config-key-switch.json"
+    }
+  ],
+  "patterns": [
+    "add-action-processor",
+    "add-config-key-switch",
+    "add-persisted-field",
+    "add-state-transition-policy",
+    "override-delta-bean"
+  ],
+  "schema": "change-pattern-classification-v1",
+  "source": "/Volumes/data2/app/nop-research/docs/analysis/2026-12-26-2350-kms-erp-change-impact-capability-audit.md §2.7, §4.8, §6 E-13"
+}

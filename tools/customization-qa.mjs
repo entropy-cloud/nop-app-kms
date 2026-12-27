@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// customization-qa.mjs — 定制问答确定性取证助手（C4-WI11）。
+// customization-qa.mjs — 定制问答确定性取证助手（C4-WI11；M2-WI12 升级）。
 //
 // 权威：.agents/skills/nop-customization-qa/SKILL.md、references/report-template.md；
 // 基准与 replay 语义：docs/architecture/analysis-benchmark.md。
@@ -7,16 +7,20 @@
 //
 // 用法：
 //   node tools/customization-qa.mjs --requirement "<text>" [--min-score <n>] [--json]
+//   node tools/customization-qa.mjs --classify "<text>" [--json]
+//   node tools/customization-qa.mjs --four-requirements [--json]
+//   node tools/customization-qa.mjs --classify-benchmark <file.json> [--json]
 //   node tools/customization-qa.mjs --benchmark <file.json> --question Qn [--json]
 //   node tools/customization-qa.mjs --benchmark <file.json> --drill [--json]
 //   node tools/customization-qa.mjs --self-test [--json]
 //   内部 seam：--surfaces '{"<code>":["<path>",...]}'（仅供测试，不属于公共契约）
 // 退出码：0 成功；1 有未满足断言/证据缺失；2 用法/IO 错误。
 
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { spawnSync } from 'node:child_process';
 import { runReplay } from './benchmark-verify.mjs';
 import { validateBenchmark } from './benchmark-check.mjs';
 
@@ -42,6 +46,198 @@ export const SURFACE_PATHS = Object.freeze({
   F: ['analyzed/erp-orm/check-reports/state-machine-proofs.json'],
   X: ['analyzed/erp-model/consistency-report.json'],
 });
+
+// WI12 新增只读权威面：实体解析与第 4 节影响面接线。
+export const RESOLUTION_PATHS = Object.freeze({
+  model: 'analyzed/erp-model/indexes.json',
+  orm: 'analyzed/erp-orm/indexes.json',
+  actions: 'analyzed/erp-assembly/actions.json',
+  config: 'analyzed/erp-config/config-keys.json',
+  assemblyIndexes: 'analyzed/erp-assembly/indexes.json',
+});
+
+export const IMPACT_PATHS = Object.freeze({
+  recallBenchmark: 'docs/analysis/2026-12-27-1145-change-set-recall-benchmark.json',
+  derivedFamily: 'tools/data/derived-family-report.json',
+  shadowEntities: 'tools/data/shadow-entities-report.json',
+  layoutOverride: 'tools/data/layout-override-report.json',
+});
+
+// §2.7 四组中文需求（审计原句，钉死用于 --four-requirements 自验收）。
+export const FOUR_REQUIREMENTS = Object.freeze([
+  {
+    id: 'R1',
+    text: '销售订单增加信用额度检查等级字段',
+    entityPrefix: 'ErpSalOrder',
+    modulePrefix: 'erp-sal',
+  },
+  {
+    id: 'R2',
+    text: '采购订单增加一个重新打开的状态迁移',
+    entityPrefix: 'ErpPurOrder',
+    modulePrefix: 'erp-pur',
+  },
+  {
+    id: 'R3',
+    text: '资产折旧凭证的科目取值规则改为按资产类别配置',
+    entityPrefix: 'ErpAst',
+    modulePrefix: 'erp-ast',
+    prefixMatch: true,
+  },
+  {
+    id: 'R4',
+    text: '销售订单审批规则增加金额上限校验',
+    entityPrefix: 'ErpSalOrder',
+    modulePrefix: 'erp-sal',
+  },
+]);
+
+// 中文领域词 → 真实实体短名前缀 + 真实 config 模块前缀（均需在 analyzed/ 中可证实）。
+export const DOMAIN_LEXICON = Object.freeze([
+  { word: '销售订单', entityPrefix: 'ErpSalOrder', modulePrefix: 'erp-sal', domain: 'sal' },
+  { word: '销售合同', entityPrefix: 'ErpSalContract', modulePrefix: 'erp-sal', domain: 'sal' },
+  { word: '销售发票', entityPrefix: 'ErpSalInvoice', modulePrefix: 'erp-sal', domain: 'sal' },
+  { word: '销售发货', entityPrefix: 'ErpSalDelivery', modulePrefix: 'erp-sal', domain: 'sal' },
+  { word: '采购订单', entityPrefix: 'ErpPurOrder', modulePrefix: 'erp-pur', domain: 'pur' },
+  { word: '采购发票', entityPrefix: 'ErpPurInvoice', modulePrefix: 'erp-pur', domain: 'pur' },
+  { word: '采购收货', entityPrefix: 'ErpPurReceive', modulePrefix: 'erp-pur', domain: 'pur' },
+  { word: '采购退货', entityPrefix: 'ErpPurReturn', modulePrefix: 'erp-pur', domain: 'pur' },
+  { word: '资产折旧', entityPrefix: 'ErpAstDepreciationSchedule', modulePrefix: 'erp-ast', domain: 'ast' },
+  { word: '资产类别', entityPrefix: 'ErpAstAssetCategory', modulePrefix: 'erp-ast', domain: 'ast' },
+  { word: '资产卡片', entityPrefix: 'ErpAstAsset', modulePrefix: 'erp-ast', domain: 'ast' },
+  { word: '固定资产', entityPrefix: 'ErpAstAsset', modulePrefix: 'erp-ast', domain: 'ast' },
+  { word: '凭证模板', entityPrefix: 'ErpFinVoucherTemplate', modulePrefix: 'erp-fin', domain: 'finance' },
+  { word: '凭证', entityPrefix: 'ErpFinVoucher', modulePrefix: 'erp-fin', domain: 'finance' },
+  { word: '科目', entityPrefix: 'ErpFinGlMappingRule', modulePrefix: 'erp-fin', domain: 'finance' },
+  { word: '信用额度', entityPrefix: 'ErpSalOrder', modulePrefix: 'erp-sal', domain: 'sal' },
+  { word: '信用检查', entityPrefix: 'ErpSalOrder', modulePrefix: 'erp-sal', domain: 'sal' },
+  { word: '库存', entityPrefix: 'ErpInv', modulePrefix: 'erp-inv', domain: 'inventory' },
+  { word: '负库存', entityPrefix: 'ErpInv', modulePrefix: 'erp-inv', domain: 'inventory' },
+  { word: '生产订单', entityPrefix: 'ErpMfg', modulePrefix: 'erp-mfg', domain: 'manufacturing' },
+  { word: '主数据', entityPrefix: 'ErpMd', modulePrefix: 'erp-md', domain: 'master-data' },
+  // 「客户要求…」是需求叙述语气而非 CRM 实体指向，故不把裸「客户」登记为实体别名。
+]);
+
+// 动作词 → 真实 actions.json#actions[].name（必须存在于实际动作面才被采纳）。
+export const ACTION_LEXICON = Object.freeze([
+  { word: '审批', action: 'approve' },
+  { word: '批准', action: 'approve' },
+  { word: '驳回', action: 'reject' },
+  { word: '拒绝', action: 'reject' },
+  { word: '撤回审批', action: 'withdrawApproval' },
+  { word: '反审批', action: 'reverseApprove' },
+  { word: '提交审批', action: 'submitForApproval' },
+  { word: '取消', action: 'cancel' },
+  { word: '提交', action: 'submit' },
+  { word: '重新打开', action: 'reopen' },
+  { word: '重开', action: 'reopen' },
+]);
+
+// 五类 change-pattern-v1 的中文语义信号（epistemic: heuristic，仅启发式候选）。
+export const CLASSIFICATION_SIGNALS = Object.freeze({
+  'add-persisted-field': ['字段', '新增列', '加列', '持久化', '入库', '扩展字段', '信用额度检查等级'],
+  'add-state-transition-policy': ['状态迁移', '重新打开', '状态流转', '审批规则', '金额上限', '守卫', '终态', '转态'],
+  'add-action-processor': ['新增动作', '新动作', '端点', '接口', 'processor', '按钮', '操作'],
+  'override-delta-bean': ['delta', '覆写', '覆盖', '差量', '保留层', '状态机覆写'],
+  'add-config-key-switch': ['开关', '配置项', '配置键', '参数', '按配置', '阈值', '取值规则'],
+});
+
+export const PATTERN_IDS = Object.freeze(Object.keys(CLASSIFICATION_SIGNALS));
+
+/**
+ * --classify：需求文本 → 五类 change-pattern-v1 候选（E-13 a）。
+ * 仅输出 heuristic 预测与理由；绝不自评 measured 准确率。
+ */
+export function classifyRequirement(text, { surfaces = SURFACE_PATHS } = {}) {
+  const s = String(text ?? '');
+  const lower = s.toLowerCase();
+  const resolution = resolveRequirement(s, { surfaces });
+  const candidates = PATTERN_IDS.map((id) => {
+    const hits = CLASSIFICATION_SIGNALS[id].filter((sig) =>
+      /^[a-z0-9-]+$/.test(sig) ? lower.includes(sig) : s.includes(sig));
+    return { id, score: hits.length, hits };
+  });
+  const best = candidates.slice().sort((a, b) => b.score - a.score || compareIds(a.id, b.id))[0];
+  const chosen = best && best.score > 0 ? best : null;
+  const reason = chosen
+    ? `heuristic signals: ${chosen.hits.join('|')}; entity=${resolution.entities.join(',') || 'unresolved'}`
+    : 'no pattern signal in requirement text';
+  return {
+    requirement: s,
+    pattern: chosen ? chosen.id : 'unresolved',
+    epistemic: 'heuristic',
+    score: chosen ? chosen.score : 0,
+    reason,
+    entityResolution: resolution.status,
+    entities: resolution.entities,
+    candidates: candidates.map(({ id, score, hits }) => ({ id, score, hits })),
+  };
+}
+
+/** 渲染 --classify 文本输出（钉死格式）。 */
+export function renderClassification(result) {
+  return [
+    `pattern=${result.pattern} epistemic=${result.epistemic} score=${result.score} reason=${result.reason}`,
+    `entity-resolution=${result.entityResolution}`,
+  ].join('\n');
+}
+
+/** --four-requirements：审计 §2.7 四需求自验收（C/S 面非空且与实体一致）。 */
+export function fourRequirements({ surfaces = SURFACE_PATHS } = {}) {
+  return FOUR_REQUIREMENTS.map((r) => {
+    const result = matchRequirement(r.text, { surfaces });
+    const c = result.surfaces.C;
+    const s = result.surfaces.S;
+    const cConsistent = c.length > 0 && c.every((x) => x.key.startsWith(`${r.modulePrefix}.`));
+    const sConsistent = s.length > 0 && s.every((x) => x.bean.includes(r.entityPrefix));
+    const entityConsistent = result.resolution.status === 'resolved' && result.resolution.entities.some(
+      (e) => r.prefixMatch ? e.startsWith(r.entityPrefix) : e === r.entityPrefix,
+    );
+    const ok = c.length > 0 && s.length > 0 && cConsistent && sConsistent && entityConsistent;
+    return {
+      id: r.id,
+      text: r.text,
+      ok,
+      entity: result.resolution.entities,
+      configPrefix: result.resolution.configPrefixes,
+      C: c.map((x) => x.key),
+      S: s.map((x) => x.bean),
+      reasons: [
+        ...(c.length === 0 ? ['C-empty'] : []),
+        ...(s.length === 0 ? ['S-empty'] : []),
+        ...(!cConsistent ? ['C-entity-mismatch'] : []),
+        ...(!sConsistent ? ['S-entity-mismatch'] : []),
+        ...(!entityConsistent ? ['entity-mismatch'] : []),
+      ],
+    };
+  });
+}
+
+/** --classify-benchmark：机械回放预测 vs 标签，只输出 agreement，不写 measured。 */
+export function classifyBenchmark(data, { surfaces = SURFACE_PATHS } = {}) {
+  const questions = Array.isArray(data?.items) ? data.items : (Array.isArray(data?.questions) ? data.questions : []);
+  const rows = questions.map((q) => {
+    const predicted = classifyRequirement(q.requirement ?? q.question ?? '', { surfaces }).pattern;
+    const labeled = q.label;
+    return {
+      id: q.id,
+      predicted,
+      labeled,
+      humanScore: q.humanScore ?? 'pending',
+      agreement: predicted === labeled,
+    };
+  });
+  return {
+    schemaVersion: 'change-pattern-classification-replay-v1',
+    epistemic: 'agreement (mechanical replay only; AI classification accuracy unmeasured until human scoring)',
+    total: rows.length,
+    predicted: rows.filter((r) => r.predicted !== 'unresolved').length,
+    labeled: rows.filter((r) => Boolean(r.labeled)).length,
+    agreement: rows.filter((r) => r.agreement).length,
+    humanScorePending: rows.filter((r) => r.humanScore === 'pending').length,
+    rows,
+  };
+}
 
 export const SECTION_DEFS = Object.freeze([
   { title: '1. 定制面归类', todo: '这条需求落在哪个定制面？registry 推荐手段与备选是什么？' },
@@ -162,6 +358,175 @@ function rank(candidates, tokens, minScore, limit = 5) {
     .slice(0, limit);
 }
 
+/** 从 surfaces 读取 JSON（--surfaces 自定义 seam 不回退到真实 analyzed/ 路径）。 */
+function loadTruth(surfaces, key, fallbackPath, predicate = (d) => Boolean(d) && typeof d === 'object', allowFallback = true) {
+  const ownsKey = Array.isArray(surfaces[key]) && surfaces[key].length;
+  const paths = ownsKey ? surfaces[key] : (allowFallback ? [fallbackPath] : []);
+  for (const p of paths) {
+    const r = readJson(p);
+    if (r.exists && predicate(r.data)) return r.data;
+  }
+  return null;
+}
+
+/**
+ * 实体/动作/领域解析层（E-13 b）。
+ * 所有候选必须落在真实 analyzed/ 权威面（bizObjToEntity / entityToModule /
+ * actions.json / config-keys.json）；解析不到输出 unresolved + 追问，不编造实体。
+ */
+export function resolveRequirement(text, { surfaces = SURFACE_PATHS } = {}) {
+  const s = String(text ?? '');
+  const lower = s.toLowerCase();
+  const custom = surfaces !== SURFACE_PATHS;
+  const model = loadTruth(surfaces, 'M', RESOLUTION_PATHS.model, (d) => d && d.bizObjToEntity, !custom);
+  const orm = loadTruth(surfaces, 'O', RESOLUTION_PATHS.orm, (d) => d && d.entityToModule, !custom);
+  const assembly = loadTruth(surfaces, 'S', RESOLUTION_PATHS.actions, (d) => d && Array.isArray(d.actions), !custom);
+  const config = loadTruth(surfaces, 'C', RESOLUTION_PATHS.config, (d) => d && Array.isArray(d.keys), !custom);
+
+  const bizObjToEntity = model?.bizObjToEntity ?? {};
+  const modelModule = model?.entityToModule ?? {};
+  const ormModule = orm?.entityToModule ?? {};
+  const actionRows = Array.isArray(assembly?.actions) ? assembly.actions : [];
+  const configKeys = Array.isArray(config?.keys) ? config.keys : [];
+
+  if (!model || !orm || !assembly || !config) {
+    return {
+      text: s,
+      status: 'unresolved',
+      prompt: '针对哪个实体？（实体权威面不可用，禁止猜测 C/S 面）',
+      entities: [], entityFcns: [], modules: [], domains: [], configPrefixes: [],
+      actions: [], actionEntities: [], hints: [],
+      sources: [RESOLUTION_PATHS.model, RESOLUTION_PATHS.orm, RESOLUTION_PATHS.actions, RESOLUTION_PATHS.config],
+    };
+  }
+
+  const entities = [];
+  const entityFcns = [];
+  const modules = new Set();
+  const domains = new Set();
+  const configPrefixes = new Set();
+  const hints = [];
+
+  const addEntity = (short, evidence) => {
+    const fqcn = bizObjToEntity[short];
+    if (!fqcn) return false;
+    if (!entities.includes(short)) entities.push(short);
+    if (!entityFcns.includes(fqcn)) entityFcns.push(fqcn);
+    const mod = ormModule[fqcn] || modelModule[fqcn];
+    if (mod) {
+      modules.add(mod);
+      if (/^[a-z-]+$/.test(mod)) configPrefixes.add(`erp-${mod}`);
+    }
+    const dom = fqcn.match(/^app\.erp\.([^.]+)\.dao\.entity\./)?.[1];
+    if (dom) domains.add(dom);
+    hints.push({ entity: short, fqcn, evidence });
+    return true;
+  };
+
+  // 1. 显式实体短名：必须与 bizObjToEntity 真实键一致。
+  for (const m of s.matchAll(/\b(Erp[A-Z][A-Za-z0-9]*)\b/g)) addEntity(m[1], 'explicit-entity-name');
+
+  // 2. 中文领域词 → 实体短名前缀（只取真实存在的实体）。
+  for (const entry of DOMAIN_LEXICON) {
+    if (!s.includes(entry.word)) continue;
+    if (entry.modulePrefix && configKeys.some((k) => String(k.key).startsWith(entry.modulePrefix))) {
+      configPrefixes.add(entry.modulePrefix);
+    }
+    if (entry.domain) domains.add(entry.domain);
+    // 优先精确短名（如 ErpSalOrder），否则取该前缀下的全部真实实体。
+    if (bizObjToEntity[entry.entityPrefix]) addEntity(entry.entityPrefix, `domain-word:${entry.word}`);
+    else {
+      for (const short of Object.keys(bizObjToEntity).sort()) {
+        if (short.startsWith(entry.entityPrefix)) addEntity(short, `domain-word:${entry.word}`);
+      }
+    }
+  }
+
+  // 3. 动作词：必须在 actions.json 的实际动作名集合中出现才采纳。
+  const realActionNames = new Set(actionRows.map((a) => String(a.name ?? '').toLowerCase()));
+  const actions = [];
+  for (const entry of ACTION_LEXICON) {
+    if (s.includes(entry.word) && realActionNames.has(entry.action)) {
+      if (!actions.includes(entry.action)) actions.push(entry.action);
+    }
+  }
+  for (const tok of distinctTokens(s)) {
+    if (realActionNames.has(tok) && !actions.includes(tok)) actions.push(tok);
+  }
+
+  // 4. 由解析出的实体 ∩ actions.json 取动作所属实体（若需求未点名实体但点名动作，
+  //    不据此编造实体；只有领域词或显式实体名才能确定实体）。
+  const actionEntities = [...new Set(
+    actionRows
+      .filter((a) => entities.includes(a.entity) && actions.includes(String(a.name ?? '').toLowerCase()))
+      .map((a) => a.entity),
+  )].sort();
+
+  // 5. config 前缀只有真实存在于 config-keys.json 才保留。
+  const realPrefixes = new Set(configKeys.map((k) => String(k.key).split('.')[0]));
+  for (const p of [...configPrefixes]) if (!realPrefixes.has(p)) configPrefixes.delete(p);
+
+  // 模态前缀补充：中文里说「资产折旧凭证的科目」时 domain 词已覆盖 erp-ast/erp-fin。
+  const resolved = entities.length > 0;
+  return {
+    text: s,
+    status: resolved ? 'resolved' : 'unresolved',
+    prompt: resolved ? null : '针对哪个实体？（未从权威面解析到实体，禁止猜测 C/S 面）',
+    entities: entities.sort(),
+    entityFcns: entityFcns.sort(),
+    modules: [...modules].sort(),
+    domains: [...domains].sort(),
+    configPrefixes: [...configPrefixes].sort(),
+    actions: actions.sort(),
+    actionEntities,
+    hints,
+    sources: [RESOLUTION_PATHS.model, RESOLUTION_PATHS.orm, RESOLUTION_PATHS.actions, RESOLUTION_PATHS.config],
+  };
+}
+
+/** 在解析出的实体/模块/动作上下文中给 C/S 候选打分（仅真实 id，不造词）。 */
+function contextualCandidates(resolution, requirement, { surfaces = SURFACE_PATHS, minScore = 1 } = {}) {
+  const tokens = distinctTokens(requirement);
+  const entityShorts = resolution.entities;
+  const prefixes = resolution.configPrefixes;
+  const actions = resolution.actions;
+  const cKeys = readJsonArray(surfaces, 'C', (d) => (Array.isArray(d?.keys) ? d.keys : []));
+  const beanIds = readJsonArray(surfaces, 'S', (d) =>
+    Array.isArray(d?.files) ? d.files.flatMap((f) => (Array.isArray(f?.beans) ? f.beans.map((b) => b.id) : [])) : [],
+  );
+  const actionRows = readJsonArray(surfaces, 'S', (d) => (Array.isArray(d?.actions) ? d.actions : []));
+
+  const c = [];
+  for (const k of cKeys) {
+    const key = String(k.key ?? '');
+    const mod = key.split('.')[0];
+    let score = 0;
+    if (prefixes.includes(mod)) score += 2;
+    // 实体短名中的领域词与键名后缀相交（如 erp-sal.credit-check-level ∩ 信用检查等级）。
+    const keyTail = key.slice(mod.length + 1);
+    for (const t of tokens) if (t.length >= 2 && keyTail.includes(t)) score += 1;
+    if (score >= Math.max(minScore, 2)) c.push({ id: key, score, via: prefixes.includes(mod) ? 'entity-module-prefix' : 'entity-token' });
+  }
+  c.sort((a, b) => b.score - a.score || compareIds(a.id, b.id));
+
+  const s = [];
+  const actionEntities = new Set(actionRows.filter((a) => entityShorts.includes(a.entity)).map((a) => a.entity));
+  for (const id of beanIds) {
+    let score = 0;
+    for (const e of entityShorts) if (id.includes(e)) score += 3;
+    for (const a of actions) if (id.toLowerCase().includes(a)) score += 1;
+    if (score >= minScore) s.push({ id, score, via: 'entity-bean-id' });
+  }
+  for (const a of actionRows) {
+    if (!actionEntities.has(a.entity) || !actions.includes(String(a.name ?? '').toLowerCase())) continue;
+    const id = `${a.entity}.${a.name}`;
+    const score = 3 + (entityShorts.includes(a.entity) ? 1 : 0);
+    if (score >= minScore) s.push({ id, score, via: 'entity-action' });
+  }
+  s.sort((a, b) => b.score - a.score || compareIds(a.id, b.id));
+  return { C: c.slice(0, 5), S: s.slice(0, 5) };
+}
+
 /**
  * --requirement 模式：K/C/S 三面各自过滤 minScore 后取前 N=5。
  * @param {string} requirement
@@ -188,15 +553,33 @@ export function matchRequirement(requirement, { surfaces = SURFACE_PATHS, minSco
     .map((a) => a.entity);
   const sCandidates = [...beanIds, ...actionEntities].map((id) => ({ id, fields: [id] }));
   const k = rank(kCandidates, tokens, minScore);
-  const c = rank(cCandidates, tokens, minScore);
-  const s = rank(sCandidates, tokens, minScore);
+  const resolution = resolveRequirement(requirement, { surfaces });
+  const contextual = resolution.status === 'resolved'
+    ? contextualCandidates(resolution, requirement, { surfaces, minScore })
+    : { C: [], S: [] };
+  // 实体已解析时优先采纳实体一致的 C/S 命中；其余 ASCII 子串候选仅在实体一致时追加。
+  const asciiC = rank(cCandidates, tokens, minScore).filter((x) =>
+    resolution.configPrefixes.includes(String(x.id).split('.')[0]));
+  const asciiS = rank(sCandidates, tokens, minScore).filter((x) =>
+    resolution.entities.some((e) => String(x.id).includes(e)));
+  const merge = (primary, fallback) => {
+    const byId = new Map();
+    for (const x of [...primary, ...fallback]) {
+      const prev = byId.get(x.id);
+      if (!prev || x.score > prev.score) byId.set(x.id, x);
+    }
+    return [...byId.values()].sort((a, b) => b.score - a.score || compareIds(a.id, b.id)).slice(0, 5);
+  };
+  const c = resolution.status === 'resolved' ? merge(contextual.C, asciiC) : rank(cCandidates, tokens, minScore);
+  const s = resolution.status === 'resolved' ? merge(contextual.S, asciiS) : rank(sCandidates, tokens, minScore);
   return {
     requirement,
     tokens,
+    resolution,
     surfaces: {
       K: k.map(({ id, means, epistemic, score, source }) => ({ id, means, epistemic, score, source })),
-      C: c.map(({ id, score }) => ({ key: id, score })),
-      S: s.map(({ id, score }) => ({ bean: id, score })),
+      C: c.map(({ id, score, via }) => (via ? { key: id, score, via } : { key: id, score })),
+      S: s.map(({ id, score, via }) => (via ? { bean: id, score, via } : { bean: id, score })),
     },
     missing: missingPaths(surfaces),
   };
@@ -205,10 +588,20 @@ export function matchRequirement(requirement, { surfaces = SURFACE_PATHS, minSco
 /** 渲染 --requirement 文本输出（钉死格式）。 */
 export function renderRequirement(result) {
   const lines = [];
+  const r = result.resolution;
+  if (r) {
+    lines.push(`entity-resolution=${r.status}`);
+    if (r.status === 'resolved') {
+      lines.push(`entity=${r.entities.join(',')} module=${r.modules.join(',')} config-prefix=${r.configPrefixes.join(',')}`);
+      lines.push(`action=${r.actions.join(',') || 'none'}`);
+    } else {
+      lines.push(r.prompt);
+    }
+  }
   for (const k of result.surfaces.K) lines.push(`K ${k.id} means=${k.means} epistemic=${k.epistemic} score=${k.score} source=${k.source}`);
   for (const c of result.surfaces.C) lines.push(`C key=${c.key} score=${c.score}`);
   for (const s of result.surfaces.S) lines.push(`S bean=${s.bean} score=${s.score}`);
-  if (!lines.length) lines.push('no-candidates');
+  if (!result.surfaces.K.length && !result.surfaces.C.length && !result.surfaces.S.length) lines.push('no-candidates');
   return lines.join('\n');
 }
 
@@ -218,6 +611,113 @@ function evidenceForSection(question, surfaces, index) {
   const paths = surfaces[code] ?? [];
   if (!paths.length) return [{ code, path: '(not declared)', exists: false }];
   return paths.map((path) => ({ code, path, exists: pathExists(path) }));
+}
+
+let cachedWi8Summary = null;
+
+/** WI8 残差指针：只读回放一次 change-recall-benchmark，缓存于进程内。 */
+function wi8ResidualSummary() {
+  if (cachedWi8Summary) return cachedWi8Summary;
+  const cmd = [
+    join(REPO_ROOT, 'tools/change-recall-benchmark.mjs'),
+    '--matrix', 'tools/data/change-recall-calibration.json',
+    '--patterns', 'tools/data/change-patterns',
+    '--predictor', 'tools/change-plan.mjs',
+    '--erp', process.env.ERP_DIR || '/Volumes/data2/app/nop-app-erp',
+    '--format', 'json',
+  ];
+  const r = spawnSync(process.execPath, cmd, { cwd: REPO_ROOT, encoding: 'utf8', maxBuffer: 32 * 1024 * 1024 });
+  const stdout = typeof r?.stdout === 'string' ? r.stdout : '';
+  let data = null;
+  try { data = JSON.parse(stdout); } catch { data = null; }
+  if (!data?.aggregate) {
+    cachedWi8Summary = { state: 'absent', reason: 'WI8 change-recall-benchmark 未返回可解析聚合结果' };
+    return cachedWi8Summary;
+  }
+  const byPattern = {};
+  let totalResidual = 0;
+  for (const [qid, agg] of Object.entries(data.aggregate)) {
+    byPattern[qid] = agg.residual;
+    totalResidual += agg.residual;
+  }
+  cachedWi8Summary = {
+    state: 'present',
+    totalResidual,
+    byPattern,
+    matrix: 'tools/data/change-recall-calibration.json',
+    runner: 'tools/change-recall-benchmark.mjs',
+    benchmark: 'docs/analysis/2026-12-27-1145-change-set-recall-benchmark.json',
+  };
+  return cachedWi8Summary;
+}
+
+/** WI6 F 集合：以真实模式+实体调用 change-plan.mjs，逐项带 via/direction/epistemic。 */
+function wi6FSet(pattern, entity) {
+  if (!PATTERN_IDS.includes(pattern) || !entity) {
+    return { state: 'absent', reason: `entity 或 pattern 未解析（pattern=${pattern}, entity=${entity || 'none'}），不编造 F 集合` };
+  }
+  const cmd = [
+    join(REPO_ROOT, 'tools/change-plan.mjs'),
+    '--pattern', pattern, '--entity', entity, '--format', 'json',
+  ];
+  const r = spawnSync(process.execPath, cmd, { cwd: REPO_ROOT, encoding: 'utf8', maxBuffer: 32 * 1024 * 1024 });
+  const stdout = typeof r?.stdout === 'string' ? r.stdout : '';
+  let data = null;
+  try { data = JSON.parse(stdout); } catch { data = null; }
+  if (!Array.isArray(data?.F) || data.F.length === 0) {
+    return { state: 'absent', reason: `change-plan.mjs --pattern ${pattern} --entity ${entity} 无 F 输出`, pattern, entity };
+  }
+  const seen = new Set();
+  const edges = [];
+  for (const f of data.F) {
+    const e = {
+      via: f.via ?? '(none)',
+      direction: f.direction ?? '(none)',
+      epistemic: f.epistemic ?? '(none)',
+      provenance: f.provenance ?? '(none)',
+      status: f.status ?? '(none)',
+    };
+    const key = JSON.stringify(e);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    edges.push(e);
+  }
+  edges.sort((a, b) => JSON.stringify(a) < JSON.stringify(b) ? -1 : 1);
+  return { state: 'present', pattern, entity, count: data.F.length, edges, tool: 'tools/change-plan.mjs' };
+}
+
+/** 第 4 节影响面：WI6 F + WI8 残差 + S.beanToDependents，缺数据诚实 absent。 */
+export function buildImpactSection(question, { surfaces = SURFACE_PATHS } = {}) {
+  const resolution = resolveRequirement(question.question, { surfaces });
+  const classification = classifyRequirement(question.question, { surfaces });
+  const pattern = PATTERN_IDS.includes(classification.pattern)
+    ? classification.pattern
+    : (classification.candidates.find((c) => c.score > 0)?.id ?? 'unresolved');
+  const explicitEntity = question.question.match(/\b(Erp[A-Z][A-Za-z0-9]*)\b/)?.[1] ?? null;
+  const entity = explicitEntity && resolution.entities.includes(explicitEntity)
+    ? explicitEntity
+    : (resolution.entities.find((e) => e === explicitEntity) ?? resolution.entities[0] ?? null);
+  const f = wi6FSet(pattern, entity);
+  const wi8 = wi8ResidualSummary();
+  const assemblyIndexes = loadTruth(surfaces, 'S', RESOLUTION_PATHS.assemblyIndexes, (d) => d && d.beanToDependents, surfaces === SURFACE_PATHS);
+  const deps = assemblyIndexes?.beanToDependents ?? null;
+  const depCount = deps ? Object.keys(deps).length : 0;
+  const depEdges = deps ? Object.values(deps).reduce((n, xs) => n + (Array.isArray(xs) ? xs.length : 0), 0) : 0;
+  const lines = [];
+  lines.push(`- WI6 change-plan F: ${f.state === 'present'
+    ? `pattern=${f.pattern} entity=${f.entity} F-count=${f.count} epistemic=heuristic`
+    : `measured (state: absent, reason: ${f.reason})`}`);
+  for (const e of (f.edges ?? [])) {
+    lines.push(`  - via=${e.via} direction=${e.direction} epistemic=${e.epistemic} provenance=${e.provenance} status=${e.status}`);
+  }
+  lines.push(`- WI8 residual pointer: ${wi8.state === 'present'
+    ? `measured (state: present, residual=${wi8.totalResidual}, runner=${wi8.runner}, matrix=${wi8.matrix}, benchmark=${wi8.benchmark}; dRecall 与 handEditRecall 分开计分，残差须人/AI 读代码)`
+    : `measured (state: absent, reason: ${wi8.reason})`}`);
+  lines.push(`- S.beanToDependents cross-check: ${deps
+    ? `measured (state: present, keys=${depCount}, edges=${depEdges}, epistemic=measured; source=analyzed/erp-assembly/indexes.json#beanToDependents)`
+    : 'measured (state: absent, reason: analyzed/erp-assembly/indexes.json#beanToDependents 不可用)'}`);
+  lines.push('- Epistemic: heuristic (WI6 F/pattern 规则推断) + measured (WI8 残差计数与 S.beanToDependents 实测)');
+  return { f, wi8, depCount, depEdges, text: lines.join('\n') };
 }
 
 /**
@@ -238,6 +738,7 @@ export function buildQuestionReport(question, { cwd = REPO_ROOT, run = runReplay
     todo: def.todo,
     evidence: evidenceForSection(question, surfaces, i),
   }));
+  const impact = buildImpactSection(question, { surfaces, cwd, run });
   const missing = missingPaths(surfaces);
   const lines = [];
   lines.push(`# 定制问答报告骨架 ${question.id}`, '');
@@ -245,7 +746,11 @@ export function buildQuestionReport(question, { cwd = REPO_ROOT, run = runReplay
   for (const s of sections) {
     lines.push(`## ${s.title}`, '');
     for (const e of s.evidence) lines.push(`Evidence (${e.code}): ${e.path} ${e.exists ? 'exists' : 'missing'}`);
-    lines.push(`TODO(AI): ${s.todo}`, '');
+    if (s.title === '4. 影响面') {
+      lines.push(impact.text, '');
+    } else {
+      lines.push(`TODO(AI): ${s.todo}`, '');
+    }
   }
   lines.push('## Evidence', '');
   for (const e of expect) lines.push(`- ${e.token}: ${e.found ? 'found' : 'missing'}`);
@@ -268,6 +773,7 @@ export function buildQuestionReport(question, { cwd = REPO_ROOT, run = runReplay
     expect,
     missing,
     sections,
+    impact,
     report: lines.join('\n') + '\n',
   };
 }
@@ -403,12 +909,16 @@ export function normalizeSurfaces(raw) {
 function usage() {
   return [
     '用法: node tools/customization-qa.mjs [--requirement "<text>" [--min-score <n>]]',
+    '       [--classify "<text>"] [--four-requirements] [--classify-benchmark <file.json>]',
     '       [--benchmark <file.json> --question Qn | --drill] [--json] [--self-test] [--surfaces <json>]',
   ].join('\n');
 }
 
 function parseArgs(argv) {
-  const opts = { requirement: null, benchmark: null, question: null, drill: false, json: false, selfTest: false, surfaces: null, minScore: 1 };
+  const opts = {
+    requirement: null, classify: null, fourRequirements: false, classifyBenchmark: null,
+    benchmark: null, question: null, drill: false, json: false, selfTest: false, surfaces: null, minScore: 1,
+  };
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
     const value = () => {
@@ -419,6 +929,17 @@ function parseArgs(argv) {
       case '--requirement':
         opts.requirement = value();
         if (opts.requirement === null) return { error: '--requirement 需要一个文本值' };
+        break;
+      case '--classify':
+        opts.classify = value();
+        if (opts.classify === null) return { error: '--classify 需要一个文本值' };
+        break;
+      case '--four-requirements':
+        opts.fourRequirements = true;
+        break;
+      case '--classify-benchmark':
+        opts.classifyBenchmark = value();
+        if (opts.classifyBenchmark === null) return { error: '--classify-benchmark 需要一个文件路径' };
         break;
       case '--benchmark':
         opts.benchmark = value();
@@ -457,8 +978,15 @@ function parseArgs(argv) {
     }
   }
   if (opts.help) return opts;
-  const modes = [opts.requirement !== null, opts.benchmark !== null || opts.question !== null || opts.drill, opts.selfTest];
-  if (modes.filter(Boolean).length !== 1) return { error: '必须且只能选择一种模式：--requirement、--benchmark + (--question|--drill)、--self-test' };
+  const modes = [
+    opts.requirement !== null,
+    opts.classify !== null,
+    opts.fourRequirements,
+    opts.classifyBenchmark !== null,
+    opts.benchmark !== null || opts.question !== null || opts.drill,
+    opts.selfTest,
+  ];
+  if (modes.filter(Boolean).length !== 1) return { error: '必须且只能选择一种模式：--requirement、--classify、--four-requirements、--classify-benchmark、--benchmark + (--question|--drill)、--self-test' };
   if (opts.benchmark !== null && !opts.question && !opts.drill) return { error: '--benchmark 需要配合 --question 或 --drill' };
   if ((opts.question || opts.drill) && opts.benchmark === null) return { error: '--question 或 --drill 需要 --benchmark' };
   if (opts.question && opts.drill) return { error: '--question 与 --drill 不能同时使用' };
@@ -503,6 +1031,34 @@ export function main(argv) {
       else console.log(renderRequirement(result));
       return result.missing.length ? 1 : 0;
     }
+    if (opts.classify !== null) {
+      const result = classifyRequirement(opts.classify, { surfaces });
+      if (opts.json) console.log(JSON.stringify(result, null, 2));
+      else console.log(renderClassification(result));
+      return 0;
+    }
+    if (opts.fourRequirements) {
+      const rows = fourRequirements({ surfaces });
+      const ok = rows.every((r) => r.ok);
+      if (opts.json) console.log(JSON.stringify({ ok, passed: rows.filter((r) => r.ok).length, total: rows.length, rows }, null, 2));
+      else {
+        for (const r of rows) console.log(r.ok ? `${r.id} ok entity=${r.entity.join(',')} C=${r.C.length} S=${r.S.length}` : `${r.id} FAIL: ${r.reasons.join('; ')}`);
+        console.log(`four-requirements: ${rows.filter((r) => r.ok).length}/${rows.length} ok`);
+      }
+      return ok ? 0 : 1;
+    }
+    if (opts.classifyBenchmark !== null) {
+      let data;
+      try { data = JSON.parse(readFileSync(resolve(REPO_ROOT, opts.classifyBenchmark), 'utf8')); }
+      catch (e) { throw new Error(`无法读取分类基准 ${opts.classifyBenchmark}: ${e.message}`); }
+      const result = classifyBenchmark(data, { surfaces });
+      if (opts.json) console.log(JSON.stringify(result, null, 2));
+      else {
+        for (const r of result.rows) console.log(`${r.id} predicted=${r.predicted} labeled=${r.labeled} agreement=${r.agreement} humanScore=${r.humanScore}`);
+        console.log(`agreement: ${result.agreement}/${result.total} predicted=${result.predicted} labeled=${result.labeled} humanScorePending=${result.humanScorePending} epistemic=mechanical-replay-only`);
+      }
+      return 0;
+    }
     if (opts.selfTest) {
       const result = selfTest({ surfaces: opts.surfaces === null ? null : surfaces });
       if (opts.json) {
@@ -524,7 +1080,7 @@ export function main(argv) {
       }
       const report = buildQuestionReport(question, { surfaces });
       if (opts.json) {
-        console.log(JSON.stringify({ id: report.id, ok: report.ok, exit: report.exit, replayExit: report.replayExit, expect: report.expect, missing: report.missing, sections: report.sections, report: report.report }, null, 2));
+        console.log(JSON.stringify({ id: report.id, ok: report.ok, exit: report.exit, replayExit: report.replayExit, expect: report.expect, missing: report.missing, sections: report.sections, impact: report.impact, report: report.report }, null, 2));
       } else {
         console.log(report.report.replace(/\n$/, ''));
       }

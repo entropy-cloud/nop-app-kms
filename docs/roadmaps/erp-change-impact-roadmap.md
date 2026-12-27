@@ -28,7 +28,7 @@ audit-rounds: 0
 - [x] WI10 派生家族、影子实体、布局覆盖建模 (Autonomy: plan-first; audit E-10; Deliverable: `tools/model-surface-report.mjs` + 三份确定性报告 `tools/data/{derived-family,shadow-entities,layout-override}-report.json`；368×9=3312 派生槽 3282 present / 353 完整 / 15 契约域 InputBean 路径漂移如实；113 影子 → 23 目标、unresolved=0、逐条字段差集；241 `<layout x:override=replace>` 漏显清单一条命令再生 + 241/242 差值逐文件归因; plan: `docs/plans/erp-change-impact/2026-12-27-1220-wi10-derived-shadow-layout-plan.md`, closure audit #audit-r1-2026-12-27-1220-wi10-derived-shadow-layout-plan-1-b7e3c91a)
 - [x] WI11 特性 / 测试 / 知识包重摄入（数据面） (Autonomy: implement; audit E-12 第 0/1 步; Deliverable: `erp-knowledge` 重摄入（TC 986 对齐 erp 当前导出）+ 新数据面 `analyzed/erp-feature-registry/`（features.yaml 135 特性、test-cases.yaml 986 用例、xbiz `feat:featId` 54 处）+ action→feat→TC 配方可验证; note: `analyzed/` 为 protected research-only，仅经 pipeline 再生成; plan: `docs/plans/erp-change-impact/2026-12-27-0800-wi11-feature-registry-ingest-plan.md`, closure audit #audit-r1-2026-12-27-0800-wi11-feature-registry-ingest-plan-1-d8e43656)
 - [ ] WI13 erp-knowledge 对象与链接铸入对象图 (Autonomy: plan-first; audit E-12 第 2 步 = K-12 路径; deps: WI11; note: 触及 knowledge-query 对象库存储面，先立独立 plan)
-- [ ] WI12 定制问答技能升级 (Autonomy: research-only; audit E-13)
+- [x] WI12 定制问答技能升级 (Autonomy: research-only; audit E-13; Deliverable: `tools/customization-qa.mjs` 中文实体/动作解析 + `--classify` + 第 4 节 WI6/WI8 接线，30 题分类基准 `tools/data/change-pattern-classification-benchmark.json`（每类 6 题、`humanScore=pending`、AI 不自评 measured），§2.7 四需求 C/S 面 5/5 非空且与实体一致; plan: `docs/plans/erp-change-impact/2026-12-27-1245-wi12-customization-qa-upgrade-plan.md`, closure audit #audit-r1-2026-12-27-1245-wi12-customization-qa-upgrade-plan-1-67775677)
 
 ## Framework / Platform Reuse
 
