@@ -31,7 +31,7 @@ audit-rounds: 0
 ### M2 — 声明/派生与引用引擎（E1 + E2）
 
 - [x] WI4 E1 声明一致性与派生/影子引擎 (Autonomy: plan-first; Deliverable: 在 P1/P2/P4 上实现生成列存活、四层 `Default/Mandatory/Precision/Domain` 一致、`overwritePolicy` 映射与静默丢弃、`Derives` 9 件齐备/陈旧、`Shadows` 主实体差集、`propId` 稳定性、三方言 DDL 列集/类型（复现 `erp_qa_spc_sample.RANGE`）；与 MC-01..09 交叉对账不重写；deps: WI3)
-- [ ] WI5 E2 引用完整性与分辨率分层引擎 (Autonomy: plan-first; Deliverable: 完成 P3 跨文件 VFS 解析与四类 `Ref` 的悬空/多义/跨模块/环检测；分辨率分层强制 `measured literal / heuristic name-match / unresolved`；具体绑定覆盖 `inject`→bean/class/method、`@mutation:`/`@query:`→生效动作、`selection`→已发布字段、`x:gen-extends`→xlib tag、`@i18n:`/`dict`/config key、`data-source.dependsOn`；deps: WI3, WI4)
+- [x] WI5 E2 引用完整性与分辨率分层引擎 (Autonomy: plan-first; Deliverable: 完成 P3 跨文件 VFS 解析与四类 `Ref` 的悬空/多义/跨模块/环检测；分辨率分层强制 `measured literal / heuristic name-match / unresolved`；具体绑定覆盖 `inject`→bean/class/method、`@mutation:`/`@query:`→生效动作、`selection`→已发布字段、`x:gen-extends`→xlib tag、`@i18n:`/`dict`/config key、`data-source.dependsOn`；deps: WI3, WI4)
 
 ### M3 — 使用与多表示引擎（E3 + E4）
 
