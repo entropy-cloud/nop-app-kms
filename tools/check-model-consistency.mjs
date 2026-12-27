@@ -38,7 +38,7 @@
  * CLI:
  *   node tools/check-model-consistency.mjs [--model <dir>] [--orm <dir>] [--checks MC-01,MC-03]
  *                                          [--fsm <dir>] [--config <dir>] [--erp <root>]
- *                                          [--no-default-report] [--report <path>]
+ *                                          [--erp-commit <sha>] [--no-default-report] [--report <path>]
  *                                          [--list-checks] [--self-test]
  * Path precedence: explicit flag > ERP_DIR environment (fsm/erp defaults) > built-in default.
  * Exit codes: 0 when the tool ran (findings are data); 1 on tooling errors (missing package,
@@ -52,6 +52,7 @@ import { ingestDir, collectFiles, buildPackage, IngestError, parseLayoutTokens, 
 import { parseXmlLoose } from './xml-loose.mjs';
 import { walkFiles } from './fsm-lib/census.mjs';
 import { convertStateValue } from './fsm-lib/semantics.mjs';
+import { loadMc09Bundle, buildMc09VerdictRegion, Mc09DeriveError } from './mc09-obligation-derive.mjs';
 
 export const TOOL = { name: 'check-model-consistency', version: '1.3.0' };
 export const DEFAULT_MODEL = 'analyzed/erp-model';
@@ -1074,6 +1075,7 @@ function mc09VoucherBalance({ erp, config }) {
   );
   const heads = new Map(seed.templates.map((t) => [String(t.id), t]));
   coverage.lines = seed.lines.length;
+  coverage.perTemplate = [];
 
   for (const l of seed.lines) {
     if (!heads.has(String(l.templateId))) {
@@ -1088,6 +1090,7 @@ function mc09VoucherBalance({ erp, config }) {
 
   for (const t of seed.templates) {
     coverage.templates++;
+    let state = null;
     const rows = seed.lines.filter((l) => String(l.templateId) === String(t.id));
     const debit = [];
     const credit = [];
@@ -1135,8 +1138,10 @@ function mc09VoucherBalance({ erp, config }) {
     const sides = `debit=[${debit.join(', ')}] credit=[${credit.join(', ')}]`;
     if (hasInvalid) {
       coverage.invalid++;
+      state = 'invalid';
     } else if (rows.length === 0) {
       coverage.vacuous++;
+      state = 'vacuous';
       findings.push({
         check: 'MC-09',
         code: 'voucher-template-vacuous',
@@ -1145,6 +1150,7 @@ function mc09VoucherBalance({ erp, config }) {
       });
     } else if (debit.length === 0 && credit.length === 0) {
       coverage.unproven++;
+      state = 'unproven';
       findings.push({
         check: 'MC-09',
         code: 'voucher-template-balance-unproven',
@@ -1153,6 +1159,7 @@ function mc09VoucherBalance({ erp, config }) {
       });
     } else if (debit.length === 0 || credit.length === 0) {
       coverage.unproven++;
+      state = 'unproven';
       findings.push({
         check: 'MC-09',
         code: 'voucher-template-balance-unproven',
@@ -1161,8 +1168,10 @@ function mc09VoucherBalance({ erp, config }) {
       });
     } else if (multisetEqual) {
       coverage.balanced++;
+      state = 'balanced';
     } else {
       coverage.unproven++;
+      state = 'unproven';
       findings.push({
         check: 'MC-09',
         code: 'voucher-template-balance-unproven',
@@ -1170,6 +1179,7 @@ function mc09VoucherBalance({ erp, config }) {
         backlinks: headLink(t.id),
       });
     }
+    coverage.perTemplate.push({ id: String(t.id), code: t.code ?? null, isActive: String(t.isActive ?? '').trim().toLowerCase() === 'true', state });
   }
   return { findings, coverage };
 }
@@ -1250,6 +1260,7 @@ export function buildReport(results, coverage, extra = {}) {
     coverage,
     checkCounts: counts,
     findings: Object.fromEntries(Object.entries(results).map(([id, r]) => [id, r.findings])),
+    ...(extra.mc09VerdictRegion ? { mc09VerdictRegion: extra.mc09VerdictRegion } : {}),
   };
 }
 
@@ -1866,11 +1877,39 @@ function main(argv) {
     });
     coverage.metaLessOrmEntities = coverage.ormEntitiesTotal - ctxs.filter((c) => c.ormEntity).length;
   }
+  // MC-09 verdict region (WI24): additive judgement surface over the pinned erp seed.
+  // Static findings above stay byte-identical; the verdict region never enters the
+  // findings denominator, and a reconciliation conflict fails loud instead of passing.
+  let mc09VerdictRegion = null;
+  if (args['--erp-commit'] && results['MC-09'] && !results['MC-09'].skipped) {
+    try {
+      const bundle = loadMc09Bundle();
+      if (bundle.evidence.erpCommit !== args['--erp-commit']) {
+        throw new Mc09DeriveError(`derive ledger erpCommit ${bundle.evidence.erpCommit} does not match --erp-commit ${args['--erp-commit']} (re-run tools/mc09-obligation-derive.mjs)`, 1);
+      }
+      const built = buildMc09VerdictRegion({
+        bundle,
+        erpRoot: paths.erp.path,
+        mc09Coverage: results['MC-09'].coverage,
+      });
+      if (built.conflicts.length) {
+        console.error(`MC-09 reconciliation conflict (fail-loud): ${JSON.stringify(built.conflicts)}`);
+        process.exitCode = 1;
+        return;
+      }
+      mc09VerdictRegion = built.region;
+    } catch (e) {
+      console.error(`tooling error: MC-09 verdict region: ${e.message}`);
+      process.exitCode = 1;
+      return;
+    }
+  }
   const report = buildReport(results, coverage, {
     generatedAt: new Date().toISOString().replace(/\.\d+Z$/, 'Z'),
     modelDir: paths.model.path,
     ormDir: paths.orm.path,
     checks: checks ?? 'all',
+    mc09VerdictRegion,
   });
   const json = JSON.stringify(report, null, 2) + '\n';
   const written = [];
@@ -1893,6 +1932,11 @@ function main(argv) {
   if (skipped.length) console.log(`skipped: ${skipped.map((s) => `${s.check} missing-context:${s.context}:${s.source}`).join(', ')}`);
   console.log(`coverage: ${JSON.stringify(coverage)}`);
   console.log(`report: ${written.join(' + ') || '(none)'}`);
+  if (report.mc09VerdictRegion) {
+    const s = report.mc09VerdictRegion.summary;
+    const r = report.mc09VerdictRegion.reconciliation;
+    console.log(`mc09-verdict-region: proved=${s.proved} violated=${s.violated} unprovable=${s.unprovable} skipped=${s.skipped} skippedPinnedSourceDrift=${s.skippedPinnedSourceDrift} reconciliationRows=${r.rows.length} driftTemplates=[${r.driftTemplates.join(', ')}] conflicts=0`);
+  }
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) main(process.argv.slice(2));

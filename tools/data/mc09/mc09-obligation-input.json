@@ -1,0 +1,69 @@
+{
+  "schema": "obligation-input-v1",
+  "obligations": [
+    {
+      "id": "mc09-template-1",
+      "kind": "quantity-conservation",
+      "subject": "erp:voucher-template:1:VT-EXPENSE-CLAIM",
+      "model": {
+        "transitions": [
+          {
+            "id": "net:1:AMOUNT",
+            "from": "open",
+            "to": "open",
+            "deltas": {
+              "AMOUNT": "1"
+            }
+          },
+          {
+            "id": "net:1:TOTAL",
+            "from": "open",
+            "to": "open",
+            "deltas": {
+              "TOTAL": "-1"
+            }
+          }
+        ]
+      },
+      "claim": {
+        "claim": "net-conservation",
+        "directionDict": "erp-fin/dc-direction",
+        "active": true
+      },
+      "initial": {
+        "state": "open",
+        "ADMIN_EXPENSE": "0",
+        "EMPLOYEE_PAYABLE": "0"
+      },
+      "invariant": {
+        "stateKey": "posting",
+        "multipliers": {
+          "AMOUNT": "1",
+          "TOTAL": "1"
+        },
+        "balance": "0"
+      }
+    },
+    {
+      "id": "mc09-template-2",
+      "kind": "quantity-conservation",
+      "subject": "erp:voucher-template:2:VT-NOTE-RECEIVED",
+      "model": {
+        "transitions": []
+      },
+      "claim": {
+        "claim": "net-conservation",
+        "directionDict": "erp-fin/dc-direction",
+        "active": false
+      },
+      "initial": {
+        "state": "open"
+      },
+      "invariant": {
+        "stateKey": "posting",
+        "multipliers": {},
+        "balance": "0"
+      }
+    }
+  ]
+}

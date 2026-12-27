@@ -1,0 +1,100 @@
+{
+  "schema": "mc09-obligation-derive-v1",
+  "erpCommit": "c889aab2f",
+  "seedFiles": {
+    "template": "app-erp-all/src/main/resources/_vfs/_init-data/erp_fin_voucher_template.csv",
+    "line": "app-erp-all/src/main/resources/_vfs/_init-data/erp_fin_voucher_template_line.csv",
+    "directionDict": "module-finance/erp-fin-meta/src/main/resources/_vfs/dict/erp-fin/dc-direction.dict.yaml"
+  },
+  "directionOptions": [
+    "CREDIT",
+    "DEBIT"
+  ],
+  "templates": [
+    {
+      "id": "1",
+      "code": "VT-EXPENSE-CLAIM",
+      "isActive": true,
+      "obligationId": "mc09-template-1",
+      "drift": true,
+      "evidence": {
+        "file": "app-erp-all/src/main/resources/_vfs/_init-data/erp_fin_voucher_template.csv",
+        "line": 2
+      },
+      "lines": [
+        {
+          "id": "1",
+          "lineNo": "10",
+          "dcDirection": "DEBIT",
+          "accountKey": "ADMIN_EXPENSE",
+          "amountKey": "AMOUNT",
+          "subjectCode": "6601",
+          "evidence": {
+            "file": "app-erp-all/src/main/resources/_vfs/_init-data/erp_fin_voucher_template_line.csv",
+            "line": 2
+          },
+          "directionInDict": true,
+          "usable": true
+        },
+        {
+          "id": "2",
+          "lineNo": "20",
+          "dcDirection": "CREDIT",
+          "accountKey": "EMPLOYEE_PAYABLE",
+          "amountKey": "TOTAL",
+          "subjectCode": "2241",
+          "evidence": {
+            "file": "app-erp-all/src/main/resources/_vfs/_init-data/erp_fin_voucher_template_line.csv",
+            "line": 3
+          },
+          "directionInDict": true,
+          "usable": true
+        }
+      ],
+      "netConservation": {
+        "AMOUNT": 1,
+        "TOTAL": -1
+      }
+    },
+    {
+      "id": "2",
+      "code": "VT-NOTE-RECEIVED",
+      "isActive": false,
+      "obligationId": "mc09-template-2",
+      "drift": false,
+      "evidence": {
+        "file": "app-erp-all/src/main/resources/_vfs/_init-data/erp_fin_voucher_template.csv",
+        "line": 3
+      },
+      "lines": [],
+      "netConservation": {}
+    }
+  ],
+  "skipCandidates": [
+    {
+      "obligationId": "mc09-template-2",
+      "templateId": "2",
+      "reason": "inactive",
+      "evidence": {
+        "file": "app-erp-all/src/main/resources/_vfs/_init-data/erp_fin_voucher_template.csv",
+        "line": 3,
+        "field": "IS_ACTIVE",
+        "value": "false"
+      }
+    }
+  ],
+  "pinnedFiles": {
+    "template": "7f7f2256898db180965813e4d13ad1bdcc5e5ad6406f2825966612db3d3ca9c3",
+    "line": "f1b98e973e8f5a06086988cbf1bc4555161e6a7c62f2f65cd99079471cd562c1"
+  },
+  "liveFiles": {
+    "template": "7f7f2256898db180965813e4d13ad1bdcc5e5ad6406f2825966612db3d3ca9c3",
+    "line": "0793ae60cf0d34c04ff647a4cbd23de8a598ed536cfb4e74d5f51a9cc3fa77f0"
+  },
+  "seedDrift": {
+    "template": false,
+    "line": true
+  },
+  "sourceHead": "0a922ee97036fe9db8cfc6186b6d277273b58743",
+  "runId": "m09d-c34b01eec53719f9"
+}
