@@ -1,8 +1,9 @@
 # xdef 参数/返回值定义形态盘点与规范化分析（含 xbiz `<source>` AST 解析可行性）
 
 > 日期：2026-12-27
-> 状态：已完结（analysis-only，未改动 entropy/erp 任何文件；本仓仅新增本文件与当日 log 一行）
-> 性质：调查分析（平台代码通道实证 + xdef 形态普查 + 规范化建议）
+> 状态：已完结（analysis-only，未改动 entropy/erp 任何文件；本仓仅本文件与当日 log）
+> 性质：调查分析（平台代码通道实证 + xdef 形态普查 + 规范化建议）；§3.5 为按后续目标追加的「统一参数模型与静态缺省值」细化设计
+> 追加目标（§3.5 的设计约束）：**将 xdsl 体系源码分析中的类型处理完全补齐到一般程序函数的程度**——因此统一参数模型的基本设计与函数定义对齐，足以支撑 `<source>` 段的类型分析。
 > 方法：entropy xdef 权威集逐文件 grep 普查 + 关键 Java 入口类实读；erp xbiz 按 committed HEAD（c889aab2f）与工作区双口径实测
 > 路径别名：`$ENT` = `/Users/abc/app/nop-entropy-wt/nop-entropy-master`（只读）；`$ERP` = `/Volumes/data2/app/nop-app-erp`（只读）；`$KMS` = `/Volumes/data2/app/nop-app-kms`
 > 普查面：`$ENT/nop-kernel/nop-xdefs/src/main/resources/_vfs/nop/schema/` 实测 **117 个 .xdef**（排除 `_dump/_tmp/target` 后；委托口径"145"未复核，见 §6 缺口）
@@ -13,7 +14,8 @@
 
 1. **`<source>` AST 解析平台侧通道存在且可直接复用**：xbiz 经 XDefModel 解析时 `<source>xpl</source>` 由 std domain `xpl` handler（`XplStdDomainHandlers`）编译为 `IEvalAction`；纯 AST 层入口是 `XLangASTParser.parseFromText(loc, text) → io.nop.xlang.ast.Program`（146 个 AST 节点类），编译管线内也有 `XLangCompileTool.parseFullExpr(loc, source) → Program`。**可行**，但属于字面量/结构解析之上的新能力，**超出 2026-12-27 WI4 裁决的"仅字面量级提取"条件，需 plan-first + 新裁决**（§1.4）。
 2. xdef 体系里"参数定义/返回值定义"**不是一种写法，而是 6 类 ≥10 种形态**（§2 核心表）；erp xbiz 实际只用了其中 2 种（`<arg>` + `<return>`/schema），但 entropy xdef 权威集内部形态分化明显。
-3. **建议规范化收敛为 3 种签名形态**（具名 `<arg>` 元素 + 具名 `<return>` 元素 + `xpl-fn:` 内嵌签名值节点），利用 xdef 向后兼容（可选属性/新 `xdef:ref`）分三阶段迁移（§3）。
+3. **建议规范化收敛为 3 种签名形态**（具名 `<arg>` 元素 + 具名 `<return>` 元素 + `xpl-fn:` 内嵌签名值节点），利用 xdef 向后兼容（可选属性/新 `xdef:ref`）分三阶段迁移（§3.1–3.4）。
+4. **§3.5 细化裁定（追加目标驱动）**：取消 `<defaultExpr>`（表达式执行上下文难以确定；所有参数值在调用时由外部传入，不涉及上下文字面量求值）；`defaultValue` 恒为 `string` 字面量域，装载期按 `type` 归一为 `normalizedValue`（复合值解析为 `JObject`/`JArray` 并 `freeze(cascade=true)`）。抽取单一 `ArgModel`，其他 DSL 通过 `xdef:ref` 继承；基本模型与一般程序函数定义对齐，足以支撑 `<source>` 段的类型分析。
 
 ---
 
@@ -90,8 +92,8 @@
 
 **参数定义 → 只保留 2 种：**
 
-1. **具名 `<arg>` 元素**（统一字段：`name`(var-name) / `type`(generic-type) / `mandatory`(boolean) / `kind`(可选 enum) / `<description>` / `<defaultExpr>` / `<schema>`）。以 `xdef:ref` 指向单一 ArgModel（现有 `BizActionArgModel` 形状为基），task `<input>`、rule `<input>`、prompt `<input>`、slot `<arg>` 逐步改 ref 同一模型或保留元素名但 ref 统一模型（xdef 允许别名映射，`xdef:ref` 机制实测存在于 xbiz.xdef:92-94 的用法）。
-2. **`xpl-fn:` 内嵌签名值节点**（保留，适用于纯表达式/回调场景，签名即选项 `:(a,b)=>type`，`XplStdDomainHandlers.XPL_FN_TYPE` 已注册）。
+1. **具名 `<arg>` 元素**（统一字段：`name`(var-name) / `type`(generic-type) / `mandatory`(boolean) / `kind`(可选 enum) / `<description>` / `defaultValue`(string) / `<schema>`）。以 `xdef:ref` 指向单一 ArgModel（现有 `BizActionArgModel` 形状为基），task `<input>`、rule `<input>`、prompt `<input>`、slot `<arg>` 逐步改 ref 同一模型或保留元素名但 ref 统一模型（xdef 允许别名映射，`xdef:ref` 机制实测存在于 xbiz.xdef:92-94 的用法）。缺省值通道按 §3.5 收敛为 `defaultValue:string` + `normalizedValue`，废弃 `<defaultExpr>`。
+2. **`xpl-fn:` 内嵌签名值节点**（保留，适用于纯表达式/回调场景，签名即选项 `:(a,b)=>type`，`XplStdDomainHandlers.XPL_FN_TYPE` 已注册）。它是**值节点（函数类型声明）**而非参数声明节点，与 §3.5 的函数定义对齐目标直接同构。
 
 **返回值定义 → 只保留 2 种：**
 
@@ -123,6 +125,74 @@
   2. **Phase 2（试点：xbiz `<source>` AST 分析）**：仅在 entropy/平台侧或经新裁决的 KMS 离线工具（XLangASTParser 通道）上，对 220 erp action 做 args-unused / 委托一致性只读分析，产出 additive 派生面（比照 WI4 string-bindings 的 additive 边表先例）；**不进 packages/kms-search，保持 plan-first + 裁决**。
   3. **Phase 3（规范化落地）**：entropy xdef 声明层统一（xdef:ref + deprecated 别名），_gen 再生成 + 全量回归（erp 模型加载 smoke），最后回收 deprecated。
 
+### 3.5 细化设计：统一 ArgModel + 静态缺省值 + 与函数定义对齐
+
+> 本节按追加目标补写：**将 xdsl 体系源码分析中的类型处理完全补齐到一般程序函数的程度**。统一参数模型的基本设计因此与函数定义对齐，而不是各 DSL 形状的简单并集。本节结论优先于 §3.1–3.4 中关于缺省值通道的旧表述。
+
+#### 3.5.1 目标与对齐基准（平台侧实测）
+
+源码分析的目标不是"统计 XML 标签"，而是让 xdsl 的每个可执行体（xbiz action / source 段、task step、rule、prompt、wf step、sql item…）都能像一般程序函数那样做**参数类型绑定 → 体 AST 类型推断 → 返回值类型核对**。平台侧已有对齐所需的全部原语：
+
+| 一般程序函数概念 | 平台既有对应 | 锚点 |
+| --- | --- | --- |
+| 形参表（name/type/arity） | `IFunctionType.getFuncArgNames()/getFuncArgTypes()`、`GenericFunctionTypeImpl`、`GenericTypeParser.parseFunctionTypeFromText` | `IFunctionType.java:15-18`；`GenericTypeParser.java:121-150` |
+| 形参 AST 与类型 | `ParameterDeclaration`（name/type/initializer）+ `TypeInferenceProcessor.processParameterDeclaration`（形参入 scope、`context.setVariableType`） | `TypeInferenceProcessor.java:941-964` |
+| 函数体与返回类型 | `TypeInferenceProcessor.inferFunctionType`（建子 scope、绑形参、推 body、定 `GenericFunctionTypeImpl`）、`functionArity` 区间登记 | `TypeInferenceProcessor.java:2033-2090` |
+| 运行期函数签名 | `IFunctionModel`（`getFunctionType`/`getReturnType`/`isMacro`）、`IFunctionArgument`（`getType`/`isNullable`/`castArg`） | `IFunctionModel.java`、`IFunctionArgument.java` |
+| 函数类型值节点 | `xpl-fn:(a,b)=>T` → `XplStdDomainHandlers.XplFnType.doCompileBody` → `IFunctionType` → `XLangCompileTool.compileEvalFunction` | `XplStdDomainHandlers.java:269-292`；`XLangCompileTool.java:324` |
+| 参数-类型同步 | `BizActionArgModel.init()` / `BizReturnModel.init()`：`type` 与 `schema.getType()` 双向同步 | `BizActionArgModel.java:20-36`；`BizReturnModel.java:20-36` |
+
+**推论**：统一 ArgModel 必须具备与 `ParameterDeclaration` / `IFunctionArgument` 等价的最小类型契约——`name`、`type`(`IGenericType`)、`schema`(`ISchema`，与 `type` 双向同步)、`mandatory`（对应 arity 下限）、`defaultValue`（对应静态缺省）。有了这个契约，xdsl 声明就能无损投影为 `ParameterDeclaration` 列表并喂入 `TypeInferenceProcessor`，从而让 `<source>` 段获得一般函数级的形参类型环境。这也正是取消 `defaultExpr` 的根本理由：**表达式缺省值要求确定其求值 scope/上下文（与形参入 scope 的时机、调用期 `IEvalScope` 耦合），而静态字面量缺省不需要上下文，可以被类型系统当作常量处理**。
+
+#### 3.5.2 取消 `defaultExpr` 的实测依据与边界
+
+【实测】`defaultExpr` 的声明面（xdef 权威集 117 文件内共 5 处 / 4 文件）：
+- `biz/xbiz.xdef:60`（`BizActionArgModel`: `xpl`）
+- `biz/state-machine.xdef:27`（`StateMachineVarModel`: `xpl`）
+- `schema/var-define.xdef:5`（`ObjVarDefineModel`: `xpl`）
+- `ai/prompt.xdef:21`（`PromptInputModel`: `xpl-fn:()=>any`）、`ai/prompt.xdef:48`（**输出解析失败兜底** `xpl-fn:(chatExchange)=>any`，注释"当不满足解析条件时，执行defaultExpr返回缺省值"——**不是参数缺省**，属解析策略，不并入本次统一、保持原样）
+
+【实测】实例面：
+- erp HEAD：`.xbiz/.xmeta/.task.xml/.rule.xml/.prompt.xml` 中 `<defaultExpr>` **0 处**（仅 `tools/check-state-machine-proofs.mjs:30` 内嵌 xdef 文本 1 处）。
+- entropy HEAD（过滤 `_dump/_tmp/target/docs/test/_cases`）：真实 DSL 实例仅 **5 个 rule-selection 测试 rule 文件**（如 `nop-ai/nop-ai-gateway/src/test/resources/_vfs/nop/rule/rule-selection/computed/v1.rule.xml:22`，`<input name="secondAvailable" computed="true"><defaultExpr>health[1] == null ? false : health[1].available</defaultExpr>`）+ 1 个 `_cases` 快照（`TestNopRuleDefinitionBizModel/testDecisionMatrix/output/response.json5:11`）。
+
+**必须诚实登记的真实语义冲突（不是 0 成本）**：`rule.xdef:39` 的 `<input xdef:ref="schema/var-define.xdef">` 定义了 `computed="true"` 计算输入，运行期由 `NormalizeInputExecutableRule.execute`（`nop-rule-core/.../NormalizeInputExecutableRule.java:45-68`）在**规则执行时以 `ruleRt` 为上下文**调用 `inputDefine.getDefaultExpr().invoke(ruleRt)`；`NormalizeOutputExecutableRule.getDefaultValue`（同目录:158-168）同理。也就是说 **rule 的 `defaultExpr` 是上下文相关计算，不是静态缺省**——取消它意味着 `computed` 输入 / output 兜底需改用独立表达通道（如 `<valueExpr>` / 专用 `<computeExpr>` 字段），而不是等价替换为 `defaultValue`。当前命中面为 5 个测试 rule + 1 个快照，无 erp 现网使用；在计划中须显式列出这条迁移，不得以"defaultExpr 0 使用"一笔带过。
+
+#### 3.5.3 `defaultValue`：单一 `string` 字面量域 + `normalizedValue`
+
+【实测】全 xdef 权威集含 19 处 `defaultValue=` 属性声明（其中 `any` 域 9、`string` 域 10），另有 `default=` 12 处（word-style 布尔 `default="!boolean=false"` 与 `xdef.xdef` 静态缺省语法，**语义无关**，不并入）、`defaultOwnerExpr/defaultActorExpr`（wf 缺省办理人表达式，**独立通道**，不并入）、`defaultChatOptions/defaultParams/defaultFont` 等配置对象（**无关**）。
+
+统一后契约：
+
+```
+defaultValue : string 域字面量（唯一缺省名、唯一域、无表达式求值、无执行上下文）
+normalizedValue : 装载期按参数 type 一次性归一，随后共享
+  ├─ 标量 type → 既有类型转换器（与 XplLibTagCompiler.buildArgExpr:556 同款机制）
+  │               → IActionInputModel.getType().getStdDataType().convert(...)
+  │                 （TaskImpl.checkInputs:353-358 已实现同形转换）
+  └─ map/list type → JSON 文本解析为 JObject / JArray
+                     （BuildJObjectJsonHandler:21,32 实证 JsonParser 直接产出 JObject/JArray）
+                     → freeze(cascade=true)（JObject.java:88 / JArray.java:93）
+                     → 写操作抛 ERR_JSON_MAP_IS_READONLY；消费方需可变副本时调 deepClone()
+```
+
+- **运行时类型按 arg.type 处理**：`defaultValue` 保持 `string` 域只解决"配置形态统一"，不要求类型写在默认值上；`type`（或 `schema.getType()`，两者在 `BizActionArgModel.init()` 已双向同步）才是归一依据。这与 `IActionInputModel` 的接口现状一致（`getDefaultValue():Object` + `getType():IGenericType`；task 侧 `TaskImpl.checkInputs` 已按 `input.getType().getStdDataType().convert` 转型）。
+- **静态值的关键约束**：不得中途经由裸 `Map/ArrayList` 再包装，否则 `freeze(cascade=true)` 无法覆盖非 `IFreezable` 节点；归一实现必须直接消费 `JsonParser` 产出的 `JObject/JArray`。
+- **2 个残留注意事项**：① JSON-in-XML 属性需转义，复杂结构可允许 `<defaultValue>` 元素体承载多行文本；② `defaultValue` 与 `xdef` 静态缺省 `!type=默认值` 的优先级须在统一模型注释里钉死（属性级静态缺省是 xdef 层第一通道）。
+- **xlib `$scope` 案例的最终归类**：`biz.xlib:14,49` 的 `<attr name="obj" defaultValue="$scope" runtime="true" optional="true"/>` 按 `XplLibTagCompiler.buildArgExpr:555-556` 就是**字面量字符串 `"$scope"`**；宏标签 `Validator` 在 `<source>` 生成代码中写 `if(obj == '$scope') obj = $scope;`（`docs/dev-guide/xlang/meta-programming.md:204`）是**应用层拿该字面量当标记值使用**，不是平台哨兵协议或特殊语义。统一模型不需登记任何"哨兵变体"。`RunValidator`（非宏，`biz.xlib:49`）未做此替换且全库 0 调用点，仅作观察项登记。
+
+#### 3.5.4 统一 ArgModel 的 `xdef:ref` 继承路径（实测可行）
+
+平台 `xdef:ref` 支持**跨文件命名片段引用**：`XDefHelper.buildFullRefPath`（`XDefHelper.java:21-29`）对含 `#` 的引用原样返回，`XDefRefResolver.loadRefNode`（`XDefRefResolver.java:96-112`）从当前 `refCache`（由同文件 `xdef:name` 集合按 `path#name` 预填，`RefResolver.java:88-92`）取命名片段；`mergeDefNode`（:143-205）按"缺省继承、局部覆盖"合并属性与子节点。仓库内跨文件命名引用有实测先例（14 处，如 `test.xdef.resolved.xml:70` `/test/test.xdef#XplTagAttribute`；`.../test.xdef.resolved.xml:85` `/test/test-filter.xdef#FilterCondition`）。
+
+因此 **统一基础模型可建成独立的 `/nop/schema/arg.xdef`，其根定义或命名片段 `xdef:name="ArgModel"` 被所有 DSL 以 `xdef:ref="/nop/schema/arg.xdef#ArgModel"` 继承**，生成类沿用 xdef 既有派生模式（先例：`excel/font.xdef:2` `xdef:ref="../office/font.xdef"` → `_ExcelFont extends OfficeFont`）。各 DSL 保留自身元素名（`<arg>` / `<input>` / `<attr>` / …），只在 xdef 声明层 `xdef:ref` 到基础模型并追加各自扩展位——**不改实例文件标签名**。
+
+**扩展位归属原则**（避免"把所有字段堆在一起"）：基础 ArgModel 只收与函数形参同构的通用字段（`name`、`type`、`schema`、`mandatory`、`defaultValue`、`displayName`、`description`）；`kind`、`graphql:type`、`role`、`persist`、`secret`、`implicit`、`stdDomain`、`deprecated`、`slotType` 等作为**各 DSL 派生层扩展位**，不进基础模型或仅以可选透传登记。IoC `<constructor-arg index>`（位置语义）仍是永久例外，不纳入统一模型。
+
+#### 3.5.5 对 `<source>` 类型分析的直接作用
+
+统一后，源码分析器可按单一路径把任意 xdsl 可执行体投影为"函数签名"：`ArgModel` 列表 → `ParameterDeclaration` 列表（`XLangASTBuilder.paramDecl` 模式，类型由 `type/schema` 得 `IGenericType`）→ `TypeInferenceState.setVariableType` 注入形参类型 → 对 `<source>` 段跑 `TypeInferenceProcessor` → 得到与一般程序函数同级的参数使用/返回值类型核对能力。补齐的正是当前 §1.3 中"无编译 scope、不能做跨文件类型推断"那一层缺口；且该能力落在 entropy 平台侧时属复用既有编译基础设施，在 KMS 侧仍需按 §1.4 另行裁决。
+
 ---
 
 ## 4. 与既有文档的衔接
@@ -146,6 +216,8 @@
 5. xdef-to-xdef / XDefModel 的 `xdef:ref` 跨文件解析细节仅凭 xbiz.xdef 用法推断，未实读 `XDefinitionParser` 全文。
 6. entropy 侧全仓（非 schema 目录）`<arg>`/`<input>` 实例级使用数（.xbiz/.task/.rule 等真实模型文件）未普查——仅 erp xbiz 有实测。
 7. 所有【调查】标注条目：来自本子任务阅读但未运行验证的代码路径。
+8. §3.5 的实现级风险未验证：`/nop/schema/arg.xdef#ArgModel` 跨文件命名 ref 在 `_gen` 生成器上的实际产物（是否产出期望的 Java 继承基类）、`normalizedValue` 归一在装载期各 DSL 的挂载点（哪些模型实现 `INeedInit` / 等价钩子）、以及 5 个 rule-selection 测试规则迁移到独立 `computed` 通道后的回归结果，均需 plan-first 后在 entropy 仓实测。
+9. §3.5.2 的 `defaultExpr` 实例计数仅覆盖 xdef 权威集与 erp HEAD + entropy 过滤后真实 DSL 文件；未逐行核对 `state-machine.xdef`/`var-define.xdef` 的全部实例化模型文件（其 `<defaultExpr>` 使用数未专项普查）。
 
 ## 附录 A：实测命令清单
 
@@ -176,4 +248,14 @@ git status --porcelain | wc -l                                                  
 grep -n '仅字面量级' docs/discussions/2026-12-27-0900-dual-agent-adjudication-wi4-wi5.md   # :15
 sed -n '22p' docs/design/fsm-proof-toolchain.md
 find docs -name '*audit*.md' -path '*analysis*'   # 2026-12-26-2350 文件名未命中
+# —— §3.5 补充实测（default 族 / 类型分析原语 / xdef:ref 继承）——
+grep -rho 'defaultValue=' $ENT/.../schema --include='*.xdef' | sort | uniq -c   # any=9, string=10
+grep -rn '<defaultExpr>' $ENT/.../schema --include='*.xdef' | wc -l              # = 5 (4 files)
+git -C $ERP grep -l '<defaultExpr>' HEAD -- '*.xbiz' '*.xmeta' '*.task.xml' '*.rule.xml' '*.prompt.xml' | wc -l  # = 0
+git -C $H grep -l '<defaultExpr>' HEAD -- '*.rule.xml' '*.xrule' | wc -l         # = 5 (test rules)
+grep -n 'processParameterDeclaration\|inferFunctionType' $ENT/.../compile/TypeInferenceProcessor.java  # :941 / :2033
+grep -n 'buildFullRefPath\|getLocalRef' $ENT/.../xdef/impl/XDefHelper.java       # :21 / :31
+grep -n 'loadRefNode\|mergeDefNode' $ENT/.../xdef/impl/XDefRefResolver.java      # :96 / :143
+grep -n 'freeze(boolean cascade)' $ENT/.../core/lang/json/JObject.java $ENT/.../JArray.java  # :88 / :93
+grep -n 'checkInputs\|getDefaultValue()' $ENT/.../task/impl/TaskImpl.java        # :353
 ```
