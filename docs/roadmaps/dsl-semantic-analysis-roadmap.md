@@ -24,7 +24,7 @@ audit-rounds: 0
 
 ### M1 — xdef 元模型、xtend 合并与语义原语基座（第 1–2 层）
 
-- [ ] WI1 xdef 元模型加载器与 std domain 注册表 (Autonomy: plan-first; Deliverable: 新建 xdef XDefNode/XDefinition 元模型加载（覆盖 `xdef.xdef:25-70` 的 `xdef:name/ref/default-extends/base/check-ns/prop-ns/allow-unknown-std-domain/transform/parser-class/order-attr/bean-*`）+ std domain 解析 + `x:validated`/`x:dump` 预合并输入识别；对 117 权威 xdef 全量加载一致性测试；deps: none)
+- [x] WI1 xdef 元模型加载器与 std domain 注册表 (Autonomy: plan-first; Deliverable: 新建 xdef XDefNode/XDefinition 元模型加载（覆盖 `xdef.xdef:25-70` 的 `xdef:name/ref/default-extends/base/check-ns/prop-ns/allow-unknown-std-domain/transform/parser-class/order-attr/bean-*`）+ std domain 解析 + `x:validated`/`x:dump` 预合并输入识别；对 117 权威 xdef 全量加载一致性测试；deps: none)
 - [ ] WI2 xtend 合并引擎与语义视图节点图 (Autonomy: plan-first; Deliverable: 按 `xdsl.xdef:20-35,57-73` 实现精确合并链（`x:extends` 列表 + `x:gen-extends` + `x:post-extends`）与 `x:override` 封闭枚举（须对照 entropy `io.nop.xlang.xdef.XDefOverride` 实际枚举逐项核验，不预设列表完整）、`x:key-attr`/`x:id`/`x:before|after`/`x:abstract`/`x:final`/`x:virtual`/`x:inherit`/`x:prototype`/`x:default-override`、`_delta/<layer>` 层叠；产出 `tools/data/dsl-semantic-view/` 确定性语义视图与 P1 `SubjectId`/溯源不变式；XPL 生成节点与未支持操作符标 `UNMODELED` + 分母；ERP 242 `replace` / 32 `_delta` / 1148 `x:gen-extends` 一致性夹具；deps: WI1)
 - [ ] WI3 P1–P8 原语绑定表与统一事实模型 (Autonomy: plan-first; Deliverable: 按设计 §3.0 `SubjectId` 契约与 §4/§4.1 绑定表，把已登记 DSL 映射到 P1–P8 并产出统一事实模型；P3 本阶段仅登记字面量/候选边（标 `heuristic`），完整跨文件解析归 WI5；专有元数据逐项归位或进 `UNMODELED` 清单；含 `NOT-APPLICABLE(0 inputs)` 与 pipeline 测试；deps: WI2)
 
