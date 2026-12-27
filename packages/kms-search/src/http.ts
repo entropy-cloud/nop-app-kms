@@ -91,6 +91,11 @@ import {
 import { impactAnalysisFor, ImpactParameterError } from './impact.ts';
 import { modelChecksFor, type ModelCheckFilters } from './check-results.ts';
 import { derivedKnowledgeFor, type DerivedKnowledgeFilters } from './derived-knowledge.ts';
+import {
+  computeFieldImpact,
+  FieldImpactError,
+  type FieldImpactOptions,
+} from './field-impact.ts';
 import { bearerFrom, corsHeadersFor } from './auth.ts';
 import type { RegistryDb } from './registry-db.ts';
 import { RegistryError } from './registry-db.ts';
@@ -1041,12 +1046,20 @@ async function rpcHydrateHit(state: any, hit: any, store: Store, libraryId: stri
   const row = store.chunkByTextHash(src.text_hash ?? '');
   const text = row?.text ?? '';
   const pageNumbers = [...text.matchAll(/<a id="pdf-page-(\d+)"><\/a>/g)].map((m) => Number(m[1]));
-  const chapterText = await rpcChapterText(
+  let chapterText = await rpcChapterText(
     state,
     String(hit.doc || ''),
     String(hit.chapter_file || ''),
     lib,
   );
+  // The analyzed workdir is the authority, but a deployed index may outlive a trimmed
+  // corpus (doc indexed, workdir no longer shipped). The indexed text chunks still carry
+  // the chapter body, so hydrate from them instead of returning chapterText: null.
+  if (chapterText == null) {
+    chapterText =
+      store.chapterFromChunks(String(hit.doc || ''), String(hit.chapter_file || ''))?.text ??
+      null;
+  }
   const neighbors = row
     ? store.chunkNeighbors({
         doc: String(src.doc ?? hit.doc ?? ''),
@@ -1678,9 +1691,36 @@ async function serveRpc(state: any, req: any, res: any, url: URL): Promise<void>
       const file = String(query.file ?? body.file ?? '');
       if (!doc || !file)
         throw new RpcError(RPC_ERRORS.invalidParameter, 'doc and file are required');
-      const text = await rpcChapterText(state, doc, file, lib);
+      let text = await rpcChapterText(state, doc, file, lib);
+      let title: string | null = null;
+      let summary: string | null = null;
+      let pages: number[] | null = null;
+      let reconstructed = false;
+      if (text == null) {
+        // Honest fallback: the authoritative workdir lacks this chapter file (the index
+        // outlived a trimmed corpus, or a chapter file was removed). Rebuild the body
+        // from the indexed text chunks and flag it so the client can say so.
+        const store = state.storeFor(lib.id) as Store | null;
+        const fb = store?.chapterFromChunks(doc, file) ?? null;
+        if (fb) {
+          text = fb.text;
+          title = fb.title;
+          summary = fb.summary;
+          pages = fb.pages;
+          reconstructed = true;
+        }
+      }
       if (text == null) throw new RpcError(RPC_ERRORS.notFound, `chapter not found: ${file}`);
-      ok(project({ doc, chapterFile: file, title: null, summary: null, pages: null, text }));
+      const payload: Record<string, unknown> = {
+        doc,
+        chapterFile: file,
+        title,
+        summary,
+        pages,
+        text,
+      };
+      if (reconstructed) payload.reconstructed = true;
+      ok(project(payload));
       return;
     }
     if (operation === 'NopKmsSearchApi__stats') {
@@ -1873,6 +1913,13 @@ async function serveRpc(state: any, req: any, res: any, url: URL): Promise<void>
       // honest empty envelope, and unknown filter values are the honest empty set.
       // Judgment entries are returned with actor/rationale and are never rewritten.
       ok(project(derivedKnowledgeData(state, parseDerivedKnowledgeArgs(query, body))));
+      return;
+    }
+    if (operation === 'NopKmsSearchApi__fieldImpact') {
+      // M3-WI8: read-only unified artifact graph projection; same engine as the
+      // tools/field-impact.mjs CLI, with no writes and a deterministic field-impact-v1
+      // envelope. Missing graph or field is an honest nop error, never a fabricated hit.
+      ok(project(fieldImpactData(state, query, body)));
       return;
     }
     if (operation === 'NopKmsSearchApi__graphNeighbors') {
@@ -3378,6 +3425,37 @@ export function parseDerivedKnowledgeArgs(query: any, body: any): DerivedKnowled
 
 export function derivedKnowledgeData(state: any, filters: DerivedKnowledgeFilters = {}) {
   return derivedKnowledgeFor(state.koStoreFor(), filters);
+}
+
+/** M3-WI8 shared projection for canonical /r/NopKmsSearchApi__fieldImpact and MCP
+ *  field_impact: flat args, same `field-impact-v1` engine as tools/field-impact.mjs. */
+export function fieldImpactData(state: any, query: any = {}, body: any = {}) {
+  const pick = (k: string) => body?.[k] ?? query?.[k];
+  const field = pick('field');
+  if (field === undefined || String(field).trim() === '') {
+    throw new RpcError(RPC_ERRORS.invalidParameter, 'field is required', { field: 'field' });
+  }
+  const rawContract = pick('contract');
+  const rawInclude = pick('includeHeuristic');
+  const includeHeuristic =
+    rawInclude === true || rawInclude === 'true' || rawInclude === 1 || rawInclude === '1';
+  const opts: FieldImpactOptions = {
+    graph: artifactGraphDbPath(state.config),
+    field: String(field),
+    contract: rawContract,
+    includeHeuristic,
+  };
+  try {
+    return computeFieldImpact(opts);
+  } catch (e) {
+    if (e instanceof FieldImpactError) {
+      const code = e.code === 'E_GRAPH_MISSING' || e.code === 'E_FIELD_NOT_FOUND'
+        ? RPC_ERRORS.notFound
+        : RPC_ERRORS.invalidParameter;
+      throw new RpcError(code, e.message);
+    }
+    throw e;
+  }
 }
 
 

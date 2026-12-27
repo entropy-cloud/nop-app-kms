@@ -1,0 +1,108 @@
+{
+  "schema": "graph-mini-v1",
+  "nodes": [
+    { "id": "orm-field:app.erp.sal.dao.entity.ErpSalOrder.docStatus", "type": "orm-field", "label": "单据状态" },
+    { "id": "orm-field:app.erp.sal.dao.entity.ErpSalOrder.unusedField", "type": "orm-field", "label": "无引用字段" },
+    { "id": "orm-field:app.erp.sal.dao.entity.ErpSalOrder.heuristicOnly", "type": "orm-field", "label": "仅名称匹配字段" },
+    { "id": "view-col:erp/sal/ErpSalOrder.view.xml#list/docStatus", "type": "view-col", "label": "单据状态列" },
+    { "id": "view-col:erp/sal/ErpSalOrder.view.xml#list/heuristicOnly", "type": "view-col", "label": "名称匹配列" },
+    { "id": "dict:erp/doc-status", "type": "dict", "label": "单据状态字典" },
+    { "id": "page:erp/sal/ErpSalOrder.view.xml", "type": "page", "label": "ErpSalOrder.view.xml" },
+    { "id": "xbiz-action:app.erp.sal.ErpSalOrder#approve", "type": "xbiz-action", "label": "approve" },
+    { "id": "bean:erpSalOrderApproveProcessor", "type": "bean", "label": "erpSalOrderApproveProcessor" },
+    { "id": "java-method:app.erp.sal.service.ErpSalOrderApproveProcessor.handle", "type": "java-method", "label": "handle" },
+    { "id": "java-method:app.erp.sal.service.HeuristicAccessor.read", "type": "java-method", "label": "read" },
+    { "id": "state-transition:app.erp.sal.ErpSalOrder#approve", "type": "state-transition", "label": "approve" },
+    { "id": "test:SAL-ORDER-001", "type": "test", "label": "SAL-ORDER-001" }
+  ],
+  "edges": [
+    {
+      "from_id": "view-col:erp/sal/ErpSalOrder.view.xml#list/docStatus",
+      "to_id": "orm-field:app.erp.sal.dao.entity.ErpSalOrder.docStatus",
+      "edge_kind": "displays",
+      "via": "col-source",
+      "provenance": "structural",
+      "epistemic": "measured"
+    },
+    {
+      "from_id": "dict:erp/doc-status",
+      "to_id": "orm-field:app.erp.sal.dao.entity.ErpSalOrder.docStatus",
+      "edge_kind": "validates-by-dict",
+      "via": "orm-ref",
+      "provenance": "structural",
+      "epistemic": "measured"
+    },
+    {
+      "from_id": "page:erp/sal/ErpSalOrder.view.xml",
+      "to_id": "orm-field:app.erp.sal.dao.entity.ErpSalOrder.docStatus",
+      "edge_kind": "displays",
+      "via": "grid-col",
+      "provenance": "structural",
+      "epistemic": "measured"
+    },
+    {
+      "from_id": "page:erp/sal/ErpSalOrder.view.xml",
+      "to_id": "xbiz-action:app.erp.sal.ErpSalOrder#approve",
+      "edge_kind": "binds-by-name",
+      "via": "mutation-ref",
+      "provenance": "structural",
+      "epistemic": "measured"
+    },
+    {
+      "from_id": "xbiz-action:app.erp.sal.ErpSalOrder#approve",
+      "to_id": "bean:erpSalOrderApproveProcessor",
+      "edge_kind": "injects",
+      "via": "inject-ref",
+      "provenance": "structural",
+      "epistemic": "measured"
+    },
+    {
+      "from_id": "bean:erpSalOrderApproveProcessor",
+      "to_id": "java-method:app.erp.sal.service.ErpSalOrderApproveProcessor.handle",
+      "edge_kind": "calls",
+      "via": "bean-method",
+      "provenance": "structural",
+      "epistemic": "measured"
+    },
+    {
+      "from_id": "java-method:app.erp.sal.service.ErpSalOrderApproveProcessor.handle",
+      "to_id": "state-transition:app.erp.sal.ErpSalOrder#approve",
+      "edge_kind": "derives-from",
+      "via": "state-guard",
+      "provenance": "structural",
+      "epistemic": "measured"
+    },
+    {
+      "from_id": "state-transition:app.erp.sal.ErpSalOrder#approve",
+      "to_id": "test:SAL-ORDER-001",
+      "edge_kind": "covers",
+      "via": "tc-binding",
+      "provenance": "structural",
+      "epistemic": "measured"
+    },
+    {
+      "from_id": "orm-field:app.erp.sal.dao.entity.ErpSalOrder.docStatus",
+      "to_id": "java-method:app.erp.sal.service.HeuristicAccessor.read",
+      "edge_kind": "derives-from",
+      "via": "name-join",
+      "provenance": "name-match",
+      "epistemic": "heuristic"
+    },
+    {
+      "from_id": "view-col:erp/sal/ErpSalOrder.view.xml#list/heuristicOnly",
+      "to_id": "orm-field:app.erp.sal.dao.entity.ErpSalOrder.heuristicOnly",
+      "edge_kind": "displays",
+      "via": "name-join",
+      "provenance": "name-match",
+      "epistemic": "heuristic"
+    },
+    {
+      "from_id": "orm-field:app.erp.sal.dao.entity.ErpSalOrder.heuristicOnly",
+      "to_id": "java-method:app.erp.sal.service.HeuristicAccessor.read",
+      "edge_kind": "derives-from",
+      "via": "name-join",
+      "provenance": "name-match",
+      "epistemic": "heuristic"
+    }
+  ]
+}

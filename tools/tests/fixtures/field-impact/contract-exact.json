@@ -1,0 +1,8 @@
+{
+  "schema": "field-write-contract-v1",
+  "operation": "ErpSalOrder.update",
+  "targetField": "orm-field:app.erp.sal.dao.entity.ErpSalOrder.docStatus",
+  "match": "exact",
+  "domain": "erp.sal",
+  "actors": ["ErpSalOrderBizModel", "ErpSalOrderApproveProcessor"]
+}

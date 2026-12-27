@@ -174,11 +174,11 @@ void test('wiring-impact-symbol: artifact: Java-symbol impact returns non-empty 
 
 // ---- Phase 3: wiring-mcp-graph ----------------------------------------------------
 
-void test('wiring-mcp-graph: MCP surface carries 16 tools incl. graph_neighbors/graph_path', async () => {
+void test('wiring-mcp-graph: MCP surface carries 17 tools incl. graph_neighbors/graph_path/field_impact', async () => {
   const handler = createMcpHandler({ getState: () => ({}) });
   const list: any = await handler({ jsonrpc: '2.0', id: 1, method: 'tools/list', params: {} });
   const names = list.result.tools.map((tool: any) => tool.name);
-  assert.equal(names.length, 16);
+  assert.equal(names.length, 17);
   assert.ok(names.includes('graph_neighbors'));
   assert.ok(names.includes('graph_path'));
   // additive only: the original 14 keep their positions
@@ -188,6 +188,7 @@ void test('wiring-mcp-graph: MCP surface carries 16 tools incl. graph_neighbors/
     'traceability_requirement', 'traceability_gaps', 'symbol_trace',
     'impact_analysis', 'model_checks', 'derived_knowledge',
   ]);
+  assert.deepEqual(names.slice(14), ['graph_neighbors', 'graph_path', 'field_impact']);
 });
 
 const E9_PAGE = 'page:module-sales/erp-sal-web/src/main/resources/_vfs/erp/sal/pages/ErpSalOrder/ErpSalOrder.view.xml';

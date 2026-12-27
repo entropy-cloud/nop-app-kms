@@ -51,6 +51,7 @@ export const SEARCH_OPERATIONS: CanonicalOperation[] = [
   q('NopKmsSearchApi__impactAnalysis', 'T4 impact analysis over stored anchors', 'search', '{refs,affectedRequirements[],dependentRequirements[],regressionTests[],gaps[],dependencyCycles,fingerprintState,truncated,warnings[]}', ['refs: repeated percent-encoded refs (required)', 'depth: integer 1..3']),
   q('NopKmsSearchApi__modelChecks', 'check-result retrieval over the knowledge-object store', 'search', '{filters,checks[],counts,total}', ['tool: producer filter', 'status: status filter', 'model: bean/entity filter']),
   q('NopKmsSearchApi__derivedKnowledge', 'derived-knowledge retrieval over the knowledge-object store', 'search', '{filters,items[],counts,malformed,skipped,total}', ['epistemic: closed class filter', 'channel: checks|facts|signals|judgments', 'kind/subject/scope: exact filters']),
+  q('NopKmsSearchApi__fieldImpact', 'field-level impact and exact-contract write semantics over the unified artifact graph', 'search', '{schema,runId,field,candidates[],writeContract,summary}', ['field: orm-field:<Entity>.<prop> node id (required)', 'contract: exact write contract JSON (optional)', 'includeHeuristic: include name-match edges (default false)']),
   {
     name: 'NopKmsSearchApi__reindex',
     method: 'POST',

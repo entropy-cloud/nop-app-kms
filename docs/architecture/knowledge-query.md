@@ -935,3 +935,12 @@ The strict gate (default mode, `node tools/check-coverage.mjs`) exits 1 whenever
 ## References
 
 Deep research on reference knowledge-base projects and their mapping to this design lives in `docs/references/README.md`.
+
+## Field-Level Impact And Write Semantics
+
+- `field-impact-v1` 报告顶层封闭键 `{schema, runId, field, candidates, writeContract, summary}`；`runId = fi- + sha256(canonicalJson(input))[0:16]`，其中 `input` 的规范化 JSON 为 `{field, includeHeuristic, contract}`（`contract` 缺省为 `null`，不含图文件路径或时钟戳），canonicalJson 为 UTF-8 字节序键排序 JSON，无时间戳；`field` 为输入 `orm-field:<Entity>.<prop>` 节点 id。
+- `candidates[]` 每项封闭键 `{targetId, targetKind, hops, direction, via, provenance, epistemic}`：`targetKind` 取统一工件图原生 16 类子集 `view-col|dict|java-method|state-transition|test`（roadmap 词表映射：`rule` → `state-transition`/`xbiz-action` 原生声明边，`testcase` → 原生 `test:` 节点，零虚构节点类型），`direction ∈ in|out`（按统一工件图边的存储方向对遍历方向逐边标注），`via` 为路径边 kind 数组，`epistemic` 直接继承 `artifact_edges.epistemic ∈ measured|heuristic`（禁止无依据升格为 `proved`/`judged`）；`name-match` 边恒 `heuristic` 且可通过 `includeHeuristic=false` 过滤；不存在命中不是 `absent/unused`，而是 `NONE`（合法空集，附分母与通道证据）。
+- `writeContract` 封闭键 `{mode, writeCandidates, readOnlyTargets, reason}`：`mode ∈ exact-contract|none`；`writeCandidates` 为 `{targetId, operation, action∈create|update, actors}` 数组；`readOnlyTargets` 为 `{targetId, targetKind, write:false}` 数组（页面字段 `view-col` 与 `dict` 恒只读）；`reason ∈ exact-contract-matched|no-exact-operation-contract`。契约输入 `{schema, operation, targetField, match:'exact', domain, actors}`（封闭键），仅精确命中输出 `create|update` 写候选，禁止从 `java-method` 启发式推断写语义。
+- `summary` 封闭键 `{denominatorNodes, denominatorEdges, reachableNodes, candidateCount, heuristicCount, writeCandidateCount, none, channelEvidence}`；`channelEvidence` 为 `{surface, pattern, scope, hitCount, sweepEvidence}` 结构，支撑 `NONE` 合法空集，禁止 `no-hit → absent/unused` 转述。
+- CLI `node tools/field-impact.mjs --graph <artifact-graph.sqlite> --field <orm-field id> [--contract <contract.json>] [--include-heuristic] [--strict] [--out <path>]`：usage/缺图/缺字段/封闭键错/`--out` 写 `analyzed/` exit 2；`--strict` 且图不存在或输入字段不在图中 exit 1；正常分析 exit 0。
+- 服务投影（本 WI 同步落地）：canonical `/r/NopKmsSearchApi__fieldImpact`（additive 操作目录与 `openapi-canonical.ts`）、MCP 第 17 个只读工具 `field_impact`（前 16 位次零变动）、React 控制台新增字段视图组件（在既有 `deep-trace`/`distribution`/`traceability`/`baseline-panel` 之外 additive，不改既有视图行为）。三冻结夹具字节不变。

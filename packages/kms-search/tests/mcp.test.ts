@@ -141,6 +141,7 @@ void test('MCP handshake: initialize -> tools/list -> tools/call runs a real sea
       'derived_knowledge',
       'graph_neighbors',
       'graph_path',
+      'field_impact',
     ],
   );
   assert.equal(tools.result.tools[0].inputSchema.required[0], 'q');

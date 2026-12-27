@@ -22,6 +22,7 @@ import {
   traceabilityGapsData,
   symbolTraceData,
   impactAnalysisData,
+  fieldImpactData,
   TraceabilityRequirementNotFound,
   RpcError,
 } from './http.ts';
@@ -358,6 +359,36 @@ const TOOL_DEFINITIONS = [
         library: { type: 'string', description: 'registered library id (default: unscoped)' },
       },
       required: ['from', 'to'],
+    },
+  },
+  {
+    name: 'field_impact',
+    description:
+      'READ-ONLY field-level impact and exact-contract write semantics (M3-WI8) over the ' +
+      'unified artifact graph, the same engine as the canonical ' +
+      'NopKmsSearchApi__fieldImpact operation. field is an orm-field:<Entity>.<prop> node ' +
+      'id; returns the deterministic field-impact-v1 envelope with multi-hop candidates ' +
+      '(view-col|dict|java-method|state-transition|test), per-candidate direction (in|out), ' +
+      'via path edge kinds, provenance and epistemic (measured|heuristic). name-match edges ' +
+      'are always heuristic and excluded unless includeHeuristic=true. writeCandidates are ' +
+      'emitted ONLY for an exact operation contract hit (create|update); view-col and dict ' +
+      'are always read-only. Zero hits is NONE (a legal empty set with denominator and ' +
+      'channelEvidence), never absent/unused. Optional @selection projects the envelope.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        field: { type: 'string', description: 'orm-field:<Entity>.<prop> node id' },
+        contract: {
+          type: ['object', 'string'],
+          description: 'optional exact write contract (closed keys) as object or JSON string',
+        },
+        includeHeuristic: {
+          type: 'boolean',
+          description: 'include name-match/heuristic edges (default false)',
+        },
+        '@selection': { type: 'string', description: 'optional @selection projection' },
+      },
+      required: ['field'],
     },
   },
 ];
@@ -719,6 +750,12 @@ function callGraphPath(state: any, args: any) {
   );
 }
 
+// M3-WI8: forward to the exact shared field-impact engine behind the canonical
+// __fieldImpact operation (no graph logic lives in the MCP layer).
+function callFieldImpact(state: any, args: any) {
+  return mcpProjection(fieldImpactData(state, args, args), args['@selection']);
+}
+
 // M-K6: forward to the shared check-results helper (same zero-logic-here rule); filters
 // are plain strings — an unknown status just filters to the honest empty set.
 function callModelChecks(state: any, args: any) {
@@ -831,6 +868,8 @@ export function createMcpHandler({
               return textResult(id, callGraphNeighbors(state, args));
             case 'graph_path':
               return textResult(id, callGraphPath(state, args));
+            case 'field_impact':
+              return textResult(id, callFieldImpact(state, args));
             case 'model_checks':
               return textResult(id, callModelChecks(state, args));
             case 'derived_knowledge':

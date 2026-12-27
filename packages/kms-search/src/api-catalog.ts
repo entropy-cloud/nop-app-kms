@@ -205,6 +205,28 @@ export const OPERATIONS: OperationEntry[] = [
       '{filters,items,counts:{byEpistemic,byChannel},malformed,skipped,total}',
   },
   {
+    id: 'rpc-field-impact',
+    methods: ['GET', 'POST'],
+    path: '/r/NopKmsSearchApi__fieldImpact',
+    rpc: 'NopKmsSearchApi__fieldImpact',
+    scope: 'search',
+    summary:
+      'M3-WI8 canonical field-level impact and exact-contract write semantics over the read-only unified artifact graph: multi-hop orm-field -> view-col|dict|java-method|state-transition|test with per-candidate direction/epistemic, name-match heuristic filterable via includeHeuristic, writeCandidates only from an exact operation contract (view-col/dict always read-only), NONE as a legal empty set with denominator and channelEvidence; requires the search scope; supports @selection',
+    usage:
+      'Canonical field impact; returns the deterministic field-impact-v1 envelope for one orm-field node.',
+    example: {
+      method: 'GET',
+      path: '/r/NopKmsSearchApi__fieldImpact?field=orm-field%3Aapp.erp.sal.dao.entity.ErpSalOrder.docStatus',
+    },
+    params: {
+      field: 'orm-field:<Entity>.<prop> node id (required)',
+      contract: 'optional exact write contract JSON object or JSON string (closed keys)',
+      includeHeuristic: 'include name-match/heuristic edges (default false)',
+    },
+    returns:
+      '{schema,runId,field,candidates[],writeContract:{mode,writeCandidates[],readOnlyTargets[],reason},summary:{denominatorNodes,denominatorEdges,reachableNodes,candidateCount,heuristicCount,writeCandidateCount,none,channelEvidence}}',
+  },
+  {
     id: 'openapi',
     methods: ['GET'],
     path: '/openapi.json',
