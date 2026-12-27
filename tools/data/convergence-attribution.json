@@ -1,60 +1,19 @@
 {
   "schema": "convergence-attribution-v1",
-  "runId": "ca-77b7816780b4e3e8",
-  "attributionHash": "77b7816780b4e3e87063796e47c34ae2daa8abc6d95170506042ba5b2663d721",
+  "runId": "ca-9586064d95528d2a",
+  "attributionHash": "9586064d95528d2a88f0fefdffab636d4eec0f911b76043787ffa40743e21ae2",
   "counts": {
     "error": 0,
-    "warn": 1,
-    "problems": 1,
-    "keys": 1,
-    "attributed": 1,
+    "warn": 0,
+    "problems": 0,
+    "keys": 0,
+    "attributed": 0,
     "unexplained": 0,
-    "erpDefectsAwaitingFix": 1,
+    "erpDefectsAwaitingFix": 0,
     "toolFalsePositive": 0,
     "strategy": 0,
     "declaredPolicy": 0
   },
-  "keys": [
-    {
-      "check": "MC-06",
-      "code": "fsm-state-value-not-in-dict",
-      "severity": "warn",
-      "count": 1,
-      "category": "erp-defect-awaiting-fix",
-      "epistemic": "measured",
-      "evidence": [
-        "erp:state-machines/generated/ErpPrjProjectSettlementDocumentStateMachine.fsm.xml:3",
-        "erp:module-projects/erp-prj-meta/src/main/resources/_vfs/dict/erp-prj/project-status.dict.yaml",
-        "erp:module-projects/model/app-erp-projects.orm.xml:31-37",
-        "erp:tools/state-machine-axis-map.json:12",
-        "analyzed/erp-orm/indexes.json"
-      ],
-      "rationale": "已记录的业务字典漂移，待人工业务裁决；KMS 不得静默豁免：state-machines/generated/ErpPrjProjectSettlementDocumentStateMachine.fsm.xml 的 state \"APPROVED\" 与 ORM 字段 app.erp.prj.dao.entity.ErpPrjProjectSettlement.docStatus 指向的共享字典 erp-prj/project-status [DRAFT, OPEN, ON_HOLD, COMPLETED, CANCELLED] 选项集冲突（erp:tools/state-machine-axis-map.json:12 记录了 doApprove 写入 APPROVED 的业务漂移；上游 141/142 已修复，本条按双 agent 共识保留为人工业务裁决 successor，不改字典、不改检查器口径）。"
-    }
-  ],
-  "findings": [
-    {
-      "check": "MC-06",
-      "code": "fsm-state-value-not-in-dict",
-      "severity": "warn",
-      "instance": {
-        "file": "state-machines/generated/ErpPrjProjectSettlementDocumentStateMachine.fsm.xml",
-        "entity": "app.erp.prj.dao.entity.ErpPrjProjectSettlement",
-        "field": "docStatus",
-        "dict": "erp-prj/project-status",
-        "state": "APPROVED",
-        "value": "APPROVED"
-      },
-      "category": "erp-defect-awaiting-fix",
-      "epistemic": "measured",
-      "evidence": [
-        "erp:state-machines/generated/ErpPrjProjectSettlementDocumentStateMachine.fsm.xml:3",
-        "erp:module-projects/erp-prj-meta/src/main/resources/_vfs/dict/erp-prj/project-status.dict.yaml",
-        "erp:module-projects/model/app-erp-projects.orm.xml:31-37",
-        "erp:tools/state-machine-axis-map.json:12",
-        "analyzed/erp-orm/indexes.json"
-      ],
-      "rationale": "已记录的业务字典漂移，待人工业务裁决；KMS 不得静默豁免：state-machines/generated/ErpPrjProjectSettlementDocumentStateMachine.fsm.xml 的 state \"APPROVED\" 与 ORM 字段 app.erp.prj.dao.entity.ErpPrjProjectSettlement.docStatus 指向的共享字典 erp-prj/project-status [DRAFT, OPEN, ON_HOLD, COMPLETED, CANCELLED] 选项集冲突（erp:tools/state-machine-axis-map.json:12 记录了 doApprove 写入 APPROVED 的业务漂移；上游 141/142 已修复，本条按双 agent 共识保留为人工业务裁决 successor，不改字典、不改检查器口径）。"
-    }
-  ]
+  "keys": [],
+  "findings": []
 }

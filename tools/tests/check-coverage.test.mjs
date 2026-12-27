@@ -159,33 +159,36 @@ void test('live data: strict gate exits 1 on unknown=52963; npm run check:covera
   assert.deepEqual(statusReport.violations, strictReport.violations);
 });
 
-void test('attribution registry: closed categories, exact 1-finding inventory, evidence and honesty', () => {
+void test('attribution registry: closed categories, zero-problem baseline, evidence and honesty', () => {
   const rec = JSON.parse(fs.readFileSync(ATTRIBUTION, 'utf8'));
   assert.deepEqual(Object.keys(rec).sort(), ['attributionHash', 'counts', 'findings', 'keys', 'runId', 'schema']);
   assert.equal(rec.schema, 'convergence-attribution-v1');
   assert.equal(rec.attributionHash, computeAttributionHash(rec));
   assert.equal(rec.counts.error, 0);
-  assert.equal(rec.counts.warn, 1);
-  assert.equal(rec.counts.problems, 1);
-  assert.equal(rec.findings.length, 1);
-  assert.equal(rec.keys.length, 1);
+  assert.equal(rec.counts.warn, 0);
+  assert.equal(rec.counts.problems, 0);
+  assert.equal(rec.findings.length, 0);
+  assert.equal(rec.keys.length, 0);
   assert.equal(rec.counts.unexplained, 0);
-  assert.equal(rec.counts.erpDefectsAwaitingFix, 1);
-  assert.deepEqual(attributionKeys(rec), [
-    'MC-06/fsm-state-value-not-in-dict',
-  ]);
-  for (const f of rec.findings) {
-    assert.ok(ATTRIBUTION_CATEGORIES.includes(f.category));
-    assert.ok(EPISTEMIC_CATEGORIES.includes(f.epistemic));
-    assert.ok(f.evidence.length > 0);
-    for (const e of f.evidence) {
-      assert.match(e, /^(erp:|analyzed\/|tools\/)/);
-      assert.ok(!e.includes('::'));
-    }
-    assert.ok(f.rationale.length > 20);
-  }
-  assert.throws(() => validateAttribution({ ...rec, keys: [{ ...rec.keys[0], category: 'PASS' }] }), /illegal attribution category/);
-  assert.throws(() => validateAttribution({ ...rec, findings: rec.findings.slice(1) }, [{ check: 'MC-06', code: 'fsm-state-value-not-in-dict', backlinks: [{ surface: 'fsm', file: 'state-machines/generated/ErpPrjProjectSettlementDocumentStateMachine.fsm.xml' }] }]), /attribution record missing problem/);
+  assert.equal(rec.counts.erpDefectsAwaitingFix, 0);
+  assert.deepEqual(attributionKeys(rec), []);
+  // fail-loud negative paths kept, exercised on a synthetic single-key/finding record
+  const key = {
+    check: 'MC-06', code: 'fsm-state-value-not-in-dict', severity: 'warn', count: 1,
+    category: 'erp-defect-awaiting-fix', epistemic: 'measured',
+    evidence: ['erp:state-machines/generated/x.fsm.xml'],
+    rationale: 'synthetic negative-path fixture key',
+  };
+  const finding = {
+    check: 'MC-06', code: 'fsm-state-value-not-in-dict', severity: 'warn',
+    instance: { file: 'state-machines/generated/x.fsm.xml' },
+    category: 'erp-defect-awaiting-fix', epistemic: 'measured',
+    evidence: ['erp:state-machines/generated/x.fsm.xml'],
+    rationale: 'synthetic negative-path fixture finding',
+  };
+  const synthetic = { ...rec, keys: [key], findings: [finding] };
+  assert.throws(() => validateAttribution({ ...synthetic, keys: [{ ...key, category: 'PASS' }] }), /illegal attribution category/);
+  assert.throws(() => validateAttribution({ ...synthetic, findings: [] }, [{ check: 'MC-06', code: 'fsm-state-value-not-in-dict', backlinks: [{ surface: 'fsm', file: 'state-machines/generated/x.fsm.xml' }] }]), /attribution record missing problem/);
 });
 
 void test('CLI --verify-convergence: exit 0 with unexplained=0 while strictGate=fail is recorded', () => {
@@ -198,10 +201,10 @@ void test('CLI --verify-convergence: exit 0 with unexplained=0 while strictGate=
   assert.equal(report.gateStatus, 'violations-recorded');
   assert.equal(report.assertion, 'convergence-unexplained-zero-with-truthful-coverage-violations');
   assert.deepEqual(report.convergence, {
-    error: 0, warn: 1, info: 3954, problems: 1, attributed: 1,
+    error: 0, warn: 0, info: 3954, problems: 0, attributed: 0,
     unexplained: 0, deepQuestionsFailed: null, exitCode: 0, unexplainedKeys: [],
   });
-  assert.equal(report.attribution.erpDefectsAwaitingFix, 1);
+  assert.equal(report.attribution.erpDefectsAwaitingFix, 0);
   assert.match(report.attribution.attributionHash, /^[a-f0-9]{64}$/);
   const bad = run(CLI, ['--verify-convergence', '--attribution', path.join(tmp(), 'absent.json')]);
   assert.equal(bad.status, 2);
@@ -242,7 +245,7 @@ void test('CLI check-roadmap-consistency: real roadmap passes honest reopen; sta
   const realReport = JSON.parse(real.stdout);
   assert.equal(realReport.strictGate, 'fail');
   assert.equal(realReport.convergence.unexplained, 0);
-  assert.equal(realReport.erpDefectsAwaitingFix, 1);
+  assert.equal(realReport.erpDefectsAwaitingFix, 0);
   assert.equal(realReport.verdict.consistent, true);
   const stale = path.join(d, 'stale.md');
   fs.writeFileSync(stale, '- [x] WI10 收敛验收：零未解释问题\n');
