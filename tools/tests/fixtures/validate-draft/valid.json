@@ -1,0 +1,33 @@
+{
+  "schema": "draft-validation-input-v1",
+  "draft": {
+    "claim": "orderTotal >= 0 && status == true",
+    "quantifier": { "forAll": "active" },
+    "money": { "amount": "12.35", "rounding": "half-up" },
+    "configKey": "erp.sal.approval.enabled",
+    "proposedBy": "ai",
+    "constraints": [
+      {
+        "id": "order-total-required",
+        "kind": "required",
+        "subject": "orderTotal",
+        "target": "orderTotal",
+        "expr": "orderTotal"
+      }
+    ]
+  },
+  "declarations": {
+    "fields": ["orderTotal", "status"],
+    "quantifiers": { "forAll": ["active", "closed"], "exists": ["pending"], "count": [0, 10] },
+    "configKeys": ["erp.sal.approval.enabled"],
+    "budgetSignals": ["预算", "人日"]
+  },
+  "evidence": [
+    {
+      "surface": "semantic-validation",
+      "ref": "tools/semantic-core/validate.mjs",
+      "epistemic": "proved",
+      "minimal": true
+    }
+  ]
+}

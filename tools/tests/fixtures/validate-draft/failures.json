@@ -1,0 +1,41 @@
+{
+  "schema": "draft-validation-input-v1",
+  "draft": {
+    "claim": "orderTotal >= 0 && nonexistentField; 预算 2 人日 erp.sal.approval.enabled 存在即自动批准",
+    "quantifier": { "forAll": "draft" },
+    "money": { "amount": "12.345", "rounding": "bankers" },
+    "configKey": "erp.sal.magic.flag",
+    "proposedBy": "ai",
+    "signoff": "approved",
+    "trustStamp": "validate-draft.mjs:dg-0000000000000000",
+    "constraints": [
+      {
+        "id": "illegal-kind",
+        "kind": "magic-rule",
+        "subject": "orderTotal",
+        "expr": "orderTotal"
+      },
+      {
+        "id": "type-mismatch",
+        "kind": "required",
+        "subject": "orderTotal",
+        "target": "orderTotal",
+        "expr": "orderTotal + 1 == 2"
+      }
+    ]
+  },
+  "declarations": {
+    "fields": ["orderTotal", "status"],
+    "quantifiers": { "forAll": ["active", "closed"], "exists": ["pending"], "count": [0, 10] },
+    "configKeys": ["erp.sal.approval.enabled"],
+    "budgetSignals": ["预算", "人日"]
+  },
+  "evidence": [
+    {
+      "surface": "notes",
+      "ref": "",
+      "epistemic": "heuristic",
+      "minimal": false
+    }
+  ]
+}

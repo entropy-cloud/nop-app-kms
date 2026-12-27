@@ -55,6 +55,12 @@ Do not add broad business-scenario skills as replacements for owner docs. Promot
 | `common/erp-impl-guide-authoring-prompt.md` | a Nop product's configuration customization guide (config surfaces, recipes) needs drafting or evidence-backed revision | customization-qa skill, registry.json, erp capability authority | config-surface files with escalation boundaries, recipes rows |
 | `common/architecture-diagram-prompt.md` | an architecture, trust-boundary, or proof-layer diagram needs a source-faithful representation | owner doc or analysis note, diagram question | inline SVG / Mermaid / HTML or saved `.svg` asset with faithful boundary and guarantee labels |
 
+### semantic-model/ (installed)
+
+| Skill | Use when | Required inputs | Expected output |
+| --- | --- | --- | --- |
+| `semantic-model/ai-draft-failure-modes.md` | an AI-drafted semantic claim or constraint needs mechanical gate checking | `draft-validation-input-v1`, declaration domain, evidence items | `draft-gate-v1` with eight failure-mode error codes and deterministic `trustStamp` |
+
 ### frontend (optional — not installed)
 
 Available from the template with --profile frontend or --profile all.
