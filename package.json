@@ -9,6 +9,7 @@
     "check:docs": "node tools/check-doc-references.mjs && node tools/check-doc-timeliness.mjs && node tools/check-docs-garbled.mjs && node --test tools/tests/check-doc-references.test.mjs",
     "test:arch": "node --test tools/tests/arch-patterns.test.mjs",
     "check:arch": "node tools/check-arch-patterns.mjs --data analyzed/erp-codegraph --report _tmp/arch-patterns/report.json",
+    "check:coverage": "node tools/check-coverage.mjs --gate-status --out _tmp/wi2/coverage.json",
     "pack:dist": "node packages/kms-app/scripts/pack-dist.mjs"
   }
 }

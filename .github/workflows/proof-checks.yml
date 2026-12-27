@@ -16,3 +16,11 @@ jobs:
         run: npm run check:proofs
       - name: Doc hygiene checks (references + timeliness + garbled)
         run: npm run check:docs
+      - name: Coverage gate tests
+        run: node --test tools/tests/check-coverage.test.mjs
+      - name: Coverage gate (records truthful violations; strict gate exits 1)
+        run: npm run check:coverage
+      - name: Convergence attribution verify
+        run: node tools/check-coverage.mjs --verify-convergence --out _tmp/wi2/convergence-check.json
+      - name: Roadmap checkbox consistency (live checker run)
+        run: node tools/check-roadmap-consistency.mjs --roadmap docs/roadmaps/erp-analysis-convergence-roadmap.md --coverage _tmp/wi2/coverage.json
