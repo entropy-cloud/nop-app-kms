@@ -42,7 +42,7 @@ audit-rounds: 0
 
 - [x] WI8 E5 状态轴四向与 FSM↔UI/Java 对账 (Autonomy: plan-first; Deliverable: 在 P2/P6 上实现 `stateValueType`/`ignoreUnknownTransition` 参与的状态域四向一致、可见性谓词 ↔ 迁移来源态、`<var>`/`<when>` 字段绑定、手写 vs 生成 FSM `stateProp` 分歧、244 Java `*StateMachine.assertCan*`/`transitions()` 与 `.fsm.xml` 矩阵差分；委托 `tools/fsm-lib/semantics.mjs`；deps: WI4, WI7)
 - [x] WI9 E5 权限暴露与业务守恒判定 (Autonomy: plan-first; Deliverable: 在 P7/P2 上实现 58 `.action-auth.xml`+39 `.data-auth.xml` ↔ xbiz `<auth>` ↔ sitemap ↔ 按钮 `@mutation:` ↔ xmeta `<prop><auth>` 交叉，显式标 `unprovable(auth-enforcement)`；凭证借贷、BOM、seed 入域、config key DSL 消费与 STRICT 错误、跨层业务不变量；有限域约束可挂接 `business-semantic-core` 四值 verdict/witness 重放/MUS，不可表达者 `skipped(non-projectable)`；deps: WI8)
-- [ ] WI10 E6 全量分母、覆盖门与变更六态收敛 (Autonomy: plan-first; Deliverable: M1–M4 全部引擎输出接入 `analysis-denominator-v1` 七值处置与 `coverage-check-v1` 严格门，`NOT-APPLICABLE`/`skipped`/`UNMODELED` 统一映射不新增处置类别；`knowledge-report-v1` 四通道与 `semantic-*-v1` 共存边界登记；按 P1–P8 + `P4.revisionRef` 原语 diff 驱动变更六态与 git 真值召回基准（分开计分）；产出「某字段在八组原语上的完整判定」单一入口；deps: M1–M4 全部)
+- [x] WI10 E6 全量分母、覆盖门与变更六态收敛 (Autonomy: plan-first; Deliverable: M1–M4 全部引擎输出接入 `analysis-denominator-v1` 七值处置与 `coverage-check-v1` 严格门，`NOT-APPLICABLE`/`skipped`/`UNMODELED` 统一映射不新增处置类别；`knowledge-report-v1` 四通道与 `semantic-*-v1` 共存边界登记；按 P1–P8 + `P4.revisionRef` 原语 diff 驱动变更六态与 git 真值召回基准（分开计分）；产出「某字段在八组原语上的完整判定」单一入口；deps: M1–M4 全部)
 
 ### M5 — 平台侧可选增强（正交，非前置）
 
