@@ -1,0 +1,102 @@
+{
+  "schema": "analysis-benchmark-v1",
+  "project": "nop-app-erp",
+  "sourceRecord": "docs/analysis/2026-12-27-1145-change-set-recall-benchmark.md",
+  "questions": [
+    {
+      "id": "Q1",
+      "question": "[召回基准] 加持久化字段（P/C/T/E）在三个校准提交上的 D 召回率、手改文件召回率与手改残差边界分别是什么？",
+      "evidence": [
+        "P",
+        "C",
+        "T",
+        "E"
+      ],
+      "answerForm": "table: commit | dRecall | handEditRecall | residual；两个召回率分母不同、分别计分，不得合并为单一通过率",
+      "replay": "node tools/change-recall-benchmark.mjs --matrix tools/data/change-recall-calibration.json --patterns tools/data/change-patterns --predictor tools/change-plan.mjs --erp /Volumes/data2/app/nop-app-erp --replay Q1 --format text",
+      "expect": [
+        "Q1 add-persisted-field: dRecall=21/30=70% handEditRecall=6/37=16% residual=31",
+        "7b064d98b ErpMdPartner files=18 dRecall=7/10=70% handEditRecall=2/7=29% residual=5 falsePositives=2 missedD=3",
+        "23b08d0ea ErpMdSubject files=15 dRecall=7/10=70% handEditRecall=2/4=50% residual=2 falsePositives=2 missedD=3",
+        "2944f25ce ErpCsSurvey files=37 dRecall=7/10=70% handEditRecall=2/26=8% residual=24 falsePositives=2 missedD=3",
+        "module-master-data/erp-md-dao/src/main/java/app/erp/md/biz/IErpMdMaterialSkuBiz.java"
+      ]
+    },
+    {
+      "id": "Q2",
+      "question": "[召回基准] 加状态迁移/审批规则（P/C/T/E）在三个校准提交上的 D 召回率、手改文件召回率与手改残差边界分别是什么？",
+      "evidence": [
+        "P",
+        "C",
+        "T",
+        "E"
+      ],
+      "answerForm": "table: commit | dRecall | handEditRecall | residual；含 dRecall < 100% 的诚实偏差与 missedD",
+      "replay": "node tools/change-recall-benchmark.mjs --matrix tools/data/change-recall-calibration.json --patterns tools/data/change-patterns --predictor tools/change-plan.mjs --erp /Volumes/data2/app/nop-app-erp --replay Q2 --format text",
+      "expect": [
+        "Q2 add-state-transition-policy: dRecall=0/2=0% handEditRecall=0/412=0% residual=412",
+        "b2a2e71e1 ErpCtContract files=23 dRecall=0/0=n/a handEditRecall=0/23=0% residual=23 falsePositives=2 missedD=0",
+        "60ccdd636 ErpAstAsset files=369 dRecall=0/0=n/a handEditRecall=0/369=0% residual=369 falsePositives=2 missedD=0",
+        "9b3a1b952 ErpMfgSubcontractOrder files=23 dRecall=0/2=0% handEditRecall=0/20=0% residual=20 falsePositives=2 missedD=2",
+        "module-contract/erp-ct-dao/src/main/java/app/erp/ct/biz/IErpCtContractBiz.java"
+      ]
+    },
+    {
+      "id": "Q3",
+      "question": "[召回基准] 新增动作 + Processor（P/C/T/E）在三个校准提交上的 D 召回率、手改文件召回率与手改残差边界分别是什么？",
+      "evidence": [
+        "P",
+        "C",
+        "T",
+        "E"
+      ],
+      "answerForm": "table: commit | dRecall | handEditRecall | residual；两个召回率分母不同、分别计分",
+      "replay": "node tools/change-recall-benchmark.mjs --matrix tools/data/change-recall-calibration.json --patterns tools/data/change-patterns --predictor tools/change-plan.mjs --erp /Volumes/data2/app/nop-app-erp --replay Q3 --format text",
+      "expect": [
+        "Q3 add-action-processor: dRecall=0/2=0% handEditRecall=0/55=0% residual=55",
+        "9b3a1b952 ErpMfgSubcontractOrder files=23 dRecall=0/2=0% handEditRecall=0/20=0% residual=20 falsePositives=2 missedD=2",
+        "24f270d82 ErpHrSalary files=12 dRecall=0/0=n/a handEditRecall=0/12=0% residual=12 falsePositives=2 missedD=0",
+        "b2a2e71e1 ErpCtContract files=23 dRecall=0/0=n/a handEditRecall=0/23=0% residual=23 falsePositives=2 missedD=0",
+        "module-manufacturing/erp-mfg-dao/src/main/java/app/erp/mfg/biz/IErpMfgMrpPlanLineBiz.java"
+      ]
+    },
+    {
+      "id": "Q4",
+      "question": "[召回基准] Delta 覆写 bean（P/C/T/E）在三个校准提交上的 D 召回率、手改文件召回率与手改残差边界分别是什么？",
+      "evidence": [
+        "P",
+        "C",
+        "T",
+        "E"
+      ],
+      "answerForm": "table: commit | dRecall | handEditRecall | residual；零 D 真值提交须标 n/a 而非 100%",
+      "replay": "node tools/change-recall-benchmark.mjs --matrix tools/data/change-recall-calibration.json --patterns tools/data/change-patterns --predictor tools/change-plan.mjs --erp /Volumes/data2/app/nop-app-erp --replay Q4 --format text",
+      "expect": [
+        "Q4 override-delta-bean: dRecall=0/0=n/a handEditRecall=0/30=0% residual=30",
+        "31add582d ErpCsTicket files=16 dRecall=0/0=n/a handEditRecall=0/16=0% residual=16 falsePositives=2 missedD=0",
+        "c4fe1859f NopAuthOpLog files=11 dRecall=0/0=n/a handEditRecall=0/11=0% residual=11 falsePositives=2 missedD=0",
+        "c460a2df6 application.yaml:SoDGuard files=3 dRecall=0/0=n/a handEditRecall=0/3=0% residual=3 falsePositives=2 missedD=0",
+        "module-cs/erp-cs-service/_cases/app/erp/cs/service/statemachine/TestErpCsTicketStateMachineBaselineIoC/testBaselineAssignAllowsOnlyNew/autotest.yaml"
+      ]
+    },
+    {
+      "id": "Q5",
+      "question": "[召回基准] 加配置键/业务开关（P/C/T/E）在三个校准提交上的 D 召回率、手改文件召回率与手改残差边界分别是什么？",
+      "evidence": [
+        "P",
+        "C",
+        "T",
+        "E"
+      ],
+      "answerForm": "table: commit | dRecall | handEditRecall | residual；零 D 真值提交须标 n/a 而非 100%",
+      "replay": "node tools/change-recall-benchmark.mjs --matrix tools/data/change-recall-calibration.json --patterns tools/data/change-patterns --predictor tools/change-plan.mjs --erp /Volumes/data2/app/nop-app-erp --replay Q5 --format text",
+      "expect": [
+        "Q5 add-config-key-switch: dRecall=0/0=n/a handEditRecall=0/25=0% residual=25",
+        "bc8de22d3 erp-pur.settle-recheck-three-way-match files=8 dRecall=0/0=n/a handEditRecall=0/8=0% residual=8 falsePositives=1 missedD=0",
+        "cd7136755 erp-prj.strict-project-start-precheck files=14 dRecall=0/0=n/a handEditRecall=0/14=0% residual=14 falsePositives=1 missedD=0",
+        "c460a2df6 erp-common.sod-enabled files=3 dRecall=0/0=n/a handEditRecall=0/3=0% residual=3 falsePositives=1 missedD=0",
+        "module-purchase/erp-pur-service/_cases/app/erp/pur/service/TestErpPurSettleThreeWayMatchRecheck/testSettlePassesWhenMatchWithinTolerance/autotest.yaml"
+      ]
+    }
+  ]
+}

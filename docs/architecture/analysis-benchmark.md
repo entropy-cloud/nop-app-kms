@@ -142,3 +142,34 @@ Evidence: `analyzed/erp-config/config-keys.json`, `analyzed/erp-customization-re
 - `answerForm` must forbid prose-only answers and require counts with denominators.
 - `replay` must be deterministic and read-only; it is the contract WI7's harness executes.
 - If an answer is later retracted, keep the question and correct the answer record; never delete the history.
+
+## Change-Set Recall Benchmark (erp-change-impact E-8)
+
+A `change-recall-calibration-v1` matrix (`tools/data/change-recall-calibration.json`) fixes the committed erp calibration triples: 15 triples, 3 per change pattern, each declaring `{id, pattern, primary, commit, totalFiles, counts, P, D, handEdit}`. Truth comes only from `git show --name-status --format=` over committed HEAD objects (`git cat-file -e` confirms commit existence), excluding `_dump/`, `target/`, `_tmp/`, `node_modules/`, `.git/`. One uniform path classifier partitions every file into mutually exclusive `P` (authoritative ORM model `^model/app-erp-[a-z-]+\.orm\.xml$`), `D` (`/_gen/`, `.xmeta`, `.i18n.yaml`, `/_templates/*.json`, `/orm/_app.orm.xml`, `deploy/sql/{mysql,oracle,postgresql}/_create_*.sql`), and `handEdit` (all remaining files); A/M/D status is preserved per file and no per-commit exception is permitted.
+
+`tools/change-recall-benchmark.mjs` is the read-only scorer: `--matrix <json> --patterns <dir> --predictor tools/change-plan.mjs --erp <root> [--replay Q<n>] [--format json|text]`. Prediction calls `change-plan.mjs` with only `--pattern` and `--entity`/`--key` (never `--calibration`, never a commit filename), and absorbs the predictor's `exit 1` on sub-100% D recall. Scoring reports separate denominators and never merges them into one pass rate:
+
+| Metric | Definition |
+| --- | --- |
+| `dRecall` | `\|predictedD ∩ truthD\| / \|truthD\|`; `truthD=0` is `n/a`, never 100% |
+| `handEditRecall` | `\|(predictedP ∪ predictedD) ∩ truthHandEdit\| / \|truthHandEdit\|` |
+| `handEditResidual` | `truthHandEdit \ (predictedP ∪ predictedD)`: files requiring human/AI code reading |
+| `falsePositives` | `(predictedP ∪ predictedD) \ (truthP ∪ truthD)`, attributed by pattern `attribution` rules |
+| `handSyncedSqlRecall` | reported separately from codegen-derived `D` |
+| `missedD` | `truthD \ predictedD`, listed verbatim even when `dRecall < 100%` |
+
+`--replay Q<n>` reads the `analysis-benchmark-v1` benchmark file, prints a deterministic per-commit and per-pattern summary, and always exits 0 on measured ratios (including `<100%` D recall); `unresolved` is reported honestly with exit 0, and only usage/IO errors exit 2. The companion benchmark `docs/analysis/2026-12-27-1145-change-set-recall-benchmark.json` and answer record `docs/analysis/2026-12-27-1145-change-set-recall-benchmark-answers.md` use evidence codes `P` (`tools/data/change-patterns/`), `C` (`tools/data/change-recall-calibration.json`), `T` (`tools/change-plan.mjs`), `E` (`tools/change-recall-benchmark.mjs`) on every question. Re-baselining follows the aggregate-question rule above: matrix, pattern, or `expect` changes require regenerating the replay record and updating benchmark, answer record, and this record in one change.
+
+### `heuristic → measured` Upgrade Evidence
+
+Pattern `epistemic` stays `heuristic`; this section records the calibration evidence for a later independent ruling, never auto-promotes a pattern.
+
+| Pattern | 3-commit `dRecall` | `handEditRecall` | Upgrade judgment |
+| --- | --- | --- | --- |
+| `add-persisted-field` | 21/30 = 70% (7/10 each) | 6/37 = 16% | **Not yet**: codegen core is rule-calibratable (WI6 commit-snapshot check reaches 9/9 derived), but 3 hand-synced SQL files are missed by the `{module}`-rooted `pathTemplate` and Input/OutputBean needs an explicit hand-edit classification; fix path rules and re-run before proposing `measured` |
+| `add-state-transition-policy` | 0/2 = 0% (two commits `n/a`, truth D=0) | 0/412 = 0% | **No**: `D` is `regenerate: conditional` with no deterministic path template; misses `_app.orm.xml` / `_erp-mfg.i18n.yaml`; state-machine/BizModel/Processor/`/_cases` hand edits stay semantic |
+| `add-action-processor` | 0/2 = 0% (two commits `n/a`) | 0/55 = 0% | **No**: `D` is conditional `auth-label` only; `P` yields `analyzed/*` face references; behavior locations (Processor, xbiz `<source>`, permissions, tests) require code reading |
+| `override-delta-bean` | 0/0 = `n/a` (all three truth D=0) | 0/30 = 0% | **No**: no derived file family in these commits; delta layer override is VFS/IoC semantics (delta beans xml, subclass, hand view, `application.yaml`) |
+| `add-config-key-switch` | 0/0 = `n/a` (all three truth D=0) | 0/25 = 0% | **No**: no derived file family in these commits; `P` emits only the `analyzed/erp-config/config-keys.json` face path instead of ERP declaration/consumer paths; key use points remain semantic |
+
+The calibrated surface is the rule-driven codegen `D` family of `add-persisted-field` plus its authoritative ORM `P` (1/1); the uncalibratable surface is the 553-file hand-edit residual (361 `/_cases` rows plus Processor, BizModel, state-machine, Constants/Errors, hand-written view/delta XML, SQL-sync and test files). Escalation requires an independent ruling and a separate pattern-contract change followed by WI6 `change-plan-recall` re-verification.
