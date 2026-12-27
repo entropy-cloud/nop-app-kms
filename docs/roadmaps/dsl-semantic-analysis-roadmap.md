@@ -35,7 +35,7 @@ audit-rounds: 0
 
 ### M3 — 使用与多表示引擎（E3 + E4）
 
-- [ ] WI6 E3 七通道 ERP 扫描器与 CRUD-only / business-active 分型 (Autonomy: plan-first; Deliverable: 实现 `field-observability` 七通道只读 ERP 扫描器替换自报 `hitCount`；按 S0–S11 信号阶梯（非生成 Java accessor codegraph `approx:upper`、`<source>` `entity.<field>`、`inject`→Processor/FSM、FSM `stateProp`、dict、view `@mutation:` 超 CRUD 集、batch/xpt/xwf/seed/`_cases`、`feat:featId`）分型 `crud-only | business-consumed | dead-candidate | unknown`；**单通道零命中不得推出 CRUD-only**，未过五条件否定门强制 `unknown`；产出有向影响链与六轴字段证书；deps: WI4, WI5)
+- [x] WI6 E3 七通道 ERP 扫描器与 CRUD-only / business-active 分型 (Autonomy: plan-first; Deliverable: 实现 `field-observability` 七通道只读 ERP 扫描器替换自报 `hitCount`；按 S0–S11 信号阶梯（非生成 Java accessor codegraph `approx:upper`、`<source>` `entity.<field>`、`inject`→Processor/FSM、FSM `stateProp`、dict、view `@mutation:` 超 CRUD 集、batch/xpt/xwf/seed/`_cases`、`feat:featId`）分型 `crud-only | business-consumed | dead-candidate | unknown`；**单通道零命中不得推出 CRUD-only**，未过五条件否定门强制 `unknown`；产出有向影响链与六轴字段证书；deps: WI4, WI5)
 - [ ] WI7 E3/E4 参数、表达式与多表示一致性 (Autonomy: plan-first（`<source>` AST 部分需双 agent 裁决）; Deliverable: 在 P2/P3/P5 上实现 Java `@BizAction`（24 处）参数声明-消费、`<return>` schema vs 脚本 return、`.xpt.xml`/`.batch.xml` 字段引用、多表示规范投影差分、`${}` 自由变量与 `visible/disabled/condition` 字面域、控件契约相容（`pickerSchema`/validation/precision/maxLength/AMIS 惰性动作）；`<source>` AST 超字面量分析须先过双 agent 裁决；deps: WI6)
 
 ### M4 — 状态/权限/守恒与覆盖引擎（E5 + E6）
