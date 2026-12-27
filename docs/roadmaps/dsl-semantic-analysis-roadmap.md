@@ -46,7 +46,7 @@ audit-rounds: 0
 
 ### M5 — 平台侧可选增强（正交，非前置）
 
-- [ ] WI11 平台侧类型通道与 xdef 描述式校验增强（entropy 侧，需双 agent 裁决） (Autonomy: plan-first + dual-agent adjudication gate; Deliverable: 先以两个独立子 agent 共识裁决 KMS 侧 `<source>` AST 解析是否越过 WI3 字面量登记 / WI5 跨文件解析裁决；裁决通过后，在 entropy 侧落地 §3.5 统一 ArgModel / 静态 `defaultValue` / `normalizedValue` 与 `XLangASTParser`+`TypeInferenceProcessor` 源级类型通道并导出 additive 事实表，使 WI2/WI5 的 `UNMODELED(xpl-generation)` 子集可收敛；可选把 `xdef:check-require.condition` 改为全描述式、补齐 `xdef:check-ref` 实例校验，与 JS 实现互为差分对账；deps: `docs/analysis/2026-12-27-1030-xdef-param-return-normalization-analysis.md` §3.5)
+- [x] WI11 平台侧类型通道与 xdef 描述式校验增强（entropy 侧，需双 agent 裁决）— **honestly-deferred（裁决完成，实现延期）** (Autonomy: plan-first + dual-agent adjudication gate; Deliverable: 双独立子 agent 裁决（adj-wi11-a / adj-wi11-b，记录 `docs/discussions/2026-12-28-wi11-dual-agent-adjudication-close-deferred.md`）共识 **CLOSE-DEFERRED**：裁决门即本 WI 的 KMS 侧交付物——entropy 侧类型通道（§3.5 统一 ArgModel / 静态 `defaultValue`/`normalizedValue` / `XLangASTParser`+`TypeInferenceProcessor` additive 事实表；可选 `xdef:check-require` 描述式改写 + `check-ref` 补齐）今日不改变任何已发布 verdict（e1–e5 全部 violated 均不依赖该通道），仅可收敛的 `UNMODELED(xpl-generation)` 与 `bizmethod-surface`（≈2,197）为诚实终态登记（e6 legacySweep 16 项零 UNCLASSIFIED）；交付物属 entropy checkout、不在本仓库治理面（Hard Rule 8/6），M5「正交，非前置」+ 依赖图虚线边已声明。**Reopen triggers**：entropy 侧 additive 事实表落地并接入 `analysis-denominator-v1`；或该表被 KMS 引擎实际消费过 `coverage-check-v1`；或出现需 `<source>` 类型事实的真实分析问题。在此之前 WI2/WI5 相关处置维持 UNMODELED / watch-only。deps: `docs/analysis/2026-12-27-1030-xdef-param-return-normalization-analysis.md` §3.5)
 
 ## Dependency Graph
 
@@ -79,4 +79,4 @@ graph TD
 
 ## Deep Audit Record
 
-（pending：audit-rounds: 0）
+（roadmap 级 mission deep-audit 未派发：audit-rounds: 0；每个 WI 均经独立 plan 级 closure audit（WI1–WI10 十份审计记录见 `docs/audits/2026/`），WI11 以双 agent 裁决（`docs/discussions/2026-12-28-wi11-dual-agent-adjudication-close-deferred.md`）关闭。如需 mission 级 deep audit，按 `docs/age-guides/audit-execution.md` 另派。）
