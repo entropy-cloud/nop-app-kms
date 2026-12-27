@@ -1,0 +1,52 @@
+{
+  "schema": "obligation-input-v1",
+  "obligations": [
+    {
+      "id": "QC-EMPTY-quantity",
+      "kind": "quantity-conservation",
+      "subject": "empty-asset-domain",
+      "model": { "states": [], "transitions": [] },
+      "claim": { "target": "nonnegative-and-conserved", "assets": [] },
+      "initial": {}
+    },
+    {
+      "id": "QC-EMPTY-liveness",
+      "kind": "liveness-fairness",
+      "subject": "empty-target-domain",
+      "model": { "states": [], "transitions": [] },
+      "claim": { "property": "eventually", "target": [] },
+      "initial": "none"
+    },
+    {
+      "id": "QC-EMPTY-atomicity",
+      "kind": "multi-entity-atomicity",
+      "subject": "empty-transaction-domain",
+      "model": { "states": [], "transitions": [] },
+      "claim": { "transactions": [] },
+      "initial": "none"
+    },
+    {
+      "id": "QC-EMPTY-segregation",
+      "kind": "authorization-segregation",
+      "subject": "empty-role-domain",
+      "model": { "roles": [], "permissions": [], "assignments": [] },
+      "claim": { "segregationPairs": [], "actions": [] },
+      "initial": "none"
+    },
+    {
+      "id": "QC-EMPTY-wf-net",
+      "kind": "wf-net-soundness",
+      "subject": "empty-place-domain",
+      "model": { "places": [], "transitions": [], "finalPlace": "end" },
+      "claim": { "finalPlace": "end" },
+      "initial": {}
+    },
+    {
+      "id": "QC-MISSING-quantity-model",
+      "kind": "quantity-conservation",
+      "subject": "missing-model",
+      "claim": { "target": "nonnegative-and-conserved", "assets": ["stock"] },
+      "initial": { "stock": "1" }
+    }
+  ]
+}

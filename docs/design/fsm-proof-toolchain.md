@@ -158,6 +158,17 @@ wf/task 检查器不变式登记（WI14，转移纪律同上）：下表条目�
 - **`ignoreUnknownTransition` 互引确认（WI16）**：吞没语义的权威描述 = entropy state-machine.xdef 根属性注释（true 吞没 / false 抛 `ERR_FSM_STATE_NO_TRANSITION_FOR_EVENT`），与本节 E1/E2 降级分型及第 4 节事实 8 互引一致，两处任一变更必须同步复核另一处（WI16 已双向核对）。
 - **现行验收（WI11 实测口径）**：真实语料清单（erp 4 手写 + `_tmp` 试点 2，erp 白名单 `--methods`）落地于 `tools/tests/corpus-inventory.test.mjs`（fixture 固化 + 漂移即红）：control 层 4 手写全 PASS（sal-approval P3/P4 空态、submit() 走 WARN）；extended 可判定面 = ct-contract 空守卫平凡 PASS，其余逐 var `NOT-APPLICABLE(nondomain:…)`；试点 2 为真实语料缺陷结论（approval-axis S FAIL 未声明 `audit`、creditcard-lifecycle P1/P2/P4 结构 FAIL），非判定器偏差。
 
+## 量守恒、活性与多实体编排判定
+
+本节为独立只读研究判定面，不改 `tools/check-model-consistency.mjs` MC-09 生产检查器的判定口径，不改 `check-report-v1` 封闭键，不写 `analyzed/`。以下契约照录 `docs/plans/analysis-capability-supremacy/2026-12-27-1720-m4-wi11-quantity-conservation-plan.md` `## Current Baseline` 钉死文本，实现不得改写；口径变更先改该 authority 与本段同步。
+
+- 五类可判定义务封闭集：`quantity-conservation`（全域量守恒带乘子归纳不变量证书；乘子为 BigInt 有理数，零乘子不得冒充证书）、`liveness-fairness`（活性/公平/时序性质，限有限状态图上 CTL/LTL 子集的可判定片段）、`multi-entity-atomicity`（多实体交错原子性）、`authorization-segregation`（授权与职责分离）、`wf-net-soundness`（WF-net 编排健全性：可达终态、无死迁移、无死锁、良性Completed-token 消耗）。
+- `obligation-input-v1` 顶层封闭键 `{schema, obligations}`；每项 `{id, kind, subject, model, claim, initial, invariant?}`，`kind` 必属上述五类，`model` 为图/多重集声明，`claim` 为规范断言，`initial` 为初始状态，`invariant?` 为量守恒候选乘子向量（`{stateKey, multipliers, balance}`）。
+- `obligation-verdict-v1` 顶层封闭键 `{schema, runId, obligations, summary}`；`runId = qc- + sha256(canonicalJson(input))[0:16]`（UTF-8 字节序键排序 JSON，无时间戳）；每行封闭键 `{id, kind, verdict, reason, approx, polarity, certificate?, witness?}`：`verdict ∈ proved|violated|unprovable|skipped`，`reason` 封闭集 `missing-model|empty-domain|bound-exceeded|non-inductive-invariant|zero-multiplier|counterexample-found|liveness-failed|atomicity-broken|segregation-violated|wf-net-unsound|unsupported-claim`；`approx ∈ exact|over|under`，`polarity ∈ safety|reach`；`certificate` 仅 `proved` 时可带（量守恒归纳证书含非负非零乘子向量与归纳步骤证明；其余类别不得带量守恒证书）；`witness` 仅 `violated` 时可带可独立重放反例（状态/迁移序列或 token 多重集），`unprovable/skipped` 禁带 witness；`summary` 封闭键 `{total, proved, violated, unprovable, skipped, certificateCount, witnessCount}`；零分母/缺 model 一律 `skipped`，绝不报 `proved`。
+- CLI `node tools/quantity-obligations.mjs --input <json> [--strict] [--out <path>]`：usage/缺输入/封闭键错/`--out` 写 `analyzed/` exit 2；`violated ∧ approx:exact` 且 `--strict` exit 1（不带 `--strict` 输出报告 exit 0）；其余 exit 0。
+
+判定纪律与 WI4 四值 verdict、BigInt 精确有理数、独立 witness 重放及 WI9/WI10 `approx`/`polarity` 门禁保持一致：量守恒的归纳步骤逐边以 BigInt 有理数乘子核算 `Σ multiplier * Δbalance ≥ 0` 与守恒等式，零乘子与非归纳候选不得产出证书；所有 `violated` 反例经独立重放器 fail-loud 复核，重放不符即抛错、绝不降级输出。
+
 ## 7. 普查账本（`census.mjs` 输出，封闭键）
 
 ```yaml example

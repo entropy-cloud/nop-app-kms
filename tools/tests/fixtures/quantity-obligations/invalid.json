@@ -1,0 +1,110 @@
+{
+  "schema": "obligation-input-v1",
+  "obligations": [
+    {
+      "id": "QC-01-quantity-conservation-violated",
+      "kind": "quantity-conservation",
+      "subject": "negative-stock-under-weighted-conservation",
+      "model": {
+        "states": ["posted", "settled"],
+        "transitions": [
+          { "id": "overdraw", "from": "posted", "to": "settled", "deltas": { "stock": "-3/2", "reserve": "3/2" } }
+        ]
+      },
+      "claim": { "target": "nonnegative-and-conserved", "assets": ["stock", "reserve"] },
+      "initial": { "state": "posted", "stock": "1", "reserve": "1" },
+      "invariant": { "stateKey": "posted", "multipliers": { "stock": "1", "reserve": "1" }, "balance": "2" }
+    },
+    {
+      "id": "QC-01b-zero-multiplier",
+      "kind": "quantity-conservation",
+      "subject": "zero-multiplier-certificate-rejected",
+      "model": {
+        "states": ["s0"],
+        "transitions": [{ "id": "nochange", "from": "s0", "to": "s0", "deltas": { "stock": "0" } }]
+      },
+      "claim": { "target": "nonnegative-and-conserved", "assets": ["stock"] },
+      "initial": { "stock": "5" },
+      "invariant": { "stateKey": "s0", "multipliers": { "stock": "0" }, "balance": "0" }
+    },
+    {
+      "id": "QC-01c-non-inductive-invariant",
+      "kind": "quantity-conservation",
+      "subject": "non-inductive-certificate-rejected",
+      "model": {
+        "states": ["s0"],
+        "transitions": [{ "id": "leak", "from": "s0", "to": "s0", "deltas": { "stock": "-1/2" } }]
+      },
+      "claim": { "target": "nonnegative-and-conserved", "assets": ["stock"] },
+      "initial": { "stock": "4" },
+      "invariant": { "stateKey": "s0", "multipliers": { "stock": "1" }, "balance": "4" }
+    },
+    {
+      "id": "QC-02-liveness-fairness-violated",
+      "kind": "liveness-fairness",
+      "subject": "approval-trapped-in-review",
+      "model": {
+        "states": ["draft", "review", "done"],
+        "transitions": [
+          { "id": "submit", "from": "draft", "to": "review" },
+          { "id": "loop", "from": "review", "to": "review" }
+        ]
+      },
+      "claim": { "property": "fair-liveness", "target": ["done"] },
+      "initial": "draft"
+    },
+    {
+      "id": "QC-03-multi-entity-atomicity-violated",
+      "kind": "multi-entity-atomicity",
+      "subject": "interleaved-order-and-inventory",
+      "model": {
+        "states": ["idle", "order-open", "stock-open", "committed"],
+        "transitions": [
+          { "id": "t1a", "from": "idle", "to": "order-open" },
+          { "id": "t1b", "from": "order-open", "to": "committed" },
+          { "id": "t2a", "from": "order-open", "to": "stock-open" },
+          { "id": "t2b", "from": "stock-open", "to": "committed" }
+        ]
+      },
+      "claim": {
+        "transactions": [
+          { "id": "tx-order", "steps": ["t1a", "t1b"] },
+          { "id": "tx-stock", "steps": ["t2a", "t2b"] }
+        ]
+      },
+      "initial": "idle"
+    },
+    {
+      "id": "QC-04-authorization-segregation-violated",
+      "kind": "authorization-segregation",
+      "subject": "maker-checker-collision",
+      "model": {
+        "roles": ["maker", "checker"],
+        "permissions": [
+          { "role": "maker", "action": "create-voucher" },
+          { "role": "checker", "action": "approve-voucher" }
+        ],
+        "assignments": [
+          { "subject": "carol", "roles": ["maker", "checker"] }
+        ]
+      },
+      "claim": { "segregationPairs": [["maker", "checker"]], "actions": ["create-voucher", "approve-voucher"] },
+      "initial": "idle"
+    },
+    {
+      "id": "QC-05-wf-net-soundness-violated",
+      "kind": "wf-net-soundness",
+      "subject": "improper-termination-net",
+      "model": {
+        "places": ["start", "review", "end", "leftover"],
+        "transitions": [
+          { "id": "fork", "input": ["start"], "output": ["review", "leftover"] },
+          { "id": "finish", "input": ["review"], "output": ["end"] }
+        ],
+        "finalPlace": "end"
+      },
+      "claim": { "finalPlace": "end" },
+      "initial": { "start": 1 }
+    }
+  ]
+}

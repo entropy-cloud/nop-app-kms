@@ -1,0 +1,91 @@
+{
+  "schema": "obligation-input-v1",
+  "obligations": [
+    {
+      "id": "QC-01-quantity-conservation",
+      "kind": "quantity-conservation",
+      "subject": "voucher-entry-transfer",
+      "model": {
+        "states": ["posted", "settled"],
+        "transitions": [
+          { "id": "post", "from": "posted", "to": "settled", "deltas": { "debit": "-1/2", "credit": "1/2" } }
+        ]
+      },
+      "claim": { "target": "nonnegative-and-conserved", "assets": ["debit", "credit"] },
+      "initial": { "state": "posted", "debit": "10", "credit": "10" },
+      "invariant": {
+        "stateKey": "posted",
+        "multipliers": { "debit": "1", "credit": "1" },
+        "balance": "20"
+      }
+    },
+    {
+      "id": "QC-02-liveness-fairness",
+      "kind": "liveness-fairness",
+      "subject": "approval-lifecycle",
+      "model": {
+        "states": ["draft", "review", "done"],
+        "transitions": [
+          { "id": "submit", "from": "draft", "to": "review" },
+          { "id": "approve", "from": "review", "to": "done" }
+        ]
+      },
+      "claim": { "property": "eventually", "target": ["done"] },
+      "initial": "draft"
+    },
+    {
+      "id": "QC-03-multi-entity-atomicity",
+      "kind": "multi-entity-atomicity",
+      "subject": "order-and-inventory",
+      "model": {
+        "states": ["idle", "order-reserved", "stock-reserved", "committed"],
+        "transitions": [
+          { "id": "t1a", "from": "idle", "to": "order-reserved" },
+          { "id": "t1b", "from": "order-reserved", "to": "committed" },
+          { "id": "t2a", "from": "committed", "to": "stock-reserved" },
+          { "id": "t2b", "from": "stock-reserved", "to": "committed" }
+        ]
+      },
+      "claim": {
+        "transactions": [
+          { "id": "tx-order", "steps": ["t1a", "t1b"] },
+          { "id": "tx-stock", "steps": ["t2a", "t2b"] }
+        ]
+      },
+      "initial": "idle"
+    },
+    {
+      "id": "QC-04-authorization-segregation",
+      "kind": "authorization-segregation",
+      "subject": "maker-checker",
+      "model": {
+        "roles": ["maker", "checker", "auditor"],
+        "permissions": [
+          { "role": "maker", "action": "create-voucher" },
+          { "role": "checker", "action": "approve-voucher" }
+        ],
+        "assignments": [
+          { "subject": "alice", "roles": ["maker"] },
+          { "subject": "bob", "roles": ["checker"] }
+        ]
+      },
+      "claim": { "segregationPairs": [["maker", "checker"]], "actions": ["create-voucher", "approve-voucher"] },
+      "initial": "idle"
+    },
+    {
+      "id": "QC-05-wf-net-soundness",
+      "kind": "wf-net-soundness",
+      "subject": "simple-approval-net",
+      "model": {
+        "places": ["start", "review", "end"],
+        "transitions": [
+          { "id": "submit", "input": ["start"], "output": ["review"] },
+          { "id": "finish", "input": ["review"], "output": ["end"] }
+        ],
+        "finalPlace": "end"
+      },
+      "claim": { "finalPlace": "end", "properties": ["reachable-final", "no-dead-transition", "no-deadlock", "clean-token-consumption"] },
+      "initial": { "start": 1 }
+    }
+  ]
+}
