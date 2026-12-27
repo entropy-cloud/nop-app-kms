@@ -26,7 +26,8 @@
 输入为 UTF-8 JSON，顶层封闭键恰为 `{schema, certificates}`；未知键、缺键、非对象一律拒绝。
 
 - `schema`：常量字符串 `field-certificate-input-v1`。
-- `certificates`：非空数组（可为空数组 `[]`），每项为对象，封闭键为 `{proposition, axes, evidence, epistemic, expectedVerdict}`；`expectedVerdict` 可选，其余四项必填。
+- `certificates`：非空数组（可为空数组 `[]`），每项为对象，封闭键为 `{proposition, axes, evidence, epistemic, expectedVerdict, unprovableChannels}`；`expectedVerdict` 与 `unprovableChannels` 可选，其余四项必填。
+  - `unprovableChannels`：可选键，缺席与空数组 `[]` 等价（缺席 = `[]` = 旧行为）；出现时必须为非空字符串数组，元素取自 §4 封闭通道全集、互不重复，非法即拒绝。它逐通道登记「该通道输入面缺席、unprovable（如 `unprovable(input-face-empty)`）」的通道事实，是 §4 credited 纪律的输入承载：no-hit ≠ absent，零命中不等于可证 absent。
   - `proposition`：非空字符串，一命题一证书；同一输入内 `proposition` 不得重复。
   - `axes`：§1 六轴对象，封闭键与封闭取值。
   - `evidence`：§3 最小 14 字段证据对象。
@@ -70,6 +71,8 @@
 4. `hitCount == 0` 且与 `sweepEvidence` 逐项一致：`sweepEvidence` 非空，对 `channelSet` 中每个通道恰有一条记录，每条 `hits === 0` 且 `channel` 属于 `channelSet`，且每条 `source` 非空。
 5. 14 字段证据齐备且 `digest` 与规范 JSON 重算一致：`digest === sha256(canonicalJson({proposition, axes, evidence}))`。
 
+五条件之外，否定命题受 **credited 纪律**约束：当五条件全通过且 `unprovableChannels` 非空时，零命中事实被 credited 为保守 unknown——`axes.coverage: unknown` 且 `verdict: unknown` 是该形态**合法且唯一强制**的输出（绝不提升为 `not-covered` / `absent` / `unused` / `refuted`；no-hit ≠ absent）；当五条件全通过且 `unprovableChannels` 为空（缺席 = `[]`）时，才允许输出 `axes.coverage: not-covered` 且 `verdict: refuted`。`expectedVerdict` 交叉检查与该纪律同口径：credited 门过禁止 `expectedVerdict: refuted`。
+
 任一条件不满足时，否定命题**强制降级**为 `axes.coverage: unknown` 且 `verdict: unknown`，`negationGate.passed` 为 `false` 并列出未通过条件；永不输出 `not-covered`、`absent`、`unused` 或 `refuted`。`observation: not-observed` 或 `hitCount == 0` 单独出现**永不**转述为 `absent` / `unused` / `not-covered`。五条件门只应用于否定命题；非否定命题按 `axes.coverage` 与 `expectedVerdict` 推导 `verdict`，且不得输出 `refuted`。
 
 ## 5. 证书契约 `field-coverage-certificate-v1`
@@ -82,7 +85,7 @@
 - `axes`：§1 六轴对象（经 §4 降级规则处理后的最终轴值）。
 - `digest`：`sha256(canonicalJson({proposition, axes, evidence}))`（64 位小写十六进制）；输入命题、六轴或证据的任一字节变化都会改变摘要。
 - `evidence`：§3 最小 14 字段证据对象，逐字来自输入。
-- `negationGate`：封闭键 `{passed, conditions}`；`conditions` 封闭键 `{channelSetComplete, patternDeclared, scopeDeclared, zeroHitsConsistent, evidenceAndDigestValid}`，逐项对应 §4 五个条件；非否定命题的 `passed` 同样如实计算五条件结果，但不触发降级。
+- `negationGate`：封闭键 `{passed, conditions, unprovableChannels}`；`unprovableChannels` 可选（缺席按 `[]` 处理，仅在非空时写出），取值规则与 §2 输入侧完全相同（非空字符串数组、元素取自封闭通道全集、无重复，非法即拒绝）；`conditions` 封闭键 `{channelSetComplete, patternDeclared, scopeDeclared, zeroHitsConsistent, evidenceAndDigestValid}`，逐项对应 §4 五个条件；非否定命题的 `passed` 同样如实计算五条件结果，但不触发降级。
 - `epistemic`：逐字来自输入的四类之一，不因门的通过或降级而改变类别。
 - `verdict`：封闭三态 `proved | refuted | unknown`；否定命题受 §4 强制降级约束。
 
@@ -96,7 +99,7 @@
 
 - `certify --input <field-certificate-input-v1> [--out <file>] [--strict]`：生成确定性证书包；`--strict` 在任一证书降级时 exit 1。
 - `inspect --input <bundle-or-input> [--out <file>] [--strict]`：以确定性文本逐行展示 `runId`、命题、六轴、门结果与摘要；不写时钟。
-- `verify --input <bundle>`：重算每张证书的 `digest`、14 字段证据完整性、六轴封闭性、五条件门与 `verdict` 一致性；摘要被篡改或证据不足时 fail-loud exit 1，用法/IO/JSON 错误 exit 2，通过 exit 0。
+- `verify --input <bundle>`：重算每张证书的 `digest`、14 字段证据完整性、六轴封闭性、五条件门、`negationGate.unprovableChannels` 封闭规则与 `verdict` 一致性，三分支同口径：门过 ∧ 无 unprovable 通道 ⇒ 必须 `not-covered`/`refuted`；门过 ∧ unprovable 通道在场 ⇒ 必须 `unknown`/`unknown`；门未过 ⇒ `unknown`/`unknown`。摘要被篡改或证据不足时 fail-loud exit 1，用法/IO/JSON 错误 exit 2，通过 exit 0。
 
 `analyzed/` 全程只读；全通道 sweep 登记与合成隔离的规范见 §7，字段级影响分析归 WI8。本证书的 `epistemic` 与结论不改变 `knowledge-report-v1` 的四通道绑定，二者按各自 owner doc 与 schema 分别校验、共存消费。
 

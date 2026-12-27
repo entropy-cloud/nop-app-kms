@@ -11,8 +11,21 @@ export const INPUT_SCHEMA = 'field-certificate-input-v1';
 export const CERTIFICATE_SCHEMA = 'field-coverage-certificate-v1';
 export const BUNDLE_SCHEMA = 'field-certificate-bundle-v1';
 
+/** Closed channel universe; WI7 registers per-channel sweep specifications on this set.
+ *  Defined here (contract layer) so input/certificate validation of unprovableChannels
+ *  stays cycle-free; gates.mjs re-exports it unchanged. */
+export const CHANNEL_UNIVERSE = Object.freeze([
+  'java-accessor',
+  'property-copy',
+  'mybatis-mapper-xml',
+  'xbiz-xpl',
+  'view-binding',
+  'config-key-consumer',
+  'runtime-activation',
+]);
+
 export const INPUT_TOP_KEYS = Object.freeze(['schema', 'certificates']);
-export const INPUT_ENTRY_KEYS = Object.freeze(['proposition', 'axes', 'evidence', 'epistemic', 'expectedVerdict']);
+export const INPUT_ENTRY_KEYS = Object.freeze(['proposition', 'axes', 'evidence', 'epistemic', 'expectedVerdict', 'unprovableChannels']);
 export const CERTIFICATE_TOP_KEYS = Object.freeze([
   'schema', 'runId', 'proposition', 'axes', 'digest', 'evidence', 'negationGate', 'epistemic', 'verdict',
 ]);
@@ -47,7 +60,9 @@ export const SWEEP_ENTRY_KEYS = Object.freeze(['channel', 'hits', 'source']);
 export const GATE_CONDITIONS = Object.freeze([
   'channelSetComplete', 'patternDeclared', 'scopeDeclared', 'zeroHitsConsistent', 'evidenceAndDigestValid',
 ]);
-export const NEGATION_GATE_KEYS = Object.freeze(['passed', 'conditions']);
+export const NEGATION_GATE_KEYS = Object.freeze(['passed', 'conditions', 'unprovableChannels']);
+export const NEGATION_GATE_OPTIONAL_KEYS = Object.freeze(['unprovableChannels']);
+export const INPUT_ENTRY_OPTIONAL_KEYS = Object.freeze(['expectedVerdict', 'unprovableChannels']);
 
 export class FieldCertificateError extends Error {
   constructor(message, exit = 2) {
@@ -119,6 +134,29 @@ export function assertOutPath(out) {
   if (out && isUnderAnalyzed(out)) {
     failLoud(`--out refuses protected data plane analyzed/: ${out}`, 2);
   }
+}
+
+/**
+ * Credited-discipline closed rules for the optional `unprovableChannels` key
+ * (input entry and negationGate alike): absent = [], empty array legal (= absent),
+ * otherwise a non-empty string array over CHANNEL_UNIVERSE with no duplicates.
+ * Returns the normalized array; illegal values fail loud with a named problem.
+ */
+export function validateUnprovableChannels(value, label = 'unprovableChannels', exit = 2) {
+  if (value === undefined || value === null) return [];
+  if (!Array.isArray(value)) {
+    failLoud(`${label}: expected array (absent or [] equals legacy behavior)`, exit);
+  }
+  for (const ch of value) {
+    if (!isNonEmptyString(ch)) failLoud(`${label}: expected non-empty string channel entries`, exit);
+    if (!CHANNEL_UNIVERSE.includes(ch)) {
+      failLoud(`${label}: unknown channel ${JSON.stringify(ch)} (closed universe: ${CHANNEL_UNIVERSE.join('|')})`, exit);
+    }
+  }
+  if (new Set(value).size !== value.length) {
+    failLoud(`${label}: duplicate channel entry`, exit);
+  }
+  return [...value];
 }
 
 /**
@@ -201,7 +239,7 @@ export function validateInput(input) {
   const seen = new Set();
   for (let i = 0; i < input.certificates.length; i++) {
     const entry = input.certificates[i];
-    assertClosedKeys(entry, INPUT_ENTRY_KEYS, `certificates[${i}]`, 2, ['expectedVerdict']);
+    assertClosedKeys(entry, INPUT_ENTRY_KEYS, `certificates[${i}]`, 2, INPUT_ENTRY_OPTIONAL_KEYS);
     if (!isNonEmptyString(entry.proposition)) failLoud(`certificates[${i}].proposition: expected non-empty string`);
     if (seen.has(entry.proposition)) failLoud(`certificates[${i}].proposition: duplicate proposition ${JSON.stringify(entry.proposition)}`);
     seen.add(entry.proposition);
@@ -213,6 +251,7 @@ export function validateInput(input) {
     if (entry.expectedVerdict !== undefined && !VERDICTS.includes(entry.expectedVerdict)) {
       failLoud(`certificates[${i}].expectedVerdict: illegal verdict ${JSON.stringify(entry.expectedVerdict)}`);
     }
+    validateUnprovableChannels(entry.unprovableChannels, `certificates[${i}].unprovableChannels`, 2);
     const negation = isNegationProposition(entry.proposition, entry.axes, entry.expectedVerdict);
     if (negation && entry.expectedVerdict === 'proved') {
       failLoud(`certificates[${i}].expectedVerdict: negation proposition cannot expect "proved"`);
@@ -239,6 +278,12 @@ export function orderCertificate(cert) {
   const axes = Object.fromEntries(AXES.map((a) => [a, cert.axes[a]]));
   const evidence = Object.fromEntries(EVIDENCE_FIELDS.map((f) => [f, cert.evidence[f]]));
   const conditions = Object.fromEntries(GATE_CONDITIONS.map((c) => [c, cert.negationGate.conditions[c]]));
+  const unprovableChannels = validateUnprovableChannels(
+    cert.negationGate.unprovableChannels, 'negationGate.unprovableChannels', 1,
+  );
+  const gate = unprovableChannels.length
+    ? { passed: cert.negationGate.passed, conditions, unprovableChannels }
+    : { passed: cert.negationGate.passed, conditions };
   return {
     schema: cert.schema,
     runId: cert.runId,
@@ -246,7 +291,7 @@ export function orderCertificate(cert) {
     axes,
     digest: cert.digest,
     evidence,
-    negationGate: { passed: cert.negationGate.passed, conditions },
+    negationGate: gate,
     epistemic: cert.epistemic,
     verdict: cert.verdict,
   };

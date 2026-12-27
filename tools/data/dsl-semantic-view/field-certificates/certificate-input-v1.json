@@ -1,0 +1,305 @@
+{
+  "schema": "field-certificate-input-v1",
+  "certificates": [
+    {
+      "proposition": "field entity:app.erp.cs.dao.entity.ErpCsTicket.field:escalationCount never used outside generated CRUD base (seven-channel sweep)",
+      "axes": {
+        "coverage": "unknown",
+        "mappingResolution": "resolved",
+        "observation": "observed",
+        "proposedBy": "tool",
+        "runtimeActivation": "indeterminate",
+        "signoff": "pending"
+      },
+      "evidence": {
+        "channelSet": [
+          "java-accessor",
+          "property-copy",
+          "mybatis-mapper-xml",
+          "xbiz-xpl",
+          "view-binding",
+          "config-key-consumer",
+          "runtime-activation"
+        ],
+        "hitCount": 3,
+        "mappingRule": "channel-registry-v1:seven-channel-sweep",
+        "pattern": "{\"config-key-consumer\":\"committed config key literal (erp.*) consumed in committed main-scope Java; key segment equals field name (len>=4)\",\"java-accessor\":\"codegraph accessor-call: ^(?:get|set|is)[A-Z] on dao-entity (incl. _gen base), caller in non-generated src/main Java\",\"mybatis-mapper-xml\":\"literal word-boundary field token in committed mapper XML referencing the entity\",\"property-copy\":\"literal word-boundary field token in OrmEntityCopier copy sites + custom action Input/OutputBean (standard CRUD beans excluded)\",\"runtime-activation\":\"runtime capture page JSON name/fieldName literal for @mutation/@query-referenced entity\",\"view-binding\":\"WI3 P5 useFacts channel=view-binding, consumer-owned entity + candidateTarget/surface field token\",\"xbiz-xpl\":\"<source> CDATA literal field token for the owning entity (literal layer only; AST deferred to WI7)\"}",
+        "proposer": "tool:field-sweep",
+        "runtimeEvidence": "field-sweep:no-hit:runtime-activation:0",
+        "scope": "[java-accessor] data-plane:erp-codegraph-committed-c889aab2f; range:non-generated src/main Java callers (/_gen/ and /test/ excluded); approx:upper; [property-copy] data-plane:erp-committed-c889aab2f; range:src/main Java OrmEntityCopier sites + custom action beans; [mybatis-mapper-xml] data-plane:erp-committed-c889aab2f; range:committed mapper XML files; [xbiz-xpl] data-plane:erp-committed-c889aab2f; range:erp/*/model/<Entity>/<Entity>.xbiz <source> blocks; [view-binding] data-plane:wi3-p5-usefacts; range:channel=view-binding facts of the entity model directory; [config-key-consumer] data-plane:erp-committed-c889aab2f; range:committed yaml/properties erp.* keys consumed in src/main Java literals; [runtime-activation] data-plane:analyzed-erp-runtime-pages; range:captured *.page.json (non-source) referencing the entity",
+        "signoffActor": "pending:human",
+        "sourceLine": 0,
+        "sourcePath": "field-sweep:no-hit:config-key-consumer",
+        "surface": "field-sweep:entity:app.erp.cs.dao.entity.ErpCsTicket.field:escalationCount",
+        "sweepEvidence": [
+          {
+            "channel": "java-accessor",
+            "hits": 3,
+            "source": "module-cs/erp-cs-service/src/main/java/app/erp/cs/service/processor/ErpCsTicketScanOverdueTicketsProcessor.java:99@java-accessor-call|module-cs/erp-cs-service/src/main/java/app/erp/cs/service/processor/ErpCsTicketScanOverdueTicketsProcessor.java:99@java-accessor-call|module-cs/erp-cs-service/src/main/java/app/erp/cs/service/processor/ErpCsTicketScanOverdueTicketsProcessor.java:155@java-accessor-call"
+          },
+          {
+            "channel": "property-copy",
+            "hits": 0,
+            "source": "field-sweep:no-hit:property-copy:0@data-plane:erp-committed-c889aab2f; range:src/main Java OrmEntityCopier sites + custom action beans"
+          },
+          {
+            "channel": "mybatis-mapper-xml",
+            "hits": 0,
+            "source": "field-sweep:no-hit:mybatis-mapper-xml:0@data-plane:erp-committed-c889aab2f; range:committed mapper XML files"
+          },
+          {
+            "channel": "xbiz-xpl",
+            "hits": 0,
+            "source": "field-sweep:no-hit:xbiz-xpl:0@data-plane:erp-committed-c889aab2f; range:erp/*/model/<Entity>/<Entity>.xbiz <source> blocks"
+          },
+          {
+            "channel": "view-binding",
+            "hits": 0,
+            "source": "field-sweep:no-hit:view-binding:0@data-plane:wi3-p5-usefacts; range:channel=view-binding facts of the entity model directory"
+          },
+          {
+            "channel": "config-key-consumer",
+            "hits": 0,
+            "source": "field-sweep:no-hit:config-key-consumer:0@data-plane:erp-committed-c889aab2f; range:committed yaml/properties erp.* keys consumed in src/main Java literals"
+          },
+          {
+            "channel": "runtime-activation",
+            "hits": 0,
+            "source": "field-sweep:no-hit:runtime-activation:0@data-plane:analyzed-erp-runtime-pages; range:captured *.page.json (non-source) referencing the entity"
+          }
+        ],
+        "targetField": "entity:app.erp.cs.dao.entity.ErpCsTicket.field:escalationCount",
+        "targetId": "field-sweep:entity:app.erp.cs.dao.entity.ErpCsTicket.field:escalationCount"
+      },
+      "epistemic": "heuristic",
+      "unprovableChannels": [
+        "mybatis-mapper-xml"
+      ]
+    },
+    {
+      "proposition": "field entity:app.erp.cs.dao.entity.ErpCsTicket.field:lastEscalationAt never used outside generated CRUD base (seven-channel sweep)",
+      "axes": {
+        "coverage": "unknown",
+        "mappingResolution": "resolved",
+        "observation": "observed",
+        "proposedBy": "tool",
+        "runtimeActivation": "indeterminate",
+        "signoff": "pending"
+      },
+      "evidence": {
+        "channelSet": [
+          "java-accessor",
+          "property-copy",
+          "mybatis-mapper-xml",
+          "xbiz-xpl",
+          "view-binding",
+          "config-key-consumer",
+          "runtime-activation"
+        ],
+        "hitCount": 4,
+        "mappingRule": "channel-registry-v1:seven-channel-sweep",
+        "pattern": "{\"config-key-consumer\":\"committed config key literal (erp.*) consumed in committed main-scope Java; key segment equals field name (len>=4)\",\"java-accessor\":\"codegraph accessor-call: ^(?:get|set|is)[A-Z] on dao-entity (incl. _gen base), caller in non-generated src/main Java\",\"mybatis-mapper-xml\":\"literal word-boundary field token in committed mapper XML referencing the entity\",\"property-copy\":\"literal word-boundary field token in OrmEntityCopier copy sites + custom action Input/OutputBean (standard CRUD beans excluded)\",\"runtime-activation\":\"runtime capture page JSON name/fieldName literal for @mutation/@query-referenced entity\",\"view-binding\":\"WI3 P5 useFacts channel=view-binding, consumer-owned entity + candidateTarget/surface field token\",\"xbiz-xpl\":\"<source> CDATA literal field token for the owning entity (literal layer only; AST deferred to WI7)\"}",
+        "proposer": "tool:field-sweep",
+        "runtimeEvidence": "field-sweep:no-hit:runtime-activation:0",
+        "scope": "[java-accessor] data-plane:erp-codegraph-committed-c889aab2f; range:non-generated src/main Java callers (/_gen/ and /test/ excluded); approx:upper; [property-copy] data-plane:erp-committed-c889aab2f; range:src/main Java OrmEntityCopier sites + custom action beans; [mybatis-mapper-xml] data-plane:erp-committed-c889aab2f; range:committed mapper XML files; [xbiz-xpl] data-plane:erp-committed-c889aab2f; range:erp/*/model/<Entity>/<Entity>.xbiz <source> blocks; [view-binding] data-plane:wi3-p5-usefacts; range:channel=view-binding facts of the entity model directory; [config-key-consumer] data-plane:erp-committed-c889aab2f; range:committed yaml/properties erp.* keys consumed in src/main Java literals; [runtime-activation] data-plane:analyzed-erp-runtime-pages; range:captured *.page.json (non-source) referencing the entity",
+        "signoffActor": "pending:human",
+        "sourceLine": 0,
+        "sourcePath": "field-sweep:no-hit:config-key-consumer",
+        "surface": "field-sweep:entity:app.erp.cs.dao.entity.ErpCsTicket.field:lastEscalationAt",
+        "sweepEvidence": [
+          {
+            "channel": "java-accessor",
+            "hits": 4,
+            "source": "module-cs/erp-cs-service/src/main/java/app/erp/cs/service/processor/ErpCsTicketScanOverdueTicketsProcessor.java:106@java-accessor-call|module-cs/erp-cs-service/src/main/java/app/erp/cs/service/processor/ErpCsTicketScanOverdueTicketsProcessor.java:107@java-accessor-call|module-cs/erp-cs-service/src/main/java/app/erp/cs/service/processor/ErpCsTicketScanOverdueTicketsProcessor.java:142@java-accessor-call|module-cs/erp-cs-service/src/main/java/app/erp/cs/service/processor/ErpCsTicketScanOverdueTicketsProcessor.java:156@java-accessor-call"
+          },
+          {
+            "channel": "property-copy",
+            "hits": 0,
+            "source": "field-sweep:no-hit:property-copy:0@data-plane:erp-committed-c889aab2f; range:src/main Java OrmEntityCopier sites + custom action beans"
+          },
+          {
+            "channel": "mybatis-mapper-xml",
+            "hits": 0,
+            "source": "field-sweep:no-hit:mybatis-mapper-xml:0@data-plane:erp-committed-c889aab2f; range:committed mapper XML files"
+          },
+          {
+            "channel": "xbiz-xpl",
+            "hits": 0,
+            "source": "field-sweep:no-hit:xbiz-xpl:0@data-plane:erp-committed-c889aab2f; range:erp/*/model/<Entity>/<Entity>.xbiz <source> blocks"
+          },
+          {
+            "channel": "view-binding",
+            "hits": 0,
+            "source": "field-sweep:no-hit:view-binding:0@data-plane:wi3-p5-usefacts; range:channel=view-binding facts of the entity model directory"
+          },
+          {
+            "channel": "config-key-consumer",
+            "hits": 0,
+            "source": "field-sweep:no-hit:config-key-consumer:0@data-plane:erp-committed-c889aab2f; range:committed yaml/properties erp.* keys consumed in src/main Java literals"
+          },
+          {
+            "channel": "runtime-activation",
+            "hits": 0,
+            "source": "field-sweep:no-hit:runtime-activation:0@data-plane:analyzed-erp-runtime-pages; range:captured *.page.json (non-source) referencing the entity"
+          }
+        ],
+        "targetField": "entity:app.erp.cs.dao.entity.ErpCsTicket.field:lastEscalationAt",
+        "targetId": "field-sweep:entity:app.erp.cs.dao.entity.ErpCsTicket.field:lastEscalationAt"
+      },
+      "epistemic": "heuristic",
+      "unprovableChannels": [
+        "mybatis-mapper-xml"
+      ]
+    },
+    {
+      "proposition": "field entity:app.erp.cs.dao.entity.ErpCsTicket.field:lastEscalationLevel never used outside generated CRUD base (seven-channel sweep)",
+      "axes": {
+        "coverage": "unknown",
+        "mappingResolution": "resolved",
+        "observation": "observed",
+        "proposedBy": "tool",
+        "runtimeActivation": "indeterminate",
+        "signoff": "pending"
+      },
+      "evidence": {
+        "channelSet": [
+          "java-accessor",
+          "property-copy",
+          "mybatis-mapper-xml",
+          "xbiz-xpl",
+          "view-binding",
+          "config-key-consumer",
+          "runtime-activation"
+        ],
+        "hitCount": 3,
+        "mappingRule": "channel-registry-v1:seven-channel-sweep",
+        "pattern": "{\"config-key-consumer\":\"committed config key literal (erp.*) consumed in committed main-scope Java; key segment equals field name (len>=4)\",\"java-accessor\":\"codegraph accessor-call: ^(?:get|set|is)[A-Z] on dao-entity (incl. _gen base), caller in non-generated src/main Java\",\"mybatis-mapper-xml\":\"literal word-boundary field token in committed mapper XML referencing the entity\",\"property-copy\":\"literal word-boundary field token in OrmEntityCopier copy sites + custom action Input/OutputBean (standard CRUD beans excluded)\",\"runtime-activation\":\"runtime capture page JSON name/fieldName literal for @mutation/@query-referenced entity\",\"view-binding\":\"WI3 P5 useFacts channel=view-binding, consumer-owned entity + candidateTarget/surface field token\",\"xbiz-xpl\":\"<source> CDATA literal field token for the owning entity (literal layer only; AST deferred to WI7)\"}",
+        "proposer": "tool:field-sweep",
+        "runtimeEvidence": "field-sweep:no-hit:runtime-activation:0",
+        "scope": "[java-accessor] data-plane:erp-codegraph-committed-c889aab2f; range:non-generated src/main Java callers (/_gen/ and /test/ excluded); approx:upper; [property-copy] data-plane:erp-committed-c889aab2f; range:src/main Java OrmEntityCopier sites + custom action beans; [mybatis-mapper-xml] data-plane:erp-committed-c889aab2f; range:committed mapper XML files; [xbiz-xpl] data-plane:erp-committed-c889aab2f; range:erp/*/model/<Entity>/<Entity>.xbiz <source> blocks; [view-binding] data-plane:wi3-p5-usefacts; range:channel=view-binding facts of the entity model directory; [config-key-consumer] data-plane:erp-committed-c889aab2f; range:committed yaml/properties erp.* keys consumed in src/main Java literals; [runtime-activation] data-plane:analyzed-erp-runtime-pages; range:captured *.page.json (non-source) referencing the entity",
+        "signoffActor": "pending:human",
+        "sourceLine": 0,
+        "sourcePath": "field-sweep:no-hit:config-key-consumer",
+        "surface": "field-sweep:entity:app.erp.cs.dao.entity.ErpCsTicket.field:lastEscalationLevel",
+        "sweepEvidence": [
+          {
+            "channel": "java-accessor",
+            "hits": 3,
+            "source": "module-cs/erp-cs-service/src/main/java/app/erp/cs/service/processor/ErpCsTicketScanOverdueTicketsProcessor.java:98@java-accessor-call|module-cs/erp-cs-service/src/main/java/app/erp/cs/service/processor/ErpCsTicketScanOverdueTicketsProcessor.java:98@java-accessor-call|module-cs/erp-cs-service/src/main/java/app/erp/cs/service/processor/ErpCsTicketScanOverdueTicketsProcessor.java:154@java-accessor-call"
+          },
+          {
+            "channel": "property-copy",
+            "hits": 0,
+            "source": "field-sweep:no-hit:property-copy:0@data-plane:erp-committed-c889aab2f; range:src/main Java OrmEntityCopier sites + custom action beans"
+          },
+          {
+            "channel": "mybatis-mapper-xml",
+            "hits": 0,
+            "source": "field-sweep:no-hit:mybatis-mapper-xml:0@data-plane:erp-committed-c889aab2f; range:committed mapper XML files"
+          },
+          {
+            "channel": "xbiz-xpl",
+            "hits": 0,
+            "source": "field-sweep:no-hit:xbiz-xpl:0@data-plane:erp-committed-c889aab2f; range:erp/*/model/<Entity>/<Entity>.xbiz <source> blocks"
+          },
+          {
+            "channel": "view-binding",
+            "hits": 0,
+            "source": "field-sweep:no-hit:view-binding:0@data-plane:wi3-p5-usefacts; range:channel=view-binding facts of the entity model directory"
+          },
+          {
+            "channel": "config-key-consumer",
+            "hits": 0,
+            "source": "field-sweep:no-hit:config-key-consumer:0@data-plane:erp-committed-c889aab2f; range:committed yaml/properties erp.* keys consumed in src/main Java literals"
+          },
+          {
+            "channel": "runtime-activation",
+            "hits": 0,
+            "source": "field-sweep:no-hit:runtime-activation:0@data-plane:analyzed-erp-runtime-pages; range:captured *.page.json (non-source) referencing the entity"
+          }
+        ],
+        "targetField": "entity:app.erp.cs.dao.entity.ErpCsTicket.field:lastEscalationLevel",
+        "targetId": "field-sweep:entity:app.erp.cs.dao.entity.ErpCsTicket.field:lastEscalationLevel"
+      },
+      "epistemic": "heuristic",
+      "unprovableChannels": [
+        "mybatis-mapper-xml"
+      ]
+    },
+    {
+      "proposition": "field entity:app.erp.cs.dao.entity.ErpCsTicket.field:progress never used outside generated CRUD base (seven-channel sweep)",
+      "axes": {
+        "coverage": "unknown",
+        "mappingResolution": "resolved",
+        "observation": "observed",
+        "proposedBy": "tool",
+        "runtimeActivation": "indeterminate",
+        "signoff": "pending"
+      },
+      "evidence": {
+        "channelSet": [
+          "java-accessor",
+          "property-copy",
+          "mybatis-mapper-xml",
+          "xbiz-xpl",
+          "view-binding",
+          "config-key-consumer",
+          "runtime-activation"
+        ],
+        "hitCount": 0,
+        "mappingRule": "channel-registry-v1:seven-channel-sweep",
+        "pattern": "{\"config-key-consumer\":\"committed config key literal (erp.*) consumed in committed main-scope Java; key segment equals field name (len>=4)\",\"java-accessor\":\"codegraph accessor-call: ^(?:get|set|is)[A-Z] on dao-entity (incl. _gen base), caller in non-generated src/main Java\",\"mybatis-mapper-xml\":\"literal word-boundary field token in committed mapper XML referencing the entity\",\"property-copy\":\"literal word-boundary field token in OrmEntityCopier copy sites + custom action Input/OutputBean (standard CRUD beans excluded)\",\"runtime-activation\":\"runtime capture page JSON name/fieldName literal for @mutation/@query-referenced entity\",\"view-binding\":\"WI3 P5 useFacts channel=view-binding, consumer-owned entity + candidateTarget/surface field token\",\"xbiz-xpl\":\"<source> CDATA literal field token for the owning entity (literal layer only; AST deferred to WI7)\"}",
+        "proposer": "tool:field-sweep",
+        "runtimeEvidence": "/Volumes/data2/app/nop-app-kms/analyzed/erp-runtime/pages/erp/cs/pages/ErpCsTicket/main.page.json:1|/Volumes/data2/app/nop-app-kms/analyzed/erp-runtime/pages/erp/cs/pages/ErpCsTicket/main.page.json:1|/Volumes/data2/app/nop-app-kms/analyzed/erp-runtime/pages/erp/cs/pages/ErpCsTicket/main.page.json:1",
+        "scope": "[java-accessor] data-plane:erp-codegraph-committed-c889aab2f; range:non-generated src/main Java callers (/_gen/ and /test/ excluded); approx:upper; [property-copy] data-plane:erp-committed-c889aab2f; range:src/main Java OrmEntityCopier sites + custom action beans; [mybatis-mapper-xml] data-plane:erp-committed-c889aab2f; range:committed mapper XML files; [xbiz-xpl] data-plane:erp-committed-c889aab2f; range:erp/*/model/<Entity>/<Entity>.xbiz <source> blocks; [view-binding] data-plane:wi3-p5-usefacts; range:channel=view-binding facts of the entity model directory; [config-key-consumer] data-plane:erp-committed-c889aab2f; range:committed yaml/properties erp.* keys consumed in src/main Java literals; [runtime-activation] data-plane:analyzed-erp-runtime-pages; range:captured *.page.json (non-source) referencing the entity",
+        "signoffActor": "pending:human",
+        "sourceLine": 0,
+        "sourcePath": "/Volumes/data2/app/nop-app-kms/analyzed/erp-runtime/pages/erp/cs/pages/ErpCsTicket/main.page.json",
+        "surface": "field-sweep:entity:app.erp.cs.dao.entity.ErpCsTicket.field:progress",
+        "sweepEvidence": [
+          {
+            "channel": "java-accessor",
+            "hits": 0,
+            "source": "field-sweep:no-hit:java-accessor:0@data-plane:erp-codegraph-committed-c889aab2f; range:non-generated src/main Java callers (/_gen/ and /test/ excluded); approx:upper"
+          },
+          {
+            "channel": "property-copy",
+            "hits": 0,
+            "source": "field-sweep:no-hit:property-copy:0@data-plane:erp-committed-c889aab2f; range:src/main Java OrmEntityCopier sites + custom action beans"
+          },
+          {
+            "channel": "mybatis-mapper-xml",
+            "hits": 0,
+            "source": "field-sweep:no-hit:mybatis-mapper-xml:0@data-plane:erp-committed-c889aab2f; range:committed mapper XML files"
+          },
+          {
+            "channel": "xbiz-xpl",
+            "hits": 0,
+            "source": "field-sweep:no-hit:xbiz-xpl:0@data-plane:erp-committed-c889aab2f; range:erp/*/model/<Entity>/<Entity>.xbiz <source> blocks"
+          },
+          {
+            "channel": "view-binding",
+            "hits": 0,
+            "source": "field-sweep:no-hit:view-binding:0@data-plane:wi3-p5-usefacts; range:channel=view-binding facts of the entity model directory"
+          },
+          {
+            "channel": "config-key-consumer",
+            "hits": 0,
+            "source": "field-sweep:no-hit:config-key-consumer:0@data-plane:erp-committed-c889aab2f; range:committed yaml/properties erp.* keys consumed in src/main Java literals"
+          },
+          {
+            "channel": "runtime-activation",
+            "hits": 0,
+            "source": "/Volumes/data2/app/nop-app-kms/analyzed/erp-runtime/pages/erp/cs/pages/ErpCsTicket/main.page.json:1@runtime-page-field:crud-own-page|/Volumes/data2/app/nop-app-kms/analyzed/erp-runtime/pages/erp/cs/pages/ErpCsTicket/main.page.json:1@runtime-page-field:crud-own-page|/Volumes/data2/app/nop-app-kms/analyzed/erp-runtime/pages/erp/cs/pages/ErpCsTicket/main.page.json:1@runtime-page-field:crud-own-page"
+          }
+        ],
+        "targetField": "entity:app.erp.cs.dao.entity.ErpCsTicket.field:progress",
+        "targetId": "field-sweep:entity:app.erp.cs.dao.entity.ErpCsTicket.field:progress"
+      },
+      "epistemic": "heuristic",
+      "unprovableChannels": [
+        "mybatis-mapper-xml"
+      ]
+    }
+  ]
+}

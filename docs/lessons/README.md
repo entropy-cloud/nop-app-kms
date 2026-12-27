@@ -27,3 +27,4 @@ When a bug, retrospective, or audit reveals a repeatable pattern, consider promo
 - `14-honest-gate-vs-green-verification-distinction.md`
 - `15-xgen-does-not-propagate-additive-dict-options.md`
 - `16-parallel-session-cowrite-needs-provenance-convergence.md`
+- `17-certificate-input-ready-is-not-certificate-representable.md`

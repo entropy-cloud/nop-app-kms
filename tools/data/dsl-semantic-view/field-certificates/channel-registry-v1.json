@@ -1,0 +1,255 @@
+{
+  "schema": "channel-registry-v1",
+  "runId": "fcr-a32000e57201cf3b",
+  "channels": [
+    {
+      "channel": "config-key-consumer",
+      "pattern": "committed config key literal (erp.*) consumed in committed main-scope Java; key segment equals field name (len>=4)",
+      "scope": "data-plane:erp-committed-c889aab2f; range:committed yaml/properties erp.* keys consumed in src/main Java literals",
+      "hitCount": 0,
+      "sweepEvidence": [
+        {
+          "lines": "0",
+          "path": "field-sweep:no-hit:config-key-consumer",
+          "scope": "data-plane:erp-committed-c889aab2f; range:committed yaml/properties erp.* keys consumed in src/main Java literals"
+        },
+        {
+          "lines": "0",
+          "path": "field-sweep:no-hit:config-key-consumer",
+          "scope": "data-plane:erp-committed-c889aab2f; range:committed yaml/properties erp.* keys consumed in src/main Java literals"
+        },
+        {
+          "lines": "0",
+          "path": "field-sweep:no-hit:config-key-consumer",
+          "scope": "data-plane:erp-committed-c889aab2f; range:committed yaml/properties erp.* keys consumed in src/main Java literals"
+        },
+        {
+          "lines": "0",
+          "path": "field-sweep:no-hit:config-key-consumer",
+          "scope": "data-plane:erp-committed-c889aab2f; range:committed yaml/properties erp.* keys consumed in src/main Java literals"
+        }
+      ],
+      "epistemic": "measured"
+    },
+    {
+      "channel": "java-accessor",
+      "pattern": "codegraph accessor-call: ^(?:get|set|is)[A-Z] on dao-entity (incl. _gen base), caller in non-generated src/main Java",
+      "scope": "data-plane:erp-codegraph-committed-c889aab2f; range:non-generated src/main Java callers (/_gen/ and /test/ excluded); approx:upper",
+      "hitCount": 10,
+      "sweepEvidence": [
+        {
+          "lines": "107",
+          "path": "module-cs/erp-cs-service/src/main/java/app/erp/cs/service/processor/ErpCsTicketScanOverdueTicketsProcessor.java",
+          "scope": "java-accessor-call"
+        },
+        {
+          "lines": "154",
+          "path": "module-cs/erp-cs-service/src/main/java/app/erp/cs/service/processor/ErpCsTicketScanOverdueTicketsProcessor.java",
+          "scope": "java-accessor-call"
+        },
+        {
+          "lines": "155",
+          "path": "module-cs/erp-cs-service/src/main/java/app/erp/cs/service/processor/ErpCsTicketScanOverdueTicketsProcessor.java",
+          "scope": "java-accessor-call"
+        },
+        {
+          "lines": "106",
+          "path": "module-cs/erp-cs-service/src/main/java/app/erp/cs/service/processor/ErpCsTicketScanOverdueTicketsProcessor.java",
+          "scope": "java-accessor-call"
+        },
+        {
+          "lines": "99",
+          "path": "module-cs/erp-cs-service/src/main/java/app/erp/cs/service/processor/ErpCsTicketScanOverdueTicketsProcessor.java",
+          "scope": "java-accessor-call"
+        },
+        {
+          "lines": "99",
+          "path": "module-cs/erp-cs-service/src/main/java/app/erp/cs/service/processor/ErpCsTicketScanOverdueTicketsProcessor.java",
+          "scope": "java-accessor-call"
+        },
+        {
+          "lines": "0",
+          "path": "field-sweep:no-hit:java-accessor",
+          "scope": "data-plane:erp-codegraph-committed-c889aab2f; range:non-generated src/main Java callers (/_gen/ and /test/ excluded); approx:upper"
+        },
+        {
+          "lines": "156",
+          "path": "module-cs/erp-cs-service/src/main/java/app/erp/cs/service/processor/ErpCsTicketScanOverdueTicketsProcessor.java",
+          "scope": "java-accessor-call"
+        },
+        {
+          "lines": "98",
+          "path": "module-cs/erp-cs-service/src/main/java/app/erp/cs/service/processor/ErpCsTicketScanOverdueTicketsProcessor.java",
+          "scope": "java-accessor-call"
+        },
+        {
+          "lines": "98",
+          "path": "module-cs/erp-cs-service/src/main/java/app/erp/cs/service/processor/ErpCsTicketScanOverdueTicketsProcessor.java",
+          "scope": "java-accessor-call"
+        },
+        {
+          "lines": "142",
+          "path": "module-cs/erp-cs-service/src/main/java/app/erp/cs/service/processor/ErpCsTicketScanOverdueTicketsProcessor.java",
+          "scope": "java-accessor-call"
+        }
+      ],
+      "epistemic": "measured"
+    },
+    {
+      "channel": "mybatis-mapper-xml",
+      "pattern": "literal word-boundary field token in committed mapper XML referencing the entity",
+      "scope": "data-plane:erp-committed-c889aab2f; range:committed mapper XML files",
+      "hitCount": 0,
+      "sweepEvidence": [
+        {
+          "lines": "0",
+          "path": "field-sweep:no-hit:mybatis-mapper-xml",
+          "scope": "data-plane:erp-committed-c889aab2f; range:committed mapper XML files"
+        },
+        {
+          "lines": "0",
+          "path": "field-sweep:no-hit:mybatis-mapper-xml",
+          "scope": "data-plane:erp-committed-c889aab2f; range:committed mapper XML files"
+        },
+        {
+          "lines": "0",
+          "path": "field-sweep:no-hit:mybatis-mapper-xml",
+          "scope": "data-plane:erp-committed-c889aab2f; range:committed mapper XML files"
+        },
+        {
+          "lines": "0",
+          "path": "field-sweep:no-hit:mybatis-mapper-xml",
+          "scope": "data-plane:erp-committed-c889aab2f; range:committed mapper XML files"
+        }
+      ],
+      "epistemic": "heuristic"
+    },
+    {
+      "channel": "property-copy",
+      "pattern": "literal word-boundary field token in OrmEntityCopier copy sites + custom action Input/OutputBean (standard CRUD beans excluded)",
+      "scope": "data-plane:erp-committed-c889aab2f; range:src/main Java OrmEntityCopier sites + custom action beans",
+      "hitCount": 0,
+      "sweepEvidence": [
+        {
+          "lines": "0",
+          "path": "field-sweep:no-hit:property-copy",
+          "scope": "data-plane:erp-committed-c889aab2f; range:src/main Java OrmEntityCopier sites + custom action beans"
+        },
+        {
+          "lines": "0",
+          "path": "field-sweep:no-hit:property-copy",
+          "scope": "data-plane:erp-committed-c889aab2f; range:src/main Java OrmEntityCopier sites + custom action beans"
+        },
+        {
+          "lines": "0",
+          "path": "field-sweep:no-hit:property-copy",
+          "scope": "data-plane:erp-committed-c889aab2f; range:src/main Java OrmEntityCopier sites + custom action beans"
+        },
+        {
+          "lines": "0",
+          "path": "field-sweep:no-hit:property-copy",
+          "scope": "data-plane:erp-committed-c889aab2f; range:src/main Java OrmEntityCopier sites + custom action beans"
+        }
+      ],
+      "epistemic": "measured"
+    },
+    {
+      "channel": "runtime-activation",
+      "pattern": "runtime capture page JSON name/fieldName literal for @mutation/@query-referenced entity",
+      "scope": "data-plane:analyzed-erp-runtime-pages; range:captured *.page.json (non-source) referencing the entity",
+      "hitCount": 0,
+      "sweepEvidence": [
+        {
+          "lines": "1",
+          "path": "/Volumes/data2/app/nop-app-kms/analyzed/erp-runtime/pages/erp/cs/pages/ErpCsTicket/main.page.json",
+          "scope": "runtime-page-field:crud-own-page"
+        },
+        {
+          "lines": "1",
+          "path": "/Volumes/data2/app/nop-app-kms/analyzed/erp-runtime/pages/erp/cs/pages/ErpCsTicket/main.page.json",
+          "scope": "runtime-page-field:crud-own-page"
+        },
+        {
+          "lines": "1",
+          "path": "/Volumes/data2/app/nop-app-kms/analyzed/erp-runtime/pages/erp/cs/pages/ErpCsTicket/main.page.json",
+          "scope": "runtime-page-field:crud-own-page"
+        },
+        {
+          "lines": "0",
+          "path": "field-sweep:no-hit:runtime-activation",
+          "scope": "data-plane:analyzed-erp-runtime-pages; range:captured *.page.json (non-source) referencing the entity"
+        },
+        {
+          "lines": "0",
+          "path": "field-sweep:no-hit:runtime-activation",
+          "scope": "data-plane:analyzed-erp-runtime-pages; range:captured *.page.json (non-source) referencing the entity"
+        },
+        {
+          "lines": "0",
+          "path": "field-sweep:no-hit:runtime-activation",
+          "scope": "data-plane:analyzed-erp-runtime-pages; range:captured *.page.json (non-source) referencing the entity"
+        }
+      ],
+      "epistemic": "measured"
+    },
+    {
+      "channel": "view-binding",
+      "pattern": "WI3 P5 useFacts channel=view-binding, consumer-owned entity + candidateTarget/surface field token",
+      "scope": "data-plane:wi3-p5-usefacts; range:channel=view-binding facts of the entity model directory",
+      "hitCount": 0,
+      "sweepEvidence": [
+        {
+          "lines": "0",
+          "path": "field-sweep:no-hit:view-binding",
+          "scope": "data-plane:wi3-p5-usefacts; range:channel=view-binding facts of the entity model directory"
+        },
+        {
+          "lines": "0",
+          "path": "field-sweep:no-hit:view-binding",
+          "scope": "data-plane:wi3-p5-usefacts; range:channel=view-binding facts of the entity model directory"
+        },
+        {
+          "lines": "0",
+          "path": "field-sweep:no-hit:view-binding",
+          "scope": "data-plane:wi3-p5-usefacts; range:channel=view-binding facts of the entity model directory"
+        },
+        {
+          "lines": "0",
+          "path": "field-sweep:no-hit:view-binding",
+          "scope": "data-plane:wi3-p5-usefacts; range:channel=view-binding facts of the entity model directory"
+        }
+      ],
+      "epistemic": "measured"
+    },
+    {
+      "channel": "xbiz-xpl",
+      "pattern": "<source> CDATA literal field token for the owning entity (literal layer only; AST deferred to WI7)",
+      "scope": "data-plane:erp-committed-c889aab2f; range:erp/*/model/<Entity>/<Entity>.xbiz <source> blocks",
+      "hitCount": 0,
+      "sweepEvidence": [
+        {
+          "lines": "0",
+          "path": "field-sweep:no-hit:xbiz-xpl",
+          "scope": "data-plane:erp-committed-c889aab2f; range:erp/*/model/<Entity>/<Entity>.xbiz <source> blocks"
+        },
+        {
+          "lines": "0",
+          "path": "field-sweep:no-hit:xbiz-xpl",
+          "scope": "data-plane:erp-committed-c889aab2f; range:erp/*/model/<Entity>/<Entity>.xbiz <source> blocks"
+        },
+        {
+          "lines": "0",
+          "path": "field-sweep:no-hit:xbiz-xpl",
+          "scope": "data-plane:erp-committed-c889aab2f; range:erp/*/model/<Entity>/<Entity>.xbiz <source> blocks"
+        },
+        {
+          "lines": "0",
+          "path": "field-sweep:no-hit:xbiz-xpl",
+          "scope": "data-plane:erp-committed-c889aab2f; range:erp/*/model/<Entity>/<Entity>.xbiz <source> blocks"
+        }
+      ],
+      "epistemic": "measured"
+    }
+  ],
+  "valid": true
+}

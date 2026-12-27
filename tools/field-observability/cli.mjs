@@ -79,13 +79,14 @@ export function certifyInput(input) {
       evidence: entry.evidence,
       epistemic: entry.epistemic,
       expectedVerdict: entry.expectedVerdict,
+      unprovableChannels: entry.unprovableChannels,
     });
     const digest = certificateDigest({
       proposition: entry.proposition, axes: result.axes, evidence: entry.evidence,
     });
     const gate = makeNegationGate(evaluateConditions({
       proposition: entry.proposition, axes: result.axes, evidence: entry.evidence, digest,
-    }));
+    }), result.unprovableChannels ?? []);
     return orderCertificate({
       schema: CERTIFICATE_SCHEMA,
       runId,

@@ -6,28 +6,23 @@
 // downgraded to coverage: unknown and verdict: unknown (never absent/unused).
 
 import {
+  CHANNEL_UNIVERSE,
   EVIDENCE_FIELDS,
   GATE_CONDITIONS,
   NEGATION_GATE_KEYS,
+  NEGATION_GATE_OPTIONAL_KEYS,
   assertClosedKeys,
   certificateDigest,
   compareUtf8,
   isNegationProposition,
   isNonEmptyString,
+  validateUnprovableChannels,
   validateAxes,
   validateEvidence,
 } from './certificate.mjs';
 
-/** Closed channel universe; WI7 registers per-channel sweep specifications on this set. */
-export const CHANNEL_UNIVERSE = Object.freeze([
-  'java-accessor',
-  'property-copy',
-  'mybatis-mapper-xml',
-  'xbiz-xpl',
-  'view-binding',
-  'config-key-consumer',
-  'runtime-activation',
-]);
+/** Closed channel universe; defined in certificate.mjs (contract layer), re-exported here. */
+export { CHANNEL_UNIVERSE };
 
 const PLACEHOLDER_PATTERNS = new Set(['none', 'n/a', 'na', 'unknown', 'unspecified', 'todo', '?', '-']);
 
@@ -93,14 +88,18 @@ export function evaluateConditions({ proposition, axes, evidence, digest }) {
   };
 }
 
-export function makeNegationGate(conditions) {
+export function makeNegationGate(conditions, unprovableChannels = []) {
   assertClosedKeys(conditions, GATE_CONDITIONS, 'negationGate.conditions');
   const passed = GATE_CONDITIONS.every((c) => conditions[c] === true);
-  return { passed, conditions: Object.fromEntries(GATE_CONDITIONS.map((c) => [c, conditions[c]])) };
+  const credited = validateUnprovableChannels(unprovableChannels, 'negationGate.unprovableChannels', 2);
+  const gate = { passed, conditions: Object.fromEntries(GATE_CONDITIONS.map((c) => [c, conditions[c]])) };
+  // Write the credited key only when non-empty: keyless gates stay byte-stable legacy.
+  if (credited.length) gate.unprovableChannels = credited;
+  return gate;
 }
 
 export function negateGate(gate) {
-  assertClosedKeys(gate, NEGATION_GATE_KEYS, 'negationGate');
+  assertClosedKeys(gate, NEGATION_GATE_KEYS, 'negationGate', 2, NEGATION_GATE_OPTIONAL_KEYS);
   return gate.passed === true;
 }
 
@@ -114,9 +113,10 @@ export function coreGateConditions(evidence) {
   };
 }
 
-export function deriveVerdict({ proposition, axes, evidence, epistemic, expectedVerdict }) {
+export function deriveVerdict({ proposition, axes, evidence, epistemic, expectedVerdict, unprovableChannels }) {
   validateAxes(axes);
   validateEvidence(evidence);
+  const unprovable = validateUnprovableChannels(unprovableChannels, 'unprovableChannels', 2);
   const core = coreGateConditions(evidence);
   const corePassed = Object.values(core).every((ok) => ok === true);
   const negation = isNegationProposition(proposition, axes, expectedVerdict);
@@ -124,7 +124,10 @@ export function deriveVerdict({ proposition, axes, evidence, epistemic, expected
   let finalAxes = { ...axes };
   let verdict;
   if (negation) {
-    if (corePassed) {
+    // Credited discipline: gate passed AND unprovable channels present means the
+    // zero-hit field stays conservative unknown (no-hit ≠ absent); gate passed with
+    // an empty unprovable set keeps the legacy not-covered/refuted conclusion.
+    if (corePassed && unprovable.length === 0) {
       finalAxes.coverage = 'not-covered';
       verdict = 'refuted';
     } else {
@@ -132,11 +135,15 @@ export function deriveVerdict({ proposition, axes, evidence, epistemic, expected
       finalAxes.coverage = 'unknown';
       verdict = 'unknown';
     }
-    if (expectedVerdict === 'unknown' && corePassed) {
+    if (expectedVerdict === 'unknown' && corePassed && unprovable.length === 0) {
       throw Object.assign(new Error('expectedVerdict "unknown" contradicts a passing negation gate'), { exit: 1 });
     }
-    if (expectedVerdict === 'refuted' && !corePassed) {
-      throw Object.assign(new Error('expectedVerdict "refuted" contradicts a failing negation gate'), { exit: 1 });
+    if (expectedVerdict === 'refuted' && (unprovable.length > 0 || !corePassed)) {
+      throw Object.assign(
+        new Error(unprovable.length > 0
+          ? 'expectedVerdict "refuted" contradicts unprovable-channel credit veto'
+          : 'expectedVerdict "refuted" contradicts a failing negation gate'),
+        { exit: 1 });
     }
   } else {
     verdict = expectedVerdict ?? (finalAxes.coverage === 'covered' ? 'proved' : 'unknown');
@@ -148,7 +155,7 @@ export function deriveVerdict({ proposition, axes, evidence, epistemic, expected
     }
   }
 
-  return { axes: finalAxes, corePassed, verdict, epistemic };
+  return { axes: finalAxes, corePassed, verdict, epistemic, unprovableChannels: unprovable };
 }
 
 /**
@@ -189,13 +196,22 @@ export function verifyCertificate(cert, runId) {
   if (!['proved', 'refuted', 'unknown'].includes(cert.verdict)) problems.push('illegal verdict');
 
   let gate;
+  let unprovable = [];
+  let unprovableValid = true;
   try {
     const conditions = evaluateConditions({
       proposition: cert.proposition, axes: cert.axes, evidence: cert.evidence, digest: cert.digest,
     });
     gate = makeNegationGate(conditions);
-    assertClosedKeys(cert.negationGate, NEGATION_GATE_KEYS, 'certificate.negationGate', 1);
+    assertClosedKeys(cert.negationGate, NEGATION_GATE_KEYS, 'certificate.negationGate', 1, NEGATION_GATE_OPTIONAL_KEYS);
     assertClosedKeys(cert.negationGate.conditions, GATE_CONDITIONS, 'certificate.negationGate.conditions', 1);
+    // Cert-side credited key carries the identical closed rules as the input side.
+    try {
+      unprovable = validateUnprovableChannels(cert.negationGate.unprovableChannels, 'certificate.negationGate.unprovableChannels', 1);
+    } catch (e) {
+      unprovableValid = false;
+      throw e;
+    }
     for (const c of GATE_CONDITIONS) {
       if (cert.negationGate.conditions[c] !== conditions[c]) problems.push(`negationGate.conditions.${c} mismatch`);
     }
@@ -205,9 +221,15 @@ export function verifyCertificate(cert, runId) {
   }
 
   const negation = isNegationProposition(cert.proposition, cert.axes);
-  if (negation && gate) {
+  if (negation && gate && unprovableValid) {
     if (gate.passed) {
-      if (cert.axes.coverage !== 'not-covered' || cert.verdict !== 'refuted') {
+      if (unprovable.length > 0) {
+        // Credited: gate passed ∧ unprovable channel present ⇒ conservative unknown is
+        // the legal and mandatory representation (never not-covered/absent/refuted).
+        if (cert.axes.coverage !== 'unknown' || cert.verdict !== 'unknown') {
+          problems.push('passing negation gate with unprovable channels must stay coverage=unknown and verdict=unknown');
+        }
+      } else if (cert.axes.coverage !== 'not-covered' || cert.verdict !== 'refuted') {
         problems.push('passing negation gate must yield coverage=not-covered and verdict=refuted');
       }
     } else if (cert.axes.coverage !== 'unknown' || cert.verdict !== 'unknown') {

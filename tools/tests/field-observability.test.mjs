@@ -329,3 +329,147 @@ test('CLI command set coexists with WI7 sweep|synthetic-check|replay while WI6 i
   const replayOut = path.join(dir, 'replay.json');
   assert.equal(runCli(['replay', '--fixtures', replayDir, '--out', replayOut]).status, 0);
 });
+
+// ---------------------------------------------------------------------------
+// Credited discipline (plan 2026-12-28-0055-field-cert-kernel-credited-plan):
+// negationGate.unprovableChannels optional key; gate passed ∧ unprovable
+// non-empty ⇒ conservative unknown/unknown legal and mandatory; gate passed ∧
+// unprovable empty ⇒ legacy not-covered/refuted (problem string preserved).
+// ---------------------------------------------------------------------------
+
+/** T1/T6 shape: a gate-passed zero-hit negation entry carrying unprovableChannels. */
+function creditedInput(channels = ['mybatis-mapper-xml']) {
+  const entry = clone(valid.certificates[0]);
+  entry.axes.coverage = 'unknown'; // honest pre-gate axis; the credited rule keeps it unknown
+  delete entry.expectedVerdict;
+  if (channels !== null) entry.unprovableChannels = channels;
+  return { schema: INPUT_SCHEMA, certificates: [entry] };
+}
+
+test('T1 gate passed + unprovableChannels non-empty ⇒ verifyCertificate clean, unknown/unknown legal', () => {
+  const input = creditedInput();
+  validateInput(input); // closed-key + closed-universe legality on the input side
+  const bundle = certifyInput(input);
+  const cert = bundle.certificates[0];
+  assert.equal(cert.negationGate.passed, true);
+  assert.deepEqual(cert.negationGate.unprovableChannels, ['mybatis-mapper-xml']);
+  assert.equal(cert.axes.coverage, 'unknown');
+  assert.equal(cert.verdict, 'unknown');
+  assert.deepEqual(verifyCertificate(cert, bundle.runId), []);
+  assert.deepEqual(verifyBundle(bundle), []);
+});
+
+test('T2 gate passed + all-measured zero-hit (unprovableChannels empty) ⇒ legacy not-covered/refuted forced; unknown/unknown named-rejected with the verbatim legacy string', () => {
+  // (a) Emit side: empty/absent unprovableChannels keeps the legacy conclusion byte-stable.
+  const legacy = certifyInput(creditedInput(null)).certificates[0];
+  assert.equal(legacy.axes.coverage, 'not-covered');
+  assert.equal(legacy.verdict, 'refuted');
+  assert.equal(legacy.negationGate.unprovableChannels, undefined); // keyless = byte-stable
+  assert.deepEqual(verifyCertificate(legacy, legacy.runId), []);
+  const legacyInputEntry = clone(creditedInput(null).certificates[0]);
+  legacyInputEntry.expectedVerdict = 'refuted';
+  const legacyBundle = certifyInput({ schema: INPUT_SCHEMA, certificates: [legacyInputEntry] });
+  assert.equal(legacyBundle.certificates[0].axes.coverage, 'not-covered');
+
+  // (b) Verify side: a hand-forged gate-passed unknown/unknown WITHOUT unprovableChannels
+  //     is named-rejected with the legacy problem string preserved verbatim.
+  const forged = clone(certifyInput(positiveNegationInput()).certificates[0]);
+  forged.axes.coverage = 'unknown';
+  forged.verdict = 'unknown';
+  forged.digest = certificateDigest({ proposition: forged.proposition, axes: forged.axes, evidence: forged.evidence });
+  const conditions = evaluateConditions({
+    proposition: forged.proposition, axes: forged.axes, evidence: forged.evidence, digest: forged.digest,
+  });
+  assert.equal(Object.values(conditions).every(Boolean), true);
+  forged.negationGate = makeNegationGate(conditions);
+  assert.equal(forged.negationGate.passed, true);
+  assert.deepEqual(
+    verifyCertificate(forged, forged.runId),
+    ['passing negation gate must yield coverage=not-covered and verdict=refuted'],
+  );
+  // The same forgery WITH unprovableChannels present becomes the legal credited shape.
+  const credited = clone(forged);
+  credited.negationGate.unprovableChannels = ['mybatis-mapper-xml'];
+  assert.deepEqual(verifyCertificate(credited, credited.runId), []);
+});
+
+test('T3 gate failed ⇒ unknown/unknown unchanged regardless of unprovableChannels', () => {
+  const downgraded = certifyInput(reject).certificates[0];
+  assert.equal(downgraded.negationGate.passed, false);
+  assert.equal(downgraded.axes.coverage, 'unknown');
+  assert.equal(downgraded.verdict, 'unknown');
+  const withKey = clone(creditedInput());
+  withKey.certificates[0].evidence.hitCount = 1;
+  const bundle = certifyInput(withKey);
+  assert.equal(bundle.certificates[0].negationGate.passed, false);
+  assert.equal(bundle.certificates[0].axes.coverage, 'unknown');
+  assert.equal(bundle.certificates[0].verdict, 'unknown');
+  assert.deepEqual(verifyBundle(bundle), []);
+});
+
+test('T4 illegal unprovableChannels fail loud on both sides (input validateInput + certificate verifyCertificate)', () => {
+  const illegal = [
+    () => creditedInput(['no-such-channel']), // unknown channel
+    () => creditedInput(['java-accessor', 'java-accessor']), // duplicate
+  ];
+  for (const make of illegal) {
+    const input = make();
+    assert.throws(() => validateInput(input), /unprovableChannels/);
+    assert.throws(() => certifyInput(input), /unprovableChannels/);
+  }
+  const notArray = creditedInput();
+  notArray.certificates[0].unprovableChannels = 'mybatis-mapper-xml';
+  assert.throws(() => validateInput(notArray), /unprovableChannels: expected array/);
+
+  // Cert side: the same closed rules apply to negationGate.unprovableChannels (exit-1 problem strings).
+  const bundle = certifyInput(creditedInput());
+  for (const bad of [['no-such-channel'], ['java-accessor', 'java-accessor'], 'mybatis-mapper-xml']) {
+    const cert = clone(bundle.certificates[0]);
+    cert.negationGate.unprovableChannels = bad;
+    const problems = verifyCertificate(cert, bundle.runId);
+    assert.equal(problems.length, 1, JSON.stringify(problems));
+    assert.match(problems[0], /certificate\.negationGate\.unprovableChannels/);
+    const certFile = tmpFile('cert-side-illegal.json', { schema: 'field-certificate-bundle-v1', runId: bundle.runId, certificates: [cert] });
+    const run = runCli(['verify', '--input', certFile]);
+    assert.equal(run.status, 1);
+    assert.match(run.stderr, /certificate\.negationGate\.unprovableChannels/);
+  }
+});
+
+test('T5 legacy certificates without the key (incl. replay-fixture shapes) still verify clean', () => {
+  assert.deepEqual(verifyBundle(certifyInput(valid)), []);
+  for (const entry of valid.certificates) {
+    const bundle = certifyInput({ schema: INPUT_SCHEMA, certificates: [clone(entry)] });
+    assert.deepEqual(verifyBundle(bundle), []);
+  }
+  const bundle = certifyInput(valid);
+  const cert = bundle.certificates[0];
+  assert.equal(cert.negationGate.unprovableChannels, undefined);
+  // certify --input of a keyless legacy input document reproduces the byte-identical bundle.
+  const rerun = certifyInput(JSON.parse(JSON.stringify(valid)));
+  assert.equal(`${JSON.stringify(rerun, null, 2)}\n`, `${JSON.stringify(bundle, null, 2)}\n`);
+});
+
+test('T6 certify emit threads entry.unprovableChannels into deriveVerdict; credited bundle verifies clean', () => {
+  const input = creditedInput(['mybatis-mapper-xml', 'xbiz-xpl']);
+  const bundle = certifyInput(input);
+  const cert = bundle.certificates[0];
+  assert.deepEqual(cert.negationGate.unprovableChannels, ['mybatis-mapper-xml', 'xbiz-xpl']);
+  assert.equal(cert.axes.coverage, 'unknown');
+  assert.equal(cert.verdict, 'unknown');
+  assert.deepEqual(verifyBundle(bundle), []);
+  // expectedVerdict cross-checks: credited veto rejects expectedVerdict 'refuted'...
+  const refuted = creditedInput();
+  refuted.certificates[0].expectedVerdict = 'refuted';
+  assert.throws(() => certifyInput(refuted), /contradicts unprovable-channel credit veto/);
+  // ...while expectedVerdict 'unknown' is now legal on a credited gate-passed negation.
+  const unknownExpected = creditedInput();
+  unknownExpected.certificates[0].expectedVerdict = 'unknown';
+  const b = certifyInput(unknownExpected);
+  assert.equal(b.certificates[0].verdict, 'unknown');
+  assert.deepEqual(verifyBundle(b), []);
+  // ...and the legacy contradiction (unknown + passing all-measured gate) stays rejected.
+  const legacyUnknown = creditedInput(null);
+  legacyUnknown.certificates[0].expectedVerdict = 'unknown';
+  assert.throws(() => certifyInput(legacyUnknown), /contradicts a passing negation gate/);
+});

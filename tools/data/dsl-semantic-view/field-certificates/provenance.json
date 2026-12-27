@@ -1,0 +1,84 @@
+{
+  "schema": "field-certificate-provenance-v1",
+  "sourceHead": "0a922ee97",
+  "erpCommit": "c889aab2f",
+  "headDivergence": {
+    "disposition": "unprovable(head-divergence)",
+    "erpHeadObserved": "0a922ee97",
+    "revisionRef": "c889aab2f"
+  },
+  "inputs": {
+    "path": "tools/data/dsl-semantic-view/e3-consumption.json",
+    "sha256": "8f6bd996dc57274879c2c699b8255db0403f2815a436ccc08f9e05744c37c891",
+    "pinnedSha256": "8f6bd996dc57274879c2c699b8255db0403f2815a436ccc08f9e05744c37c891",
+    "erpCommitArg": "c889aab2f"
+  },
+  "certificates": [
+    {
+      "targetField": "entity:app.erp.cs.dao.entity.ErpCsTicket.field:progress",
+      "subject": "entity:app.erp.cs.dao.entity.ErpCsTicket.field:progress",
+      "state": "absent",
+      "proposition": "field entity:app.erp.cs.dao.entity.ErpCsTicket.field:progress never used outside generated CRUD base (seven-channel sweep)",
+      "digest": "7e4f6d3a3e2b599c535bad6d82618921952009c38c6e9be29fcbf267e81f9f7d",
+      "coverage": "unknown",
+      "verdict": "unknown",
+      "epistemic": "heuristic",
+      "hitCount": 0,
+      "negationGatePassed": true,
+      "failedConditions": [],
+      "degraded": false,
+      "creditVetoReason": "epistemic heuristic is not measured (unscannable channels: mybatis-mapper-xml); no-hit is never absent"
+    },
+    {
+      "targetField": "entity:app.erp.cs.dao.entity.ErpCsTicket.field:lastEscalationAt",
+      "subject": "entity:app.erp.cs.dao.entity.ErpCsTicket.field:lastEscalationAt",
+      "state": "present",
+      "proposition": "field entity:app.erp.cs.dao.entity.ErpCsTicket.field:lastEscalationAt never used outside generated CRUD base (seven-channel sweep)",
+      "digest": "a13f66a58d429a4859b0800e3bceaee1256cf63cc9f3bc6a96cb3a616720c588",
+      "coverage": "unknown",
+      "verdict": "unknown",
+      "epistemic": "heuristic",
+      "hitCount": 4,
+      "negationGatePassed": false,
+      "failedConditions": [
+        "zeroHitsConsistent"
+      ],
+      "degraded": true,
+      "creditVetoReason": "five-condition gate failed: zeroHitsConsistent"
+    },
+    {
+      "targetField": "entity:app.erp.cs.dao.entity.ErpCsTicket.field:escalationCount",
+      "subject": "entity:app.erp.cs.dao.entity.ErpCsTicket.field:escalationCount",
+      "state": "present",
+      "proposition": "field entity:app.erp.cs.dao.entity.ErpCsTicket.field:escalationCount never used outside generated CRUD base (seven-channel sweep)",
+      "digest": "0f6d9e3b0585d47f7818ec305f87d618ef11c271e139092010a226e7f7ff4936",
+      "coverage": "unknown",
+      "verdict": "unknown",
+      "epistemic": "heuristic",
+      "hitCount": 3,
+      "negationGatePassed": false,
+      "failedConditions": [
+        "zeroHitsConsistent"
+      ],
+      "degraded": true,
+      "creditVetoReason": "five-condition gate failed: zeroHitsConsistent"
+    },
+    {
+      "targetField": "entity:app.erp.cs.dao.entity.ErpCsTicket.field:lastEscalationLevel",
+      "subject": "entity:app.erp.cs.dao.entity.ErpCsTicket.field:lastEscalationLevel",
+      "state": "present",
+      "proposition": "field entity:app.erp.cs.dao.entity.ErpCsTicket.field:lastEscalationLevel never used outside generated CRUD base (seven-channel sweep)",
+      "digest": "86fdaab9d473b3e02dc08c707a23bc5871586c432b3a8534cf66ac7bbacc8033",
+      "coverage": "unknown",
+      "verdict": "unknown",
+      "epistemic": "heuristic",
+      "hitCount": 3,
+      "negationGatePassed": false,
+      "failedConditions": [
+        "zeroHitsConsistent"
+      ],
+      "degraded": true,
+      "creditVetoReason": "five-condition gate failed: zeroHitsConsistent"
+    }
+  ]
+}
