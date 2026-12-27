@@ -34,6 +34,161 @@ export interface OperationEntry {
   returns?: string;
 }
 
+/** M6-WI19: one closed row of the capability projection catalog
+ *  (`capability-catalog-mcp-v1`). The nine keys are closed; `args` lists the only
+ *  registered parameter keys the controlled service seam accepts. */
+export interface CapabilityProjectionRow {
+  readonly id: string;
+  readonly rpc: string;
+  readonly mcpTool: string;
+  readonly cli: string;
+  readonly scope: string;
+  readonly responseSchema: string;
+  readonly direction: 'in' | 'out' | 'both';
+  readonly epistemic: 'proved' | 'measured' | 'heuristic' | 'judged';
+  readonly args: readonly string[];
+}
+
+/** The single read-only capability projection table (12 rows, fixed order).
+ *  Canonical `/r/NopKmsAnalysisApi__*`, MCP 12 read-only tools and the React
+ *  `capabilities` view all project from this one table. */
+export const CAPABILITY_CATALOG_MCP_V1: readonly CapabilityProjectionRow[] = Object.freeze(
+  ([
+    {
+      id: 'capability_denominator',
+      rpc: 'NopKmsAnalysisApi__CapabilityDenominator',
+      mcpTool: 'capability_denominator',
+      cli: 'node tools/analysis-denominator.mjs',
+      scope: 'search',
+      responseSchema: 'analysis-denominator-v1',
+      direction: 'in',
+      epistemic: 'measured',
+      args: ['root', 'erp', 'json'],
+    },
+    {
+      id: 'capability_coverage',
+      rpc: 'NopKmsAnalysisApi__CapabilityCoverage',
+      mcpTool: 'capability_coverage',
+      cli: 'node tools/check-coverage.mjs --gate-status',
+      scope: 'search',
+      responseSchema: 'coverage-check-v1',
+      direction: 'in',
+      epistemic: 'measured',
+      args: ['denominator', 'root', 'erp', 'offline'],
+    },
+    {
+      id: 'semantic_validate',
+      rpc: 'NopKmsAnalysisApi__SemanticValidate',
+      mcpTool: 'semantic_validate',
+      cli: 'node tools/semantic-core/cli.mjs validate',
+      scope: 'search',
+      responseSchema: 'semantic-validation-v1',
+      direction: 'both',
+      epistemic: 'proved',
+      args: ['input'],
+    },
+    {
+      id: 'semantic_prove',
+      rpc: 'NopKmsAnalysisApi__SemanticProve',
+      mcpTool: 'semantic_prove',
+      cli: 'node tools/semantic-core/cli.mjs prove',
+      scope: 'search',
+      responseSchema: 'semantic-verdict-v1',
+      direction: 'both',
+      epistemic: 'proved',
+      args: ['input', 'engine'],
+    },
+    {
+      id: 'semantic_analyze_change',
+      rpc: 'NopKmsAnalysisApi__SemanticAnalyzeChange',
+      mcpTool: 'semantic_analyze_change',
+      cli: 'node tools/semantic-core/cli.mjs analyze-change',
+      scope: 'search',
+      responseSchema: 'semantic-analysis-v1',
+      direction: 'both',
+      epistemic: 'proved',
+      args: ['input'],
+    },
+    {
+      id: 'field_certificate',
+      rpc: 'NopKmsAnalysisApi__FieldCertificate',
+      mcpTool: 'field_certificate',
+      cli: 'node tools/field-observability/cli.mjs certify',
+      scope: 'search',
+      responseSchema: 'field-certificate-bundle-v1',
+      direction: 'both',
+      epistemic: 'measured',
+      args: ['input'],
+    },
+    {
+      id: 'field_channel_negation',
+      rpc: 'NopKmsAnalysisApi__FieldChannelNegation',
+      mcpTool: 'field_channel_negation',
+      cli: 'node tools/field-observability/cli.mjs sweep',
+      scope: 'search',
+      responseSchema: 'field-channel-report-v1',
+      direction: 'in',
+      epistemic: 'measured',
+      args: ['input'],
+    },
+    {
+      id: 'runtime_differential',
+      rpc: 'NopKmsAnalysisApi__RuntimeDifferential',
+      mcpTool: 'runtime_differential',
+      cli: 'node tools/fsm-lib/runtime-differential-cli.mjs step-diff',
+      scope: 'search',
+      responseSchema: 'runtime-step-diff-v1',
+      direction: 'both',
+      epistemic: 'proved',
+      args: ['trace'],
+    },
+    {
+      id: 'quantity_obligations',
+      rpc: 'NopKmsAnalysisApi__QuantityObligations',
+      mcpTool: 'quantity_obligations',
+      cli: 'node tools/quantity-obligations.mjs',
+      scope: 'search',
+      responseSchema: 'obligation-verdict-v1',
+      direction: 'both',
+      epistemic: 'proved',
+      args: ['input'],
+    },
+    {
+      id: 'derived_family',
+      rpc: 'NopKmsAnalysisApi__DerivedFamily',
+      mcpTool: 'derived_family',
+      cli: 'node tools/derived-family.mjs',
+      scope: 'search',
+      responseSchema: 'derived-family-model-v1',
+      direction: 'in',
+      epistemic: 'heuristic',
+      args: ['model', 'shadows', 'layouts', 'change', 'graph'],
+    },
+    {
+      id: 'unified_change_plan',
+      rpc: 'NopKmsAnalysisApi__UnifiedChangePlan',
+      mcpTool: 'unified_change_plan',
+      cli: 'node tools/unified-change-plan.mjs',
+      scope: 'search',
+      responseSchema: 'unified-change-plan-v1',
+      direction: 'both',
+      epistemic: 'heuristic',
+      args: ['pattern', 'entity', 'action', 'key', 'field', 'derived'],
+    },
+    {
+      id: 'draft_validate',
+      rpc: 'NopKmsAnalysisApi__DraftValidate',
+      mcpTool: 'draft_validate',
+      cli: 'node tools/validate-draft.mjs',
+      scope: 'search',
+      responseSchema: 'draft-gate-v1',
+      direction: 'both',
+      epistemic: 'judged',
+      args: ['input'],
+    },
+  ] as const).map((row) => Object.freeze({ ...row, args: Object.freeze(row.args) })),
+);
+
 /** The one registry. */
 export const OPERATIONS: OperationEntry[] = [
   {
@@ -236,6 +391,18 @@ export const OPERATIONS: OperationEntry[] = [
     example: { method: 'GET', path: '/openapi.json' },
     returns: 'OpenAPI 3.1 document',
   },
+  ...CAPABILITY_CATALOG_MCP_V1.map((row) => ({
+    id: `rpc-${row.id}`,
+    methods: ['GET', 'POST'] as string[],
+    path: `/r/${row.rpc}`,
+    rpc: row.rpc,
+    scope: row.scope,
+    summary: `read-only ${row.id} capability projection (${row.responseSchema}; direction ${row.direction}; epistemic ${row.epistemic})`,
+    usage: `Controlled read-only projection of ${row.cli}; returns the {schema,runId,data} three-key envelope.`,
+    example: { method: 'GET' as const, path: `/r/${row.rpc}` },
+    params: Object.fromEntries(row.args.map((key) => [key, `registered closed ${key} argument`])),
+    returns: '{schema,runId,data}',
+  })),
 ];
 
 export const API_VERSION = '0.2.0';

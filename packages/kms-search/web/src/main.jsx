@@ -40,6 +40,7 @@ import ReaderDrawer from './components/reader-drawer.jsx';
 import TraceabilityViews from './components/traceability.jsx';
 import ActivityView from './components/activity-view.jsx';
 import FieldImpactView from './components/field-impact.jsx';
+import CapabilityPanel from './components/capability-panel.jsx';
 import HelpDialog from './components/help-dialog.jsx';
 import Toast from './components/toast.jsx';
 
@@ -61,7 +62,9 @@ const TUNING_DEFAULTS = {
 
 function readView() {
   const v = new URLSearchParams(location.search).get('view');
-  return v === 'traceability' || v === 'activity' || v === 'field-impact' ? v : 'search';
+  return v === 'traceability' || v === 'activity' || v === 'field-impact' || v === 'capabilities'
+    ? v
+    : 'search';
 }
 
 function readTheme() {
@@ -673,6 +676,12 @@ function App() {
             <FieldImpactView />
           </div>
         ) : null}
+
+        {view === 'capabilities' ? (
+          <div className="view-wrap">
+            <CapabilityPanel />
+          </div>
+        ) : null}
       </main>
 
       <ReaderDrawer
@@ -705,6 +714,13 @@ function App() {
           onClick={() => changeView(view === 'field-impact' ? 'search' : 'field-impact')}
         >
           {view === 'field-impact' ? '返回检索' : '字段影响分析'}
+        </button>
+        <button
+          type="button"
+          className="btn ghost sm"
+          onClick={() => changeView(view === 'capabilities' ? 'search' : 'capabilities')}
+        >
+          {view === 'capabilities' ? '返回检索' : '全能力投影'}
         </button>
       </footer>
     </>

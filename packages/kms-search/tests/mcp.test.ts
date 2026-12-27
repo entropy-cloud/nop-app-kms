@@ -122,8 +122,10 @@ void test('MCP handshake: initialize -> tools/list -> tools/call runs a real sea
   client.send({ jsonrpc: '2.0', method: 'notifications/initialized' });
 
   const tools = await client.request(2, 'tools/list', {});
+  const names = tools.result.tools.map((x: any) => x.name);
+  assert.equal(names.length, 29);
   assert.deepEqual(
-    tools.result.tools.map((x: any) => x.name),
+    names.slice(0, 17),
     [
       'search',
       'deepsearch',
@@ -144,6 +146,20 @@ void test('MCP handshake: initialize -> tools/list -> tools/call runs a real sea
       'field_impact',
     ],
   );
+  assert.deepEqual(names.slice(17), [
+    'capability_denominator',
+    'capability_coverage',
+    'semantic_validate',
+    'semantic_prove',
+    'semantic_analyze_change',
+    'field_certificate',
+    'field_channel_negation',
+    'runtime_differential',
+    'quantity_obligations',
+    'derived_family',
+    'unified_change_plan',
+    'draft_validate',
+  ]);
   assert.equal(tools.result.tools[0].inputSchema.required[0], 'q');
   // tool descriptions are written for the agent: they say when to dig deeper
   assert.match(tools.result.tools[0].description, /dig_deeper/);
@@ -867,9 +883,10 @@ void test('M3-WI9 derived_knowledge: registered read-only, mirrors canonical, pr
   const list: any = await handle({ jsonrpc: '2.0', id: 1, method: 'tools/list', params: {} });
   const names = list.result.tools.map((tool: any) => tool.name);
   assert.ok(names.includes('derived_knowledge'));
-  // exactly one derived-knowledge tool, and no mutation verb anywhere on the surface
+  // exactly one derived-knowledge tool (derived_family is the WI19 capability
+  // projection), and no mutation verb anywhere on the surface
   assert.deepEqual(
-    names.filter((name: string) => name.startsWith('derived')),
+    names.filter((name: string) => name.startsWith('derived_knowledge')),
     ['derived_knowledge'],
   );
   assert.equal(

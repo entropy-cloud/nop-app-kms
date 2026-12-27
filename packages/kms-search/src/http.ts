@@ -96,6 +96,11 @@ import {
   FieldImpactError,
   type FieldImpactOptions,
 } from './field-impact.ts';
+import {
+  capabilityRowBy,
+  runCapabilityProjection,
+  CapabilityProjectionError,
+} from './capability-projection.ts';
 import { bearerFrom, corsHeadersFor } from './auth.ts';
 import type { RegistryDb } from './registry-db.ts';
 import { RegistryError } from './registry-db.ts';
@@ -1920,6 +1925,21 @@ async function serveRpc(state: any, req: any, res: any, url: URL): Promise<void>
       // tools/field-impact.mjs CLI, with no writes and a deterministic field-impact-v1
       // envelope. Missing graph or field is an honest nop error, never a fabricated hit.
       ok(project(fieldImpactData(state, query, body)));
+      return;
+    }
+    if (capabilityRowBy(operation)) {
+      // M6-WI19: single closed catalog seam for all 12 read-only capability
+      // projections. Flat args come only from registered closed keys; the fixed
+      // {schema,runId,data} envelope is returned verbatim (no @selection, no
+      // category rewriting). Failures surface the existing RpcError taxonomy.
+      try {
+        ok(runCapabilityProjection(operation, { ...query, ...body }));
+      } catch (e) {
+        if (e instanceof CapabilityProjectionError) {
+          throw new RpcError(e.code, e.message);
+        }
+        throw e;
+      }
       return;
     }
     if (operation === 'NopKmsSearchApi__graphNeighbors') {

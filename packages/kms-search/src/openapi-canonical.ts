@@ -8,6 +8,8 @@
 // families (LoginApi/NopAuthUser/NopAuthUserRole/NopKmsLibrary/NopKmsLibraryMember/
 // NopKmsApiToken) keep their delivered names and semantics (requirement Non-Goals).
 
+import { CAPABILITY_CATALOG_MCP_V1 } from './api-catalog.ts';
+
 export interface CanonicalOperation {
   /** full operation name, e.g. NopKmsSearchApi__search */
   name: string;
@@ -69,6 +71,18 @@ export const WIKI_OPERATIONS: CanonicalOperation[] = [
   q('NopKmsWikiApi__wikiStatus', 'published wiki status', 'search', '{library,pageCount,trustDistribution,compileKey,sourceKernel,targets}', ['library: library id']),
 ];
 
+/** NopKmsAnalysisApi__* — the 12 capability projection ops (M6-WI19, read-only).
+ *  Projected from the single `capability-catalog-mcp-v1` table. */
+export const ANALYSIS_OPERATIONS: CanonicalOperation[] = CAPABILITY_CATALOG_MCP_V1.map((row) =>
+  q(
+    row.rpc,
+    `read-only ${row.id} capability projection (${row.responseSchema}; direction=${row.direction}; epistemic=${row.epistemic})`,
+    row.scope,
+    '{schema,runId,data}',
+    row.args.map((key) => `${key}: registered closed argument`),
+  ),
+);
+
 /** Preserved (non-renamed) canonical families: names and semantics unchanged. */
 export const PRESERVED_OPERATIONS: CanonicalOperation[] = [
   { name: 'LoginApi__login', method: 'POST', summary: 'principal login -> access/refresh tokens', scope: null, returns: 'LoginResult' },
@@ -100,6 +114,7 @@ export const PRESERVED_OPERATIONS: CanonicalOperation[] = [
 export const ALL_CANONICAL_OPERATIONS: CanonicalOperation[] = [
   ...SEARCH_OPERATIONS,
   ...WIKI_OPERATIONS,
+  ...ANALYSIS_OPERATIONS,
   ...PRESERVED_OPERATIONS,
 ];
 

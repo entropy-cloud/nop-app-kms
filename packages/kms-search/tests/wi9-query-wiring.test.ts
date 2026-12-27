@@ -174,11 +174,11 @@ void test('wiring-impact-symbol: artifact: Java-symbol impact returns non-empty 
 
 // ---- Phase 3: wiring-mcp-graph ----------------------------------------------------
 
-void test('wiring-mcp-graph: MCP surface carries 17 tools incl. graph_neighbors/graph_path/field_impact', async () => {
+void test('wiring-mcp-graph: MCP surface carries 29 tools with first 17 positions frozen', async () => {
   const handler = createMcpHandler({ getState: () => ({}) });
   const list: any = await handler({ jsonrpc: '2.0', id: 1, method: 'tools/list', params: {} });
   const names = list.result.tools.map((tool: any) => tool.name);
-  assert.equal(names.length, 17);
+  assert.equal(names.length, 29);
   assert.ok(names.includes('graph_neighbors'));
   assert.ok(names.includes('graph_path'));
   // additive only: the original 14 keep their positions
@@ -188,7 +188,13 @@ void test('wiring-mcp-graph: MCP surface carries 17 tools incl. graph_neighbors/
     'traceability_requirement', 'traceability_gaps', 'symbol_trace',
     'impact_analysis', 'model_checks', 'derived_knowledge',
   ]);
-  assert.deepEqual(names.slice(14), ['graph_neighbors', 'graph_path', 'field_impact']);
+  assert.deepEqual(names.slice(14, 17), ['graph_neighbors', 'graph_path', 'field_impact']);
+  assert.deepEqual(names.slice(17), [
+    'capability_denominator', 'capability_coverage', 'semantic_validate',
+    'semantic_prove', 'semantic_analyze_change', 'field_certificate',
+    'field_channel_negation', 'runtime_differential', 'quantity_obligations',
+    'derived_family', 'unified_change_plan', 'draft_validate',
+  ]);
 });
 
 const E9_PAGE = 'page:module-sales/erp-sal-web/src/main/resources/_vfs/erp/sal/pages/ErpSalOrder/ErpSalOrder.view.xml';

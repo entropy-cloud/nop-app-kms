@@ -50,6 +50,13 @@ import {
 import { loadClaims } from './claims.ts';
 import { checkVisibility, corpusPathFor, resolveLibraryArg } from './library.ts';
 import { lookupWikiKey, lookupWikiPage, wikiStatus } from './wiki.ts';
+import {
+  CAPABILITY_CATALOG_MCP_V1,
+  capabilityMcpToolDefinition,
+  capabilityRowBy,
+  runCapabilityProjection,
+  CapabilityProjectionError,
+} from './capability-projection.ts';
 
 const require = createRequire(import.meta.url);
 const yaml = require('js-yaml');
@@ -391,6 +398,10 @@ const TOOL_DEFINITIONS = [
       required: ['field'],
     },
   },
+  // M6-WI19: 12 read-only capability projection tools appended AFTER tool 17
+  // field_impact; the first 17 positions stay frozen. Derived from the single
+  // capability-catalog-mcp-v1 table.
+  ...CAPABILITY_CATALOG_MCP_V1.map(capabilityMcpToolDefinition),
 ];
 
 function fail(id: any, code: number, message: string) {
@@ -874,11 +885,25 @@ export function createMcpHandler({
               return textResult(id, callModelChecks(state, args));
             case 'derived_knowledge':
               return textResult(id, callDerivedKnowledge(state, args));
+            case 'capability_denominator':
+            case 'capability_coverage':
+            case 'semantic_validate':
+            case 'semantic_prove':
+            case 'semantic_analyze_change':
+            case 'field_certificate':
+            case 'field_channel_negation':
+            case 'runtime_differential':
+            case 'quantity_obligations':
+            case 'derived_family':
+            case 'unified_change_plan':
+            case 'draft_validate':
+              return textResult(id, runCapabilityProjection(name, args));
             default:
               return fail(id, -32602, `unknown tool: ${name}`);
           }
         } catch (e) {
           if (e instanceof RpcError) return fail(id, -32602, e.message);
+          if (e instanceof CapabilityProjectionError) return fail(id, -32602, e.message);
           if (e instanceof FilterError) return fail(id, -32602, e.message);
           log(`mcp: ${name} failed: ${(e as Error).stack || String(e)}`);
           return toolError(id, String((e as Error).message || e));

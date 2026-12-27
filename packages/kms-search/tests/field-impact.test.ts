@@ -117,17 +117,31 @@ void test('frozen fixtures stay byte-identical to HEAD and traceabilityToolSchem
   }
 });
 
-void test('MCP exposes 17 tools: first 16 positions frozen, field_impact appended 17th', async () => {
+void test('MCP exposes 29 tools: first 17 positions frozen, 12 capability projections appended', async () => {
   const handler = createMcpHandler({ getState: () => ({}) });
   const list: any = await handler({ jsonrpc: '2.0', id: 1, method: 'tools/list', params: {} });
   const names = list.result.tools.map((t: any) => t.name);
-  assert.equal(names.length, 17);
+  assert.equal(names.length, 29);
   assert.deepEqual(names.slice(0, 16), EXPECTED_FIRST_16);
   assert.equal(names[16], 'field_impact');
   const tool = list.result.tools[16];
   assert.deepEqual(tool.inputSchema.required, ['field']);
   assert.ok(tool.description.includes('field-impact-v1'));
   assert.ok(tool.description.includes('NONE'));
+  assert.deepEqual(names.slice(17), [
+    'capability_denominator',
+    'capability_coverage',
+    'semantic_validate',
+    'semantic_prove',
+    'semantic_analyze_change',
+    'field_certificate',
+    'field_channel_negation',
+    'runtime_differential',
+    'quantity_obligations',
+    'derived_family',
+    'unified_change_plan',
+    'draft_validate',
+  ]);
 });
 
 function seedArtifactGraph(dbPath: string) {
