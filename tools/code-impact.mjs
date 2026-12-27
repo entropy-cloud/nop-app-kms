@@ -90,6 +90,7 @@ export async function loadGraph(dir, scope) {
       inheritances: [], // {subTypeId, superTypeId, superTypeQualifiedName, approx}
       mutations: new Set(), // BizMutation 类实现方法 id
       mutationsOnInterfaceDecl: new Set(),
+      usagesCallRows: new Map(), // 方法 id -> usages.ndjson CALL 行数（caller-keyed）
     };
   }
 
@@ -153,6 +154,15 @@ export async function loadGraph(dir, scope) {
       const declType = g[sc].meta.get(m.declaringSymbolId);
       if (declType && declType.kind === 'INTERFACE') g[sc].mutationsOnInterfaceDecl.add(a.annotatedSymbolId);
       else g[sc].mutations.add(a.annotatedSymbolId);
+    }
+  }
+  // pass 2: usages（WI11 闭包事实源：CALL 行 caller-keyed，symbolId==enclosingSymbolId，
+  // 只断言“该方法含调用表达式”，不含被调目标）。reverse 边仍以 calls.ndjson 解析边为准。
+  for await (const u of ndjsonRows(path.join(dir, 'usages.ndjson'))) {
+    if (u.kind !== 'CALL' || !u.enclosingSymbolId) continue;
+    for (const sc of scopesWanted) {
+      if (!g[sc].meta.has(u.enclosingSymbolId)) continue;
+      g[sc].usagesCallRows.set(u.enclosingSymbolId, (g[sc].usagesCallRows.get(u.enclosingSymbolId) || 0) + 1);
     }
   }
   return { g, scopes: scopesWanted };
@@ -321,6 +331,9 @@ export function computeImpact(gg, target, { depth = 0 } = {}) {
   const exhaustedFrontier = truncated === false;
   const entryNotInJavaGraph = actions.length === 0 && exhaustedFrontier;
 
+  // WI11 闭包：主题方法的 CALL 表达式出口（usages.ndjson caller-keyed 行数）。
+  const usagesCallRows = gg.usagesCallRows.get(target.id) || 0;
+
   // 4. 虚分派扇出与覆写普查（声明类型的子类与同名覆写）
   let fanout = null;
   if (target.declType) {
@@ -365,6 +378,7 @@ export function computeImpact(gg, target, { depth = 0 } = {}) {
       mutationsOnInterfaceDeclExcluded: gg.mutationsOnInterfaceDecl.size,
       entryNotInJavaGraph,
     },
+    callExpressions: { usagesCallRows, leafNoCallExpressions: usagesCallRows === 0 },
     virtualDispatchFanout: fanout,
   };
 }
@@ -406,6 +420,7 @@ export function buildImpactReport(impacts, provenance) {
     facts.push(factOf('direct-callers', imp.subject, { count: imp.directCallers.length, callers: imp.directCallers, approx: imp.edgeApprox }, provenance, { scope: scopeArg }));
     facts.push(factOf('reverse-closure', imp.subject, { judgmentDepth: imp.judgmentDepth, reached: imp.reverseClosure.reached, truncated: imp.reverseClosure.truncated, byClass: imp.reverseClosure.byClass, byModule: imp.reverseClosure.byModule }, provenance, { scope: scopeArg }));
     facts.push(factOf('reachable-actions', imp.subject, { count: imp.reachableActions.count, actions: imp.reachableActions.actions, entryNotInJavaGraph: imp.reachableActions.entryNotInJavaGraph, mutationsOnInterfaceDeclExcluded: imp.reachableActions.mutationsOnInterfaceDeclExcluded }, provenance, { scope: scopeArg }));
+    facts.push(factOf('call-expression-presence', imp.subject, { usagesCallRows: imp.callExpressions.usagesCallRows, leafNoCallExpressions: imp.callExpressions.leafNoCallExpressions }, provenance, { scope: scopeArg, reason: imp.callExpressions.leafNoCallExpressions ? 'no call expressions in nop-code usages export (leaf)' : 'call expressions exported in usages.ndjson (caller-keyed)' }));
     if (imp.virtualDispatchFanout) {
       facts.push(factOf('virtual-dispatch-fanout', imp.subject, { declaredType: imp.virtualDispatchFanout.declaredType, directSubclasses: imp.virtualDispatchFanout.directSubclasses, transitiveSubclasses: imp.virtualDispatchFanout.transitiveSubclasses, approx: 'upper' }, provenance, { scope: scopeArg }));
       facts.push(factOf('override-census', imp.subject, { hook: imp.virtualDispatchFanout.declaredType.qualifiedName, overriding: imp.virtualDispatchFanout.overridingCount, notOverriding: imp.virtualDispatchFanout.notOverridingCount, overridingMethods: imp.virtualDispatchFanout.overriding }, provenance, { scope: scopeArg }));
@@ -429,6 +444,7 @@ function renderImpact(imp) {
   L.push(`reverse-closure=${imp.reverseClosure.reached} truncated=${imp.reverseClosure.truncated}`);
   L.push(`closure-modules=${JSON.stringify(imp.reverseClosure.byModule)}`);
   L.push(`reachable-actions=${imp.reachableActions.count} entry-not-in-java-graph=${imp.reachableActions.entryNotInJavaGraph}`);
+  L.push(`call-expressions(usages.ndjson)=${imp.callExpressions.usagesCallRows} leaf-no-call-expressions=${imp.callExpressions.leafNoCallExpressions}`);
   for (const a of imp.reachableActions.actions.slice(0, 10)) L.push(`  action=${a}`);
   if (imp.virtualDispatchFanout) {
     const f = imp.virtualDispatchFanout;

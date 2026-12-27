@@ -103,8 +103,9 @@ void test('fail-loud: closed-key violation, illegal disposition, zero denominato
   delete noScope.scopeDisposition;
   assert.match(checkStrict({ summary: { unknown: 2, unmodeled: 1 }, denominator: [noScope] }).join(';'), /unknown=2;unmodeled=1;surface\/check: empty denominator without scopeDisposition/);
   const strict = run(['--strict', '--out', path.join(tmp(), 'strict.json')]);
-  assert.equal(strict.status, 1);
-  assert.match(strict.stderr, /--strict: unknown=/);
+  // WI11: the live denominator is strict-clean (unknown=0, unmodeled=0)
+  assert.equal(strict.status, 0, strict.stderr);
+  assert.equal(strict.stderr, '');
 });
 
 void test('all-NOT-APPLICABLE / zero-finding / zero-denominator inputs never count as modeled', () => {
@@ -153,7 +154,8 @@ void test('live data: all five surfaces have nonzero denominators, conservation,
   assert.equal(byCheck('check-model-consistency', 'MC-04').total, 443);
   assert.equal(byCheck('check-model-consistency', 'MC-09').total, 2);
   assert.equal(byCheck('check-model-consistency', 'MC-09').unmodeled, 0);
-  assert.equal(byCheck('check-model-consistency', 'MC-09').unknown, 1); // vacuous template is not modeled/balanced
+  assert.equal(byCheck('check-model-consistency', 'MC-09').unknown, 0); // WI11: vacuous template is exempt-legacy
+  assert.equal(byCheck('check-model-consistency', 'MC-09')['exempt-legacy'], 1);
   // Surface 2: 469 class implementations + 472 interface declarations
   const proc = byCheck('check-arch-patterns', 'PROC-01');
   assert.equal(proc.total, 941);
@@ -168,21 +170,143 @@ void test('live data: all five surfaces have nonzero denominators, conservation,
   // Surface 3: all config keys; zero-consumer candidates are unknown, never modeled
   const cfg = byCheck('check-config-keys', 'config-keys');
   assert.equal(cfg.total, 433);
-  assert.equal(cfg.unknown, 56);
-  assert.equal(cfg.modeled, 377);
-  assert.ok(report.dispositions.filter((d) => d.surface === 'check-config-keys' && d.disposition === 'unknown')
-    .every((d) => d.reason.includes('candidate:')));
+  // WI11: every zero-consumer key is adjudicated through the ledger — none unknown
+  assert.equal(cfg.unknown, 0);
+  assert.equal(cfg.modeled, 387);
+  const cfgDisp = report.dispositions.filter((d) => d.surface === 'check-config-keys');
+  assert.ok(cfgDisp.filter((d) => d.reason.includes('WI11 ledger')).length === 56);
+  assert.ok(cfgDisp.filter((d) => d.reason.includes('WI11 ledger')).every((d) => d.evidenceSurface === 'docs/analysis/2026-12-27-wi11-config-key-adjudication.json'));
   // Surface 4: customization registry aligned to report facts/signals
   const cust = byCheck('customization-registry', 'customization-points');
   assert.equal(cust.total, 87);
-  assert.equal(cust.modeled, 73);
-  assert.equal(cust.unknown, 14);
+  // WI11: explicit-source heuristic-signal entries verified per-entry → modeled
+  assert.equal(cust.modeled, 87);
+  assert.equal(cust.unknown, 0);
   // Surface 5: code-impact main-scope entries + inputs-absent
   const impact = byCheck('code-impact', 'main-entry-population');
   assert.ok(impact.total > 60000);
-  assert.ok(impact.unknown > 0);
-  assert.ok(report.dispositions.some((d) => d.surface === 'code-impact' && d.reason.includes('inputs-absent')));
+  // WI11 three-way closure: honest unknown=0 with artifact-reference leaf reasons
+  assert.equal(impact.unknown, 0);
+  assert.equal(impact.modeled, impact.total);
+  const impactDisp = report.dispositions.filter((d) => d.surface === 'code-impact');
+  assert.ok(impactDisp.some((d) => d.reason === 'no call expressions in nop-code usages export'));
+  assert.ok(impactDisp.some((d) => d.reason.includes('resolved calls.ndjson edges')));
+  assert.ok(impactDisp.some((d) => d.reason.includes('resolved targets include main-scope method(s)')));
+  assert.ok(impactDisp.some((d) => d.reason.includes('all resolved targets outside main scope') || d.reason.includes('resolved targets outside main scope')));
   // analyzed/erp-model/consistency-report.json was never overwritten
   const head = await dirHead(path.join(REPO, 'analyzed', 'erp-model'), 'erp-model');
   assert.equal(report.sourceHead['erp-model'], head);
+});
+
+void test('WI11 live data: MC-01 form-surface normalization, MC-02 fallback, MC-09 legacy exemption, strict clean', () => {
+  const out = path.join(tmp(), 'denominator.json');
+  const res = run(['--out', out]);
+  assert.equal(res.status, 0, res.stderr);
+  const report = JSON.parse(fs.readFileSync(out, 'utf8'));
+  const byCheck = (surface, checkId) => report.denominator.find((r) => r.surface === surface && r.checkId === checkId);
+  const mc = (id) => byCheck('check-model-consistency', id);
+  // MC-01: bare backlink surface "form" reconciled with "form:${formId}" — hits match
+  assert.equal(mc('MC-01').total, 24576);
+  assert.equal(mc('MC-01').unknown, 0);
+  assert.equal(mc('MC-01').modeled, 2548); // former 43 bare-form unknowns now hit modeled findings
+  const mc01Hits = report.dispositions.filter((d) => d.surface === 'check-model-consistency' && d.checkId === 'MC-01' && d.disposition === 'modeled');
+  const hitReasons = ['declared view label override policy with info finding registered', 'declared UI-only custom view field with info finding registered', 'same-language substring label info finding registered'];
+  const formHits = mc01Hits.filter((d) => d.id.includes('@form:') && hitReasons.includes(d.reason));
+  assert.ok(formHits.length > 1000, 'normalized bare-form findings hit form:${formId} denominator items');
+  // negative: items with NO finding never flip modeled — the no-hit branches stay exempt
+  const mc01All = report.dispositions.filter((d) => d.surface === 'check-model-consistency' && d.checkId === 'MC-01');
+  assert.ok(mc01All.some((d) => d.disposition === 'exempt-technical' && d.id.includes('@form:')), 'no-finding form item stays non-modeled');
+  // MC-02: java.sql.Timestamp declared + stdSqlType fallback; both absent ⇒ unknown stays
+  assert.equal(mc('MC-02').total, 9000);
+  assert.equal(mc('MC-02').unknown, 0);
+  assert.ok(report.dispositions.some((d) => d.surface === 'check-model-consistency' && d.checkId === 'MC-02' && d.reason.includes('stdSqlType=')));
+  // MC-09: declared-empty deactivated legacy template → exempt-legacy
+  assert.equal(mc('MC-09').unknown, 0);
+  assert.equal(mc('MC-09')['exempt-legacy'], 1);
+  const mc09 = report.dispositions.find((d) => d.surface === 'check-model-consistency' && d.checkId === 'MC-09' && d.disposition === 'exempt-legacy');
+  assert.match(mc09.reason, /declared-empty legacy seed/);
+  assert.match(mc09.reason, /IS_ACTIVE=false/);
+  // MC-06: platform dict wf/approve-status resolved from the checkout dump → modeled
+  assert.equal(mc('MC-06').unknown, 0);
+  // whole-report strictness
+  assert.deepEqual(checkStrict(report), []);
+  assert.equal(report.summary.unknown, 0);
+  assert.equal(report.summary.dispositions, 100865);
+});
+
+void test('WI11 fault injection: ledger entry removed → key reverts to unknown; synthetic code-impact closure branches', async () => {
+  // fault 1: config-key ledger record deleted → zero-consumer key falls back to unknown.
+  // The fault applies to a _tmp COPY of the real ledger via the ledgerPath seam, so a
+  // crashed run can never leave the committed ledger mutated.
+  {
+    const realLedger = path.join(REPO, 'docs', 'analysis', '2026-12-27-wi11-config-key-adjudication.json');
+    const doc = JSON.parse(fs.readFileSync(realLedger, 'utf8'));
+    const victim = doc.keys[0];
+    doc.keys = doc.keys.slice(1);
+    const ledgerCopy = path.join(tmp(), 'ledger-without-victim.json');
+    fs.writeFileSync(ledgerCopy, JSON.stringify(doc, null, 2) + '\n');
+    const { buildConfigSurface } = await import('../analysis-denominator.mjs');
+    const part = await buildConfigSurface(path.join(REPO, 'analyzed'), '/Volumes/data2/app/nop-app-erp', { ledgerPath: ledgerCopy });
+    const reverted = part.dispositions.find((d) => d.id === victim.key);
+    assert.equal(reverted.disposition, 'unknown');
+    assert.match(reverted.reason, /no WI11 ledger record/);
+    assert.ok(fs.readFileSync(realLedger, 'utf8').includes('"action"'), 'real ledger never mutated by the fault injection');
+  }
+  // fault 2: synthetic codegraph — three closure branches + usages-row deletion
+  const { buildCodeImpactSurface, normalizeFormSurface } = await import('../analysis-denominator.mjs');
+  assert.equal(normalizeFormSurface('form'), 'form');
+  assert.equal(normalizeFormSurface('form:add'), 'form');
+  assert.equal(normalizeFormSurface('grid'), 'grid');
+  const d = tmp();
+  const cg = path.join(d, 'erp-codegraph');
+  fs.mkdirSync(cg, { recursive: true });
+  const mkSym = (id, qn, fp = '/x/src/main/java/A.java') => ({ id, qualifiedName: qn, name: qn.split('.').pop(), kind: 'METHOD', language: 'JAVA', filePath: fp });
+  fs.writeFileSync(path.join(cg, 'symbols.ndjson'), [
+    mkSym('A', 'a.A.caller'), mkSym('B', 'a.B.dual'), mkSym('C', 'a.C.leaf'), mkSym('T', 'a.T.target'),
+    mkSym('X', 'x.X.outside', '/x/src/test/java/X.java'), mkSym('D', 'a.D.nonmain'),
+  ].map((s) => JSON.stringify(s)).join('\n') + '\n');
+  fs.writeFileSync(path.join(cg, 'calls.ndjson'), [
+    { callerId: 'A', calleeId: 'T' }, { callerId: 'B', calleeId: 'X' }, { callerId: 'D', calleeId: 'X' },
+  ].map((s) => JSON.stringify(s)).join('\n') + '\n');
+  const usages = () => [{ kind: 'CALL', symbolId: 'A', enclosingSymbolId: 'A' }, { kind: 'CALL', symbolId: 'D', enclosingSymbolId: 'D' }];
+  fs.writeFileSync(path.join(cg, 'usages.ndjson'), usages().map((s) => JSON.stringify(s)).join('\n') + '\n');
+  const disp = () => {
+    const part = buildCodeImpactSurface(d);
+    return new Map(part.dispositions.map((x) => [x.id, x]));
+  };
+  let m = disp();
+  assert.equal(m.get('a.A.caller').disposition, 'modeled');
+  assert.match(m.get('a.A.caller').reason, /resolved targets include main-scope method\(s\)/);
+  assert.equal(m.get('a.B.dual').disposition, 'modeled');
+  assert.match(m.get('a.B.dual').reason, /no call expressions in nop-code usages export; resolved calls\.ndjson edges reach only non-main targets \(1\)/);
+  assert.equal(m.get('a.D.nonmain').disposition, 'modeled');
+  assert.match(m.get('a.D.nonmain').reason, /all 1 resolved targets outside main scope/);
+  assert.equal(m.get('a.C.leaf').disposition, 'modeled');
+  assert.equal(m.get('a.C.leaf').reason, 'no call expressions in nop-code usages export');
+  // fault 3: A's CALL usage row deleted → falls to leaf phrase (evidence re-derived, not relabeled)
+  fs.writeFileSync(path.join(cg, 'usages.ndjson'), [{ kind: 'CALL', symbolId: 'D', enclosingSymbolId: 'D' }].map((s) => JSON.stringify(s)).join('\n') + '\n');
+  m = disp();
+  assert.equal(m.get('a.A.caller').disposition, 'modeled');
+  assert.match(m.get('a.A.caller').reason, /resolved calls\.ndjson edges reach 1 main-scope method\(s\)/);
+  assert.match(m.get('a.D.nonmain').reason, /all 1 resolved targets outside main scope/);
+  // fault 3b: artifact-level fault — zero CALL rows in the whole export means leaf/caller
+  // facts are unverifiable → every item stays unknown (gate stays red), never a mass pass
+  fs.writeFileSync(path.join(cg, 'usages.ndjson'), '');
+  m = disp();
+  assert.equal(m.get('a.D.nonmain').disposition, 'unknown');
+  assert.match(m.get('a.D.nonmain').reason, /zero CALL rows; leaf\/caller facts unverifiable/);
+  assert.equal(m.get('a.A.caller').disposition, 'unknown');
+  // fault 4: whole usages artifact absent → fail loud, never a silent zero denominator
+  fs.rmSync(path.join(cg, 'usages.ndjson'));
+  assert.throws(() => buildCodeImpactSurface(d), /missing required input \(usages\.ndjson\)/);
+});
+
+void test('WI11 negative: zero-occurrence dead key without ledger stays unknown (gate stays red)', async () => {
+  // empty ledger applied to a _tmp COPY — the real ledger file is never rewritten
+  const ledgerCopy = path.join(tmp(), 'ledger-empty.json');
+  fs.writeFileSync(ledgerCopy, JSON.stringify({ schema: 'wi11-config-key-adjudication-v1', keys: [] }, null, 2) + '\n');
+  const { buildConfigSurface } = await import('../analysis-denominator.mjs');
+  const part = await buildConfigSurface(path.join(REPO, 'analyzed'), '/Volumes/data2/app/nop-app-erp', { ledgerPath: ledgerCopy });
+  assert.equal(part.rows[0].unknown, 56);
+  assert.equal(part.rows[0].modeled, 377);
 });

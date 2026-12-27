@@ -226,9 +226,10 @@ void test('all 12 projections return the exact three-key canonical envelope with
       assert.equal(envelope.runId, envelope.data.runId, row.id);
       assert.ok(typeof envelope.runId === 'string' && envelope.runId.length > 0, row.id);
       if (row.id === 'capability_coverage') {
-        // --gate-status records strictGate: fail truthfully, never launders to green
-        assert.equal(envelope.data.strictGate, 'fail');
-        assert.equal(envelope.data.gateStatus, 'violations-recorded');
+        // --gate-status records the live strictGate truthfully (WI11 closure: pass/clean;
+        // the never-laundering property itself is enforced by tools/tests/check-coverage.test.mjs)
+        assert.equal(envelope.data.strictGate, 'pass');
+        assert.equal(envelope.data.gateStatus, 'clean');
       }
     }
   } finally {

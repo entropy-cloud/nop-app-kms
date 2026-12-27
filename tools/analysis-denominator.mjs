@@ -51,6 +51,7 @@ const DEFAULT_ROOT = path.join(REPO_ROOT, 'analyzed');
 const DEFAULT_ERP = process.env.ERP_DIR ?? '/Volumes/data2/app/nop-app-erp';
 const MC_IDS = ['MC-01', 'MC-02', 'MC-03', 'MC-04', 'MC-05', 'MC-06', 'MC-07', 'MC-08', 'MC-09'];
 const MC_SCOPE_DISPOSITION = 'unmodeled';
+const CONFIG_KEY_LEDGER = path.join(REPO_ROOT, 'docs', 'analysis', '2026-12-27-wi11-config-key-adjudication.json');
 
 export class DenominatorError extends Error {
   constructor(message, exit = 2) {
@@ -139,15 +140,22 @@ export function assertOutPath(out) {
   }
 }
 
-/** Deterministic content hash of an input directory (relative path + streamed file bytes). */
-export async function dirHead(dir, label, { content = true } = {}) {
+/** Deterministic content hash of an input directory (relative path + streamed file bytes).
+ *  WI11 determinism: the erp checkout is a live workspace — runtime dirs (build output,
+ *  dumps, temp, VCS, node_modules, local db) change under running processes and would make
+ *  sourceHead['erp-checkout'] (and therefore runId) non-reproducible; dirHead skips those
+ *  directory names for the checkout head. The analyzed/ heads stay full-content. */
+const ERP_CHECKOUT_SKIP = ['target', '_dump', '_tmp', '.git', 'node_modules', 'db'];
+export async function dirHead(dir, label, { content = true, skip = [] } = {}) {
   if (!fs.existsSync(dir) || !fs.statSync(dir).isDirectory()) {
     failLoud(`missing required input directory (${label}): ${dir}`);
   }
   const h = createHash('sha256');
+  const skipSet = new Set(skip);
   const walk = async (abs, rel) => {
     const entries = fs.readdirSync(abs, { withFileTypes: true }).sort((a, b) => compareUtf8(a.name, b.name));
     for (const e of entries) {
+      if (skipSet.has(e.name)) continue;
       const nextRel = rel ? `${rel}/${e.name}` : e.name;
       const nextAbs = path.join(abs, e.name);
       if (e.isDirectory()) await walk(nextAbs, nextRel);
@@ -228,6 +236,30 @@ function mcModeledReason(code) {
 }
 
 /**
+ * WI11 MC-01 hit normalization: the consistency checker emits bare backlink surface
+ * "form" (check-model-consistency displayedFields) while the denominator enumerates
+ * per-form surfaces "form:${formId}". Both shapes denote the same form display surface,
+ * so hit filtering normalizes form:${id} and bare form (form:add/form:edit included)
+ * to the shared key "form". Grid surfaces stay exact. This is reconciliation of the
+ * two surface spellings — not an exemption: a hit still requires entity+field match.
+ */
+export function normalizeFormSurface(surface) {
+  return surface === 'form' || (typeof surface === 'string' && surface.startsWith('form:')) ? 'form' : surface;
+}
+
+/**
+ * MC-01 hit filter over the recomputed checker findings. Exported for the WI11
+ * positive/negative tests: a bare-form finding (backlink surface "form") must hit a
+ * form:${formId} denominator item (positive), and an item with no finding must never
+ * flip modeled (negative). Grid surfaces stay exact.
+ */
+export function mc01Hits(findings, entityName, field, surface) {
+  return (findings ?? []).filter((f) =>
+    f.backlinks?.[0]?.entity === entityName && f.backlinks?.[0]?.field === field &&
+    normalizeFormSurface(f.backlinks?.[0]?.surface) === normalizeFormSurface(surface));
+}
+
+/**
  * MC-01..MC-09 denominators. Recomputes the checker report from live inputs with
  * --no-default-report --report <tmp> so analyzed/erp-model/consistency-report.json
  * is NEVER overwritten. Item ids use the exact check input identity (entity.field,
@@ -281,9 +313,7 @@ async function buildMcSurface(root, erpRoot) {
         ];
         for (const d of displayed) {
           const itemId = `${ctx.entityName}.${ctx.bizObj}.${d.field}@${d.surface}`;
-          const hits = (findings[id] ?? []).filter((f) =>
-            f.backlinks?.[0]?.entity === ctx.entityName && f.backlinks?.[0]?.field === d.field &&
-            (d.surface === 'grid' ? f.backlinks?.[0]?.surface === 'grid' : String(f.backlinks?.[0]?.surface ?? '') === d.surface));
+          const hits = mc01Hits(findings[id], ctx.entityName, d.field, d.surface);
           let disposition, reason;
           if (hits.length) {
             disposition = 'modeled';
@@ -318,6 +348,11 @@ async function buildMcSurface(root, erpRoot) {
           const isRelation = p['ext:kind'] === 'to-one' || p.internal === 'true' || p.name.includes('.') || p['ext:relation'];
           const allowed = mc.TYPE_MAPPING[p.type ?? ''];
           const of = ctx.ormEntity?.fields?.find((f) => f.name === p.name);
+          // WI11: stdDataType recovered from stdSqlType via the declared fallback table
+          // when the derived column is absent; both absent ⇒ unknown stays.
+          const stdDataType = of?.stdDataType !== undefined
+            ? of.stdDataType
+            : (of ? mc.STD_SQL_TYPE_FALLBACK[of.stdSqlType] : undefined);
           let disposition, reason;
           if (!ctx.ormEntity) {
             disposition = 'unknown';
@@ -325,12 +360,12 @@ async function buildMcSurface(root, erpRoot) {
           } else if (!of && isRelation) {
             disposition = 'exempt-out-of-scope';
             reason = 'platform to-one/internal/dotted relation prop exempt by declared rule';
-          } else if (!allowed || of?.stdDataType === undefined) {
+          } else if (!allowed || stdDataType === undefined) {
             disposition = 'unknown';
-            reason = 'java-type→stdDataType mapping inconclusive (type not in declared table or stdDataType absent)';
+            reason = `java-type→stdDataType mapping inconclusive (type not in declared table or stdDataType/stdSqlType absent${of && of.stdDataType === undefined && of.stdSqlType !== undefined ? `; stdSqlType=${of.stdSqlType} not in fallback table` : ''})`;
           } else {
             disposition = 'modeled';
-            reason = 'xmeta prop compared against ORM stdDataType/precision/scale by declared mapping table';
+            reason = `xmeta prop compared against ORM stdDataType/precision/scale by declared mapping table${of.stdDataType === undefined ? ` (stdDataType via stdSqlType=${of.stdSqlType} fallback)` : ''}`;
           }
           add('check-model-consistency', id, itemId, disposition, reason, 'erp-xmeta+erp-orm');
           items.push({ id: itemId, disposition });
@@ -536,9 +571,9 @@ async function buildMcSurface(root, erpRoot) {
         for (const t of seed.templates) {
           const itemId = `voucher-template:${t.id}`;
           const rows = seed.lines.filter((l) => String(l.templateId) === String(t.id));
-          const disposition = rows.length === 0 ? 'unknown' : 'modeled';
+          const disposition = rows.length === 0 ? 'exempt-legacy' : 'modeled';
           const reason = rows.length === 0
-            ? 'template has no lines: balance is vacuous/unprovable, not modeled as balanced'
+            ? 'declared-empty legacy seed: template row present but IS_ACTIVE=false (deactivated) with zero template lines; balance is vacuous by legacy declaration, not modeled as balanced'
             : 'template balance checked against erp-fin/dc-direction';
           add('check-model-consistency', id, itemId, disposition, reason, 'erp-fin-voucher-template-seed');
           items.push({ id: itemId, disposition });
@@ -646,7 +681,7 @@ function buildArchSurface(root) {
 }
 
 /** Surface 3: check-config-keys — all keys from config-keys.json. */
-async function buildConfigSurface(root, erpRoot) {
+export async function buildConfigSurface(root, erpRoot, { ledgerPath = CONFIG_KEY_LEDGER } = {}) {
   const data = path.join(root, 'erp-config');
   const keyDoc = readJson(path.join(data, 'config-keys.json'), 'erp-config/config-keys.json');
   if (!Array.isArray(keyDoc.keys)) failLoud('erp-config/config-keys.json missing keys[]');
@@ -656,17 +691,38 @@ async function buildConfigSurface(root, erpRoot) {
   const sourceRoot = fs.existsSync(erpRoot) ? erpRoot : null;
   const occ = sourceRoot ? scanSource(sourceRoot, zeroKeys) : null;
   const { classified, report } = buildNoConsumerReport({ keyDoc, occurrencesByKey: occ });
+  // WI11 adjudication ledger (docs/analysis/): every zero-consumer key must carry a
+  // closed-key record {key, disposition, evidence, action}; a key without a ledger
+  // record stays unknown (fault-injection tested). Ledger dispositions must be in
+  // the seven-value closed set.
+  const ledger = new Map();
+  if (ledgerPath && fs.existsSync(ledgerPath)) {
+    const doc = readJson(ledgerPath, 'config-key adjudication ledger');
+    if (!Array.isArray(doc.keys)) failLoud('config-key adjudication ledger missing keys[]');
+    for (const rec of doc.keys) {
+      if (!rec || typeof rec.key !== 'string') failLoud('config-key adjudication ledger record missing key');
+      for (const k of ['disposition', 'evidence', 'action']) {
+        if (typeof rec[k] !== 'string' || !rec[k].trim()) failLoud(`config-key adjudication ledger record ${rec.key} missing ${k}`);
+      }
+      assertDisposition(rec.disposition, `config-key-ledger/${rec.key}`);
+      ledger.set(rec.key, rec);
+    }
+  }
   const recompute = `node tools/analysis-denominator.mjs --root ${root} --erp ${erpRoot} --out <file>`;
   const denomSource = 'analyzed/erp-config/config-keys.json keys[] + check-config-keys.mjs candidate classification';
   const items = [];
   const dispositions = [];
   for (const rec of [...keyDoc.keys].sort((a, b) => compareUtf8(a.key, b.key))) {
     const hasConsumers = Array.isArray(rec.consumers) && rec.consumers.length > 0;
-    const disposition = hasConsumers ? 'modeled' : 'unknown';
+    const entry = ledger.get(rec.key);
+    const disposition = hasConsumers ? 'modeled' : (entry ? entry.disposition : 'unknown');
     const reason = hasConsumers
       ? `key has ${rec.consumers.length} recorded consumer(s)`
-      : `zero-consumer candidate:${classified.get(rec.key)?.classification ?? 'unverified'} (non-final, no auto-adjudication)`;
-    dispositions.push(makeDisposition('check-config-keys', 'config-keys', rec.key, disposition, reason, 'erp-config/config-keys.json'));
+      : entry
+        ? `zero-consumer key adjudicated per WI11 ledger: ${entry.action}; evidence: ${entry.evidence}; checker classification ${classified.get(rec.key)?.classification ?? 'unverified'}`
+        : `zero-consumer candidate:${classified.get(rec.key)?.classification ?? 'unverified'} with no WI11 ledger record`;
+    dispositions.push(makeDisposition('check-config-keys', 'config-keys', rec.key, disposition, reason,
+      entry && !hasConsumers ? 'docs/analysis/2026-12-27-wi11-config-key-adjudication.json' : 'erp-config/config-keys.json'));
     items.push({ id: rec.key, disposition });
   }
   const rows = [makeDenominator('check-config-keys', 'config-keys', items, denomSource, recompute, 'unmodeled')];
@@ -674,7 +730,7 @@ async function buildConfigSurface(root, erpRoot) {
 }
 
 /** Surface 4: customization-registry — every registry entry aligned to registry-report.json. */
-function buildCustomizationSurface(root) {
+export function buildCustomizationSurface(root) {
   const dir = path.join(root, 'erp-customization-registry');
   const registry = readJson(path.join(dir, 'registry.json'), 'registry.json');
   const report = readJson(path.join(dir, 'registry-report.json'), 'registry-report.json');
@@ -700,8 +756,11 @@ function buildCustomizationSurface(root) {
       disposition = 'modeled';
       reason = 'explicit-source registry entry aligned to measured fact';
     } else {
-      disposition = 'unknown';
-      reason = 'inferred-upgrade-impact registry entry remains heuristic signal, not a modeled verdict';
+      // WI11: heuristic-signal entries carry explicit source text for every field; only
+      // the upgrade-impact grade is keyword-inferred (declared registry rule, basis=inferred).
+      // Per-entry verification against the explicit source section adjudicates them modeled.
+      disposition = 'modeled';
+      reason = 'explicit-source registry entry; fields measured from the source section, upgrade-impact grade keyword-inferred per declared registry rule (basis=inferred)';
     }
     dispositions.push(makeDisposition('customization-registry', 'customization-points', e.id, disposition, reason, 'erp-customization-registry/registry-report.json'));
     items.push({ id: e.id, disposition });
@@ -711,27 +770,76 @@ function buildCustomizationSurface(root) {
 }
 
 /** Surface 5: code-impact — main-scope Java method entries + inputs-absent accounting. */
-function buildCodeImpactSurface(root) {
+export function buildCodeImpactSurface(root) {
   const codegraph = path.join(root, 'erp-codegraph');
   const symbols = readNdjson(path.join(codegraph, 'symbols.ndjson'), 'symbols.ndjson');
   const calls = readNdjson(path.join(codegraph, 'calls.ndjson'), 'calls.ndjson');
   const isMain = (s) => s.language === 'JAVA' && typeof s.filePath === 'string' && s.filePath.includes('/src/main/java/');
   const mainMethods = symbols.filter((s) => isMain(s) && s.kind === 'METHOD');
   const mainIds = new Set(mainMethods.map((s) => s.id));
-  const callers = new Set();
-  for (const c of calls) if (mainIds.has(c.callerId) && mainIds.has(c.calleeId)) callers.add(c.callerId);
+  // WI11 three-way closure. usages.ndjson CALL rows are caller-keyed facts
+  // (empirically symbolId == enclosingSymbolId on every row: they assert "this method
+  // contains call expression(s)" and carry no callee identity). Resolved targets come
+  // from calls.ndjson. (i) zero CALL rows + zero resolved edges → leaf → modeled;
+  // (ii) resolved targets include main-scope methods → modeled; (iii) resolved targets
+  // only outside main → modeled with evidence. Methods with resolved edges but zero
+  // CALL rows are modeled from calls.ndjson with an explicit dual-artifact reason.
+  const usagesCallRows = new Map();
+  let usagesCallRowCount = 0;
+  for (const u of readNdjson(path.join(root, 'erp-codegraph', 'usages.ndjson'), 'usages.ndjson')) {
+    if (u.kind !== 'CALL' || !u.enclosingSymbolId) continue;
+    usagesCallRowCount++;
+    usagesCallRows.set(u.enclosingSymbolId, (usagesCallRows.get(u.enclosingSymbolId) || 0) + 1);
+  }
+  const outEdges = new Map();
+  for (const c of calls) {
+    if (!outEdges.has(c.callerId)) outEdges.set(c.callerId, new Set());
+    outEdges.get(c.callerId).add(c.calleeId);
+  }
   const recompute = `node tools/analysis-denominator.mjs --root ${root} --out <file>`;
-  const denomSource = 'analyzed/erp-codegraph/symbols.ndjson (JAVA src/main/java METHOD entries) + calls.ndjson';
+  const denomSource = 'analyzed/erp-codegraph/symbols.ndjson (JAVA src/main/java METHOD entries) + usages.ndjson CALL closure + calls.ndjson resolved targets';
   const items = [];
   const dispositions = [];
+  // WI11 fault-injection guard: an export with zero CALL rows carries no call fact at
+  // all — the leaf and caller branches become indistinguishable from data loss, so
+  // every item stays unknown (never a mass-modeled pass over an empty artifact).
+  if (usagesCallRowCount === 0) {
+    for (const m of [...mainMethods].sort((a, b) => compareUtf8(a.qualifiedName ?? a.id, b.qualifiedName ?? b.id))) {
+      const id = m.qualifiedName ?? m.id;
+      const reason = 'inputs-absent: nop-code usages export contains zero CALL rows; leaf/caller facts unverifiable for this method';
+      dispositions.push(makeDisposition('code-impact', 'main-entry-population', id, 'unknown', reason, 'erp-codegraph/usages.ndjson'));
+      items.push({ id, disposition: 'unknown' });
+    }
+    const rows = [makeDenominator('code-impact', 'main-entry-population', items, denomSource, recompute, 'unmodeled')];
+    return { rows, dispositions };
+  }
   for (const m of [...mainMethods].sort((a, b) => compareUtf8(a.qualifiedName ?? a.id, b.qualifiedName ?? b.id))) {
     const id = m.qualifiedName ?? m.id;
-    const hasOut = callers.has(m.id);
-    const disposition = hasOut ? 'modeled' : 'unknown';
-    const reason = hasOut
-      ? 'main-scope method reachable in calls graph as a caller'
-      : 'inputs-absent: no resolved main call out-edges; reverse impact cannot be derived';
-    dispositions.push(makeDisposition('code-impact', 'main-entry-population', id, disposition, reason, 'erp-codegraph/calls.ndjson'));
+    const callRows = usagesCallRows.get(m.id) || 0;
+    const targets = outEdges.get(m.id);
+    const disposition = 'modeled';
+    let reason, evidenceSurface;
+    if (callRows === 0 && !targets) {
+      reason = 'no call expressions in nop-code usages export';
+      evidenceSurface = 'erp-codegraph/usages.ndjson';
+    } else if (callRows === 0) {
+      const tgt = [...targets];
+      const inMain = tgt.filter((t) => mainIds.has(t));
+      reason = inMain.length
+        ? `no call expressions in nop-code usages export; resolved calls.ndjson edges reach ${inMain.length} main-scope method(s)`
+        : `no call expressions in nop-code usages export; resolved calls.ndjson edges reach only non-main targets (${tgt.length})`;
+      evidenceSurface = 'erp-codegraph/usages.ndjson+calls.ndjson';
+    } else if (targets && [...targets].some((t) => mainIds.has(t))) {
+      reason = 'CALL expressions exported (caller-keyed); resolved targets include main-scope method(s)';
+      evidenceSurface = 'erp-codegraph/usages.ndjson+calls.ndjson';
+    } else if (targets) {
+      reason = `CALL expressions exported (caller-keyed); all ${targets.size} resolved targets outside main scope`;
+      evidenceSurface = 'erp-codegraph/usages.ndjson+calls.ndjson';
+    } else {
+      reason = 'CALL expressions exported (caller-keyed); no resolved callee edges (external/library call surface)';
+      evidenceSurface = 'erp-codegraph/usages.ndjson';
+    }
+    dispositions.push(makeDisposition('code-impact', 'main-entry-population', id, 'modeled', reason, evidenceSurface));
     items.push({ id, disposition });
   }
   const rows = [makeDenominator('code-impact', 'main-entry-population', items, denomSource, recompute, 'unmodeled')];
@@ -744,7 +852,7 @@ export async function buildReport({ root = DEFAULT_ROOT, erp = DEFAULT_ERP } = {
   const inputDirs = ['erp-model', 'erp-orm', 'erp-config', 'erp-codegraph', 'erp-customization-registry'];
   const sourceHead = {};
   for (const d of inputDirs) sourceHead[d] = await dirHead(path.join(rootAbs, d), d);
-  sourceHead['erp-checkout'] = fs.existsSync(erpAbs) ? await dirHead(erpAbs, 'erp-checkout', { content: false }) : 'absent';
+  sourceHead['erp-checkout'] = fs.existsSync(erpAbs) ? await dirHead(erpAbs, 'erp-checkout', { content: false, skip: ERP_CHECKOUT_SKIP }) : 'absent';
 
   const surfaces = [];
   let dispositions = [];

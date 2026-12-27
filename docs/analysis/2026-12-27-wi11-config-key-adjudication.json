@@ -1,0 +1,350 @@
+{
+  "schema": "wi11-config-key-adjudication-v1",
+  "date": "2026-12-27",
+  "plan": "docs/plans/erp-analysis-convergence/2026-12-27-2230-wi11-unknown-closure-plan.md",
+  "surface": "check-config-keys",
+  "scope": 56,
+  "dispositions": {
+    "dead-key": 46,
+    "inline-read": 9,
+    "non-java-consumer": 1
+  },
+  "keys": [
+    {
+      "key": "erp-aps.auto-reschedule-on-insert",
+      "disposition": "exempt-out-of-scope",
+      "evidence": "declaration module-aps/erp-aps-service/src/main/java/app/erp/aps/service/ErpApsConfigs.java:22; zero non-declaration occurrences in erp checkout word-bounded text scan (tools/check-config-keys.mjs classifyKey)",
+      "action": "dead declared-unconsumed key exempt from consumption modeling; upstream constant removal registered as successor work"
+    },
+    {
+      "key": "erp-aps.default-scheduling-mode",
+      "disposition": "exempt-out-of-scope",
+      "evidence": "declaration module-aps/erp-aps-service/src/main/java/app/erp/aps/service/ErpApsConfigs.java:10; zero non-declaration occurrences in erp checkout word-bounded text scan (tools/check-config-keys.mjs classifyKey)",
+      "action": "dead declared-unconsumed key exempt from consumption modeling; upstream constant removal registered as successor work"
+    },
+    {
+      "key": "erp-aps.priority-rule",
+      "disposition": "exempt-out-of-scope",
+      "evidence": "declaration module-aps/erp-aps-service/src/main/java/app/erp/aps/service/ErpApsConfigs.java:14; zero non-declaration occurrences in erp checkout word-bounded text scan (tools/check-config-keys.mjs classifyKey)",
+      "action": "dead declared-unconsumed key exempt from consumption modeling; upstream constant removal registered as successor work"
+    },
+    {
+      "key": "erp-aps.time-bucket-minutes",
+      "disposition": "exempt-out-of-scope",
+      "evidence": "declaration module-aps/erp-aps-service/src/main/java/app/erp/aps/service/ErpApsConfigs.java:18; zero non-declaration occurrences in erp checkout word-bounded text scan (tools/check-config-keys.mjs classifyKey)",
+      "action": "dead declared-unconsumed key exempt from consumption modeling; upstream constant removal registered as successor work"
+    },
+    {
+      "key": "erp-ast.auto-depreciation-on-close",
+      "disposition": "modeled",
+      "evidence": "consumer reading points: module-assets/erp-ast-service/src/main/java/app/erp/ast/service/ErpAstConstants.java:18 | module-finance/erp-fin-service/src/main/java/app/erp/fin/service/processor/ErpFinAccountingPeriodProcessor.java:177 | module-finance/erp-fin-service/src/test/java/app/erp/fin/service/entity/TestErpFinDepreciationIntegration.java:27",
+      "action": "inline config-read consumer points registered"
+    },
+    {
+      "key": "erp-ast.cip-require-approval",
+      "disposition": "exempt-out-of-scope",
+      "evidence": "declaration module-assets/erp-ast-service/src/main/java/app/erp/ast/service/ErpAstConstants.java:44; zero non-declaration occurrences in erp checkout word-bounded text scan (tools/check-config-keys.mjs classifyKey)",
+      "action": "dead declared-unconsumed key exempt from consumption modeling; upstream constant removal registered as successor work"
+    },
+    {
+      "key": "erp-ast.depreciation-cron",
+      "disposition": "exempt-out-of-scope",
+      "evidence": "declaration module-assets/erp-ast-service/src/main/java/app/erp/ast/service/ErpAstConstants.java:24; zero non-declaration occurrences in erp checkout word-bounded text scan (tools/check-config-keys.mjs classifyKey)",
+      "action": "dead declared-unconsumed key exempt from consumption modeling; upstream constant removal registered as successor work"
+    },
+    {
+      "key": "erp-ast.depreciation-parallel-by-category",
+      "disposition": "exempt-out-of-scope",
+      "evidence": "declaration module-assets/erp-ast-service/src/main/java/app/erp/ast/service/ErpAstConstants.java:20; zero non-declaration occurrences in erp checkout word-bounded text scan (tools/check-config-keys.mjs classifyKey)",
+      "action": "dead declared-unconsumed key exempt from consumption modeling; upstream constant removal registered as successor work"
+    },
+    {
+      "key": "erp-ast.maintenance-linked-credit-clearing",
+      "disposition": "exempt-out-of-scope",
+      "evidence": "declaration module-assets/erp-ast-service/src/main/java/app/erp/ast/service/ErpAstConstants.java:62; zero non-declaration occurrences in erp checkout word-bounded text scan (tools/check-config-keys.mjs classifyKey)",
+      "action": "dead declared-unconsumed key exempt from consumption modeling; upstream constant removal registered as successor work"
+    },
+    {
+      "key": "erp-ast.residual-value-enforced",
+      "disposition": "exempt-out-of-scope",
+      "evidence": "declaration module-assets/erp-ast-service/src/main/java/app/erp/ast/service/ErpAstConstants.java:22; zero non-declaration occurrences in erp checkout word-bounded text scan (tools/check-config-keys.mjs classifyKey)",
+      "action": "dead declared-unconsumed key exempt from consumption modeling; upstream constant removal registered as successor work"
+    },
+    {
+      "key": "erp-ast.revaluation-adjust-depreciation-base",
+      "disposition": "modeled",
+      "evidence": "consumer reading points: module-assets/erp-ast-service/src/main/java/app/erp/ast/service/ErpAstConstants.java:26 | module-assets/erp-ast-service/src/main/java/app/erp/ast/service/processor/ErpAstValueAdjustmentProcessor.java:270",
+      "action": "inline config-read consumer points registered"
+    },
+    {
+      "key": "erp-ast.split-merge-require-approval",
+      "disposition": "exempt-out-of-scope",
+      "evidence": "declaration module-assets/erp-ast-service/src/main/java/app/erp/ast/service/ErpAstConstants.java:36; zero non-declaration occurrences in erp checkout word-bounded text scan (tools/check-config-keys.mjs classifyKey)",
+      "action": "dead declared-unconsumed key exempt from consumption modeling; upstream constant removal registered as successor work"
+    },
+    {
+      "key": "erp-b2b.asn.auto-match-retry-interval",
+      "disposition": "exempt-out-of-scope",
+      "evidence": "declaration module-b2b/erp-b2b-service/src/main/java/app/erp/b2b/service/ErpB2bConfigs.java:11; zero non-declaration occurrences in erp checkout word-bounded text scan (tools/check-config-keys.mjs classifyKey)",
+      "action": "dead declared-unconsumed key exempt from consumption modeling; upstream constant removal registered as successor work"
+    },
+    {
+      "key": "erp-b2b.asn.match-timeout-hours",
+      "disposition": "exempt-out-of-scope",
+      "evidence": "declaration module-b2b/erp-b2b-service/src/main/java/app/erp/b2b/service/ErpB2bConfigs.java:13; zero non-declaration occurrences in erp checkout word-bounded text scan (tools/check-config-keys.mjs classifyKey)",
+      "action": "dead declared-unconsumed key exempt from consumption modeling; upstream constant removal registered as successor work"
+    },
+    {
+      "key": "erp-b2b.asn.partial-receipt-enabled",
+      "disposition": "exempt-out-of-scope",
+      "evidence": "declaration module-b2b/erp-b2b-service/src/main/java/app/erp/b2b/service/ErpB2bConfigs.java:15; zero non-declaration occurrences in erp checkout word-bounded text scan (tools/check-config-keys.mjs classifyKey)",
+      "action": "dead declared-unconsumed key exempt from consumption modeling; upstream constant removal registered as successor work"
+    },
+    {
+      "key": "erp-b2b.error-blocks-flow",
+      "disposition": "exempt-out-of-scope",
+      "evidence": "declaration module-b2b/erp-b2b-service/src/main/java/app/erp/b2b/service/ErpB2bConfigs.java:25; zero non-declaration occurrences in erp checkout word-bounded text scan (tools/check-config-keys.mjs classifyKey)",
+      "action": "dead declared-unconsumed key exempt from consumption modeling; upstream constant removal registered as successor work"
+    },
+    {
+      "key": "erp-b2b.transport-mode",
+      "disposition": "exempt-out-of-scope",
+      "evidence": "declaration module-b2b/erp-b2b-service/src/main/java/app/erp/b2b/service/ErpB2bConfigs.java:19; zero non-declaration occurrences in erp checkout word-bounded text scan (tools/check-config-keys.mjs classifyKey)",
+      "action": "dead declared-unconsumed key exempt from consumption modeling; upstream constant removal registered as successor work"
+    },
+    {
+      "key": "erp-common.sod-enabled",
+      "disposition": "modeled",
+      "evidence": "consumer reading points: module-common-service/src/main/java/app/erp/common/service/SoDGuard.java:27 | module-sales/erp-sal-service/src/main/java/app/erp/sal/service/support/ErpSalInlineSodGuard.java:10 | module-sales/erp-sal-service/src/main/resources/_vfs/erp/sal/beans/app-service.beans.xml:193 | module-sales/erp-sal-service/src/test/java/app/erp/sal/service/TestErpSalContractReverseApprove.java:94",
+      "action": "inline config-read consumer points registered"
+    },
+    {
+      "key": "erp-crm.default-team-id",
+      "disposition": "exempt-out-of-scope",
+      "evidence": "declaration module-crm/erp-crm-service/src/main/java/app/erp/crm/service/ErpCrmConstants.java:30; zero non-declaration occurrences in erp checkout word-bounded text scan (tools/check-config-keys.mjs classifyKey)",
+      "action": "dead declared-unconsumed key exempt from consumption modeling; upstream constant removal registered as successor work"
+    },
+    {
+      "key": "erp-crm.territory.default-team-id",
+      "disposition": "exempt-out-of-scope",
+      "evidence": "declaration module-crm/erp-crm-service/src/main/java/app/erp/crm/service/ErpCrmConstants.java:98; zero non-declaration occurrences in erp checkout word-bounded text scan (tools/check-config-keys.mjs classifyKey)",
+      "action": "dead declared-unconsumed key exempt from consumption modeling; upstream constant removal registered as successor work"
+    },
+    {
+      "key": "erp-ct-signature-callback-secret",
+      "disposition": "exempt-out-of-scope",
+      "evidence": "declaration module-contract/erp-ct-service/src/main/java/app/erp/ct/service/entity/ErpCtSignatureRequestBizModel.java:77 | module-contract/erp-ct-service/src/main/java/app/erp/ct/service/processor/AbstractErpCtSignatureRequestProcessor.java:50; zero non-declaration occurrences in erp checkout word-bounded text scan (tools/check-config-keys.mjs classifyKey)",
+      "action": "dead declared-unconsumed key exempt from consumption modeling; upstream constant removal registered as successor work"
+    },
+    {
+      "key": "erp-ct.amendment-reapproval-threshold",
+      "disposition": "exempt-out-of-scope",
+      "evidence": "declaration module-contract/erp-ct-service/src/main/java/app/erp/ct/service/ErpCtConfigs.java:70; zero non-declaration occurrences in erp checkout word-bounded text scan (tools/check-config-keys.mjs classifyKey)",
+      "action": "dead declared-unconsumed key exempt from consumption modeling; upstream constant removal registered as successor work"
+    },
+    {
+      "key": "erp-ct.approval-urgent-threshold",
+      "disposition": "exempt-out-of-scope",
+      "evidence": "declaration module-contract/erp-ct-service/src/main/java/app/erp/ct/service/ErpCtConfigs.java:67; zero non-declaration occurrences in erp checkout word-bounded text scan (tools/check-config-keys.mjs classifyKey)",
+      "action": "dead declared-unconsumed key exempt from consumption modeling; upstream constant removal registered as successor work"
+    },
+    {
+      "key": "erp-ct.rebate-accrual-method",
+      "disposition": "exempt-out-of-scope",
+      "evidence": "declaration module-contract/erp-ct-service/src/main/java/app/erp/ct/service/ErpCtConfigs.java:26; zero non-declaration occurrences in erp checkout word-bounded text scan (tools/check-config-keys.mjs classifyKey)",
+      "action": "dead declared-unconsumed key exempt from consumption modeling; upstream constant removal registered as successor work"
+    },
+    {
+      "key": "erp-ct.rebate-auto-settle",
+      "disposition": "exempt-out-of-scope",
+      "evidence": "declaration module-contract/erp-ct-service/src/main/java/app/erp/ct/service/ErpCtConfigs.java:23; zero non-declaration occurrences in erp checkout word-bounded text scan (tools/check-config-keys.mjs classifyKey)",
+      "action": "dead declared-unconsumed key exempt from consumption modeling; upstream constant removal registered as successor work"
+    },
+    {
+      "key": "erp-ct.rebate-enabled",
+      "disposition": "modeled",
+      "evidence": "consumer reading points: app-erp-all/src/test/java/io/nop/app/all/it/TestErpC18CtLifecycleRebate.java:60 | module-contract/erp-ct-meta/module-meta.yaml:15 | module-contract/erp-ct-meta/precompile/module-meta.yaml:15 | module-contract/erp-ct-meta/src/main/resources/_vfs/erp/ct/model/_module-meta.json:29 | module-contract/erp-ct-service/src/main/java/app/erp/ct/service/ErpCtConfigs.java:20",
+      "action": "inline config-read consumer points registered"
+    },
+    {
+      "key": "erp-ct.rebate-progressive-retro-topup",
+      "disposition": "exempt-out-of-scope",
+      "evidence": "declaration module-contract/erp-ct-service/src/main/java/app/erp/ct/service/ErpCtConfigs.java:34; zero non-declaration occurrences in erp checkout word-bounded text scan (tools/check-config-keys.mjs classifyKey)",
+      "action": "dead declared-unconsumed key exempt from consumption modeling; upstream constant removal registered as successor work"
+    },
+    {
+      "key": "erp-ct.settlement-mode",
+      "disposition": "exempt-out-of-scope",
+      "evidence": "declaration module-contract/erp-ct-service/src/main/java/app/erp/ct/service/ErpCtConfigs.java:37; zero non-declaration occurrences in erp checkout word-bounded text scan (tools/check-config-keys.mjs classifyKey)",
+      "action": "dead declared-unconsumed key exempt from consumption modeling; upstream constant removal registered as successor work"
+    },
+    {
+      "key": "erp-ct.signature-status-polling-cron",
+      "disposition": "exempt-out-of-scope",
+      "evidence": "declaration module-contract/erp-ct-service/src/main/java/app/erp/ct/service/ErpCtConfigs.java:51; zero non-declaration occurrences in erp checkout word-bounded text scan (tools/check-config-keys.mjs classifyKey)",
+      "action": "dead declared-unconsumed key exempt from consumption modeling; upstream constant removal registered as successor work"
+    },
+    {
+      "key": "erp-ct.volume-discount-enabled",
+      "disposition": "modeled",
+      "evidence": "consumer reading points: module-contract/erp-ct-meta/module-meta.yaml:18 | module-contract/erp-ct-meta/precompile/module-meta.yaml:18 | module-contract/erp-ct-meta/src/main/resources/_vfs/erp/ct/model/_module-meta.json:34 | module-contract/erp-ct-service/src/main/java/app/erp/ct/service/ErpCtConfigs.java:17 | module-purchase/erp-pur-service/src/main/java/app/erp/pur/service/ErpPurConstants.java:55",
+      "action": "inline config-read consumer points registered"
+    },
+    {
+      "key": "erp-fin.ar-ap-auto-recon-cron",
+      "disposition": "exempt-out-of-scope",
+      "evidence": "declaration module-finance/erp-fin-service/src/main/java/app/erp/fin/service/ErpFinConstants.java:28; zero non-declaration occurrences in erp checkout word-bounded text scan (tools/check-config-keys.mjs classifyKey)",
+      "action": "dead declared-unconsumed key exempt from consumption modeling; upstream constant removal registered as successor work"
+    },
+    {
+      "key": "erp-fin.bad-debt-exclude-disputed",
+      "disposition": "exempt-out-of-scope",
+      "evidence": "declaration module-finance/erp-fin-service/src/main/java/app/erp/fin/service/ErpFinConstants.java:352; zero non-declaration occurrences in erp checkout word-bounded text scan (tools/check-config-keys.mjs classifyKey)",
+      "action": "dead declared-unconsumed key exempt from consumption modeling; upstream constant removal registered as successor work"
+    },
+    {
+      "key": "erp-fin.bad-debt-method",
+      "disposition": "exempt-out-of-scope",
+      "evidence": "declaration module-finance/erp-fin-service/src/main/java/app/erp/fin/service/ErpFinConstants.java:338; zero non-declaration occurrences in erp checkout word-bounded text scan (tools/check-config-keys.mjs classifyKey)",
+      "action": "dead declared-unconsumed key exempt from consumption modeling; upstream constant removal registered as successor work"
+    },
+    {
+      "key": "erp-fin.cash-forecast-cron",
+      "disposition": "exempt-out-of-scope",
+      "evidence": "declaration module-finance/erp-fin-service/src/main/java/app/erp/fin/service/ErpFinConstants.java:30; zero non-declaration occurrences in erp checkout word-bounded text scan (tools/check-config-keys.mjs classifyKey)",
+      "action": "dead declared-unconsumed key exempt from consumption modeling; upstream constant removal registered as successor work"
+    },
+    {
+      "key": "erp-fin.cash-forecast-window-days",
+      "disposition": "modeled",
+      "evidence": "non-java consumer: module-finance/erp-fin-service/src/main/java/app/erp/fin/service/ErpFinConstants.java:32 | module-finance/erp-fin-service/src/main/resources/_vfs/nop/batch-task/fin/cash-forecast-refresh.batch.xml:12",
+      "action": "non-java consumer point registered"
+    },
+    {
+      "key": "erp-fin.closing-reminder-days",
+      "disposition": "exempt-out-of-scope",
+      "evidence": "declaration module-finance/erp-fin-service/src/main/java/app/erp/fin/service/ErpFinConstants.java:118; zero non-declaration occurrences in erp checkout word-bounded text scan (tools/check-config-keys.mjs classifyKey)",
+      "action": "dead declared-unconsumed key exempt from consumption modeling; upstream constant removal registered as successor work"
+    },
+    {
+      "key": "erp-fin.deferred-posting-sweep-cron",
+      "disposition": "exempt-out-of-scope",
+      "evidence": "declaration module-finance/erp-fin-service/src/main/java/app/erp/fin/service/ErpFinConstants.java:195; zero non-declaration occurrences in erp checkout word-bounded text scan (tools/check-config-keys.mjs classifyKey)",
+      "action": "dead declared-unconsumed key exempt from consumption modeling; upstream constant removal registered as successor work"
+    },
+    {
+      "key": "erp-fin.gl-mapping.cache-enabled",
+      "disposition": "modeled",
+      "evidence": "consumer reading points: module-finance/erp-fin-service/src/main/java/app/erp/fin/service/posting/ErpFinGlMappingResolver.java:37 | module-finance/erp-fin-service/src/main/java/app/erp/fin/service/posting/ErpFinGlMappingResolver.java:50",
+      "action": "inline config-read consumer points registered"
+    },
+    {
+      "key": "erp-fin.gl-mapping.cache-ttl-seconds",
+      "disposition": "modeled",
+      "evidence": "consumer reading points: module-finance/erp-fin-service/src/main/java/app/erp/fin/service/posting/ErpFinGlMappingResolver.java:38 | module-finance/erp-fin-service/src/main/java/app/erp/fin/service/posting/ErpFinGlMappingResolver.java:51",
+      "action": "inline config-read consumer points registered"
+    },
+    {
+      "key": "erp-fin.gl-mapping.strict-mode",
+      "disposition": "modeled",
+      "evidence": "consumer reading points: module-finance/erp-fin-service/src/main/java/app/erp/fin/service/posting/ErpFinPostingErrors.java:109 | module-finance/erp-fin-service/src/main/java/app/erp/fin/service/posting/ErpFinPostingProcessor.java:722",
+      "action": "inline config-read consumer points registered"
+    },
+    {
+      "key": "erp-fin.metric.latency-sample-window",
+      "disposition": "exempt-out-of-scope",
+      "evidence": "declaration module-finance/erp-fin-service/src/main/java/app/erp/fin/service/ErpFinConstants.java:228; zero non-declaration occurrences in erp checkout word-bounded text scan (tools/check-config-keys.mjs classifyKey)",
+      "action": "dead declared-unconsumed key exempt from consumption modeling; upstream constant removal registered as successor work"
+    },
+    {
+      "key": "erp-fin.notes-writeoff-approval-required",
+      "disposition": "exempt-out-of-scope",
+      "evidence": "declaration module-finance/erp-fin-service/src/main/java/app/erp/fin/service/ErpFinConstants.java:241; zero non-declaration occurrences in erp checkout word-bounded text scan (tools/check-config-keys.mjs classifyKey)",
+      "action": "dead declared-unconsumed key exempt from consumption modeling; upstream constant removal registered as successor work"
+    },
+    {
+      "key": "erp-inv.concurrent-deduct-retry-backoff-ms",
+      "disposition": "exempt-out-of-scope",
+      "evidence": "declaration module-inventory/erp-inv-service/src/main/java/app/erp/inv/service/ErpInvConstants.java:23; zero non-declaration occurrences in erp checkout word-bounded text scan (tools/check-config-keys.mjs classifyKey)",
+      "action": "dead declared-unconsumed key exempt from consumption modeling; upstream constant removal registered as successor work"
+    },
+    {
+      "key": "erp-inv.drp-auto-generate-order",
+      "disposition": "modeled",
+      "evidence": "consumer reading points: module-drp/erp-drp-dao/src/main/java/app/erp/drp/biz/IErpDrpLineBiz.java:24 | module-drp/erp-drp-service/src/main/java/app/erp/drp/service/ErpDrpConfigs.java:23",
+      "action": "inline config-read consumer points registered"
+    },
+    {
+      "key": "erp-inv.drp-default-forecast-horizon-days",
+      "disposition": "exempt-out-of-scope",
+      "evidence": "declaration module-drp/erp-drp-service/src/main/java/app/erp/drp/service/ErpDrpConfigs.java:19; zero non-declaration occurrences in erp checkout word-bounded text scan (tools/check-config-keys.mjs classifyKey)",
+      "action": "dead declared-unconsumed key exempt from consumption modeling; upstream constant removal registered as successor work"
+    },
+    {
+      "key": "erp-inv.drp-ss-default-service-level",
+      "disposition": "exempt-out-of-scope",
+      "evidence": "declaration module-drp/erp-drp-service/src/main/java/app/erp/drp/service/ErpDrpConfigs.java:31; zero non-declaration occurrences in erp checkout word-bounded text scan (tools/check-config-keys.mjs classifyKey)",
+      "action": "dead declared-unconsumed key exempt from consumption modeling; upstream constant removal registered as successor work"
+    },
+    {
+      "key": "erp-log.gateway-timeout-secs",
+      "disposition": "exempt-out-of-scope",
+      "evidence": "declaration module-logistics/erp-log-service/src/main/java/app/erp/log/service/ErpLogConfigs.java:9; zero non-declaration occurrences in erp checkout word-bounded text scan (tools/check-config-keys.mjs classifyKey)",
+      "action": "dead declared-unconsumed key exempt from consumption modeling; upstream constant removal registered as successor work"
+    },
+    {
+      "key": "erp-md.exchange-rate-api-key",
+      "disposition": "exempt-out-of-scope",
+      "evidence": "declaration module-master-data/erp-md-service/src/main/java/app/erp/md/service/ErpMdConfigs.java:19; zero non-declaration occurrences in erp checkout word-bounded text scan (tools/check-config-keys.mjs classifyKey)",
+      "action": "dead declared-unconsumed key exempt from consumption modeling; upstream constant removal registered as successor work"
+    },
+    {
+      "key": "erp-md.sku-auto-create-default",
+      "disposition": "exempt-out-of-scope",
+      "evidence": "declaration module-master-data/erp-md-service/src/main/java/app/erp/md/service/ErpMdConstants.java:22; zero non-declaration occurrences in erp checkout word-bounded text scan (tools/check-config-keys.mjs classifyKey)",
+      "action": "dead declared-unconsumed key exempt from consumption modeling; upstream constant removal registered as successor work"
+    },
+    {
+      "key": "erp-mfg.jobcard-auto-generate-cron",
+      "disposition": "exempt-out-of-scope",
+      "evidence": "declaration module-manufacturing/erp-mfg-service/src/main/java/app/erp/mfg/service/ErpMfgConstants.java:117; zero non-declaration occurrences in erp checkout word-bounded text scan (tools/check-config-keys.mjs classifyKey)",
+      "action": "dead declared-unconsumed key exempt from consumption modeling; upstream constant removal registered as successor work"
+    },
+    {
+      "key": "erp-pur.return-approval-required",
+      "disposition": "exempt-out-of-scope",
+      "evidence": "declaration module-purchase/erp-pur-service/src/main/java/app/erp/pur/service/ErpPurConstants.java:67; zero non-declaration occurrences in erp checkout word-bounded text scan (tools/check-config-keys.mjs classifyKey)",
+      "action": "dead declared-unconsumed key exempt from consumption modeling; upstream constant removal registered as successor work"
+    },
+    {
+      "key": "erp-pur.scorecard-evaluation-cron",
+      "disposition": "exempt-out-of-scope",
+      "evidence": "declaration module-purchase/erp-pur-service/src/main/java/app/erp/pur/service/ErpPurConstants.java:84; zero non-declaration occurrences in erp checkout word-bounded text scan (tools/check-config-keys.mjs classifyKey)",
+      "action": "dead declared-unconsumed key exempt from consumption modeling; upstream constant removal registered as successor work"
+    },
+    {
+      "key": "erp-sal.auto-pricing-on-save",
+      "disposition": "exempt-out-of-scope",
+      "evidence": "declaration module-sales/erp-sal-service/src/main/java/app/erp/sal/service/ErpSalConstants.java:115; zero non-declaration occurrences in erp checkout word-bounded text scan (tools/check-config-keys.mjs classifyKey)",
+      "action": "dead declared-unconsumed key exempt from consumption modeling; upstream constant removal registered as successor work"
+    },
+    {
+      "key": "erp-sal.pricing-rule-stack-default",
+      "disposition": "exempt-out-of-scope",
+      "evidence": "declaration module-sales/erp-sal-service/src/main/java/app/erp/sal/service/ErpSalConstants.java:117; zero non-declaration occurrences in erp checkout word-bounded text scan (tools/check-config-keys.mjs classifyKey)",
+      "action": "dead declared-unconsumed key exempt from consumption modeling; upstream constant removal registered as successor work"
+    },
+    {
+      "key": "erp-sal.return-approval-required",
+      "disposition": "exempt-out-of-scope",
+      "evidence": "declaration module-sales/erp-sal-service/src/main/java/app/erp/sal/service/ErpSalConstants.java:83; zero non-declaration occurrences in erp checkout word-bounded text scan (tools/check-config-keys.mjs classifyKey)",
+      "action": "dead declared-unconsumed key exempt from consumption modeling; upstream constant removal registered as successor work"
+    },
+    {
+      "key": "erp.inv.costing.unit-cost-scale",
+      "disposition": "exempt-out-of-scope",
+      "evidence": "declaration module-inventory/erp-inv-service/src/main/java/app/erp/inv/service/ErpInvConfigs.java:10; zero non-declaration occurrences in erp checkout word-bounded text scan (tools/check-config-keys.mjs classifyKey)",
+      "action": "dead declared-unconsumed key exempt from consumption modeling; upstream constant removal registered as successor work"
+    }
+  ]
+}

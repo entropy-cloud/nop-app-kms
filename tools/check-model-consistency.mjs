@@ -70,6 +70,23 @@ export const TYPE_MAPPING = {
   'java.time.LocalDate': ['date'],
   'java.time.LocalDateTime': ['timestamp'],
   'java.util.Date': ['timestamp', 'date'],
+  'java.sql.Timestamp': ['timestamp'],
+};
+
+/**
+ * Declared ORM stdSqlType → stdDataType fallback table (MC-02 rule, WI11).
+ * Every ORM field carries stdSqlType; a minority lacks the derived stdDataType.
+ * When stdDataType is absent, comparability is recovered from stdSqlType via this
+ * declared table. Both keys absent ⇒ inconclusive (never a silent pass).
+ */
+export const STD_SQL_TYPE_FALLBACK = {
+  VARCHAR: 'string',
+  INTEGER: 'int',
+  BIGINT: 'long',
+  DECIMAL: 'decimal',
+  BOOLEAN: 'boolean',
+  DATE: 'date',
+  TIMESTAMP: 'timestamp',
 };
 
 /** args named outside xmeta that are platform infrastructure, never entity fields. */
@@ -478,6 +495,7 @@ function mc02MetaSubsetOrm({ model: ctxs, orm }, rule = TYPE_MAPPING) {
   let typeInconclusive = 0;
   let relationProps = 0;
   let metaLessOrmEntities = 0;
+  let typeFallbackUsed = 0;
   for (const ctx of ctxs) {
     if (!ctx.meta?.fields?.length) continue;
     const src = { file: ctx.meta.fields[0]?.source?.file, entity: ctx.entityName };
@@ -502,10 +520,15 @@ function mc02MetaSubsetOrm({ model: ctxs, orm }, rule = TYPE_MAPPING) {
         continue;
       }
       const allowed = rule[p.type ?? ''];
-      if (allowed && of.stdDataType !== undefined) {
+      // WI11: when the ORM field lacks the derived stdDataType, comparability is
+      // recovered from the always-present stdSqlType via the declared fallback table.
+      const stdDataType = of.stdDataType !== undefined ? of.stdDataType : STD_SQL_TYPE_FALLBACK[of.stdSqlType];
+      const fallbackUsed = of.stdDataType === undefined && stdDataType !== undefined;
+      if (fallbackUsed) typeFallbackUsed++;
+      if (allowed && stdDataType !== undefined) {
         typeChecked++;
-        if (!allowed.includes(of.stdDataType)) {
-          findings.push({ check: 'MC-02', code: 'unmapped-type', message: `${ctx.entityName}.${p.name}: java ${p.type} maps to [${allowed.join('|')}] but ORM stdDataType=${of.stdDataType}`, backlinks: [p.source] });
+        if (!allowed.includes(stdDataType)) {
+          findings.push({ check: 'MC-02', code: 'unmapped-type', message: `${ctx.entityName}.${p.name}: java ${p.type} maps to [${allowed.join('|')}] but ORM stdDataType=${stdDataType}${fallbackUsed ? ` (via stdSqlType=${of.stdSqlType} fallback)` : ''}`, backlinks: [p.source] });
         }
         if (p.precision !== undefined && of.precision !== undefined && Number(p.precision) !== Number(of.precision)) {
           findings.push({ check: 'MC-02', code: 'precision-mismatch', message: `${ctx.entityName}.${p.name}: precision ${p.precision} vs ORM ${of.precision}`, backlinks: [p.source] });
@@ -520,7 +543,7 @@ function mc02MetaSubsetOrm({ model: ctxs, orm }, rule = TYPE_MAPPING) {
     }
   }
   metaLessOrmEntities = ctxs.filter((c) => c.ormEntity && !c.meta?.fields?.length).length;
-  return { findings, coverage: { propsChecked, typeChecked, typeInconclusive, relationProps, metaLessOrmEntities } };
+  return { findings, coverage: { propsChecked, typeChecked, typeInconclusive, typeFallbackUsed, relationProps, metaLessOrmEntities } };
 }
 
 function mc03ArgsSubsetMeta({ model: ctxs }) {
@@ -739,7 +762,38 @@ function topoOrder(adjacency) {
 
 /* ---- MC-06: ORM↔FSM value-domain cross-check ---- */
 
-function mc06FsmStateValues({ fsm, config, orm }) {
+/**
+ * Platform dictionary fallback (WI11): some ORM columns bind platform dictionaries
+ * (e.g. wf/approve-status) that are not shipped in the erp config package but ARE
+ * present in the checkout's merged-platform dump as `_dump/nop-app/dict/<name>.dict.yaml`.
+ * Options are read from those files so the value-domain comparison is real, not skipped.
+ * Neither source has the dict ⇒ fsm-dict-missing finding (never a silent pass).
+ */
+const platformDictCache = new Map(); // erp root -> Map(dictName -> { options: [{value}] })
+export function loadPlatformDicts(erpRoot) {
+  if (!erpRoot) return new Map(); // no erp context: fallback disabled, fsm-dict-missing stays
+  if (platformDictCache.has(erpRoot)) return platformDictCache.get(erpRoot);
+  const dicts = new Map();
+  const dir = path.join(erpRoot, 'app-erp-all', '_dump', 'nop-app', 'dict');
+  if (fs.existsSync(dir)) {
+    const walk = (d) => {
+      for (const e of fs.readdirSync(d, { withFileTypes: true }).sort((a, b) => (a.name < b.name ? -1 : 1))) {
+        const abs = path.join(d, e.name);
+        if (e.isDirectory()) { walk(abs); continue; }
+        if (!e.isFile() || !e.name.endsWith('.dict.yaml')) continue;
+        const rel = path.relative(dir, abs).split(path.sep).join('/').replace(/\.dict\.yaml$/, '');
+        const text = readText(abs);
+        const options = [...text.matchAll(/<option\b[^>]*\bvalue="([^"]*)"/g)].map((mm) => ({ value: mm[1] }));
+        if (options.length) dicts.set(rel, { name: rel, options, platformSource: `app-erp-all/_dump/nop-app/dict/${rel}.dict.yaml` });
+      }
+    };
+    walk(dir);
+  }
+  platformDictCache.set(erpRoot, dicts);
+  return dicts;
+}
+
+function mc06FsmStateValues({ fsm, config, orm, erp }) {
   const findings = [];
   const union = orm.entityUnion ?? unionOrmEntities(orm);
   const shortToFull = {};
@@ -802,7 +856,15 @@ function mc06FsmStateValues({ fsm, config, orm }) {
       continue;
     }
     const dictLink = { surface: 'dict', name: dictName };
-    const dict = config.dictionaries[dictName];
+    let dict = config.dictionaries[dictName];
+    let dictSource = null;
+    if (!dict) {
+      const platform = loadPlatformDicts(erp?.root ?? null).get(dictName);
+      if (platform) {
+        dict = platform;
+        dictSource = platform.platformSource;
+      }
+    }
     if (!dict) {
       const platform = /^(wf|nop)\//.test(dictName) ? ' (platform dictionary, not shipped in the erp config package)' : '';
       findings.push({ check: 'MC-06', code: 'fsm-dict-missing', message: `${m.file}: dict "${dictName}" is not in dictionaries.json${platform}`, backlinks: [...withOrm, dictLink] });

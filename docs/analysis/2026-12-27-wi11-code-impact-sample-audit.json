@@ -1,0 +1,774 @@
+{
+  "schema": "wi11-code-impact-sample-audit-v1",
+  "sampleSize": 50,
+  "requiredBranches": [
+    "leaf",
+    "main-scope-callee",
+    "external-only-callee"
+  ],
+  "branchesCovered": [
+    "external-only-callee",
+    "leaf",
+    "main-scope-callee"
+  ],
+  "liveBranchTotals": {
+    "leaf": 31173,
+    "main-scope-callee": 9182,
+    "external-only-callee": 19659
+  },
+  "usagesCallRowCount": 194498,
+  "mismatches": 0,
+  "pass": true,
+  "rows": [
+    {
+      "id": "app.erp.all.ErpApplication.main",
+      "disposition": "modeled",
+      "reason": "CALL expressions exported (caller-keyed); no resolved callee edges (external/library call surface)",
+      "evidenceSurface": "erp-codegraph/usages.ndjson",
+      "artifactFacts": {
+        "usagesCallRows": 1,
+        "resolvedTargets": 0,
+        "resolvedTargetsInMain": 0
+      },
+      "derivedBranch": "external-only-callee",
+      "declaredBranch": "external-only-callee",
+      "artifactReferenceReasonOnly": true,
+      "ok": true
+    },
+    {
+      "id": "app.erp.all.ErpApplication.start",
+      "disposition": "modeled",
+      "reason": "CALL expressions exported (caller-keyed); no resolved callee edges (external/library call surface)",
+      "evidenceSurface": "erp-codegraph/usages.ndjson",
+      "artifactFacts": {
+        "usagesCallRows": 2,
+        "resolvedTargets": 0,
+        "resolvedTargetsInMain": 0
+      },
+      "derivedBranch": "external-only-callee",
+      "declaredBranch": "external-only-callee",
+      "artifactReferenceReasonOnly": true,
+      "ok": true
+    },
+    {
+      "id": "app.erp.all.ErpApplication.stop",
+      "disposition": "modeled",
+      "reason": "CALL expressions exported (caller-keyed); no resolved callee edges (external/library call surface)",
+      "evidenceSurface": "erp-codegraph/usages.ndjson",
+      "artifactFacts": {
+        "usagesCallRows": 1,
+        "resolvedTargets": 0,
+        "resolvedTargetsInMain": 0
+      },
+      "derivedBranch": "external-only-callee",
+      "declaredBranch": "external-only-callee",
+      "artifactReferenceReasonOnly": true,
+      "ok": true
+    },
+    {
+      "id": "app.erp.all.meta.DependencyIntegrityResult.VersionMismatch.getActual",
+      "disposition": "modeled",
+      "reason": "no call expressions in nop-code usages export",
+      "evidenceSurface": "erp-codegraph/usages.ndjson",
+      "artifactFacts": {
+        "usagesCallRows": 0,
+        "resolvedTargets": 0,
+        "resolvedTargetsInMain": 0
+      },
+      "derivedBranch": "leaf",
+      "declaredBranch": "leaf",
+      "artifactReferenceReasonOnly": true,
+      "ok": true
+    },
+    {
+      "id": "app.erp.all.meta.ErpModuleMetaBizModel.checkDependencyIntegrity",
+      "disposition": "modeled",
+      "reason": "CALL expressions exported (caller-keyed); resolved targets include main-scope method(s)",
+      "evidenceSurface": "erp-codegraph/usages.ndjson+calls.ndjson",
+      "artifactFacts": {
+        "usagesCallRows": 1,
+        "resolvedTargets": 1,
+        "resolvedTargetsInMain": 1
+      },
+      "derivedBranch": "main-scope-callee",
+      "declaredBranch": "main-scope-callee",
+      "artifactReferenceReasonOnly": true,
+      "ok": true
+    },
+    {
+      "id": "app.erp.ast.api.beans.ErpAstMergeInputBean.getExchangeRate",
+      "disposition": "modeled",
+      "reason": "no call expressions in nop-code usages export",
+      "evidenceSurface": "erp-codegraph/usages.ndjson",
+      "artifactFacts": {
+        "usagesCallRows": 0,
+        "resolvedTargets": 0,
+        "resolvedTargetsInMain": 0
+      },
+      "derivedBranch": "leaf",
+      "declaredBranch": "leaf",
+      "artifactReferenceReasonOnly": true,
+      "ok": true
+    },
+    {
+      "id": "app.erp.ast.dao.entity._gen._ErpAstMergeLine.getOrg",
+      "disposition": "modeled",
+      "reason": "CALL expressions exported (caller-keyed); no resolved callee edges (external/library call surface)",
+      "evidenceSurface": "erp-codegraph/usages.ndjson",
+      "artifactFacts": {
+        "usagesCallRows": 1,
+        "resolvedTargets": 0,
+        "resolvedTargetsInMain": 0
+      },
+      "derivedBranch": "external-only-callee",
+      "declaredBranch": "external-only-callee",
+      "artifactReferenceReasonOnly": true,
+      "ok": true
+    },
+    {
+      "id": "app.erp.ast.service.processor.ErpAstAssetCapitalizationRejectProcessor.setApproveStatus",
+      "disposition": "modeled",
+      "reason": "CALL expressions exported (caller-keyed); resolved targets include main-scope method(s)",
+      "evidenceSurface": "erp-codegraph/usages.ndjson+calls.ndjson",
+      "artifactFacts": {
+        "usagesCallRows": 1,
+        "resolvedTargets": 1,
+        "resolvedTargetsInMain": 1
+      },
+      "derivedBranch": "main-scope-callee",
+      "declaredBranch": "main-scope-callee",
+      "artifactReferenceReasonOnly": true,
+      "ok": true
+    },
+    {
+      "id": "app.erp.b2b.service.entity.ErpB2bPartnerProfileBizModel.assertPassRateMet",
+      "disposition": "modeled",
+      "reason": "CALL expressions exported (caller-keyed); resolved targets include main-scope method(s)",
+      "evidenceSurface": "erp-codegraph/usages.ndjson+calls.ndjson",
+      "artifactFacts": {
+        "usagesCallRows": 8,
+        "resolvedTargets": 4,
+        "resolvedTargetsInMain": 4
+      },
+      "derivedBranch": "main-scope-callee",
+      "declaredBranch": "main-scope-callee",
+      "artifactReferenceReasonOnly": true,
+      "ok": true
+    },
+    {
+      "id": "app.erp.common.service.DashboardUtil.nz",
+      "disposition": "modeled",
+      "reason": "no call expressions in nop-code usages export",
+      "evidenceSurface": "erp-codegraph/usages.ndjson",
+      "artifactFacts": {
+        "usagesCallRows": 0,
+        "resolvedTargets": 0,
+        "resolvedTargetsInMain": 0
+      },
+      "derivedBranch": "leaf",
+      "declaredBranch": "leaf",
+      "artifactReferenceReasonOnly": true,
+      "ok": true
+    },
+    {
+      "id": "app.erp.contract.dao.entity._gen._ErpCtApprovalMatrix.setRemark",
+      "disposition": "modeled",
+      "reason": "CALL expressions exported (caller-keyed); no resolved callee edges (external/library call surface)",
+      "evidenceSurface": "erp-codegraph/usages.ndjson",
+      "artifactFacts": {
+        "usagesCallRows": 2,
+        "resolvedTargets": 0,
+        "resolvedTargetsInMain": 0
+      },
+      "derivedBranch": "external-only-callee",
+      "declaredBranch": "external-only-callee",
+      "artifactReferenceReasonOnly": true,
+      "ok": true
+    },
+    {
+      "id": "app.erp.crm.api.beans.ErpCrmSequenceStepOutputBean.getAutoCreateEvent",
+      "disposition": "modeled",
+      "reason": "no call expressions in nop-code usages export",
+      "evidenceSurface": "erp-codegraph/usages.ndjson",
+      "artifactFacts": {
+        "usagesCallRows": 0,
+        "resolvedTargets": 0,
+        "resolvedTargetsInMain": 0
+      },
+      "derivedBranch": "leaf",
+      "declaredBranch": "leaf",
+      "artifactReferenceReasonOnly": true,
+      "ok": true
+    },
+    {
+      "id": "app.erp.crm.dao.entity._gen._ErpCrmLeadConvLog.getChangedAt",
+      "disposition": "modeled",
+      "reason": "CALL expressions exported (caller-keyed); no resolved callee edges (external/library call surface)",
+      "evidenceSurface": "erp-codegraph/usages.ndjson",
+      "artifactFacts": {
+        "usagesCallRows": 1,
+        "resolvedTargets": 0,
+        "resolvedTargetsInMain": 0
+      },
+      "derivedBranch": "external-only-callee",
+      "declaredBranch": "external-only-callee",
+      "artifactReferenceReasonOnly": true,
+      "ok": true
+    },
+    {
+      "id": "app.erp.crm.service.processor.ErpCrmConversionProcessor.getCreatedOpportunity",
+      "disposition": "modeled",
+      "reason": "CALL expressions exported (caller-keyed); resolved targets include main-scope method(s)",
+      "evidenceSurface": "erp-codegraph/usages.ndjson+calls.ndjson",
+      "artifactFacts": {
+        "usagesCallRows": 6,
+        "resolvedTargets": 4,
+        "resolvedTargetsInMain": 4
+      },
+      "derivedBranch": "main-scope-callee",
+      "declaredBranch": "main-scope-callee",
+      "artifactReferenceReasonOnly": true,
+      "ok": true
+    },
+    {
+      "id": "app.erp.cs.dao.entity._gen._ErpCsContract.setContractType",
+      "disposition": "modeled",
+      "reason": "CALL expressions exported (caller-keyed); no resolved callee edges (external/library call surface)",
+      "evidenceSurface": "erp-codegraph/usages.ndjson",
+      "artifactFacts": {
+        "usagesCallRows": 2,
+        "resolvedTargets": 0,
+        "resolvedTargetsInMain": 0
+      },
+      "derivedBranch": "external-only-callee",
+      "declaredBranch": "external-only-callee",
+      "artifactReferenceReasonOnly": true,
+      "ok": true
+    },
+    {
+      "id": "app.erp.cs.service.processor.ErpCsTicketScanOverdueTicketsProcessor.resolveCustomerName",
+      "disposition": "modeled",
+      "reason": "CALL expressions exported (caller-keyed); resolved targets include main-scope method(s)",
+      "evidenceSurface": "erp-codegraph/usages.ndjson+calls.ndjson",
+      "artifactFacts": {
+        "usagesCallRows": 3,
+        "resolvedTargets": 2,
+        "resolvedTargetsInMain": 2
+      },
+      "derivedBranch": "main-scope-callee",
+      "declaredBranch": "main-scope-callee",
+      "artifactReferenceReasonOnly": true,
+      "ok": true
+    },
+    {
+      "id": "app.erp.ct.api.beans.ErpCtApprovalRecordOutputBean.getRemark",
+      "disposition": "modeled",
+      "reason": "no call expressions in nop-code usages export",
+      "evidenceSurface": "erp-codegraph/usages.ndjson",
+      "artifactFacts": {
+        "usagesCallRows": 0,
+        "resolvedTargets": 0,
+        "resolvedTargetsInMain": 0
+      },
+      "derivedBranch": "leaf",
+      "declaredBranch": "leaf",
+      "artifactReferenceReasonOnly": true,
+      "ok": true
+    },
+    {
+      "id": "app.erp.drp.dao.dto.DrpSimulationDiffResult.LineDiff.setSafetyStockB",
+      "disposition": "modeled",
+      "reason": "no call expressions in nop-code usages export",
+      "evidenceSurface": "erp-codegraph/usages.ndjson",
+      "artifactFacts": {
+        "usagesCallRows": 0,
+        "resolvedTargets": 0,
+        "resolvedTargetsInMain": 0
+      },
+      "derivedBranch": "leaf",
+      "declaredBranch": "leaf",
+      "artifactReferenceReasonOnly": true,
+      "ok": true
+    },
+    {
+      "id": "app.erp.drp.dao.entity._gen._ErpInvDrpSupplierScore.getId",
+      "disposition": "modeled",
+      "reason": "CALL expressions exported (caller-keyed); no resolved callee edges (external/library call surface)",
+      "evidenceSurface": "erp-codegraph/usages.ndjson",
+      "artifactFacts": {
+        "usagesCallRows": 1,
+        "resolvedTargets": 0,
+        "resolvedTargetsInMain": 0
+      },
+      "derivedBranch": "external-only-callee",
+      "declaredBranch": "external-only-callee",
+      "artifactReferenceReasonOnly": true,
+      "ok": true
+    },
+    {
+      "id": "app.erp.fin.api.beans.ErpFinGlBalanceOutputBean.getDelVersion",
+      "disposition": "modeled",
+      "reason": "no call expressions in nop-code usages export",
+      "evidenceSurface": "erp-codegraph/usages.ndjson",
+      "artifactFacts": {
+        "usagesCallRows": 0,
+        "resolvedTargets": 0,
+        "resolvedTargetsInMain": 0
+      },
+      "derivedBranch": "leaf",
+      "declaredBranch": "leaf",
+      "artifactReferenceReasonOnly": true,
+      "ok": true
+    },
+    {
+      "id": "app.erp.fin.dao.entity._gen._ErpFinBudgetControlLog.orm_propValue",
+      "disposition": "modeled",
+      "reason": "CALL expressions exported (caller-keyed); resolved targets include main-scope method(s)",
+      "evidenceSurface": "erp-codegraph/usages.ndjson+calls.ndjson",
+      "artifactFacts": {
+        "usagesCallRows": 25,
+        "resolvedTargets": 24,
+        "resolvedTargetsInMain": 24
+      },
+      "derivedBranch": "main-scope-callee",
+      "declaredBranch": "main-scope-callee",
+      "artifactReferenceReasonOnly": true,
+      "ok": true
+    },
+    {
+      "id": "app.erp.fin.dao.entity._gen._ErpFinFundAccount.setOpeningBalance",
+      "disposition": "modeled",
+      "reason": "CALL expressions exported (caller-keyed); no resolved callee edges (external/library call surface)",
+      "evidenceSurface": "erp-codegraph/usages.ndjson",
+      "artifactFacts": {
+        "usagesCallRows": 2,
+        "resolvedTargets": 0,
+        "resolvedTargetsInMain": 0
+      },
+      "derivedBranch": "external-only-callee",
+      "declaredBranch": "external-only-callee",
+      "artifactReferenceReasonOnly": true,
+      "ok": true
+    },
+    {
+      "id": "app.erp.fin.service.posting.ErpFinTransferPriceResolver.matchesMaterial",
+      "disposition": "modeled",
+      "reason": "CALL expressions exported (caller-keyed); resolved targets include main-scope method(s)",
+      "evidenceSurface": "erp-codegraph/usages.ndjson+calls.ndjson",
+      "artifactFacts": {
+        "usagesCallRows": 4,
+        "resolvedTargets": 2,
+        "resolvedTargetsInMain": 2
+      },
+      "derivedBranch": "main-scope-callee",
+      "declaredBranch": "main-scope-callee",
+      "artifactReferenceReasonOnly": true,
+      "ok": true
+    },
+    {
+      "id": "app.erp.fin.service.processor.ErpFinBudgetScenarioCancelProcessor.cancelledDocStatus",
+      "disposition": "modeled",
+      "reason": "no call expressions in nop-code usages export",
+      "evidenceSurface": "erp-codegraph/usages.ndjson",
+      "artifactFacts": {
+        "usagesCallRows": 0,
+        "resolvedTargets": 0,
+        "resolvedTargetsInMain": 0
+      },
+      "derivedBranch": "leaf",
+      "declaredBranch": "leaf",
+      "artifactReferenceReasonOnly": true,
+      "ok": true
+    },
+    {
+      "id": "app.erp.hr.api.beans.ErpHrShiftSwapRequestOutputBean.getVersion",
+      "disposition": "modeled",
+      "reason": "no call expressions in nop-code usages export",
+      "evidenceSurface": "erp-codegraph/usages.ndjson",
+      "artifactFacts": {
+        "usagesCallRows": 0,
+        "resolvedTargets": 0,
+        "resolvedTargetsInMain": 0
+      },
+      "derivedBranch": "leaf",
+      "declaredBranch": "leaf",
+      "artifactReferenceReasonOnly": true,
+      "ok": true
+    },
+    {
+      "id": "app.erp.hr.dao.entity._gen._ErpHrAttendance.getBusinessDate",
+      "disposition": "modeled",
+      "reason": "CALL expressions exported (caller-keyed); no resolved callee edges (external/library call surface)",
+      "evidenceSurface": "erp-codegraph/usages.ndjson",
+      "artifactFacts": {
+        "usagesCallRows": 1,
+        "resolvedTargets": 0,
+        "resolvedTargetsInMain": 0
+      },
+      "derivedBranch": "external-only-callee",
+      "declaredBranch": "external-only-callee",
+      "artifactReferenceReasonOnly": true,
+      "ok": true
+    },
+    {
+      "id": "app.erp.hr.dao.entity._gen._ErpHrCompetency.orm_internalSet",
+      "disposition": "modeled",
+      "reason": "CALL expressions exported (caller-keyed); resolved targets include main-scope method(s)",
+      "evidenceSurface": "erp-codegraph/usages.ndjson+calls.ndjson",
+      "artifactFacts": {
+        "usagesCallRows": 18,
+        "resolvedTargets": 1,
+        "resolvedTargetsInMain": 1
+      },
+      "derivedBranch": "main-scope-callee",
+      "declaredBranch": "main-scope-callee",
+      "artifactReferenceReasonOnly": true,
+      "ok": true
+    },
+    {
+      "id": "app.erp.hr.dao.entity._gen._ErpHrSurvey.getVersion",
+      "disposition": "modeled",
+      "reason": "CALL expressions exported (caller-keyed); no resolved callee edges (external/library call surface)",
+      "evidenceSurface": "erp-codegraph/usages.ndjson",
+      "artifactFacts": {
+        "usagesCallRows": 1,
+        "resolvedTargets": 0,
+        "resolvedTargetsInMain": 0
+      },
+      "derivedBranch": "external-only-callee",
+      "declaredBranch": "external-only-callee",
+      "artifactReferenceReasonOnly": true,
+      "ok": true
+    },
+    {
+      "id": "app.erp.hr.service.processor.ErpHrAttendanceClockInProcessor.clockIn",
+      "disposition": "modeled",
+      "reason": "CALL expressions exported (caller-keyed); resolved targets include main-scope method(s)",
+      "evidenceSurface": "erp-codegraph/usages.ndjson+calls.ndjson",
+      "artifactFacts": {
+        "usagesCallRows": 16,
+        "resolvedTargets": 15,
+        "resolvedTargetsInMain": 15
+      },
+      "derivedBranch": "main-scope-callee",
+      "declaredBranch": "main-scope-callee",
+      "artifactReferenceReasonOnly": true,
+      "ok": true
+    },
+    {
+      "id": "app.erp.inv.api.beans.ErpInvStockLedgerInputBean.setMoveLineId",
+      "disposition": "modeled",
+      "reason": "no call expressions in nop-code usages export",
+      "evidenceSurface": "erp-codegraph/usages.ndjson",
+      "artifactFacts": {
+        "usagesCallRows": 0,
+        "resolvedTargets": 0,
+        "resolvedTargetsInMain": 0
+      },
+      "derivedBranch": "leaf",
+      "declaredBranch": "leaf",
+      "artifactReferenceReasonOnly": true,
+      "ok": true
+    },
+    {
+      "id": "app.erp.inv.dao.entity._gen._ErpInvStockLedger.setCostMethod",
+      "disposition": "modeled",
+      "reason": "CALL expressions exported (caller-keyed); no resolved callee edges (external/library call surface)",
+      "evidenceSurface": "erp-codegraph/usages.ndjson",
+      "artifactFacts": {
+        "usagesCallRows": 2,
+        "resolvedTargets": 0,
+        "resolvedTargetsInMain": 0
+      },
+      "derivedBranch": "external-only-callee",
+      "declaredBranch": "external-only-callee",
+      "artifactReferenceReasonOnly": true,
+      "ok": true
+    },
+    {
+      "id": "app.erp.inv.service.processor.ErpInvStockMoveProcessor.backwardTrace",
+      "disposition": "modeled",
+      "reason": "CALL expressions exported (caller-keyed); resolved targets include main-scope method(s)",
+      "evidenceSurface": "erp-codegraph/usages.ndjson+calls.ndjson",
+      "artifactFacts": {
+        "usagesCallRows": 1,
+        "resolvedTargets": 3,
+        "resolvedTargetsInMain": 3
+      },
+      "derivedBranch": "main-scope-callee",
+      "declaredBranch": "main-scope-callee",
+      "artifactReferenceReasonOnly": true,
+      "ok": true
+    },
+    {
+      "id": "app.erp.md.api.beans.ErpMdExchangeRateOutputBean.getFromCurrencyId",
+      "disposition": "modeled",
+      "reason": "no call expressions in nop-code usages export",
+      "evidenceSurface": "erp-codegraph/usages.ndjson",
+      "artifactFacts": {
+        "usagesCallRows": 0,
+        "resolvedTargets": 0,
+        "resolvedTargetsInMain": 0
+      },
+      "derivedBranch": "leaf",
+      "declaredBranch": "leaf",
+      "artifactReferenceReasonOnly": true,
+      "ok": true
+    },
+    {
+      "id": "app.erp.md.dao.entity._gen._ErpMdMaterial.setVersion",
+      "disposition": "modeled",
+      "reason": "CALL expressions exported (caller-keyed); no resolved callee edges (external/library call surface)",
+      "evidenceSurface": "erp-codegraph/usages.ndjson",
+      "artifactFacts": {
+        "usagesCallRows": 2,
+        "resolvedTargets": 0,
+        "resolvedTargetsInMain": 0
+      },
+      "derivedBranch": "external-only-callee",
+      "declaredBranch": "external-only-callee",
+      "artifactReferenceReasonOnly": true,
+      "ok": true
+    },
+    {
+      "id": "app.erp.mfg.api.beans.ErpMfgForecastLineOutputBean.getVersion",
+      "disposition": "modeled",
+      "reason": "no call expressions in nop-code usages export",
+      "evidenceSurface": "erp-codegraph/usages.ndjson",
+      "artifactFacts": {
+        "usagesCallRows": 0,
+        "resolvedTargets": 0,
+        "resolvedTargetsInMain": 0
+      },
+      "derivedBranch": "leaf",
+      "declaredBranch": "leaf",
+      "artifactReferenceReasonOnly": true,
+      "ok": true
+    },
+    {
+      "id": "app.erp.mfg.dao.entity._gen._ErpMfgJobCard.orm_propValue",
+      "disposition": "modeled",
+      "reason": "CALL expressions exported (caller-keyed); resolved targets include main-scope method(s)",
+      "evidenceSurface": "erp-codegraph/usages.ndjson+calls.ndjson",
+      "artifactFacts": {
+        "usagesCallRows": 61,
+        "resolvedTargets": 20,
+        "resolvedTargetsInMain": 20
+      },
+      "derivedBranch": "main-scope-callee",
+      "declaredBranch": "main-scope-callee",
+      "artifactReferenceReasonOnly": true,
+      "ok": true
+    },
+    {
+      "id": "app.erp.mfg.dao.entity._gen._ErpMfgMaterialIssue.getApprovedBy",
+      "disposition": "modeled",
+      "reason": "CALL expressions exported (caller-keyed); no resolved callee edges (external/library call surface)",
+      "evidenceSurface": "erp-codegraph/usages.ndjson",
+      "artifactFacts": {
+        "usagesCallRows": 1,
+        "resolvedTargets": 0,
+        "resolvedTargetsInMain": 0
+      },
+      "derivedBranch": "external-only-callee",
+      "declaredBranch": "external-only-callee",
+      "artifactReferenceReasonOnly": true,
+      "ok": true
+    },
+    {
+      "id": "app.erp.mfg.service.posting.SubcontractPostingDispatcher.setDaoProvider",
+      "disposition": "modeled",
+      "reason": "no call expressions in nop-code usages export",
+      "evidenceSurface": "erp-codegraph/usages.ndjson",
+      "artifactFacts": {
+        "usagesCallRows": 0,
+        "resolvedTargets": 0,
+        "resolvedTargetsInMain": 0
+      },
+      "derivedBranch": "leaf",
+      "declaredBranch": "leaf",
+      "artifactReferenceReasonOnly": true,
+      "ok": true
+    },
+    {
+      "id": "app.erp.mfg.service.processor.ErpMfgWorkOrderProcessor.snapshotBomOnSubmit",
+      "disposition": "modeled",
+      "reason": "CALL expressions exported (caller-keyed); resolved targets include main-scope method(s)",
+      "evidenceSurface": "erp-codegraph/usages.ndjson+calls.ndjson",
+      "artifactFacts": {
+        "usagesCallRows": 39,
+        "resolvedTargets": 51,
+        "resolvedTargetsInMain": 51
+      },
+      "derivedBranch": "main-scope-callee",
+      "declaredBranch": "main-scope-callee",
+      "artifactReferenceReasonOnly": true,
+      "ok": true
+    },
+    {
+      "id": "app.erp.mnt.dao.entity._gen._ErpMntDowntimeEntry.setVersion",
+      "disposition": "modeled",
+      "reason": "CALL expressions exported (caller-keyed); no resolved callee edges (external/library call surface)",
+      "evidenceSurface": "erp-codegraph/usages.ndjson",
+      "artifactFacts": {
+        "usagesCallRows": 2,
+        "resolvedTargets": 0,
+        "resolvedTargetsInMain": 0
+      },
+      "derivedBranch": "external-only-callee",
+      "declaredBranch": "external-only-callee",
+      "artifactReferenceReasonOnly": true,
+      "ok": true
+    },
+    {
+      "id": "app.erp.prj.api.beans.ErpPrjProjectOutputBean.setActualCost",
+      "disposition": "modeled",
+      "reason": "no call expressions in nop-code usages export",
+      "evidenceSurface": "erp-codegraph/usages.ndjson",
+      "artifactFacts": {
+        "usagesCallRows": 0,
+        "resolvedTargets": 0,
+        "resolvedTargetsInMain": 0
+      },
+      "derivedBranch": "leaf",
+      "declaredBranch": "leaf",
+      "artifactReferenceReasonOnly": true,
+      "ok": true
+    },
+    {
+      "id": "app.erp.prj.dao.entity._gen._ErpPrjProjectPnl.setPostedBy",
+      "disposition": "modeled",
+      "reason": "CALL expressions exported (caller-keyed); no resolved callee edges (external/library call surface)",
+      "evidenceSurface": "erp-codegraph/usages.ndjson",
+      "artifactFacts": {
+        "usagesCallRows": 2,
+        "resolvedTargets": 0,
+        "resolvedTargetsInMain": 0
+      },
+      "derivedBranch": "external-only-callee",
+      "declaredBranch": "external-only-callee",
+      "artifactReferenceReasonOnly": true,
+      "ok": true
+    },
+    {
+      "id": "app.erp.prj.dao.entity._gen._ErpPrjTask.cloneInstance",
+      "disposition": "modeled",
+      "reason": "CALL expressions exported (caller-keyed); resolved targets include main-scope method(s)",
+      "evidenceSurface": "erp-codegraph/usages.ndjson+calls.ndjson",
+      "artifactFacts": {
+        "usagesCallRows": 3,
+        "resolvedTargets": 2,
+        "resolvedTargetsInMain": 2
+      },
+      "derivedBranch": "main-scope-callee",
+      "declaredBranch": "main-scope-callee",
+      "artifactReferenceReasonOnly": true,
+      "ok": true
+    },
+    {
+      "id": "app.erp.pur.api.beans.ErpPurReturnLineOutputBean.setLineNo",
+      "disposition": "modeled",
+      "reason": "no call expressions in nop-code usages export",
+      "evidenceSurface": "erp-codegraph/usages.ndjson",
+      "artifactFacts": {
+        "usagesCallRows": 0,
+        "resolvedTargets": 0,
+        "resolvedTargetsInMain": 0
+      },
+      "derivedBranch": "leaf",
+      "declaredBranch": "leaf",
+      "artifactReferenceReasonOnly": true,
+      "ok": true
+    },
+    {
+      "id": "app.erp.pur.dao.entity._gen._ErpPurRfq.getOrg",
+      "disposition": "modeled",
+      "reason": "CALL expressions exported (caller-keyed); no resolved callee edges (external/library call surface)",
+      "evidenceSurface": "erp-codegraph/usages.ndjson",
+      "artifactFacts": {
+        "usagesCallRows": 1,
+        "resolvedTargets": 0,
+        "resolvedTargetsInMain": 0
+      },
+      "derivedBranch": "external-only-callee",
+      "declaredBranch": "external-only-callee",
+      "artifactReferenceReasonOnly": true,
+      "ok": true
+    },
+    {
+      "id": "app.erp.pur.service.processor.ErpPurInvoiceRejectProcessor.rejectedStatus",
+      "disposition": "modeled",
+      "reason": "CALL expressions exported (caller-keyed); resolved targets include main-scope method(s)",
+      "evidenceSurface": "erp-codegraph/usages.ndjson+calls.ndjson",
+      "artifactFacts": {
+        "usagesCallRows": 1,
+        "resolvedTargets": 1,
+        "resolvedTargetsInMain": 1
+      },
+      "derivedBranch": "main-scope-callee",
+      "declaredBranch": "main-scope-callee",
+      "artifactReferenceReasonOnly": true,
+      "ok": true
+    },
+    {
+      "id": "app.erp.qa.api.beans.ErpQaSpcSampleOutputBean.getInspector",
+      "disposition": "modeled",
+      "reason": "no call expressions in nop-code usages export",
+      "evidenceSurface": "erp-codegraph/usages.ndjson",
+      "artifactFacts": {
+        "usagesCallRows": 0,
+        "resolvedTargets": 0,
+        "resolvedTargetsInMain": 0
+      },
+      "derivedBranch": "leaf",
+      "declaredBranch": "leaf",
+      "artifactReferenceReasonOnly": true,
+      "ok": true
+    },
+    {
+      "id": "app.erp.qa.dao.entity._gen._ErpQaNonConformance.orm_propValue",
+      "disposition": "modeled",
+      "reason": "CALL expressions exported (caller-keyed); resolved targets include main-scope method(s)",
+      "evidenceSurface": "erp-codegraph/usages.ndjson+calls.ndjson",
+      "artifactFacts": {
+        "usagesCallRows": 100,
+        "resolvedTargets": 33,
+        "resolvedTargetsInMain": 33
+      },
+      "derivedBranch": "main-scope-callee",
+      "declaredBranch": "main-scope-callee",
+      "artifactReferenceReasonOnly": true,
+      "ok": true
+    },
+    {
+      "id": "app.erp.qa.service.ErpQaConfigs.getDashQaSpcDefaultAttributesChartId",
+      "disposition": "modeled",
+      "reason": "CALL expressions exported (caller-keyed); no resolved callee edges (external/library call surface)",
+      "evidenceSurface": "erp-codegraph/usages.ndjson",
+      "artifactFacts": {
+        "usagesCallRows": 3,
+        "resolvedTargets": 0,
+        "resolvedTargetsInMain": 0
+      },
+      "derivedBranch": "external-only-callee",
+      "declaredBranch": "external-only-callee",
+      "artifactReferenceReasonOnly": true,
+      "ok": true
+    },
+    {
+      "id": "app.erp.sal.service.processor.ErpSalDeliveryProcessor.findApprovedDeliveries",
+      "disposition": "modeled",
+      "reason": "CALL expressions exported (caller-keyed); resolved targets include main-scope method(s)",
+      "evidenceSurface": "erp-codegraph/usages.ndjson+calls.ndjson",
+      "artifactFacts": {
+        "usagesCallRows": 4,
+        "resolvedTargets": 2,
+        "resolvedTargetsInMain": 2
+      },
+      "derivedBranch": "main-scope-callee",
+      "declaredBranch": "main-scope-callee",
+      "artifactReferenceReasonOnly": true,
+      "ok": true
+    }
+  ]
+}

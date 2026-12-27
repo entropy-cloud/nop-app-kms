@@ -308,7 +308,7 @@ test('MC-02 regression: multi-declared entities resolve to the UNION across all 
 function writeMinimalOrm(dir) {
   fs.mkdirSync(dir, { recursive: true });
   fs.writeFileSync(path.join(dir, 't.json'), JSON.stringify({ module: 't', entities: {} }));
-  fs.writeFileSync(path.join(dir, 'indexes.json'), JSON.stringify({ entityToModule: {}, dictToFields: {} }));
+  fs.writeFileSync(path.join(dir, 'indexes.json'), JSON.stringify({ entityToModule: { 'app.erp.sal.dao.entity.SalOrder': 'sales' }, dictToFields: {} }));
 }
 
 function writeMinimalConfig(dir) {
@@ -398,4 +398,100 @@ test('1.2.0: --no-default-report leaves the canonical consistency report untouch
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
   }
+});
+
+/* ---- WI11: Timestamp mapping, stdSqlType fallback, platform dict fallback ---- */
+
+test('WI11 MC-02: java.sql.Timestamp declared; real missing-field errors are never swallowed', () => {
+  assert.deepEqual(TYPE_MAPPING['java.sql.Timestamp'], ['timestamp']);
+  const ctx = makeCtx();
+  ctx.meta.fields.push({ name: 'postedAt', type: 'java.sql.Timestamp', source: { file: 'm.xmeta', field: 'postedAt' } });
+  ctx.ormEntity.fields.push({ name: 'postedAt', stdDataType: 'timestamp', stdSqlType: 'TIMESTAMP' });
+  const ok = runChecks({ model: [ctx], orm: ormStub }, ['MC-02']);
+  assert.ok(!ok['MC-02'].findings.some((f) => f.backlinks[0]?.field === 'postedAt'), 'Timestamp↔timestamp maps clean');
+  ctx.ormEntity.fields.find((f) => f.name === 'postedAt').stdDataType = 'date';
+  const bad = runChecks({ model: [ctx], orm: ormStub }, ['MC-02']);
+  assert.ok(bad['MC-02'].findings.some((f) => f.code === 'unmapped-type' && f.backlinks[0].field === 'postedAt'), 'Timestamp vs date mismatches');
+  // real missing-field error is NOT swallowed by the fallback table
+  ctx.meta.fields.push({ name: 'noCol', type: 'java.sql.Timestamp', source: { file: 'm.xmeta', field: 'noCol' } });
+  const miss = runChecks({ model: [ctx], orm: ormStub }, ['MC-02']);
+  assert.ok(miss['MC-02'].findings.some((f) => f.code === 'missing-field' && f.backlinks[0].field === 'noCol'), 'missing ORM column stays error');
+});
+
+test('WI11 MC-02: stdSqlType→stdDataType fallback recovers comparability; both absent stays inconclusive', () => {
+  const ctx = makeCtx();
+  ctx.meta.fields.push({ name: 'updAt', type: 'java.time.LocalDateTime', source: { file: 'm.xmeta', field: 'updAt' } });
+  ctx.ormEntity.fields.push({ name: 'updAt', stdSqlType: 'TIMESTAMP' }); // no stdDataType
+  const res = runChecks({ model: [ctx], orm: ormStub }, ['MC-02']);
+  assert.ok(!res['MC-02'].findings.some((f) => f.backlinks[0]?.field === 'updAt'), 'fallback TIMESTAMP→timestamp matches LocalDateTime');
+  assert.equal(res['MC-02'].coverage.typeFallbackUsed, 1);
+  // both keys absent ⇒ inconclusive (no finding, counted as inconclusive), never a pass
+  ctx.ormEntity.fields.find((f) => f.name === 'updAt').stdSqlType = undefined;
+  const inc = runChecks({ model: [ctx], orm: ormStub }, ['MC-02']);
+  assert.equal(inc['MC-02'].coverage.typeInconclusive, 1);
+});
+
+test('WI11 MC-06: platform dict fallback from erp checkout dump closes the value domain', async () => {
+  const { loadPlatformDicts, loadFsmContext, loadConfigContext } = await import('../check-model-consistency.mjs');
+  const erp = fs.mkdtempSync(path.join(os.tmpdir(), 'mc06-platform-'));
+  const dictDir = path.join(erp, 'app-erp-all', '_dump', 'nop-app', 'dict');
+  fs.mkdirSync(dictDir, { recursive: true });
+  fs.mkdirSync(path.join(dictDir, 'wf'), { recursive: true });
+  const fsmDir = path.join(erp, 'state-machines');
+  fs.mkdirSync(fsmDir, { recursive: true });
+  fs.writeFileSync(path.join(dictDir, 'wf', 'approve-status.dict.yaml'), `<?xml version="1.0" encoding="UTF-8" ?>
+<dict label="审批状态" valueType="string">
+    <option label="未提交" value="UNSUBMITTED"/>
+    <option label="待审批" value="SUBMITTED"/>
+    <option label="已通过" value="APPROVED"/>
+    <option label="已驳回" value="REJECTED"/>
+</dict>
+`);
+  fs.writeFileSync(path.join(fsmDir, 'sal.fsm.xml'), `<?xml version="1.0" encoding="UTF-8" ?>
+<state-machine initial="UNSUBMITTED" stateProp="approveStatus" stateValueType="string">
+  <var name="entity" type="SalOrder" mandatory="true"/>
+  <state id="UNSUBMITTED"/>
+  <state id="SUBMITTED"/>
+  <state id="APPROVED"/>
+  <state id="REJECTED"/>
+</state-machine>
+`);
+  const cfgDir = path.join(erp, 'cfg');
+  fs.mkdirSync(cfgDir, { recursive: true });
+  fs.writeFileSync(path.join(cfgDir, 'dictionaries.json'), JSON.stringify({ dictionaries: [{ name: 'erp/doc-status', options: [{ value: 'DRAFT' }] }] }));
+  fs.writeFileSync(path.join(cfgDir, 'config-keys.json'), JSON.stringify({ keys: [] }));
+  const ormDir = path.join(erp, 'orm');
+  fs.mkdirSync(ormDir, { recursive: true });
+  fs.writeFileSync(path.join(ormDir, 'manifest.json'), JSON.stringify({ tool: 'ingest-model', schemaVersion: 1 }));
+  // build a minimal orm package by hand: loadOrmPackage needs manifest/indexes + module files
+  fs.writeFileSync(path.join(ormDir, 'indexes.json'), JSON.stringify({ entityToModule: { 'app.erp.sal.dao.entity.SalOrder': 'sales' }, dictToFields: {} }));
+  fs.writeFileSync(path.join(ormDir, 'sales.json'), JSON.stringify({ module: 'sales', source: [], props: {}, dicts: {}, entities: {
+    'app.erp.sal.dao.entity.SalOrder': { name: 'app.erp.sal.dao.entity.SalOrder', tableName: 'sal_order', fields: [
+      { name: 'approveStatus', dict: 'wf/approve-status', stdDataType: 'string', stdSqlType: 'VARCHAR' },
+    ] },
+  } }));
+  const mc = await import('../check-model-consistency.mjs');
+  const res = mc.runChecks({
+    fsm: mc.loadFsmContext(fsmDir), config: mc.loadConfigContext(cfgDir),
+    orm: mc.loadOrmPackage(ormDir), erp: mc.loadErpContext(erp),
+  }, ['MC-06'])['MC-06'];
+  assert.deepEqual(res.findings, [], 'platform dict wf/approve-status resolves; all four states in domain');
+  const dicts = loadPlatformDicts(erp);
+  assert.ok(dicts.get('wf/approve-status').options.some((o) => o.value === 'APPROVED'), 'APPROVED option read from dump dict');
+  // remove APPROVED from the dump → state-value finding with full option list (not dict-missing)
+  // (loadPlatformDicts caches per erp root, so the negative round uses a renamed root)
+  fs.writeFileSync(path.join(dictDir, 'wf', 'approve-status.dict.yaml'), `<dict><option label="未提交" value="UNSUBMITTED"/></dict>
+`);
+  const erp2 = `${erp}-neg`;
+  fs.renameSync(erp, erp2);
+  const fsmDir2 = path.join(erp2, 'state-machines');
+  const cfgDir2 = path.join(erp2, 'cfg');
+  const ormDir2 = path.join(erp2, 'orm');
+  const res2 = mc.runChecks({
+    fsm: mc.loadFsmContext(fsmDir2), config: mc.loadConfigContext(cfgDir2),
+    orm: mc.loadOrmPackage(ormDir2), erp: mc.loadErpContext(erp2),
+  }, ['MC-06'])['MC-06'];
+  assert.ok(res2.findings.some((f) => f.code === 'fsm-state-value-not-in-dict' && f.message.includes('"APPROVED"')), 'dict domain comparison is real, not a rubber stamp');
+  assert.ok(!res2.findings.some((f) => f.code === 'fsm-dict-missing'));
+  fs.rmSync(erp2, { recursive: true, force: true });
 });

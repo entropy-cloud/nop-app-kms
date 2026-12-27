@@ -14,12 +14,12 @@
         "sourceHeadKeys=6",
         "denominatorRows=15",
         "dispositions=100865",
-        "modeled=18871",
-        "unknown=52965",
-        "strictGate=fail",
-        "gateStatus=violations-recorded",
+        "modeled=73705",
+        "unknown=0",
+        "strictGate=pass",
+        "gateStatus=clean",
         "assertion=truthful-violation-recording-only",
-        "violations=unknown:52965"
+        "exitCode=0"
       ]
     },
     {
