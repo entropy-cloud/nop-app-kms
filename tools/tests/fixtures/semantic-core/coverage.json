@@ -1,0 +1,94 @@
+{
+  "schema": "semantic-assembly-input-v1",
+  "base": {
+    "schema": "semantic-input-v1",
+    "enums": {
+      "OrderStatus": ["draft", "approved"],
+      "Region": ["east", "west"]
+    },
+    "fields": {
+      "status": "OrderStatus",
+      "region": "Region",
+      "approved": "boolean"
+    },
+    "constraints": [
+      {
+        "id": "COV-MODELED",
+        "kind": "coverage-disposition",
+        "subject": "MC-06/state-machines/Order.fsm.xml",
+        "surface": "check-model-consistency",
+        "checkId": "MC-06",
+        "disposition": "modeled",
+        "denominator": 2,
+        "expr": "status == OrderStatus.draft || status == OrderStatus.approved"
+      },
+      {
+        "id": "DOM-REGION",
+        "kind": "domain",
+        "subject": "Order.region",
+        "target": "region",
+        "allowed": ["Region.east", "Region.west"],
+        "expr": "region == Region.east || region == Region.west"
+      }
+    ]
+  },
+  "denominator": {
+    "schema": "analysis-denominator-v1",
+    "runId": "ad-0123456789abcdef",
+    "sourceHead": {},
+    "denominator": [
+      {
+        "surface": "check-model-consistency",
+        "checkId": "MC-06",
+        "denominatorSource": "fixture:semantic-assembly",
+        "recompute": "node tools/analysis-denominator.mjs --out <file>",
+        "scopeDisposition": "unmodeled",
+        "total": 3,
+        "modeled": 2,
+        "exempt-out-of-scope": 0,
+        "exempt-legacy": 0,
+        "exempt-technical": 0,
+        "future": 0,
+        "unknown": 1,
+        "unmodeled": 0
+      }
+    ],
+    "dispositions": [
+      {
+        "surface": "check-model-consistency",
+        "checkId": "MC-06",
+        "id": "state-machines/Order.fsm.xml",
+        "disposition": "modeled",
+        "reason": "state values compared against ORM dict options",
+        "evidenceSurface": "erp-fsm+erp-orm-dict"
+      },
+      {
+        "surface": "check-model-consistency",
+        "checkId": "MC-06",
+        "id": "state-machines/Invoice.fsm.xml",
+        "disposition": "modeled",
+        "reason": "state values compared against ORM dict options",
+        "evidenceSurface": "erp-fsm+erp-orm-dict"
+      },
+      {
+        "surface": "check-model-consistency",
+        "checkId": "MC-06",
+        "id": "state-machines/Payment.fsm.xml",
+        "disposition": "unknown",
+        "reason": "composite-state model needs normalizeModel",
+        "evidenceSurface": "erp-fsm+erp-orm-dict"
+      }
+    ],
+    "summary": {
+      "modeled": 2,
+      "exempt-out-of-scope": 0,
+      "exempt-legacy": 0,
+      "exempt-technical": 0,
+      "future": 0,
+      "unknown": 1,
+      "unmodeled": 0,
+      "denominatorRows": 1,
+      "dispositions": 3
+    }
+  }
+}

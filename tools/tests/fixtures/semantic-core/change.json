@@ -1,0 +1,197 @@
+{
+  "schema": "semantic-assembly-input-v1",
+  "base": {
+    "schema": "semantic-input-v1",
+    "enums": {
+      "OrderStatus": [
+        "draft",
+        "approved"
+      ],
+      "Region": [
+        "east",
+        "west"
+      ]
+    },
+    "fields": {
+      "status": "OrderStatus",
+      "region": "Region",
+      "approved": "boolean",
+      "code": "string"
+    },
+    "constraints": [
+      {
+        "id": "B-01",
+        "kind": "domain",
+        "subject": "Order.status",
+        "target": "status",
+        "allowed": [
+          "OrderStatus.draft",
+          "OrderStatus.approved"
+        ],
+        "expr": "status == OrderStatus.draft || status == OrderStatus.approved"
+      }
+    ]
+  },
+  "variants": [
+    {
+      "id": "V-UNIVERSAL",
+      "presenceCondition": "approved == true || approved == false",
+      "constraints": [
+        {
+          "id": "V-01",
+          "kind": "invariant",
+          "subject": "Order.region-domain",
+          "scope": [
+            "region"
+          ],
+          "expr": "region == Region.east || region == Region.west"
+        }
+      ]
+    }
+  ],
+  "change": {
+    "before": {
+      "schema": "semantic-input-v1",
+      "enums": {
+        "OrderStatus": [
+          "draft",
+          "approved"
+        ],
+        "Region": [
+          "east",
+          "west"
+        ]
+      },
+      "fields": {
+        "status": "OrderStatus",
+        "region": "Region",
+        "approved": "boolean",
+        "code": "string"
+      },
+      "constraints": [
+        {
+          "id": "B-01",
+          "kind": "domain",
+          "subject": "Order.status",
+          "target": "status",
+          "allowed": [
+            "OrderStatus.draft",
+            "OrderStatus.approved"
+          ],
+          "expr": "status == OrderStatus.draft || status == OrderStatus.approved"
+        },
+        {
+          "id": "B-02",
+          "kind": "invariant",
+          "subject": "Order.region-domain",
+          "scope": [
+            "region"
+          ],
+          "expr": "region == Region.east || region == Region.west"
+        }
+      ]
+    },
+    "after": {
+      "schema": "semantic-input-v1",
+      "enums": {
+        "OrderStatus": [
+          "draft",
+          "approved"
+        ],
+        "Region": [
+          "east",
+          "west"
+        ]
+      },
+      "fields": {
+        "status": "OrderStatus",
+        "region": "Region",
+        "approved": "boolean",
+        "code": "string"
+      },
+      "constraints": [
+        {
+          "id": "B-01",
+          "kind": "domain",
+          "subject": "Order.status",
+          "target": "status",
+          "allowed": [
+            "OrderStatus.draft",
+            "OrderStatus.approved"
+          ],
+          "expr": "status == OrderStatus.draft || status == OrderStatus.approved"
+        },
+        {
+          "id": "B-02",
+          "kind": "invariant",
+          "subject": "Order.region-domain",
+          "scope": [
+            "region"
+          ],
+          "expr": "region == Region.east || region == Region.west"
+        },
+        {
+          "id": "A-01",
+          "kind": "invariant",
+          "subject": "Order.approved-switch-region",
+          "scope": [
+            "approved",
+            "region"
+          ],
+          "expr": "approved == false || region == Region.east || region == Region.west"
+        }
+      ]
+    }
+  },
+  "denominator": {
+    "schema": "analysis-denominator-v1",
+    "runId": "ad-fedcba9876543210",
+    "sourceHead": {},
+    "denominator": [
+      {
+        "surface": "check-model-consistency",
+        "checkId": "MC-06",
+        "denominatorSource": "fixture:semantic-assembly",
+        "recompute": "node tools/analysis-denominator.mjs --out <file>",
+        "scopeDisposition": "unmodeled",
+        "total": 2,
+        "modeled": 2,
+        "exempt-out-of-scope": 0,
+        "exempt-legacy": 0,
+        "exempt-technical": 0,
+        "future": 0,
+        "unknown": 0,
+        "unmodeled": 0
+      }
+    ],
+    "dispositions": [
+      {
+        "surface": "check-model-consistency",
+        "checkId": "MC-06",
+        "id": "state-machines/Order.fsm.xml",
+        "disposition": "modeled",
+        "reason": "state values compared against ORM dict options",
+        "evidenceSurface": "erp-fsm+erp-orm-dict"
+      },
+      {
+        "surface": "check-model-consistency",
+        "checkId": "MC-06",
+        "id": "state-machines/Invoice.fsm.xml",
+        "disposition": "modeled",
+        "reason": "state values compared against ORM dict options",
+        "evidenceSurface": "erp-fsm+erp-orm-dict"
+      }
+    ],
+    "summary": {
+      "modeled": 2,
+      "exempt-out-of-scope": 0,
+      "exempt-legacy": 0,
+      "exempt-technical": 0,
+      "future": 0,
+      "unknown": 0,
+      "unmodeled": 0,
+      "denominatorRows": 1,
+      "dispositions": 2
+    }
+  }
+}

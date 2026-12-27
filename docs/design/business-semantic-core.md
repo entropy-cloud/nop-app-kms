@@ -190,10 +190,10 @@ primary  := '(' expr ')' | STRING | INT | DECIMAL | DATE | BOOL | ENUM_LIT | IDE
 
 ## 9. CLI 契约
 
-- `node tools/semantic-core/cli.mjs validate --input <json> [--strict] [--out <file>]`：WI3 实现的校验子命令；错误 `errors.length > 0` 且 `--strict` 退出 1，不带 `--strict` 退出 0 并如实输出 `valid: false`。
-- `node tools/semantic-core/cli.mjs prove --engine <name> --input <json> [--strict] [--out <file>]`：本 WI4 实现的求解子命令，`<name>` 取自 §8.3 六引擎封闭集；输出 `semantic-verdict-v1`。`--strict` 下聚合 verdict 非 `proved` 退出 1，否则退出 0；不带 `--strict` 一律退出 0 并如实呈现 verdict。
-- `assemble`、`coverage`、`analyze-change` 属 WI5 语义层装配工作项，传入即 fail-loud 退出 2，本 CLI 不实现。
-- 缺失 `--input` 或 `--engine`、输入文件不存在、输入 JSON 非法、引擎越界或参数越界：fail-loud 退出 2，不写出报告。
+- `node tools/semantic-core/cli.mjs validate --input <json> [--strict] [--out <file>]`：校验子命令；输出 `semantic-validation-v1`。错误 `errors.length > 0` 且 `--strict` 退出 1，不带 `--strict` 退出 0 并如实输出 `valid: false`。
+- `node tools/semantic-core/cli.mjs prove --engine <name> --input <json> [--strict] [--out <file>]`：求解子命令，`<name>` 取自 §8.3 六引擎封闭集；输出 `semantic-verdict-v1`。`--strict` 下聚合 verdict 非 `proved` 退出 1，否则退出 0；不带 `--strict` 一律退出 0 并如实呈现 verdict。
+- `node tools/semantic-core/cli.mjs assemble --input <json> [--strict] [--out <file>]`、`coverage --input <json> [--strict] [--out <file>]`、`analyze-change --input <json> [--strict] [--out <file>]`：§11 语义层装配、覆盖与变更判定子命令，消费 `semantic-assembly-input-v1`，输出 `semantic-analysis-v1`。`--strict` 下聚合 verdict 非 `proved` 退出 1，否则退出 0；不带 `--strict` 一律退出 0 并如实呈现 verdict。
+- 缺失 `--input`、求解缺 `--engine`、输入文件不存在、输入 JSON 非法、输入契约越界、引擎越界或参数越界（含对 `assemble|coverage|analyze-change` 传 `--engine`）：fail-loud 退出 2，不写出报告。
 - `--out` 解析后的绝对路径任一分量等于 `analyzed`：立即拒绝（`E_OUT_PROTECTED`）并退出 2，不创建目录、不写任何文件。
 - 未给 `--out` 时报告写到 stdout，给 `--out` 时报告写到该文件并在 stdout 输出一行摘要。
 - 源码与测试静态禁止 `eval(`、`new Function`、`Function(`；实现仅使用 `node:crypto` 的 `sha256` 与纯数据解析，不执行表达式。
@@ -201,3 +201,63 @@ primary  := '(' expr ')' | STRING | INT | DECIMAL | DATE | BOOL | ENUM_LIT | IDE
 ## 10. 与知识信封的边界
 
 本报告是 `semantic-validation-v1` 结构校验面，不冒充 `knowledge-report-v1` 四通道报告，也不改写 `proved|measured|heuristic|judged` 类别。后续装配与求解工作项消费本内核的规范 IR 与 `exprHash` 时，仍按 `docs/design/knowledge-surface-epistemics.md` 的准入测试登记类别、理由与假定。
+
+## 11. 语义装配、MUS 与变更六态
+
+### 11.1 输入契约 `semantic-assembly-input-v1`
+
+`assemble`、`coverage`、`analyze-change` 共用独立顶层 JSON 文档，不扩展 §1 `semantic-input-v1`，不改写 §7 `semantic-validation-v1` 与 §8.6 `semantic-verdict-v1`。顶层键集恰为 `{schema, base, variants?, change?, denominator?}`；未知键、缺 `schema`/`base`、非对象值一律 fail-loud 拒绝（退出 2，不写报告）。
+
+- `schema`：常量 `"semantic-assembly-input-v1"`。
+- `base`：`semantic-input-v1` 文档，须通过 §7 校验且 `valid: true`；用作 `assemble` 与 `coverage` 的装配基线。约束 `id` 在全文（base、全部 variants）内唯一。
+- `variants`：可选数组；每项键集恰为 `{id, presenceCondition, constraints}`，`id` 为非空且互异字符串，`presenceCondition` 为在 `base.fields`/`base.enums` 上通过 §3–§4 类型检查的布尔表达式字符串，`constraints` 为 §6 约束数组、按 `base` 声明域通过 §7 全量校验。出现校验错误、未知键或重复约束 id 即 fail-loud。
+- `change`：可选对象，键集恰为 `{before, after}`；两者各为合法 `semantic-input-v1`。按 `exprHash` 与结构对象 `structural`（规范 JSON）比较约束，计算 `removed`（仅 before）、`added`（仅 after）、`changed`（同 id 而 `exprHash` 或 `structural` 相异），各组按 id 升序。
+- `denominator`：可选 `analysis-denominator-v1` 报告路径字符串（相对路径按进程工作目录解析）或内联对象；须满足 `tools/analysis-denominator.mjs` 的顶层封闭键、处置封闭集与守恒约束。`coverage` 必填 `denominator`，缺失即 fail-loud，禁止伪造覆盖事实。
+
+`variants` 对 `assemble`/`coverage` 作用于 `base`；对 `analyze-change` 作用于 `change.after`（目标态），`presenceCondition` 在 `change.after` 声明域上判定。
+
+### 11.2 presence condition 全称化
+
+`presenceCondition` 的语义为存在性守卫，不得静默升格为无条件约束。装配层按 §8.3 `enum` 的封闭世界有限候选域（`candidateDomain` + `enumerateAssignments`，显式上界）枚举前件所引用全部字段的赋值组合：
+
+- 仅当所有候选赋值下 `presenceCondition` 均精确求值为 `true`，该变体的约束才进入**无条件装配集**，与 `base.constraints` 合并并按 `(id, kind, subject, exprHash)` 升序排序；
+- 任一赋值为 `false`、引用字段候选域为空或枚举超上界，该变体约束记为**条件约束**，在报告 `constraints` 中以 `skipped(non-projectable)` 呈现，绝不升格为全称 `proved`；其非全称事实以 `measured` 证据登记于 `evidence`。
+
+### 11.3 MUS 最小性与可复核反例
+
+冲突源为装配后经 §8.3 `enum` 引擎判定 `violated` 的约束子集；聚合 `violated` 必须带有经 §8.2 `replayWitness` 独立重放通过的 witness。最小冲突集（MUS）按确定性删除式最小化构造：以 `violated` 约束 id 升序为候选序，逐条试删；若删后重新求解仍为 `violated` 且 witness 独立重放通过，则该约束冗余并从冲突集删除，否则保留。最终 MUS 满足：**逐条删除任一成员后，均不再得到可重放的 `violated`**。MUS 反例沿用 WI4 `WITNESS_KEYS` 封闭键集与 `replayWitness` 独立重放器；重放失败即 fail-loud，绝不输出不可复核的冲突证据。MUS 归 `assemble` 的判定能力，不是第六个子命令。
+
+### 11.4 覆盖与分母消费
+
+`coverage` 消费 `analysis-denominator-v1` 的 `dispositions` 与 `denominator` 事实，并读取装配集中 `coverage-disposition` 约束的 `disposition`。处置 `unknown`、`unmodeled`、`future` 以及零分母的同类 `scopeDisposition` 登记为 `model-gap`（`measured` 证据逐条引用 `surface/checkId/id:<disposition>`）；其余已建模与豁免处置登记为 `covered`，只引用真实存在的 `modeled` 行计数，禁止合成、提升或伪造 `modeled`。
+
+### 11.5 变更判定六态优先序
+
+`analyze-change` 按以下固定优先序取**首个命中态**，低优先态不得覆盖高优先态：
+
+| 序 | `status` | 触发条件 | `evidence` / `reasons` |
+| --- | --- | --- | --- |
+| 1 | `model-gap` | 分母存在 `unknown\|unmodeled\|future` 缺口，或目标态存在同名 `coverage-disposition`，或装配判定含 `unprovable`/`skipped` | 缺口逐条 `measured` 证据 + 相应 WI4 封闭 reason |
+| 2 | `contradiction` | 目标态装配判定 `violated` | MUS 约束 id 与经 `replayWitness` 重放的 witness：`proved` 证据 |
+| 3 | `covered` | `removed=added=changed=0` 且判定 `proved` | 分母 `covered` 行与装配约束 id：`measured`/`proved` |
+| 4 | `compatible-with-switch` | 仅 `added`（`removed=changed=0`）、判定 `proved`，且每条新增约束均引用 `boolean` 或具名枚举开关字段 | 开关字段与新增约束 id：`proved` |
+| 5 | `narrowing` | 仅 `added`、判定 `proved`，但不满足全新增约束开关守卫 | 新增约束 id 与单调收窄理由：`proved` |
+| 6 | `incompatible` | 存在 `removed` 或 `changed`，且无上述更高优先态 | 移除/改写约束 id：`measured` 与装配判定 `proved` 证据 |
+
+`status` 仅由 `analyze-change` 使用；`assemble` 与 `coverage` 恒为 `"n/a"`。六态与 WI4 四值 verdict 正交：`verdict` 仍按 §8.1 聚合优先序如实呈现机械判定（例如 `model-gap` 同时存在可重放反例时 `verdict: violated`），不得因状态名而掩盖反例或缺口。
+
+### 11.6 `semantic-analysis-v1` 报告与共存边界
+
+`assemble`、`coverage`、`analyze-change` 的顶层封闭键恰为 `{schema, runId, command, verdict, status, evidence, reasons, constraints, summary}`；未知键非法。
+
+- `schema`：常量 `"semantic-analysis-v1"`。
+- `runId`：`"sa-" + sha256(UTF-8(canonicalJson(输入文档)))[0:16]`；只取输入内容哈希，无时间戳、进程号或环境值。
+- `command`：封闭集 `assemble | coverage | analyze-change`。
+- `verdict`：§8.1 封闭四值，按 §8.1 优先序聚合 `constraints` 行。
+- `status`：`n/a` 或 §11.5 六态封闭集 `model-gap | contradiction | covered | compatible-with-switch | narrowing | incompatible`。
+- `evidence`：按 `(surface, ref, epistemic)` UTF-8 字节序升序；每项键集恰为 `{surface, ref, epistemic}`，`epistemic` 取自 `docs/design/knowledge-surface-epistemics.md` §2 四类封闭集，且只按该文准入测试登记，不新增第五类。
+- `reasons`：去重升序数组，元素取自 §8.1 WI4 封闭 reason 集，等于 `constraints` 行与命令级理由的并集。
+- `constraints`：按 `(id, exprHash)` 升序；每项键集恰为 §8.6 `VERDICT_ROW_KEYS` 中的合法四值行键（`{id, kind, subject, exprHash, verdict, reason?, approx?, assumptions?, witness?}`），`violated` 必带 `WITNESS_KEYS` 可重放 witness，`unprovable`/`skipped` 必带封闭 reason 且禁带 witness。
+- `summary`：键集恰为 `{total, proved, violated, unprovable, skipped, witnessCount, musSize, conditional, removed, added, changed, denominatorTotal, denominatorModeled, denominatorGap}`，全为非负整数且与 `constraints`、MUS、变体、变更差与分母事实逐项相符。
+
+报告 UTF-8、LF 结尾、2 空格缩进、上述声明键序序列化，同输入重跑逐字节一致。`knowledge-report-v1` 四通道与 `check-report-v1` 四态保持独立合法，本契约不互改字段、不互改认识论类别；`semantic-analysis-v1` 与之共存。

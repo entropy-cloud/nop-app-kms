@@ -285,7 +285,7 @@ test('semantic-verdict-v1 report is closed, timestamp-free, deterministic and so
     `svr-${sha256(canonicalJson(shuffled)).slice(0, 16)}`);
 });
 
-test('CLI prove exit semantics, --strict, analyzed/ write protection, WI5 ownership', () => {
+test('CLI prove exit semantics, --strict, analyzed/ write protection, assembly-input refusal', () => {
   fs.mkdirSync(TMP, { recursive: true });
   const out = path.join(TMP, 'prove.json');
   const ok = runCli(['prove', '--engine', 'enum', '--input', FIXTURE, '--out', out]);
@@ -315,9 +315,10 @@ test('CLI prove exit semantics, --strict, analyzed/ write protection, WI5 owners
   assert.match(protectedOut.stderr, /E_OUT_PROTECTED/);
   assert.equal(fs.existsSync(path.join(REPO, 'analyzed/wi4-probe.json')), false);
 
+  // semantic-input-v1 不是 semantic-assembly-input-v1：WI5 三子命令须 fail-loud 拒绝，不写报告。
   for (const cmd of ['assemble', 'coverage', 'analyze-change']) {
     const res = runCli([cmd, '--input', FIXTURE]);
     assert.equal(res.status, 2);
-    assert.match(res.stderr, /WI5/);
+    assert.match(res.stderr, /E_SCHEMA|schema/);
   }
 });

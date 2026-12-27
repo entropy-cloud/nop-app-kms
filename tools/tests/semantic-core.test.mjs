@@ -30,7 +30,10 @@ function runCli(args) {
 
 test('static check: no eval / Function / new Function in semantic-core sources', () => {
   const files = fs.readdirSync(CORE).filter((f) => f.endsWith('.mjs')).sort();
-  assert.deepEqual(files, ['cli.mjs', 'ir.mjs', 'lexer.mjs', 'parser.mjs', 'types.mjs', 'validate.mjs', 'verdict.mjs']);
+  assert.deepEqual(files, [
+    'assemble.mjs', 'change.mjs', 'cli.mjs', 'coverage.mjs', 'ir.mjs',
+    'lexer.mjs', 'mus.mjs', 'parser.mjs', 'types.mjs', 'validate.mjs', 'verdict.mjs',
+  ]);
   const engineFiles = fs.readdirSync(path.join(CORE, 'engines')).filter((f) => f.endsWith('.mjs')).sort();
   assert.deepEqual(engineFiles, ['arith.mjs', 'datalog.mjs', 'enum.mjs', 'fsm.mjs', 'interval.mjs', 'sat.mjs']);
   for (const f of [...files.map((n) => path.join(CORE, n)), ...engineFiles.map((n) => path.join(CORE, 'engines', n))]) {
@@ -197,10 +200,14 @@ test('CLI exit semantics: valid 0, invalid --strict 1, invalid without --strict 
   assert.match(missing.stderr, /missing required input file/);
   assert.equal(runCli([]).status, 2);
   assert.equal(runCli(['validate']).status, 2);
-  for (const cmd of ['assemble', 'coverage', 'analyze-change']) {
-    const res = runCli([cmd, '--input', VALID_FIXTURE]);
-    assert.equal(res.status, 2, `${cmd} must not be implemented`);
-    assert.match(res.stderr, /WI5/);
+  for (const [cmd, fixture] of [
+    ['assemble', 'conflict.json'],
+    ['coverage', 'coverage.json'],
+    ['analyze-change', 'change.json'],
+  ]) {
+    const res = runCli([cmd, '--input', path.join(FIXTURES, fixture)]);
+    assert.equal(res.status, 0, `${cmd} must be implemented: ${res.stderr}`);
+    assert.equal(JSON.parse(res.stdout).schema, 'semantic-analysis-v1');
   }
   const prove = runCli(['prove', '--engine', 'enum', '--input', VALID_FIXTURE]);
   assert.equal(prove.status, 0, prove.stderr);

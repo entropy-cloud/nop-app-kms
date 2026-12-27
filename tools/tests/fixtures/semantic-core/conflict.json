@@ -1,0 +1,75 @@
+{
+  "schema": "semantic-assembly-input-v1",
+  "base": {
+    "schema": "semantic-input-v1",
+    "enums": {
+      "OrderStatus": ["draft", "approved", "cancelled"],
+      "Region": ["east", "west"]
+    },
+    "fields": {
+      "status": "OrderStatus",
+      "region": "Region",
+      "approved": "boolean"
+    },
+    "constraints": [
+      {
+        "id": "C-01",
+        "kind": "domain",
+        "subject": "Order.status-active",
+        "target": "status",
+        "allowed": ["OrderStatus.draft", "OrderStatus.approved"],
+        "expr": "status != OrderStatus.cancelled"
+      },
+      {
+        "id": "C-02",
+        "kind": "domain",
+        "subject": "Order.status-approved-only",
+        "target": "status",
+        "allowed": ["OrderStatus.approved"],
+        "expr": "status == OrderStatus.approved"
+      },
+      {
+        "id": "C-03",
+        "kind": "invariant",
+        "subject": "Order.status-full-domain",
+        "scope": ["status"],
+        "expr": "status == OrderStatus.draft || status == OrderStatus.approved || status == OrderStatus.cancelled"
+      },
+      {
+        "id": "C-04",
+        "kind": "invariant",
+        "subject": "Order.region-full-domain",
+        "scope": ["region"],
+        "expr": "region == Region.east || region == Region.west"
+      }
+    ]
+  },
+  "variants": [
+    {
+      "id": "V-UNIVERSAL",
+      "presenceCondition": "approved == true || approved == false",
+      "constraints": [
+        {
+          "id": "V-01",
+          "kind": "invariant",
+          "subject": "Order.approved-tautology",
+          "scope": ["approved"],
+          "expr": "approved == true || approved == false"
+        }
+      ]
+    },
+    {
+      "id": "V-CONDITIONAL",
+      "presenceCondition": "approved == true",
+      "constraints": [
+        {
+          "id": "V-02",
+          "kind": "invariant",
+          "subject": "Order.conditional-guard",
+          "scope": ["status", "approved"],
+          "expr": "approved == false || status != OrderStatus.cancelled"
+        }
+      ]
+    }
+  ]
+}
