@@ -2,7 +2,7 @@
   "name": "nop-app-kms",
   "private": true,
   "type": "module",
-  "description": "Root scripts facade only \u2014 zero npm dependencies; runners use the system node/npm directly.",
+  "description": "Root scripts facade only — zero npm dependencies; runners use the system node/npm directly.",
   "scripts": {
     "check:proofs": "node tools/task-check.mjs --self-test && node tools/wf-check.mjs --self-test && node --test tools/tests/checker-cli.test.mjs",
     "check:proofs:erp": "node tools/tests/failset-equality.mjs && node tools/tests/erp-full-baseline.mjs",
@@ -10,6 +10,14 @@
     "test:arch": "node --test tools/tests/arch-patterns.test.mjs",
     "check:arch": "node tools/check-arch-patterns.mjs --data analyzed/erp-codegraph --report _tmp/arch-patterns/report.json",
     "check:coverage": "node tools/check-coverage.mjs --gate-status --out _tmp/wi2/coverage.json",
-    "pack:dist": "node packages/kms-app/scripts/pack-dist.mjs"
+    "pack:dist": "node packages/kms-app/scripts/pack-dist.mjs",
+    "test:biz-contract": "node --test tools/tests/biz-param-contract.test.mjs",
+    "check:biz-contract": "node tools/check-biz-param-contract.mjs --data analyzed/erp-codegraph --report _tmp/biz-param-contract/report.json",
+    "test:erp-rules": "node --test tools/tests/java-platform-style.test.mjs tools/tests/biz-structure.test.mjs tools/tests/orm-model-rules.test.mjs tools/tests/test-e2e-rules.test.mjs tools/tests/repo-process-rules.test.mjs",
+    "check:java-style": "node tools/check-java-platform-style.mjs --repo ../nop-app-erp --report _tmp/erp-rules/java-style.json",
+    "check:biz-structure": "node tools/check-biz-structure.mjs --repo ../nop-app-erp --orm analyzed/erp-orm --report _tmp/erp-rules/biz-structure.json",
+    "check:orm-rules": "node tools/check-orm-model-rules.mjs --repo ../nop-app-erp --report _tmp/erp-rules/orm-rules.json",
+    "check:test-e2e": "node tools/check-test-e2e-rules.mjs --repo ../nop-app-erp --report _tmp/erp-rules/test-e2e.json",
+    "check:repo-process": "node tools/check-repo-process-rules.mjs --repo ../nop-app-erp --report _tmp/erp-rules/repo-process.json"
   }
 }

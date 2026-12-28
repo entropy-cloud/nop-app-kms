@@ -1,0 +1,204 @@
+# ERP 开发文档规则 → KMS 检查器缺口台账（2026-12-29）
+
+> 目的：落实用户指令「erp 开发文档中需工具检查的规则，统一在 nop-app-kms 写检查工具」。
+> 方法：4 个只读盘点代理通读规范面（erp docs/architecture 39 条 · erp docs/context+age-guides+design 29 条 · nop-entropy docs-for-ai 02-core-guides 35 条 · 03-runbooks+04-reference+erp e2e-runbook 33 条），原始清单存 `_tmp/2026-12-29-surveys/*.ndjson`（139 条）。本台账合并去重后逐条判定覆盖归属。
+>
+> 三档判定口径：
+> - **A 档 = kms 已覆盖**：tools/ 既有检查器实际覆盖（头注释/检查项实测核对，非凭名推断）。
+> - **B 档 = erp/entropy 侧已有工具**：erp tools/ 29 个 check-*（头注释逐一实测）或 entropy ai-dev/tools 既有同型工具。按用户指令不迁移，登记归属。
+> - **C 档 = 缺口**：三侧皆无 → 待建 kms 工具（本台账核心产出）。
+> - **待复核**：归属证据不足或含人工裁定面，判定暂缓。
+
+## 统计
+
+| 档 | 规则簇数（去重后） | 说明 |
+|---|---|---|
+| 原始条目 | 139 | 4 份盘点合计 |
+| 去重后唯一规则簇 | 96 | 跨清单重复 43 条归并（时间 API×3、@Inject private×4、裸异常×3、跨域注入×3、I*Biz 注解×2、public 同步 IBiz×2、Map 返回×2、生成文件禁手改×3、dao 直取×2、*Service/*Controller×2、StringHelper×2、JsonTool×2、i18nEn×2、错误码族×3 等） |
+| A 档（kms 已覆盖） | 17 | 含 `--strict`/增量口径注明 |
+| B 档（erp/entropy 已有） | 24 | 登记归属，不迁移 |
+| C 档（缺口 → 待建） | 43 | 归并到 5 个新工具，见 §C |
+| 待复核 | 12 | 见 §待复核 |
+
+## A/B 档归并表（重复规则已合并，注明多来源）
+
+### A 档：kms 既有检查器
+
+| 规则簇（含来源 id） | 归属 kms 工具 |
+|---|---|
+| Map 返回值（no-map-string-object-return + BIZ-RETURN-MAP） | `check-biz-param-contract` PARAM-02（warn 面；`--strict` 升 FAIL——已核） |
+| BizModel raw Map 入参 | `check-biz-param-contract` PARAM-01（已核） |
+| processor-per-mutation / 跨域 Biz / Engine 组件豁免 | `check-arch-patterns` PROC-01/02/03（已核） |
+| MC-01 view⊆xmeta | `check-model-consistency` MC-01 |
+| MC-02 xmeta⊆ORM | MC-02 |
+| MC-03 xbiz 动作参数⊆xmeta | MC-03 |
+| MC-04 dict 引用存在性 | MC-04 |
+| MC-05 CRUD 矛盾（mandatory vs insertable/updatable） | MC-05 |
+| MC-06 FSM 状态值域 vs dict | MC-06 |
+| 模块依赖 DAG / pom 边界（orm-no-cyclic-ref、module-meta-deps-dag、pom-dag-boundary） | MC-07（pom + IErp*Biz 跨模块引用 → 环检测） |
+| BOM 环（seed-deploy-aggregate 相关面） | MC-08 |
+| 凭证模板静态平衡（seed-ref-integrity-static 部分） | MC-09 |
+| 计划 frontmatter schema / 手写 completed（plan-frontmatter-schema） | `plan-status --check`（+erp `check-plan-gates` 双保险） |
+| roadmap WI 语法（wi-checkbox-grammar） | `plan-status --roadmap`（图标/status 后缀正则为增量，归 C-工具5 补） |
+| 规范文档时效（normative-no-history） | `check-doc-timeliness`（kms+erp 双侧）+ 文档引用（check-doc-references 双侧） |
+| 文档登记表（orphan-doc-registry） | `check-doc-registry`（erp） |
+| ISSUE 载体/生命周期（issue-carrier-rule） | `check-issues`（erp） |
+
+### B 档：erp / entropy 侧既有工具（不迁移，登记归属）
+
+| 规则簇 | 归属工具（实测头注释） |
+|---|---|
+| BIGINT 主键/外键 stdDataType="string"（bigint-pk-stddatatype-string） | erp `check-bigint-id-types.mjs`（即该规则本体） |
+| CJK 硬编码族（log-no-cjk、exception-param-no-cjk-prose、runtime-str-cjk-whitelist） | erp `check-hardcoded-cjk.mjs`（main-runtime Java/XML 扫描 + cjk-baseline 白名单，已核） |
+| 特性 ID 前缀/墓碑/生命周期（feature-id-prefix-table、id-no-reuse-tombstone） | erp `check-id-lifecycle.mjs` + `check-feature-registry.mjs` |
+| xbiz featId 实现标注（feat-anno-refs、feat-anno-no-gen-file、feat-attr-ns） | erp `check-feat-annotations.mjs` + `check-ai-annotations.mjs` |
+| 特性覆盖三向对账 | erp `check-feature-coverage.mjs` |
+| flux 页面结构 / E2E 页面结构断言 | erp `check-e2e-page-structure.mjs` + `check-xdsl-invariants.mjs` + `check-flux-baseline.mjs`（spec 选择器纪律**不在**其内，见 C） |
+| view 列 ⊆ xmeta | erp `check-view-cols.mjs` |
+| 状态机业务完备性证明 | erp `check-state-machine-proofs.mjs`（st-machine-* 规则待复核，见 §待复核） |
+| ORM 关联完整性（FK↔to-one/to-many 反向） | erp `check-orm-relations.mjs` |
+| 错误码重复（errorcode-unique-id 的唯一性半边） | entropy `ai-dev/tools/check-duplicate-error-codes.mjs`（作用 entropy 自身；erp 侧未跑 → 唯一性检查随 C-工具1 落地，逻辑可复用） |
+| catch 静默吞异常（catch-must-rethrow-or-log） | entropy `check-silent-swallow.mjs`（同上，逻辑复用 → C-工具1） |
+| ORM unique-key constraint（unique-key-needs-constraint） | entropy `check-orm-unique-key-constraint.mjs`（逻辑复用 → C-工具3） |
+| page i18nEn（XML 面） | entropy `check-i18n-en-xml.mjs`（仅 XML；page.yaml 面待复核） |
+| Java import 顺序 | entropy `check-import-order.mjs` |
+| beans.xml bean id 命名（st-bean-registry-fqn 部分） | entropy `check-bean-naming.mjs` |
+| 大文件/重复检测 | erp `check-oversized-code-files.mjs` / `check-duplicates.mjs` |
+| 构建输出指令注入门禁 | erp `check-build-output-hygiene.mjs` |
+| 测试元数据/TC 登记表 | erp `check-test-metadata.mjs` / `check-test-registry.mjs` |
+| UC/US crosswalk | erp `check-use-case-refs.mjs` |
+| 计划门禁（GATE-02） | erp `check-plan-gates.mjs` |
+
+## C 档缺口清单 → 5 个新 kms 工具（核心产出）
+
+### 工具 1：`check-java-platform-style.mjs`（数据面：src/main/java 直扫，排除 _gen/test/target；13 簇）
+
+Java 平台风格与异常/错误码族。high 优先、数据面现成、零依赖，**建议首批实施**。
+
+| id | 规则 | priority |
+|---|---|---|
+| time-coremetrics（coremetrics-time-api + time-use-coremetrics + HELPER-COREMETRICS） | 禁 System.currentTimeMillis()/LocalDate(Time).now()，须 CoreMetrics | high |
+| helper-stringhelper（string-use-stringhelper + HELPER-STRINGHELPER） | 禁 Apache Commons lang3 / Spring StringUtils import | high |
+| helper-jsontool（json-use-jsontool + HELPER-JSONTOOL） | 禁 new ObjectMapper/Gson/Fastjson | high |
+| helper-utf8-getbytes（HELPER-UTF8-GETBYTES） | 禁裸 getBytes() | high |
+| no-system-out（no-system-out-logging） | 禁 System.out/err/printStackTrace | high |
+| no-spring-annotations（no-spring-component-annotations） | 禁 @Component/@Service/@Repository/@Value/@Aspect | high |
+| no-controller-service（no-controller-service-naming + no-service-controller-classes） | 禁 *Controller/*Service 类名 | high |
+| txn-import-nop（ORM-TXN-IMPORT） | 禁 jakarta.transaction.Transactional（须 io.nop） | high |
+| exception-extends-nop（exception-extend-nopexception） | 业务异常类须继承 NopException | high |
+| no-raw-runtime-throw（no-raw-runtime-exception + ERR-NOP-EXCEPTION + nopexception-errors 裸抛半边） | 禁 throw new RuntimeException/IllegalState* | high |
+| errors-locale-zh（errors-locale-zh + nopexception-errors @Locale 半边） | *Errors.java 须 @Locale("zh-CN") | mid |
+| errorcode-location-unique（ERR-CODE-LOCATION + errorcode-unique-id；唯一性复用 entropy check-duplicate-error-codes 逻辑） | ErrorCode 集中定义于 *Errors 接口 + 全局唯一 | mid |
+| catch-no-swallow（catch-must-rethrow-or-log；复用 entropy check-silent-swallow 逻辑） | catch 须 rethrow 或带 throwable 记日志 | mid |
+| iohelper-safe-close（iohelper-safe-close） | Closeable 关闭须 IoHelper.safeClose | mid |
+| utf8 之外杂项（apiclient-clientrequestid） | ApiClient 调用须带 clientRequestId | low |
+
+### 工具 2：`check-biz-structure.mjs`（数据面：Java 结构解析（BizModel/I*Biz/Processor/beans.xml），实体清单可复用 analyzed/erp-orm；20 簇）
+
+BizModel/I*Biz/Processor 结构纪律族。**建议首批实施**（与 check-arch-patterns、check-biz-param-contract 同域互补）。
+
+| id | 规则 | priority |
+|---|---|---|
+| inject-not-private（4 源合并：inject-not-private / inject-not-private-erp / inject-not-private-st / BIZ-INJECT-NONPRIVATE） | @Inject 字段禁 private | high |
+| bizmutation-no-txn（bizmutation-no-transactional + BIZ-TXN-REDUNDANT） | @BizMutation 禁叠加 @Transactional | high |
+| new-entity-forbidden（new-entity-forbidden + BIZ-NEW-ENTITY） | 禁 new Entity()，须 newEntity()/xxxBiz.newEntity() | high |
+| save-entity-action（BIZ-SAVE-ENTITY） | saveEntity/updateEntity 须带 action+context，禁 dao() 旁路 | high |
+| dao-bypass（BIZ-DAO-BYPASS + FLOW-PROCESSOR-DAO） | BizModel/Processor 禁 daoProvider().daoFor 直取 | high |
+| cross-inject-ibiz（cross-entity-inject-ibiz + BIZ-CROSS-INJECT-IBIZ + no-cross-domain-processor-inject） | 跨实体/跨域须注入 I*Biz，禁注入 BizModel/Processor 实现类 | high |
+| ibiz-annotation（ibiz-method-needs-biz-annotation + BIZ-IBIZ-ANNOT） | I*Biz 方法须 @BizQuery/@BizMutation/@BizAction | high |
+| ibiz-sync-public（bizmodel-public-sync-ibiz + BIZ-IBIZ-SYNC） | BizModel public 方法须同步 I*Biz 声明 | high |
+| biz-param-name（BIZ-PARAM-NAME） | 业务参数须 @Name 或整体 @RequestBean | mid |
+| custom-bean-registry（BIZ-CUSTOM-BEAN-REG） | 自定义 BizModel 注册 app-service.beans.xml，禁重复进 _service.beans.xml | high |
+| bizmodel-real-entity（bizmodel-requires-real-entity） | @BizModel 须对应真实实体 | high |
+| no-action-clash（no-action-name-clash） | 自定义动作名禁与 CRUD 标准动作重名 | mid |
+| ibiz-context-last（ibiz-context-last-param） | 自定义方法末参 IServiceContext | mid |
+| hook-super-call（HOOK-SUPER-CALL） | 覆盖 defaultPrepare* 须调 super | mid |
+| scheduled-session（ORM-SCHEDULED-SESSION） | @Scheduled DAO 访问须 @SingleSession | high |
+| scheduled-no-findall（ORM-NO-FINDALL-BATCH） | 定时任务禁 findAll() 全量 | high |
+| aftercommit-txn（FLOW-SIDE-EFFECT-AFTERCOMMIT + aftercommit-only-in-txn） | 提交后副作用须 afterCommit 包装且在事务上下文 | mid |
+| processor-step-protected（FLOW-PROC-PROTECTED） | Processor 可覆盖 step 为 protected | low |
+| dto-no-success-flag（no-success-flag-in-dto + api-success-no-msg） | DTO 禁内嵌 success/errorCode 表达失败 | high |
+| dto-placement（dto-placement-rule） | 内部 DTO 禁放 *-api 模块 | mid |
+| 杂项 low：ORM-AUDIT-BUILTIN（审计禁自写拦截器）、ORM-NO-DB-TRIGGER（禁 DB trigger，sql 扫描）、reverse-semantics/action-id-string/rpc-vs-graphql-channel（动作动词/id 类型/RPC 通道）、biz-status-no-inline-matrix | low |
+
+### 工具 3：`check-orm-model-rules.mjs`（数据面：module-*/model/*.orm.xml 直扫（或复用 analyzed/erp-orm 摄入面）+ 模块 *.sql；9 簇）
+
+ORM 模型纪律族（与 check-model-consistency 互补：MC 管跨面一致性，本工具管单模型写法纪律）。
+
+| id | 规则 | priority |
+|---|---|---|
+| money-decimal（bigdecimal-for-money） | 金额/数量字段 DECIMAL + domain 标注，Java 侧禁 double/float | high |
+| unique-key-constraint（unique-key-needs-constraint；复用 entropy check-orm-unique-key-constraint 逻辑） | unique-key 须显式 constraint | high |
+| logical-delete-scheme（logical-delete-delversion + no-manual-deleted-filter Java 半边归工具2） | 逻辑删除方案 A 配置一致性 | mid |
+| notgencode-stub（notgencode-entity-stub） | 跨域实体引用须 notGenCode 桩 + pom 依赖；to-one 禁 notGenCode | high |
+| stub-biz-module-id（stub-bizmoduleid-required） | 桩实体须 biz:moduleId + tableName 与源域一致 | high |
+| dict-option-code-style（dict-option-code-nodash + std-datatype-string-for-new-dicts） | option code UPPER_SNAKE_CASE；新实体 dict valueType 优先 string | mid |
+| singleton-four-fields（doc-singleton-four-fields） | 单据头实体须 orgId/businessDate/posted/多币种公共字段 | high |
+| idempotency-natural-key + index-naming-uk | 幂等自然键唯一索引表达 / 索引命名 | mid（待复核语义细节） |
+| no-db-trigger-sql（ORM-NO-DB-TRIGGER） | 模块 sql 资源禁 CREATE TRIGGER | mid |
+
+### 工具 4：`check-test-e2e-rules.mjs`（数据面：src/test Java + tests/e2e/*.spec.ts；7 簇）
+
+测试纪律族。
+
+| id | 规则 | priority |
+|---|---|---|
+| test-graphql-engine（TEST-GRAPHQL-ENGINE） | BizModel 方法测试须经 IGraphQLEngine/executeRpc | mid |
+| test-nop-test-config（TEST-AUTOTEST-CONFIG） | JunitAutoTestCase 子类须 @NopTestConfig | mid |
+| test-request-mapclass（TEST-REQUEST-MAPCLASS） | executeRpc request bodyType 禁 ApiRequest.class | mid |
+| test-var-passthrough（TEST-VAR-PASSTHROUGH） | 多步测试用 @var: 而非手动提取 | low |
+| e2e-selector-discipline（E2E-SELECTOR-IN-SPEC） | spec 禁框架选择器（data-slot/.cxd-/data-testid/page.locator） | high |
+| e2e-no-graphql-assert（E2E-GRAPHQL-ASSERT） | flux E2E 禁断言 GraphQL 请求，只断言 /r/ | mid |
+| e2e-cleanup-artifacts（E2E-CLEANUP-ARTIFACTS） | spec 须清理自建产物 | mid |
+
+### 工具 5：`check-repo-process-rules.mjs`（数据面：docs/ 文本 + git diff/路径；10 簇）
+
+仓库卫生与流程文档增量（与 plan-status/check-doc-* 互补，只做它们不覆盖的正则/结构增量）。
+
+| id | 规则 | priority |
+|---|---|---|
+| gen-no-handedit（gen-files-no-handedit + no-manual-gen-code + gen-i18n-no-edit） | git diff 面：_gen/、_ 前缀生成文件禁手改 | high |
+| plan-no-slack-words（plan-no-slack-words） | 计划 in-scope 禁 optional/maybe/if time permits 等 | mid |
+| tmp-log-discipline + workspace-hygiene | 长输出落盘规范、_tmp 唯一临时区、根目录卫生 | mid |
+| log-file-placement（log-file-placement） | 变更日期须有当日日志且路径正确 | mid |
+| verification-command-real（verification-command-real） | 计划 verify 命令须在 project-context 清单 | high |
+| doc-placement-increment（doc-placement-category 增量） | 目录命名模式增量校验 | mid |
+| one-fact-one-owner（one-fact-one-owner） | 平行状态台账检测 | low（自动化程度有限） |
+| input-header-convention | docs/input 文件头枚举校验 | low |
+| requirement-impl-ready-gate | 需求文件骨架章节存在性 | low |
+| cross-ref-section-renumber + audit-frozen-report + protected-area-dual-agent | 章节重编号引用修复 / 审计冻结 / 保护区双代理（人工面） | low |
+
+## 待复核（12 项，判定暂缓理由）
+
+1. **page-yaml-i18n-en / i18n-en-required**：erp `check-flux-baseline` 冻结页宇宙含 i18nEn 收缩语义，但是否等价于「用户可见文案必须补 i18nEn」全量强制未证实；entropy `check-i18n-en-xml` 仅 XML 面。page.yaml 面归属待实测 flux-baseline 报告字段。
+2. **wi-checkbox-grammar 增量**：`plan-status --roadmap` 已查部分语法；图标/状态后缀正则增量归 C-工具5，但重叠面未逐条比对。
+3. **module-meta-consistency / module-meta-feature-keys**：与 kms ingest-orm/MC 家族重叠度未逐项比对。
+4. **seed-deploy-aggregate / seed-ref-integrity-static**：与 MC-08/09 + ingest-config seed 面重叠度未比对。
+5. **registry-envelope / tombstone-schema**：疑归 erp `tools/lib/registry.mjs` + check-doc-registry/id-lifecycle 信封校验，未实测覆盖范围。
+6. **st-machine-stateless / st-machine-throws-domain-code / st-bean-registry-fqn**：与 erp `check-state-machine-proofs`、entropy `check-bean-naming` 的分工未实测。
+7. **E2E-SELECTOR-IN-SPEC vs check-e2e-page-structure**：后者为 flux 页面源结构断言，spec 选择器纪律疑未覆盖（已按 C-工具4 列入，若实测发现已覆盖则移 B）。
+8. **check-bizmodel-annotations**（erp）：`nop-check: allow` 标记校验器的豁免面与本台账多条规则的白名单机制可能冲突/互补，未读全。
+9. **posted-no-delete / crud-status-lock / posted-not-configurable**：删除/修改守卫的存在性静态可查（delete 动作前 posted 条件扫描），但误报率未评估；暂列 C-low 工具2 候选，未入清单。
+10. **task-xml-vfs-path / task-name-path-mutex**：job XML 规则，数据面存在性（模块 job xml）未盘点。
+11. **intercompany-config-gated / intercompany-not-in-enum**：多公司配置语义规则，静态判定弱，暂不建工具。
+12. **entropy 侧工具复用边界**：check-duplicate-error-codes / check-silent-swallow / check-orm-unique-key-constraint 作用 entropy 自身仓库；「复用逻辑在 kms 重写」与「直接对 erp 路径跑 entropy 工具」两种落地方式未裁决（涉及跨仓库依赖方向，建议 kms 重写以守住工具自包含原则）。
+
+## 首跑结果（2026-12-29，5 工具全部落地后对 erp 只读首跑）
+
+| 工具 | 测试 | erp 首跑 FAIL | 大簇 | 真实小簇（高置信） | 待人工裁定面 |
+|---|---|---|---|---|---|
+| check-java-platform-style | 4/4 | 150 | CATCH-SWALLOW×119（正则面误报大：recordFailure 显式消费/ignore 形态，建议白名单或降 warn） | STYLE-TIME×2、STYLE-EXCEPTION×15、CTRL-SVC-NAMING×12（疑真 11）、ERRORCODE×2（非 *Errors 内联 define） | IErpApsAtpCtpService 接口名尾缀是否属禁命名；ErpFinPostingException 生成基类链是否豁免 |
+| check-biz-structure | 4/4 | 1277 | STRUCT-04×678（416 处 xxDao().saveEntity 平台标准 API 属豁免候选）、STRUCT-05×100（看板/批量 daoFor）、STRUCT-08×129（75 处 over 近似：Dashboard/Report 无配对 IBiz）、STRUCT-11×27（Dashboard/Report/Meta 有意设计） | STRUCT-03×10（inventory 条码链 new Entity）、STRUCT-13×6、STRUCT-14×5、STRUCT-19×6、STRUCT-09×2、STRUCT-07×1 | STRUCT-04 DAO 通道分层；STRUCT-19 外部 SPI 响应模型豁免 |
+| check-orm-model-rules | 6/6 | 287 | ORM-02 unique-key 缺 constraint×192（全仓普遍真实差距，仅 4 处带 constraint）、ORM-07 单据头四字段×50、ORM-01 金额词干×43（rate 类启发式误报面，approx=over 已声明） | ORM-08×1（uk_config_org 小写）、ORM-06×1（hr "360" 数字 code） | ORM-07 aps 扩展域「单据头」口径；ORM-01 rate 语义 |
+| check-test-e2e-rules | 4/4 | 178 | TEST-GRAPHQL-ENGINE×38（全部确认真直调）、E2E-SELECTOR×62、VAR-PASSTHROUGH×48、E2E-CLEANUP×14（under-approx，共享 teardown 口径） | TEST-AUTOTEST-CONFIG×3（1 条为 support 基类可疑）、E2E-GRAPHQL-ASSERT×13 | _cases 录制与 Java 黄金链并存的语义；diag/dbg 调试 spec 灰区 |
+| check-repo-process-rules | 5/5 | 137 | GEN-01×135（19 域 ORM 重生成产物面——diff 面无法区分手改/regen，预期噪声待人工归因） | LOG-01×2（12-29 缺当日日志；2026/2026-12-22.md 路径违式） | regen 批次确认后 GEN-01 应归零口径 |
+
+总计 FAIL=2029。判定口径：全部正则/结构面 approx（over/exact/under 见各报告 JSON）；首跑产物 _tmp/2026-12-29-*.txt|.json。npm scripts：test:erp-rules / check:java-style / check:biz-structure / check:orm-rules / check:test-e2e / check:repo-process。
+
+## 实施顺序建议
+
+1. **首批（数据面现成、high 密度最高）**：工具 1（Java 风格直扫，零依赖可即跑）→ 工具 2（BizModel 结构，与既有 codegraph/orm 数据面互补）。
+2. **第二批**：工具 3（orm.xml 直扫）、工具 4（测试/E2E）。
+3. **第三批**：工具 5（流程文档增量，与既有 doc/plan 工具去重后实施）。
+4. 待复核 12 项逐条实测后归档（预计部分移 A/B，部分进 C 补充清单）。
+5. 每工具照例：check-report-v1 封闭键 + 合成 fixture 测试 + npm scripts + 在 erp 真实语料首跑并在台账回填首跑数字。
