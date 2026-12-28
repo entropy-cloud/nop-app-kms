@@ -24,8 +24,13 @@ export const SECURITY_ERROR_CODES = Object.freeze([
   'archive-nested',
 ]);
 
-/** Inner archives are descended at depth 1; an archive at depth 2 is refused. */
-export const MAX_ARCHIVE_DEPTH = 2;
+/** Inner archives are descended at depths 1 and 2; an archive at depth 3 is refused.
+ *  Depth 2 is legitimate business content: real documents nest OOXML packages
+ *  (a docx embedding a docx that embeds an xlsx) — refusing depth 2 failed such
+ *  inputs with archive-nested (2026-12-28; docs/bugs/ of the kms repo).
+ *  The zip-bomb guard (per-entry ratio + total-bytes cap) still bounds every
+ *  level the scan descends into. */
+export const MAX_ARCHIVE_DEPTH = 3;
 
 /** The OLE2 compound-file magic (legacy .doc/.xls/.ppt and embedded objects). */
 export const OLE2_MAGIC = Object.freeze([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1]);

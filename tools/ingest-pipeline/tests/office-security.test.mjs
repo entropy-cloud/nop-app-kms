@@ -220,8 +220,8 @@ test('ZIP refusals keep the zip-invalid boundary code and their original detail'
   assert.throws(() => inspectArchive(truncated), securityError('zip-invalid', 'eocd'));
 });
 
-test('nesting is descended once and refused at MAX_ARCHIVE_DEPTH', () => {
-  assert.equal(MAX_ARCHIVE_DEPTH, 2);
+test('nesting is descended to MAX_ARCHIVE_DEPTH - 1 and refused at MAX_ARCHIVE_DEPTH', () => {
+  assert.equal(MAX_ARCHIVE_DEPTH, 3);
   const embedded = buildZip([{ name: 'inner.txt', data: 'inner bytes' }]);
   const outer = buildZip([
     { name: 'word/document.xml', data: '<w:document/>' },
@@ -231,10 +231,17 @@ test('nesting is descended once and refused at MAX_ARCHIVE_DEPTH', () => {
   assert.ok(inspection.entries.some((entry) => entry.name === 'inner.txt'), 'the embedded archive was scanned');
   assert.equal(inspection.totalBytes, Buffer.byteLength('<w:document/>') + embedded.length + Buffer.byteLength('inner bytes'));
 
-  const deepest = buildZip([{ name: 'deepest.txt', data: 'deepest' }]);
-  const middle = buildZip([{ name: 'deep.bin', data: deepest }]);
-  const top = buildZip([{ name: 'middle.bin', data: middle }]);
-  assert.throws(() => inspectArchive(top), securityError('archive-nested', 'depth'));
+  // Depth counting: the input archive is depth 0, each zip-magic entry adds one.
+  // depth 1..2 descend (business docs legitimately nest OOXML three containers
+  // deep: docx -> embedded docx -> embedded xlsx); a zip at depth 3 is refused.
+  const innermost = buildZip([{ name: 'deepest.txt', data: 'deepest' }]); // zip at depth 2
+  const level2 = buildZip([{ name: 'deep.bin', data: innermost }]); // zip at depth 1
+  const top = buildZip([{ name: 'top.bin', data: level2 }]); // depth 0
+  const threeContainers = inspectArchive(top);
+  assert.ok(threeContainers.entries.some((entry) => entry.name === 'deepest.txt'), 'depth-2 archives are scanned');
+  const level3 = buildZip([{ name: 'middle.bin', data: level2 }]); // zip at depth 2
+  const fourContainers = buildZip([{ name: 'top.bin', data: level3 }]); // zip at depth 3 -> refused
+  assert.throws(() => inspectArchive(fourContainers), securityError('archive-nested', 'depth'));
 });
 
 test('an entry with bare ZIP magic but no central directory is opaque, not zip-invalid', () => {
@@ -301,7 +308,7 @@ test('the engine refuses a hostile input before resolving, probing or spawning t
   const cases = [
     ['zip bomb', buildZip([{ name: 'word/media/bomb.bin', data: Buffer.alloc(1 << 20) }]), 'zip'],
     ['xml entity', buildZip([{ name: 'word/document.xml', data: utf16le('<!DOCTYPE foo [<!ENTITY x "y">]><foo/>') }]), 'xml-entity'],
-    ['nested archive', buildZip([{ name: 'a.bin', data: buildZip([{ name: 'b.bin', data: buildZip([{ name: 'c.txt', data: 'c' }]) }]) }]), 'archive-nested'],
+    ['nested archive', buildZip([{ name: 'a.bin', data: buildZip([{ name: 'b.bin', data: buildZip([{ name: 'c.bin', data: buildZip([{ name: 'd.txt', data: 'd' }]) }]) }]) }]), 'archive-nested'],
   ];
   for (const [label, bytes, detail] of cases) {
     const input = await writeInput(dir, `${label.replace(/\s+/g, '-')}.docx`, bytes);
@@ -383,7 +390,7 @@ test('the assets boundary maps the pre-scan codes onto its vocabulary', async (t
   const cases = [
     ['bomb', buildZip([{ name: 'word/media/bomb.png', data: Buffer.alloc(1 << 20) }]), 'asset-too-large', 'compression-ratio'],
     ['entity', buildZip([{ name: 'word/document.xml', data: utf16le('<!DOCTYPE x [<!ENTITY y "z">]><x/>') }]), 'archive-invalid', 'xml-entity'],
-    ['nested', buildZip([{ name: 'word/media/a.bin', data: buildZip([{ name: 'b.bin', data: buildZip([{ name: 'c', data: 'c' }]) }]) }]), 'archive-invalid', 'archive-nested'],
+    ['nested', buildZip([{ name: 'word/media/a.bin', data: buildZip([{ name: 'b.bin', data: buildZip([{ name: 'c.bin', data: buildZip([{ name: 'd', data: 'd' }]) }]) }]) }]), 'archive-invalid', 'archive-nested'],
   ];
   for (const [label, bytes, code, detail] of cases) {
     const source = await writeInput(dir, `${label}.docx`, bytes);

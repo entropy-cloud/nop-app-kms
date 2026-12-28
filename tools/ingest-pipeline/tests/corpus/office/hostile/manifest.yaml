@@ -154,7 +154,7 @@ rows:
     expectedDetail: depth
     expectedSignal: null
     expectedRecord: null
-    notes: ZIP inside ZIP inside ZIP reaches depth 2
+    notes: "ZIP four levels deep reaches depth 3 and is refused (depth 1-2 descend: real business docs nest docx -> docx -> xlsx)"
 
   - id: opaque-zip-magic
     format: docx

@@ -86,7 +86,7 @@ async function buildFixture(row) {
       }
       return buildZip([{
         name: 'word/embeddings/outer.bin',
-        data: buildZip([{ name: 'middle.bin', data: buildZip([{ name: 'inner.bin', data: 'inner' }]) }]),
+        data: buildZip([{ name: 'middle.bin', data: buildZip([{ name: 'deep.bin', data: buildZip([{ name: 'inner.bin', data: 'inner' }]) }]) }]),
       }]);
     case 'opaque':
       return buildZip([
