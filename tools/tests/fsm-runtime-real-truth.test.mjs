@@ -315,19 +315,22 @@ test('真实守卫表与转换溯源：整体 sha256 侧账与 erpHead 记录', 
 });
 
 test('跨仓未批准 → 诚实 skipped(non-projectable)；marker 畸形 → fail-loud exit 2', async () => {
-  const r = await runCli('tools/fsm-lib/runtime-real-gate.mjs', [
-    '--proposal', '_tmp/wi23/entropy-harness-proposal/', '--out', '_tmp/wi23/runtime-real-gate.json',
-  ]);
-  assert.equal(r.code, 0, r.stderr);
-  const report = JSON.parse(await readFile('_tmp/wi23/runtime-real-gate.json', 'utf8'));
-  assert.equal(report.verdict, 'skipped');
-  assert.equal(report.reason, 'non-projectable');
-  assert.equal(report.boundary.load, 'harness-pending');
-  assert.equal(report.boundary.step, 'harness-pending');
-  assert.equal(report.marker, 'absent');
-
   const dir = await mkdtemp(path.join(os.tmpdir(), 'wi23-marker-'));
   try {
+    // WI26 已批准并落 _tmp/wi23/approval.marker：本用例显式传临时不存在的 --marker，不再依赖默认 marker 缺席。
+    const absentMarker = path.join(dir, 'no-such-approval.marker');
+    const r = await runCli('tools/fsm-lib/runtime-real-gate.mjs', [
+      '--proposal', '_tmp/wi23/entropy-harness-proposal/', '--out', '_tmp/wi23/runtime-real-gate.json',
+      '--marker', absentMarker,
+    ]);
+    assert.equal(r.code, 0, r.stderr);
+    const report = JSON.parse(await readFile('_tmp/wi23/runtime-real-gate.json', 'utf8'));
+    assert.equal(report.verdict, 'skipped');
+    assert.equal(report.reason, 'non-projectable');
+    assert.equal(report.boundary.load, 'harness-pending');
+    assert.equal(report.boundary.step, 'harness-pending');
+    assert.equal(report.marker, 'absent');
+
     const marker = path.join(dir, 'approval.marker');
     await writeFile(marker, '{not-json');
     const t = await runCli('tools/fsm-lib/runtime-real-gate.mjs', [
