@@ -64,7 +64,7 @@ const APP = join(OUT, 'kms-app');
 const STAGE = [
   {
     pkg: 'packages/kms-app',
-    files: ['server.mjs', 'cli.mjs', 'package.json'],
+    files: ['server.mjs', 'cli.mjs', 'query.html', 'package.json'],
     dirs: [],
     extra: [],
   },
