@@ -17,6 +17,7 @@ import { randomUUID } from 'node:crypto';
 import path from 'node:path';
 
 import { errorFor } from './errors.mjs';
+import { resolveRepoPath } from './config.mjs';
 
 const KINDS = Object.freeze([
   'job-input',
@@ -36,6 +37,10 @@ function validFileId(fileId) {
 
 export function createFileRegistry({ dataRoot, now = Date.now } = {}) {
   if (!dataRoot) throw new TypeError('createFileRegistry requires the data root');
+  // Resolve once against the repo root: the raw config value is relative
+  // ("doc-data"), and a relative mkdir under a stale cwd spins the Node
+  // mkdirp loop forever (2026-12-28 cpu-spin incident).
+  const root = resolveRepoPath(dataRoot);
 
   async function put({ kind, ownerId, fileName, mimeType, path: subPath = null, sha256 = null, bizObjName, fieldName }) {
     if (!KINDS.includes(kind)) throw new TypeError(`unknown file record kind: ${kind}`);
@@ -52,9 +57,9 @@ export function createFileRegistry({ dataRoot, now = Date.now } = {}) {
       isPublic: false,
       createdAt: now(),
     };
-    const dir = path.join(dataRoot, 'files');
+    const dir = path.join(root, 'files');
     await mkdir(dir, { recursive: true });
-    const target = recordPath(dataRoot, record.fileId);
+    const target = recordPath(root, record.fileId);
     const staging = `${target}.staging-${randomUUID()}`;
     await writeFile(staging, JSON.stringify(record, null, 2));
     await rename(staging, target);
@@ -64,7 +69,7 @@ export function createFileRegistry({ dataRoot, now = Date.now } = {}) {
   async function get(fileId) {
     if (!validFileId(fileId)) return null;
     try {
-      const raw = await readFile(recordPath(dataRoot, fileId), 'utf8');
+      const raw = await readFile(recordPath(root, fileId), 'utf8');
       const record = JSON.parse(raw);
       if (!KINDS.includes(record.kind)) return null;
       return record;
