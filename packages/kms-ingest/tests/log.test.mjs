@@ -3,7 +3,7 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
@@ -135,4 +135,52 @@ test('daily file is appended across logger instances', (t) => {
     lines.map((line) => line.level),
     ['info', 'warn', 'error'],
   );
+});
+
+test('day file rolls to lossless part files at maxFileBytes and the prefix follows the service name', (t) => {
+  const dir = mkdtempSync(path.join(tmpdir(), 'pdf-pipeline-log-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+
+  const logger = createLogger({ dir, stderr: capture(), now: () => FIXED, maxFileBytes: 200, service: 'kms-app' });
+  for (let i = 0; i < 20; i += 1) logger.info({ event: 'bulk', i });
+
+  const names = readdirSync(dir).sort();
+  assert.ok(names.includes('kms-app.log-2026-12-21'), 'first part uses the service prefix');
+  assert.ok(names.some((name) => /^kms-app\.log-2026-12-21\.part\d+$/.test(name)), 'overflow rolls to a part file');
+  const parts = names.filter((name) => name.startsWith('kms-app.log-2026-12-21'));
+  for (const name of parts) {
+    assert.ok(statSync(path.join(dir, name)).size <= 200 + 120, `${name} respects the cap (+ one line of slack)`);
+  }
+  // Nothing is lost: every line is in exactly one part.
+  const total = parts.reduce(
+    (sum, name) => sum + readFileSync(path.join(dir, name), 'utf8').split('\n').filter(Boolean).length,
+    0,
+  );
+  assert.equal(total, 20);
+});
+
+test('day files older than retentionDays are pruned on startup and on day roll', (t) => {
+  const dir = mkdtempSync(path.join(tmpdir(), 'pdf-pipeline-log-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+
+  writeFileSync(path.join(dir, 'pdf-pipeline.log-2026-12-01'), '{"stale":true}\n');
+  writeFileSync(path.join(dir, 'pdf-pipeline.log-2026-12-10.part2'), '{"stale-part":true}\n');
+  writeFileSync(path.join(dir, 'pdf-pipeline.log-2026-12-15'), '{"recent":true}\n');
+
+  // FIXED is 2026-12-21: retention 7 keeps >= 2026-12-14, prunes older.
+  const logger = createLogger({ dir, stderr: capture(), now: () => FIXED, retentionDays: 7 });
+  logger.info({ event: 'fresh' });
+
+  const names = readdirSync(dir).sort();
+  assert.ok(!names.includes('pdf-pipeline.log-2026-12-01'), 'expired day file pruned');
+  assert.ok(!names.includes('pdf-pipeline.log-2026-12-10.part2'), 'expired part file pruned');
+  assert.ok(names.includes('pdf-pipeline.log-2026-12-15'), 'file inside retention kept');
+  assert.ok(names.includes('pdf-pipeline.log-2026-12-21'), 'today file kept');
+
+  // A later day roll prunes again (now 2026-12-29; 12-15 falls outside 7 days).
+  const later = createLogger({ dir, stderr: capture(), now: () => FIXED + 8 * 86400 * 1000, retentionDays: 7 });
+  later.info({ event: 'next-day' });
+  const after = readdirSync(dir).sort();
+  assert.ok(!after.includes('pdf-pipeline.log-2026-12-15'), 'day roll prunes newly expired files');
+  assert.ok(after.includes('pdf-pipeline.log-2026-12-29'), 'new day file written');
 });

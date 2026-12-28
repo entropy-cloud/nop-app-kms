@@ -14,7 +14,7 @@
 
 import { spawn, spawnSync } from 'node:child_process';
 import { connect } from 'node:net';
-import { existsSync, mkdirSync, openSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, openSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
@@ -143,19 +143,32 @@ async function serveStart() {
     );
     return 1;
   }
-  // Server stdout/stderr are JSON log lines (src/log.mjs). They MUST land on
-  // disk: a detached server with stdio 'ignore' is undiagnosable (the
-  // 2026-12-28 cpu-spin incident had to be diagnosed with live-process
-  // sampling because no log existed). One file per start, under <root>/logs/.
+  // Two log streams, both bounded:
+  //   console-<stamp>.log — raw stderr mirror (startup banner, crash output);
+  //     the newest CONSOLE_KEEP files are kept, older starts are pruned here.
+  //   KMS_LOG_DIR — the app's own JSON logs: one file per UTC day, size-capped
+  //     with lossless part rotation, day files older than retentionDays pruned
+  //     by the app (src/log.mjs). This is the primary diagnostic surface.
   const logDir = join(WORKSPACE_ROOT, 'logs');
   mkdirSync(logDir, { recursive: true });
   const stamp = new Date().toISOString().replace(/[:.]/g, '-');
-  const logPath = join(logDir, `server-${stamp}.log`);
+  const consoleKeep = 5;
+  const consoleLogs = readdirSync(logDir)
+    .filter((name) => /^console-.*\.log$/.test(name))
+    .sort();
+  for (const stale of consoleLogs.slice(0, Math.max(0, consoleLogs.length - consoleKeep + 1))) {
+    try {
+      rmSync(join(logDir, stale), { force: true });
+    } catch {
+      // best effort
+    }
+  }
+  const logPath = join(logDir, `console-${stamp}.log`);
   const logFd = openSync(logPath, 'a');
   const child = spawn(process.execPath, [APP_ENTRY, 'serve'], {
     detached: true,
     stdio: ['ignore', logFd, logFd],
-    env: process.env,
+    env: { ...process.env, KMS_LOG_DIR: logDir },
   });
   child.unref();
   await waitFor(async () => portOpen(port), { timeoutMs: 60000, label: 'the unified app to open its port' });

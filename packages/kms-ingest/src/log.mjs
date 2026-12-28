@@ -5,7 +5,7 @@
 // `fields` is an object merged into the line (or a string, logged as `message`),
 // and logger.event(name, fields) as the sugar for an event-named info line.
 
-import { appendFileSync, mkdirSync } from 'node:fs';
+import { appendFileSync, mkdirSync, readdirSync, statSync, unlinkSync } from 'node:fs';
 import path from 'node:path';
 
 import { SERVICE_NAME, VERSION } from './version.mjs';
@@ -49,12 +49,71 @@ export function createLogger({
   now = Date.now,
   secrets = [],
   stderr = process.stderr,
+  maxFileBytes = 64 * 1024 * 1024,
+  retentionDays = 14,
 } = {}) {
   const threshold = LEVEL_WEIGHT[level] ?? LEVEL_WEIGHT.info;
   // longest first: a secret that contains another secret is still fully redacted
   const secretValues = [...new Set((Array.isArray(secrets) ? secrets : [secrets]).filter(
     (secret) => typeof secret === 'string' && secret.length > 0,
   ))].sort((a, b) => b.length - a.length);
+
+  // Day files are the rotation unit (one file per UTC day). A day that outgrows
+  // `maxFileBytes` rolls to lossless part files (`<prefix>-<day>.part<N>`);
+  // nothing is truncated. Day files (and their parts) older than
+  // `retentionDays` are unlinked on startup and on every day roll, so the log
+  // directory is bounded on both axes without external tooling.
+  const prefix = `${service.toLowerCase()}.log-`;
+  const DAY_FILE_RE = /^(.+)\.log-(\d{4}-\d{2}-\d{2})(?:\.part(\d+))?$/;
+  let currentDay = '';
+  let currentPart = 0;
+
+  function pruneExpired(today) {
+    let entries;
+    try {
+      entries = readdirSync(dir);
+    } catch {
+      return;
+    }
+    const cutoff = new Date(today);
+    cutoff.setUTCDate(cutoff.getUTCDate() - retentionDays);
+    const cutoffDay = cutoff.toISOString().slice(0, 10);
+    for (const name of entries) {
+      const match = DAY_FILE_RE.exec(name);
+      if (!match || match[2] >= cutoffDay) continue;
+      try {
+        unlinkSync(path.join(dir, name));
+      } catch {
+        // best effort: a concurrent prune or a read-only fs must not break writes
+      }
+    }
+  }
+
+  function sinkPath(day) {
+    const base = path.join(dir, `${prefix}${day}`);
+    if (currentPart === 0) return base;
+    return `${base}.part${currentPart}`;
+  }
+
+  function sinkFor(day) {
+    if (day !== currentDay) {
+      currentDay = day;
+      currentPart = 0;
+      pruneExpired(day);
+    }
+    let target = sinkPath(day);
+    let size = 0;
+    try {
+      size = statSync(target).size;
+    } catch {
+      // first write of this (day, part): the file does not exist yet
+    }
+    if (size >= maxFileBytes) {
+      currentPart += 1;
+      target = sinkPath(day);
+    }
+    return target;
+  }
 
   function write(levelName, fields) {
     if (LEVEL_WEIGHT[levelName] < threshold) return null;
@@ -71,8 +130,12 @@ export function createLogger({
     const text = `${JSON.stringify(line)}\n`;
     stderr.write(text);
     if (dir) {
-      mkdirSync(dir, { recursive: true });
-      appendFileSync(path.join(dir, `pdf-pipeline.log-${line.ts.slice(0, 10)}`), text);
+      try {
+        mkdirSync(dir, { recursive: true });
+        appendFileSync(sinkFor(line.ts.slice(0, 10)), text);
+      } catch {
+        // disk full / read-only fs: stderr still carries the line
+      }
     }
     return line;
   }
