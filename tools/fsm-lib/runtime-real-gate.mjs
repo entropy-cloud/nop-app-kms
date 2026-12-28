@@ -27,15 +27,14 @@ import { realpathSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { canonicalJson, sha256 } from '../semantic-core/lexer.mjs';
 import { loadDiff, stepDiff } from './runtime-differential.mjs';
+import { readTraceManifest } from './runtime-trace-manifest.mjs';
 import { isProtectedOut } from './wf-task-differential.mjs';
 
 const USAGE = '用法: node tools/fsm-lib/runtime-real-gate.mjs --proposal <dir> --out <path> [--marker <path>] [--traces <dir>]';
 
 const GATE_SCHEMA = 'runtime-real-gate-v1';
 const MARKER_SCHEMA = 'wi23-approval-marker-v1';
-const MANIFEST_SCHEMA = 'wi23-trace-manifest-v1';
 const MARKER_KEYS = Object.freeze(['schema', 'approvedBy', 'approvedAt', 'plan', 'branch', 'worktree']);
-const MANIFEST_KEYS = Object.freeze(['schema', 'xdef', 'corpusDir', 'loadSnapshot', 'stepTraces']);
 
 class GateError extends Error {
   constructor(message) {
@@ -94,25 +93,6 @@ async function readMarker(markerPath) {
   return parsed;
 }
 
-async function readManifest(tracesDir) {
-  const manifestPath = path.resolve(tracesDir, 'manifest.json');
-  let parsed;
-  try {
-    parsed = JSON.parse(await readFile(manifestPath, 'utf8'));
-  } catch (e) {
-    if (e.code === 'ENOENT') return null;
-    throw new GateError(`trace manifest unreadable: ${e.message}`);
-  }
-  assertClosed(parsed, MANIFEST_KEYS, 'trace manifest');
-  if (parsed.schema !== MANIFEST_SCHEMA) {
-    throw new GateError(`trace manifest schema "${String(parsed.schema)}" must be ${MANIFEST_SCHEMA}`);
-  }
-  if (!Array.isArray(parsed.stepTraces) || !parsed.stepTraces.length) {
-    throw new GateError('trace manifest.stepTraces must be a non-empty string array');
-  }
-  return parsed;
-}
-
 async function main(argv) {
   const opts = parseArgs(argv);
   if (!opts) {
@@ -137,9 +117,10 @@ async function main(argv) {
     let tracesError = null;
     if (marker) {
       try {
-        manifest = await readManifest(opts.traces);
+        manifest = await readTraceManifest(opts.traces);
       } catch (e) {
-        tracesError = e.message;
+        // 无 manifest = 无真值（approved-no-traces）；读取/封闭键/类型/provenance 任一失败 = invalid。
+        if (e.code !== 'E_MANIFEST_MISSING') tracesError = e.message;
       }
     }
     const diffs = { load: null, step: null };

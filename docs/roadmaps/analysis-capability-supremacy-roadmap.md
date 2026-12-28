@@ -62,7 +62,7 @@ audit-rounds: 0
 ### M8 — 真实装载/轨迹差分收口（跨仓 ask-first，2026-12-28 用户指令新增）
 
 - [x] WI26 entropy nop-fsm 真实装载/轨迹采集 harness 落仓与采集 (Autonomy: ask-first（跨仓写，需 lead/人批准，提案已就绪 `_tmp/wi23/entropy-harness-proposal/`，正式设计见 `docs/design/fsm-proof-toolchain.md` §2「真实装载/轨迹采集 harness 设计」）; Deliverable: 按提案 B1 命令创建全新 entropy worktree + 新分支（基于 pinned `5b0e96ca`），落仓 `FsmRuntimeTraceCollector`/`ExportTraceCli`（test scope 新增，零既有文件改动），`mvn -pl nop-fsm/nop-fsm-core test` 采集 107 个真实 erp `.fsm.xml` → `runtime-trace-v1` 快照/轨迹落 KMS `_tmp/wi23/traces/`（manifest 含 sha256+entropyHead）; deps: none)
-- [ ] WI27 真值重判与 ①③ 状态迁移收口 (Autonomy: plan-first; Deliverable: `runtime-load-diff`/`runtime-step-diff` 以 WI26 真值重判 ①③（逐边六类结果对账、差异逐条归因），结论经 `docs/logs/<date>.md` 条目 + 指针回填差分登记表后按转移纪律迁移 `harness-pending` → `differential-green|differential-divergent`；sync `analysis-supremacy-adjudication-v1` 的 M4 维度与 pending register（harness-①③-ask-first 条目关闭）; deps: WI26)
+- [x] WI27 真值重判与 ①③ 状态迁移收口 (Autonomy: plan-first; Deliverable: `runtime-load-diff`/`runtime-step-diff` 以 WI26 真值重判 ①③（逐边六类结果对账、差异逐条归因），结论经 `docs/logs/<date>.md` 条目 + 指针回填差分登记表后按转移纪律迁移 `harness-pending` → `differential-green|differential-divergent`；sync `analysis-supremacy-adjudication-v1` 的 M4 维度与 pending register（harness-①③-ask-first 条目关闭）; deps: WI26)
 
 ## Framework / Platform Reuse
 

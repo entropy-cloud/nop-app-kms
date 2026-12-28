@@ -15,7 +15,7 @@ import {
 
 const REPO = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const CLI = join(REPO, 'tools', 'supremacy-adjudication.mjs');
-const OUT = '_tmp/wi25/supremacy-adjudication-test.json';
+const OUT = '_tmp/wi27/supremacy-adjudication-test.json';
 const run = (args) => spawnSync(process.execPath, [CLI, ...args], { cwd: REPO, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
 
 function generate(extra = []) {
@@ -62,7 +62,7 @@ void test('supremacyClaim gate: empty receipt -> not-claimable; receipt + pendin
   assert.equal(report.deepAudit.required, true);
   assert.equal(report.deepAudit.mandate, AUDIT_MANDATE);
   assert.deepEqual(CLAIMS, ['not-claimable', 'adjudicated-gated'], 'no unconditional value exists in the closed claim set');
-  const receiptOut = '_tmp/wi25/supremacy-adjudication-receipt.json';
+  const receiptOut = '_tmp/wi27/supremacy-adjudication-receipt.json';
   const r = run(['--out', receiptOut, '--receipt', 'closure-audit-rev1', '--auditor', 'audit-wi25']);
   assert.equal(r.status, 0, r.stderr);
   const withReceipt = JSON.parse(readFileSync(join(REPO, receiptOut), 'utf8'));
@@ -74,7 +74,7 @@ void test('determinism: byte-identical rerun; strict exit 1 on gated-pending; an
   const a = generate();
   const b = generate();
   assert.equal(JSON.stringify(a), JSON.stringify(b), 'double run byte-identical');
-  const strict = run(['--out', '_tmp/wi25/supremacy-adjudication-strict.json', '--strict']);
+  const strict = run(['--out', '_tmp/wi27/supremacy-adjudication-strict.json', '--strict']);
   assert.equal(strict.status, 1, 'strict exits 1 while gated-pending dimensions exist');
   assert.ok(/gated-pending/.test(strict.stderr));
   const refused = run(['--out', 'analyzed/x.json']);
@@ -84,13 +84,51 @@ void test('determinism: byte-identical rerun; strict exit 1 on gated-pending; an
   assert.equal(usage.status, 2);
 });
 
+void test('M4 harness ①③ adjudicated: closed measured.harness13 + ledger evidence, pendingRegister 7, M2/M3 still gated', () => {
+  const report = generate();
+  const m4 = report.dimensions.find((d) => d.id === 'M4');
+  assert.equal(m4.status, 'adjudicated');
+  assert.equal(m4.gateStatus, 'runtime-differential-green');
+  assert.deepEqual(m4.pending, []);
+  assert.deepEqual(m4.measured.harness13, {
+    status: 'differential-green',
+    load: { verdict: 'proved', total: 107, proved: 107 },
+    step: { verdict: 'proved', traces: 107, total: 2364, proved: 2364 },
+    outOfVocabularyCells: 1,
+    approxOverReports: 3,
+  });
+  assert.equal(
+    m4.measured.split,
+    'wftask ④–⑨ declaration face + bean-guard adjudicated; harness ①③ differential-green (erp 107 truth scope; 1 six-kind-out-of-vocabulary cell excluded); ④⑨ runtime clauses pending',
+  );
+  const ledger = JSON.parse(readFileSync(join(REPO, 'tools/data/fsm-runtime/harness13-truth-rejudge-v1.json'), 'utf8'));
+  const evidence = m4.evidence.find((e) => e.path === 'tools/data/fsm-runtime/harness13-truth-rejudge-v1.json');
+  assert.ok(evidence, 'M4 evidence carries the harness13 truth ledger');
+  assert.equal(evidence.runId, ledger.runId);
+  assert.equal(m4.measured.harness13.status, ledger.conclusion.step);
+  assert.equal(m4.measured.harness13.load.total, ledger.loadDiff.denominator);
+  assert.equal(m4.measured.harness13.load.proved, ledger.loadDiff.summary.proved);
+  assert.equal(m4.measured.harness13.step.traces, ledger.stepDiff.total);
+  assert.equal(m4.measured.harness13.step.total, ledger.stepDiff.steps.total);
+  assert.equal(m4.measured.harness13.step.proved, ledger.stepDiff.steps.proved);
+  assert.equal(m4.measured.harness13.outOfVocabularyCells, ledger.coverage.outOfVocabularyCells);
+  assert.equal(m4.measured.harness13.approxOverReports, ledger.coverage.approxOverReports);
+  assert.equal(report.pendingRegister.length, 7);
+  assert.equal(report.pendingRegister.some((p) => p.id === 'harness-1-3-ask-first'), false);
+  assert.deepEqual(Object.fromEntries(report.dimensions.map((d) => [d.id, d.status])), {
+    M1: 'adjudicated', M2: 'gated-pending', M3: 'gated-pending', M4: 'adjudicated',
+    M5: 'adjudicated', M6: 'adjudicated', M7: 'adjudicated',
+  });
+  assert.equal(report.supremacyClaim, 'not-claimable', 'no-receipt execution report is not claimable');
+});
+
 void test('verify mode: recompute passes on the honest report and fails loud on tampered measured', () => {
   const r1 = run(['--verify', OUT]);
   assert.equal(r1.status, 0, r1.stderr);
   const report = JSON.parse(readFileSync(join(REPO, OUT), 'utf8'));
   const tampered = structuredClone(report);
   tampered.dimensions[0].measured.modeled = 1;
-  const tamperedPath = '_tmp/wi25/supremacy-adjudication-tampered.json';
+  const tamperedPath = '_tmp/wi27/supremacy-adjudication-tampered.json';
   writeFileSync(join(REPO, tamperedPath), JSON.stringify(tampered, null, 2));
   const r2 = run(['--verify', tamperedPath]);
   assert.equal(r2.status, 1, 'tampered measured must fail loud against evidence recompute');

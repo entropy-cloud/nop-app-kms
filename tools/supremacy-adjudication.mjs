@@ -131,6 +131,10 @@ export function buildDimensions({ pin, denominator, gate, recall }, consistency)
   const wftask = readJson('tools/data/fsm-runtime/wftask-real-diff.json');
   const beanGuard = readJson('tools/data/fsm-runtime/bean-guard-table-v1.json');
   const beanProvenance = readJson('tools/data/fsm-runtime/bean-guard-table-v1.provenance.json');
+  const harness13Ledger = readJson('tools/data/fsm-runtime/harness13-truth-rejudge-v1.json');
+  if (harness13Ledger.schema !== 'harness13-truth-rejudge-v1') {
+    failLoud(`unexpected harness13 truth ledger schema: ${String(harness13Ledger.schema)}`);
+  }
   const recallLine = recall.split('\n').find((l) => l.startsWith('Q1 ')) ?? '';
   const mc09 = consistency.mc09VerdictRegion;
   if (!mc09) failLoud(`consistency report ${DEFAULT_CONSISTENCY} has no mc09VerdictRegion — run the WI24 MC-09 command first`);
@@ -201,16 +205,32 @@ export function buildDimensions({ pin, denominator, gate, recall }, consistency)
       measured: {
         wftask: { total: wftask.summary.total, proved: wftask.summary.proved, violated: wftask.summary.violated, unprovable: wftask.summary.unprovable, skipped: wftask.summary.skipped },
         beanGuard: { beans: beanGuard.beans.length, records: beanGuard.records.length },
-        harness13: 'real Java harness wired but gated behind the ask-first approval gate (5755c2f)',
-        split: 'wftask ④–⑨ and bean-guard adjudicated; harness ①③ gated-pending',
+        harness13: {
+          status: harness13Ledger.conclusion.step,
+          load: {
+            verdict: harness13Ledger.loadDiff.verdict,
+            total: harness13Ledger.loadDiff.denominator,
+            proved: harness13Ledger.loadDiff.summary.proved,
+          },
+          step: {
+            verdict: harness13Ledger.stepDiff.verdict,
+            traces: harness13Ledger.stepDiff.total,
+            total: harness13Ledger.stepDiff.steps.total,
+            proved: harness13Ledger.stepDiff.steps.proved,
+          },
+          outOfVocabularyCells: harness13Ledger.coverage.outOfVocabularyCells,
+          approxOverReports: harness13Ledger.coverage.approxOverReports,
+        },
+        split: 'wftask ④–⑨ declaration face + bean-guard adjudicated; harness ①③ differential-green (erp 107 truth scope; 1 six-kind-out-of-vocabulary cell excluded); ④⑨ runtime clauses pending',
       },
       evidence: [
         { path: 'tools/data/fsm-runtime/wftask-real-diff.json', runId: wftask.runId },
         { path: 'tools/data/fsm-runtime/bean-guard-table-v1.provenance.json', runId: beanProvenance.runId },
+        { path: 'tools/data/fsm-runtime/harness13-truth-rejudge-v1.json', runId: harness13Ledger.runId },
       ],
-      gateStatus: 'ask-first-gate-recorded',
-      status: 'gated-pending',
-      pending: ['harness-1-3-ask-first'],
+      gateStatus: 'runtime-differential-green',
+      status: 'adjudicated',
+      pending: [],
     },
     {
       id: 'M5',
@@ -280,7 +300,6 @@ export function buildDimensions({ pin, denominator, gate, recall }, consistency)
 
 function buildPendingRegister() {
   return [
-    { id: 'harness-1-3-ask-first', description: '①③ real Java harness wired but gated behind the ask-first approval gate; differential rows stay gated-pending until human approval', evidence: 'tools/data/fsm-runtime/wftask-real-diff.json (harness13 note, 5755c2f ask-first gate)', reopeningCondition: 'ask-first gate approved by human and harness rerun recorded' },
     { id: 'mc09-judgment-2-pending', description: '② 判定（judgment）语义层义务尚未接入 MC 义务面，保持诚实未决', evidence: 'tools/data/mc09/mc09-obligation-input.json (obligation kinds: quantity-conservation only)', reopeningCondition: 'judgment-kind obligations derived, judged and wired into the MC-09 verdict region' },
     { id: 'runtime-clauses-4-9-pending', description: '④⑨ runtime clauses not yet covered by the wftask differential surface', evidence: 'tools/data/fsm-runtime/wftask-real-diff.json (total=7 surface scope)', reopeningCondition: 'wftask differential extended to clauses ④⑨ with real witnesses' },
     { id: 'mc09-skipped-pinned-source-drift', description: 'MC-09 obligation mc09-template-1 recorded skipped(pinned-source-drift): live erp tree hash differs from committed pin c889aab2f', evidence: 'mc09VerdictRegion verdicts (mc09-template-1 skipped pinned-source-drift, approx exact, polarity safety)', reopeningCondition: 'erp checkout re-pinned to c889aab2f (or pin moved deliberately) and MC-09 rerun proves the obligation' },

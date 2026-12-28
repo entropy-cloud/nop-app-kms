@@ -16,7 +16,7 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFile, writeFile, mkdir, rm, mkdtemp } from 'node:fs/promises';
+import { readFile, writeFile, mkdir, rm, mkdtemp, cp } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
@@ -33,6 +33,9 @@ const execFileP = promisify(execFile);
 const ERP = '/Volumes/data2/app/nop-app-erp';
 const ENTROPY = '/Users/abc/app/nop-entropy-wt/nop-entropy-master';
 const DATA_DIR = 'tools/data/fsm-runtime';
+const WI23_TRACES = '_tmp/wi23/traces';
+const WI23_MARKER = '_tmp/wi23/approval.marker';
+const TRACE_REQUIRED = process.env.WI23_TRACE_REQUIRED === '1';
 
 async function runCli(cmd, args, opts = {}) {
   try {
@@ -319,12 +322,13 @@ test('跨仓未批准 → 诚实 skipped(non-projectable)；marker 畸形 → fa
   try {
     // WI26 已批准并落 _tmp/wi23/approval.marker：本用例显式传临时不存在的 --marker，不再依赖默认 marker 缺席。
     const absentMarker = path.join(dir, 'no-such-approval.marker');
+    const unapprovedOut = path.join(dir, 'gate-unapproved.json');
     const r = await runCli('tools/fsm-lib/runtime-real-gate.mjs', [
-      '--proposal', '_tmp/wi23/entropy-harness-proposal/', '--out', '_tmp/wi23/runtime-real-gate.json',
+      '--proposal', '_tmp/wi23/entropy-harness-proposal/', '--out', unapprovedOut,
       '--marker', absentMarker,
     ]);
     assert.equal(r.code, 0, r.stderr);
-    const report = JSON.parse(await readFile('_tmp/wi23/runtime-real-gate.json', 'utf8'));
+    const report = JSON.parse(await readFile(unapprovedOut, 'utf8'));
     assert.equal(report.verdict, 'skipped');
     assert.equal(report.reason, 'non-projectable');
     assert.equal(report.boundary.load, 'harness-pending');
@@ -376,3 +380,118 @@ test('真实 ④–⑨ diff 诚实 skip：无 proved 冒充、④⑨ 运行时�
     assert.ok(report.witness && report.witness.itemId, 'violated report must carry replayable witness');
   }
 });
+
+const WI23_TRUTH_AVAILABLE = existsSync(`${WI23_TRACES}/manifest.json`) && existsSync(WI23_MARKER);
+
+if (!WI23_TRUTH_AVAILABLE) {
+  if (TRACE_REQUIRED) {
+    test('WI23 真实 truth/manifest 可用于 gate approved 通路（WI23_TRACE_REQUIRED=1）', () => {
+      assert.fail(`missing ${WI23_TRACES}/manifest.json or ${WI23_MARKER}; rerun the WI26 entropy harness collection (mvn -pl nop-utils/nop-fsm test -Dtest=FsmRuntimeTraceCollector)`);
+    });
+  } else {
+    test('approved 真值通路（跳过：缺 WI26 真值/manifest）', { skip: 'missing _tmp/wi23/traces or approval.marker; rerun WI26 harness collection' }, () => {});
+  }
+} else {
+  test('approved 真值通路（默认 marker+真值）：proved / differential-green / 107 全 proved', async () => {
+    const dir = await mkdtemp(path.join(os.tmpdir(), 'wi27-gate-approved-'));
+    try {
+      const out = path.join(dir, 'gate-approved.json');
+      const r = await runCli('tools/fsm-lib/runtime-real-gate.mjs', [
+        '--proposal', '_tmp/wi23/entropy-harness-proposal/', '--out', out,
+      ]);
+      assert.equal(r.code, 0, r.stderr);
+      const report = JSON.parse(await readFile(out, 'utf8'));
+      assert.equal(report.schema, 'runtime-real-gate-v1');
+      assert.match(report.runId, /^rrg-[0-9a-f]{16}$/);
+      assert.equal(report.gate, 'approved');
+      assert.equal(report.marker, 'present');
+      assert.equal(report.traces, 'present');
+      assert.equal(report.verdict, 'proved');
+      assert.equal(report.reason, null);
+      assert.deepEqual(report.boundary, { load: 'differential-green', step: 'differential-green' });
+      assert.equal(report.diffs.load.verdict, 'proved');
+      assert.equal(report.diffs.load.denominator, 107);
+      assert.equal(report.diffs.load.summary.proved, 107);
+      assert.equal(report.diffs.step.length, 107);
+      assert.equal(report.diffs.step.filter((row) => row.verdict === 'proved').length, 107);
+      assert.equal(report.diffs.step.reduce((acc, row) => acc + row.summary.total, 0), 2364);
+      assert.equal(JSON.stringify(report).includes('generatedAt'), false);
+      assert.equal(JSON.stringify(report).includes('timestamp'), false);
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+
+  test('manifest 反例（临时副本）：缺键/旧 5 键/类型/集合/排序/sha/inputs/loadFailures/pin/绝对路径 → invalid skipped，绝不 proved', async () => {
+    const dir = await mkdtemp(path.join(os.tmpdir(), 'wi27-gate-manifest-'));
+    try {
+      const tracesDir = path.join(dir, 'traces');
+      await cp(WI23_TRACES, tracesDir, { recursive: true });
+      const manifestPath = path.join(tracesDir, 'manifest.json');
+      const base = JSON.parse(await readFile(manifestPath, 'utf8'));
+      const markerPath = path.join(dir, 'approval.marker');
+      await writeFile(markerPath, JSON.stringify({
+        schema: 'wi23-approval-marker-v1',
+        approvedBy: 'user',
+        approvedAt: '2026-12-28',
+        plan: 'tools/tests/temp-fixture-only',
+        branch: 'wi27-test',
+        worktree: dir,
+      }));
+      const last = base.stepTraces[base.stepTraces.length - 1];
+      const firstModel = Object.keys(base.inputs.models)[0];
+      const mutations = [
+        ['malformed JSON', null],
+        ['closed-key extra field', (m) => { m.generatedAt = '2026-12-28'; return m; }],
+        ['old 5-key manifest', (m) => ({
+          schema: m.schema, xdef: m.xdef, corpusDir: m.corpusDir,
+          loadSnapshot: m.loadSnapshot, stepTraces: m.stepTraces,
+        })],
+        ['missing closed key', (m) => { delete m.erpCommit; return m; }],
+        ['stepTraces non-array', (m) => { m.stepTraces = 'not-an-array'; return m; }],
+        ['non-string field', (m) => { m.mvnCommand = 123; return m; }],
+        ['sha256 actual mismatch', (m) => { m.sha256[base.stepTraces[0]] = '0'.repeat(64); return m; }],
+        ['inputs.xdefSha256 drift', (m) => { m.inputs.xdefSha256 = '0'.repeat(64); return m; }],
+        ['inputs.models drift', (m) => { m.inputs.models[firstModel] = '0'.repeat(64); return m; }],
+        ['loadFailures non-empty', (m) => { m.loadFailures = [{ model: 'x.fsm.xml', reason: 'synthetic' }]; return m; }],
+        ['loadFailures wrong type', (m) => { m.loadFailures = 'none'; return m; }],
+        ['entropyBase not pinned', (m) => { m.entropyBase = '0'.repeat(40); return m; }],
+        ['xdef not absolute', (m) => { m.xdef = 'relative/state-machine.xdef'; return m; }],
+        ['corpusDir not absolute', (m) => { m.corpusDir = 'relative/corpus'; return m; }],
+        ['stepTraces extra ghost', (m) => { m.stepTraces.push('ghost.fsm.xml.trace.json'); m.stepTraces.sort(); return m; }],
+        ['stepTraces missing last', (m) => { m.stepTraces.pop(); delete m.sha256[last]; return m; }],
+        ['stepTraces unsorted', (m) => { [m.stepTraces[0], m.stepTraces[1]] = [m.stepTraces[1], m.stepTraces[0]]; return m; }],
+        ['stepTraces non-.trace.json', (m) => {
+          const k = m.stepTraces.length - 1;
+          const old = m.stepTraces[k];
+          const renamed = old.replace(/\.trace\.json$/, '.json');
+          m.stepTraces[k] = renamed;
+          m.sha256[renamed] = m.sha256[old];
+          delete m.sha256[old];
+          return m;
+        }],
+      ];
+      for (const [index, [label, mutate]] of mutations.entries()) {
+        const text = mutate === null ? '{not-json' : JSON.stringify(mutate(structuredClone(base)), null, 2);
+        await writeFile(manifestPath, text);
+        const out = path.join(dir, `gate-invalid-${index}.json`);
+        const r = await runCli('tools/fsm-lib/runtime-real-gate.mjs', [
+          '--proposal', '_tmp/wi23/entropy-harness-proposal/', '--out', out,
+          '--marker', markerPath, '--traces', tracesDir,
+        ]);
+        assert.equal(r.code, 0, `${label}: exit ${r.code}: ${r.stderr}`);
+        const report = JSON.parse(await readFile(out, 'utf8'));
+        assert.equal(report.verdict, 'skipped', `${label}: verdict must stay skipped`);
+        assert.equal(report.reason, 'non-projectable', `${label}: reason`);
+        assert.deepEqual(report.boundary, { load: 'harness-pending', step: 'harness-pending' }, `${label}: boundary`);
+        assert.equal(report.diffs.load, null, `${label}: load diff must not run`);
+        assert.equal(report.diffs.step, null, `${label}: step diff must not run`);
+        assert.match(report.traces, /^invalid: /, `${label}: traces state`);
+        assert.notEqual(report.gate, 'approved', `${label}: gate`);
+        assert.notEqual(report.verdict, 'proved', `${label}: never proved`);
+      }
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+}
