@@ -14,7 +14,7 @@
 
 import { spawn, spawnSync } from 'node:child_process';
 import { connect } from 'node:net';
-import { existsSync, mkdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, openSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
@@ -143,9 +143,18 @@ async function serveStart() {
     );
     return 1;
   }
+  // Server stdout/stderr are JSON log lines (src/log.mjs). They MUST land on
+  // disk: a detached server with stdio 'ignore' is undiagnosable (the
+  // 2026-12-28 cpu-spin incident had to be diagnosed with live-process
+  // sampling because no log existed). One file per start, under <root>/logs/.
+  const logDir = join(WORKSPACE_ROOT, 'logs');
+  mkdirSync(logDir, { recursive: true });
+  const stamp = new Date().toISOString().replace(/[:.]/g, '-');
+  const logPath = join(logDir, `server-${stamp}.log`);
+  const logFd = openSync(logPath, 'a');
   const child = spawn(process.execPath, [APP_ENTRY, 'serve'], {
     detached: true,
-    stdio: 'ignore',
+    stdio: ['ignore', logFd, logFd],
     env: process.env,
   });
   child.unref();
@@ -154,8 +163,8 @@ async function serveStart() {
   void token;
   const file = stateFile();
   mkdirSync(dirname(file), { recursive: true });
-  writeFileSync(file, `${JSON.stringify({ pid: child.pid, port, startedAt: new Date().toISOString() })}\n`);
-  process.stdout.write(`kms: started (pid ${child.pid}, http://127.0.0.1:${port})\n`);
+  writeFileSync(file, `${JSON.stringify({ pid: child.pid, port, startedAt: new Date().toISOString(), log: logPath })}\n`);
+  process.stdout.write(`kms: started (pid ${child.pid}, http://127.0.0.1:${port}, log ${logPath})\n`);
   return 0;
 }
 
@@ -228,10 +237,10 @@ async function serveStatus() {
     ready = false;
   }
   if (ready) {
-    process.stdout.write(`kms: running and ready (pid ${state.pid}, port ${port})\n`);
+    process.stdout.write(`kms: running and ready (pid ${state.pid}, port ${port}${state.log ? `, log ${state.log}` : ''})\n`);
     return 0;
   }
-  process.stdout.write(`kms: running but not ready (pid ${state.pid}, port ${port})\n`);
+  process.stdout.write(`kms: running but not ready (pid ${state.pid}, port ${port}${state.log ? `, log ${state.log}` : ''})\n`);
   return 1;
 }
 
