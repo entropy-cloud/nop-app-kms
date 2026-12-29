@@ -37,7 +37,7 @@ audit-rounds: 0
 
 - [x] WI12 sales 试点（信用检查/核销守恒——验证「谓词+配置门控分支」形态 + nop-rule 决策矩阵接入面）（deps: WI11）
 - [x] WI13 第三个域推广（按 WI11 证据选型，候选 mfg 领料/inventory 盘点）+ 规约编写 runbook 沉淀（Owner: docs/architecture/ 新 owner doc）（deps: WI12）
-- [ ] WI14 feature-coverage 扩全 19 域（erp check-feature-coverage 登记 46→全量特性；none/full 分布作为持续面）（Owner: feature-coverage.md；deps: 无，可与 M3 并行）
+- [x] WI14 feature-coverage 扩全 19 域（erp check-feature-coverage 登记 46→全量特性；none/full 分布作为持续面）（Owner: feature-coverage.md；deps: 无，可与 M3 并行）【2026-12-30 完成：erp e66854b73 MODULE_DIRS 4→19 域（common 扫描面外显式声明）、对账 135 行→矩阵 128 特性（full20/impl0/test-only103/none5，gaps 5 条 report-only 持续面）、闭审 accepted findings=none（独立复跑全绿 + 确定性 diff 空）】
 
 ### M5 — 平台求解器与接线（裁定门：WI11 建议「推进静态证明」时才启动）
 
@@ -93,6 +93,10 @@ graph TD
 - **跨仓单源**：裁定结论只在豁免登记文档陈述一份；kms 台账/本 roadmap 只链接
 
 ## Deep Audit Record
+
+- dispatch review #review-wi14-1 to review-wi14（独立评审 accept-with-findings：F1 must-fix AC2 features 期望 135→128[common 5 扫描面外 + sal 2 deprecated] 已修订入计划；F2-F4 minor[D3 盲区类表述、gaps 语义措辞、docs/testing deleted 处置] 均已入计划）
+- dispatch execute #exec-wi14-1 to exec-wi14（P1-P3 独立执行，erp commit e66854b73c0348227fcd0d7169e0857fb4b814aa，6 文件 +2378/−15 外科手术 pathspec）
+- 2026-12-30 Deep Audit Record #audit-wi14-1（audit-wi14，独立闭审）：**accepted findings=none**——写集 6 文件逐 diff 无并行脏面混入、两文件先存 docs/testing→docs/generated 改名核实为纯路径改名且提交体登记来源、docs/testing 两个 tracked-deleted 未顺手 add/rm；MODULE_DIRS 19 键实读（15 新路径 existsSync 全 OK、common 未登记）；独立复跑 coverage exit=0 / --check 逐字节一致 / 双 self-test（9/7 fault classes）/ registry exit=0（20 表）/ annotations exit=0（19 模块 75 标注）；summary {modules:19, features:128, full:20, impl-only:0, test-only:103, none:5} 与 128 公式（135−5−2，yaml 实读佐证）精确吻合；gaps 5 条逐位一致且抽验 2 条（CT-TEMPLATE-004 / INV-NEGATIVE_STOCK-009）登记行/标注/TC 归属实测属实；生成物重跑两次 diff 空且与提交版本逐字节一致；owner doc 前后全 diff 仅 §1 实况化 + §5 新盲区类，规范语义未动；计划 verify 六键/验收 1-5 逐条满足。WI14 tick（本 roadmap :40）由 coordinator 依闭审 accepted 落账
 
 - dispatch verify #verify-20261229-wi4-docdebt-1-4ea9c611 to lead-verify
 - 2026-12-29 WI4 closure verified（lead 抽验 + executor 报告，docs-only 小任务按直接任务口径处理未走全 plan 流程）：entropy de4b431acb（9 文件：nop-constraint 7 篇状态行精确实况化【WI1-WI3 已落地 + 求解器 SPI 未接线/Transition emission/自动挂接为后续项】+ design README 同步 + ai-dev/logs 条目）+ erp db84ec8e9（service-layer-orchestration.md :113/:179 孤立 task.xml 引用对齐磁盘实况，示例改指 ErpPurReceiveApproveProcessor.java）。事实修正备案：简报「7 篇标未落地」前提过时（entropy 并行 WI12 已改「已实现」，本任务实为粒度精化）；状态行实测比对通过、timeliness/garbled hook 通过（全仓各 1 条既有违规非本任务引入）。docs-only 零代码风险，verifier=lead-verify（非独立 subagent，因任务量级与 docs-only 性质按 roadmap 指南「small low-risk tasks stay direct」口径处理）
