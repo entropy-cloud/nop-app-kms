@@ -281,3 +281,12 @@ erp-codegraph 数据面按 `tools/ingest-code-export.mjs` 头注释链路重导�
 - **M5 建议：暂缓 WI16 求解器本体，有条件启动前置件**——(a) erp-runtime-capture 聚合 fact 采集最小切片（消解缺口①）；(b) WI18 CI 对账门接线。触发条件（转「推进静态证明」）：T1 fact harness ≥1 域真实产出被 judge 消费；T2 合规/审计明确需静态证明面；T3 对账门 CI 稳定一个迭代。
 - **schema v2 候选 5 项**：行语义校验 / 域级编排序列形态 / 聚合 fact 真实捕获 / disposition 键 / trace guardEvalResult 采集键。
 - **锚修正**：audit-8 off-by-one 全链修正 `:20→:21`（两 fixture + WI10 结论档 + 本台账引用面）；fin-post-* `:29` 重锚 `:21`（弱锚加注）、fin-close-sequence 维持 `:13`（域级弱锚）。`npm run test:spec` 36/36 + trace-reconcile 4/4 复跑绿。
+
+## WI18 棘轮 baseline（2026-12-29，CI 对账门落地）
+
+> 计划：`docs/plans/erp-compliance-and-spec-reasoning/2026-12-29-2130-wi18-ci-gate-plan.md`。语义权威：`tools/lib/ratchet-baseline.mjs`（invariant-guards 模式 b 移植：对账键 = file|rule|归一化命中文本，无行号；计数版子集 ⊆，超/新键红，减少绿）。
+
+- **快照路径**：`tools/data/erp-rules-baseline/`（五文件 + README；README 声明收缩纪律：只能随 WI5-WI8 修复落地 / 裁定终态 / GEN-01 regen 批次登记收缩且须可追溯，禁止无依据扩张）。
+- **门语义**：「baseline 之上无新增须修命中即绿」，不要求全绿——存量 FAIL 合法驻留。聚合入口 `npm run check:ci-gate`（test:erp-rules → 五 checker `--baseline` 对账 → test:spec → check:proofs + check:docs）；CI 承载 = kms `.github/workflows/proof-checks.yml` `erp-rules-ci-gate` job（双仓 checkout，非零即红）。
+- **初始快照实测分层（执行时现场重跑，与上文历史首跑数字的差 = 并行会话已修面）**：java-style 1（STYLE-CTRL-SVC-NAMING 待裁定）+ biz-structure 76（STRUCT-08×54/04×16/05×6）+ orm-rules 36（ORM-07×31/01×4/06×1）+ test-e2e 12（ENGINE×7/ASSERT×5）+ repo-process 86（GEN-01×85 + LOG-01×1）= **合计 211 hits / 205 keys**（历史首跑 502——ORM-02×192 等面已被并行修复批次消解，快照以执行时实测为准）。
+- **落本台账意义**：本台账 §C 档修复批次清单的逐项收敛，今后以快照收缩（重跑 `--emit-baseline` + 可追溯引用）在门上显形——收缩即进度，扩张即倒退。

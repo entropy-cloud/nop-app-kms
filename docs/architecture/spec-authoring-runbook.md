@@ -85,10 +85,10 @@ schema v1 **无 disposition 键**（C3，WI11 §4.3 STRUCT-19 演练裁定）。
 
 | 弱锚条目 | 锚 | 弱因 | 加注处置 |
 | --- | --- | --- | --- |
-| fin-balance-invariant / fin-balance-required / fin-voucher-loan-balance | erp product-baseline.md:21 | 强锚（需求行实位，WI11 修正） | 无遗留 |
-| fin-post-idempotent / fin-post-repost-rejected / fin-post-guard / fin-post-step | erp product-baseline.md:21 | 弱锚（唯一财务语义行，无幂等/守卫专属需求行） | 已重锚+加注；补需求行归 erp 需求维护，不阻塞 M4 |
-| fin-close-sequence | erp product-baseline.md:13 | 域级弱锚（摘要行，无结账序列需求行） | 加注；印证 WI10 缺口② |
-| sal-settle-conservation-invariant / sal-settle-over-balance-guard / sal-reverse-settlement-judgment | erp product-baseline.md:32（WI13 插行后漂移至 :33，已重锚实读核对） | 序列步骤项而非规则句：只点名核销动作，不含守恒语义本身 | 保留锚 + 加注；如需强锚可在 erp 补核销守恒语义规则行后重锚 |
-| sales 全部 5 条主规约 | 静态锚 Java 行（CreditLimitChecker.java:109-133 / ReceiptSettler.java:57-114） | 静态锚非需求锚（C1 语义：实现一致侧账，不表达需求出处） | 每条目双锚（需求行 + Java 实现行），分析档留实读记录 |
-| mfg-issue-idempotent-gate（done-noop 支） | erp product-baseline.md:23 | 需求行含幂等语义但短路谓词（`docStatus == 'DONE'`）细节在 Java（ErpMfgMaterialIssueConfirmProcessor.java:50-52 / ErpMfgConstants.java:57），行语义为概括级 | 双锚 + WI13 分析档 §3 实读记录；弱因已由 D4 补行消解大半（该行明写「已出库领料单重复确认为空操作」） |
-| mfg-issue-reservation-config-gate / mfg-issue-overpick-guard | erp product-baseline.md:23 | 需求行点名两个 config 键但门控谓词/默认值在 Java（AbstractErpMfgMaterialIssueProcessor.java:153-155 / ErpMfgConstants.java:96/:98 / warnIfOverPick :159 起） | 双锚 + 分析档实读记录（沿 WI12 credit-check 同口径，行点名 config 键故强于 sales 序列项弱锚） |
+| fin-balance-invariant / fin-balance-required / fin-voucher-loan-balance | erp product-baseline.md:21 | 强锚（需求行实位，WI11 修正） | 无遗留 | <!-- doc-ref: example reason="附录A弱锚清单：行级锚点为分析结论的转录内容（盘点对象），非活性文档引用" -->
+| fin-post-idempotent / fin-post-repost-rejected / fin-post-guard / fin-post-step | erp product-baseline.md:21 | 弱锚（唯一财务语义行，无幂等/守卫专属需求行） | 已重锚+加注；补需求行归 erp 需求维护，不阻塞 M4 | <!-- doc-ref: example reason="附录A弱锚清单：行级锚点为分析结论的转录内容（盘点对象），非活性文档引用" -->
+| fin-close-sequence | erp product-baseline.md:13 | 域级弱锚（摘要行，无结账序列需求行） | 加注；印证 WI10 缺口② | <!-- doc-ref: example reason="附录A弱锚清单：行级锚点为分析结论的转录内容（盘点对象），非活性文档引用" -->
+| sal-settle-conservation-invariant / sal-settle-over-balance-guard / sal-reverse-settlement-judgment | erp product-baseline.md:32（WI13 插行后漂移至 :33，已重锚实读核对） | 序列步骤项而非规则句：只点名核销动作，不含守恒语义本身 | 保留锚 + 加注；如需强锚可在 erp 补核销守恒语义规则行后重锚 | <!-- doc-ref: example reason="附录A弱锚清单：行级锚点为分析结论的转录内容（盘点对象），非活性文档引用" -->
+| sales 全部 5 条主规约 | 静态锚 Java 行（CreditLimitChecker.java:109-133 / ReceiptSettler.java:57-114） | 静态锚非需求锚（C1 语义：实现一致侧账，不表达需求出处） | 每条目双锚（需求行 + Java 实现行），分析档留实读记录 | <!-- doc-ref: example reason="附录A弱锚清单：行级锚点为分析结论的转录内容（盘点对象），非活性文档引用" -->
+| mfg-issue-idempotent-gate（done-noop 支） | erp product-baseline.md:23 | 需求行含幂等语义但短路谓词（`docStatus == 'DONE'`）细节在 Java（ErpMfgMaterialIssueConfirmProcessor.java:50-52 / ErpMfgConstants.java:57），行语义为概括级 | 双锚 + WI13 分析档 §3 实读记录；弱因已由 D4 补行消解大半（该行明写「已出库领料单重复确认为空操作」） | <!-- doc-ref: example reason="附录A弱锚清单：行级锚点为分析结论的转录内容（盘点对象），非活性文档引用" -->
+| mfg-issue-reservation-config-gate / mfg-issue-overpick-guard | erp product-baseline.md:23 | 需求行点名两个 config 键但门控谓词/默认值在 Java（AbstractErpMfgMaterialIssueProcessor.java:153-155 / ErpMfgConstants.java:96/:98 / warnIfOverPick :159 起） | 双锚 + 分析档实读记录（沿 WI12 credit-check 同口径，行点名 config 键故强于 sales 序列项弱锚） | <!-- doc-ref: example reason="附录A弱锚清单：行级锚点为分析结论的转录内容（盘点对象），非活性文档引用" -->
