@@ -14,6 +14,7 @@
     "test:biz-contract": "node --test tools/tests/biz-param-contract.test.mjs",
     "check:biz-contract": "node tools/check-biz-param-contract.mjs --data analyzed/erp-codegraph --report _tmp/biz-param-contract/report.json",
     "test:erp-rules": "node --test tools/tests/java-platform-style.test.mjs tools/tests/biz-structure.test.mjs tools/tests/orm-model-rules.test.mjs tools/tests/test-e2e-rules.test.mjs tools/tests/repo-process-rules.test.mjs",
+    "test:spec": "node --test tools/tests/spec-obligations.test.mjs",
     "check:java-style": "node tools/check-java-platform-style.mjs --repo ../nop-app-erp --report _tmp/erp-rules/java-style.json",
     "check:biz-structure": "node tools/check-biz-structure.mjs --repo ../nop-app-erp --orm analyzed/erp-orm --report _tmp/erp-rules/biz-structure.json",
     "check:orm-rules": "node tools/check-orm-model-rules.mjs --repo ../nop-app-erp --report _tmp/erp-rules/orm-rules.json",
