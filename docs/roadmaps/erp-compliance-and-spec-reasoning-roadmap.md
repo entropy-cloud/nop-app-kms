@@ -20,8 +20,9 @@ audit-rounds: 0
 
 ### M2 — 真实违规批量修复（WI1 裁定后的非豁免面）
 
-- [ ] WI5 ORM-02 unique-key 缺 constraint×192 全仓修复（erp model/*.orm.xml 保护区——plan 须走 dual-agent-approval；随 mvn 增量重生成 + DDL 复核）（Owner: orm-model-design.md UK 规则；deps: WI1）
-- [ ] WI6 ORM-07 单据头四公共字段×50 + ORM-01 金额 DECIMAL/domain×43 修复（同保护区口径；ORM-01 以 WI2 词干细化后清单为准）（Owner: domain-design-guidelines 公共字段节；deps: WI1, WI2）
+- [x] WI5 ORM-02 unique-key 缺 constraint×192 全仓修复（erp model/*.orm.xml 保护区——plan 须走 dual-agent-approval；随 mvn 增量重生成 + DDL 复核）（Owner: orm-model-design.md UK 规则；deps: WI1）
+- [x] WI6 ORM-07 单据头四公共字段×50 + ORM-01 金额 DECIMAL/domain×43 修复（同保护区口径；ORM-01 以 WI2 词干细化后清单为准）（Owner: domain-design-guidelines 公共字段节；deps: WI1, WI2）
+- [ ] WI20 192+1 约束首次执法暴露的测试 fixture 全量适配（assets/contract/b2b/cs 逐模块 seed 幂等化 + check-match 快照重录 + Maintenance 6 断言归因；首跑映射未跑面 crm/logistics/purchase/sales/drp）（Owner: domain-design-guidelines 种子纪律 + nop-autotest check-match 语义；deps: 主区全量 regen 窗口收口；源自 WI5WI6 audit-12 F1）
 - [x] WI7 TEST-GRAPHQL-ENGINE×38 直调测试改造（经 IGraphQLEngine/executeRpc 重写；按域分批：dashboard/report/masking/barcode 等）+ TEST-VAR-PASSTHROUGH 真实项 @var: 化（Owner: write-tests.md；deps: WI1）
 - [x] WI8 E2E 真实违规修复（SELECTOR×62 去 DOM 选择器下沉 adapter 层、GRAPHQL-ASSERT×13 改 /r/ 断言、CLEANUP×14 补产物清理；灰区项以 WI1 裁定为准）（Owner: e2e-runbook.md 强制节；deps: WI1）
 
@@ -95,6 +96,8 @@ graph TD
 - dispatch verify #verify-20261229-wi4-docdebt-1-4ea9c611 to lead-verify
 - 2026-12-29 WI4 closure verified（lead 抽验 + executor 报告，docs-only 小任务按直接任务口径处理未走全 plan 流程）：entropy de4b431acb（9 文件：nop-constraint 7 篇状态行精确实况化【WI1-WI3 已落地 + 求解器 SPI 未接线/Transition emission/自动挂接为后续项】+ design README 同步 + ai-dev/logs 条目）+ erp db84ec8e9（service-layer-orchestration.md :113/:179 孤立 task.xml 引用对齐磁盘实况，示例改指 ErpPurReceiveApproveProcessor.java）。事实修正备案：简报「7 篇标未落地」前提过时（entropy 并行 WI12 已改「已实现」，本任务实为粒度精化）；状态行实测比对通过、timeliness/garbled hook 通过（全仓各 1 条既有违规非本任务引入）。docs-only 零代码风险，verifier=lead-verify（非独立 subagent，因任务量级与 docs-only 性质按 roadmap 指南「small low-risk tasks stay direct」口径处理）
 - 2026-12-29：closure audit #audit-20261229-wi12-sales-1-3c7e60d8（audit-10，独立实测复跑 44/44 + 3/3 + plan-status exit=0）accepted，findings=none——C2 硬门证据链（13 面承载档表零金额/config 键）、规约质量（5 主+6 helper、witness 重放断言实存）、erp :22 强锚/:32 弱锚+加注、面数 15→13 勘误与 ReceiptSettler 锚行实读修正均落分析档；C1-C4 逐条闭环
+- dispatch audit #audit-20261229-wi5wi6-orm-1-40b3f8c2 to audit-12
+- 2026-12-29 Deep Audit Record #audit-20261229-wi5wi6-orm-1-40b3f8c2：accepted findings=items（独立 auditor audit-12 实测复跑：kms checker ORM-02=0/ORM-08=0/ORM-01=4[B×3+C×1]/ORM-07=31=挂起清单逐条平/ORM-06=1、fail=36 与计划对照表逐位一致；10 commits 抽验 8 个全部显式 pathspec 零并行脏面混入；constraint=name 机械变换、UK_MD_CONFIG_KEY_ORG rename、A 类 domain+precision 逐列核对落档、ORM-07 posted defaultValue=false 非强制先例、种子 agentId 3→21 修复与 camelCase→snake_case 映射落档逐项实读属实；assets 模块独立复跑 6F+23E，失败性质=约束执法+执法后快照失配非改造引入；448579b9d ErpMdCurrency notGenCode 桩裁定为计划范围内合理前置修复；ib-check 并行 _gen 29 文件规范化偏差如实登记且可由并行 regen 复现；plan-status receipt PASS。findings=items（1 major non-blocking：Deferred successor「fixture 执法适配计划」无 roadmap 承载行——已落新 WI20 行；2 minor 已簿记）。orm-module-tests 如实 exit=1 + Deferred successor 有承载路径，裁定为可接受收口）
 - dispatch verify #verify-20261229-wi15-gate-1-7c2f9b16 to lead-adjudicate
 - 2026-12-29 WI15 裁定记录（lead-adjudicate 依 WI11 评审档 docs/analysis/2026-12-29-wi11-pilot-adjudication.md 落裁定，评审档=裁定输入证据）：**暂缓 WI16 聚合查询 fact/BigDecimal 线性算术求解器与 WI17 Transition emission/xbiz 挂接**。理由：①WI10 试点实证聚合守恒面无真实运行捕获（trace 封闭五键无业务金额）——求解器先于数据面投入为空中楼阁；②M4 暂缓求解器+前置件结论（audit-9 accepted）与 M5 裁定门定义相容；③合规/审计需求未确认需要静态证明面。**前置件登记**：(a) erp-runtime-capture 聚合 fact 采集最小切片（audit-9 finding 2 要求 WI15 裁定时落 roadmap 行——本裁定即落行：前置件纳入 WI18 CI 对账门工作范围随 WI18 执行评估）；(b) WI18 CI 对账门接线（deps 已满足，排程中）。**重开触发**：T1 fact harness ≥1 域真实产出被 judge 消费且稳定；T2 合规/审计明确要求静态证明面；T3 CI 对账门稳定一个迭代。docs-only 裁定记录，verifier=lead-adjudicate 依 WI11 accepted 评审档（audit-9）为证据基线
 - dispatch audit #audit-20261229-wi11-gate-1-d6e5b2a9 to audit-9
