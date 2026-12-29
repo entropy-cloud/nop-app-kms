@@ -1,0 +1,95 @@
+---
+audit-rounds: 0
+---
+
+# Roadmap：ERP 规范合规收敛 + 需求层规约 DSL 与差分推理（checkers → remediation → spec-reasoning）
+
+> Status: draft（待用户确认范围与优先级后激活）
+> Scope: 跨仓协调面——kms 侧检查器与判定引擎；erp 侧违规修复与规约声明（执行在 erp 仓走 plan 流程）；nop-entropy 平台面 R1 为裁定门工作项
+> 权威依据: kms `docs/analysis/2026-12-29-erp-rule-checker-gap-ledger.md`（首跑 FAIL=2029 分层）、`docs/analysis/2026-12-29-dsl-core-logic-formal-check-analysis.md` v2（DSL 充分性裁定）、erp `docs/plans/standalone/2026-12-29-0700-erp-rule-checker-remediation-plan.md`（已完成的高置信小簇，本 roadmap 不重复）
+> 执行约定: erp 侧工作项的 plan 落 erp `docs/plans/standalone/`（本仓无 erp plans 目录）；kms 侧落本仓 `docs/plans/<本 slug>/`
+
+## Work Item Status
+
+### M1 — 裁定与登记面（一切收敛的前提）
+
+- [ ] WI1 豁免登记文档落地（erp `docs/architecture/checker-exemption-registry.md`）：逐簇裁定 CATCH-SWALLOW×119（白名单口径：recordFailure 显式消费/`ignore` 形态/降 warn）、CTRL-SVC×12（含 IErpApsAtpCtpService 接口裁定）、STRUCT-04×678（DAO 通道分层）、STRUCT-05×100、STRUCT-08×129、STRUCT-11×27（看板/报表 BizModel）、STRUCT-14 hr×2、STRUCT-19×6（provider 适配 DTO）、ORM-01 rate 词干、ORM-06「360」、ORM-08 uk_config_org、module-common-test、ErpFinPostingException、TEST-VAR _cases 并存、E2E diag/dbg 灰区、共享 teardown 清理口径（Owner: kms 台账首跑节；Deliverable: 登记文档 + 逐簇裁定记录）
+- [ ] WI2 kms 检查器误报面收敛（依 WI1 裁定改造 5 工具：白名单/ignore 识别/DAO 通道分层/ORM-01 词干细化/多行签名 @Name 识别；判罚口径变更须同步测试 fixture）（Owner: 台账首跑节；deps: WI1）
+- [ ] WI3 kms erp-codegraph 数据面重导出（nop-code index/export 链路）+ check-biz-param-contract / check-arch-patterns 复跑，回填台账（Owner: 台账；deps: 无）
+- [ ] WI4 文档债清理（nop-entropy）：nop-constraint 7 篇设计文档状态行「目标架构（未落地）」改为实况、`service-layer-orchestration.md:113/:179` 孤立 _task 文件引用与磁盘脱节修正（Owner: 对应文档；deps: 无；执行仓 nop-entropy 走其 plan 流程）
+
+### M2 — 真实违规批量修复（WI1 裁定后的非豁免面）
+
+- [ ] WI5 ORM-02 unique-key 缺 constraint×192 全仓修复（erp model/*.orm.xml 保护区——plan 须走 dual-agent-approval；随 mvn 增量重生成 + DDL 复核）（Owner: orm-model-design.md UK 规则；deps: WI1）
+- [ ] WI6 ORM-07 单据头四公共字段×50 + ORM-01 金额 DECIMAL/domain×43 修复（同保护区口径；ORM-01 以 WI2 词干细化后清单为准）（Owner: domain-design-guidelines 公共字段节；deps: WI1, WI2）
+- [ ] WI7 TEST-GRAPHQL-ENGINE×38 直调测试改造（经 IGraphQLEngine/executeRpc 重写；按域分批：dashboard/report/masking/barcode 等）+ TEST-VAR-PASSTHROUGH 真实项 @var: 化（Owner: write-tests.md；deps: WI1）
+- [ ] WI8 E2E 真实违规修复（SELECTOR×62 去 DOM 选择器下沉 adapter 层、GRAPHQL-ASSERT×13 改 /r/ 断言、CLEANUP×14 补产物清理；灰区项以 WI1 裁定为准）（Owner: e2e-runbook.md 强制节；deps: WI1）
+
+### M3 — 需求层规约 DSL 试点（finance，差分推理闭环）
+
+- [ ] WI9 规约 schema 与判定引擎扩展（kms）：以 obligation-input-v1/semantic-core 为基座扩展 step requires/ensures/next 与 judgment invariant/gate 三种描述形态的封闭 schema + judge（不可判定的条目在 schema 层拒绝）；SourceRef 锚定 docs/requirements 条目（Owner: dsl-core-logic-formal-check-analysis.md §4.4；Deliverable: schema v1 + judge 扩展 + fixture 测试）
+- [ ] WI10 finance 试点闭环（erp+kms）：借贷平衡守恒、结账序列步骤契约、汇兑重估差额 3-5 条规约声明 → 真实 trace 差分对账 → 覆盖缺口清单（"实现与描述一致"证据落台账；不要求静态求解）（Owner: 台账 §首跑 + 分析报告 §4.4；deps: WI9）
+- [ ] WI11 规约试点收口评审：试点证据（对账通过/发现的真实漂移条数）+ 三分类 Accountability 首次全量演练（声明不变式/命令式+结果不变式/显式豁免），产出「是否推进 M4/M5」的裁定建议（Owner: 分析报告 §7；deps: WI10）
+
+### M4 — 规约推广与覆盖面扩展（WI11 裁定「推进」后）
+
+- [ ] WI12 sales 试点（信用检查/核销守恒——验证「谓词+配置门控分支」形态 + nop-rule 决策矩阵接入面）（deps: WI11）
+- [ ] WI13 第三个域推广（按 WI11 证据选型，候选 mfg 领料/inventory 盘点）+ 规约编写 runbook 沉淀（Owner: docs/architecture/ 新 owner doc）（deps: WI12）
+- [ ] WI14 feature-coverage 扩全 19 域（erp check-feature-coverage 登记 46→全量特性；none/full 分布作为持续面）（Owner: feature-coverage.md；deps: 无，可与 M3 并行）
+
+### M5 — 平台求解器与接线（裁定门：WI11 建议「推进静态证明」时才启动）
+
+- [ ] WI15 裁定门：静态证明投入决策（依据 WI11 试点证据 + 合规/审计需求确认；不启动则本 WI 以裁定记录关闭）（Owner: 分析报告 §6.1；deps: WI11）
+- [ ] WI16 聚合查询 fact + BigDecimal 线性算术决策过程 + ConstraintEngine 接 proof adapter（nop-entropy nop-constraint 平台面；最大件）（Owner: 02-model-semantics.md；deps: WI15=推进）
+- [ ] WI17 Transition obligation emission + xbiz 挂接点（constraint ↔ FSM/xbiz 集成）（Owner: ConstraintObligation.java:37-38 空位；deps: WI16）
+
+### M6 — 持续门固化
+
+- [ ] WI18 CI 接线：五 checker + 规约对账门进 erp/kms 常态验证链；UNPROVABLE/豁免外 FAIL 即红棘轮 + baseline 对账（invariant-guards 模式 b）（Owner: invariant-guards.md 模式；deps: WI2, WI10）
+- [ ] WI19 ib-check 复跑收尾（erp 并行 pom 收口后复跑 remediation 计划遗留 exit=75；proc: 依赖并行会话完成，非本 roadmap 可控）（deps: 外部事件）
+
+## Framework / Platform Reuse
+
+- 证明/差分：kms `fsm-lib`（evaluator/invariants/runtime-differential/runtime-trace-manifest）——M8 已验证 107/107 trace 对账模式，规约推理直接复用，不新建引擎
+- 义务判定：`obligation-input-v1` + `quantity-obligations` judge（MC-09 模式）——WI9 schema 扩展的基座
+- 结构校验：`fsm-lib/report.mjs` check-report-v1 封闭键——所有新 checker/report 遵循
+- 状态机模型：erp `state-machines/generated/`（107 面）——规约的状态面已存在，不重建
+- erp 既有 29 个 check-* + entropy 31 个 check-*：缺口台账已划界，不重复建设
+
+## Current Baseline（2026-12-29）
+
+- 5 个新 checker 首跑 FAIL=2029（biz 1277/orm 287/test-e2e 178/style 150/process 137）；高置信小簇 ~45 处已由 remediation plan 修复并 closure-audit accepted（style 150→138、biz 964→942、本簇归零）
+- 豁免大簇（STRUCT-04/05/08/11、CATCH-SWALLOW、E2E 等 ~1900 处）口径未裁定——M1 前提
+- FSM 差分证明 107/107 differential-green；义务推理仅 MC-09 单实例；semantic-core 试点规模
+- feature-coverage 仅 4 模块 46 特性；ib-check 遗留 exit=75 待并行 pom 收口
+
+## Dependency Graph
+
+```mermaid
+graph TD
+  WI1[WI1 豁免登记] --> WI2[WI2 误报收敛]
+  WI1 --> WI5[WI5 ORM-02]
+  WI1 --> WI6[WI6 ORM-07/01]
+  WI1 --> WI7[WI7 测试直调]
+  WI1 --> WI8[WI8 E2E]
+  WI2 --> WI5
+  WI2 --> WI6
+  WI3[WI3 codegraph 重导出]
+  WI9[WI9 规约 schema] --> WI10[WI10 finance 试点] --> WI11[WI11 收口评审]
+  WI11 -.裁定推进.-> WI12[WI12 sales] --> WI13[WI13 第三域+runbook]
+  WI11 -.裁定推进.-> WI15[WI15 平台裁定门] --> WI16[WI16 求解器] --> WI17[WI17 Transition/xbiz]
+  WI2 --> WI18[WI18 CI 棘轮]
+  WI10 --> WI18
+  WI14[WI14 coverage 扩全]
+```
+
+## Cross-Cutting
+
+- **保护区纪律**：WI5/WI6 触 erp model/*.orm.xml——plan 必须走 dual-agent-approval 并落批准记录
+- **外科手术提交**：erp 工作区长期存在并行会话脏面，所有 erp 侧 plan 强制显式 pathspec
+- **诚实口径**：checker exit=1（豁免簇 FAIL）为工具语义；对外表述不得把 FSM 拓扑证明宣称为业务守卫已验证（分析报告 §6.5）
+- **跨仓单源**：裁定结论只在豁免登记文档陈述一份；kms 台账/本 roadmap 只链接
+
+## Deep Audit Record
+
+（append-only）
