@@ -35,7 +35,7 @@ audit-rounds: 0
 ### M4 — 规约推广与覆盖面扩展（WI11 裁定「推进」后）
 
 - [x] WI12 sales 试点（信用检查/核销守恒——验证「谓词+配置门控分支」形态 + nop-rule 决策矩阵接入面）（deps: WI11）
-- [ ] WI13 第三个域推广（按 WI11 证据选型，候选 mfg 领料/inventory 盘点）+ 规约编写 runbook 沉淀（Owner: docs/architecture/ 新 owner doc）（deps: WI12）
+- [x] WI13 第三个域推广（按 WI11 证据选型，候选 mfg 领料/inventory 盘点）+ 规约编写 runbook 沉淀（Owner: docs/architecture/ 新 owner doc）（deps: WI12）
 - [ ] WI14 feature-coverage 扩全 19 域（erp check-feature-coverage 登记 46→全量特性；none/full 分布作为持续面）（Owner: feature-coverage.md；deps: 无，可与 M3 并行）
 
 ### M5 — 平台求解器与接线（裁定门：WI11 建议「推进静态证明」时才启动）
@@ -96,6 +96,8 @@ graph TD
 - dispatch verify #verify-20261229-wi4-docdebt-1-4ea9c611 to lead-verify
 - 2026-12-29 WI4 closure verified（lead 抽验 + executor 报告，docs-only 小任务按直接任务口径处理未走全 plan 流程）：entropy de4b431acb（9 文件：nop-constraint 7 篇状态行精确实况化【WI1-WI3 已落地 + 求解器 SPI 未接线/Transition emission/自动挂接为后续项】+ design README 同步 + ai-dev/logs 条目）+ erp db84ec8e9（service-layer-orchestration.md :113/:179 孤立 task.xml 引用对齐磁盘实况，示例改指 ErpPurReceiveApproveProcessor.java）。事实修正备案：简报「7 篇标未落地」前提过时（entropy 并行 WI12 已改「已实现」，本任务实为粒度精化）；状态行实测比对通过、timeliness/garbled hook 通过（全仓各 1 条既有违规非本任务引入）。docs-only 零代码风险，verifier=lead-verify（非独立 subagent，因任务量级与 docs-only 性质按 roadmap 指南「small low-risk tasks stay direct」口径处理）
 - 2026-12-29：closure audit #audit-20261229-wi12-sales-1-3c7e60d8（audit-10，独立实测复跑 44/44 + 3/3 + plan-status exit=0）accepted，findings=none——C2 硬门证据链（13 面承载档表零金额/config 键）、规约质量（5 主+6 helper、witness 重放断言实存）、erp :22 强锚/:32 弱锚+加注、面数 15→13 勘误与 ReceiptSettler 锚行实读修正均落分析档；C1-C4 逐条闭环
+- dispatch audit #audit-20261229-wi13-mfg-1-77a1d9e4 to audit-11
+- 2026-12-29 Deep Audit Record #audit-20261229-wi13-mfg-1-77a1d9e4：accepted findings=none（独立 auditor audit-11 实测复跑：写集 kms 10+erp 1 文件对照、spec-obligations 52/52 + mfg-trace-reconcile 3/3 独立复现绿、mfg-pilot 11 条=5 主[三 gate 变体/invariant/step]+6 helper 实读、锚 :23 实位与 sales 七处重锚零 off-by-one、runbook 七节+附录 A 实读、step ensures 修正单环境不可满足论证成立并落分析档 §4.4 缺口②、erp 需求行 :23 实位、plan-status exit=0）（audit-11）
 - dispatch audit #audit-20261229-wi18-gate-1-9e4b7d52 to audit-13
 - 2026-12-29 Deep Audit Record #audit-20261229-wi18-gate-1-9e4b7d52：accepted findings=none（独立 auditor audit-13 跨仓实测复跑：两 commit 写集与计划对照零并行脏面混入；ratchet-baseline.mjs 棘轮语义（键归一化无行号/计数版子集/对账三节）实读 + 五 checker 接线抽验无 baseline 行为不变；orm checker --emit-baseline 独立重生成与快照逐字节一致；`npm run check:ci-gate` 独立复跑 exit=0（211 hits 全在 baseline 内 + test:spec 52/52 + proofs/docs 绿），门语义=棘轮绿非全绿实证；ratchet-baseline.test.mjs 6/6 独立复现绿四向断言；runbook doc-ref example 注解追认为转录盘点真实标注非掩盖（erp product-baseline.md 锚点行实读吻合），check:docs 复绿；WI15 前置件评估档结论与 roadmap WI15 裁定一致；502→211 偏差已在快照 README 偏差记录显式登记；plan-status --check exit=0。findings=none）（audit-13）
 - dispatch audit #audit-20261229-wi5wi6-orm-1-40b3f8c2 to audit-12
