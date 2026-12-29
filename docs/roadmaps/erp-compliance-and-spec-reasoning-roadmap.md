@@ -14,7 +14,7 @@ audit-rounds: 0
 ### M1 — 裁定与登记面（一切收敛的前提）
 
 - [x] WI1 豁免登记文档落地（erp `docs/architecture/checker-exemption-registry.md`）：逐簇裁定 CATCH-SWALLOW×119（白名单口径：recordFailure 显式消费/`ignore` 形态/降 warn）、CTRL-SVC×12（含 IErpApsAtpCtpService 接口裁定）、STRUCT-04×678（DAO 通道分层）、STRUCT-05×100、STRUCT-08×129、STRUCT-11×27（看板/报表 BizModel）、STRUCT-14 hr×2、STRUCT-19×6（provider 适配 DTO）、ORM-01 rate 词干、ORM-06「360」、ORM-08 uk_config_org、module-common-test、ErpFinPostingException、TEST-VAR _cases 并存、E2E diag/dbg 灰区、共享 teardown 清理口径（Owner: kms 台账首跑节；Deliverable: 登记文档 + 逐簇裁定记录）
-- [ ] WI2 kms 检查器误报面收敛（依 WI1 裁定改造 5 工具：白名单/ignore 识别/DAO 通道分层/ORM-01 词干细化/多行签名 @Name 识别；判罚口径变更须同步测试 fixture）（Owner: 台账首跑节；deps: WI1）
+- [x] WI2 kms 检查器误报面收敛（依 WI1 裁定改造 5 工具：白名单/ignore 识别/DAO 通道分层/ORM-01 词干细化/多行签名 @Name 识别；判罚口径变更须同步测试 fixture）（Owner: 台账首跑节；deps: WI1）
 - [x] WI3 kms erp-codegraph 数据面重导出（nop-code index/export 链路）+ check-biz-param-contract / check-arch-patterns 复跑，回填台账（Owner: 台账；deps: 无）
 - [ ] WI4 文档债清理（nop-entropy）：nop-constraint 7 篇设计文档状态行「目标架构（未落地）」改为实况、`service-layer-orchestration.md:113/:179` 孤立 _task 文件引用与磁盘脱节修正（Owner: 对应文档；deps: 无；执行仓 nop-entropy 走其 plan 流程）
 
@@ -92,6 +92,8 @@ graph TD
 
 ## Deep Audit Record
 
+- dispatch audit #audit-20261229-wi2-refine-1-6ad41b93 to audit-5
+- 2026-12-29：WI2 closure accepted（audit-20261229-wi2-refine-1-6ad41b93，independent auditor audit-5）。实测复跑：test:erp-rules 24/24；五 checker FAIL 2029→626（STRUCT-08 54/22 文件与登记一致、STRUCT-04 16/8 方案 B 拍板前置、ORM-01 33、SELECTOR 38+24 warn、CATCH-SWALLOW 0+104、CLEANUP 0、CTRL-SVC 1 待裁定）；commit a96fd58 12 文件恰为计划写集；receipt integrity PASS。findings：2 minor（GRAPHQL-ASSERT diag 实为 3 非 4、flux visual 不在 warn 面），均不阻塞，归 WI8 派单口径注意项。
 - dispatch audit #audit-20261229-wi3-export-1-b19e4f8a to audit-4
 - accepted #audit-20261229-wi3-export-1-b19e4f8a findings=none: 数据面实测 symbols=158,543/calls=60,423/BizMutation(main)=941 与 indexes.json 一致，prev-2026-12-29 并存；独立复跑 PARAM-01 FAIL=30 / PROC-01 FAIL=85 复现；30 FAIL=28 计划已裁定 A/B 豁免形态 + 2 条 id→值映射豁免形态（generateQuote.selectedFeatures、refreshGapAnalysisWithLevels.aggregatedLevels，待人工入 erp checker-exemption-registry）；「+1 差值」实测修正：FAIL 集 diff new-only 为空，30=33−3（generateQuote Phase3 修复不消除 selectedFeatures 残留 FAIL），无并行会话新增方法（audit-4）
 - dispatch audit #audit-20261229-wi1-registry-1-c73be9d4 to audit-3
