@@ -8,6 +8,7 @@ audit-rounds: 0
 > Scope: 跨仓协调面——kms 侧检查器与判定引擎；erp 侧违规修复与规约声明（执行在 erp 仓走 plan 流程）；nop-entropy 平台面 R1 为裁定门工作项
 > 权威依据: kms `docs/analysis/2026-12-29-erp-rule-checker-gap-ledger.md`（首跑 FAIL=2029 分层）、`docs/analysis/2026-12-29-dsl-core-logic-formal-check-analysis.md` v2（DSL 充分性裁定）、erp `docs/plans/standalone/2026-12-29-0700-erp-rule-checker-remediation-plan.md`（已完成的高置信小簇，本 roadmap 不重复）
 > 执行约定: erp 侧工作项的 plan 落 erp `docs/plans/standalone/`（本仓无 erp plans 目录）；kms 侧落本仓 `docs/plans/<本 slug>/`
+> 边界（CI 并轨裁定 2026-12-29）：与 erp-check-model-repair roadmap 的约束体检门裁定为两门独立共存同一验证链，不合并门语义，见 docs/analysis/2026-12-29-wi11-ci-gate-merger-adjudication.md
 
 ## Work Item Status
 
@@ -47,7 +48,7 @@ audit-rounds: 0
 ### M6 — 持续门固化
 
 - [x] WI18 CI 接线：五 checker + 规约对账门进 erp/kms 常态验证链；UNPROVABLE/豁免外 FAIL 即红棘轮 + baseline 对账（invariant-guards 模式 b）（Owner: invariant-guards.md 模式；deps: WI2, WI10）
-- [ ] WI19 ib-check 复跑收尾（erp 并行 pom 收口后复跑 remediation 计划遗留 exit=75；proc: 依赖并行会话完成，非本 roadmap 可控）（deps: 外部事件）
+- [ ] WI19 ib-check 复跑收尾【2026-12-30 复跑已执行：pom 面已收口（e43d06da8）、model refresh 155 模块全解析（exit=75 model-stale 阻塞已消除）；ib-check compiled=true + 快路径 207 scope 干净；exit=1 根因=WI20 已知 Deferred 执法适配面（b2b check-match 快照因 ORM-07 posted 列失配 6F+29E，--allow-partial 下 L3 §6.5 仍强制全量委托）。WI19 最终 exit=0 与 WI20 收口耦合，随 WI20 一起关闭】（erp 并行 pom 收口后复跑 remediation 计划遗留 exit=75；proc: 依赖并行会话完成，非本 roadmap 可控）（deps: 外部事件）
 
 ## Framework / Platform Reuse
 
