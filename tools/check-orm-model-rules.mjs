@@ -12,6 +12,12 @@
 //   ORM-01 money-decimal       金额/数量字段（domain 或字段名命中金额词干）须 DECIMAL（内联或
 //                              根 <domain> 声明解析），且 stdDataType 禁 double/float。
 //                              BIGINT stdDataType 面归 erp check-bigint-id-types（B 档），不重复。
+//                              WI2 词干细化（登记 §10）：`*Rate` 词干仅当列名含
+//                              exchange|conversion|tax|vat|duty|discount 时判罚（金额/税率/汇兑
+//                              语义面）；KPI 率类词干（onTime/qualityPass/completion/dropOff/
+//                              company/employee 等非财务率）移出金额面。exchangeRate 一致性口径：
+//                              已带 domain 标注 PASS，缺 domain 标注的同名词干列仍 FAIL（34 面
+//                              归 WI6，登记实测证实为真实标注缺口）。
 //   ORM-02 unique-key-constraint <unique-key> 须显式 constraint 属性（复用 entropy
 //                              check-orm-unique-key-constraint 的「显式约束」要求；其仓库内
 //                              工具未可直读，此处按台账语义重写，属近似复用）。
@@ -29,7 +35,11 @@
 //                              （NOT-APPLICABLE 不计 fail）。
 //   ORM-07 singleton-four-fields 单据头实体（识别口径：含 businessDate 列）须带
 //                              orgId 列、posted 列（BOOLEAN 过账标志）与多币种表达
-//                              （currencyId 列或 to-one currency）。
+//                              （currencyId 列或 to-one currency）。WI2 机制预告（登记 §13，
+//                              不落地）：实体登记表驱动「单据头名单」判据输入在用户裁定「单据头」
+//                              口径后随 WI6 落地；ORM-02/06/07/08 维持 FAIL 不加白名单（登记
+//                              §11-§14：ORM-06「360」/ORM-07 ≈15 处口径待用户裁定，ORM-08 须修
+//                              1 归 WI5 顺带）。
 //   ORM-08 idempotency-key     幂等自然键/索引的表达面增量：<index> 名须 IDX_ 前缀大写下划线、
 //                              <unique-key> 名须 UK_ 前缀。幂等自然键完整语义台账标注
 //                              「待复核」，本工具只做命名表达检查（诚实边界）。
@@ -106,13 +116,18 @@ function listDeploySqlFiles(repo) {
 // ---------------- 判定辅助（导出供测试） ----------------
 
 const MONEY_DOMAIN_RE = /(amount|quantity|price|rate|qty)/i;
-const MONEY_NAME_RE = /(amount|price|quantity|qty|rate)$/i;
+const MONEY_NAME_RE = /(amount|price|quantity|qty)$/i;
+// WI2 词干细化（登记 §10）：rate 词干仅限汇兑/税费/折扣等财务语义列名
+const RATE_STEM_RE = /rate$/i;
+const RATE_FINANCIAL_RE = /(exchange|conversion|tax|vat|duty|discount)/i;
 const isMoneyDomain = (d) => typeof d === 'string' && MONEY_DOMAIN_RE.test(d);
 /** c 可为 XNode（attr 面）或普通对象（{ name, domain }）——测试便利双口径。 */
 export const isMoneyColumn = (c) => {
   const domain = typeof c.attr === 'function' ? c.attr('domain') : c.domain;
   const name = typeof c.attr === 'function' ? (c.attr('name') ?? '') : String(c.name ?? '');
-  return isMoneyDomain(domain) || (!domain && MONEY_NAME_RE.test(name));
+  return isMoneyDomain(domain)
+    || (!domain && MONEY_NAME_RE.test(name))
+    || (!domain && RATE_STEM_RE.test(name) && RATE_FINANCIAL_RE.test(name));
 };
 const UPPER_SNAKE = /^[A-Z][A-Z0-9_]*$/;
 const IDX_NAME = /^IDX_[A-Z0-9_]+$/;
@@ -178,6 +193,7 @@ const ASSUMPTIONS = [
   '数据面为 module-*/model/*.orm.xml 直扫（xml-loose 宽松解析）+ module-*/deploy/sql/**/*.sql 文本直扫',
   '单据头实体识别口径：实体含 businessDate 列（erp 单据头公共字段签名）',
   '金额/数量字段识别口径：domain 命中金额词干，或无 domain 时字段名命中词干且不以 Id 结尾（启发式）',
+  'WI2 词干细化（登记 §10）：rate 词干列仅当列名含 exchange/conversion/tax/vat/duty/discount 时进入金额面；KPI 率类词干不判罚',
   '幂等自然键完整语义台账标注待复核，本工具仅做 UK_/IDX_ 命名表达检查',
   'BIGINT stdDataType 面归 erp check-bigint-id-types（B 档），本工具不重复实现',
   '跨仓库源域不可得：stub-biz-module-id 只做本仓库内可判定部分（表名本地归属）',

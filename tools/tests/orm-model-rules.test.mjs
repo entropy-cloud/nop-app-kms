@@ -55,6 +55,10 @@ const BAD_MISC = `
       <column name="totalAmount" stdSqlType="FLOAT" stdDataType="double"/>
       <column name="taxRate" stdSqlType="VARCHAR" domain="taxRate"/>
       <column name="totalQty" stdSqlType="BIGINT" stdDataType="long"/>
+      <column name="onTimeRate" stdSqlType="VARCHAR"/>
+      <column name="vatRate" stdSqlType="VARCHAR"/>
+      <column name="exchangeRate" stdSqlType="DECIMAL" precision="20" scale="8"/>
+      <column name="fxRate" domain="fxrate"/>
     </columns>
     <unique-keys>
       <unique-key name="UK_FIX_LEDGER_CODE" columns="code"/>
@@ -91,6 +95,7 @@ const FIX_ORM = `<?xml version="1.0" encoding="utf-8"?>
   <domains>
     <domain name="amount" stdSqlType="DECIMAL" precision="18" scale="2"/>
     <domain name="quantity" stdSqlType="DECIMAL" precision="20" scale="4"/>
+    <domain name="fxrate" stdSqlType="DECIMAL" precision="20" scale="8"/>
   </domains>
   <dicts>
     <dict name="erp-fix/status" valueType="string" label="状态">
@@ -140,6 +145,13 @@ test('isMoneyColumn 识别口径（domain 词干 / 名称词干 / Id 结尾排�
   assert.equal(isMoneyColumn({ name: 'taxRateId', domain: undefined }), false); // Id 结尾排除
   assert.equal(isMoneyColumn({ name: 'code', domain: undefined }), false);
   assert.equal(isMoneyColumn({ name: 'minStock', domain: 'quantity' }), true);
+  // WI2 词干细化（登记 §10）：财务 rate 判罚 / KPI 率词干移出
+  assert.equal(isMoneyColumn({ name: 'exchangeRate', domain: undefined }), true);
+  assert.equal(isMoneyColumn({ name: 'vatRate', domain: undefined }), true);
+  assert.equal(isMoneyColumn({ name: 'discountRate', domain: undefined }), true);
+  assert.equal(isMoneyColumn({ name: 'onTimeRate', domain: undefined }), false);
+  assert.equal(isMoneyColumn({ name: 'qualityPassRate', domain: undefined }), false);
+  assert.equal(isMoneyColumn({ name: 'companyRate', domain: undefined }), false);
 });
 
 test('解析面：根 domain 表 + 实体列/关系/索引装配', async () => {
@@ -147,7 +159,7 @@ test('解析面：根 domain 表 + 实体列/关系/索引装配', async () => {
   assert.equal(data.modules.length, 2);
   assert.equal(data.sqlFiles.length, 2);
   const fix = data.modules.find((m) => m.module === 'fix');
-  assert.deepEqual(Object.keys(fix.domains), ['amount', 'quantity']);
+  assert.deepEqual(Object.keys(fix.domains), ['amount', 'quantity', 'fxrate']);
   const order = fix.entities.find((e) => e.name.endsWith('ErpFixOrder'));
   assert.equal(Object.keys(order.fields).length, 8);
   assert.equal(order.toOnes.length, 0);
@@ -164,7 +176,11 @@ test('9 簇判定：违规命中 + 合规通过 + exitCode=1', async () => {
   assert.equal(c1['ORM-01 module-fix/model/app-erp-fix.orm.xml:<app.erp.fix.dao.entity.ErpFixLedger> <column totalAmount>'], 'FAIL'); // FLOAT + double
   assert.equal(c1['ORM-01 module-fix/model/app-erp-fix.orm.xml:<app.erp.fix.dao.entity.ErpFixLedger> <column taxRate>'], 'FAIL'); // domain taxRate → 无声明类型
   assert.equal(c1['ORM-01 module-fix/model/app-erp-fix.orm.xml:<app.erp.fix.dao.entity.ErpFixLedger> <column totalQty>'], 'FAIL'); // 名称词干缺 domain
-  assert.equal(hits['ORM-01'], 3);
+  assert.equal(c1['ORM-01 module-fix/model/app-erp-fix.orm.xml:<app.erp.fix.dao.entity.ErpFixLedger> <column vatRate>'], 'FAIL'); // 财务 rate 缺 domain（登记 §10）
+  assert.equal(c1['ORM-01 module-fix/model/app-erp-fix.orm.xml:<app.erp.fix.dao.entity.ErpFixLedger> <column exchangeRate>'], 'FAIL'); // DECIMAL 但缺 domain 标注（一致性口径仍 FAIL，归 WI6）
+  assert.equal(c1['ORM-01 module-fix/model/app-erp-fix.orm.xml:<app.erp.fix.dao.entity.ErpFixLedger> <column fxRate>'], 'PASS'); // 带 domain → PASS
+  assert.ok(!('ORM-01 module-fix/model/app-erp-fix.orm.xml:<app.erp.fix.dao.entity.ErpFixLedger> <column onTimeRate>' in c1)); // KPI 率词干不进判定面
+  assert.equal(hits['ORM-01'], 5);
 
   const c2 = checksOf(report, 'ORM-02');
   assert.equal(c2['ORM-02 module-fix/model/app-erp-fix.orm.xml:<app.erp.fix.dao.entity.ErpFixOrder> <unique-key UK_FIX_ORDER_CODE_ORG>'], 'PASS');

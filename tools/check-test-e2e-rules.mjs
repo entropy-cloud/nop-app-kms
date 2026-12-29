@@ -24,17 +24,17 @@
 //     否则 PASS。approx=exact（字面类型 token 检索）。
 //   - TEST-VAR-PASSTHROUGH：判定对象 = src/test Java 文件中「手动提取」命中
 //     ((Map<...>) x.getData()).get(...) 形态 ≥2 处者 → FAIL（多步链应走 _cases 录制 + @var: 传递）；
-//     ≤1 处多为单步断言，记 PASS。approx=over：合法的返回值断言也会命中形态。
-//   - E2E-SELECTOR-IN-SPEC：判定对象 = spec.ts 文件；命中 data-slot / .cxd- / data-testid /
-//     page.locator( 之一 → FAIL（runbook：框架选择器只允许存在于 adapter/PageObject 层）。
-//     approx=over：spec 内对 Adapter 封装方法的调用不影响判定，但字符串字面量中的命中不区分。
-//   - E2E-GRAPHQL-ASSERT：判定对象 = spec.ts 文件；同文件出现 graphql URL 字面量（'/graphql' 等）
-//     且出现 waitForRequest/waitForResponse/page.route(/page.on('request'/'response') 拦截/断言 API
-//     → FAIL（flux 页面只断言 /r/；page.request.post('/graphql') 数据取值是 runbook 认可的合法范式，
-//     不含拦截/等待 API 不判 FAIL）。approx=over。
-//   - E2E-CLEANUP-ARTIFACTS：判定对象 = 含自建产物形态（createViaSave( / __create / __save / .create(）
-//     的 spec.ts 文件；同文件存在清理形态（__delete / deleteById / __remove / .delete(）→ PASS，
-//     否则 FAIL。approx=under：清理形态不在同文件（如共享 fixture teardown）会伪报 FAIL，命中须复核。
+//     ≤1 处为合法单步断言面，记 PASS（WI2：该边界写入 reason 降噪，登记 §17）。approx=over。
+//   - E2E-SELECTOR-IN-SPEC（WI2 依登记 §18）：判定对象 = spec.ts 文件；命中 data-slot / .cxd- /
+//     data-testid / page.locator( 之一 → FAIL（runbook：框架选择器只允许存在于 adapter/PageObject
+//     层）；diag*/dbg*/_exploration/visual 快照面（调试/探索/视觉回归 spec）在用户裁定容忍度前
+//     降 warn（不进 FAIL/棘轮），业务面维持 FAIL。approx=over。
+//   - E2E-GRAPHQL-ASSERT（WI2 依登记 §19）：判定对象 = spec.ts 文件；同文件出现 graphql URL
+//     字面量且出现拦截/断言 API → FAIL；tests/e2e/examples/ 模板示范路径白名单 PASS；diag*
+//     调试 spec 待用户裁定维持 FAIL（不落地白名单）。approx=over。
+//   - E2E-CLEANUP-ARTIFACTS（WI2 依登记 §20，建议 B）：判定对象 = 含自建产物形态的 spec.ts；
+//     同文件清理形态或 import 的 cleanup*/runP2pChain 类共享 helper 符号 → PASS（清理经共享
+//     helper teardown），否则 FAIL。approx=under：helper 导入识别后残余 under 面收窄，命中须复核。
 //
 // 用法:
 //   node tools/check-test-e2e-rules.mjs --repo /path/to/nop-app-erp [--json] [--report <file>] [--facts]
@@ -145,6 +145,13 @@ const GRAPHQL_URL_RE = /['"`]\/graphql['"`]|\/graphql\b/;
 const GRAPHQL_INTERCEPT_RE = /waitForRequest\s*\(|waitForResponse\s*\(|page\.route\s*\(|page\.on\s*\(\s*['"](?:request|response)['"]/;
 const SPEC_CREATE_RE = /createViaSave\s*\(|__create\b|__save\b|\.create\s*\(/;
 const SPEC_CLEAN_RE = /__delete\b|deleteById\s*\(|__remove\b|\.delete\s*\(/;
+// 共享清理 helper 识别（登记 §20 建议 B）：import 的 cleanup*/runP2pChain/deleteBy* helper 符号、
+// 文件内定义的 cleanup* helper 函数、或 callMutation(..., 'delete') 显式删除动作
+const CLEANUP_HELPER_IMPORT_RE = /import\s*\{[\s\S]{0,600}?\b(?:cleanup\w*|runP2pChain|deleteBy\w+)\b[\s\S]{0,600}?\}\s*from\s*['"`]|(?:^|\n)\s*(?:export\s+)?(?:async\s+)?function\s+cleanup\w*\s*\(|callMutation(?:Ok)?\s*\([^;]{0,200}?['"](?:__)?delete['"]/;
+// 调试/探索/视觉回归灰区路径（登记 §18：降 warn 面）
+const DIAG_SPEC_RE = /(?:^|\/)(?:diag-[^/]*|dbg-[^/]*)\.spec\.ts$|\/_exploration\/|\.visual\.spec\.ts$/;
+// examples 模板示范路径白名单（登记 §19）
+const EXAMPLES_PATH_RE = /\/examples\//;
 
 export function classifyJava(file, relPath, text) {
   const code = stripJavaComments(text);
@@ -153,6 +160,7 @@ export function classifyJava(file, relPath, text) {
     hasEngine: ENGINE_RE.test(code),
     hasBizModelExec: BIZMODEL_EXEC_RE.test(code),
     isJunitAuto: JUNIT_AUTO_RE.test(code),
+    isAbstractClass: /abstract\s+(?:final\s+)?class/.test(code),
     hasNopTestConfig: NOP_TEST_CONFIG_RE.test(code),
     hasExecuteRpc: EXECUTE_RPC_RE.test(code),
     hasApiRequestClass: API_REQUEST_RE.test(code),
@@ -166,8 +174,11 @@ export function classifySpec(file, relPath, text) {
     file: relPath,
     selectorHits,
     hasGraphqlAssert: GRAPHQL_URL_RE.test(text) && GRAPHQL_INTERCEPT_RE.test(text),
+    isExamplesSpec: EXAMPLES_PATH_RE.test(relPath),
+    isDiagSpec: DIAG_SPEC_RE.test(relPath),
     createsArtifacts: SPEC_CREATE_RE.test(text),
     cleansArtifacts: SPEC_CLEAN_RE.test(text),
+    hasCleanupHelperImport: CLEANUP_HELPER_IMPORT_RE.test(text),
   };
 }
 
@@ -190,9 +201,14 @@ export function runChecks(data) {
   }
 
   // TEST-AUTOTEST-CONFIG：JunitAutoTestCase 子类须 @NopTestConfig
+  //   （WI2 登记 §16：abstract 修饰的共享测试基类排除——子类承载 @NopTestConfig，基类分层非缺配）
   {
-    const objects = data.java.filter((f) => f.isJunitAuto);
-    const checks = objects.map((f) => (f.hasNopTestConfig
+    const objects = data.java.filter((f) => f.isJunitAuto && !f.isAbstractClass);
+    const checks = objects.length === 0
+      ? [makeCheck('TEST-AUTOTEST-CONFIG summary', 'NOT-APPLICABLE', {
+          reason: '判定对象为空或全部为 abstract 测试基类（登记 §16 排除：基类不承载 @NopTestConfig 属测试基建分层）',
+        })]
+      : objects.map((f) => (f.hasNopTestConfig
       ? makeCheck(`TEST-AUTOTEST-CONFIG ${f.file}`, 'PASS', { approx: 'exact', assumptions: ASSUMPTIONS, message: 'JunitAutoTestCase 带 @NopTestConfig' })
       : makeCheck(`TEST-AUTOTEST-CONFIG ${f.file}`, 'FAIL', {
           approx: 'exact',
@@ -222,15 +238,21 @@ export function runChecks(data) {
       ? makeCheck(`TEST-VAR-PASSTHROUGH ${f.file}`, 'FAIL', {
           approx: 'over',
           assumptions: ASSUMPTIONS,
-          reason: `手动提取 ${f.manualExtractHits} 处（...getData()).get(...)）——多步链应走 _cases 录制 + @var: 传递（命中须复核是否为合法单步断言）`,
+          reason: `手动提取 ${f.manualExtractHits} 处（...getData()).get(...)）——多步链应走 _cases 录制 + @var: 传递（边界：≤1 处为合法单步断言面记 PASS；命中须复核是否为跨步骤取值）`,
         })
       : makeCheck(`TEST-VAR-PASSTHROUGH ${f.file}`, 'PASS', { approx: 'over', assumptions: ASSUMPTIONS, message: `手动提取 ${f.manualExtractHits} 处（≤1，单步断言面）` })));
     models.push({ model: 'TEST-VAR-PASSTHROUGH test-var-passthrough', checks });
   }
 
-  // E2E-SELECTOR-IN-SPEC：spec 禁框架选择器（check-e2e-page-structure 未覆盖，见头注释裁定）
+  // E2E-SELECTOR-IN-SPEC：spec 禁框架选择器；diag/dbg/_exploration/visual 灰区降 warn（登记 §18）
   {
-    const checks = data.specs.map((f) => (f.selectorHits.length > 0
+    const checks = data.specs.map((f) => (f.selectorHits.length > 0 && f.isDiagSpec
+      ? makeCheck(`E2E-SELECTOR-IN-SPEC ${f.file}`, 'NOT-APPLICABLE', {
+          approx: 'over',
+          assumptions: ASSUMPTIONS,
+          reason: `warn-plane: 调试/探索/视觉回归 spec（diag*/dbg*/_exploration/visual）出现框架选择器（${f.selectorHits.join(', ')}）——用户裁定容忍度前降 warn，不进 FAIL/棘轮（登记 §18）`,
+        })
+      : f.selectorHits.length > 0
       ? makeCheck(`E2E-SELECTOR-IN-SPEC ${f.file}`, 'FAIL', {
           approx: 'over',
           assumptions: ASSUMPTIONS,
@@ -240,23 +262,25 @@ export function runChecks(data) {
     models.push({ model: 'E2E-SELECTOR-IN-SPEC e2e-selector-discipline', checks });
   }
 
-  // E2E-GRAPHQL-ASSERT：flux E2E 禁断言 GraphQL 请求，只断言 /r/
+  // E2E-GRAPHQL-ASSERT：flux E2E 禁断言 GraphQL 请求；examples/ 模板白名单；diag* 待裁定维持 FAIL（登记 §19）
   {
     const checks = data.specs.map((f) => (f.hasGraphqlAssert
-      ? makeCheck(`E2E-GRAPHQL-ASSERT ${f.file}`, 'FAIL', {
-          approx: 'over',
-          assumptions: ASSUMPTIONS,
-          reason: 'spec 内出现 graphql URL + 请求拦截/等待断言（waitFor*/route/on）——flux 页面只断言 /r/（命中须复核）',
-        })
+      ? f.isExamplesSpec
+        ? makeCheck(`E2E-GRAPHQL-ASSERT ${f.file}`, 'PASS', { approx: 'over', assumptions: ASSUMPTIONS, message: 'examples/ 模板示范路径白名单（登记 §19 豁免 1）' })
+        : makeCheck(`E2E-GRAPHQL-ASSERT ${f.file}`, 'FAIL', {
+            approx: 'over',
+            assumptions: ASSUMPTIONS,
+            reason: 'spec 内出现 graphql URL + 请求拦截/等待断言（waitFor*/route/on）——flux 页面只断言 /r/（diag* 调试 spec 待用户裁定维持 FAIL，登记 §19）',
+          })
       : makeCheck(`E2E-GRAPHQL-ASSERT ${f.file}`, 'PASS', { approx: 'over', assumptions: ASSUMPTIONS, message: '无 GraphQL 请求断言形态' })));
     models.push({ model: 'E2E-GRAPHQL-ASSERT e2e-no-graphql-assert', checks });
   }
 
-  // E2E-CLEANUP-ARTIFACTS：spec 须清理自建产物
+  // E2E-CLEANUP-ARTIFACTS：spec 须清理自建产物（同文件清理形态或共享 helper 导入；登记 §20 建议 B）
   {
     const objects = data.specs.filter((f) => f.createsArtifacts);
-    const checks = objects.map((f) => (f.cleansArtifacts
-      ? makeCheck(`E2E-CLEANUP-ARTIFACTS ${f.file}`, 'PASS', { approx: 'under', assumptions: ASSUMPTIONS, message: '自建产物有同文件清理形态' })
+    const checks = objects.map((f) => (f.cleansArtifacts || f.hasCleanupHelperImport
+      ? makeCheck(`E2E-CLEANUP-ARTIFACTS ${f.file}`, 'PASS', { approx: 'under', assumptions: ASSUMPTIONS, message: f.cleansArtifacts ? '自建产物有同文件清理形态' : '清理经共享 helper 导入（cleanup*/runP2pChain 类符号识别）' })
       : makeCheck(`E2E-CLEANUP-ARTIFACTS ${f.file}`, 'FAIL', {
           approx: 'under',
           assumptions: ASSUMPTIONS,

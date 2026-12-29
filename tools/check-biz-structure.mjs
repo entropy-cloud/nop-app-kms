@@ -21,6 +21,27 @@
 //   - FLOW-SIDE-EFFECT-AFTERCOMMIT / dto-placement 为 over 近似：afterCommit 无法判定调用方
 //     事务传播，dto 无法区分内外部 DTO，命中一律列 FAIL 供人工复核（头注释即声明）。
 //
+// WI2 判罚口径修正（依 erp docs/architecture/checker-exemption-registry.md §4-§9，诚实边界）：
+//   - STRUCT-04（登记 §4，登记默认方案 B，整簇在用户对方案 A/B 拍板前不进棘轮）：按调用方
+//     组件类型分层——BizModel 文件（@BizModel/类名 BizModel 后缀）内的 saveEntity/updateEntity
+//     单参写保留 FAIL（方案 B 须修面，清单见重跑报告）；非 BizModel 组件（Processor/Listener/
+//     Generator/Aggregator/service-helper 等类名后缀识别面）内的 DAO 通道单参写豁免（组件无
+//     IServiceContext 参数位，事务由编排层/@BizMutation 入口承接）。dao() 直取旁路分支不在
+//     豁免面（禁实体 Facade 旁路语义独立于单参写残差）。
+//   - STRUCT-05（登记 §5）：daoFor(<实体>.class) 且实体在清单（自有实体持久化近似——跨域
+//     daoFor 无法从单行判定归属，以「实体清单命中」为豁免判据，属已登记近似）、或文件带
+//     「族 A/U20 豁免登记」注释、或 Dashboard/Report BizModel 路径 → PASS；第四形态（若有）
+//     重跑后维持 FAIL。
+//   - STRUCT-08（登记 §6）：先判配对接口是否存在——配对 I<BizModel>Biz 不在扫描集（服务型
+//     Dashboard/Report/Meta BizModel）→ 不判罚（over 伪报消解）；存在而 public 面未同步 →
+//     保留 FAIL（须修面）。
+//   - STRUCT-11（登记 §7）：实体清单硬判据保留 + 登记表驱动显式豁免名单（tools/data/
+//     bizmodel-real-entity-exemptions.json，@BizModel 简名集合）——名单内 PASS，名单外实体
+//     不存在维持 FAIL。
+//   - STRUCT-14（登记 §8）：覆盖 defaultPrepare* 未调 super，但方法体邻域（含注释）有
+//     「跳过 super」显式标记（P1-CK-hr-001 形态）→ PASS。
+//   - STRUCT-19（登记 §9）：`**/spi/**/model/**` 路径白名单（外部 SPI 契约形状 DTO）→ PASS。
+//
 // 用法:
 //   node tools/check-biz-structure.mjs --repo <app-repo> [--orm analyzed/erp-orm]
 //        [--json] [--report <file>] [--facts]
@@ -43,6 +64,26 @@ const CRUD_ACTION_NAMES = new Set([
 const CONTEXT_TYPES = /^(IServiceContext|IContext)$/;
 // 标准 getter/setter（ibiz-sync-public 排除）
 const ACCESSOR_RE = /^(get|set|is)[A-Z]/;
+// 「族 A/U20 豁免登记」注释标记（CTRL-SVC/STRUCT-05 白名单输入，erp 登记 §2/§5）
+const FAMILY_MARKER_RE = /族\s*A\/U20\s*豁免登记/;
+// STRUCT-19 spi 契约 DTO 路径白名单（登记 §9）
+const SPI_MODEL_PATH_RE = /\/spi\/(?:[\w-]+\/)*model\//;
+// STRUCT-14 「跳过 super」显式注释标记（登记 §8）
+const SKIP_SUPER_RE = /跳过\s*super|skip\s+super\s*\(/i;
+
+// STRUCT-11 服务型 BizObject 显式豁免名单（登记 §7，登记表驱动）
+export function loadBizModelExemptions(exemptionsPath) {
+  const names = new Set();
+  const p = exemptionsPath ?? fileURLToPath(new URL('./data/bizmodel-real-entity-exemptions.json', import.meta.url));
+  if (!existsSync(p)) return { names, path: p, missing: true };
+  try {
+    const doc = JSON.parse(readFileSync(p, 'utf8'));
+    for (const n of doc.exemptBizModelNames ?? []) names.add(String(n));
+  } catch {
+    // 名单文件损坏时按空名单处理（豁免失效 → FAIL 面，不静默放大豁免）
+  }
+  return { names, path: p, missing: false };
+}
 
 // 参数串按顶层逗号切分（跟踪 <> 深度，兼容泛型内逗号，如 Map<String, Object>）
 export function splitParamsTop(inner) {
@@ -257,7 +298,7 @@ export function loadRepo(repoRoot, ormDir) {
       simple,
       domain: domainOf(r),
       text,
-      scanned,
+    scanned,
       isBizModel: /@BizModel\b/.test(text) || /BizModel$/.test(simple),
       isIBiz: /^I\w+Biz$/.test(simple),
       isProcessor: /Processor$/.test(simple),
@@ -389,12 +430,15 @@ export function runStructureChecks(data) {
   }
 
   // 4. save-entity-action：saveEntity/updateEntity 须带 action+context；禁 dao() 旁路
+  //    （WI2 方案 B 分层：仅 BizModel 面判罚，非 BizModel 组件豁免；登记 §4）
   {
     const hits = [];
     for (const f of data.files) {
+      const inBizModel = f.isBizModel && !f.isIBiz;
       f.text.split('\n').forEach((l, idx) => {
         const call = /\.(saveEntity|updateEntity)\s*\(/.exec(l);
         if (call) {
+          if (!(f.isBizModel && !f.isIBiz)) return; // 方案 B：非 BizModel 组件（Processor/Listener/Generator/Aggregator/service-helper）单参写豁免（含 dao() 通道）
           const rest = l.slice(call.index + call[0].length);
           const close = rest.indexOf(')');
           const args = (close >= 0 ? rest.slice(0, close) : rest).trim();
@@ -417,11 +461,16 @@ export function runStructureChecks(data) {
   }
 
   // 5. dao-bypass：BizModel/Processor 直取 daoProvider().daoFor
+  //    （WI2 豁免：daoFor(实体.class) 自有实体持久化 / 族 A/U20 注释 / Dashboard·Report 路径；登记 §5）
   {
     const hits = [];
     for (const f of [...bizModels, ...processors]) {
       f.text.split('\n').forEach((l, idx) => {
         if (/daoProvider\s*\(\s*\)\s*\.\s*daoFor\s*\(/.test(l)) {
+          const entArg = /daoFor\s*\(\s*(\w+)\.class/.exec(l);
+          if (entArg && data.entities.has(entArg[1])) return; // 自有实体持久化（事务由 @BizMutation 承接）
+          if (FAMILY_MARKER_RE.test(f.text)) return; // 显式豁免登记注释
+          if (/dashboard|report/i.test(f.file) && f.isBizModel) return; // Dashboard/Report 服务型 BizModel 路径白名单
           hits.push({ file: f.file, line: idx + 1, reason: 'daoProvider().daoFor 直取 DAO——应注入 I*Biz 接口（白名单豁免须记录原因注释）' });
         }
       });
@@ -468,6 +517,7 @@ export function runStructureChecks(data) {
   }
 
   // 8. ibiz-sync-public：BizModel public 方法须同步 I*Biz 声明
+  //    （WI2 配对接口先判：接口不存在（服务型 BizModel）→ 不判罚；存在而缺失 → FAIL；登记 §6）
   {
     const hits = [];
     let targets = 0;
@@ -481,10 +531,7 @@ export function runStructureChecks(data) {
         if (m.annotations.some((a) => /@Override\b/.test(a.line))) continue;
         targets++;
         if (!ifaceMethods) {
-          hits.push({
-            file: f.file, line: m.line, approx: 'over',
-            reason: `public 方法 ${m.name} 而配对接口 ${ifaceName} 未在扫描集内找到——无法验证同步，需人工复核`,
-          });
+          continue; // 配对接口不存在 → 规则意图不适用（over 伪报消解，登记 §6）
         } else if (!ifaceMethods.has(m.name)) {
           hits.push({ file: f.file, line: m.line, reason: `public 方法 ${m.name} 未在 ${ifaceName} 中声明（BizModel public 面须同步 I*Biz）` });
         }
@@ -532,14 +579,17 @@ export function runStructureChecks(data) {
   }
 
   // 11. bizmodel-real-entity：@BizModel 须对应真实实体
+  //     （WI2 新增登记表驱动显式豁免名单；登记 §7）
   {
     const hits = [];
+    const exemptions = loadBizModelExemptions(data.exemptionsPath);
     let targets = 0;
     for (const f of bizModels) {
       const m = /@BizModel\s*\(\s*"([^"]+)"/.exec(f.text);
       if (!m) continue;
       targets++;
       const name = m[1].split('.').pop();
+      if (exemptions.names.has(name)) continue; // 服务型/功能型 BizObject 显式登记
       if (!data.entities.has(name)) {
         hits.push({ file: f.file, line: f.text.slice(0, m.index).split('\n').length, approx: data.entityHeuristic ? 'over' : 'exact', reason: `@BizModel("${m[1]}") 不在实体清单中（非实体看板 BizModel 如属有意设计需人工确认豁免）` });
       }
@@ -583,6 +633,7 @@ export function runStructureChecks(data) {
   }
 
   // 14. hook-super-call：覆盖 defaultPrepare* 须调 super
+  //     （WI2：「跳过 super」显式注释标记 → PASS；登记 §8）
   {
     const hits = [];
     for (const f of data.files) {
@@ -590,6 +641,8 @@ export function runStructureChecks(data) {
         if (!/^defaultPrepare/.test(m.name) || m.isAbstract) continue;
         const body = m.bodyLines.map((b) => b.line).join('\n');
         if (!/super\.defaultPrepare/.test(body)) {
+          const nb = f.text.split('\n').slice(Math.max(0, m.line - 9), m.line + m.bodyLines.length + 4).join('\n');
+          if (SKIP_SUPER_RE.test(nb)) continue; // 有意跳过且注释在案（P1-CK-hr-001 形态）
           hits.push({ file: f.file, line: m.line, reason: `覆盖 ${m.name} 未调用 super.defaultPrepare*（会丢基类钩子链）` });
         }
       }
@@ -668,10 +721,12 @@ export function runStructureChecks(data) {
   }
 
   // 19. dto-no-success-flag：DTO 禁内嵌 success/errorCode 表达失败
+  //     （WI2：**/spi/**/model/** 外部契约形状路径白名单；登记 §9）
   {
     const hits = [];
     for (const f of data.files) {
       if (!f.isDto) continue;
+      if (SPI_MODEL_PATH_RE.test(f.file)) continue; // spi 契约 DTO（外部协议原样建模）
       f.text.split('\n').forEach((l, idx) => {
         const m = /\b(?:private|protected|public)\s+(?:final\s+)?(Boolean|boolean|String)\s+(success|succeeded|errorCode|errCode|errorMsg|errorMessage|error)\b/.exec(l);
         if (m) {

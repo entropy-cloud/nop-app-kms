@@ -215,3 +215,59 @@ erp-codegraph 数据面按 `tools/ingest-code-export.mjs` 头注释链路重导�
 | check-arch-patterns | PROC-02 / PROC-03 | PASS 1 / FAIL 1 | 不变 | — |
 
 复跑产物：`_tmp/2026-12-29-wi3/{biz-param,arch}-{old,new}.json`。`analyzed/` 按 gitignore 约定不入库（`git check-ignore` 实证），本节回填仅提交台账文档。
+
+## WI2 重跑（2026-12-29，checker 判罚口径修正后）
+
+执行者 exec-wi2-refine；裁定权威 erp `docs/architecture/checker-exemption-registry.md`（§1-§22）。数据面：erp 工作树只读扫描（`--repo ../nop-app-erp`；`analyzed/erp-orm` 为 12-21 导出面，本轮未重导，与本计划 Prereqs 一致）。重跑报告：`_tmp/erp-rules/*.json`（after）；before 侧 `_tmp/erp-rules/before/*.json`（同日改造前重跑，逐簇数字与首跑登记一致）。checker 命令 exit=1 属工具预期（豁免外 FAIL 簇仍在，归 WI5-WI8 修复批次）。
+
+### 逐簇 before/after 对照表（FAIL + warn；登记三档对照）
+
+| 登记节 | 簇 | before（首跑登记） | after（WI2 改造后） | 变化与三档对照 |
+|---|---|---|---|---|
+| §1 | CATCH-SWALLOW | FAIL 119 | FAIL 0 / warn 104 | 豁免 119 全消解（三形态豁免 15 + 残余降 warn 104）；登记「119/0/0」一致 |
+| §2 | CTRL-SVC-NAMING | FAIL 12 | FAIL 1 | 豁免 11 消解（族 A/U20 注释 + service/ 子包无注解）；剩 `IErpApsAtpCtpService` 待用户裁定维持 FAIL |
+| §3 | STYLE-EXCEPTION 残留 | FAIL 7 | FAIL 0 | 豁免 7 消解（*-dao entity 包 + module-common-test 排除） |
+| §4 | STRUCT-04 | FAIL 678 | FAIL 16 | 方案 B 分层：组件面 662 豁免；**BizModel 内单参写 16 处/8 文件 = 方案 B 须修少数面**（棘轮前置：用户对方案 A/B 拍板，拍板前整簇不进棘轮/修复批次） |
+| §5 | STRUCT-05 | FAIL 100 | FAIL 6 | 豁免面消解（自有实体 daoFor + 族 A/U20 注释 + Dashboard/Report 路径）；残 6 处待复核（见下「残留第四形态」） |
+| §6 | STRUCT-08 | FAIL 129 | FAIL 54 | 配对接口先判：75 处 over 伪报消解；**须修 54 与登记完全一致**（22 文件清单 `_tmp/erp-rules/struct08-remediation-list.json`，归修复批次，可与 WI7 并行） |
+| §7 | STRUCT-11 | FAIL 27 | FAIL 0 | 登记表驱动豁免名单（`tools/data/bizmodel-real-entity-exemptions.json`，27 简名）消解 |
+| §8 | STRUCT-14 hr | FAIL 2 | FAIL 0 | 「跳过 super」注释识别（P1-CK-hr-001）消解 |
+| §9 | STRUCT-19 | FAIL 6 | FAIL 0 | `**/spi/**/model/**` 路径白名单消解 |
+| §10 | ORM-01 | FAIL 43 | FAIL 33 | 词干细化后豁免 10 消解（KPI 率词干 + 非财务 rate）；**须修面精确化为 33**（登记预判 34，以重跑为准）：exchangeRate×11（1 处已带 domain PASS）、conversionRate×3、vatRate/vatAmount/dutyAmount×3、amount/price/quantity 词干面 16——归 **WI6** |
+| §11 | ORM-02 | FAIL 192 | FAIL 192 | 维持 FAIL（WI5） |
+| §12 | ORM-06 | FAIL 1 | FAIL 1 | 维持 FAIL（「360」待用户裁定） |
+| §13 | ORM-07 | FAIL 50 | FAIL 50 | 维持 FAIL（「单据头」口径 ≈15 待裁定；实体登记名单机制随 WI6 落地） |
+| §14 | ORM-08 | FAIL 1 | FAIL 1 | 维持 FAIL（须修 1 归 WI5 顺带） |
+| §15 | TEST-GRAPHQL-ENGINE | FAIL 38 | FAIL 38 | 维持 FAIL（WI7） |
+| §16 | TEST-AUTOTEST-CONFIG | FAIL 1 | FAIL 0 | abstract 基类排除（PeriodCloseTestSupport）消解 |
+| §17 | TEST-VAR | FAIL 48 | FAIL 48 | 维持 FAIL（WI7 @var: 化；reason 已写 ≤1 处单步断言 PASS 边界降噪） |
+| §18 | E2E-SELECTOR | FAIL 62 | FAIL 38 / warn 24 | 业务面 38 维持 FAIL（归 **WI8** 下沉 adapter）；diag*/dbg*/_exploration/visual 快照面降 warn。**偏差注记**：登记抽样口径待裁定面 12，按机制口径（diag*/dbg*/_exploration/*.visual.spec.ts）实测全量为 24——登记 50 须修面相应精确化为 38，归 WI8 时以本表为准 |
+| §19 | E2E-GRAPHQL-ASSERT | FAIL 13 | FAIL 12 | examples/ 模板白名单 PASS（豁免 1 消解）；剩 12 = 须修 8（业务/flux 归 WI8）+ diag×4 待用户裁定维持 FAIL |
+| §20 | E2E-CLEANUP | FAIL 14 | FAIL 0 | helper 识别（cleanup*/runP2pChain/deleteBy* 导入、文件内 cleanup* 函数、callMutation 'delete'）后豁免 14 全消解；残余 under 面收窄至 0 |
+| §21 | LOG-01 | FAIL 1 | FAIL 1 | 维持（真实违规，erp 侧改名修复，不在本计划） |
+| §22 | GEN-01 | FAIL 135 | FAIL 135 | 维持（口径面归 WI18 regen 批次登记机制） |
+
+**改造后 5 工具 FAIL 总计 626**（首跑 2029；净降 1403，其中豁免面消解 ~507 + STRUCT-04 组件面 662 + 待裁定面降 warn 104+24 等）。
+
+### STRUCT-04 方案 B 须修清单（拍板前置）
+
+登记 §4 默认方案 B 判罚口径已落地，但**整簇在用户对方案 A/B 拍板前不进棘轮、不进修复批次**；若用户改选方案 A，仅调整豁免边界（BizModel 面亦转豁免）。须修面（BizModel 方法体内单参写，16 处/8 文件，逐行清单 `_tmp/erp-rules/struct04-planb-remediation-list.json`）：
+
+- module-b2b：ErpB2bEdiDocBizModel
+- module-contract：ErpCtInvoicePlanBizModel、ErpCtRebateSettlementBizModel
+- module-hr：ErpHrSalarySimulationBizModel、ErpHrShiftBizModel、ErpHrShiftRotationPatternBizModel
+- module-purchase：ErpPurOrderBizModel
+- module-sales：ErpSalOrderBizModel
+
+### 残留第四形态待复核（STRUCT-05 ×6）
+
+自有实体/注释/看板报表路径三形态均不命中的 daoFor 直取：ErpCtRebateSettlementBizModel:203、ErpFinPostingExceptionBizModel:241、ErpHrEmployeeBizModel:116/139、ErpHrSalarySimulationBizModel:681/701。登记 §5 抽样未覆盖该形态（「全量归因待 WI2 重跑确认无第四形态」——实测有 6 处），维持 FAIL 待人工归因后归入对应修复批次。
+
+### 归修复批次清单（WI2 精确化后）
+
+- WI5：ORM-02×192、ORM-08×1（uk_config_org）
+- WI6：ORM-01×33（词干细化后精确化面）、ORM-07×50（其中 ≈15 待「单据头」口径裁定）
+- WI7：TEST-GRAPHQL-ENGINE×38、TEST-VAR×48
+- WI8：E2E-SELECTOR×38（业务面；+24 warn 待裁定）、E2E-GRAPHQL-ASSERT×8（+diag×4 待裁定）
+- STRUCT-08×54（22 文件，可与 WI7 并行排期）
+- 待用户裁定 8 项：IErpApsAtpCtpService、STRUCT-04 棘轮前置（方案 A/B）、ORM-06「360」、ORM-07 单据头口径、E2E diag 灰区（SELECTOR warn 24 + GRAPHQL-ASSERT diag 4）、TEST-VAR 并存语义

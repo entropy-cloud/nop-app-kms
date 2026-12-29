@@ -20,8 +20,19 @@
 //     与所在资源管理上下文，可能过近似误报（人工复核面）。
 //   - STYLE-ERRORCODE 唯一性按 ErrorCode.define(...) 首个形如大写常量的字符串字面量提取；
 //     非字面量（常量拼接等）不参与唯一性判定（under，登记在 assumptions）。
-//   - STYLE-CATCH-SWALLOW：catch 体须含 throw，或日志调用（log/LOG/logger/LOGGER 的
-//     error/warn/info/debug）参数中出现异常变量名；正则面无法识别更隐蔽的吞异常形态。
+//   - STYLE-CATCH-SWALLOW（WI2 依 erp checker-exemption-registry.md §1 修正口径）：catch 体须含
+//     throw，或日志调用参数含异常变量名，或命中三形态豁免——①catch 体含 recordFailure(
+//     （批量结果对象显式消费）②catch 参数名 ignore/ignored（防御性解析）③catch 块含 continue
+//     且同一方法体后续存在 throw 领域错误码字面量（"ERR_*"，探测循环兜底出口）。三形态改判
+//     PASS；残余未识别形态降 warn（不进 FAIL/CI 棘轮；正则面无法识别更隐蔽吞异常形态的
+//     under 边界保留，warn 面供人工复核）。方法体尾界为近似（缩进/括号启发），极端嵌套可能
+//     误判，属已登记近似。
+//   - STYLE-CTRL-SVC-NAMING（WI2 依登记 §2）：类带「族 A/U20 豁免登记」注释标记，或位于
+//     service/ 编排子包且文件无 Spring @Service/@Controller 注解 → PASS（非 IoC 组件命名面）。
+//     IErpApsAtpCtpService 待用户裁定项默认保留 FAIL（登记两方案 A/B 须业务方拍板）。
+//   - STYLE-EXCEPTION（WI2 依登记 §3）：exception-extend-nopexception 排除 *-dao/**/entity/
+//     包（@BizObjName ORM 实体命名撞车面，非业务异常类）；no-raw-runtime-exception 排除
+//     module-common-test（测试 harness 反射/契约断言通道豁免）。
 //
 // 模型（check 分组，13 簇）：STYLE-TIME / STYLE-STRING / STYLE-JSON / STYLE-GETBYTES /
 //   STYLE-SYSOUT / STYLE-SPRING-ANNO / STYLE-CTRL-SVC-NAMING / STYLE-TXN-IMPORT /
@@ -159,6 +170,7 @@ export function loadJavaFiles(repoRoot) {
     file,
     rel: file.slice(repoRoot.replace(/\/$/, '').length + 1),
     text: stripComments(readFileSync(file, 'utf8')),
+    raw: readFileSync(file, 'utf8'),
   }));
 }
 
@@ -225,13 +237,36 @@ export function swallowsCatch(body, excVar) {
   return true;
 }
 
+// catch 吞异常豁免三形态（登记 §1）：返回豁免形态名或 null。
+// ①recordFailure 显式消费 ②ignore/ignored 参数名防御解析 ③探测循环 continue + 方法体
+// 后续 throw "ERR_*" 领域码兜底出口（tail 为 catch 体结束至方法体近似末尾的文本）。
+export function catchExemptForm(body, excVar, tail = '') {
+  if (/recordFailure\s*\(/.test(body)) return 'recordFailure-explicit-consume';
+  if (/^(?:ignore|ignored)$/.test(excVar)) return 'ignore-param-defensive-parse';
+  if (/\bcontinue\b/.test(body) && /throw[\s\S]{0,600}?(?:"ERR_[A-Z0-9_]+"|\bERR_[A-Z0-9_]+\b)/.test(tail)) return 'probe-loop-continue-domain-exit';
+  return null;
+}
+
+// CTRL-SVC-NAMING 白名单（登记 §2）：族 A/U20 豁免登记注释标记，或 service/ 编排子包
+// 且无 Spring @Service/@Controller 注解。
+const FAMILY_MARKER_RE = /族\s*A\/U20\s*豁免登记/;
+const SPRING_CTRL_RE = /@(?:Service|Controller)\b/;
+export function ctrlSvcExempt(relPath, rawText) {
+  if (FAMILY_MARKER_RE.test(rawText)) return true;
+  return /(?:^|\/)service\//.test(relPath) && !SPRING_CTRL_RE.test(rawText);
+}
+
 // —— 规则判定 ———————————————————————————————————————————————
 
-// hits: [{ file(rel), line, rule }]；逐命中 FAIL，无命中单条 PASS 汇总。
-function modelFromHits(models, name, hits, extraAssumptions = []) {
+// hits: [{ file(rel), line, rule }]；逐命中 FAIL，无命中单条 PASS 汇总；warns 为降级面（不进 fail）。
+function modelFromHits(models, name, hits, extraAssumptions = [], warns = []) {
   const asm = [...ASSUMPTIONS, ...extraAssumptions];
   const checks = hits.length === 0
-    ? [makeCheck(name, 'PASS', { approx: 'exact', assumptions: asm, message: '无命中' })]
+    ? warns.length === 0
+      ? [makeCheck(name, 'PASS', { approx: 'exact', assumptions: asm, message: '无命中' })]
+      : warns.map((w) => makeCheck(`${name} warn ${w.file}:${w.line}`, 'NOT-APPLICABLE', {
+          reason: `warn-plane: ${w.rule} ${w.file}:${w.line} — ${String(w.text).slice(0, 140)}`,
+        }))
     : hits
         .sort((a, b) => (a.file + ':' + a.line < b.file + ':' + b.line ? -1 : a.file + ':' + a.line > b.file + ':' + b.line ? 1 : 0))
         .map((h) => makeCheck(`${name} ${h.rule}`, 'FAIL', {
@@ -239,12 +274,13 @@ function modelFromHits(models, name, hits, extraAssumptions = []) {
           assumptions: asm,
           reason: `${h.file}:${h.line} ${h.rule} — ${String(h.text).slice(0, 160)}`,
         }));
+  // warn 面以 NOT-APPLICABLE(warn-plane) 明细落报告（buildReport 封闭键不含 warns 渲染键）
   models.push({ model: name, checks });
 }
 
 export function runStyleChecks(files) {
   const models = [];
-  const add = (name, hits, extra) => modelFromHits(models, name, hits, extra);
+  const add = (name, hits, extra, warns) => modelFromHits(models, name, hits, extra, warns);
 
   const timeRe = /System\.currentTimeMillis\(\)|\bLocal(?:Date|DateTime|Time)\.now\(\)/;
   const timeHits = [];
@@ -261,6 +297,7 @@ export function runStyleChecks(files) {
   const errLocHits = [];
   const errDupHits = [];
   const swallowHits = [];
+  const swallowWarns = [];
   const closeHits = [];
   const errCodeSites = []; // { file, line, code } 参与唯一性判定
 
@@ -277,17 +314,24 @@ export function runStyleChecks(files) {
       sysoutHits.push({ file: f.rel, line: h.line, rule: 'no-system-out-logging', text: h.text });
     for (const h of findLines(lines, /@(?:Component|Service|Repository|Value|Aspect)\b/))
       springHits.push({ file: f.rel, line: h.line, rule: 'no-spring-component-annotations', text: h.text });
-    for (const h of findLines(lines, /\b(?:class|interface|enum)\s+\w*(?:Controller|Service)\b/))
-      namingHits.push({ file: f.rel, line: h.line, rule: 'no-controller-service-naming', text: h.text });
+    for (const h of findLines(lines, /\b(?:class|interface|enum)\s+\w*(?:Controller|Service)\b/)) {
+      // 白名单（登记 §2）：族 A/U20 豁免登记注释，或 service/ 编排子包且无 Spring 注解
+      if (!ctrlSvcExempt(f.rel, f.raw))
+        namingHits.push({ file: f.rel, line: h.line, rule: 'no-controller-service-naming', text: h.text });
+    }
     for (const h of findLines(lines, /import\s+jakarta\.transaction\.Transactional/))
       txnHits.push({ file: f.rel, line: h.line, rule: 'orm-txn-import-jakarta', text: h.text });
     // 异常族 extends 半边：类名以 Exception/Error 结尾但父类不含 NopException
     for (const h of findLines(lines, /\bclass\s+\w*(?:Exception|Error)\b\s+extends\s+[\w.<>]+/)) {
+      // 排除 *-dao/**/entity/ 包（@BizObjName ORM 实体命名撞车面，登记 §3）
+      if (/-dao\/.*\/entity\//.test(f.rel)) continue;
       if (!/extends\s+[\w.<>]*NopException/.test(h.text)) extendsHits.push({ file: f.rel, line: h.line, rule: 'exception-extend-nopexception', text: h.text });
     }
-    // 异常族 raw throw 半边
-    for (const h of findLines(lines, /throw\s+new\s+(?:RuntimeException|IllegalStateException)\b/))
+    // 异常族 raw throw 半边（module-common-test 测试 harness 豁免，登记 §3）
+    for (const h of findLines(lines, /throw\s+new\s+(?:RuntimeException|IllegalStateException)\b/)) {
+      if (f.rel.startsWith('module-common-test/')) continue;
       throwHits.push({ file: f.rel, line: h.line, rule: 'no-raw-runtime-exception', text: h.text });
+    }
     // *Errors.java 须 @Locale("zh-CN")（文件级，查首处定义行）
     if (f.rel.endsWith('Errors.java')) {
       const localeLine = lines.findIndex((l) => /@Locale\(\s*["']zh-CN["']\s*\)/.test(l));
@@ -321,7 +365,14 @@ export function runStyleChecks(files) {
       const body = catchBodyAfter(f.text, cm.index + cm[0].length - 1);
       if (body === null) continue;
       const lineNo = f.text.slice(0, cm.index).split('\n').length;
-      if (swallowsCatch(body, cm[1])) swallowHits.push({ file: f.rel, line: lineNo, rule: 'catch-must-rethrow-or-log', text: cm[0].trim() });
+      if (!swallowsCatch(body, cm[1])) continue;
+      // 方法体近似尾界：catch 体结束至下一个 2 空格缩进闭括号（4 空格代码下方法级括号不会
+      // 以 2 空格闭合；兜底 2000 字符 + ERR_* 邻近 600 字符窗口限制误豁免）
+      const bodyEnd = cm.index + cm[0].length - 1 + body.length + 1;
+      const methodEnd = f.text.indexOf('\n  }', bodyEnd);
+      const tail = f.text.slice(bodyEnd, methodEnd < 0 ? bodyEnd + 2000 : methodEnd);
+      if (catchExemptForm(body, cm[1], tail)) continue;
+      swallowWarns.push({ file: f.rel, line: lineNo, rule: 'catch-must-rethrow-or-log', text: cm[0].trim() });
     }
     // IoHelper：显式 .close()（正则面过近似，assumption 登记）
     for (const h of findLines(lines, /(?<![.\w])[\w.)\]]+\.close\(\)/))
@@ -353,10 +404,10 @@ export function runStyleChecks(files) {
   add('STYLE-EXCEPTION', [...extendsHits, ...throwHits], ['异常族含两半边：类名 Exception/Error 结尾须 extends NopException；禁 throw new RuntimeException/IllegalStateException']);
   add('STYLE-ERRORS-LOCALE', localeHits, ['*Errors.java 文件级判定：文件含 ErrorCode.define/interface 而全文无 @Locale("zh-CN") 时报一处']);
   add('STYLE-ERRORCODE', [...errLocHits, ...errDupHits], ['唯一性仅覆盖可解析为单个大写常量字符串字面量的 ErrorCode.define 实参（常量拼接等不参与，under）']);
-  add('STYLE-CATCH-SWALLOW', swallowHits, ['catch 体判定：须含 throw，或日志调用（log/LOG/logger/LOGGER error/warn/info/debug）参数含异常变量名']);
+  add('STYLE-CATCH-SWALLOW', swallowHits, ['catch 体判定：须含 throw，或日志调用参数含异常变量名；三形态豁免（recordFailure 消费/ignore 参数名/探测循环 continue+ERR_* 兜底出口）后残余降 warn，不进 FAIL/棘轮（登记 §1）'], swallowWarns);
   add('STYLE-IOHELPER', closeHits, ['对所有显式 .close() 报告（无法静态确认接收方为 Closeable，过近似，人工复核）']);
 
-  return { report: buildReport({ domain: 'java-platform-style', models }), hits: { time: timeHits, string: stringHits, json: jsonHits, bytes: bytesHits, sysout: sysoutHits, spring: springHits, naming: namingHits, txn: txnHits, exception: [...extendsHits, ...throwHits], locale: localeHits, errorcode: [...errLocHits, ...errDupHits], swallow: swallowHits, close: closeHits } };
+  return { report: buildReport({ domain: 'java-platform-style', models }), hits: { time: timeHits, string: stringHits, json: jsonHits, bytes: bytesHits, sysout: sysoutHits, spring: springHits, naming: namingHits, txn: txnHits, exception: [...extendsHits, ...throwHits], locale: localeHits, errorcode: [...errLocHits, ...errDupHits], swallow: swallowHits, swallowWarns, close: closeHits } };
 }
 
 function printFacts(files) {

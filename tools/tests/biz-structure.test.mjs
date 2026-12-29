@@ -74,7 +74,8 @@ public class BadBizModel extends CrudBizModel<ErpPurInvoice> {
     public void doThing() {                         // STRUCT-02 叠加事务
         ErpPurInvoice inv = new ErpPurInvoice();    // STRUCT-03 new 实体
         getActiveContext().saveEntity(inv);         // STRUCT-04 缺 action+context
-        daoProvider().daoFor(ErpPurInvoice.class);  // STRUCT-05 dao 直取
+        daoProvider().daoFor(ErpPurInvoice.class);  // STRUCT-05 WI2 豁免：自有实体 daoFor 不命中
+        daoProvider().daoFor(ErpUnknownThing.class); // STRUCT-05 非自有实体且无登记注释 → FAIL
     }
 
     @BizMutation
@@ -83,6 +84,64 @@ public class BadBizModel extends CrudBizModel<ErpPurInvoice> {
     }
 
     public void extraPublic() {}                    // STRUCT-08 未同步 I*Biz（且无 I* 接口）
+}
+`);
+
+  // WI2 Phase 2 fixture ——————————————————————————————————————
+
+  // 方案 B 豁免：Processor 组件内 dao 通道单参写（登记 §4）
+  j('module-sales/erp-sal-service/src/main/java/app/erp/sal/service/processor/SalDaoWriteProcessor.java', `
+package app.erp.sal.service.processor;
+public class SalDaoWriteProcessor {
+    public void runStep(Object op) {
+        opOrderDao().updateEntity(op);              // 方案 B：组件面豁免（登记 §4）
+    }
+}
+`);
+
+  // 族 A/U20 注释 + daoFor 非清单实体（STRUCT-05 注释豁免形态）；@BizModel 指向名单外不存在实体（STRUCT-11 FAIL）
+  j('module-b2b/erp-b2b-service/src/main/java/app/erp/b2b/service/entity/FamilyAggBizModel.java', `
+package app.erp.b2b.service.entity;
+// 族 A/U20 豁免登记：跨域批量聚合（登记 §5 注释形态）
+@BizModel("ErpFamilyAgg")
+public class FamilyAggBizModel {
+    public void agg() {
+        daoProvider().daoFor(ErpCrossDomain.class).saveOrUpdateEntity(x);  // STRUCT-05 注释豁免
+    }
+}
+`);
+
+  // 名单内服务型 BizModel（STRUCT-11 豁免 + STRUCT-08 配对接口不存在 → 不判罚）
+  j('app-erp-all/src/main/java/app/erp/all/meta/ErpModuleMetaBizModel.java', `
+package app.erp.all.meta;
+@BizModel("ErpModuleMeta")
+public class ErpModuleMetaBizModel {
+    public java.util.List<String> listModules() { return null; }   // 无配对接口 → 不判罚（登记 §6/§7）
+}
+`);
+
+  // 有配对接口但 public 面未同步（STRUCT-08 真须修样本）+ defaultPrepareDelete 无 super 无注释（STRUCT-14 FAIL）
+  j('module-contract/erp-ct-service/src/main/java/app/erp/ct/service/entity/MaskedBizModel.java', `
+package app.erp.ct.service.entity;
+@BizModel("ErpPurReturn")
+public class MaskedBizModel {
+    @Override
+    protected void defaultPrepareDelete(java.util.Map data) { guardSelf(); }   // STRUCT-14 无 super 无注释
+    public java.math.BigDecimal totalAmountMask(@Name("id") String id) { return null; }  // STRUCT-08 有接口未同步
+}
+`);
+  j('module-contract/erp-ct-service/src/main/java/app/erp/ct/service/biz/IMaskedBiz.java', `
+package app.erp.ct.service.biz;
+public interface IMaskedBiz {
+    void defaultPrepareDelete(java.util.Map data);
+}
+`);
+
+  // spi/model 路径白名单 DTO（STRUCT-19 豁免，登记 §9）
+  j('module-contract/erp-ct-service/src/main/java/app/erp/ct/service/spi/ocr/model/OcrResponseDto.java', `
+package app.erp.ct.service.spi.ocr.model;
+public class OcrResponseDto {
+    private boolean success;                        // spi/model 外部契约形状 → 白名单 PASS
 }
 `);
 
@@ -102,6 +161,10 @@ public class CleanBizModel extends CrudBizModel<ErpPurReceive> implements IClean
 
     @Override
     protected void defaultPrepareSave(Map data) { super.defaultPrepareSave(data); }
+
+    // P1-CK-hr-001：跳过 super.defaultPrepareDelete（非 tree 自关联该路径无效，守卫自实现）
+    @Override
+    protected void defaultPrepareDelete(java.util.Map data) { selfGuard(); }
 }
 `);
   j('module-purchase/erp-pur-service/src/main/java/app/erp/pur/biz/ICleanBiz.java', `
@@ -249,8 +312,11 @@ test('合成 fixture：各簇判定、排除面与 exitCode', async () => {
     assert.ok(failFiles('STRUCT-01').includes('BadBizModel.java'), JSON.stringify(failFiles('STRUCT-01')));
     assert.ok(failFiles('STRUCT-02').some((f) => f === 'BadBizModel.java'));
     assert.ok(failFiles('STRUCT-03').some((f) => f === 'BadBizModel.java'));
-    assert.ok(failFiles('STRUCT-05').some((f) => f === 'BadBizModel.java'));
-    // STRUCT-04 命中缺参 saveEntity（合规三参不命中）
+    // STRUCT-05 WI2 口径：自有实体 daoFor 豁免；非自有实体且无登记注释 → 仅 1 FAIL（ErpUnknownThing 行）
+    const s5 = fails('STRUCT-05');
+    assert.equal(s5.length, 1);
+    assert.match(s5[0].id, /BadBizModel.java:19/);
+    // STRUCT-04 方案 B：BizModel 内单参写 FAIL；Processor 组件豁免（SalDaoWriteProcessor 不命中）
     const s4 = fails('STRUCT-04');
     assert.equal(s4.length, 1);
     assert.match(s4[0].reason, /缺 action\+context/);
@@ -258,8 +324,9 @@ test('合成 fixture：各簇判定、排除面与 exitCode', async () => {
     assert.ok(failFiles('STRUCT-06').some((f) => f === 'XService.java'));
     // STRUCT-07 I*Biz 缺注解
     assert.ok(failFiles('STRUCT-07').some((f) => f === 'IBadIfaceBiz.java'));
-    // STRUCT-08 public 未同步（BadBizModel 无配对接口 → over 近似命中）
-    assert.ok(fails('STRUCT-08').some((c) => /extraPublic/.test(c.reason)));
+    // STRUCT-08 WI2 配对接口先判：BadBizModel 无配对接口 → 不判罚；MaskedBizModel 有接口缺同步 → FAIL
+    assert.ok(!fails('STRUCT-08').some((c) => /BadBizModel/.test(c.id)));
+    assert.ok(fails('STRUCT-08').some((c) => /totalAmountMask/.test(c.reason)));
     // STRUCT-09/13
     assert.ok(fails('STRUCT-09').some((c) => /hidden/.test(c.reason)));
     assert.ok(fails('STRUCT-13').some((c) => /hidden/.test(c.reason)));
@@ -267,8 +334,9 @@ test('合成 fixture：各簇判定、排除面与 exitCode', async () => {
     assert.ok(fails('STRUCT-10').some((c) => c.id.includes('_service.beans.xml')));
     // STRUCT-12 无命中（BadBizModel 的 doThing/hidden 不在 CRUD 名单；save 为 @Override）
     assert.equal(fails('STRUCT-12').length, 0);
-    // STRUCT-14 无命中（CleanBizModel 带 super）
-    assert.equal(fails('STRUCT-14').length, 0);
+    // STRUCT-14：CleanBizModel「跳过 super」注释豁免（P1-CK-hr-001 形态）；MaskedBizModel 无注释无 super → FAIL
+    assert.ok(!fails('STRUCT-14').some((c) => /CleanBizModel/.test(c.id)));
+    assert.ok(fails('STRUCT-14').some((c) => /MaskedBizModel/.test(c.id)));
     // STRUCT-15/16 只命中 sweep
     assert.ok(fails('STRUCT-15').some((c) => /sweep/.test(c.reason)));
     assert.ok(fails('STRUCT-16').some((c) => /sweep/.test(c.reason)));
@@ -277,8 +345,9 @@ test('合成 fixture：各簇判定、排除面与 exitCode', async () => {
     assert.ok(fails('STRUCT-17').some((c) => c.id.includes('XService')));
     // STRUCT-18 public step
     assert.ok(failFiles('STRUCT-18').some((f) => f === 'SalProcProcessor.java'));
-    // STRUCT-19 DTO success/errorCode 两字段
+    // STRUCT-19：普通 DTO 两字段 FAIL；spi/model 路径白名单（OcrResponseDto）不命中
     assert.equal(fails('STRUCT-19').filter((c) => c.id.includes('SalResultDto')).length, 2);
+    assert.ok(!fails('STRUCT-19').some((c) => c.id.includes('OcrResponseDto')));
     // STRUCT-20 api 放置
     assert.ok(failFiles('STRUCT-20').some((f) => f === 'SalApiVo.java'));
     // MISC-LOW db trigger
@@ -287,6 +356,11 @@ test('合成 fixture：各簇判定、排除面与 exitCode', async () => {
     assert.ok(!fails('STRUCT-11').some((c) => /GoodBizModel|CleanBizModel/.test(c.id)));
     // BadBizModel @BizModel("ErpPurInvoice") 在清单 → 不因 11 加命中
     assert.ok(!fails('STRUCT-11').some((c) => /BadBizModel/.test(c.id)));
+    // STRUCT-11 WI2 豁免名单：名单内 ErpModuleMeta PASS；名单外不存在实体 ErpFamilyAgg FAIL
+    assert.ok(!fails('STRUCT-11').some((c) => /ErpModuleMetaBizModel/.test(c.id)));
+    assert.ok(fails('STRUCT-11').some((c) => /FamilyAggBizModel/.test(c.id)));
+    // STRUCT-05 WI2 豁免：族 A/U20 注释 daoFor 非清单实体 PASS（FamilyAggBizModel 不命中）
+    assert.ok(!fails('STRUCT-05').some((c) => /FamilyAggBizModel/.test(c.id)));
 
     // 存在 FAIL → exit 1；确定性输出
     assert.equal(exitCode(report), 1);

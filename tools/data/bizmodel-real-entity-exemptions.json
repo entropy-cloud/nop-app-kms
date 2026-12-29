@@ -1,0 +1,33 @@
+{
+  "comment": "STRUCT-11 bizmodel-real-entity 服务型/功能型 BizObject 显式豁免名单（WI2 依 erp docs/architecture/checker-exemption-registry.md §7 登记表驱动口径：Dashboard×13 / Report×12 / Meta×1 / AtpCtpService×1）。名单为 @BizModel 简名；不在名单且实体不存在的 @BizModel 维持 FAIL。",
+  "source": "erp docs/architecture/checker-exemption-registry.md §7（裁定权威，commit 3769101bc）；kms docs/plans/erp-compliance-and-spec-reasoning/2026-12-29-1130-wi2-checker-refinement-plan.md Phase 2",
+  "exemptBizModelNames": [
+    "ErpApsAtpCtpService",
+    "ErpAstDashboard",
+    "ErpAstReport",
+    "ErpCrmReport",
+    "ErpCsQualityDashboard",
+    "ErpCsReport",
+    "ErpFinDashboard",
+    "ErpFinReport",
+    "ErpHrReport",
+    "ErpInvBarcode",
+    "ErpInvCosting",
+    "ErpInvDashboard",
+    "ErpInvReport",
+    "ErpMdDashboard",
+    "ErpMdReport",
+    "ErpMfgDashboard",
+    "ErpMfgReport",
+    "ErpMntDashboard",
+    "ErpMntReport",
+    "ErpModuleMeta",
+    "ErpParty",
+    "ErpPrjDashboard",
+    "ErpPrjReport",
+    "ErpPurDashboard",
+    "ErpQaDashboard",
+    "ErpQaReport",
+    "ErpSalDashboard"
+  ]
+}
