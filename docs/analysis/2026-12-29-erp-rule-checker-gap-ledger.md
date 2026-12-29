@@ -202,3 +202,16 @@ ORM 模型纪律族（与 check-model-consistency 互补：MC 管跨面一致性
 3. **第三批**：工具 5（流程文档增量，与既有 doc/plan 工具去重后实施）。
 4. 待复核 12 项逐条实测后归档（预计部分移 A/B，部分进 C 补充清单）。
 5. 每工具照例：check-report-v1 封闭键 + 合成 fixture 测试 + npm scripts + 在 erp 真实语料首跑并在台账回填首跑数字。
+
+## WI3 重导出复跑结果（2026-12-29）
+
+erp-codegraph 数据面按 `tools/ingest-code-export.mjs` 头注释链路重导出：nop-code.jar（`/Users/abc/app/nop-entropy-wt/nop-entropy-master/nop-code/nop-code-cli/target/nop-code.jar`，禁用 quarkus-run.jar）H2 直连 URL → `index --project nop-app-erp --index-id nop-app-erp`（exit 0，fileCount=5457）→ `export --split`（exit 0，artifact `nop-app-erp-1798519296619`）→ ingest 到新目录校验通过后原子替换：旧数据面保留为 `analyzed/erp-codegraph-prev-2026-12-29`，新数据面就位 `analyzed/erp-codegraph`（symbols=158,543 / calls=60,423 / BizMutation(main)=941）。注意：index 读 erp 工作树，当轮存在并行会话脏文件（非本任务产物），数字反映工作树实况。
+
+| 检查器 | 模型 | 旧（prev-2026-12-29 前基线） | 新（WI3 重导出后） | 变化 |
+|---|---|---|---|---|
+| check-biz-param-contract | PARAM-01 biz-param-no-raw-map FAIL | 33 | 30 | −3（remediation 修 4 方法后净降 3，余 30 FAIL 集中在 *ReportBizModel renderHtml/download 与模板渲染类 Map 入参，见 `_tmp/2026-12-29-wi3/biz-param-new.json`） |
+| check-biz-param-contract | PARAM-02 | PASS 1 / NA 38 | 不变 | — |
+| check-arch-patterns | PROC-01 processor-per-mutation FAIL | 85 | 85 | 持平 |
+| check-arch-patterns | PROC-02 / PROC-03 | PASS 1 / FAIL 1 | 不变 | — |
+
+复跑产物：`_tmp/2026-12-29-wi3/{biz-param,arch}-{old,new}.json`。`analyzed/` 按 gitignore 约定不入库（`git check-ignore` 实证），本节回填仅提交台账文档。
