@@ -108,6 +108,17 @@
 | 4 | trace steps 无 `guardEvalResult` | fin-voucher trace steps 不含 `guardEvalResult` 键，守卫求值只有 `expectedKind: "guard-error"` 间接承载；投影 `hasGuardFailure` 恒 false 不可作证据 | 守卫存在性以 `guardErrorCount` 计数 + snapshots `edges[].when` 表达式全文侧账承担；守卫求值结果（true/false）不可从 trace 直接投影 | 采集面增强随 erp-runtime-capture / harness 契约修订（WI18 或 M5）一并评估 |
 | 5 | SourceRef 行语义校验缺失（WI11 补登） | `validateSourceRef` 只校验文件存在 + 行号为正整数（`spec-obligations.mjs:114-127`），无法验证行内容与规约语义对应——audit-8 实测发现全链 `:20` 锚实为空行、需求行在 `:21`（off-by-one），`:29`/`:13` 为弱语义锚 | 行锚漂移只能靠人工锚定纪律发现；schema 层无行内容语义校验 | 人工锚定纪律 + WI11 修正流程（实读重锚 + 弱锚加注）为当前缓解；行语义校验归 schema v2 候选 |
 
+#### WI12 sales 试点覆盖缺口清单（2026-12-29 追加）
+
+> 试点执行面：`docs/analysis/2026-12-29-wi12-sales-pilot-reconcile.md`；规约选型权威为 WI12 计划 D2（5 条）+ D1（承载源降级选型）。逐条缺口按「规约面 / 缺什么 / 影响 / 归属」登记。
+
+| # | 缺口 | 缺什么 | 影响（对账结论降级口径） | 后续归属 |
+| --- | --- | --- | --- | --- |
+| 1 | 聚合金额面无真实运行捕获 | 信用占用（`available = creditLimit − Σoutstanding`）与核销守恒（`Σ核销 == 收款额 − 余额`）：sales 13 面 trace steps 封闭五键实测无任何金额字段（全 13 面 grep 金额/config 键零命中），erp 无业务运行数据采集 harness | `sal-pilot` 5 条全部 synthetic 降级 + 静态锚 Java 实现（`CreditLimitChecker.java:109-133` / `ReceiptSettler.java:57-114`）；`sales-reconcile` 降级为「reader 加载 + 承载档一致性断言」，不宣称聚合面真实验证 | erp-runtime-capture 归 M5 前置件 (a)，随 WI15 裁定门一并考量（WI12 计划 Deferred 已登记） |
+| 2 | 循环累积/跨单据聚合/汇率折算不在 spec 表达面 | `settle()` 逐条分配循环累积主体、`sumOutstanding` 跨单据聚合 SQL、`toFunctional` 汇率折算函数均为过程/函数形态：spec-input-v1 AST 无循环/函数调用节点（schema 层硬拒绝），聚合只能以「聚合事实预投影」声明 | 规约只锁结果不变式（守恒 + 余额非负），循环正确性留 Java 实现 + 静态锚侧账——边界诚实化登记，不伪装为已声明验证 | 过程/编排形态归 schema v2 候选 #2 评估面 |
+| 3 | credit-check 触发链在 Java processor 非 FSM 面 | `ErpSalOrderProcessor.java:181` Java 调用点触发 `check()`，不在 FSM 迁移边/守卫上；trace 无 config 键投影 → 「配置门控分支」（`erp-sal.credit-check-level` 三级策略）不可从 trace 求值侧证 | `sal-credit-check-gate` 的谓词+分支只合成 fixture 双向覆盖（HARD_BLOCK/SOFT_WARNING 超额 VIOLATED、OFF 放行 SATISFIED）+ `ErpSalConstants.java:39-42` 静态侧账；无真实分支执行证据 | 随缺口 1（erp-runtime-capture）一并评估；如需真实分支证据还须 config 键入 trace 投影面 |
+| 4 | nop-rule 决策矩阵不接线 | `RuleDecisionMatrixModel` + 决策矩阵 xlsx 形态可表达信用检查谓词+策略分支（同构 `sal-credit-check-gate`），但 erp 全仓零 nop-rule 依赖/接线点（module-sales/*/pom.xml + app-erp-all/pom.xml 实测 0 命中） | 评估结论落档不落地：当前三级策略经 AppConfig 已满足，无接入动力；不引入 erp 架构变更 | 接线决策归 erp 架构面；重开事件 = erp 决策规则出现运行时可配置/热更新需求（WI12 计划 Deferred 已登记） |
+
 
 ## 5. 落地路线图
 

@@ -1,0 +1,109 @@
+{
+  "schema": "spec-input-v1",
+  "factsShape": {
+    "customerId": "string",
+    "creditCheckLevel": "string",
+    "creditLimit": "bigint",
+    "outstandingEntries": "bigint",
+    "available": "bigint",
+    "orderAmountFunctional": "bigint",
+    "receiptTotal": "bigint",
+    "receiptRemaining": "bigint",
+    "allocationAmounts": "bigint",
+    "invoiceReceiveds": "bigint",
+    "invoiceTotals": "bigint",
+    "allocationAmount": "bigint",
+    "invoiceBalance": "bigint",
+    "settleErrorCount": "bigint",
+    "settledTotal": "bigint",
+    "reversalTotal": "bigint"
+  },
+  "specs": [
+    {
+      "id": "sal-credit-available-invariant",
+      "kind": "invariant",
+      "subject": "sales-order",
+      "assert": "available == creditLimit - aggOutstanding",
+      "aggregates": { "aggOutstanding": "outstandingEntries" },
+      "source": { "file": "../nop-app-erp/docs/requirements/product-baseline.md", "line": 22 }
+    },
+    {
+      "id": "sal-credit-strict",
+      "kind": "judgment",
+      "subject": "sales-order",
+      "invariant": "available >= orderAmountFunctional",
+      "source": { "file": "../nop-app-erp/docs/requirements/product-baseline.md", "line": 22 }
+    },
+    {
+      "id": "sal-credit-pass",
+      "kind": "judgment",
+      "subject": "sales-order",
+      "invariant": "orderAmountFunctional >= 0",
+      "source": { "file": "../nop-app-erp/docs/requirements/product-baseline.md", "line": 22 }
+    },
+    {
+      "id": "sal-credit-check-gate",
+      "kind": "judgment",
+      "subject": "sales-order",
+      "invariant": "available >= orderAmountFunctional",
+      "gate": { "on": "creditCheckLevel != 'OFF'", "then": ["sal-credit-strict"], "else": ["sal-credit-pass"] },
+      "source": { "file": "../nop-app-erp/docs/requirements/product-baseline.md", "line": 22 }
+    },
+    {
+      "id": "sal-settle-conservation-invariant",
+      "kind": "invariant",
+      "subject": "sales-receipt",
+      "assert": "aggAllocation == receiptTotal - receiptRemaining && receiptRemaining >= 0 && aggInvoiceReceived <= aggInvoiceTotal",
+      "aggregates": {
+        "aggAllocation": "allocationAmounts",
+        "aggInvoiceReceived": "invoiceReceiveds",
+        "aggInvoiceTotal": "invoiceTotals"
+      },
+      "source": { "file": "../nop-app-erp/docs/requirements/product-baseline.md", "line": 32 }
+    },
+    {
+      "id": "sal-settle-rejected",
+      "kind": "judgment",
+      "subject": "sales-receipt",
+      "invariant": "settleErrorCount >= 1",
+      "source": { "file": "../nop-app-erp/docs/requirements/product-baseline.md", "line": 32 }
+    },
+    {
+      "id": "sal-settle-ok",
+      "kind": "judgment",
+      "subject": "sales-receipt",
+      "invariant": "settleErrorCount == 0",
+      "source": { "file": "../nop-app-erp/docs/requirements/product-baseline.md", "line": 32 }
+    },
+    {
+      "id": "sal-settle-over-balance-guard",
+      "kind": "judgment",
+      "subject": "sales-receipt",
+      "invariant": "settleErrorCount >= 1",
+      "gate": { "on": "allocationAmount > invoiceBalance || allocationAmount > receiptRemaining", "then": ["sal-settle-rejected"], "else": ["sal-settle-ok"] },
+      "source": { "file": "../nop-app-erp/docs/requirements/product-baseline.md", "line": 32 }
+    },
+    {
+      "id": "sal-reverse-idempotent",
+      "kind": "judgment",
+      "subject": "sales-receipt",
+      "invariant": "reversalTotal == 0",
+      "source": { "file": "../nop-app-erp/docs/requirements/product-baseline.md", "line": 32 }
+    },
+    {
+      "id": "sal-reverse-restore",
+      "kind": "judgment",
+      "subject": "sales-receipt",
+      "invariant": "reversalTotal == settledTotal",
+      "source": { "file": "../nop-app-erp/docs/requirements/product-baseline.md", "line": 32 }
+    },
+    {
+      "id": "sal-reverse-settlement-judgment",
+      "kind": "judgment",
+      "subject": "sales-receipt",
+      "invariant": "reversalTotal == settledTotal",
+      "gate": { "on": "settledTotal == 0", "then": ["sal-reverse-idempotent"], "else": ["sal-reverse-restore"] },
+      "source": { "file": "../nop-app-erp/docs/requirements/product-baseline.md", "line": 32 }
+    }
+  ]
+}

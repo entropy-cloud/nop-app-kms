@@ -500,3 +500,130 @@ test('finance-pilot-tests: UNPROVABLE — unbound trace projections without trac
   assert.equal(r2.specs.find((s) => s.id === 'fin-post-idempotent').verdict, 'UNPROVABLE');
   assert.equal(r2.specs.find((s) => s.id === 'fin-post-idempotent').reason, 'gate-unreachable-branch');
 });
+
+/* ─────────── verify key: sales-pilot-tests（WI12 Phase 3 sales 规约 5 条三值判定）─────────── */
+// 承载档（C2/D1 实测钉死）：聚合金额面（信用占用/核销守恒）无真实 trace 承载，全部 synthetic；
+// 真实 trace 面对账（降级形态）归 tools/tests/sales-trace-reconcile.test.mjs（sales-reconcile）。
+
+const loadSalesPilot = async () => {
+  const fixturePath = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'data', 'spec', 'sales-pilot.json');
+  return validateSpecInput(JSON.parse(await readFile(fixturePath, 'utf8')));
+};
+
+// 合成 facts 基准环境（额度充足 + 核销平衡 + 无越界 + 无既有核销）。
+const SALES_OK_FACTS = {
+  customerId: 'CUST-S1', creditCheckLevel: 'HARD_BLOCK',
+  creditLimit: '1000', outstandingEntries: ['300', '200'], available: '500', orderAmountFunctional: '400',
+  receiptTotal: '500', receiptRemaining: '200', allocationAmounts: ['150', '150'],
+  invoiceReceiveds: ['150', '150'], invoiceTotals: ['300', '400'],
+  allocationAmount: '100', invoiceBalance: '250', settleErrorCount: '0',
+  settledTotal: '0', reversalTotal: '0',
+};
+
+const judgeSales = async (facts) => {
+  const fixturePath = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'data', 'spec', 'sales-pilot.json');
+  return judgeSpec(validateSpecInput(JSON.parse(await readFile(fixturePath, 'utf8'))), facts);
+};
+
+test('sales-pilot-tests: fixture validates; D2 five primary ids cover invariant×2/judgment×3 with config-gated branches', async () => {
+  const v = await loadSalesPilot();
+  const primary = [
+    'sal-credit-available-invariant', 'sal-credit-check-gate',
+    'sal-settle-conservation-invariant', 'sal-settle-over-balance-guard', 'sal-reverse-settlement-judgment',
+  ];
+  assert.ok(primary.every((id) => v.entries.some((e) => e.id === id)));
+  const kinds = v.entries.filter((e) => primary.includes(e.id)).map((e) => e.kind);
+  assert.deepEqual(kinds.filter((k) => k === 'invariant').length, 2);
+  assert.deepEqual(kinds.filter((k) => k === 'judgment').length, 3);
+  // 配置门控分支形态：gate.on 为配置键谓词（creditCheckLevel），then/else 各一支 judgment。
+  const gate = v.entries.find((e) => e.id === 'sal-credit-check-gate').gate;
+  assert.deepEqual(gate.then, ['sal-credit-strict']);
+  assert.deepEqual(gate.else, ['sal-credit-pass']);
+});
+
+test('sales-pilot-tests: ample credit + balanced settle → SATISFIED across the 5 primary rows', async () => {
+  const r = await judgeSales(SALES_OK_FACTS);
+  for (const id of [
+    'sal-credit-available-invariant', 'sal-credit-check-gate',
+    'sal-settle-conservation-invariant', 'sal-settle-over-balance-guard', 'sal-reverse-settlement-judgment',
+  ]) {
+    assert.equal(r.specs.find((s) => s.id === id).verdict, 'SATISFIED', id);
+  }
+});
+
+test('sales-pilot-tests: over-limit facts → VIOLATED with replayable witness on both HARD_BLOCK and SOFT_WARNING levels', async () => {
+  const v = await loadSalesPilot();
+  for (const level of ['HARD_BLOCK', 'SOFT_WARNING']) {
+    const facts = { ...SALES_OK_FACTS, creditCheckLevel: level, available: '100', orderAmountFunctional: '400' };
+    const r = judgeSpec(v, facts);
+    const gate = r.specs.find((s) => s.id === 'sal-credit-check-gate');
+    assert.equal(gate.verdict, 'VIOLATED', level);
+    assert.equal(gate.reason, 'counterexample-found');
+    assert.equal(replaySpecWitness(v, gate).match, true, level);
+    assert.equal(r.specs.find((s) => s.id === 'sal-credit-available-invariant').verdict, 'VIOLATED', level);
+  }
+});
+
+test('sales-pilot-tests: OFF level → gate else branch (pass) stays SATISFIED despite over-limit amounts', async () => {
+  const facts = { ...SALES_OK_FACTS, creditCheckLevel: 'OFF', available: '-50', orderAmountFunctional: '400' };
+  const r = await judgeSales(facts);
+  assert.equal(r.specs.find((s) => s.id === 'sal-credit-check-gate').verdict, 'SATISFIED');
+  assert.equal(r.specs.find((s) => s.id === 'sal-credit-available-invariant').verdict, 'VIOLATED'); // 环境本身超额，不变式如实违反
+});
+
+test('sales-pilot-tests: settle over invoice balance → guard VIOLATED with witness', async () => {
+  // gate on 真（300 > invoiceBalance 250）但拒绝未发生（settleErrorCount == 0）→
+  // then 支拒绝不变式 VIOLATED（真实反例：越界分配未被拒绝），witness 可重放。
+  const v = await loadSalesPilot();
+  const facts = { ...SALES_OK_FACTS, allocationAmount: '300', invoiceBalance: '250', receiptRemaining: '400', settleErrorCount: '0' };
+  const r = judgeSpec(v, facts);
+  const guard = r.specs.find((s) => s.id === 'sal-settle-over-balance-guard');
+  assert.equal(guard.verdict, 'VIOLATED');
+  assert.equal(guard.reason, 'counterexample-found');
+  assert.equal(replaySpecWitness(v, guard).match, true);
+});
+
+test('sales-pilot-tests: settle over receipt remaining → guard gate fires then-branch (rejected judgment satisfied)', async () => {
+  // allocationAmount 300 > receiptRemaining 100（第二守卫支）→ gate on 真 → then 支
+  // sal-settle-rejected 对 settleErrorCount>=1 成立 → 拒绝语义如实表达为 SATISFIED。
+  const facts = { ...SALES_OK_FACTS, allocationAmount: '300', invoiceBalance: '400', receiptRemaining: '100', settleErrorCount: '1' };
+  const r = await judgeSales(facts);
+  const guard = r.specs.find((s) => s.id === 'sal-settle-over-balance-guard');
+  assert.equal(guard.verdict, 'SATISFIED');
+  assert.equal(r.specs.find((s) => s.id === 'sal-settle-rejected').verdict, 'SATISFIED');
+  // 守卫未触发（金额在双余额内）→ else 支 sal-settle-ok（settleErrorCount == 0）成立。
+  const r2 = await judgeSales(SALES_OK_FACTS);
+  assert.equal(r2.specs.find((s) => s.id === 'sal-settle-over-balance-guard').verdict, 'SATISFIED');
+  assert.equal(r2.specs.find((s) => s.id === 'sal-settle-ok').verdict, 'SATISFIED');
+});
+
+test('sales-pilot-tests: reverse settlement — idempotent branch and restore branch both directions', async () => {
+  // 幂等支：无既有核销（settledTotal == 0）→ 无反向行。
+  const r1 = await judgeSales(SALES_OK_FACTS);
+  assert.equal(r1.specs.find((s) => s.id === 'sal-reverse-settlement-judgment').verdict, 'SATISFIED');
+  assert.equal(r1.specs.find((s) => s.id === 'sal-reverse-idempotent').verdict, 'SATISFIED');
+  // 恢复支：既有核销 → 负金额行 Σ == 既有核销 Σ。
+  const r2 = await judgeSales({ ...SALES_OK_FACTS, settledTotal: '300', reversalTotal: '300' });
+  assert.equal(r2.specs.find((s) => s.id === 'sal-reverse-settlement-judgment').verdict, 'SATISFIED');
+  assert.equal(r2.specs.find((s) => s.id === 'sal-reverse-restore').verdict, 'SATISFIED');
+  const r3 = await judgeSales({ ...SALES_OK_FACTS, settledTotal: '300', reversalTotal: '100' });
+  const row = r3.specs.find((s) => s.id === 'sal-reverse-settlement-judgment');
+  assert.equal(row.verdict, 'VIOLATED');
+  assert.equal(replaySpecWitness(await loadSalesPilot(), row).match, true);
+});
+
+test('sales-pilot-tests: UNPROVABLE — unbound settleErrorCount without facts; gate-unreachable-branch variant', async () => {
+  const v = await loadSalesPilot();
+  // facts 缺 settleErrorCount 字段 → E_FACT_SHAPE_MISMATCH（第二拒绝边界，不入库）。
+  const partial = { ...SALES_OK_FACTS };
+  delete partial.settleErrorCount;
+  assert.throws(() => judgeSpec(v, partial), (e) => e instanceof SpecError && e.code === 'E_FACT_SHAPE_MISMATCH');
+  // gate on 表达式运行期错误 → gate-unreachable-branch。
+  const fixturePath = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'data', 'spec', 'sales-pilot.json');
+  const raw = JSON.parse(await readFile(fixturePath, 'utf8'));
+  raw.specs.find((s) => s.id === 'sal-reverse-settlement-judgment').gate.on = "settledTotal > customerId"; // num vs str 序错误
+  const r2 = judgeSpec(validateSpecInput(raw), SALES_OK_FACTS);
+  const row = r2.specs.find((s) => s.id === 'sal-reverse-settlement-judgment');
+  assert.equal(row.verdict, 'UNPROVABLE');
+  assert.equal(row.reason, 'gate-unreachable-branch');
+});
