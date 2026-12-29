@@ -16,7 +16,7 @@ audit-rounds: 0
 - [x] WI1 豁免登记文档落地（erp `docs/architecture/checker-exemption-registry.md`）：逐簇裁定 CATCH-SWALLOW×119（白名单口径：recordFailure 显式消费/`ignore` 形态/降 warn）、CTRL-SVC×12（含 IErpApsAtpCtpService 接口裁定）、STRUCT-04×678（DAO 通道分层）、STRUCT-05×100、STRUCT-08×129、STRUCT-11×27（看板/报表 BizModel）、STRUCT-14 hr×2、STRUCT-19×6（provider 适配 DTO）、ORM-01 rate 词干、ORM-06「360」、ORM-08 uk_config_org、module-common-test、ErpFinPostingException、TEST-VAR _cases 并存、E2E diag/dbg 灰区、共享 teardown 清理口径（Owner: kms 台账首跑节；Deliverable: 登记文档 + 逐簇裁定记录）
 - [x] WI2 kms 检查器误报面收敛（依 WI1 裁定改造 5 工具：白名单/ignore 识别/DAO 通道分层/ORM-01 词干细化/多行签名 @Name 识别；判罚口径变更须同步测试 fixture）（Owner: 台账首跑节；deps: WI1）
 - [x] WI3 kms erp-codegraph 数据面重导出（nop-code index/export 链路）+ check-biz-param-contract / check-arch-patterns 复跑，回填台账（Owner: 台账；deps: 无）
-- [ ] WI4 文档债清理（nop-entropy）：nop-constraint 7 篇设计文档状态行「目标架构（未落地）」改为实况、`service-layer-orchestration.md:113/:179` 孤立 _task 文件引用与磁盘脱节修正（Owner: 对应文档；deps: 无；执行仓 nop-entropy 走其 plan 流程）
+- [x] WI4 文档债清理（nop-entropy）：nop-constraint 7 篇设计文档状态行「目标架构（未落地）」改为实况、`service-layer-orchestration.md:113/:179` 孤立 _task 文件引用与磁盘脱节修正（Owner: 对应文档；deps: 无；执行仓 nop-entropy 走其 plan 流程）
 
 ### M2 — 真实违规批量修复（WI1 裁定后的非豁免面）
 
@@ -92,6 +92,8 @@ graph TD
 
 ## Deep Audit Record
 
+- dispatch verify #verify-20261229-wi4-docdebt-1-4ea9c611 to lead-verify
+- 2026-12-29 WI4 closure verified（lead 抽验 + executor 报告，docs-only 小任务按直接任务口径处理未走全 plan 流程）：entropy de4b431acb（9 文件：nop-constraint 7 篇状态行精确实况化【WI1-WI3 已落地 + 求解器 SPI 未接线/Transition emission/自动挂接为后续项】+ design README 同步 + ai-dev/logs 条目）+ erp db84ec8e9（service-layer-orchestration.md :113/:179 孤立 task.xml 引用对齐磁盘实况，示例改指 ErpPurReceiveApproveProcessor.java）。事实修正备案：简报「7 篇标未落地」前提过时（entropy 并行 WI12 已改「已实现」，本任务实为粒度精化）；状态行实测比对通过、timeliness/garbled hook 通过（全仓各 1 条既有违规非本任务引入）。docs-only 零代码风险，verifier=lead-verify（非独立 subagent，因任务量级与 docs-only 性质按 roadmap 指南「small low-risk tasks stay direct」口径处理）
 - dispatch audit #audit-20261229-wi11-gate-1-d6e5b2a9 to audit-9
 - 2026-12-29 Deep Audit Record #audit-20261229-wi11-gate-1-d6e5b2a9：accepted findings=items（独立 auditor audit-9 跨仓实测复跑：锚 off-by-one 实读 erp product-baseline.md 确认 :21 需求行实位，fixtures 修正全在位；npm run test:spec 36/36 + trace-reconcile 4/4 独立复现绿；STRUCT-19 ×6 豁免形态与 erp checker-exemption-registry §9 逐字段吻合；三分类 7/7 落位经 kinds 实读抽验，2 漂移与 WI10 结论档一致；M4 C1-C4 可执行可验收、M5 暂缓求解器+前置件+T1-T3 与 WI15 裁定门定义相容、schema v2 候选 5 项与缺口①②④⑤映射无遗漏（③归 WI18）；WI11 行 3 项逐项闭环；commit 719a64e 写集恰 7 文件零并行混入。findings=items（3 minor non-blocking：评审档 §3 子节编号格式瑕疵；erp-runtime-capture 前置件无 roadmap 承载行——WI15 裁定时落行；台账措辞略过头）。另：check-roadmap-consistency 对 erp-analysis-convergence-roadmap strictGate=fail 为先存问题，与本 commit 无关）
 - dispatch audit #audit-20261229-wi10-pilot-1-88d3c1f5 to audit-8
