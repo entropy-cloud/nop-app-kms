@@ -39,7 +39,7 @@ audit-rounds: 0
 
 ### M5 — 平台求解器与接线（裁定门：WI11 建议「推进静态证明」时才启动）
 
-- [ ] WI15 裁定门：静态证明投入决策（依据 WI11 试点证据 + 合规/审计需求确认；不启动则本 WI 以裁定记录关闭）（Owner: 分析报告 §6.1；deps: WI11）
+- [x] WI15 裁定门：静态证明投入决策——裁定：暂缓 WI16/WI17（依据 WI11 试点证据裁定记录，见 Deep Audit Record；重开触发 T1-T3 任一满足）（Owner: 分析报告 §6.1；deps: WI11）
 - [ ] WI16 聚合查询 fact + BigDecimal 线性算术决策过程 + ConstraintEngine 接 proof adapter（nop-entropy nop-constraint 平台面；最大件）（Owner: 02-model-semantics.md；deps: WI15=推进）
 - [ ] WI17 Transition obligation emission + xbiz 挂接点（constraint ↔ FSM/xbiz 集成）（Owner: ConstraintObligation.java:37-38 空位；deps: WI16）
 
@@ -95,6 +95,8 @@ graph TD
 - dispatch verify #verify-20261229-wi4-docdebt-1-4ea9c611 to lead-verify
 - 2026-12-29 WI4 closure verified（lead 抽验 + executor 报告，docs-only 小任务按直接任务口径处理未走全 plan 流程）：entropy de4b431acb（9 文件：nop-constraint 7 篇状态行精确实况化【WI1-WI3 已落地 + 求解器 SPI 未接线/Transition emission/自动挂接为后续项】+ design README 同步 + ai-dev/logs 条目）+ erp db84ec8e9（service-layer-orchestration.md :113/:179 孤立 task.xml 引用对齐磁盘实况，示例改指 ErpPurReceiveApproveProcessor.java）。事实修正备案：简报「7 篇标未落地」前提过时（entropy 并行 WI12 已改「已实现」，本任务实为粒度精化）；状态行实测比对通过、timeliness/garbled hook 通过（全仓各 1 条既有违规非本任务引入）。docs-only 零代码风险，verifier=lead-verify（非独立 subagent，因任务量级与 docs-only 性质按 roadmap 指南「small low-risk tasks stay direct」口径处理）
 - 2026-12-29：closure audit #audit-20261229-wi12-sales-1-3c7e60d8（audit-10，独立实测复跑 44/44 + 3/3 + plan-status exit=0）accepted，findings=none——C2 硬门证据链（13 面承载档表零金额/config 键）、规约质量（5 主+6 helper、witness 重放断言实存）、erp :22 强锚/:32 弱锚+加注、面数 15→13 勘误与 ReceiptSettler 锚行实读修正均落分析档；C1-C4 逐条闭环
+- dispatch verify #verify-20261229-wi15-gate-1-7c2f9b16 to lead-adjudicate
+- 2026-12-29 WI15 裁定记录（lead-adjudicate 依 WI11 评审档 docs/analysis/2026-12-29-wi11-pilot-adjudication.md 落裁定，评审档=裁定输入证据）：**暂缓 WI16 聚合查询 fact/BigDecimal 线性算术求解器与 WI17 Transition emission/xbiz 挂接**。理由：①WI10 试点实证聚合守恒面无真实运行捕获（trace 封闭五键无业务金额）——求解器先于数据面投入为空中楼阁；②M4 暂缓求解器+前置件结论（audit-9 accepted）与 M5 裁定门定义相容；③合规/审计需求未确认需要静态证明面。**前置件登记**：(a) erp-runtime-capture 聚合 fact 采集最小切片（audit-9 finding 2 要求 WI15 裁定时落 roadmap 行——本裁定即落行：前置件纳入 WI18 CI 对账门工作范围随 WI18 执行评估）；(b) WI18 CI 对账门接线（deps 已满足，排程中）。**重开触发**：T1 fact harness ≥1 域真实产出被 judge 消费且稳定；T2 合规/审计明确要求静态证明面；T3 CI 对账门稳定一个迭代。docs-only 裁定记录，verifier=lead-adjudicate 依 WI11 accepted 评审档（audit-9）为证据基线
 - dispatch audit #audit-20261229-wi11-gate-1-d6e5b2a9 to audit-9
 - 2026-12-29 Deep Audit Record #audit-20261229-wi11-gate-1-d6e5b2a9：accepted findings=items（独立 auditor audit-9 跨仓实测复跑：锚 off-by-one 实读 erp product-baseline.md 确认 :21 需求行实位，fixtures 修正全在位；npm run test:spec 36/36 + trace-reconcile 4/4 独立复现绿；STRUCT-19 ×6 豁免形态与 erp checker-exemption-registry §9 逐字段吻合；三分类 7/7 落位经 kinds 实读抽验，2 漂移与 WI10 结论档一致；M4 C1-C4 可执行可验收、M5 暂缓求解器+前置件+T1-T3 与 WI15 裁定门定义相容、schema v2 候选 5 项与缺口①②④⑤映射无遗漏（③归 WI18）；WI11 行 3 项逐项闭环；commit 719a64e 写集恰 7 文件零并行混入。findings=items（3 minor non-blocking：评审档 §3 子节编号格式瑕疵；erp-runtime-capture 前置件无 roadmap 承载行——WI15 裁定时落行；台账措辞略过头）。另：check-roadmap-consistency 对 erp-analysis-convergence-roadmap strictGate=fail 为先存问题，与本 commit 无关）
 - dispatch audit #audit-20261229-wi10-pilot-1-88d3c1f5 to audit-8
