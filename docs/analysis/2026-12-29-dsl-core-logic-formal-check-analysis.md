@@ -102,10 +102,11 @@
 
 | # | 缺口 | 缺什么 | 影响（对账结论降级口径） | 后续归属 |
 | --- | --- | --- | --- | --- |
-| 1 | 聚合守恒面无真实运行捕获 | `fin-balance-invariant`（Σdebit==Σcredit）：wi23 trace 是 FSM 模型轨迹（steps 封闭五键无金额字段），ERP 业务运行凭证数据无采集 harness | 该条对账降级为「合成事实 judge + 静态锚定（erp product-baseline.md:20 + `ErpFinVoucherBizModel.java:222-240`）」，不宣称聚合面已真实验证 | erp-runtime-capture（业务数据运行轨迹采集）归 M5 前评估，随 WI15 裁定门一并考量 |
+| 1 | 聚合守恒面无真实运行捕获 | `fin-balance-invariant`（Σdebit==Σcredit）：wi23 trace 是 FSM 模型轨迹（steps 封闭五键无金额字段），ERP 业务运行凭证数据无采集 harness | 该条对账降级为「合成事实 judge + 静态锚定（erp product-baseline.md:21 + `ErpFinVoucherBizModel.java:222-240`）」，不宣称聚合面已真实验证 | erp-runtime-capture（业务数据运行轨迹采集）归 M5 前评估，随 WI15 裁定门一并考量 |
 | 2 | AR→AP→INV→AST→GL 域级编排序列无承载 | 期末结账域级次序是 xbiz 编排面非状态迁移：schema step 形态描述它只能造出无真实承载的纯合成序列；107 面 FSM trace 亦无承载 | 不单列规约条目、不伪装成已对账条目；WI10 未覆盖域级结账次序声明 | 编排序列形态归 schema v2 评估面 |
 | 3 | `_tmp/wi23` 数据面非持久归档 | manifest + 107 trace 在临时工作面 `_tmp/`，路径与保留期无 CI 契约；trace-reconcile 测试依赖该现状路径（fail-loud 缓解：reader E_MANIFEST_MISSING 即红） | 对账可重放性受 `_tmp` 生命周期约束；数据面被清理后对账测试红（这是显式失败而非静默漂移） | manifest 稳定归档 + CI 接线归 WI18 |
 | 4 | trace steps 无 `guardEvalResult` | fin-voucher trace steps 不含 `guardEvalResult` 键，守卫求值只有 `expectedKind: "guard-error"` 间接承载；投影 `hasGuardFailure` 恒 false 不可作证据 | 守卫存在性以 `guardErrorCount` 计数 + snapshots `edges[].when` 表达式全文侧账承担；守卫求值结果（true/false）不可从 trace 直接投影 | 采集面增强随 erp-runtime-capture / harness 契约修订（WI18 或 M5）一并评估 |
+| 5 | SourceRef 行语义校验缺失（WI11 补登） | `validateSourceRef` 只校验文件存在 + 行号为正整数（`spec-obligations.mjs:114-127`），无法验证行内容与规约语义对应——audit-8 实测发现全链 `:20` 锚实为空行、需求行在 `:21`（off-by-one），`:29`/`:13` 为弱语义锚 | 行锚漂移只能靠人工锚定纪律发现；schema 层无行内容语义校验 | 人工锚定纪律 + WI11 修正流程（实读重锚 + 弱锚加注）为当前缓解；行语义校验归 schema v2 候选 |
 
 
 ## 5. 落地路线图

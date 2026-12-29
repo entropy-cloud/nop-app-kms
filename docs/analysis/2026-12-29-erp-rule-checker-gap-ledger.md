@@ -271,3 +271,13 @@ erp-codegraph 数据面按 `tools/ingest-code-export.mjs` 头注释链路重导�
 - WI8：E2E-SELECTOR×38（业务面；+24 warn 待裁定）、E2E-GRAPHQL-ASSERT×8（+diag×4 待裁定）
 - STRUCT-08×54（22 文件，可与 WI7 并行排期）
 - 待用户裁定 8 项：IErpApsAtpCtpService、STRUCT-04 棘轮前置（方案 A/B）、ORM-06「360」、ORM-07 单据头口径、E2E diag 灰区（SELECTOR warn 24 + GRAPHQL-ASSERT diag 4）、TEST-VAR 并存语义
+
+## WI11 裁定（2026-12-29，规约试点收口评审）
+
+> 评审档：`docs/analysis/2026-12-29-wi11-pilot-adjudication.md`（评审者 exec-wi11-gate；closure 待 coordinator 派独立 auditor 复核）。本节只承载裁定建议摘要，不重复评审档证据。
+
+- **试点证据**：finance 7 条规约三分类落位 7/7——4 条真实 trace SATISFIED、1 条聚合面合成判定+静态锚定、2 漂移如实登记、hardening（E_GATE_CYCLE）闭环、WAIVED 演练 1 条（STRUCT-19 ×6，schema v1 无 disposition 键，文档演示）。缺口清单扩至 5 条（补⑤ SourceRef 行语义校验缺失）。
+- **M4 建议：GO-with-conditions**——C1 锚定纪律门（实读核对+弱锚加注）；C2 事实承载先行（先确认投影事实真实承载源再写规约）；C3 WAIVED 承载键随 schema v2 落地；C4 WI14 并行。
+- **M5 建议：暂缓 WI16 求解器本体，有条件启动前置件**——(a) erp-runtime-capture 聚合 fact 采集最小切片（消解缺口①）；(b) WI18 CI 对账门接线。触发条件（转「推进静态证明」）：T1 fact harness ≥1 域真实产出被 judge 消费；T2 合规/审计明确需静态证明面；T3 对账门 CI 稳定一个迭代。
+- **schema v2 候选 5 项**：行语义校验 / 域级编排序列形态 / 聚合 fact 真实捕获 / disposition 键 / trace guardEvalResult 采集键。
+- **锚修正**：audit-8 off-by-one 全链修正 `:20→:21`（两 fixture + WI10 结论档 + 本台账引用面）；fin-post-* `:29` 重锚 `:21`（弱锚加注）、fin-close-sequence 维持 `:13`（域级弱锚）。`npm run test:spec` 36/36 + trace-reconcile 4/4 复跑绿。

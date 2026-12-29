@@ -9,7 +9,7 @@
 
 | 规约 id | 形态 | verdict | 承载档 | 证据 |
 | --- | --- | --- | --- | --- |
-| fin-balance-invariant | invariant | SATISFIED（合成事实集）/ VIOLATED（失衡反样本，witness 可重放） | 合成 + 静态锚定 | source 锚 erp `docs/requirements/product-baseline.md:20`（WI10 新增需求行）；实现锚 `module-finance/erp-fin-service/.../ErpFinVoucherBizModel.java:222-240`（`assertBalancedFromLines`，BigDecimal compareTo，`ERR_UNBALANCED`）；聚合事实不在 trace 数据内，不可投影（D1） |
+| fin-balance-invariant | invariant | SATISFIED（合成事实集）/ VIOLATED（失衡反样本，witness 可重放） | 合成 + 静态锚定 | source 锚 erp `docs/requirements/product-baseline.md:21`（WI10 新增需求行；WI11 修正 off-by-one，:20 为空行）；实现锚 `module-finance/erp-fin-service/.../ErpFinVoucherBizModel.java:222-240`（`assertBalancedFromLines`，BigDecimal compareTo，`ERR_UNBALANCED`）；聚合事实不在 trace 数据内，不可投影（D1） |
 | fin-post-idempotent | judgment | SATISFIED | 真实投影 | `fin-voucher.fsm.xml.trace.json` steps：`{state:"POSTED", event:"post", expectedKind:"error:no-transition-for-event"}`——POSTED 态再 post 被拒；投影 `stepErrorCount>=1` 判真 |
 | fin-post-guard | judgment | SATISFIED | 真实投影（gate 分支）/ 守卫存在性经 fin-post-step ensures 实证 | steps：`{state:"DRAFT", event:"post", expectedKind:"guard-error"}`——balance 守卫在迁移边被评估（投影 `guardErrorCount==1`）；gate 声明 `on: periodLocked`，两支支引 `fin-balance-required`（借贷平衡在守卫语义内） |
 | fin-post-step | step | SATISFIED | 真实投影 + snapshots 侧账 | requires 引用上两条 judgment 全 SATISFIED；ensures `guardErrorCount >= 1` 判真；`snapshots[*].expectedNormalized.edges[0].when` 全文 = `ctx.debitTotal == ctx.creditTotal && ctx.periodStatus != 'CLOSED' && ctx.periodStatus != 'CLOSED_FINAL'`（edge `post_POSTED` DRAFT→POSTED）——与规约守卫声明（借贷平衡 + 期间未锁定）**语义一致**，人工比对通过 |

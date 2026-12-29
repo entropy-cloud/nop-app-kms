@@ -14,21 +14,21 @@
       "subject": "finance-voucher",
       "assert": "aggDebit == aggCredit",
       "aggregates": { "aggDebit": "debit", "aggCredit": "credit" },
-      "source": { "file": "../nop-app-erp/docs/requirements/product-baseline.md", "line": 20 }
+      "source": { "file": "../nop-app-erp/docs/requirements/product-baseline.md", "line": 21 }
     },
     {
       "id": "fin-balance-required",
       "kind": "judgment",
       "subject": "finance-voucher",
       "invariant": "aggDebit == aggCredit",
-      "source": { "file": "../nop-app-erp/docs/requirements/product-baseline.md", "line": 20 }
+      "source": { "file": "../nop-app-erp/docs/requirements/product-baseline.md", "line": 21 }
     },
     {
       "id": "fin-post-repost-rejected",
       "kind": "judgment",
       "subject": "finance-voucher",
       "invariant": "stepErrorCount >= 1",
-      "source": { "file": "../nop-app-erp/docs/requirements/product-baseline.md", "line": 29 }
+      "source": { "file": "../nop-app-erp/docs/requirements/product-baseline.md", "line": 21 }
     },
     {
       "id": "fin-post-idempotent",
@@ -36,7 +36,7 @@
       "subject": "finance-voucher",
       "invariant": "docStatus == 'POSTED'",
       "gate": { "on": "docStatus == 'POSTED'", "then": ["fin-post-repost-rejected"], "else": ["fin-balance-required"] },
-      "source": { "file": "../nop-app-erp/docs/requirements/product-baseline.md", "line": 29 }
+      "source": { "file": "../nop-app-erp/docs/requirements/product-baseline.md", "line": 21 }
     },
     {
       "id": "fin-post-guard",
@@ -44,7 +44,7 @@
       "subject": "finance-voucher",
       "invariant": "guardErrorCount >= 1",
       "gate": { "on": "periodLocked", "then": ["fin-balance-required"], "else": ["fin-balance-required"] },
-      "source": { "file": "../nop-app-erp/docs/requirements/product-baseline.md", "line": 29 }
+      "source": { "file": "../nop-app-erp/docs/requirements/product-baseline.md", "line": 21 }
     },
     {
       "id": "fin-post-step",
@@ -52,7 +52,7 @@
       "requires": ["judgment:fin-post-idempotent", "judgment:fin-post-guard"],
       "ensures": ["guardErrorCount >= 1"],
       "next": [],
-      "source": { "file": "../nop-app-erp/docs/requirements/product-baseline.md", "line": 29 }
+      "source": { "file": "../nop-app-erp/docs/requirements/product-baseline.md", "line": 21 }
     },
     {
       "id": "fin-close-sequence",
