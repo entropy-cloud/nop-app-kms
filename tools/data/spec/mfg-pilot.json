@@ -1,0 +1,166 @@
+{
+  "schema": "spec-input-v1",
+  "factsShape": {
+    "docStatus": "string",
+    "issueLineCount": "bigint",
+    "issueQty": "bigint",
+    "reservedRemaining": "bigint",
+    "reservationEnabled": "boolean",
+    "warnCount": "bigint",
+    "moveCount": "bigint",
+    "pickedQtyDelta": "bigint",
+    "reservedQtyDelta": "bigint",
+    "materialCost": "bigint",
+    "materialCostDelta": "bigint",
+    "issueLineCosts": "bigint"
+  },
+  "specs": [
+    {
+      "id": "mfg-issue-done-noop",
+      "kind": "judgment",
+      "subject": "mfg-material-issue",
+      "invariant": "moveCount == 0 && materialCostDelta == 0",
+      "source": {
+        "file": "../nop-app-erp/docs/requirements/product-baseline.md",
+        "line": 23
+      }
+    },
+    {
+      "id": "mfg-issue-main-chain",
+      "kind": "judgment",
+      "subject": "mfg-material-issue",
+      "invariant": "moveCount >= 1 && materialCostDelta >= 0",
+      "source": {
+        "file": "../nop-app-erp/docs/requirements/product-baseline.md",
+        "line": 23
+      }
+    },
+    {
+      "id": "mfg-issue-idempotent-gate",
+      "kind": "judgment",
+      "subject": "mfg-material-issue",
+      "invariant": "moveCount == 0 && materialCostDelta == 0",
+      "gate": {
+        "on": "docStatus == 'DONE'",
+        "then": [
+          "mfg-issue-done-noop"
+        ],
+        "else": [
+          "mfg-issue-main-chain"
+        ]
+      },
+      "source": {
+        "file": "../nop-app-erp/docs/requirements/product-baseline.md",
+        "line": 23
+      }
+    },
+    {
+      "id": "mfg-reservation-consume",
+      "kind": "judgment",
+      "subject": "mfg-material-issue",
+      "invariant": "pickedQtyDelta == issueQty && reservedQtyDelta == -issueQty",
+      "source": {
+        "file": "../nop-app-erp/docs/requirements/product-baseline.md",
+        "line": 23
+      }
+    },
+    {
+      "id": "mfg-reservation-noop",
+      "kind": "judgment",
+      "subject": "mfg-material-issue",
+      "invariant": "pickedQtyDelta == 0 && reservedQtyDelta == 0",
+      "source": {
+        "file": "../nop-app-erp/docs/requirements/product-baseline.md",
+        "line": 23
+      }
+    },
+    {
+      "id": "mfg-issue-reservation-config-gate",
+      "kind": "judgment",
+      "subject": "mfg-material-issue",
+      "invariant": "pickedQtyDelta == issueQty && reservedQtyDelta == -issueQty",
+      "gate": {
+        "on": "reservationEnabled != false",
+        "then": [
+          "mfg-reservation-consume"
+        ],
+        "else": [
+          "mfg-reservation-noop"
+        ]
+      },
+      "source": {
+        "file": "../nop-app-erp/docs/requirements/product-baseline.md",
+        "line": 23
+      }
+    },
+    {
+      "id": "mfg-overpick-warn",
+      "kind": "judgment",
+      "subject": "mfg-material-issue",
+      "invariant": "warnCount >= 1",
+      "source": {
+        "file": "../nop-app-erp/docs/requirements/product-baseline.md",
+        "line": 23
+      }
+    },
+    {
+      "id": "mfg-overpick-silent",
+      "kind": "judgment",
+      "subject": "mfg-material-issue",
+      "invariant": "warnCount == 0",
+      "source": {
+        "file": "../nop-app-erp/docs/requirements/product-baseline.md",
+        "line": 23
+      }
+    },
+    {
+      "id": "mfg-issue-overpick-guard",
+      "kind": "judgment",
+      "subject": "mfg-material-issue",
+      "invariant": "warnCount >= 0",
+      "gate": {
+        "on": "issueQty > reservedRemaining",
+        "then": [
+          "mfg-overpick-warn"
+        ],
+        "else": [
+          "mfg-overpick-silent"
+        ]
+      },
+      "source": {
+        "file": "../nop-app-erp/docs/requirements/product-baseline.md",
+        "line": 23
+      }
+    },
+    {
+      "id": "mfg-issue-cost-conservation-invariant",
+      "kind": "invariant",
+      "subject": "mfg-material-issue",
+      "assert": "materialCostDelta == aggIssueLineCost && materialCost >= 0",
+      "aggregates": {
+        "aggIssueLineCost": "issueLineCosts"
+      },
+      "source": {
+        "file": "../nop-app-erp/docs/requirements/product-baseline.md",
+        "line": 23
+      }
+    },
+    {
+      "id": "mfg-issue-confirm-sequence",
+      "kind": "step",
+      "requires": [
+        "docStatus == 'DRAFT'",
+        "issueLineCount >= 1"
+      ],
+      "ensures": [
+        "moveCount >= 1",
+        "materialCostDelta >= 0"
+      ],
+      "next": [],
+      "source": {
+        "file": "../nop-app-erp/docs/requirements/product-baseline.md",
+        "line": 23
+      }
+    }
+  ]
+}

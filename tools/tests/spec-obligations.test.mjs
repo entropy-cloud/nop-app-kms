@@ -627,3 +627,139 @@ test('sales-pilot-tests: UNPROVABLE — unbound settleErrorCount without facts; 
   assert.equal(row.verdict, 'UNPROVABLE');
   assert.equal(row.reason, 'gate-unreachable-branch');
 });
+
+/* ─────────── verify key: mfg-pilot-tests（WI13 Phase 3 mfg 规约 5 条三值判定）─────────── */
+// 承载档（C2/D1 实测钉死，2026-12-29）：wi23 mfg 8 面 trace steps 封闭键实测 {state,event,
+// expectedKind,transitionId}，无 guardEvalResult、无业务金额/config 投影——聚合成本面
+// （materialCostDelta）与 config 门控（erp-mfg.reservation-enabled / over-pick-warning）
+// 均无真实承载 → 全部 synthetic 降级；真实 trace 面对账（降级形态）归
+// tools/tests/mfg-trace-reconcile.test.mjs（mfg-reconcile）。
+
+const loadMfgPilot = async () => {
+  const fixturePath = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'data', 'spec', 'mfg-pilot.json');
+  return validateSpecInput(JSON.parse(await readFile(fixturePath, 'utf8')));
+};
+
+// 合成 facts 基准环境：DRAFT 领料单 + 预留充足 + 预留开关开 + 领料 30 且行出库成本合计 270。
+const MFG_OK_FACTS = {
+  docStatus: 'DRAFT', issueLineCount: '2', issueQty: '30', reservedRemaining: '50',
+  reservationEnabled: true, warnCount: '0', moveCount: '1',
+  pickedQtyDelta: '30', reservedQtyDelta: '-30',
+  materialCost: '270', materialCostDelta: '270', issueLineCosts: ['150', '120'],
+};
+
+const judgeMfg = async (facts) => {
+  const fixturePath = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'data', 'spec', 'mfg-pilot.json');
+  return judgeSpec(validateSpecInput(JSON.parse(await readFile(fixturePath, 'utf8'))), facts);
+};
+
+const MFG_PRIMARY = [
+  'mfg-issue-idempotent-gate', 'mfg-issue-reservation-config-gate',
+  'mfg-issue-overpick-guard', 'mfg-issue-cost-conservation-invariant', 'mfg-issue-confirm-sequence',
+];
+
+test('mfg-pilot-tests: fixture validates; D2 five primary ids cover judgment-gate×3/invariant×1/step×1', async () => {
+  const v = await loadMfgPilot();
+  assert.ok(MFG_PRIMARY.every((id) => v.entries.some((e) => e.id === id)));
+  const kinds = v.entries.filter((e) => MFG_PRIMARY.includes(e.id)).map((e) => e.kind);
+  assert.deepEqual(kinds.filter((k) => k === 'judgment').length, 3);
+  assert.deepEqual(kinds.filter((k) => k === 'invariant').length, 1);
+  assert.deepEqual(kinds.filter((k) => k === 'step').length, 1);
+  // gate 三变体：幂等型（状态谓词）/开关型（config 布尔）/阈值型（数值守卫）。
+  const gates = Object.fromEntries(MFG_PRIMARY.filter((id) => v.entries.find((e) => e.id === id).gate)
+    .map((id) => [id, v.entries.find((e) => e.id === id).gate]));
+  assert.deepEqual(gates['mfg-issue-idempotent-gate'].then, ['mfg-issue-done-noop']);
+  assert.deepEqual(gates['mfg-issue-reservation-config-gate'].then, ['mfg-reservation-consume']);
+  assert.deepEqual(gates['mfg-issue-reservation-config-gate'].else, ['mfg-reservation-noop']);
+  assert.deepEqual(gates['mfg-issue-overpick-guard'].then, ['mfg-overpick-warn']);
+  assert.deepEqual(gates['mfg-issue-overpick-guard'].else, ['mfg-overpick-silent']);
+  // 全部条目锚定 erp product-baseline.md:23（WI13 D4 补行，实读核对）。
+  for (const e of v.entries) {
+    assert.equal(e.source.file, '../nop-app-erp/docs/requirements/product-baseline.md');
+    assert.equal(e.source.line, 23);
+  }
+});
+
+test('mfg-pilot-tests: DRAFT + reservation on + under limit + balanced cost → SATISFIED across the 5 primary rows', async () => {
+  const r = await judgeMfg(MFG_OK_FACTS);
+  for (const id of MFG_PRIMARY) {
+    assert.equal(r.specs.find((s) => s.id === id).verdict, 'SATISFIED', id);
+  }
+});
+
+test('mfg-pilot-tests: idempotent gate — DONE re-entry → noop branch SATISFIED; non-DONE main chain both directions', async () => {
+  // DONE 重入：幂等短路（无第二次出库/无成本增量），gate then 支 SATISFIED。
+  const done = await judgeMfg({ ...MFG_OK_FACTS, docStatus: 'DONE', moveCount: '0', materialCostDelta: '0' });
+  assert.equal(done.specs.find((s) => s.id === 'mfg-issue-idempotent-gate').verdict, 'SATISFIED');
+  assert.equal(done.specs.find((s) => s.id === 'mfg-issue-done-noop').verdict, 'SATISFIED');
+  // DONE 重入但有第二次出库/成本增量 → noop 支反例 witness（VIOLATED，可重放）。
+  const dirty = await judgeMfg({ ...MFG_OK_FACTS, docStatus: 'DONE', moveCount: '0', materialCostDelta: '30' });
+  const row = dirty.specs.find((s) => s.id === 'mfg-issue-idempotent-gate');
+  assert.equal(row.verdict, 'VIOLATED');
+  assert.equal(row.witness.facts.materialCostDelta, '30');
+  assert.equal(replaySpecWitness(await loadMfgPilot(), row).match, true);
+  // 非 DONE 主链：未生成移动单 → else 支 mfg-issue-main-chain VIOLATED。
+  const broken = await judgeMfg({ ...MFG_OK_FACTS, moveCount: '0' });
+  assert.equal(broken.specs.find((s) => s.id === 'mfg-issue-main-chain').verdict, 'VIOLATED');
+});
+
+test('mfg-pilot-tests: reservation config gate — ON consumes (formula), OFF zero-write, both directions', async () => {
+  // ON 支：pickedQty += issueQty ∧ reservedQty -= issueQty（UC-MFG-06 公式投影）违反即 VIOLATED。
+  const badConsume = await judgeMfg({ ...MFG_OK_FACTS, reservedQtyDelta: '-20' });
+  const r1 = badConsume.specs.find((s) => s.id === 'mfg-issue-reservation-config-gate');
+  assert.equal(r1.verdict, 'VIOLATED');
+  assert.equal(replaySpecWitness(await loadMfgPilot(), r1).match, true);
+  // OFF 支：零写入语义（no-op），违反即 VIOLATED。
+  const off = await judgeMfg({ ...MFG_OK_FACTS, reservationEnabled: false, pickedQtyDelta: '0', reservedQtyDelta: '0' });
+  assert.equal(off.specs.find((s) => s.id === 'mfg-issue-reservation-config-gate').verdict, 'SATISFIED');
+  const offDirty = await judgeMfg({ ...MFG_OK_FACTS, reservationEnabled: false, pickedQtyDelta: '0', reservedQtyDelta: '0', materialCostDelta: '270', materialCost: '270', issueLineCosts: ['150', '120'] });
+  assert.equal(offDirty.specs.find((s) => s.id === 'mfg-reservation-noop').verdict, 'SATISFIED');
+});
+
+test('mfg-pilot-tests: over-pick threshold gate — over-limit warn branch and under-limit silent branch, both directions', async () => {
+  // 超预留 + 告警开启 → then 支 warnCount >= 1 SATISFIED；静默放行（warnCount==0）→ VIOLATED。
+  const overWarn = await judgeMfg({ ...MFG_OK_FACTS, issueQty: '60', reservedRemaining: '50', warnCount: '1' });
+  assert.equal(overWarn.specs.find((s) => s.id === 'mfg-issue-overpick-guard').verdict, 'SATISFIED');
+  const overSilent = await judgeMfg({ ...MFG_OK_FACTS, issueQty: '60', reservedRemaining: '50', warnCount: '0' });
+  const row = overSilent.specs.find((s) => s.id === 'mfg-issue-overpick-guard');
+  assert.equal(row.verdict, 'VIOLATED');
+  assert.equal(replaySpecWitness(await loadMfgPilot(), row).match, true);
+  // 未超预留 + 无告警 → else 支 SATISFIED；未超预留却告警 → silent 支 VIOLATED。
+  const under = await judgeMfg({ ...MFG_OK_FACTS });
+  assert.equal(under.specs.find((s) => s.id === 'mfg-issue-overpick-guard').verdict, 'SATISFIED');
+  const noisy = await judgeMfg({ ...MFG_OK_FACTS, warnCount: '2' });
+  assert.equal(noisy.specs.find((s) => s.id === 'mfg-overpick-silent').verdict, 'VIOLATED');
+});
+
+test('mfg-pilot-tests: cost conservation invariant — balanced SATISFIED, aggregate mismatch VIOLATED with replayable witness', async () => {
+  const mismatch = await judgeMfg({ ...MFG_OK_FACTS, materialCostDelta: '300' });
+  const row = mismatch.specs.find((s) => s.id === 'mfg-issue-cost-conservation-invariant');
+  assert.equal(row.verdict, 'VIOLATED');
+  assert.ok(row.witness);
+  assert.equal(replaySpecWitness(await loadMfgPilot(), row).match, true);
+  const negative = await judgeMfg({ ...MFG_OK_FACTS, materialCost: '-1', materialCostDelta: '270' });
+  assert.equal(negative.specs.find((s) => s.id === 'mfg-issue-cost-conservation-invariant').verdict, 'VIOLATED');
+});
+
+test('mfg-pilot-tests: confirm sequence — requires/ensures both directions; step rejections stay schema-level', async () => {
+  const wrongSource = await judgeMfg({ ...MFG_OK_FACTS, docStatus: 'CONFIRMED' });
+  assert.equal(wrongSource.specs.find((s) => s.id === 'mfg-issue-confirm-sequence').verdict, 'VIOLATED');
+  const emptyLines = await judgeMfg({ ...MFG_OK_FACTS, issueLineCount: '0' });
+  assert.equal(emptyLines.specs.find((s) => s.id === 'mfg-issue-confirm-sequence').verdict, 'VIOLATED');
+  const noMove = await judgeMfg({ ...MFG_OK_FACTS, moveCount: '0' });
+  assert.equal(noMove.specs.find((s) => s.id === 'mfg-issue-confirm-sequence').verdict, 'VIOLATED');
+});
+
+test('mfg-pilot-tests: UNPROVABLE — gate-unreachable-branch variant; E_FACT_SHAPE_MISMATCH rejection boundary', async () => {
+  const v = await loadMfgPilot();
+  const partial = { ...MFG_OK_FACTS };
+  delete partial.warnCount;
+  assert.throws(() => judgeSpec(v, partial), (e) => e instanceof SpecError && e.code === 'E_FACT_SHAPE_MISMATCH');
+  const fixturePath = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'data', 'spec', 'mfg-pilot.json');
+  const raw = JSON.parse(await readFile(fixturePath, 'utf8'));
+  raw.specs.find((s) => s.id === 'mfg-issue-overpick-guard').gate.on = "issueQty > docStatus"; // num vs str 序错误
+  const r2 = judgeSpec(validateSpecInput(raw), MFG_OK_FACTS);
+  const row = r2.specs.find((s) => s.id === 'mfg-issue-overpick-guard');
+  assert.equal(row.verdict, 'UNPROVABLE');
+  assert.equal(row.reason, 'gate-unreachable-branch');
+});

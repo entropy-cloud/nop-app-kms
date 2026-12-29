@@ -118,6 +118,16 @@
 | 2 | 循环累积/跨单据聚合/汇率折算不在 spec 表达面 | `settle()` 逐条分配循环累积主体、`sumOutstanding` 跨单据聚合 SQL、`toFunctional` 汇率折算函数均为过程/函数形态：spec-input-v1 AST 无循环/函数调用节点（schema 层硬拒绝），聚合只能以「聚合事实预投影」声明 | 规约只锁结果不变式（守恒 + 余额非负），循环正确性留 Java 实现 + 静态锚侧账——边界诚实化登记，不伪装为已声明验证 | 过程/编排形态归 schema v2 候选 #2 评估面 |
 | 3 | credit-check 触发链在 Java processor 非 FSM 面 | `ErpSalOrderProcessor.java:181` Java 调用点触发 `check()`，不在 FSM 迁移边/守卫上；trace 无 config 键投影 → 「配置门控分支」（`erp-sal.credit-check-level` 三级策略）不可从 trace 求值侧证 | `sal-credit-check-gate` 的谓词+分支只合成 fixture 双向覆盖（HARD_BLOCK/SOFT_WARNING 超额 VIOLATED、OFF 放行 SATISFIED）+ `ErpSalConstants.java:39-42` 静态侧账；无真实分支执行证据 | 随缺口 1（erp-runtime-capture）一并评估；如需真实分支证据还须 config 键入 trace 投影面 |
 | 4 | nop-rule 决策矩阵不接线 | `RuleDecisionMatrixModel` + 决策矩阵 xlsx 形态可表达信用检查谓词+策略分支（同构 `sal-credit-check-gate`），但 erp 全仓零 nop-rule 依赖/接线点（module-sales/*/pom.xml + app-erp-all/pom.xml 实测 0 命中） | 评估结论落档不落地：当前三级策略经 AppConfig 已满足，无接入动力；不引入 erp 架构变更 | 接线决策归 erp 架构面；重开事件 = erp 决策规则出现运行时可配置/热更新需求（WI12 计划 Deferred 已登记） |
+#### WI13 mfg 试点覆盖缺口清单（2026-12-29 追加）
+
+> 试点执行面：`docs/analysis/2026-12-29-wi13-third-domain-runbook.md`；规约选型权威为 WI13 计划 D1/D2。逐条缺口按「规约面 / 缺什么 / 影响（对账结论降级口径）/ 后续归属」登记。
+
+| # | 缺口 | 缺什么 | 影响（对账结论降级口径） | 后续归属 |
+| --- | --- | --- | --- | --- |
+| 1 | 聚合成本面无真实运行捕获 | `mfg-issue-cost-conservation-invariant`（materialCostDelta == Σ领料行出库成本）：mfg 8 面 trace steps 封闭键实测（{state,event,expectedKind,transitionId}，且无 `guardEvalResult`）无任何金额/config 投影，erp 无业务运行数据采集 harness | 该条 synthetic 降级 + 静态锚 Java 实现（`ErpMfgMaterialIssueConfirmProcessor.java:78-90`：generateMove→aggregateIssueMaterialCost→applyMaterialCostToWorkOrder）；`mfg-reconcile` 降级为「reader 加载 + 承载档一致性断言」，不宣称聚合面真实验证 | erp-runtime-capture 归 M5 前置件 (a)，随 WI15 裁定门一并考量（沿 WI10 缺口①/WI12 缺口①同口径） |
+| 2 | step 六段 Java 编排 / REQUIRES_NEW 凭证 / 跨域事务边界不在 spec 表达面 | confirm 编排（消耗控制→预留→回写→移动单→成本→过账）为 Java processor 过程形态：spec-input-v1 AST 无循环/函数节点；REQUIRES_NEW 出库凭证独立事务、mfg→inv→finance 跨域事务边界无表达键；CONFIRMED 瞬态→DONE 状态迁移只能 FSM trace 拓扑侧证（step ensures 因 requires/ensures 同环境求值不可含终态谓词，WI13 执行修正） | `mfg-issue-confirm-sequence` 只锁 requires（DRAFT ∧ 行非空）∧ ensures（移动单已生成 ∧ 成本非负），编排正确性留 Java 实现 + 静态锚侧账（分析档 §2 逐行实读）——边界诚实化登记 | 过程/编排形态归 schema v2 候选 #2 评估面（沿 WI12 缺口②同口径） |
+| 3 | config 门控不可从 trace 侧证 | `erp-mfg.reservation-enabled`（开关型）/`erp-mfg.over-pick-warning`（阈值放行型）触发链在 Java processor（`AbstractErpMfgMaterialIssueProcessor.java:153-155` / `warnIfOverPick:159`），非 FSM 迁移边/守卫；trace 无 config 键投影 → gate 分支不可从 trace 求值侧证 | `mfg-issue-reservation-config-gate` / `mfg-issue-overpick-guard` 只合成 fixture 双向覆盖（ON 消耗/OFF 零写、超量 warn/静默）+ `ErpMfgConstants.java:96/:98` 静态侧账；无真实分支执行证据 | 随缺口 1（erp-runtime-capture）一并评估；如需真实分支证据还须 config 键入 trace 投影面（沿 WI12 缺口③同口径） |
+| 4 | inventory 盘点域未立项 | 符号分派 gate（盘盈 INCOMING/盘亏 OUTGOING）≈ sales gate 分支已验形态、差异公式 invariant ≈ settle 守恒已验形态，形态增量薄；锚点（user-stories:80 + use-cases:122-133）与 trace 承载（ErpInvStockTake 面 6 面之一）已实测在位 | 不投入本轮条目数（3-5 上限内优先 mfg 多形态增量）；未覆盖域如实登记不伪装全覆盖 | WI13 计划 Deferred「inventory 盘点域规约试点」已登记（Successor Required: yes，重开事件 = runbook 方法面经 mfg 轮验证后第四域推广选型复评） |
 
 
 ## 5. 落地路线图

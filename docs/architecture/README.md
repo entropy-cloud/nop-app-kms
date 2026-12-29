@@ -34,3 +34,4 @@ Use `docs/design/` for app-layer feature and business design. Use `docs/architec
 - `module-boundaries.md` - package/module/domain ownership boundaries
 - `service-discovery-convention.md` - the cross-service self-description/discovery contract (root banner, capabilities, OpenAPI)
 - `project-attribution.md` - `profiles/<project>.profile.yaml` machine authority, `--project` mandatory first step, `<project>:<anchor>` attribution, `semantic-contract-v1` and `project-attribution-check-v1`
+- `spec-authoring-runbook.md` - 需求层规约（spec-input-v1）编写方法面 owner doc：锚定纪律（C1）/承载源实测先行（C2）/三形态选用/降级口径/disposition 通路/fixture 范式/schema v2 候选引用（工具基座 `tools/spec-obligations.mjs`）
