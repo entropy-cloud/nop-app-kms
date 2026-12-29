@@ -28,8 +28,8 @@ audit-rounds: 0
 ### M3 — 需求层规约 DSL 试点（finance，差分推理闭环）
 
 - [x] WI9 规约 schema 与判定引擎扩展（kms）：以 obligation-input-v1/semantic-core 为基座扩展 step requires/ensures/next 与 judgment invariant/gate 三种描述形态的封闭 schema + judge（不可判定的条目在 schema 层拒绝）；SourceRef 锚定 docs/requirements 条目（Owner: dsl-core-logic-formal-check-analysis.md §4.4；Deliverable: schema v1 + judge 扩展 + fixture 测试）
-- [ ] WI10 finance 试点闭环（含：product-baseline.md 补借贷平衡需求行并重锚 fixture source；spec-obligations judgment gate 互引环 hardening 补 E_* 码）（erp+kms）：借贷平衡守恒、结账序列步骤契约、汇兑重估差额 3-5 条规约声明 → 真实 trace 差分对账 → 覆盖缺口清单（"实现与描述一致"证据落台账；不要求静态求解）（Owner: 台账 §首跑 + 分析报告 §4.4；deps: WI9）
-- [ ] WI11 规约试点收口评审：试点证据（对账通过/发现的真实漂移条数）+ 三分类 Accountability 首次全量演练（声明不变式/命令式+结果不变式/显式豁免），产出「是否推进 M4/M5」的裁定建议（Owner: 分析报告 §7；deps: WI10）
+- [x] WI10 finance 试点闭环（含：product-baseline.md 补借贷平衡需求行并重锚 fixture source；spec-obligations judgment gate 互引环 hardening 补 E_* 码）（erp+kms）：借贷平衡守恒、结账序列步骤契约、汇兑重估差额 3-5 条规约声明 → 真实 trace 差分对账 → 覆盖缺口清单（"实现与描述一致"证据落台账；不要求静态求解）（Owner: 台账 §首跑 + 分析报告 §4.4；deps: WI9）
+- [ ] WI11 规约试点收口评审（含：source 行号锚 off-by-one 统一修正 [:20→:21/:29/:13 弱锚]；validateSourceRef 行语义校验入缺口清单；WAIVED 豁免样本补入演练）：试点证据（对账通过/发现的真实漂移条数）+ 三分类 Accountability 首次全量演练（声明不变式/命令式+结果不变式/显式豁免），产出「是否推进 M4/M5」的裁定建议（Owner: 分析报告 §7；deps: WI10）
 
 ### M4 — 规约推广与覆盖面扩展（WI11 裁定「推进」后）
 
@@ -92,6 +92,8 @@ graph TD
 
 ## Deep Audit Record
 
+- dispatch audit #audit-20261229-wi10-pilot-1-88d3c1f5 to audit-8
+- 2026-12-29 Deep Audit Record #audit-20261229-wi10-pilot-1-88d3c1f5：accepted（独立 auditor audit-8 跨仓实测复跑：npm run test:spec 36/36 + trace-reconcile 4/4 独立复现绿；kms 写集恰 9 文件与 42 并行脏面零交集、erp 单文件 commit 未沾染 ~199 脏面；E_GATE_CYCLE 三色 DFS 实质修复 seen 未用（含自引）；SourceRef 双前缀 + TRACE_SOURCE_VALUES 扩 wi23-manifest 键集不变；真实 trace 经只读 reader 投影断言真实计数非合成；2 漂移 + 4 缺口与结论档/§4.4 逐一实读一致；跨面 VIOLATED 落档口径约束表述诚实；plan-status --check exit=0。findings=items（1 minor non-blocking：source 行号锚 off-by-one——需求行实为 :21 而全链锚 :20 空行，:29/:13 弱语义锚，根因 validateSourceRef 不校验行语义，归 WI11 统一修正；1 观察：WAIVED 类演练素材薄，WI11 需补豁免样本））
 - dispatch audit #audit-20261229-wi7wi8-1-2fa8c5e6 to audit-7
 - 2026-12-29 Deep Audit Record #audit-20261229-wi7wi8-1-2fa8c5e6：accepted（独立 auditor audit-7 实测复跑：checker ENGINE=7/VAR=0/SELECTOR=0+warn24/ASSERT=5/其余=0 逐数字复核一致；6 commits 零脏面沾染；P1/P2/P3 抽验 13 文件语义保持；2 flux spec 独立复跑 exit=0；C10/C12 flake A/B 有据。findings=items（2 minor non-blocking：b0f37ac34 附带 2 文件时钟线统一未登记——已补登于计划 Closure 簿记节；共享 server 瞬态复跑绿——观察项）；Deferred 维持 FAIL：R5×7/diag×3/_exploration×2/AMIS 15 无运行入口/warn 24）
 - dispatch audit #audit-20261229-wi9-spec-1-f04a2e67 to audit-6
