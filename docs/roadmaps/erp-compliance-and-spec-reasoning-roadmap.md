@@ -29,7 +29,7 @@ audit-rounds: 0
 
 - [x] WI9 规约 schema 与判定引擎扩展（kms）：以 obligation-input-v1/semantic-core 为基座扩展 step requires/ensures/next 与 judgment invariant/gate 三种描述形态的封闭 schema + judge（不可判定的条目在 schema 层拒绝）；SourceRef 锚定 docs/requirements 条目（Owner: dsl-core-logic-formal-check-analysis.md §4.4；Deliverable: schema v1 + judge 扩展 + fixture 测试）
 - [x] WI10 finance 试点闭环（含：product-baseline.md 补借贷平衡需求行并重锚 fixture source；spec-obligations judgment gate 互引环 hardening 补 E_* 码）（erp+kms）：借贷平衡守恒、结账序列步骤契约、汇兑重估差额 3-5 条规约声明 → 真实 trace 差分对账 → 覆盖缺口清单（"实现与描述一致"证据落台账；不要求静态求解）（Owner: 台账 §首跑 + 分析报告 §4.4；deps: WI9）
-- [ ] WI11 规约试点收口评审（含：source 行号锚 off-by-one 统一修正 [:20→:21/:29/:13 弱锚]；validateSourceRef 行语义校验入缺口清单；WAIVED 豁免样本补入演练）：试点证据（对账通过/发现的真实漂移条数）+ 三分类 Accountability 首次全量演练（声明不变式/命令式+结果不变式/显式豁免），产出「是否推进 M4/M5」的裁定建议（Owner: 分析报告 §7；deps: WI10）
+- [x] WI11 规约试点收口评审（含：source 行号锚 off-by-one 统一修正 [:20→:21/:29/:13 弱锚]；validateSourceRef 行语义校验入缺口清单；WAIVED 豁免样本补入演练）：试点证据（对账通过/发现的真实漂移条数）+ 三分类 Accountability 首次全量演练（声明不变式/命令式+结果不变式/显式豁免），产出「是否推进 M4/M5」的裁定建议（Owner: 分析报告 §7；deps: WI10）
 
 ### M4 — 规约推广与覆盖面扩展（WI11 裁定「推进」后）
 
@@ -92,6 +92,8 @@ graph TD
 
 ## Deep Audit Record
 
+- dispatch audit #audit-20261229-wi11-gate-1-d6e5b2a9 to audit-9
+- 2026-12-29 Deep Audit Record #audit-20261229-wi11-gate-1-d6e5b2a9：accepted findings=items（独立 auditor audit-9 跨仓实测复跑：锚 off-by-one 实读 erp product-baseline.md 确认 :21 需求行实位，fixtures 修正全在位；npm run test:spec 36/36 + trace-reconcile 4/4 独立复现绿；STRUCT-19 ×6 豁免形态与 erp checker-exemption-registry §9 逐字段吻合；三分类 7/7 落位经 kinds 实读抽验，2 漂移与 WI10 结论档一致；M4 C1-C4 可执行可验收、M5 暂缓求解器+前置件+T1-T3 与 WI15 裁定门定义相容、schema v2 候选 5 项与缺口①②④⑤映射无遗漏（③归 WI18）；WI11 行 3 项逐项闭环；commit 719a64e 写集恰 7 文件零并行混入。findings=items（3 minor non-blocking：评审档 §3 子节编号格式瑕疵；erp-runtime-capture 前置件无 roadmap 承载行——WI15 裁定时落行；台账措辞略过头）。另：check-roadmap-consistency 对 erp-analysis-convergence-roadmap strictGate=fail 为先存问题，与本 commit 无关）
 - dispatch audit #audit-20261229-wi10-pilot-1-88d3c1f5 to audit-8
 - 2026-12-29 Deep Audit Record #audit-20261229-wi10-pilot-1-88d3c1f5：accepted（独立 auditor audit-8 跨仓实测复跑：npm run test:spec 36/36 + trace-reconcile 4/4 独立复现绿；kms 写集恰 9 文件与 42 并行脏面零交集、erp 单文件 commit 未沾染 ~199 脏面；E_GATE_CYCLE 三色 DFS 实质修复 seen 未用（含自引）；SourceRef 双前缀 + TRACE_SOURCE_VALUES 扩 wi23-manifest 键集不变；真实 trace 经只读 reader 投影断言真实计数非合成；2 漂移 + 4 缺口与结论档/§4.4 逐一实读一致；跨面 VIOLATED 落档口径约束表述诚实；plan-status --check exit=0。findings=items（1 minor non-blocking：source 行号锚 off-by-one——需求行实为 :21 而全链锚 :20 空行，:29/:13 弱语义锚，根因 validateSourceRef 不校验行语义，归 WI11 统一修正；1 观察：WAIVED 类演练素材薄，WI11 需补豁免样本））
 - dispatch audit #audit-20261229-wi7wi8-1-2fa8c5e6 to audit-7
