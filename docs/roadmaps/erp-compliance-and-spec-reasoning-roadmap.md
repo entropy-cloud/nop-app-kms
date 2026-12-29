@@ -27,8 +27,8 @@ audit-rounds: 0
 
 ### M3 — 需求层规约 DSL 试点（finance，差分推理闭环）
 
-- [ ] WI9 规约 schema 与判定引擎扩展（kms）：以 obligation-input-v1/semantic-core 为基座扩展 step requires/ensures/next 与 judgment invariant/gate 三种描述形态的封闭 schema + judge（不可判定的条目在 schema 层拒绝）；SourceRef 锚定 docs/requirements 条目（Owner: dsl-core-logic-formal-check-analysis.md §4.4；Deliverable: schema v1 + judge 扩展 + fixture 测试）
-- [ ] WI10 finance 试点闭环（erp+kms）：借贷平衡守恒、结账序列步骤契约、汇兑重估差额 3-5 条规约声明 → 真实 trace 差分对账 → 覆盖缺口清单（"实现与描述一致"证据落台账；不要求静态求解）（Owner: 台账 §首跑 + 分析报告 §4.4；deps: WI9）
+- [x] WI9 规约 schema 与判定引擎扩展（kms）：以 obligation-input-v1/semantic-core 为基座扩展 step requires/ensures/next 与 judgment invariant/gate 三种描述形态的封闭 schema + judge（不可判定的条目在 schema 层拒绝）；SourceRef 锚定 docs/requirements 条目（Owner: dsl-core-logic-formal-check-analysis.md §4.4；Deliverable: schema v1 + judge 扩展 + fixture 测试）
+- [ ] WI10 finance 试点闭环（含：product-baseline.md 补借贷平衡需求行并重锚 fixture source；spec-obligations judgment gate 互引环 hardening 补 E_* 码）（erp+kms）：借贷平衡守恒、结账序列步骤契约、汇兑重估差额 3-5 条规约声明 → 真实 trace 差分对账 → 覆盖缺口清单（"实现与描述一致"证据落台账；不要求静态求解）（Owner: 台账 §首跑 + 分析报告 §4.4；deps: WI9）
 - [ ] WI11 规约试点收口评审：试点证据（对账通过/发现的真实漂移条数）+ 三分类 Accountability 首次全量演练（声明不变式/命令式+结果不变式/显式豁免），产出「是否推进 M4/M5」的裁定建议（Owner: 分析报告 §7；deps: WI10）
 
 ### M4 — 规约推广与覆盖面扩展（WI11 裁定「推进」后）
@@ -92,6 +92,8 @@ graph TD
 
 ## Deep Audit Record
 
+- dispatch audit #audit-20261229-wi9-spec-1-f04a2e67 to audit-6
+- accepted #audit-20261229-wi9-spec-1-f04a2e67 findings=none: commit bfa34e1 写集恰 6 文件无越界，kms 并行脏面未吞；源码抽验 INPUT_KEYS/factsShape、E_* 码集逐字、schema 层硬拒绝全在 validateSpecInput，三值 judge+witness+replaySpecWitness 自实现（未 import semantic-core replayWitness），projectTraceFacts 纯函数五键；npm run test:spec 独立复跑 25/25 绿（judgment: 前缀正反/E_AGG_NON_PROJECTABLE/0.1+0.2==0.3 精确性/witness 重放均实测在测）；finance invariant 实表达 Σdebit==Σcredit；plan-status --check exit=0 receipt PASS。2 minor 已裁定可接受：①E_TRACE_INVALID 手工校验替代（计划允许、测试覆盖）②source 锚 product-baseline.md:40 语义最近条目妥协（WI10 重锚或登记 issue）；附非 blocking 观察：judgment gate 互引环无校验（seen 未用），hardening 归 WI10 计划范围（audit-6）
 - dispatch audit #audit-20261229-wi2-refine-1-6ad41b93 to audit-5
 - 2026-12-29：WI2 closure accepted（audit-20261229-wi2-refine-1-6ad41b93，independent auditor audit-5）。实测复跑：test:erp-rules 24/24；五 checker FAIL 2029→626（STRUCT-08 54/22 文件与登记一致、STRUCT-04 16/8 方案 B 拍板前置、ORM-01 33、SELECTOR 38+24 warn、CATCH-SWALLOW 0+104、CLEANUP 0、CTRL-SVC 1 待裁定）；commit a96fd58 12 文件恰为计划写集；receipt integrity PASS。findings：2 minor（GRAPHQL-ASSERT diag 实为 3 非 4、flux visual 不在 warn 面），均不阻塞，归 WI8 派单口径注意项。
 - dispatch audit #audit-20261229-wi3-export-1-b19e4f8a to audit-4
