@@ -13,7 +13,7 @@ audit-rounds: 0
 
 ### M1 — 裁定与登记面（一切收敛的前提）
 
-- [ ] WI1 豁免登记文档落地（erp `docs/architecture/checker-exemption-registry.md`）：逐簇裁定 CATCH-SWALLOW×119（白名单口径：recordFailure 显式消费/`ignore` 形态/降 warn）、CTRL-SVC×12（含 IErpApsAtpCtpService 接口裁定）、STRUCT-04×678（DAO 通道分层）、STRUCT-05×100、STRUCT-08×129、STRUCT-11×27（看板/报表 BizModel）、STRUCT-14 hr×2、STRUCT-19×6（provider 适配 DTO）、ORM-01 rate 词干、ORM-06「360」、ORM-08 uk_config_org、module-common-test、ErpFinPostingException、TEST-VAR _cases 并存、E2E diag/dbg 灰区、共享 teardown 清理口径（Owner: kms 台账首跑节；Deliverable: 登记文档 + 逐簇裁定记录）
+- [x] WI1 豁免登记文档落地（erp `docs/architecture/checker-exemption-registry.md`）：逐簇裁定 CATCH-SWALLOW×119（白名单口径：recordFailure 显式消费/`ignore` 形态/降 warn）、CTRL-SVC×12（含 IErpApsAtpCtpService 接口裁定）、STRUCT-04×678（DAO 通道分层）、STRUCT-05×100、STRUCT-08×129、STRUCT-11×27（看板/报表 BizModel）、STRUCT-14 hr×2、STRUCT-19×6（provider 适配 DTO）、ORM-01 rate 词干、ORM-06「360」、ORM-08 uk_config_org、module-common-test、ErpFinPostingException、TEST-VAR _cases 并存、E2E diag/dbg 灰区、共享 teardown 清理口径（Owner: kms 台账首跑节；Deliverable: 登记文档 + 逐簇裁定记录）
 - [ ] WI2 kms 检查器误报面收敛（依 WI1 裁定改造 5 工具：白名单/ignore 识别/DAO 通道分层/ORM-01 词干细化/多行签名 @Name 识别；判罚口径变更须同步测试 fixture）（Owner: 台账首跑节；deps: WI1）
 - [ ] WI3 kms erp-codegraph 数据面重导出（nop-code index/export 链路）+ check-biz-param-contract / check-arch-patterns 复跑，回填台账（Owner: 台账；deps: 无）
 - [ ] WI4 文档债清理（nop-entropy）：nop-constraint 7 篇设计文档状态行「目标架构（未落地）」改为实况、`service-layer-orchestration.md:113/:179` 孤立 _task 文件引用与磁盘脱节修正（Owner: 对应文档；deps: 无；执行仓 nop-entropy 走其 plan 流程）
@@ -92,4 +92,5 @@ graph TD
 
 ## Deep Audit Record
 
-（append-only）
+- dispatch audit #audit-20261229-wi1-registry-1-c73be9d4 to audit-3
+- accepted #audit-20261229-wi1-registry-1-c73be9d4 findings=none: 22 簇/1544+135 命中数与 5 份首跑 JSON 实测一致、13 处 file:line 抽验属实、507/461/711 三档统计自洽、提交仅 1 文件（3769101bc，首次误吞并行 staged 5 文件已 soft-reset 重做核验干净）；P3 备注不阻塞——TEST-VAR×48 为清单核对非逐文件实读，WI7 执行时逐文件确认（audit-3）
