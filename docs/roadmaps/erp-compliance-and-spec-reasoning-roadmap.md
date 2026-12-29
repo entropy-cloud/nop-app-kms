@@ -33,7 +33,7 @@ audit-rounds: 0
 
 ### M4 — 规约推广与覆盖面扩展（WI11 裁定「推进」后）
 
-- [ ] WI12 sales 试点（信用检查/核销守恒——验证「谓词+配置门控分支」形态 + nop-rule 决策矩阵接入面）（deps: WI11）
+- [x] WI12 sales 试点（信用检查/核销守恒——验证「谓词+配置门控分支」形态 + nop-rule 决策矩阵接入面）（deps: WI11）
 - [ ] WI13 第三个域推广（按 WI11 证据选型，候选 mfg 领料/inventory 盘点）+ 规约编写 runbook 沉淀（Owner: docs/architecture/ 新 owner doc）（deps: WI12）
 - [ ] WI14 feature-coverage 扩全 19 域（erp check-feature-coverage 登记 46→全量特性；none/full 分布作为持续面）（Owner: feature-coverage.md；deps: 无，可与 M3 并行）
 
@@ -94,6 +94,7 @@ graph TD
 
 - dispatch verify #verify-20261229-wi4-docdebt-1-4ea9c611 to lead-verify
 - 2026-12-29 WI4 closure verified（lead 抽验 + executor 报告，docs-only 小任务按直接任务口径处理未走全 plan 流程）：entropy de4b431acb（9 文件：nop-constraint 7 篇状态行精确实况化【WI1-WI3 已落地 + 求解器 SPI 未接线/Transition emission/自动挂接为后续项】+ design README 同步 + ai-dev/logs 条目）+ erp db84ec8e9（service-layer-orchestration.md :113/:179 孤立 task.xml 引用对齐磁盘实况，示例改指 ErpPurReceiveApproveProcessor.java）。事实修正备案：简报「7 篇标未落地」前提过时（entropy 并行 WI12 已改「已实现」，本任务实为粒度精化）；状态行实测比对通过、timeliness/garbled hook 通过（全仓各 1 条既有违规非本任务引入）。docs-only 零代码风险，verifier=lead-verify（非独立 subagent，因任务量级与 docs-only 性质按 roadmap 指南「small low-risk tasks stay direct」口径处理）
+- 2026-12-29：closure audit #audit-20261229-wi12-sales-1-3c7e60d8（audit-10，独立实测复跑 44/44 + 3/3 + plan-status exit=0）accepted，findings=none——C2 硬门证据链（13 面承载档表零金额/config 键）、规约质量（5 主+6 helper、witness 重放断言实存）、erp :22 强锚/:32 弱锚+加注、面数 15→13 勘误与 ReceiptSettler 锚行实读修正均落分析档；C1-C4 逐条闭环
 - dispatch audit #audit-20261229-wi11-gate-1-d6e5b2a9 to audit-9
 - 2026-12-29 Deep Audit Record #audit-20261229-wi11-gate-1-d6e5b2a9：accepted findings=items（独立 auditor audit-9 跨仓实测复跑：锚 off-by-one 实读 erp product-baseline.md 确认 :21 需求行实位，fixtures 修正全在位；npm run test:spec 36/36 + trace-reconcile 4/4 独立复现绿；STRUCT-19 ×6 豁免形态与 erp checker-exemption-registry §9 逐字段吻合；三分类 7/7 落位经 kinds 实读抽验，2 漂移与 WI10 结论档一致；M4 C1-C4 可执行可验收、M5 暂缓求解器+前置件+T1-T3 与 WI15 裁定门定义相容、schema v2 候选 5 项与缺口①②④⑤映射无遗漏（③归 WI18）；WI11 行 3 项逐项闭环；commit 719a64e 写集恰 7 文件零并行混入。findings=items（3 minor non-blocking：评审档 §3 子节编号格式瑕疵；erp-runtime-capture 前置件无 roadmap 承载行——WI15 裁定时落行；台账措辞略过头）。另：check-roadmap-consistency 对 erp-analysis-convergence-roadmap strictGate=fail 为先存问题，与本 commit 无关）
 - dispatch audit #audit-20261229-wi10-pilot-1-88d3c1f5 to audit-8
