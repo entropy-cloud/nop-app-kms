@@ -22,8 +22,8 @@ audit-rounds: 0
 
 - [ ] WI5 ORM-02 unique-key 缺 constraint×192 全仓修复（erp model/*.orm.xml 保护区——plan 须走 dual-agent-approval；随 mvn 增量重生成 + DDL 复核）（Owner: orm-model-design.md UK 规则；deps: WI1）
 - [ ] WI6 ORM-07 单据头四公共字段×50 + ORM-01 金额 DECIMAL/domain×43 修复（同保护区口径；ORM-01 以 WI2 词干细化后清单为准）（Owner: domain-design-guidelines 公共字段节；deps: WI1, WI2）
-- [ ] WI7 TEST-GRAPHQL-ENGINE×38 直调测试改造（经 IGraphQLEngine/executeRpc 重写；按域分批：dashboard/report/masking/barcode 等）+ TEST-VAR-PASSTHROUGH 真实项 @var: 化（Owner: write-tests.md；deps: WI1）
-- [ ] WI8 E2E 真实违规修复（SELECTOR×62 去 DOM 选择器下沉 adapter 层、GRAPHQL-ASSERT×13 改 /r/ 断言、CLEANUP×14 补产物清理；灰区项以 WI1 裁定为准）（Owner: e2e-runbook.md 强制节；deps: WI1）
+- [x] WI7 TEST-GRAPHQL-ENGINE×38 直调测试改造（经 IGraphQLEngine/executeRpc 重写；按域分批：dashboard/report/masking/barcode 等）+ TEST-VAR-PASSTHROUGH 真实项 @var: 化（Owner: write-tests.md；deps: WI1）
+- [x] WI8 E2E 真实违规修复（SELECTOR×62 去 DOM 选择器下沉 adapter 层、GRAPHQL-ASSERT×13 改 /r/ 断言、CLEANUP×14 补产物清理；灰区项以 WI1 裁定为准）（Owner: e2e-runbook.md 强制节；deps: WI1）
 
 ### M3 — 需求层规约 DSL 试点（finance，差分推理闭环）
 
@@ -92,6 +92,8 @@ graph TD
 
 ## Deep Audit Record
 
+- dispatch audit #audit-20261229-wi7wi8-1-2fa8c5e6 to audit-7
+- 2026-12-29 Deep Audit Record #audit-20261229-wi7wi8-1-2fa8c5e6：accepted（独立 auditor audit-7 实测复跑：checker ENGINE=7/VAR=0/SELECTOR=0+warn24/ASSERT=5/其余=0 逐数字复核一致；6 commits 零脏面沾染；P1/P2/P3 抽验 13 文件语义保持；2 flux spec 独立复跑 exit=0；C10/C12 flake A/B 有据。findings=items（2 minor non-blocking：b0f37ac34 附带 2 文件时钟线统一未登记——已补登于计划 Closure 簿记节；共享 server 瞬态复跑绿——观察项）；Deferred 维持 FAIL：R5×7/diag×3/_exploration×2/AMIS 15 无运行入口/warn 24）
 - dispatch audit #audit-20261229-wi9-spec-1-f04a2e67 to audit-6
 - accepted #audit-20261229-wi9-spec-1-f04a2e67 findings=none: commit bfa34e1 写集恰 6 文件无越界，kms 并行脏面未吞；源码抽验 INPUT_KEYS/factsShape、E_* 码集逐字、schema 层硬拒绝全在 validateSpecInput，三值 judge+witness+replaySpecWitness 自实现（未 import semantic-core replayWitness），projectTraceFacts 纯函数五键；npm run test:spec 独立复跑 25/25 绿（judgment: 前缀正反/E_AGG_NON_PROJECTABLE/0.1+0.2==0.3 精确性/witness 重放均实测在测）；finance invariant 实表达 Σdebit==Σcredit；plan-status --check exit=0 receipt PASS。2 minor 已裁定可接受：①E_TRACE_INVALID 手工校验替代（计划允许、测试覆盖）②source 锚 product-baseline.md:40 语义最近条目妥协（WI10 重锚或登记 issue）；附非 blocking 观察：judgment gate 互引环无校验（seen 未用），hardening 归 WI10 计划范围（audit-6）
 - dispatch audit #audit-20261229-wi2-refine-1-6ad41b93 to audit-5
