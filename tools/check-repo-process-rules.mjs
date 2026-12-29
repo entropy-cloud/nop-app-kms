@@ -25,6 +25,8 @@
 // 用法:
 //   node tools/check-repo-process-rules.mjs --repo <path> [--ref <base>] [--json] [--report <file>] [--facts]
 // 退出码: 0=无 FAIL；1=存在 FAIL 或零判定对象（零输出即失败）；2=用法/git/IO 错误（不静默跳过）。
+// WI18 棘轮（模式 b）：[--emit-baseline <file>] 写快照（exit 0）；[--baseline <file>] 计数版子集对账（绿 0 / 红 1）；
+//   两旗标缺省时行为不变（FAIL 即 exit 1）。语义权威 tools/lib/ratchet-baseline.mjs。
 // 输出确定性：不落时间戳（当日日志文件名由运行日历日推导，属判定依据而非输出内容）。
 
 import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
@@ -33,6 +35,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { buildReport, exitCode as reportExitCode, makeCheck, renderReport } from './fsm-lib/report.mjs';
+import { applyBaselineMode } from './lib/ratchet-baseline.mjs';
 
 const PROGRAM = 'check-repo-process-rules.mjs';
 
@@ -50,6 +53,8 @@ function parseArgs(argv) {
     else if (a === '--json') opts.json = true;
     else if (a === '--facts') opts.facts = true;
     else if (a === '--report') opts.report = argv[++i];
+    else if (a === '--emit-baseline') opts.emitBaseline = argv[i + 1] && !argv[i + 1].startsWith('--') ? argv[++i] : true;
+    else if (a === '--baseline') opts.baseline = argv[++i];
     else fail(`未知参数 ${a}`, 2);
   }
   if (!opts.repo) fail('缺少 --repo <path>', 2);
@@ -384,6 +389,12 @@ function main() {
   if (opts.facts) console.log(`facts: changed=${face.changed.length} untracked=${face.untracked.length} ref=${face.ref ?? 'HEAD'}`);
   const total = face.changed.length + face.untracked.length;
   if (total === 0) {
+    if (opts.baseline || opts.emitBaseline) {
+      // 干净 checkout（CI 形态）属正常零面：零命中 ⊆ 任意 baseline，平凡绿——不属命中减少的静默盲区，
+      // 显式打印后退出（见 tools/lib/ratchet-baseline.mjs 头注释零判定对象边界）。
+      console.log('changed=0 untracked=0 ref=' + (opts.ref ?? 'HEAD') + '（零变更面）');
+      process.exit(applyBaselineMode({ tool: PROGRAM, report: { models: [] }, emitBaseline: opts.emitBaseline, baselinePath: opts.baseline, zeroFace: !opts.emitBaseline }));
+    }
     fail('零判定对象：变更面为空（工作区无未提交变更' + (opts.ref ? `，--ref ${opts.ref} 对照面也为空` : '') + '）——零输出即失败', 1);
   }
   const { report } = runRepoProcessChecks(opts.repo, face);
@@ -395,6 +406,9 @@ function main() {
   }
   if (opts.json) console.log(JSON.stringify(report, null, 2));
   else console.log(renderReport(report));
+  if (opts.emitBaseline || opts.baseline) {
+    process.exit(applyBaselineMode({ tool: PROGRAM, report, emitBaseline: opts.emitBaseline, baselinePath: opts.baseline }));
+  }
   process.exit(code);
 }
 

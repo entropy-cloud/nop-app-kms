@@ -1,0 +1,19 @@
+{
+  "schema": "ratchet-baseline-v1",
+  "tool": "check-test-e2e-rules.mjs",
+  "generatedAt": "2026-12-29T13:38:54.293Z",
+  "keys": {
+    "module-contract/erp-ct-service/src/test/java/app/erp/ct/service/TestErpCtResponseMasking.java|TEST-GRAPHQL-ENGINE|测试代码面引用 BizModel 类型但无 IGraphQLEngine/executeRpc——BizModel 方法测试须经引擎通道（命中须复核是否误纳）": 1,
+    "module-contract/erp-ct-service/src/test/java/app/erp/ct/service/entity/TestVolumeDiscountBandBoundary.java|TEST-GRAPHQL-ENGINE|测试代码面引用 BizModel 类型但无 IGraphQLEngine/executeRpc——BizModel 方法测试须经引擎通道（命中须复核是否误纳）": 1,
+    "module-hr/erp-hr-service/src/test/java/app/erp/hr/service/TestErpHrResponseMasking.java|TEST-GRAPHQL-ENGINE|测试代码面引用 BizModel 类型但无 IGraphQLEngine/executeRpc——BizModel 方法测试须经引擎通道（命中须复核是否误纳）": 1,
+    "module-hr/erp-hr-service/src/test/java/app/erp/hr/service/entity/TestErpHrSalarySimulationFieldReader.java|TEST-GRAPHQL-ENGINE|测试代码面引用 BizModel 类型但无 IGraphQLEngine/executeRpc——BizModel 方法测试须经引擎通道（命中须复核是否误纳）": 1,
+    "module-manufacturing/erp-mfg-service/src/test/java/app/erp/mfg/service/TestErpMfgResponseMasking.java|TEST-GRAPHQL-ENGINE|测试代码面引用 BizModel 类型但无 IGraphQLEngine/executeRpc——BizModel 方法测试须经引擎通道（命中须复核是否误纳）": 1,
+    "module-master-data/erp-md-service/src/test/java/app/erp/md/service/TestErpMdResponseMasking.java|TEST-GRAPHQL-ENGINE|测试代码面引用 BizModel 类型但无 IGraphQLEngine/executeRpc——BizModel 方法测试须经引擎通道（命中须复核是否误纳）": 1,
+    "module-purchase/erp-pur-service/src/test/java/app/erp/pur/service/TestErpPurMdResponseMasking.java|TEST-GRAPHQL-ENGINE|测试代码面引用 BizModel 类型但无 IGraphQLEngine/executeRpc——BizModel 方法测试须经引擎通道（命中须复核是否误纳）": 1,
+    "tests/e2e/diag-all-errors.spec.ts|E2E-GRAPHQL-ASSERT|spec 内出现 graphql URL + 请求拦截/等待断言（waitFor*/route/on）——flux 页面只断言 /r/（diag* 调试 spec 待用户裁定维持 FAIL，登记 §19）": 1,
+    "tests/e2e/diag-deep.spec.ts|E2E-GRAPHQL-ASSERT|spec 内出现 graphql URL + 请求拦截/等待断言（waitFor*/route/on）——flux 页面只断言 /r/（diag* 调试 spec 待用户裁定维持 FAIL，登记 §19）": 1,
+    "tests/e2e/diag-deep2.spec.ts|E2E-GRAPHQL-ASSERT|spec 内出现 graphql URL + 请求拦截/等待断言（waitFor*/route/on）——flux 页面只断言 /r/（diag* 调试 spec 待用户裁定维持 FAIL，登记 §19）": 1,
+    "tests/e2e/visual/_exploration/snapshot-feasibility.exploration.spec.ts|E2E-GRAPHQL-ASSERT|spec 内出现 graphql URL + 请求拦截/等待断言（waitFor*/route/on）——flux 页面只断言 /r/（diag* 调试 spec 待用户裁定维持 FAIL，登记 §19）": 1,
+    "tests/e2e/visual/_exploration/snapshot-feasibility.measure.spec.ts|E2E-GRAPHQL-ASSERT|spec 内出现 graphql URL + 请求拦截/等待断言（waitFor*/route/on）——flux 页面只断言 /r/（diag* 调试 spec 待用户裁定维持 FAIL，登记 §19）": 1
+  }
+}

@@ -19,6 +19,7 @@
     "check:biz-structure": "node tools/check-biz-structure.mjs --repo ../nop-app-erp --orm analyzed/erp-orm --report _tmp/erp-rules/biz-structure.json",
     "check:orm-rules": "node tools/check-orm-model-rules.mjs --repo ../nop-app-erp --report _tmp/erp-rules/orm-rules.json",
     "check:test-e2e": "node tools/check-test-e2e-rules.mjs --repo ../nop-app-erp --report _tmp/erp-rules/test-e2e.json",
-    "check:repo-process": "node tools/check-repo-process-rules.mjs --repo ../nop-app-erp --report _tmp/erp-rules/repo-process.json"
+    "check:repo-process": "node tools/check-repo-process-rules.mjs --repo ../nop-app-erp --report _tmp/erp-rules/repo-process.json",
+    "check:ci-gate": "node tools/run-ci-gate.mjs"
   }
 }

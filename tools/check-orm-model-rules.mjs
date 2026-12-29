@@ -50,6 +50,8 @@
 // 用法:
 //   node tools/check-orm-model-rules.mjs --repo /Volumes/data2/app/nop-app-erp [--json] [--report <file>] [--facts]
 // 退出码: 0=无 FAIL；1=存在 FAIL 或零个 orm.xml（零输出即失败）；2=用法/IO/解析错误。
+// WI18 棘轮（模式 b）：[--emit-baseline <file>] 写快照（exit 0）；[--baseline <file>] 计数版子集对账（绿 0 / 红 1）；
+//   两旗标缺省时行为不变（FAIL 即 exit 1）。语义权威 tools/lib/ratchet-baseline.mjs。
 
 import { existsSync, readdirSync, readFileSync, mkdirSync, writeFileSync, realpathSync } from 'node:fs';
 import path from 'node:path';
@@ -57,6 +59,7 @@ import { fileURLToPath } from 'node:url';
 
 import { parseXmlLoose } from './xml-loose.mjs';
 import { buildReport, exitCode as reportExitCode, makeCheck, renderReport } from './fsm-lib/report.mjs';
+import { applyBaselineMode } from './lib/ratchet-baseline.mjs';
 
 const PROGRAM = 'check-orm-model-rules.mjs';
 
@@ -73,6 +76,8 @@ function parseArgs(argv) {
     else if (a === '--json') opts.json = true;
     else if (a === '--report') opts.report = argv[++i];
     else if (a === '--facts') opts.facts = true;
+    else if (a === '--emit-baseline') opts.emitBaseline = argv[i + 1] && !argv[i + 1].startsWith('--') ? argv[++i] : true;
+    else if (a === '--baseline') opts.baseline = argv[++i];
     else fail(`未知参数 ${a}`, 2);
   }
   if (!opts.repo) fail('缺少 --repo <erp-root>', 2);
@@ -421,6 +426,9 @@ function main() {
   }
   if (opts.json) console.log(JSON.stringify(report, null, 2));
   else console.log(renderReport(report, { extraLines: (m) => (m.model.startsWith('ORM-06') ? m.warns ?? [] : []) }));
+  if (opts.emitBaseline || opts.baseline) {
+    process.exit(applyBaselineMode({ tool: PROGRAM, report, emitBaseline: opts.emitBaseline, baselinePath: opts.baseline }));
+  }
   process.exit(code);
 }
 

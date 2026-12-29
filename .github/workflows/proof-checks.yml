@@ -24,3 +24,27 @@ jobs:
         run: node tools/check-coverage.mjs --verify-convergence --out _tmp/wi2/convergence-check.json
       - name: Roadmap checkbox consistency (live checker run)
         run: node tools/check-roadmap-consistency.mjs --roadmap docs/roadmaps/erp-analysis-convergence-roadmap.md --coverage _tmp/wi2/coverage.json
+
+  # WI18：五 checker 棘轮对账 + 规约对账门进常态验证链（计划 docs/plans/erp-compliance-and-spec-reasoning/
+  # 2026-12-29-2130-wi18-ci-gate-plan.md Phase 2）。选型 = 扩展本 workflow（不新建 CI 系统，erp 侧不新增 workflow——
+  # kms 工具链不在 erp 仓内，erp CI 无法反向承载；erp compliance.yml 既有 one-way baseline 门与本棘轮语义对齐）。
+  # 非零即红——不得 continue-on-error / || true（沿 nop-entropy invariant-gate 纪律）。
+  # 残留风险（计划已登记）：runner 需同 org 双仓 checkout 权限；本地无法实测 runner 环境，
+  # 若首跑因 nop-app-erp 仓不可达（404/权限）失败，处置 = 补权限或按计划 Decision 降级为本地门并如实记录。
+  erp-rules-ci-gate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Checkout sibling nop-app-erp (staging dir under workspace)
+        uses: actions/checkout@v4
+        with:
+          repository: entropy-cloud/nop-app-erp
+          ref: master
+          path: _sibling-nop-app-erp
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '25'
+      - name: Move sibling repo to ../nop-app-erp (checker --repo relative position)
+        run: mv "$GITHUB_WORKSPACE/_sibling-nop-app-erp" "$GITHUB_WORKSPACE/../nop-app-erp"
+      - name: Aggregate CI gate (test:erp-rules → five-checker ratchet --baseline → test:spec → check:proofs + check:docs)
+        run: npm run check:ci-gate

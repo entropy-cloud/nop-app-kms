@@ -1,0 +1,8 @@
+{
+  "schema": "ratchet-baseline-v1",
+  "tool": "check-java-platform-style.mjs",
+  "generatedAt": "2026-12-29T13:38:48.321Z",
+  "keys": {
+    "module-aps/erp-aps-dao/src/main/java/app/erp/aps/biz/IErpApsAtpCtpService.java|STYLE-CTRL-SVC-NAMING|no-controller-service-naming — public interface IErpApsAtpCtpService {": 1
+  }
+}
