@@ -1,0 +1,66 @@
+{
+  "schema": "spec-input-v1",
+  "factsShape": {
+    "voucherId": "string",
+    "debit": "bigint",
+    "credit": "bigint",
+    "docStatus": "string",
+    "periodLocked": "boolean"
+  },
+  "specs": [
+    {
+      "id": "fin-balance-invariant",
+      "kind": "invariant",
+      "subject": "finance-voucher",
+      "assert": "aggDebit == aggCredit",
+      "aggregates": { "aggDebit": "debit", "aggCredit": "credit" },
+      "source": { "file": "../nop-app-erp/docs/requirements/product-baseline.md", "line": 20 }
+    },
+    {
+      "id": "fin-balance-required",
+      "kind": "judgment",
+      "subject": "finance-voucher",
+      "invariant": "aggDebit == aggCredit",
+      "source": { "file": "../nop-app-erp/docs/requirements/product-baseline.md", "line": 20 }
+    },
+    {
+      "id": "fin-post-repost-rejected",
+      "kind": "judgment",
+      "subject": "finance-voucher",
+      "invariant": "stepErrorCount >= 1",
+      "source": { "file": "../nop-app-erp/docs/requirements/product-baseline.md", "line": 29 }
+    },
+    {
+      "id": "fin-post-idempotent",
+      "kind": "judgment",
+      "subject": "finance-voucher",
+      "invariant": "docStatus == 'POSTED'",
+      "gate": { "on": "docStatus == 'POSTED'", "then": ["fin-post-repost-rejected"], "else": ["fin-balance-required"] },
+      "source": { "file": "../nop-app-erp/docs/requirements/product-baseline.md", "line": 29 }
+    },
+    {
+      "id": "fin-post-guard",
+      "kind": "judgment",
+      "subject": "finance-voucher",
+      "invariant": "guardErrorCount >= 1",
+      "gate": { "on": "periodLocked", "then": ["fin-balance-required"], "else": ["fin-balance-required"] },
+      "source": { "file": "../nop-app-erp/docs/requirements/product-baseline.md", "line": 29 }
+    },
+    {
+      "id": "fin-post-step",
+      "kind": "step",
+      "requires": ["judgment:fin-post-idempotent", "judgment:fin-post-guard"],
+      "ensures": ["guardErrorCount >= 1"],
+      "next": [],
+      "source": { "file": "../nop-app-erp/docs/requirements/product-baseline.md", "line": 29 }
+    },
+    {
+      "id": "fin-close-sequence",
+      "kind": "step",
+      "requires": [],
+      "ensures": ["transitionCount >= 4", "stepErrorCount >= 1"],
+      "next": [],
+      "source": { "file": "../nop-app-erp/docs/requirements/product-baseline.md", "line": 13 }
+    }
+  ]
+}

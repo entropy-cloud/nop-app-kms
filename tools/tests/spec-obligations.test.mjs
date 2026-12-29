@@ -155,7 +155,8 @@ test('spec-schema-tests: traceFacts non-synthetic source and bad step shape reje
     id: 'i1', kind: 'invariant', subject: 's', assert: 'posted == true',
     source: { file: 'docs/requirements/product-baseline.md', line: 40 },
   }], { factsShape: FACTS_SHAPE_FIN, traceFacts: tf });
-  errCode(() => validateSpecInput(mk({ source: 'wi23-manifest', steps: [] })), 'E_TRACE_INVALID');
+  // WI10 D2 后 'wi23-manifest' 已入封闭集；非法 source 反样本改用未登记值。
+  errCode(() => validateSpecInput(mk({ source: 'wi23', steps: [] })), 'E_TRACE_INVALID');
   errCode(() => validateSpecInput(mk({
     source: 'synthetic',
     steps: [{ state: 'A', event: 'e', expectedKind: 'no-such-kind' }],
@@ -348,7 +349,7 @@ test('spec-judge-tests: projectTraceFacts rejects non-trace shapes with E_TRACE_
 });
 
 /* ─────────── verify key: spec-finance-mini（Phase 3 端到端 fixture）─────────── */
-/* 注：finance 借贷平衡样例为合成数据；真实 trace 对账归 WI10（D5，traceFacts.source 仅 synthetic）。 */
+/* 注：finance 借贷平衡样例为合成数据；真实 trace 对账由 WI10 trace-reconcile.test.mjs 承担。 */
 
 test('spec-finance-mini: finance loan-balance fixture end-to-end both directions', async () => {
   const fixturePath = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'data', 'spec', 'finance-loan-balance.json');
@@ -371,4 +372,131 @@ test('spec-finance-mini: finance loan-balance fixture end-to-end both directions
   const t = judgeSpec(v, BALANCED_FACTS);
   assert.equal(t.specs.length, 1);
   assert.equal(t.summary.satisfied, 1);
+});
+
+/* ─────────── verify key: spec-hardening-tests（WI10 Phase 1 hardening 正反样本）─────────── */
+
+const SRC_KMS = { file: 'docs/requirements/product-baseline.md', line: 40 };
+const SRC_ERP = { file: '../nop-app-erp/docs/requirements/product-baseline.md', line: 20 };
+const PILOT_SHAPE = { voucherId: 'string', debit: 'bigint', credit: 'bigint', docStatus: 'string', periodLocked: 'boolean' };
+
+const hardeningSpec = (specs, extra = {}) => baseSpec(specs, { factsShape: PILOT_SHAPE, ...extra });
+
+test('spec-hardening-tests: mutual judgment gate cycle rejected E_GATE_CYCLE', () => {
+  errCode(() => validateSpecInput(hardeningSpec([
+    { id: 'ja', kind: 'judgment', subject: 'x', invariant: 'periodLocked', gate: { on: 'periodLocked', then: ['jb'], else: ['jb'] }, source: SRC_KMS },
+    { id: 'jb', kind: 'judgment', subject: 'x', invariant: 'periodLocked', gate: { on: 'periodLocked', then: ['ja'], else: ['ja'] }, source: SRC_KMS },
+  ])), 'E_GATE_CYCLE');
+});
+
+test('spec-hardening-tests: single judgment self-reference rejected E_GATE_CYCLE', () => {
+  errCode(() => validateSpecInput(hardeningSpec([
+    { id: 'js', kind: 'judgment', subject: 'x', invariant: 'periodLocked', gate: { on: 'periodLocked', then: ['js'], else: ['js'] }, source: SRC_KMS },
+  ])), 'E_GATE_CYCLE');
+});
+
+test('spec-hardening-tests: acyclic chained gate references (incl. step requires) validate', () => {
+  const v = validateSpecInput(hardeningSpec([
+    { id: 'j1', kind: 'judgment', subject: 'x', invariant: 'periodLocked', gate: { on: 'periodLocked', then: ['j2'], else: ['j2'] }, source: SRC_KMS },
+    { id: 'j2', kind: 'judgment', subject: 'x', invariant: 'periodLocked', source: SRC_KMS },
+    { id: 's1', kind: 'step', requires: ['judgment:j1'], ensures: [], next: [], source: SRC_KMS },
+  ]));
+  assert.equal(v.entries.length, 3);
+});
+
+test('spec-hardening-tests: step requires cycle into judgment graph rejected E_GATE_CYCLE', () => {
+  // step requires 引用回经 gate 成环不可达（step 无入边），但 gate 互引仍被抓：
+  // step→j、j gate→j 自引，校验层拒绝。
+  errCode(() => validateSpecInput(hardeningSpec([
+    { id: 'js', kind: 'judgment', subject: 'x', invariant: 'periodLocked', gate: { on: 'periodLocked', then: ['js'], else: ['js'] }, source: SRC_KMS },
+    { id: 's1', kind: 'step', requires: ['judgment:js'], ensures: [], next: [], source: SRC_KMS },
+  ])), 'E_GATE_CYCLE');
+});
+
+test('spec-hardening-tests: SourceRef accepts erp sibling prefix, rejects other prefixes', () => {
+  const v = validateSpecInput(hardeningSpec([
+    { id: 'inv', kind: 'invariant', subject: 's', assert: 'aggDebit == aggCredit', aggregates: { aggDebit: 'debit', aggCredit: 'credit' }, source: SRC_ERP },
+  ]));
+  assert.equal(v.entries[0].source.file, SRC_ERP.file);
+
+  errCode(() => validateSpecInput(hardeningSpec([
+    { id: 'inv', kind: 'invariant', subject: 's', assert: 'aggDebit == aggCredit', aggregates: { aggDebit: 'debit', aggCredit: 'credit' }, source: { file: '../nop-app-erp/docs/design/app-overview.md', line: 1 } },
+  ])), 'E_SOURCEREF_INVALID');
+  errCode(() => validateSpecInput(hardeningSpec([
+    { id: 'inv', kind: 'invariant', subject: 's', assert: 'aggDebit == aggCredit', aggregates: { aggDebit: 'debit', aggCredit: 'credit' }, source: { file: '../nop-app-erp/docs/requirements/no-such-file.md', line: 1 } },
+  ])), 'E_SOURCEREF_INVALID');
+});
+
+test('spec-hardening-tests: TRACE_SOURCE_VALUES accepts wi23-manifest, rejects unknown source', () => {
+  const good = hardeningSpec([
+    { id: 'inv', kind: 'invariant', subject: 's', assert: 'aggDebit == aggCredit', aggregates: { aggDebit: 'debit', aggCredit: 'credit' }, source: SRC_KMS },
+  ], { traceFacts: { source: 'wi23-manifest', steps: [{ state: 'POSTED', event: 'post', expectedKind: 'error:no-transition-for-event' }] } });
+  assert.equal(validateSpecInput(good).traceFacts.source, 'wi23-manifest');
+
+  errCode(() => validateSpecInput(hardeningSpec([
+    { id: 'inv', kind: 'invariant', subject: 's', assert: 'aggDebit == aggCredit', aggregates: { aggDebit: 'debit', aggCredit: 'credit' }, source: SRC_KMS },
+  ], { traceFacts: { source: 'wi23', steps: [] } })), 'E_TRACE_INVALID');
+});
+
+test('spec-hardening-tests: E_GATE_CYCLE is in the closed SPEC_ERROR_CODES set', () => {
+  assert.ok(SPEC_ERROR_CODES.includes('E_GATE_CYCLE'));
+});
+
+/* ─────────── verify key: finance-pilot-tests（WI10 Phase 2 规约 5 条三值判定）─────────── */
+
+const PILOT_STEPS_POSTED = [
+  { state: 'DRAFT', event: 'post', expectedKind: 'guard-error' },
+  { state: 'POSTED', event: 'post', expectedKind: 'error:no-transition-for-event' },
+];
+
+const loadPilot = async () => {
+  const fixturePath = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'data', 'spec', 'finance-pilot.json');
+  return validateSpecInput(JSON.parse(await readFile(fixturePath, 'utf8')));
+};
+
+test('finance-pilot-tests: fixture validates; 5 primary ids cover invariant/judgment/step', async () => {
+  const v = await loadPilot();
+  const primary = ['fin-balance-invariant', 'fin-post-idempotent', 'fin-post-guard', 'fin-post-step', 'fin-close-sequence'];
+  assert.ok(primary.every((id) => v.entries.some((e) => e.id === id)));
+  const kinds = new Set(v.entries.filter((e) => primary.includes(e.id)).map((e) => e.kind));
+  assert.deepEqual([...kinds].sort(), ['invariant', 'judgment', 'step']);
+});
+
+test('finance-pilot-tests: balanced facts + posted gate → SATISFIED across the 5 primary rows', async () => {
+  const v = await loadPilot();
+  const facts = { voucherId: 'V100', debit: ['100.00', '32.50'], credit: ['125.00', '7.50'], docStatus: 'POSTED', periodLocked: false };
+  const raw = JSON.parse(await readFile(path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'data', 'spec', 'finance-pilot.json'), 'utf8'));
+  raw.traceFacts = { source: 'synthetic', steps: PILOT_STEPS_POSTED };
+  const r = judgeSpec(validateSpecInput(raw), facts);
+  for (const id of ['fin-balance-invariant', 'fin-balance-required', 'fin-post-repost-rejected', 'fin-post-idempotent', 'fin-post-guard', 'fin-post-step']) {
+    assert.equal(r.specs.find((s) => s.id === id).verdict, 'SATISFIED', id);
+  }
+});
+
+test('finance-pilot-tests: unbalanced facts → VIOLATED with replayable witness (else branch)', async () => {
+  const v = await loadPilot();
+  const facts = { voucherId: 'V200', debit: ['100.00', '32.50'], credit: ['140.00', '7.50'], docStatus: 'DRAFT', periodLocked: false };
+  const r = judgeSpec(v, facts);
+  const inv = r.specs.find((s) => s.id === 'fin-balance-invariant');
+  assert.equal(inv.verdict, 'VIOLATED');
+  assert.equal(inv.reason, 'counterexample-found');
+  assert.equal(replaySpecWitness(v, inv).match, true);
+  // docStatus DRAFT → gate else 支 → fin-balance-required VIOLATED → fin-post-idempotent VIOLATED。
+  assert.equal(r.specs.find((s) => s.id === 'fin-post-idempotent').verdict, 'VIOLATED');
+  assert.equal(r.specs.find((s) => s.id === 'fin-post-guard').verdict, 'VIOLATED');
+});
+
+test('finance-pilot-tests: UNPROVABLE — unbound trace projections without traceFacts; gate-unreachable-branch variant', async () => {
+  const v = await loadPilot();
+  const facts = { voucherId: 'V300', debit: ['1'], credit: ['1'], docStatus: 'POSTED', periodLocked: true };
+  const r = judgeSpec(v, facts);
+  const stepRow = r.specs.find((s) => s.id === 'fin-post-step');
+  assert.equal(stepRow.verdict, 'UNPROVABLE');
+  assert.equal(stepRow.reason, 'unbound-fact');
+
+  const raw = JSON.parse(await readFile(path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'data', 'spec', 'finance-pilot.json'), 'utf8'));
+  raw.specs.find((s) => s.id === 'fin-post-idempotent').gate.on = "periodLocked > docStatus"; // str vs num：运行期序错误 → gate 不可达支
+  const r2 = judgeSpec(validateSpecInput(raw), facts);
+  assert.equal(r2.specs.find((s) => s.id === 'fin-post-idempotent').verdict, 'UNPROVABLE');
+  assert.equal(r2.specs.find((s) => s.id === 'fin-post-idempotent').reason, 'gate-unreachable-branch');
 });

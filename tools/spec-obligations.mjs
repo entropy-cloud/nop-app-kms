@@ -15,12 +15,14 @@
  *    运行时编排执行引擎——step 是描述，next 拓扑仅做校验层无环/悬空检查，不参与判定。
  * 2. judge 只对「给定事实输入」逐条求值：不做静态求解器、不做符号化/线性算术证明
  *    （分析 §4.2 R1 属平台面 M5，本计划不碰）。无反例即 SATISFIED 不等于数学证明。
- * 3. 不接真实 trace 数据：traceFacts.source 封闭集现仅 'synthetic'。真实
- *    wi23-trace-manifest-v1 的接入是 WI10 对接点——WI10 用只读 reader
- *    tools/fsm-lib/runtime-trace-manifest.mjs 取 stepTraces 后调本文件 projectTraceFacts()，
- *    不新增解析实现（D5）。
+ * 3. traceFacts.source 封闭集 = 'synthetic' | 'wi23-manifest'（WI10 扩展，D2）。
+ *    'wi23-manifest' 的 steps 必须来自只读 reader tools/fsm-lib/runtime-trace-manifest.mjs
+ *    的 stepTraces 输出（provenance 由 reader 的 manifest sha/entropy pin 校验承担，
+ *    schema 层不重复验证）；本工具不新增任何 manifest 解析实现。
  * 4. 不可判定形态在 schema 校验层硬拒绝（封闭 E_* 错误码 + exit 2），不入库、不静默判
  *    UNPROVABLE；UNPROVABLE 仅保留给 gate 事实不可达支等运行期不可证形态（D4）。
+ *    judgment gate 互引环（含自引）在校验层 E_GATE_CYCLE 拒绝（WI10 hardening，D4）——
+ *    沿 E_STEP_CYCLE 对 step next 的 DFS/着色先例模式。
  *    校验层拒绝清单（照录分析 §3/§4.1(b) 路线）：循环累积、join/group/rowwise 双源对齐、
  *    函数调用（parser E_FORBIDDEN_TOKEN → E_UNSUPPORTED_EXPR）、非数值聚合
  *    （E_AGG_NON_PROJECTABLE）。AST 无 sum/aggregate/forall 节点——聚合以「聚合事实预投影」
@@ -63,7 +65,7 @@ export const SOURCE_KEYS = Object.freeze(['file', 'line']);
 export const JUDGMENT_REF_PREFIX = 'judgment:';
 
 export const TRACE_FACTS_KEYS = Object.freeze(['source', 'steps', 'aggregates']);
-export const TRACE_SOURCE_VALUES = Object.freeze(['synthetic']);
+export const TRACE_SOURCE_VALUES = Object.freeze(['synthetic', 'wi23-manifest']);
 export const TRACE_STEP_KEYS = Object.freeze(['state', 'event', 'expectedKind', 'transitionId', 'guardEvalResult']);
 export const TRACE_NUMERIC_FIELDS = Object.freeze([
   'stepCount', 'transitionCount', 'ignoredCount', 'guardErrorCount',
@@ -82,7 +84,7 @@ export const WITNESS_KEYS = Object.freeze(['facts']);
 
 export const SPEC_ERROR_CODES = Object.freeze([
   'E_SCHEMA', 'E_DUP_ID', 'E_UNSUPPORTED_EXPR', 'E_AGG_NON_PROJECTABLE',
-  'E_GATE_UNDECIDABLE', 'E_STEP_CYCLE', 'E_STEP_DANGLING', 'E_SOURCEREF_INVALID',
+  'E_GATE_UNDECIDABLE', 'E_GATE_CYCLE', 'E_STEP_CYCLE', 'E_STEP_DANGLING', 'E_SOURCEREF_INVALID',
   'E_REF_INVALID', 'E_FACT_SHAPE_MISMATCH', 'E_FACTS_INVALID', 'E_TRACE_INVALID',
 ]);
 
@@ -111,8 +113,12 @@ function parseSpecExpression(text, label) {
 
 function validateSourceRef(source, label) {
   assertClosedKeys(source, SOURCE_KEYS, `${label}.source`, 'E_SCHEMA');
-  if (typeof source.file !== 'string' || !source.file.startsWith('docs/requirements/')) {
-    throw new SpecError('E_SOURCEREF_INVALID', `${label}.source.file must be a path under docs/requirements/`);
+  // 双白名单前缀（WI10 D3）：kms 仓 requirements，或 sibling checkout erp 仓 requirements
+  // （../nop-app-erp/docs/requirements/，沿 path.join(REPO_ROOT, file) 既有 join 语义解析）。
+  const erpPrefix = '../nop-app-erp/docs/requirements/';
+  if (typeof source.file !== 'string'
+    || (!source.file.startsWith('docs/requirements/') && !source.file.startsWith(erpPrefix))) {
+    throw new SpecError('E_SOURCEREF_INVALID', `${label}.source.file must be a path under docs/requirements/ or ${erpPrefix}`);
   }
   if (!Number.isInteger(source.line) || source.line <= 0) {
     throw new SpecError('E_SOURCEREF_INVALID', `${label}.source.line must be a positive integer`);
@@ -228,6 +234,32 @@ export function validateSpecInput(raw) {
   };
   for (const id of stepIds) visit(id);
 
+  // judgment gate 互引环检测（WI10 hardening，D4）：gate.then/else 与 step
+  // requires/ensures 的 judgment: 引用构成的有向图，白/灰 DFS（沿 E_STEP_CYCLE 先例），
+  // 命中环（含单 judgment 自引）即 E_GATE_CYCLE 校验层拒绝。
+  const gateEdges = new Map();
+  for (const id of [...judgmentIds, ...stepIds]) {
+    const spec = byId.get(id);
+    const outs = [];
+    if (spec.kind === 'judgment' && spec.gate) outs.push(...spec.gate.then, ...spec.gate.else);
+    if (spec.kind === 'step') {
+      for (const clause of [...spec.requires, ...spec.ensures]) {
+        if (clause.judgment) outs.push(clause.judgment);
+      }
+    }
+    gateEdges.set(id, outs);
+  }
+  const jcolor = new Map();
+  const visitGate = (id) => {
+    const c = jcolor.get(id);
+    if (c === 1) throw new SpecError('E_GATE_CYCLE', `judgment gate reference graph forms a cycle at "${id}"`);
+    if (c === 2) return;
+    jcolor.set(id, 1);
+    for (const nid of gateEdges.get(id)) visitGate(nid);
+    jcolor.set(id, 2);
+  };
+  for (const id of [...judgmentIds, ...stepIds]) visitGate(id);
+
   let traceFacts = null;
   if (raw.traceFacts !== undefined) {
     traceFacts = validateTraceFacts(raw.traceFacts);
@@ -270,13 +302,13 @@ function validateBranch(branch, label, judgmentIds) {
   });
 }
 
-// traceFacts 侧信道（D5）：source 封闭集现仅 'synthetic'；steps 条目形状与
+// traceFacts 侧信道（D5/WI10 D2）：source 封闭集 'synthetic' | 'wi23-manifest'；steps 条目形状与
 // runtime-trace-v1 的 steps 一致（键封闭、expectedKind ∈ fsm-lib STEP_KINDS 六类、
 // guardEvalResult 必须布尔、transitionId/guardEvalResult 可缺省）。
 function validateTraceFacts(tf) {
   assertClosedKeys(tf, TRACE_FACTS_KEYS, 'traceFacts', 'E_SCHEMA');
   if (!TRACE_SOURCE_VALUES.includes(tf.source)) {
-    throw new SpecError('E_TRACE_INVALID', `traceFacts.source "${String(tf.source)}" not in closed set {${TRACE_SOURCE_VALUES.join(', ')}} (real trace ingest is WI10)`);
+    throw new SpecError('E_TRACE_INVALID', `traceFacts.source "${String(tf.source)}" not in closed set {${TRACE_SOURCE_VALUES.join(', ')}}`);
   }
   if (!Array.isArray(tf.steps)) throw new SpecError('E_TRACE_INVALID', 'traceFacts.steps must be an array');
   validateTraceSteps(tf.steps);

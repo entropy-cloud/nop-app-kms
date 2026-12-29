@@ -12,17 +12,40 @@
       "kind": "invariant",
       "subject": "finance-voucher",
       "assert": "aggDebit == aggCredit",
-      "aggregates": { "aggDebit": "debit", "aggCredit": "credit" },
-      "source": { "file": "docs/requirements/product-baseline.md", "line": 40 }
+      "aggregates": {
+        "aggDebit": "debit",
+        "aggCredit": "credit"
+      },
+      "source": {
+        "file": "../nop-app-erp/docs/requirements/product-baseline.md",
+        "line": 20
+      }
     }
   ],
   "traceFacts": {
     "source": "synthetic",
     "steps": [
-      { "state": "Draft", "event": "submit", "expectedKind": "transition", "guardEvalResult": true },
-      { "state": "Submitted", "event": "post", "expectedKind": "transition", "guardEvalResult": true },
-      { "state": "Posted", "event": "repost", "expectedKind": "ignored", "transitionId": "t-post" }
+      {
+        "state": "Draft",
+        "event": "submit",
+        "expectedKind": "transition",
+        "guardEvalResult": true
+      },
+      {
+        "state": "Submitted",
+        "event": "post",
+        "expectedKind": "transition",
+        "guardEvalResult": true
+      },
+      {
+        "state": "Posted",
+        "event": "repost",
+        "expectedKind": "ignored",
+        "transitionId": "t-post"
+      }
     ],
-    "aggregates": { "traceSteps": "stepCount" }
+    "aggregates": {
+      "traceSteps": "stepCount"
+    }
   }
 }
