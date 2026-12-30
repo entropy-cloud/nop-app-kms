@@ -49,7 +49,8 @@ audit-rounds: 0
 ### M6 — 持续门固化
 
 - [x] WI18 CI 接线：五 checker + 规约对账门进 erp/kms 常态验证链；UNPROVABLE/豁免外 FAIL 即红棘轮 + baseline 对账（invariant-guards 模式 b）（Owner: invariant-guards.md 模式；deps: WI2, WI10）
-- [ ] WI19 ib-check 复跑收尾【2026-12-30 二次更新：WI20/WI21 落地后测试面已清零（assets 370t/0F/0E，b2b/contract/cs/purchase/sales 快照失配全部消除）；ib-run check 两轮复跑（exec-wi21 + audit-wi21 长等待）均 exit=75，根因=**nop-ib maven-full 委托 600s 硬超时**（delegate log "delegation timed out after 600s"、README:75 定义、配置表无超时可调项；被截断时 maven 仍在正常跑测试无 failure/error，nop-ib 如实 countsUnknown=-1 不虚报 0）——原 model-stale 阻塞与 WI20 Deferred 执法适配面两个根因均已消除，残留根因转为外部工具限制。WI19 exit=0 需 nop-ib 委托超时调整或分批 check 口径（nop-ib 工具面，非本 roadmap 可控）】（proc: 依赖 nop-ib 工具面调整，非本 roadmap 可控）（deps: 外部事件）
+- [ ] WI19 ib-check 复跑收尾【2026-12-30 三次更新：`NOP_IB_MAVEN_TIMEOUT=60` 已落 `~/nop-ib/nop-ib.conf` 并重启生效（health `mavenDelegationTimeoutMillis=3600000`；通道原已存在——start.sh 映射 `-Dnop.ib.maven.timeout`，IbTimeouts 集中读取，非工具改造）。复跑实测 1591s 跑完全程无超时，exit=1 根因=**app-erp-all 集成域 10E**（run=80/failed=0/errors=10：8 × golden-path check-output-fail[C02 PurReturnRefund/C03 O2cGoldenPath/C04 SalReturnWithCs/C12 PrjTimesheet/C15 CrmLeadForecast/C16 CsSlaNotification/C18 CtLifecycleRebate/C19 B2bAsnAutoReceiveLandedCost，快照与 ORM-02/07 执法后实况失配] + 2 × fixture-bundle UK 冲突[FixtureBundleConsumerA/B：ERP_MD_CURRENCY 撞 UK_MD_CURRENCY_CODE]）——该面在 WI20 九模块口径之外（exec-wi21 时已预登记「ib 全仓口径另报 11E/1skip」），现已被超时解除后完整测量，承载于新 WI22 行】（deps: WI22）
+- [ ] WI22 app-erp-all 集成域执法适配（golden-path 8 快照重录 + fixture-bundle 2 种子幂等化——与 WI20 四桶同族手法，但 scope 为 app-erp-all 跨域集成测试（TestErpC02-C19 golden path / TestErpFixtureBundle*），WI20 基线未覆盖；落地后 WI19 exit=0 收口）（Owner: 集成测试路线图 golden-path 面；deps: WI20 手法先例）
 
 ## Framework / Platform Reuse
 
