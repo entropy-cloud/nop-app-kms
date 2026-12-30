@@ -23,8 +23,8 @@ audit-rounds: 0
 
 - [x] WI5 ORM-02 unique-key 缺 constraint×192 全仓修复（erp model/*.orm.xml 保护区——plan 须走 dual-agent-approval；随 mvn 增量重生成 + DDL 复核）（Owner: orm-model-design.md UK 规则；deps: WI1）
 - [x] WI6 ORM-07 单据头四公共字段×50 + ORM-01 金额 DECIMAL/domain×43 修复（同保护区口径；ORM-01 以 WI2 词干细化后清单为准）（Owner: domain-design-guidelines 公共字段节；deps: WI1, WI2）
-- [x] WI20 192+1 约束首次执法暴露的测试 fixture 全量适配（assets/contract/b2b/cs 逐模块 seed 幂等化 + check-match 快照重录 + Maintenance 6 断言归因；首跑映射未跑面 crm/logistics/purchase/sales/drp）（Owner: domain-design-guidelines 种子纪律 + nop-autotest check-match 语义；deps: 主区全量 regen 窗口收口；源自 WI5WI6 audit-12 F1）【2026-12-30 完成（audit-wi20 accepted-with-conditions ownership=whole-files）：四桶适配落 5 提交（9246758d6/36cf41dd8/40e7ee674/07bebe8f7/25e1d7eda），9 模块终验 1,901t = 1,898 绿 + **3F 升级残留**（assets Maintenance 的 recalc 处理器业务逻辑面缺陷：delete+insert 同 flush 撞 UK_AST_DEPRECIATION_ASSET_PERIOD，fixture 不可避开）——残留承载于新 WI21 行；WI20 终验 0F0E 与 ib-check 全绿以 WI21 落地为前提；crm/logistics/drp 首跑未跑面实测全绿】
-- [ ] WI21 assets 折旧重算处理器唯一键执法修复（ErpAstDepreciationScheduleRecalculateForCapitalizationMaintenanceProcessor：delete PENDING 与 insert 同事务无 flushSession，UK 执法后 insert 先执行撞 UK_AST_DEPRECIATION_ASSET_PERIOD → post/reverse 返回 -1；证据与方向（delete 后 flushSession 或按 (asset,period) upsert + 复核 approve/post/reverse 三调用点）见 erp docs/plans/standalone/2026-12-30-0800-wi20-fixture-enforcement-adaptation-plan.md 桶 4 节；落地后回补 WI20 终验 0F0E + WI19 exit=0 收口）（Owner: maintenance 域 owner doc；deps: WI20）
+- [x] WI20 192+1 约束首次执法暴露的测试 fixture 全量适配（assets/contract/b2b/cs 逐模块 seed 幂等化 + check-match 快照重录 + Maintenance 6 断言归因；首跑映射未跑面 crm/logistics/purchase/sales/drp）（Owner: domain-design-guidelines 种子纪律 + nop-autotest check-match 语义；deps: 主区全量 regen 窗口收口；源自 WI5WI6 audit-12 F1）【2026-12-30 完成（audit-wi20 accepted-with-conditions ownership=whole-files）：四桶适配落 5 提交（9246758d6/36cf41dd8/40e7ee674/07bebe8f7/25e1d7eda），9 模块终验 1,901t = 1,898 绿 + 3F 升级残留（承载于 WI21）；**2026-12-30 WI21 落地后终验 0F0E 达成**（audit-wi21 独立复跑 assets 370t/0F/0E + 三残留用例 xml 级 PASS）；crm/logistics/drp 首跑未跑面实测全绿】
+- [x] WI21 assets 折旧重算处理器唯一键执法修复（ErpAstDepreciationScheduleRecalculateForCapitalizationMaintenanceProcessor：delete PENDING 与 insert 同事务无 flushSession，UK 执法后 insert 先执行撞 UK_AST_DEPRECIATION_ASSET_PERIOD → post/reverse 返回 -1；证据与方向（delete 后 flushSession 或按 (asset,period) upsert + 复核 approve/post/reverse 三调用点）见 erp docs/plans/standalone/2026-12-30-0800-wi20-fixture-enforcement-adaptation-plan.md 桶 4 节；落地后回补 WI20 终验 0F0E + WI19 exit=0 收口）（Owner: maintenance 域 owner doc；deps: WI20）【2026-12-30 完成（audit-wi21 accepted，小件直任务口径：根因/方向已由 WI20 闭审裁定）：erp ffe329fc3（处理器 delete 循环后 +flushSession+clearEntitySessionCache，+7 行，先例 IEntityDao 实存 javap 核实）+ d0d533760（testAst2_009 untracked 快照补录 26 文件，仅数据面）；调用点 3 处收敛同一方法体全覆盖；audit-wi21 独立复跑 assets 370t/0F/0E + fin 回归 exit=0；WI19 exit=0 残留根因= nop-ib maven-full 委托 600s 硬超时（基础设施限制，非测试失败——被截断时 maven 仍在正常跑），处置见 WI19 行】
 - [x] WI7 TEST-GRAPHQL-ENGINE×38 直调测试改造（经 IGraphQLEngine/executeRpc 重写；按域分批：dashboard/report/masking/barcode 等）+ TEST-VAR-PASSTHROUGH 真实项 @var: 化（Owner: write-tests.md；deps: WI1）
 - [x] WI8 E2E 真实违规修复（SELECTOR×62 去 DOM 选择器下沉 adapter 层、GRAPHQL-ASSERT×13 改 /r/ 断言、CLEANUP×14 补产物清理；灰区项以 WI1 裁定为准）（Owner: e2e-runbook.md 强制节；deps: WI1）
 
@@ -49,7 +49,7 @@ audit-rounds: 0
 ### M6 — 持续门固化
 
 - [x] WI18 CI 接线：五 checker + 规约对账门进 erp/kms 常态验证链；UNPROVABLE/豁免外 FAIL 即红棘轮 + baseline 对账（invariant-guards 模式 b）（Owner: invariant-guards.md 模式；deps: WI2, WI10）
-- [ ] WI19 ib-check 复跑收尾【2026-12-30 复跑已执行：pom 面已收口（e43d06da8）、model refresh 155 模块全解析（exit=75 model-stale 阻塞已消除）；ib-check compiled=true + 快路径 207 scope 干净；exit=1 根因=WI20 已知 Deferred 执法适配面（b2b check-match 快照因 ORM-07 posted 列失配 6F+29E，--allow-partial 下 L3 §6.5 仍强制全量委托）。WI19 最终 exit=0 与 WI20 收口耦合，随 WI20 一起关闭】（erp 并行 pom 收口后复跑 remediation 计划遗留 exit=75；proc: 依赖并行会话完成，非本 roadmap 可控）（deps: 外部事件）
+- [ ] WI19 ib-check 复跑收尾【2026-12-30 二次更新：WI20/WI21 落地后测试面已清零（assets 370t/0F/0E，b2b/contract/cs/purchase/sales 快照失配全部消除）；ib-run check 两轮复跑（exec-wi21 + audit-wi21 长等待）均 exit=75，根因=**nop-ib maven-full 委托 600s 硬超时**（delegate log "delegation timed out after 600s"、README:75 定义、配置表无超时可调项；被截断时 maven 仍在正常跑测试无 failure/error，nop-ib 如实 countsUnknown=-1 不虚报 0）——原 model-stale 阻塞与 WI20 Deferred 执法适配面两个根因均已消除，残留根因转为外部工具限制。WI19 exit=0 需 nop-ib 委托超时调整或分批 check 口径（nop-ib 工具面，非本 roadmap 可控）】（proc: 依赖 nop-ib 工具面调整，非本 roadmap 可控）（deps: 外部事件）
 
 ## Framework / Platform Reuse
 
@@ -94,6 +94,9 @@ graph TD
 - **跨仓单源**：裁定结论只在豁免登记文档陈述一份；kms 台账/本 roadmap 只链接
 
 ## Deep Audit Record
+
+- dispatch execute #exec-wi21-1 to exec-wi21（WI21 小件直任务执行：erp ffe329fc3 处理器修复 + d0d533760 快照补录；中间 deleteByQuery 方案因改变 seed dump 可观测语义已放弃还原，最小修复=flushSession+clearEntitySessionCache）
+- 2026-12-30 Deep Audit Record #audit-wi21-1（audit-wi21，独立闭审）：**accepted**——ffe329fc3 diff 仅 +flushSession/+clearEntitySessionCache（:61-66）无其他逻辑改动，IEntityDao 两方法 javap 实存核实；recalc 调用点 3 处（MaintenanceProcessor:108/:126 + BizModel:76 委托）收敛同一方法体全覆盖 post/reverse/GL-fail-rollback；独立复跑 assets exit=0 370t/0F/0E、三 WI20 残留用例 surefire xml 级 PASS、fin 回归 exit=0；d0d533760 26 文件逐核 new file 位于 testAst2_009 _cases 下（WI20 时确为 untracked 遗留，77dcc08ca 前无历史）、抽读无断言语义变化；两提交写集无 orm.xml/_gen/deploy/sql/并行脏面混入；ib-run check 两轮（含审计长等待复跑）均 exit=75 根因=nop-ib maven-full 委托 600s 硬超时（基础设施限制非测试失败，countsUnknown=-1 不虚报）——WI21 tick 由 coordinator 依本闭审落账，WI20 终验 0F0E 前提达成，WI19 残留根因转 nop-ib 工具面（WI19 行已更新归属）
 
 - dispatch baseline #baseline-wi20-1 to baseline-wi20（9 模块基线采集：1,901t/6F+59E 四桶分类；跑法 `mvn test -pl <module>/<service>` 实证；posted 失败与未提交 _gen regen 面因果实锤）
 - dispatch review #review-wi20-1 to review-wi20（独立评审 reject→修订：must-fix cs 1E 根因过时[d8026cf94 已修种子，真因=测试场景双 ACTIVE 撞 UK]已改写 D2；D3 补 seedSubject prime suspect；D4 加业务逻辑面升级 gate——均已入计划）
