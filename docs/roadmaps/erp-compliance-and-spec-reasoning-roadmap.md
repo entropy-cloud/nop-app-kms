@@ -23,7 +23,8 @@ audit-rounds: 0
 
 - [x] WI5 ORM-02 unique-key 缺 constraint×192 全仓修复（erp model/*.orm.xml 保护区——plan 须走 dual-agent-approval；随 mvn 增量重生成 + DDL 复核）（Owner: orm-model-design.md UK 规则；deps: WI1）
 - [x] WI6 ORM-07 单据头四公共字段×50 + ORM-01 金额 DECIMAL/domain×43 修复（同保护区口径；ORM-01 以 WI2 词干细化后清单为准）（Owner: domain-design-guidelines 公共字段节；deps: WI1, WI2）
-- [ ] WI20 192+1 约束首次执法暴露的测试 fixture 全量适配（assets/contract/b2b/cs 逐模块 seed 幂等化 + check-match 快照重录 + Maintenance 6 断言归因；首跑映射未跑面 crm/logistics/purchase/sales/drp）（Owner: domain-design-guidelines 种子纪律 + nop-autotest check-match 语义；deps: 主区全量 regen 窗口收口；源自 WI5WI6 audit-12 F1）
+- [x] WI20 192+1 约束首次执法暴露的测试 fixture 全量适配（assets/contract/b2b/cs 逐模块 seed 幂等化 + check-match 快照重录 + Maintenance 6 断言归因；首跑映射未跑面 crm/logistics/purchase/sales/drp）（Owner: domain-design-guidelines 种子纪律 + nop-autotest check-match 语义；deps: 主区全量 regen 窗口收口；源自 WI5WI6 audit-12 F1）【2026-12-30 完成（audit-wi20 accepted-with-conditions ownership=whole-files）：四桶适配落 5 提交（9246758d6/36cf41dd8/40e7ee674/07bebe8f7/25e1d7eda），9 模块终验 1,901t = 1,898 绿 + **3F 升级残留**（assets Maintenance 的 recalc 处理器业务逻辑面缺陷：delete+insert 同 flush 撞 UK_AST_DEPRECIATION_ASSET_PERIOD，fixture 不可避开）——残留承载于新 WI21 行；WI20 终验 0F0E 与 ib-check 全绿以 WI21 落地为前提；crm/logistics/drp 首跑未跑面实测全绿】
+- [ ] WI21 assets 折旧重算处理器唯一键执法修复（ErpAstDepreciationScheduleRecalculateForCapitalizationMaintenanceProcessor：delete PENDING 与 insert 同事务无 flushSession，UK 执法后 insert 先执行撞 UK_AST_DEPRECIATION_ASSET_PERIOD → post/reverse 返回 -1；证据与方向（delete 后 flushSession 或按 (asset,period) upsert + 复核 approve/post/reverse 三调用点）见 erp docs/plans/standalone/2026-12-30-0800-wi20-fixture-enforcement-adaptation-plan.md 桶 4 节；落地后回补 WI20 终验 0F0E + WI19 exit=0 收口）（Owner: maintenance 域 owner doc；deps: WI20）
 - [x] WI7 TEST-GRAPHQL-ENGINE×38 直调测试改造（经 IGraphQLEngine/executeRpc 重写；按域分批：dashboard/report/masking/barcode 等）+ TEST-VAR-PASSTHROUGH 真实项 @var: 化（Owner: write-tests.md；deps: WI1）
 - [x] WI8 E2E 真实违规修复（SELECTOR×62 去 DOM 选择器下沉 adapter 层、GRAPHQL-ASSERT×13 改 /r/ 断言、CLEANUP×14 补产物清理；灰区项以 WI1 裁定为准）（Owner: e2e-runbook.md 强制节；deps: WI1）
 
@@ -93,6 +94,11 @@ graph TD
 - **跨仓单源**：裁定结论只在豁免登记文档陈述一份；kms 台账/本 roadmap 只链接
 
 ## Deep Audit Record
+
+- dispatch baseline #baseline-wi20-1 to baseline-wi20（9 模块基线采集：1,901t/6F+59E 四桶分类；跑法 `mvn test -pl <module>/<service>` 实证；posted 失败与未提交 _gen regen 面因果实锤）
+- dispatch review #review-wi20-1 to review-wi20（独立评审 reject→修订：must-fix cs 1E 根因过时[d8026cf94 已修种子，真因=测试场景双 ACTIVE 撞 UK]已改写 D2；D3 补 seedSubject prime suspect；D4 加业务逻辑面升级 gate——均已入计划）
+- dispatch execute #exec-wi20-1 to exec-wi20（P1-P5 独立执行，erp 5 提交 9246758d6/36cf41dd8/40e7ee674/07bebe8f7/25e1d7eda）
+- 2026-12-30 Deep Audit Record #audit-wi20-1（audit-wi20，独立闭审）：**accepted-with-conditions**（ownership=whole-files）——5 提交写集无 orm.xml/_gen/deploy/sql/并行脏面混入；独立复跑 assets 370t/3F/0E（3F 与登记残留逐条一致）+ b2b/contract/cs 0F0E exit=0；桶1 快照 diff 仅 posted 新增；桶2 CtSeedSupport 实读合格、cs 拆 agent 断言未弱化；桶3 纯代理键重映射实读成立；桶4 根因复证成立（recalc 处理器 :55-60/:84-95 同 flush 无 flushSession，失败栈逐字一致）。**条件**：(a) recalc 升级 work item 落 roadmap 承载行——已落本 roadmap 新 WI21 行；(b) WI20 tick 注记 3F 残留与 WI21/ib-check 耦合——已注记；(c) Execution 补记测试日志注入指令忽略处置——coordinator 已补记入计划桶 4 节。WI20 终验 0F0E 与 WI19 exit=0 以 WI21 落地为前提
 
 - dispatch review #review-wi14-1 to review-wi14（独立评审 accept-with-findings：F1 must-fix AC2 features 期望 135→128[common 5 扫描面外 + sal 2 deprecated] 已修订入计划；F2-F4 minor[D3 盲区类表述、gaps 语义措辞、docs/testing deleted 处置] 均已入计划）
 - dispatch execute #exec-wi14-1 to exec-wi14（P1-P3 独立执行，erp commit e66854b73c0348227fcd0d7169e0857fb4b814aa，6 文件 +2378/−15 外科手术 pathspec）
