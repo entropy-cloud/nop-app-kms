@@ -23,11 +23,11 @@
 - Schema 驱动的下一代前端架构 `nop-chaos-flux`；
 - 基于 nop 平台模型信息做知识库建设与 AI 决策辅助的 `nop-app-kms`。
 
-这些项目不是「demo 跑通」，而是有大规模自动化测试、确定性检查器、独立评审与独立闭审的真实工程。以 `nop-app-kms` 的 `erp-compliance-and-spec-reasoning` roadmap 为例：22 个工作项中可执行面全部收口（WI16/WI17 按 WI15 裁定暂缓，留有重开触发条件），WI22 首轮闭审 rejected 后新增 WI23 承载根因并复跑 accepted，全仓 `ib-run check` `run=4247/0F0E/1skip exit=0`（见 [12-30 日志](../logs/2026/12-30.md) 的 2026-12-31 条目）。过程中还出现了「审计 rejected → 定位根因 → 新增承载工作项 → 再闭审 accepted」的完整纠偏链，而不是一路绿灯。
+这些项目不是「demo 跑通」，而是有大规模自动化测试、确定性检查器、独立评审与独立闭审的真实工程。以 `nop-app-kms` 的 `erp-compliance-and-spec-reasoning` roadmap 为例：22 个工作项中可执行面全部收口（WI16/WI17 按 WI15 裁定暂缓，留有重开触发条件），WI22 首轮闭审 rejected 后新增 WI23 承载根因并复跑 accepted，全仓 `ib-run check` `run=4247/0F0E/1skip exit=0`（见 `docs/logs/2026/12-30.md` 的 2026-12-31 条目）。过程中还出现了「审计 rejected → 定位根因 → 新增承载工作项 → 再闭审 accepted」的完整纠偏链，而不是一路绿灯。
 
 更值得注意的一点是：**换用同期更强的闭源模型，在当前这套流程下我没有看到足以改变分工方式的收益。** 这个观察同样有前提：我一直是 10+ 个对话并行、不要求即时反馈，凡是需要人工决策的地方一律要求两个独立子 agent 达成共识，流程刻意把人机往返和探索余量压到了很低，所以执行时长不是关键变量。它不能反过来推出更强模型在长尾问题、新结构划分、跨领域迁移上没有价值——按后文的解释，方向候选本就不该靠模型的通用世界知识生成，这部分价值在这套流程里被有意最小化了。
 
-成本侧的量级也顺带交代一下：最近一个月在 GLM Coding Plan 上消耗约 900 亿 token，日均 30 亿左右。本机 Mac Studio（M4 Max，128GB）常驻 oMLX Qwen3.8-27B 生成主力与 d3-flash 8.4B 判别通道，125B MoE 的 Flash-Next 只作临时高能力通道，[本地模型部署手册](../handbook/local-model-deployment.md) 记录了各档的分工和实测数字；另外本机 oMLX 也跑过 `mlx-community--Qwen4-35B-A3B-oQ6e-mtp`（35B MoE / 3B 激活）用于知识问答评测，本地模型能否承担全自动开发还在做对照实验。
+成本侧的量级也顺带交代一下：最近一个月在 GLM Coding Plan 上消耗约 900 亿 token，日均 30 亿左右。本机 Mac Studio（M4 Max，128GB）常驻 oMLX Qwen3.8-27B 生成主力与 d3-flash 8.4B 判别通道，125B MoE 的 Flash-Next 只作临时高能力通道，`docs/handbook/local-model-deployment.md` 记录了各档的分工和实测数字；另外本机 oMLX 也跑过 `mlx-community--Qwen4-35B-A3B-oQ6e-mtp`（35B MoE / 3B 激活）用于知识问答评测，本地模型能否承担全自动开发还在做对照实验。
 
 ---
 
@@ -49,13 +49,13 @@ AGE 的做法是先把期望吸引子立成明确的一等对象，再把实现�
 2. **中间产物的厚度要匹配问题复杂度。** 计算不可压缩，没人走过的路必然需要探索过程。一个原本需要数周的工作，若要求一步给出最终结果，AI 只能强行收敛出抽样解；探索余量给得不够，它会做不必要的简化，给得太多，又会溢出 scope。先让它写分析报告、拟制 roadmap、列证据清单，给解空间留出喘息空间，再进入实现。
 3. **不把算力花在格式上。** 例如特性编号逐项检查这类活，应该不断为具体场景制造小工具，而不是依赖别人做好的少量通用工具。一个具体纪律是：**绝不让 AI 直接读取 docx/xlsx**，所有内容预加工为 Markdown。docx 的结构极其复杂，一旦注意力消耗在格式理解上，留给真正业务推理的算力就所剩无几。
 
-我在 [《模型驱动架构下AI原生开发的最佳实践》](model-driven-ai-native-development-best-practices.md) 里总结的六条信息规律——信息充分性、复杂度匹配、信息空间、注意力带宽、可验证性、单一事实源——都以这条「先确定目标」为前提。在 `nop-chaos-flux` 的《在约束中建造：AI Agent 工程的根本原则》与《吸引子先于 Harness》中，我把这一层进一步表述为「吸引子逻辑上先于验证」：验证、审计、lint 都是力，力必须有目标，没有明确的方向，纠偏就失去了参照。
+我在《模型驱动架构下AI原生开发的最佳实践》（`docs/articles/model-driven-ai-native-development-best-practices.md`）里总结的六条信息规律——信息充分性、复杂度匹配、信息空间、注意力带宽、可验证性、单一事实源——都以这条「先确定目标」为前提。在[《Attractor Before Harness: AI 大规模开发的方法论》](https://mp.weixin.qq.com/s/TwMkUDLNo2-bIrXrfvPqIw)与[《从 Spec-Driven Development 到 Attractor-Guided Engineering》](https://mp.weixin.qq.com/s/j4dZm1bAK61qB8i5RzHRWA)中，我把这一层进一步表述为「吸引子逻辑上先于验证」：验证、审计、lint 都是力，力必须有目标，没有明确的方向，纠偏就失去了参照。
 
 ---
 
 ## 三、为什么不把 AGE 做成 Skill、MCP 或 Spec
 
-这大概是本文最有争议的部分，也需要先把话说准：不是这三个东西本身没用。本仓 `docs/skills/` 里放着从教训晋升上来的方法提示，`docs/requirements/` 与 `docs/design/` 也是实现级的需求与基线说明，KMS 也对外提供工具面。我反对的是**把这套全自动研发方法本身包装成 skill、MCP 或 spec**。
+这大概是本文最有争议的部分，也需要先把话说准：不是这三个东西本身没用。本仓 `docs/skills/` 里放着从教训晋升上来的方法提示，`docs/requirements/` 与 `docs/design/` 也是实现级的需求与基线说明，KMS 也对外提供工具面。我反对的是**把这套全自动研发方法本身包装成 skill、MCP 或 spec**，这个区分在[《为什么 Attractor Guided Engineering 不能被降级为 AI Agent Skill》](https://mp.weixin.qq.com/s/CqdHL9kIeSmQnLt5FBbDHA)里已经展开过。
 
 更根本的原因在 nop 系列项目的一个长期选择：**不直接使用第三方框架，而是先建立领域特定的基本框架。** 这些产品都要长期大型演化，如果底座绑在某个流行框架上，就等于把项目方向交给了该框架在训练语料里的世界知识，AI 一上手就会往那套平均解漂移。自建领域底座之后，合法状态空间由项目自己的模型、schema 和不变量界定，AI 不需要先「懂某个框架」，只需要读项目自身的 owner doc 与模型事实。既然不依赖外部框架的世界知识，外部知识也就不需要按 agent skill 的格式逐个封装进来。
 
@@ -102,13 +102,13 @@ guide
 
 三条组织原则比目录结构本身重要得多：
 
-**1. 规范性文档与时效性文档分离。** 规范性文档是期望吸引子的工程载体，不是吸引子本身——它承载系统长期应保持的结构（高阶不变量、概念边界、依赖方向、事实源优先级、已被否决的路径），必须随时保持最新，且**不包含任何历史演化信息**。原因很实际：AI 读取到一部分内容、或者注意力涣散忘记上下文时，如果规范性文档里混着「以前是这样、现在改成那样」，它极易产生错觉；而如果方向约束只靠 AI 自觉、没落在规范性文档里，全自动运行就会退化成许愿式开发。时效性文档（logs、analysis、lessons、plans、audits）则专门记录执行轨迹，可用于历史挖掘与迭代改进。本仓的 [文档组织规范](../age-guides/doc-organization.md) 把这条列成硬规则：规范性文档禁止 changelog、禁止日期标题、禁止过去状态叙述，并在 `tools/check-doc-timeliness.mjs` 里做语法级检查。
+**1. 规范性文档与时效性文档分离。** 规范性文档是期望吸引子的工程载体，不是吸引子本身——它承载系统长期应保持的结构（高阶不变量、概念边界、依赖方向、事实源优先级、已被否决的路径），必须随时保持最新，且**不包含任何历史演化信息**。原因很实际：AI 读取到一部分内容、或者注意力涣散忘记上下文时，如果规范性文档里混着「以前是这样、现在改成那样」，它极易产生错觉；而如果方向约束只靠 AI 自觉、没落在规范性文档里，全自动运行就会退化成许愿式开发。时效性文档（logs、analysis、lessons、plans、audits）则专门记录执行轨迹，可用于历史挖掘与迭代改进。AGE 模板的 `docs/age-guides/doc-organization.md` 把这条列成硬规则：规范性文档禁止 changelog、禁止日期标题、禁止过去状态叙述，并在 `tools/check-doc-timeliness.mjs` 里做语法级检查。
 
 还需要区分「期望吸引子」与「实际吸引子」：写进 owner doc 的只是被正式选择的规范基线，它要真正成为工程上有效的吸引子，还必须投影到信息路由、owner、优先级、证明关系、Plan 义务、Closure Gate、独立审计与自动检查上，让长期轨迹反复回到这个范围。`nop-app-erp` 的《AGE 与 Mission Driver 的关键澄清》对这一层区分有专门展开。
 
 **2. 内部开发文档与外部使用者文档分离。** 面向外部使用者的二次开发文档、实施文档、终端用户文档放在顶层 `guide/`，和项目内部开发使用的 `docs/` 分开。两者的视角、重点、语气都不同，混在一起必然互相干扰。
 
-**3. 按领域逻辑组织，通过链接互引，而不是按工具要求的逻辑组织。** 判断标准非常干脆：**在 agent 执行的任何时候中断、提交 git，用任何 agent 工具在当前项目下打开、换任意模型，都可以继续执行。** 这就是冷启动连续性。本仓 [计划编写与执行指南](../age-guides/plan-authoring-and-execution.md) 把它写成了硬约束：计划必须自带入口契约（owner doc 路径、目标文件、精确验证命令、当前基线），「关掉聊天记录后，一个新会话能否执行这份计划」是草稿评审的阻断性问题。
+**3. 按领域逻辑组织，通过链接互引，而不是按工具要求的逻辑组织。** 判断标准非常干脆：**在 agent 执行的任何时候中断、提交 git，用任何 agent 工具在当前项目下打开、换任意模型，都可以继续执行。** 这就是冷启动连续性。`docs/age-guides/plan-authoring-and-execution.md` 把它写成了硬约束：计划必须自带入口契约（owner doc 路径、目标文件、精确验证命令、当前基线），「关掉聊天记录后，一个新会话能否执行这份计划」是草稿评审的阻断性问题。
 
 ---
 
@@ -122,11 +122,11 @@ guide
 draft → review → execute → audit
 ```
 
-一个非平凡变更走「路线图工作项 → 计划 → 独立草稿评审 → 独立执行者 → 不同会话的收官审计」。这里的独立性是实质要求：执行者不是评审者，收官审计者既不是执行者也不是草稿作者。`tools/plan-status.mjs --check` 只做机械门（回执配对、声明的独立性、计划格式），真正的实质审计要看实际 payload、diff 与 whole-file ownership。本仓 [路线图目标执行指南](../age-guides/roadmap-goal-execution.md) 详细规定了「一个被接受的计划一个提交」与显式路径快照哈希；[并行路线图执行指南](../age-guides/parallel-roadmap-execution.md) 则进一步把独立性定义为「按角色而非按时间」：批量起草、批量评审、批量闭审都可以并行，但同一计划的评审/执行/审计永远是不同 agent，路线图勾选与日志追加严格单写者串行。
+一个非平凡变更走「路线图工作项 → 计划 → 独立草稿评审 → 独立执行者 → 不同会话的收官审计」。这里的独立性是实质要求：执行者不是评审者，收官审计者既不是执行者也不是草稿作者。`tools/plan-status.mjs --check` 只做机械门（回执配对、声明的独立性、计划格式），真正的实质审计要看实际 payload、diff 与 whole-file ownership。`docs/age-guides/roadmap-goal-execution.md` 详细规定了「一个被接受的计划一个提交」与显式路径快照哈希；`docs/age-guides/parallel-roadmap-execution.md` 则进一步把独立性定义为「按角色而非按时间」：批量起草、批量评审、批量闭审都可以并行，但同一计划的评审/执行/审计永远是不同 agent，路线图勾选与日志追加严格单写者串行。
 
 **外层：mission driver loop。**
 
-我此前写过一个专用的 mission driver 引擎，用工作流从 roadmap 中每次 draft 一到三个计划，再逐个跑 plan loop。在这个项目上我现在已经不用专用引擎了：模型能力足够之后，直接在 goal 模式下按 roadmap guide 指定工作流即可，而且更灵活——追加一份 parallel execution guide，就能要求 AI 根据工作内容自动并行、把批量审核与批量审批交错执行。
+我此前写过一个专用的 mission driver 引擎，用工作流从 roadmap 中每次 draft 一到三个计划，再逐个跑 plan loop（见[《Mission Driver：Loop Engineering 的一种通用参考实现》](https://mp.weixin.qq.com/s/AFpnWdDXyp6Z9SDi_1MCqw)）。在这个项目上我现在已经不用专用引擎了：模型能力足够之后，直接在 goal 模式下按 roadmap guide 指定工作流即可，而且更灵活——追加一份 parallel execution guide，就能要求 AI 根据工作内容自动并行、把批量审核与批量审批交错执行。
 
 于是日常操作简化到只有三步：
 
@@ -142,13 +142,13 @@ draft → review → execute → audit
 
 全自动不等于放任。这半年下来，几条纪律被反复证明是有效的，而且大多来自真实踩坑：
 
-**独立裁决替代频繁人工介入。** 凡是需要人拍板的地方，我一律要求两个独立子 agent 分头调研、各自给出裁决，再达成共识；共识过程写成文件，不留在对话里。例如 [2026-12-27 日志](../logs/2026/12-27.md) 记录的一次用户裁定，就把 erp-change-impact 路线图中需人裁决的项改由双独立裁决 agent 共识完成。这是替代人拍板的双独立裁决，不同于 plan loop 里的独立评审与独立闭审。人工介入因此变得稀疏。
+**独立裁决替代频繁人工介入。** 凡是需要人拍板的地方，我一律要求两个独立子 agent 分头调研、各自给出裁决，再达成共识；共识过程写成文件，不留在对话里。例如 `docs/logs/2026/12-27.md` 记录的一次用户裁定，就把 erp-change-impact 路线图中需人裁决的项改由双独立裁决 agent 共识完成。这是替代人拍板的双独立裁决，不同于 plan loop 里的独立评审与独立闭审。人工介入因此变得稀疏。
 
-**生成与判定分离，守住「诚实信封」。** AI 产出是候选，结论必须由确定性工具判定、由独立评审签发。本仓 [第 14 条教训](../lessons/14-honest-gate-vs-green-verification-distinction.md) 专门区分了「门正确运行并诚实报告未达标」与「门已通过」：当严格门禁与真实基线差距很大时，提供显式的 status-recording 模式，报告里保留 `strictGate=fail` 与违规明细，禁止把真实缺陷洗成 green；状态机检查采用 `PASS | FAIL | NOT-APPLICABLE | VACUOUS-BY-CONSTRUCTION` 四态，空通过不折叠成 PASS；缺口清单本身是交付物，而非 CI 门禁。这几条与 [《模型驱动架构下AI原生开发的最佳实践》](model-driven-ai-native-development-best-practices.md) 里说的「诚实信封」是同一条纪律的不同落点：报告不把未知、空洞通过和未达标洗成绿色。
+**生成与判定分离，守住「诚实信封」。** AI 产出是候选，结论必须由确定性工具判定、由独立评审签发。本仓 `docs/lessons/14-honest-gate-vs-green-verification-distinction.md` 专门区分了「门正确运行并诚实报告未达标」与「门已通过」：当严格门禁与真实基线差距很大时，提供显式的 status-recording 模式，报告里保留 `strictGate=fail` 与违规明细，禁止把真实缺陷洗成 green；状态机检查采用 `PASS | FAIL | NOT-APPLICABLE | VACUOUS-BY-CONSTRUCTION` 四态，空通过不折叠成 PASS；缺口清单本身是交付物，而非 CI 门禁。这几条与《模型驱动架构下AI原生开发的最佳实践》里说的「诚实信封」是同一条纪律的不同落点：报告不把未知、空洞通过和未达标洗成绿色。
 
-**并行执行的共享面必须单写者。** [第 1 条教训](../lessons/01-shared-surface-writes-serialize-across-parallel-executors.md) 来自一次真实事故：三个执行者并行时，两个同时写日志与 owner doc，一个记录 `doc-refs exit=0`，另一个正在改 owner doc，导致该命令 exit 1，一条 conformance 回执一度失真。规则由此确立：并行只在不相交的源码/测试文件上安全，日志、路线图勾选、跨切 owner doc 必须指定唯一 owner，其余执行者只报告要追加的原文。
+**并行执行的共享面必须单写者。** `docs/lessons/01-shared-surface-writes-serialize-across-parallel-executors.md` 来自一次真实事故：三个执行者并行时，两个同时写日志与 owner doc，一个记录 `doc-refs exit=0`，另一个正在改 owner doc，导致该命令 exit 1，一条 conformance 回执一度失真。规则由此确立：并行只在不相交的源码/测试文件上安全，日志、路线图勾选、跨切 owner doc 必须指定唯一 owner，其余执行者只报告要追加的原文。
 
-**语料事实高于文档措辞。** 先测量、再写计划。有效模型要按真实解析路径合并，不能只读表面声明；当测量与文档冲突时，以语料为准并把文档漂移登记为发现。这类教训在 [教训索引](../lessons/README.md) 中已积累十余条。
+**语料事实高于文档措辞。** 先测量、再写计划。有效模型要按真实解析路径合并，不能只读表面声明；当测量与文档冲突时，以语料为准并把文档漂移登记为发现。这类教训在 `docs/lessons/` 中已积累十余条。
 
 **经验沿「lesson → skill → check script」晋升。** 重复出现的错误先写成编号 lesson，稳定后变成方法提示，再稳定后固化为检查脚本。这与「一开始就写一堆 skill」正好相反：skill 是沉淀的结果，不是起点。
 
@@ -179,7 +179,7 @@ draft → review → execute → audit
 
 **人力结构会被冲击。** 按这种分工模式，当前软件领域配备的人力资源明显过剩，最少需要削减三分之一；如果 AI 继续发展，有可能削减二分之一甚至更多，这必将导致踩踏。短期内，很多软件公司都会首先控制新增人员，后续发展难以预测。
 
-**更强的模型破坏力也更强。** 虽然 AI 能力很强，但能充分理解并驾驭这种能力的人并不多。现有人员未必能控制这种破坏力，出现真正重大事故的概率反而可能上升——比如并行会话把已提交修复在工作区悄悄回退、制造假回归，这类事故在 [12-30 日志](../logs/2026/12-30.md) 里就真实发生过一次，最后靠 HEAD vs 工作区 diff 与因果复跑才定位真因。
+**更强的模型破坏力也更强。** 虽然 AI 能力很强，但能充分理解并驾驭这种能力的人并不多。现有人员未必能控制这种破坏力，出现真正重大事故的概率反而可能上升——比如并行会话把已提交修复在工作区悄悄回退、制造假回归，这类事故在 `docs/logs/2026/12-30.md` 里就真实发生过一次，最后靠 HEAD vs 工作区 diff 与因果复跑才定位真因。
 
 **验证本身也有完备性边界，这一点要说得再悲观一些。** 独立审计仍然由 AI 执行，同源模型和相似上下文下存在同向偏差、甚至共谋式通过的可能；确定性检查器只能覆盖已经形式化的性质，覆盖不到「意图本身对不对」；在银行核心这类系统上，「测试全绿 + 闭审 accepted」也不等于生产正确。AGE 能做的是把未知、空洞通过和未达标如实留在报告里，让错误保持可见，而不是宣称已经消灭了错误。
 
@@ -199,14 +199,10 @@ Skill、MCP、Spec 解决的是别的问题；把 AGE 做成其中任何一种�
 
 ## 延伸阅读
 
-- [模型驱动架构下AI原生开发的最佳实践](model-driven-ai-native-development-best-practices.md) — 信息规律、四类高价值问题、七条通用原则与三条补充原则
-- `nop-chaos-flux`：《在约束中建造：AI Agent 工程的根本原则》— 三条硬边界（模型会忘记、思考有成本、错误有方向）与吸引子逻辑上先于验证
-- `nop-chaos-flux`：《吸引子先于 Harness》— 方向与控制的分野
-- `nop-chaos-flux`：《为什么 Attractor Guided Engineering 不能被降级为 AI Agent Skill》— skill 与仓库语义结构的层级差异
-- `nop-app-erp`：《AGE 与 Mission Driver 的关键澄清》— 期望吸引子 vs 实际吸引子、仓库语义权威拓扑
-- [文档组织规范](../age-guides/doc-organization.md) — 规范性与时效性文档的分类、命名与单一事实源
-- [路线图目标执行](../age-guides/roadmap-goal-execution.md) — goal 模式下的 plan loop 与交付闭环
-- [并行路线图执行](../age-guides/parallel-roadmap-execution.md) — 按角色而非按时间定义独立性
-- [计划编写与执行指南](../age-guides/plan-authoring-and-execution.md) — 冷启动连续性与独立评审/执行/审计
-- [教训索引](../lessons/README.md) — 从真实事故中沉淀的持久工程教训
-- [日志：2026-12-30](../logs/2026/12-30.md) — 全自动执行、独立闭审与人工纠偏的实录
+- [Attractor Before Harness: AI 大规模开发的方法论](https://mp.weixin.qq.com/s/TwMkUDLNo2-bIrXrfvPqIw) — 吸引子作为一等工程对象，逻辑上先于控制机制
+- [从 Spec-Driven Development 到 Attractor-Guided Engineering](https://mp.weixin.qq.com/s/j4dZm1bAK61qB8i5RzHRWA) — 带 precedence 的 owner docs 如何定义吸引子
+- [为什么 Attractor Guided Engineering 不能被降级为 AI Agent Skill](https://mp.weixin.qq.com/s/CqdHL9kIeSmQnLt5FBbDHA) — skill 与仓库级收敛机制的层级差异
+- [Mission Driver：Loop Engineering 的一种通用参考实现](https://mp.weixin.qq.com/s/AFpnWdDXyp6Z9SDi_1MCqw) — 此前专用 mission driver 引擎的设计
+- [控制层和方向层的分野：OpenProse、NLAHs 与 AGE](https://mp.weixin.qq.com/s/scTDkvSOxww3YI4YNs09mA) — 方向层与控制层的区分
+- [为什么说百度 AMIS 框架是一个优秀的设计](https://mp.weixin.qq.com/s/kW_H7ZTZhwWG5KCFty7CoQ)、[再谈百度 AMIS 框架和声明式编程](https://mp.weixin.qq.com/s/kCR-NNIH9t-WoGTCe8HxaA) — nop-chaos-flux 自建领域框架的起点
+- [如何在不修改基础产品源码的情况下实现定制化开发](https://mp.weixin.qq.com/s/JopDTYBIw0_Pmp0ZsTuMpA) — Delta 差量定制与非侵入式演化
