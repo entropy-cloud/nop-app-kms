@@ -21,7 +21,7 @@
 - Schema 驱动的下一代前端架构 `nop-chaos-flux`；
 - 基于 nop 平台模型信息做知识库建设与 AI 决策辅助的 `nop-app-kms`。
 
-这些项目不是「demo 跑通」，而是具备大规模自动化测试、确定性检查器、独立评审与独立闭审的真实工程。以 `nop-app-kms` 的 `erp-compliance-and-spec-reasoning` roadmap 为例：22 个工作项的可执行面全部收口（WI16/WI17 按 WI15 裁定暂缓，并留有重开触发条件），WI22 首轮闭审 rejected 后新增 WI23 承载根因并复跑 accepted，全仓 `ib-run check` 结果为 `run=4247/0F0E/1skip exit=0`（见 `docs/logs/2026/12-30.md` 的 2026-12-31 条目）。过程中出现了「审计 rejected → 定位根因 → 新增承载工作项 → 再闭审 accepted」的完整纠偏链，并非一路绿灯。
+这些项目不是「demo 跑通」，而是具备大规模自动化测试、确定性检查器、独立评审与独立闭审的真实工程。以 `nop-chaos-flux` 为例：`state-management-kernel` roadmap 的 13 个工作项全部交付（`plan-status --roadmap` 报 13/13 ALL COMPLETE），13 份执行计划各自经过独立草案评审、独立执行、独立闭包审计，其中 6 份的草案评审首轮 rejected、修正后才放行；同一项目的 e2e 全量套件 258 个用例连续三轮 exit 0（runId `2026-12-30T22-52-04-662Z`、`2026-12-30T22-57-04-012Z`、`2026-12-30T23-32-33-181Z`），并通过独立收口审计（见 `docs/logs/2026/12-25.md`、`docs/logs/2026/12-31.md`）。过程中也出现过独立审计 round 1 rejected → 修复 → round 2 accepted 的完整纠偏链（`docs/logs/2026/12-19.md`），并非一路绿灯。
 
 更值得注意的是：**换用更高级的 GPT 6.2 sol / Claude Opus 5.5 / Gemini Neon 模型，我没有感觉到明显收益。** 执行时间可能更长，但我是 10+ 个对话并行、不要求即时反馈，凡是需要人工决策的地方一律要求两个独立子 agent 达成共识，人工介入的时机很少；只要成本可控，执行时长就不是关键变量。
 
